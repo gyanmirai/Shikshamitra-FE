@@ -13,6 +13,9 @@ TODO: Guide users through getting your code up and running on their own system. 
 
 # Build and Test
 
+The deployment and dependency-based validation workflows use Node.js 24 LTS.
+Confirm the Azure App Service slot uses Node.js 24 LTS before releasing the standalone build.
+
 ## Local HTTPS backend
 
 With dependencies installed and the local backend running, use Node.js 22.15+ or 24+ and:

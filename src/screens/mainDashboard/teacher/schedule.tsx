@@ -2,7 +2,6 @@
 
 import type { RootState } from 'src/redux/store';
 import type { DayOfWeek, TimeSlot } from 'src/components/timetable/types';
-import type { EmployeeTimetableResponse } from './utils/mapEmployeeTimetable';
 
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
@@ -20,6 +19,7 @@ import TimetableBoard from 'src/components/timetable/TimetableBoard';
 import { useGetTimetableByEmployeeQuery } from 'src/redux/academicAPI/timetableApi/timetableManagementApi';
 
 import {
+  type EmployeeTimetableResponse,
   isTimetableEmpty,
   emptyTimetableSlots,
   mapEmployeeTimetableToSlots,

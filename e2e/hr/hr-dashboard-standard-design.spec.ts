@@ -289,14 +289,14 @@ async function mockDashboard(
           canViewOnboarding: has('HR.Employee.EmployeeOnboarding.View'),
           canOpenOnboarding:
             has('HR.Employee.EmployeeOnboarding.View') && !options.onboardingUnavailable,
-          canViewAppraisals: has('HR.PerformanceManagement.View'),
+          canViewAppraisals: false,
         },
         workforceState: availability('HR.Employee.EmployeeList.View'),
         leaveState: availability('HR.LeaveManagement.LeaveCenter.View'),
         onboardingState: options.onboardingUnavailable
           ? 'Unavailable'
           : availability('HR.Employee.EmployeeOnboarding.View'),
-        appraisalState: availability('HR.PerformanceManagement.View'),
+        appraisalState: 'Forbidden',
         attendanceState: availability('HR.AttendanceAndLeave.Dashboard.View'),
         payrollState: availability('HR.PayrollManagement.Dashboard.View'),
         onboardingUnavailableReason: options.onboardingUnavailable
@@ -312,11 +312,7 @@ async function mockDashboard(
         onboarding: options.onboardingUnavailable
           ? null
           : { readyCount: options.empty ? 0 : 3, inProgressCount: options.empty ? 0 : 8 },
-        appraisal: {
-          pendingCount: options.empty ? 0 : 4,
-          overdueCount: options.empty ? 0 : 1,
-          nextDeadline: options.empty ? null : '2026-10-06',
-        },
+        appraisal: null,
         summary,
         trend: Array.from({ length: 7 }, (_, i) => {
           const day = new Date(`${summary.date}T00:00:00Z`);
@@ -606,8 +602,9 @@ test.describe('HR module overview dashboard', () => {
         });
         await page.goto('/hr/dashboard');
         await expect(page.locator('html')).toHaveAttribute('data-mui-color-scheme', mode);
-        for (const title of ['Workforce', 'Leave approvals', 'Onboarding', 'Appraisals'])
+        for (const title of ['Workforce', 'Leave approvals', 'Onboarding'])
           await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Appraisals', exact: true })).toHaveCount(0);
         await expect(
           page.getByRole('heading', { name: 'Staff overview', exact: true })
         ).toHaveCount(0);
@@ -620,7 +617,7 @@ test.describe('HR module overview dashboard', () => {
           (await modules.all()).map((module) => module.boundingBox())
         );
         const rowPositions = new Set(moduleBounds.map((bounds) => Math.round(bounds!.y)));
-        expect(rowPositions.size).toBe(width >= 1200 ? 1 : width >= 600 ? 2 : 4);
+        expect(rowPositions.size).toBe(width >= 1200 ? 1 : width >= 600 ? 2 : 3);
         for (const module of await modules.all()) {
           expect(
             await module.evaluate((element) => element.scrollWidth <= element.clientWidth)

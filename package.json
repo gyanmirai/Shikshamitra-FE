@@ -139,11 +139,11 @@
     "msw": "^2.11.6",
     "mui-color-input": "^7.0.0",
     "mui-tel-input": "^9.0.1",
-    "next": "16.3.5",
+    "next": "16.4.6",
     "next-auth": "^5.0.0-beta.30",
     "nprogress": "^0.2.0",
     "openid-client": "^5.6.5",
-    "pdfjs-dist": "5.6.205",
+    "pdfjs-dist": "6.5.438",
     "qrcode": "^1.5.4",
     "react": "19.1.0",
     "react-barcode": "^1.6.1",
@@ -210,7 +210,7 @@
     "eslint-plugin-react-hooks": "^4.6.2",
     "eslint-plugin-unused-imports": "^3.2.0",
     "globals": "^17.2.0",
-    "happy-dom": "^20.10.2",
+    "happy-dom": "21.0.4",
     "husky": "^9.1.7",
     "jsdom": "^27.0.1",
     "lint-staged": "^16.1.5",
@@ -223,5 +223,8 @@
     "js-cookie": "^3.0.8",
     "postcss": "^8.5.15",
     "esbuild": "^0.28.0"
+  },
+  "engines": {
+    "node": ">=22.13.0"
   }
 }

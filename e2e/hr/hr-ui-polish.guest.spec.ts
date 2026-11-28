@@ -194,7 +194,6 @@ test.describe('HR UI polish', () => {
         { route: '/hr/attendance-setting/shiftManagement', heading: 'Work Shifts' },
         { route: '/hr/attendance-tracking', heading: 'Attendance Register' },
         { route: '/hr/hr-notification', heading: 'Notification' },
-        { route: '/hr/professional-management/reviews', heading: 'Performance Management' },
       ]) {
         await page.goto(screen.route);
         await expect(

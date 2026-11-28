@@ -216,7 +216,6 @@ test('shared HR tables keep utilities and contained scrolling in both themes and
     ['/hr/attendance-tracking', 'hr-attendance-register'],
     ['/hr/leave-approvals', 'leave-approvals-table'],
     ['/hr/payroll/setting/salary-templates', 'salary-template-table'],
-    ['/hr/professional-management/cycles', 'performance-cycles'],
     ['/hr/calendars', 'hr-work-calendars'],
   ];
   for (const width of [390, 768, 1440]) {
