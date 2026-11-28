@@ -60,7 +60,7 @@ Use this map to find the first screen and client:
 | Leave policy setup         | `/hr/leave-policies`                                                        | `leaveApi.ts`                                |
 | Leave request and approval | `/hr/apply-leave`, `/hr/leave-approvals`, `/hr/leave-center`                | `leaveApi.ts`                                |
 | Policy management          | `/hr/calendars`, `/hr/payrollPolicies`, `/hr/attendance`, `/hr/assignments` | `hr-policy-api.ts`                           |
-| Professional management    | `/hr/professional-management/**`                                            | `professional-management-api.ts`             |
+| Teacher performance pilot | `/hr/professional-management/**` | `teacher-performance-pilot-api.ts` |
 | HR reports                 | `/hr/reports`                                                               | `hrReportingWorkspaceApi.ts`                 |
 
 ## Staff card designs

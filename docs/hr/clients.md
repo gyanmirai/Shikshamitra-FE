@@ -99,7 +99,7 @@ Use this table before searching `src/redux`:
 | `attendanceImportApi.ts`           | Automated attendance runs, rows, lock, unlock, save rows                                      | HR attendance imports           |
 | `leaveApi.ts`                      | Leave policies, leave requests, actions, balances                                             | HR attendance and leaves        |
 | `hr-policy-api.ts`                 | Work calendars, policies, assignments, impact, versions, audit                                | HR policies                     |
-| `professional-management-api.ts`   | Dashboard, templates, cycles, reviews, evidence, feedback, outcomes, reports, audit           | HR professional management      |
+| `teacher-performance-pilot-api.ts` | Cohort setup, coaching transitions, CPD claims and worksheet | HR teacher performance pilot |
 | `hrReportsApi.ts`                  | Narrow existing payroll salary-document preview/export adapter                                  | HR reports                      |
 | Calendar clients                   | Event and holiday type APIs, event and holiday APIs, employee selection                       | HR calendar and Calendar module |
 
@@ -127,7 +127,10 @@ Use these expectations when reviewing client behavior:
 | Payroll review, adjustment, or lock                    | Run payroll rows and salary slips                                                            |
 | Leave create, approve, reject, or cancel               | Leave lists, balances, HR dashboard, and payroll impact                                      |
 | Policy create, update, assignment, restore, or archive | Policy workspace, impact, audit, effective preview, and dependent payroll or attendance data |
-| Professional management mutation                       | Review, cycle, outcome, report, and audit tags                                               |
+| Teacher performance pilot mutation | Refetch active pilot queries, with no persistent case cache |
+
+Pilot dialogs wait for their affected record or roster query to refresh after a successful save.
+Dependent write actions stay disabled during a refresh so the next dialog opens with the latest revision.
 
 ## Contract rule
 

@@ -45,7 +45,7 @@ The route map is frontend integration truth, not backend product truth:
 | Leave policies            | `/hr/leave-policies`                                                                                    | `HR.LeaveManagement.Setting.LeavePolicy`                                   |
 | Policies & Rules overview | `/hr/policies` | Existing HR and Policies & Rules group grants. Each destination and review section also checks its owning access. |
 | Policies                  | `/hr/calendars`, `/hr/payrollPolicies`, `/hr/attendance`, `/hr/assignments`    | `HR.Policies.*`                                                            |
-| Professional management   | `/hr/professional-management/**`                                                                        | `HR.ProfessionalManagement.View` and action constants                      |
+| Teacher performance pilot | `/hr/professional-management/my-work`, `/hr/professional-management/cpd-verification`, `/hr/professional-management/pilot-setup` | Exact `HR.PerformanceManagement.Pilot.*` actions per destination |
 | Reports                   | `/hr/reports`                                                                                           | `HR.Reports`                                                               |
 | Notifications             | `/hr/hr-notification`                                                                                   | `HR.Notification`                                                          |
 
@@ -70,8 +70,10 @@ unsaved forms; never expose record IDs, raw route segments, or duplicate destina
 | Leave detail / balance / approvals | Leave Center (`/hr/leave-center`) → Current page |
 | Report templates and designer | Reports → Report templates → Create / Edit template |
 | Report generation / result | Reports → Choose template (for options) → Current page |
-| Performance setup | Performance Management → Settings → Setup & Readiness |
-| Performance root / overview | Performance Management as current-page text |
+| Teacher performance pilot | Performance Management → My Work, CPD Verification, or Pilot Setup |
+
+The former appraisal workspace routes redirect to Performance Management.
+The landing screen resolves the available destination from the current exact actions.
 
 Payroll Settings and Policies & Rules each have a task landing page.
 Self-service Dashboard / My Leave breadcrumbs keep their existing non-HR behavior.

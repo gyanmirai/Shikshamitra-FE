@@ -1,6 +1,3 @@
-import React from 'react';
-import ProfessionalManagementScreen from 'src/screens/hr/professional-management';
+import TeacherPilotLanding from 'src/screens/hr/professional-management/pilot/teacher-pilot-landing';
 
-const ProfessionalManagementPage = () => <ProfessionalManagementScreen workspace="overview" />;
-
-export default ProfessionalManagementPage;
+export default TeacherPilotLanding;

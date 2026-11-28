@@ -8,6 +8,17 @@ owner: frontend-team
 audience: humans-and-agents
 ---
 
+## Teacher performance pilot
+
+Run the HR menu and pilot permission tests with the frontend typecheck and `npm run docs:hr:check`.
+Run `e2e/hr/teacher-performance-pilot.guest.spec.ts` against a loopback frontend with the spec's synthetic session and API fixtures.
+The browser checks cover the retired review redirect, teacher goal proposal, Gujarati reflection guidance, open-view access revocation, a prescribed CPD contribution, and the exact cohort management entry point.
+The synthetic pilot journeys use phone, tablet and desktop viewport widths.
+For the PostgreSQL browser journey, start the [TeacherPerformancePilotBrowser project](https://github.com/gyanmirai/Shikshamitra-BE/tree/main/test/browser/teacher-performance-pilot) from the backend repository with `TEACHER_PILOT_TEST_POSTGRES` pointing at the migrated disposable loopback test database.
+Start a fresh fixture for each run and run the Chromium guest spec with `TEACHER_PILOT_REAL_API=1`.
+This connects the frontend to the real pilot APIs and current permission checker through the loopback bridge on port 4397, with synthetic browser authentication.
+Before school activation, verify mentor handover and teacher response, CPD credit and reversal, cohort reconciliation, permission revocation and pause with the backend pilot enabled for a disposable synthetic tenant.
+
 ## Configurable staff cards
 
 Run `node --require ./src/test/patch-vite-windows-net-use.cjs node_modules/vitest/vitest.mjs run src/screens/hr/i-card src/components/identity-card-designer --pool=threads --maxWorkers=1` for preset geometry, front/back saved-design round trips, explicit physical sizes, one-time legacy print-unit conversion, duplex settings, field synchronization, and dirty draft signatures. Run changed-file lint, frontend typecheck, and `npm run docs:hr:check` separately.
