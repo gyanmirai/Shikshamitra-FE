@@ -6,9 +6,11 @@ import type { RootState } from 'src/redux/store';
 import type { HrSetupReviewArgs, HrSetupReviewSection } from 'src/redux/hr/hr-setup-review-api';
 
 import { useSelector } from 'react-redux';
+import { Label } from 'src/components/label';
 import { useId, useRef, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { DatePicker } from '@mui/x-date-pickers';
+import { fDateTime } from 'src/utils/format-time';
 import { hrPermissions } from 'src/constants/hr-menus';
 import CustomAccordion from 'src/components/custom-accordian';
 import { hasNavigationPermission } from 'src/utils/permissions';
@@ -20,8 +22,8 @@ import {
 } from 'src/redux/hr/hr-setup-review-api';
 import {
   Box,
-  Chip,
   Alert,
+  Paper,
   Stack,
   Button,
   Skeleton,
@@ -37,25 +39,27 @@ const sections = [
   { id: 'leave', label: 'Leave Policies', navigation: hrPermissions.policies.leavePolicies },
   {
     id: 'sample',
-    label: 'Automatic staff and date sample',
+    label: 'Staff policy check',
     navigation: hrPermissions.policies.assignments,
   },
 ] as const;
 
 const reviewLabels = {
-  record_not_present: 'No review recorded',
-  stale: 'Previous review is out of date',
-  reviewed: 'Reviewed for this school',
-};
-const configurationLabels = {
-  valid: 'Defaults available',
-  missing: 'Defaults missing',
-  invalid: 'Configuration needs correction',
-  no_staff: 'Not applicable yet · no staff',
-  deferred: 'Sample check deferred',
-};
-const validConfigurationLabels: Partial<Record<HrSetupReviewSection, string>> = {
+  record_not_present: { text: 'Not reviewed', color: 'default' },
+  stale: { text: 'Review outdated', color: 'warning' },
+  reviewed: { text: 'Reviewed', color: 'success' },
+} as const;
+const configurationIssues = {
+  missing: { text: 'Defaults missing', color: 'warning' },
+  invalid: { text: 'Needs attention', color: 'warning' },
+  no_staff: { text: 'No staff to check', color: 'default' },
+  deferred: { text: 'Check deferred', color: 'default' },
+} as const;
+const validConfigurationLabels: Record<HrSetupReviewSection, string> = {
   calendar: 'Active calendars available',
+  attendance: 'Defaults available',
+  payroll: 'Defaults available',
+  leave: 'Defaults available',
   sample: 'Sample resolved',
 };
 
@@ -87,8 +91,13 @@ function ReviewSection({
   const [saveError, setSaveError] = useState(false);
   const [saved, setSaved] = useState(false);
   const recording = useRef(false);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const headingId = `setup-review-${section.id}`;
+  const detailBody = useRef<HTMLDivElement>(null);
+  const isSample = section.id === 'sample';
+  const status = data
+    ? data.configurationState === 'valid'
+      ? reviewLabels[data.reviewState]
+      : configurationIssues[data.configurationState]
+    : undefined;
   const minDate = parseDateOnly(yearStart);
   const maxDate = parseDateOnly(yearEnd);
   const checkedDate = toDateOnly(data?.date ?? sampleRequest.date);
@@ -120,12 +129,12 @@ function ReviewSection({
         employeeId: data.employeeId,
         date: data.date,
       }).unwrap();
-      const sectionHeading = heading.current;
-      if (!sectionHeading) return;
+      const body = detailBody.current;
+      if (!body) return;
       setSaved(true);
-      if (sectionHeading.parentElement?.contains(document.activeElement)) sectionHeading.focus();
+      if (body.contains(document.activeElement)) body.focus();
     } catch {
-      if (!heading.current) return;
+      if (!detailBody.current) return;
       setSaveError(true);
       // Never retry a rejected acknowledgement automatically with a new fingerprint.
       refetch();
@@ -133,36 +142,21 @@ function ReviewSection({
       recording.current = false;
     }
   };
-  return (
-    <Box
-      component="section"
-      aria-labelledby={headingId}
+  const loading = (
+    <Box component="span" role="status" aria-label={`Loading ${section.label}`}>
+      <Skeleton variant="rounded" width={80} height={20} />
+    </Box>
+  );
+  const content = (
+    <Stack
+      ref={detailBody}
+      tabIndex={-1}
+      spacing={1.25}
       aria-busy={isFetching || saving}
-      sx={{
-        py: 1.5,
-        borderTop: 1,
-        borderColor: 'divider',
-        minWidth: 0,
-        '& .MuiButton-root': { minHeight: 44 },
-      }}
+      sx={{ minWidth: 0, '& .MuiButton-root': { minHeight: 44 } }}
     >
-      <Typography ref={heading} tabIndex={-1} id={headingId} variant="subtitle2" component="h3">
-        {section.label}
-      </Typography>
-      {section.id === 'sample' ? (
-        <Typography variant="body2" color="text.secondary">
-          This check opens the recorded sample when available or selects an authorized staff member
-          at the start of the academic year. Check another date to see if a scheduled assignment
-          changes which policies apply.
-        </Typography>
-      ) : null}
-      {section.id === 'sample' && sampleEmployeeId && minDate && maxDate ? (
-        <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          alignItems={{ sm: 'flex-start' }}
-          spacing={1}
-          sx={{ mt: 1.5 }}
-        >
+      {isSample && sampleEmployeeId && minDate && maxDate ? (
+        <Stack direction="row" alignItems="flex-start" spacing={1} useFlexGap flexWrap="wrap">
           <DatePicker
             label="Sample date"
             value={sampleDate === undefined ? parseDateOnly(checkedDate) : sampleDate}
@@ -189,14 +183,13 @@ function ReviewSection({
           </Button>
         </Stack>
       ) : null}
-      {isFetching && data ? (
-        <LinearProgress aria-label={`Refreshing ${section.label}`} sx={{ my: 1 }} />
-      ) : null}
+      {isFetching && data && <LinearProgress aria-label={`Refreshing ${section.label}`} />}
       {isError ? (
         <Alert
           severity="error"
           action={
             <Button
+              size="small"
               color="inherit"
               onClick={() => {
                 refetch();
@@ -206,77 +199,81 @@ function ReviewSection({
             </Button>
           }
         >
-          Unable to load {section.label.toLowerCase()} review. Your access or settings may have
-          changed.
+          {isSample ? 'Unable to load the staff policy check.' : 'Unable to load this review.'}
         </Alert>
       ) : !data ? (
-        <Box role="status" aria-label={`Loading ${section.label}`}>
-          <Skeleton />
-          <Skeleton width="70%" />
-        </Box>
+        isSample ? (
+          loading
+        ) : null
       ) : (
-        <Stack spacing={1} sx={{ mt: 1 }}>
-          <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
-            <Chip
-              size="small"
-              variant="outlined"
-              label={
-                data.configurationState === 'valid'
-                  ? (validConfigurationLabels[section.id] ?? configurationLabels.valid)
-                  : configurationLabels[data.configurationState]
-              }
-            />
-            <Chip
-              size="small"
-              variant="outlined"
-              color={data.reviewState === 'reviewed' ? 'success' : 'default'}
-              label={reviewLabels[data.reviewState]}
-            />
-          </Stack>
-          <Typography variant="caption" color="text.secondary">
-            {data.starterInitialized
-              ? 'Starter setup recorded for this academic year.'
-              : 'Starter provenance not recorded for this academic year.'}{' '}
-            {data.tenantStarterEnabled
-              ? 'School starter setup is enabled.'
-              : 'School starter setup is not enabled.'}
-          </Typography>
-          {data.details.map((detail, index) => (
-            <Typography
-              key={`${index}-${detail}`}
-              variant="body2"
-              sx={{ overflowWrap: 'anywhere' }}
-            >
-              {detail}
+        <>
+          {data.configurationState === 'valid' && (
+            <Typography variant="body2" color="text.primary" fontWeight="fontWeightSemiBold">
+              {validConfigurationLabels[section.id]}
             </Typography>
-          ))}
+          )}
+          {(isSample || data.configurationState !== 'valid') && (
+            <Stack direction="row" spacing={0.75} useFlexGap flexWrap="wrap">
+              {isSample && data.configurationState !== 'valid' && status && (
+                <Label color={status.color}>{status.text}</Label>
+              )}
+              <Label color={reviewLabels[data.reviewState].color}>
+                {reviewLabels[data.reviewState].text}
+              </Label>
+            </Stack>
+          )}
+          {data.details.length > 0 && (
+            <Stack component="ul" spacing={0.5} sx={{ m: 0, pl: 2.25 }}>
+              {data.details.map((detail, index) => (
+                <Typography
+                  component="li"
+                  key={`${index}-${detail}`}
+                  variant="body2"
+                  sx={{ overflowWrap: 'anywhere' }}
+                >
+                  {detail}
+                </Typography>
+              ))}
+            </Stack>
+          )}
           {data.notices.map((notice) => (
-            <Typography key={notice} variant="body2" color="text.secondary">
+            <Alert
+              key={notice}
+              severity={
+                data.configurationState === 'no_staff' || data.configurationState === 'deferred'
+                  ? 'info'
+                  : 'warning'
+              }
+              variant="outlined"
+              sx={{ py: 0 }}
+            >
               {notice}
-            </Typography>
+            </Alert>
           ))}
-          {data.reviewedAt && data.reviewedBy ? (
-            <Typography variant="caption" color="text.secondary">
-              Last reviewed {new Date(data.reviewedAt).toLocaleString()} ·{' '}
-              {data.reviewedByName || 'School account'}
-              {data.reviewState === 'stale'
-                ? ' · The previous review no longer matches the displayed evidence.'
-                : ''}
+          {data.reviewedAt && data.reviewedBy && (
+            <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+              Reviewed {fDateTime(data.reviewedAt)} by {data.reviewedByName || 'School account'}
             </Typography>
-          ) : null}
-          <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
+          )}
+          <Stack direction="row" spacing={0.75} useFlexGap flexWrap="wrap">
             {data.canReview && data.reviewState !== 'reviewed' ? (
               <Button
                 size="small"
-                variant="outlined"
+                variant="soft"
+                color="primary"
+                aria-label={
+                  isSample
+                    ? 'Record check for staff policies'
+                    : `Record review for ${section.label}`
+                }
                 loading={saving}
                 disabled={saving || isFetching || dateChanged || dateError}
                 onClick={acknowledge}
               >
-                Record {section.label.toLowerCase()} review
+                {isSample ? 'Record check' : 'Record review'}
               </Button>
             ) : null}
-            {section.id === 'sample' && (!sampleEmployeeId || !minDate || !maxDate) ? (
+            {isSample && (!sampleEmployeeId || !minDate || !maxDate) ? (
               <Button
                 size="small"
                 disabled={saving || isFetching}
@@ -296,55 +293,137 @@ function ReviewSection({
                 refetch();
               }}
             >
-              Refresh review
+              Refresh
             </Button>
           </Stack>
-        </Stack>
+          <Typography variant="caption" color="text.secondary">
+            Starter setup {data.tenantStarterEnabled ? 'on' : 'off'} ·{' '}
+            {data.starterInitialized ? 'Year setup recorded' : 'Year setup unrecorded'}
+          </Typography>
+        </>
       )}
       {saveError ? (
-        <Alert severity="error" sx={{ mt: 1 }}>
-          Review was not recorded. Review the refreshed settings and try again. Another reviewer or
-          configuration edit may have changed them.
+        <Alert severity="error" variant="outlined">
+          Review was not recorded. Check the refreshed settings before trying again.
         </Alert>
       ) : null}
       {saved && !saveError && !dateChanged && !dateError ? (
-        <Typography role="status" variant="body2" sx={{ mt: 1 }}>
-          Review recorded.
+        <Typography role="status" variant="body2" color="success.main">
+          {isSample ? 'Check recorded.' : 'Review recorded.'}
         </Typography>
       ) : null}
-    </Box>
+    </Stack>
+  );
+
+  if (isSample) return content;
+
+  return (
+    <ReviewDisclosure
+      title={section.label}
+      status={
+        isError ? (
+          <Label color="error">Unavailable</Label>
+        ) : status ? (
+          <Label color={status.color}>{status.text}</Label>
+        ) : (
+          loading
+        )
+      }
+    >
+      {content}
+    </ReviewDisclosure>
   );
 }
 
-function ReviewDisclosure({ title, children }: { title: string; children: ReactNode }) {
+function ReviewDisclosure({
+  title,
+  icon,
+  description,
+  status,
+  children,
+}: {
+  title: string;
+  icon?: string;
+  description?: string;
+  status?: ReactNode;
+  children: ReactNode;
+}) {
   const id = useId();
   const [opened, setOpened] = useState(false);
 
   return (
-    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper' }}>
-      <CustomAccordion
-        title={title}
-        onChange={() => setOpened(true)}
-        summary={
-          <AccordionSummary
-            id={`${id}-summary`}
-            aria-controls={`${id}-content`}
-            expandIcon={<Iconify icon="mdi:chevron-down" width={18} aria-hidden />}
-            sx={{
-              minHeight: 44,
-              px: 1.5,
-              '&.Mui-expanded': { minHeight: 44 },
-              '& .MuiAccordionSummary-content.Mui-expanded': { my: 1 },
-            }}
-          >
-            <Typography component="span" variant="subtitle2" color="text.primary">
+    <CustomAccordion
+      title={title}
+      onChange={() => setOpened(true)}
+      summary={
+        <AccordionSummary
+          id={`${id}-summary`}
+          aria-labelledby={`${id}-title`}
+          aria-describedby={description || status ? `${id}-description` : undefined}
+          aria-controls={`${id}-content`}
+          expandIcon={<Iconify icon="mdi:chevron-down" width={18} aria-hidden />}
+          sx={{
+            minHeight: icon ? 80 : 48,
+            px: icon ? 2 : 1,
+            gap: 1,
+            '&.Mui-expanded': { minHeight: icon ? 80 : 48 },
+            '& .MuiAccordionSummary-content': {
+              minWidth: 0,
+              alignItems: 'center',
+              gap: icon ? 1.25 : 0.75,
+              my: 1,
+            },
+            '& .MuiAccordionSummary-content.Mui-expanded': { my: 1 },
+            '&:hover': { bgcolor: 'action.hover' },
+            '&.Mui-focusVisible': { outlineOffset: -3 },
+          }}
+        >
+          {icon && (
+            <Box
+              component="span"
+              sx={{
+                display: 'grid',
+                placeItems: 'center',
+                width: 36,
+                height: 36,
+                flexShrink: 0,
+                bgcolor: 'action.hover',
+                borderRadius: 1,
+                color: 'text.secondary',
+              }}
+            >
+              <Iconify icon={icon} width={20} aria-hidden />
+            </Box>
+          )}
+          <Box component="span" sx={{ display: 'grid', flex: 1, minWidth: 0 }}>
+            <Typography
+              id={`${id}-title`}
+              component="span"
+              variant={icon ? 'subtitle1' : 'subtitle2'}
+              color="text.primary"
+            >
               {title}
             </Typography>
-          </AccordionSummary>
-        }
-        content={opened ? <Box sx={{ px: 1 }}>{children}</Box> : null}
-      />
-    </Box>
+            {description && (
+              <Typography
+                id={`${id}-description`}
+                component="span"
+                variant="body2"
+                color="text.secondary"
+              >
+                {description}
+              </Typography>
+            )}
+          </Box>
+          {status && (
+            <Box component="span" id={`${id}-description`}>
+              {status}
+            </Box>
+          )}
+        </AccordionSummary>
+      }
+      content={opened ? <Box sx={{ px: icon ? 1 : 0, pb: 0.5 }}>{children}</Box> : null}
+    />
   );
 }
 
@@ -374,27 +453,47 @@ export function HRSetupReviewChecklist({
   if (!visible.length) return null;
 
   return (
-    <Stack key={academicYearId} spacing={1}>
+    <Stack
+      key={academicYearId}
+      component="section"
+      aria-labelledby="policy-checks-heading"
+      spacing={1.25}
+    >
+      <Typography id="policy-checks-heading" component="h2" variant="h6" sx={{ px: 1 }}>
+        Policy Checks
+      </Typography>
       {schoolSections.length > 0 && (
-        <ReviewDisclosure title="Review School Policies">
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-            Recording a review is optional. It confirms you checked the displayed settings for this
-            year.
-          </Typography>
-          {schoolSections.map((section) => (
-            <ReviewSection key={section.id} academicYearId={academicYearId} section={section} />
-          ))}
-        </ReviewDisclosure>
+        <Paper variant="outlined" sx={{ borderRadius: 2, overflow: 'hidden' }}>
+          <ReviewDisclosure
+            title="Review School Policies"
+            icon="mdi:clipboard-check-outline"
+            description="Check defaults and optionally record your review."
+          >
+            {schoolSections.map((section) => (
+              <Box key={section.id} sx={{ borderTop: 1, borderColor: 'divider' }}>
+                <ReviewSection academicYearId={academicYearId} section={section} />
+              </Box>
+            ))}
+          </ReviewDisclosure>
+        </Paper>
       )}
       {sampleSection && (
-        <ReviewDisclosure title="Check Policies for One Staff Member">
-          <ReviewSection
-            academicYearId={academicYearId}
-            section={sampleSection}
-            yearStart={yearStart}
-            yearEnd={yearEnd}
-          />
-        </ReviewDisclosure>
+        <Paper variant="outlined" sx={{ borderRadius: 2, overflow: 'hidden' }}>
+          <ReviewDisclosure
+            title="Staff Policy Check"
+            icon="mdi:account-search-outline"
+            description="See which policies apply to one staff member on a date."
+          >
+            <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 1.5 }}>
+              <ReviewSection
+                academicYearId={academicYearId}
+                section={sampleSection}
+                yearStart={yearStart}
+                yearEnd={yearEnd}
+              />
+            </Box>
+          </ReviewDisclosure>
+        </Paper>
       )}
     </Stack>
   );

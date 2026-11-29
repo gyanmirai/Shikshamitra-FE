@@ -326,7 +326,8 @@ Blocking impact warnings and all returned assignment conflicts open immediately,
 Impact review compares current and proposed rules using readable field values and operational holiday/weekly-off details. Permission-gated links open exact payroll months or attendance-register date ranges in a new tab, preserving the policy draft. Unavailable rule comparison is stated explicitly; these disclosures do not simulate salary or recalculate payroll.
 Open Policies & Rules → Overview to see which policies use work calendars and how payroll workday rules affect leave day counting.
 School defaults cover everyday use, and Policy Assignments supports dated exceptions for staff members or groups.
-Open Review School Policies or Check Policies for One Staff Member to load the corresponding evidence for the selected academic year.
+Open Review School Policies to see review statuses for the selected academic year, then expand a policy for details.
+Open Staff Policy Check to see the effective policies for a staff member on a date.
 Review is optional and policy links remain usable if evidence is unavailable.
 See [setup review evidence and limits](references/setup-review.md).
 Policy tables query current and archived records independently with server-side search, count, and pagination.
