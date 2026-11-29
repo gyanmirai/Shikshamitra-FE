@@ -40,6 +40,7 @@ import {
 
 import { usePayslipActions } from './use-payslip-actions';
 import { payslipActionError } from './payslip-action-error';
+import { formatPayslipIssueDate } from './payslip-issue-date';
 import PayslipCorrectionDialog from './payslip-correction-dialog';
 import { usePayrollMonth } from '../payroll-cycle/use-payroll-month';
 import PayslipAvailabilityNotice from './payslip-availability-notice';
@@ -700,7 +701,7 @@ export default function PaySlipGenerationScreen({
                             ? 'Current'
                             : 'Replaced'
                           : unknownDocumentStatus}{' '}
-                        · {dayjs(version.issuedAt).format('DD MMM YYYY HH:mm')}
+                        · {formatPayslipIssueDate(version.issuedAt, true)}
                       </Typography>
                       {version.replacementReason && (
                         <Typography variant="body2" color="text.secondary">

@@ -112,9 +112,11 @@ test('salary precedes Finalize; back, cancel, failure and retry preserve the dra
     (window as any).failNextFinalize = true;
   });
   await Promise.all([finalize.dispatchEvent('click'), finalize.dispatchEvent('click')]);
-  await expect(
-    page.getByText('Synthetic salary save failed. Retry finalization.', { exact: true })
-  ).toBeVisible();
+  const failureAlert = page.getByRole('alert').filter({
+    hasText: 'Synthetic salary save failed. Retry finalization.',
+  });
+  await expect(failureAlert).toBeVisible();
+  await expect(failureAlert).toContainText('Your entries are retained.');
   await expect(amount).toHaveValue('₹ 18,000');
   await expect(finalize).toBeEnabled();
   await finalize.click();

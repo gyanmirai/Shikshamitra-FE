@@ -7,7 +7,6 @@ import type { IColumn } from 'src/components/customizabaleTable/types';
 import dayjs from 'dayjs';
 import { useMemo, useState } from 'react';
 import { Label } from 'src/components/label';
-import { fDate } from 'src/utils/format-time';
 import { Iconify } from 'src/components/iconify';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Stack, Button, Typography } from '@mui/material';
@@ -17,6 +16,7 @@ import { useGetIssuedPayslipsQuery } from 'src/redux/hr/payslip-api';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 
 import PayslipViewer from '../salarySlip-generate/salarySlipGenerate';
+import { formatPayslipIssueDate } from '../salarySlip-generate/payslip-issue-date';
 
 const formatPeriod = (monthYear: string) => dayjs(`${monthYear}-01`).format('MMM YYYY');
 
@@ -79,7 +79,7 @@ export default function MonthlyPayslipsWorkspace() {
         label: 'Issued on',
         minWidth: 115,
         isSort: false,
-        render: (value) => fDate(value),
+        render: (value) => formatPayslipIssueDate(value),
       },
       {
         id: 'isPaid',
