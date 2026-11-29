@@ -66,9 +66,11 @@ it('opens through the route group with calendar-first settings and links that su
   ]);
   expect(query).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Review School Policies' }));
-  expect(screen.getByText(/Unable to load work calendars review/)).toBeVisible();
+  expect(screen.getAllByText('Unavailable')).toHaveLength(4);
+  fireEvent.click(screen.getByRole('button', { name: 'Work Calendars' }));
+  expect(screen.getByText('Unable to load this review.')).toBeVisible();
   expect(linkDestinations()).toHaveLength(5);
-  expect(screen.getByRole('heading', { name: 'Staff and Group Exceptions' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Staff & Group Exceptions' })).toBeVisible();
 });
 
 it('allows a leave-only reader to open Leave and its own review', () => {
@@ -76,10 +78,8 @@ it('allows a leave-only reader to open Leave and its own review', () => {
   expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
     hrPaths.policies.leavePolicies,
   ]);
-  expect(screen.getByText(/payroll calendar and workday rules/)).toBeVisible();
-  expect(
-    screen.queryByRole('button', { name: 'Check Policies for One Staff Member' })
-  ).not.toBeInTheDocument();
+  expect(screen.getByText(/Payroll rules count leave days/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Staff Policy Check' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Review School Policies' }));
   expect(query).toHaveBeenCalledExactlyOnceWith(
     { academicYearId: 'school-year', section: 'leave', newSample: undefined },
@@ -89,20 +89,18 @@ it('allows a leave-only reader to open Leave and its own review', () => {
 
 it('keeps assignments independently reachable without requiring any review evidence', () => {
   mount([navigation.root, navigation.assignments, hrPermissions.policyActions.view]);
-  expect(screen.getByRole('link', { name: 'Open policy assignments' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'Staff & Group Exceptions' })).toHaveAttribute(
     'href',
     hrPaths.policies.assignments
   );
   expect(screen.queryByRole('button', { name: 'Review School Policies' })).not.toBeInTheDocument();
-  expect(
-    screen.queryByRole('button', { name: 'Check Policies for One Staff Member' })
-  ).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Staff Policy Check' })).not.toBeInTheDocument();
   expect(query).not.toHaveBeenCalled();
 });
 
 it('leaves authorized destinations available without a selected academic year', () => {
   mount(allGrants, null);
-  expect(screen.getByRole('link', { name: 'Open work calendars' })).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Work Calendars' })).toBeVisible();
   expect(screen.getByText(/Select an academic year/)).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Review School Policies' })).not.toBeInTheDocument();
   expect(query).not.toHaveBeenCalled();

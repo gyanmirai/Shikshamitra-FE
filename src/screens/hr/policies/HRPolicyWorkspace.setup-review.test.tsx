@@ -89,9 +89,7 @@ it.each(['calendars', 'attendance', 'payroll', 'leave', 'assignments'])(
     expect(
       screen.queryByRole('button', { name: 'Review School Policies' })
     ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Check Policies for One Staff Member' })
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Staff Policy Check' })).not.toBeInTheDocument();
     expect(mocks.query).not.toHaveBeenCalled();
     expect(screen.getByRole('link', { name: 'Policies & Rules' })).toHaveAttribute(
       'href',

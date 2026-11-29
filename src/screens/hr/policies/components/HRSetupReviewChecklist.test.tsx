@@ -71,8 +71,9 @@ const mount = (permissions = grants, academicYearId: string | undefined = 'year-
 };
 const openSchoolReview = () =>
   fireEvent.click(screen.getByRole('button', { name: 'Review School Policies' }));
+const openPolicyReview = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const openSample = () =>
-  fireEvent.click(screen.getByRole('button', { name: 'Check Policies for One Staff Member' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Staff Policy Check' }));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -87,15 +88,17 @@ beforeEach(() => {
 });
 
 describe('optional HR policy evidence', () => {
-  it('keeps technical validity, legacy provenance and review evidence separate', () => {
+  it('shows compact statuses and reveals settings and provenance for the selected policy', () => {
     mount();
     openSchoolReview();
-    expect(screen.getAllByText('Defaults available')).toHaveLength(3);
-    expect(screen.getByText('Active calendars available')).toBeInTheDocument();
-    expect(screen.getAllByText('No review recorded')).toHaveLength(4);
-    expect(screen.getAllByText(/Starter provenance not recorded/)).toHaveLength(4);
-    expect(screen.getByText(/Recording a review is optional/)).toBeTruthy();
-    expect(screen.queryByText('Reviewed for this school')).toBeNull();
+    expect(screen.getAllByText('Not reviewed')).toHaveLength(4);
+    expect(screen.queryByText('Synthetic school calendar')).not.toBeInTheDocument();
+    expect(screen.getByText(/optionally record your review/)).toBeVisible();
+    openPolicyReview('Work Calendars');
+    expect(screen.getByText('Active calendars available')).toBeVisible();
+    expect(screen.getByText('Synthetic school calendar')).toBeVisible();
+    expect(screen.getByText(/Year setup unrecorded/)).toBeVisible();
+    expect(screen.queryByText('Reviewed', { exact: true })).not.toBeInTheDocument();
   });
   it('never guesses completed review from starter provenance or zero allocation', () => {
     mocks.query.mockImplementation((args) => ({
@@ -109,14 +112,16 @@ describe('optional HR policy evidence', () => {
     }));
     mount();
     openSchoolReview();
-    expect(screen.getAllByText(/Zero leave allocation/)).toHaveLength(4);
-    expect(screen.getAllByText(/Starter setup recorded/)).toHaveLength(4);
-    expect(screen.queryByText('Reviewed for this school')).toBeNull();
+    openPolicyReview('Leave Policies');
+    expect(screen.getByText(/Zero leave allocation/)).toBeVisible();
+    expect(screen.getByText(/Year setup recorded/)).toBeVisible();
+    expect(screen.queryByText('Reviewed', { exact: true })).not.toBeInTheDocument();
   });
   it('records only the exact displayed fingerprint and revision without actor or tenant input', async () => {
     mount();
     openSchoolReview();
-    fireEvent.click(screen.getByRole('button', { name: 'Record work calendars review' }));
+    openPolicyReview('Work Calendars');
+    fireEvent.click(screen.getByRole('button', { name: 'Record review for Work Calendars' }));
     await waitFor(() => expect(mocks.record).toHaveBeenCalledTimes(1));
     expect(mocks.record).toHaveBeenCalledWith({
       academicYearId: 'year-1',
@@ -160,8 +165,10 @@ describe('optional HR policy evidence', () => {
     mocks.query.mockReturnValue({ currentData: undefined, isError: true, refetch: mocks.refetch });
     mount();
     openSchoolReview();
-    expect(screen.getAllByRole('alert')).toHaveLength(4);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Retry' })[0]);
+    expect(screen.getAllByText('Unavailable')).toHaveLength(4);
+    openPolicyReview('Work Calendars');
+    expect(screen.getByRole('alert')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(mocks.refetch).toHaveBeenCalledOnce();
     expect(screen.queryByText('Defaults missing')).toBeNull();
   });
@@ -169,7 +176,8 @@ describe('optional HR policy evidence', () => {
     mocks.record.mockReturnValue({ unwrap: () => Promise.reject(new Error('conflict')) });
     mount();
     openSchoolReview();
-    fireEvent.click(screen.getByRole('button', { name: 'Record work calendars review' }));
+    openPolicyReview('Work Calendars');
+    fireEvent.click(screen.getByRole('button', { name: 'Record review for Work Calendars' }));
     await waitFor(() => expect(screen.getByText(/Review was not recorded/)).toBeTruthy());
     expect(mocks.refetch).toHaveBeenCalledOnce();
     expect(mocks.record).toHaveBeenCalledOnce();
@@ -203,12 +211,13 @@ describe('optional HR policy evidence', () => {
     }));
     mount();
     openSchoolReview();
-    expect(screen.getAllByText('Previous review is out of date')).toHaveLength(4);
-    expect(screen.getAllByText(/Synthetic reviewer/)).toHaveLength(4);
+    expect(screen.getAllByText('Review outdated')).toHaveLength(4);
+    openPolicyReview('Work Calendars');
+    expect(screen.getByText(/Synthetic reviewer/)).toBeVisible();
     expect(
       (
         screen.getByRole('button', {
-          name: 'Record work calendars review',
+          name: 'Record review for Work Calendars',
         }) as HTMLButtonElement
       ).disabled
     ).toBe(true);
@@ -246,7 +255,8 @@ describe('optional HR policy evidence', () => {
     });
     const { setYear } = mount();
     openSchoolReview();
-    fireEvent.click(screen.getByRole('button', { name: 'Record work calendars review' }));
+    openPolicyReview('Work Calendars');
+    fireEvent.click(screen.getByRole('button', { name: 'Record review for Work Calendars' }));
     setYear('year-2');
     expect(screen.getByRole('button', { name: 'Review School Policies' })).toHaveAttribute(
       'aria-expanded',
@@ -273,9 +283,7 @@ describe('optional HR policy evidence', () => {
     mount();
     openSample();
     expect(mocks.record).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Record automatic staff and date sample review' })
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Record check for staff policies' }));
     await waitFor(() =>
       expect(mocks.record).toHaveBeenCalledExactlyOnceWith({
         academicYearId: 'year-1',
@@ -306,7 +314,7 @@ describe('optional HR policy evidence', () => {
     const date = screen.getByRole('textbox', { name: 'Sample date' });
     const check = screen.getByRole('button', { name: 'Check date' });
     const save = screen.getByRole('button', {
-      name: 'Record automatic staff and date sample review',
+      name: 'Record check for staff policies',
     });
 
     fireEvent.change(date, { target: { value: '2027-04-01' } });
@@ -346,7 +354,8 @@ describe('optional HR policy evidence', () => {
     mount();
     const schoolReview = screen.getByRole('button', { name: 'Review School Policies' });
     openSchoolReview();
-    fireEvent.click(screen.getByRole('button', { name: 'Record work calendars review' }));
+    openPolicyReview('Work Calendars');
+    fireEvent.click(screen.getByRole('button', { name: 'Record review for Work Calendars' }));
     schoolReview.focus();
     openSchoolReview();
     await act(async () => resolveSave(snapshot));
