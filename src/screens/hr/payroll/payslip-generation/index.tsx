@@ -59,7 +59,6 @@ export default function PayrollDocumentPage({ kind }: { kind: keyof typeof payro
             name: 'Payroll Management',
             href: `${hrPaths.payroll.root}?month=${month.format('YYYY-MM')}`,
           },
-          { name: 'Payslips & Reports' },
           { name: title },
         ]}
         action={

@@ -91,7 +91,7 @@ describe('authorized operational table query adapter', () => {
           filters: [{ column: 'totalDays', type: 'greaterThan', value: 0.5 }],
         },
       },
-      { skip: undefined, refetchOnMountOrArgChange: true },
+      { skip: false, refetchOnMountOrArgChange: true },
     ]);
     expect(result.current.currentData?.items[0].id).toBe('matching-beyond-first-page');
     expect(options.query.status).toBe(0);

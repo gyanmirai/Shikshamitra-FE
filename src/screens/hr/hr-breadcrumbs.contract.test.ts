@@ -1,12 +1,14 @@
 /* eslint-disable import/no-extraneous-dependencies, no-restricted-syntax, no-continue */
-import path from 'node:path';
+import dayjs from 'dayjs';
 import ts from 'typescript';
+import path from 'node:path';
 import { runInNewContext } from 'node:vm';
-import { readdirSync, readFileSync } from 'node:fs';
 import { it, vi, expect, describe } from 'vitest';
-
-import { hrPaths } from 'src/constants/hr-menus';
+import { readdirSync, readFileSync } from 'node:fs';
 import { hrReportPaths } from 'src/constants/hr-report-paths';
+import { hrPaths, payrollDocumentPages } from 'src/constants/hr-menus';
+
+import { salaryStructureHref } from './payroll/structure/salary-editor-navigation';
 
 type Crumb = { name: string; href?: string; onClick?: () => void };
 const root = process.cwd();
@@ -68,15 +70,20 @@ function trails(file: string, context: Record<string, unknown> = {}): Crumb[][] 
       readOnly: false,
       formEmployee: null,
       form: { onFalse: () => {} },
-      selectedTemplate: null,
+      template: null,
+      navigation: { requestNavigation: (navigate: () => void) => navigate() },
       requestedEditId: '',
       candidateName: 'Review Candidate',
+      busy: false,
+      returnHref: `${hrPaths.employee.onboarding}?page=2`,
       onBack: () => {},
       goBack: () => {},
       handleClose: () => {},
       detailCloseHandler: { current: () => {} },
       employeeId: 'staff-123',
-      salaryStructureHref: (id: string) => `${hrPaths.payroll.structure}?employeeId=${id}`,
+      salaryStructureHref,
+      month: dayjs('2026-10-01'),
+      selectedMonthKey: '2026-10',
       currentTabLabel: 'Work Calendars',
       currentWorkspace: { value: 'reviews', label: 'Reviews' },
       view: 'history',
@@ -135,10 +142,20 @@ describe('HR breadcrumb route contract', () => {
 
   it('matches the verified Run Payroll hierarchy and overview destination', () => {
     expect(trails(`${screenRoot}payroll/run-payroll/runPayroll.tsx`)[0]).toEqual([
-      { name: 'Payroll Management', href: '/hr/payroll' },
+      { name: 'Payroll Management', href: '/hr/payroll?month=2026-10' },
       { name: 'Run Payroll' },
     ]);
   });
+
+  it.each(Object.values(payrollDocumentPages).map(({ title }) => title))(
+    'retains the selected payroll month in the %s breadcrumb',
+    (title) => {
+      expect(trails(`${screenRoot}payroll/payslip-generation/index.tsx`, { title })[0]).toEqual([
+        { name: 'Payroll Management', href: '/hr/payroll?month=2026-10' },
+        { name: title },
+      ]);
+    }
+  );
 
   it.each([
     ['new', true, false, 'Create'],
@@ -164,13 +181,13 @@ describe('HR breadcrumb route contract', () => {
     const links = trails(`${screenRoot}payroll/structure/salary-editor-screen.tsx`)[0];
     expect(links).toEqual([
       { name: 'Payroll Management', href: '/hr/payroll' },
-      { name: 'Payroll Structure', href: '/hr/payroll/structure?employeeId=staff-123' },
-      { name: 'Edit Salary' },
+      { name: 'Staff Salaries', href: '/hr/payroll/structure?employeeId=staff-123' },
+      { name: 'Set Up Salary' },
     ]);
   });
 
   it('shows the I-card list as its current location without a sibling Directory ancestor', () => {
-    expect(trails(`${screenRoot}i-card/index.tsx`)[1]).toEqual([{ name: 'Staff I-Card' }]);
+    expect(trails(`${screenRoot}i-card/index.tsx`)).toEqual([[{ name: 'Staff I-Card' }]]);
   });
 
   it('keeps Document Types independent of its sibling Staff Directory', () => {
@@ -182,16 +199,21 @@ describe('HR breadcrumb route contract', () => {
     [{ id: 'template-123', name: 'Review Template' }, 'Update Staff I-Card'],
   ])(
     'describes I-card create/update state and reuses the existing return callback',
-    (selectedTemplate, current) => {
-      const close = vi.fn();
-      const links = trails(`${screenRoot}i-card/index.tsx`, {
-        selectedTemplate,
-        form: { onFalse: close },
+    (template, current) => {
+      const handleClose = vi.fn();
+      const requestNavigation = vi.fn();
+      const links = trails(`${screenRoot}i-card/employee-card-builder.tsx`, {
+        template,
+        handleClose,
+        navigation: { requestNavigation },
       })[0];
-      expect(links).toEqual([{ name: 'Staff I-Card', onClick: close }, { name: current }]);
+      expect(links).toEqual([
+        { name: 'Staff I-Card', onClick: expect.any(Function) },
+        { name: current },
+      ]);
       expect(links[0].href).toBeUndefined();
       links[0].onClick?.();
-      expect(close).toHaveBeenCalledOnce();
+      expect(requestNavigation).toHaveBeenCalledExactlyOnceWith(handleClose);
     }
   );
 

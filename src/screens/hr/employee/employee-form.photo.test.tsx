@@ -71,6 +71,7 @@ beforeEach(() => {
     city: { name: 'Ahmedabad' },
     pincode: '380001',
     shift: 'shift',
+    shiftEffectiveFrom: '2026-04-01',
   };
 });
 
@@ -96,6 +97,10 @@ it.each([false, true])('creates directory staff with photo selected: %s', async 
     email: 'synthetic@example.invalid',
     adharNo: '900123456789',
     panNo: 'ABCDE1234F',
+    initialWorkShiftAssignment: {
+      workShiftId: 'shift',
+      effectiveFrom: '2026-04-01',
+    },
   });
 });
 

@@ -150,6 +150,12 @@ The settings component suites cover draft preservation, optimistic concurrency, 
 The navigation component suite verifies exact Overview selection while retaining payroll ancestry.
 The shared ProgressBar currently adds a same-URL history guard entry; browser traversal coverage accounts for that existing behavior.
 
+## Staff identification fields
+
+In Add Staff, submit incomplete identification details and verify that Aadhaar and PAN each announce their own validation error and retain the other entered fields.
+On a phone, check that PAN requests an alphanumeric keyboard and Aadhaar requests a numeric keyboard.
+Enter synthetic values, save, and verify that the wizard advances and the staff record appears in Staff Directory.
+
 ## Staff terminology and policy setup regression coverage
 
 Run `e2e/hr/hr-staff-policy-navigation.spec.ts` and `e2e/hr/employee/employee-list.spec.ts` with the authenticated Chromium project.
@@ -379,6 +385,9 @@ At 390, 768 and 1440 px, inspect complete readiness labels and currency values, 
 The backend [calculation audit matrix](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/testing.md#final-calculation-audit-matrix) owns monetary and transaction acceptance.
 
 ## Payslip completion acceptance
+
+Verify the Monthly Payslips issue date and document history use the school calendar date from the official PDF when the browser is in another time zone.
+Run the HR breadcrumb contract checks to verify that all three payroll document pages link back to Payroll Management with the selected month.
 
 The [payslip specification](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/references/payslip-design.md) owns the acceptance matrix and implementation ledger.
 Run payslip-selection.test.ts, use-payslip-actions.test.tsx and payslip-document-action-dialog.test.tsx.
