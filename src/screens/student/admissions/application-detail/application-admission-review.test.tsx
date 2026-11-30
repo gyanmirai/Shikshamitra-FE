@@ -1,7 +1,7 @@
 import type { AdmissionApplication } from 'src/redux/student/admissions/admission-applications-api';
 
 import { vi, it, expect, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
+import { render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import { ApplicationAdmissionReview } from './application-admission-review';
 
@@ -58,12 +58,11 @@ it('shows direct small decisions and pending setup without a manual verification
   expect(
     screen.getByText('Division, GR number and roll number are completed in Student Setup.')
   ).toBeVisible();
-  const student = screen.getByLabelText('Student and class');
-  expect(within(student).getByText('QA Admission')).toBeVisible();
-  expect(within(student).getByText('Class 2')).toBeVisible();
-  const contact = screen.getByLabelText('Primary contact details');
-  expect(within(contact).getByText('QA Parent')).toBeVisible();
-  expect(within(contact).getByText('qa@example.test')).toBeVisible();
+  const summary = within(screen.getByRole('region', { name: 'Admission Summary' }));
+  expect(summary.getByText('QA Admission')).toBeVisible();
+  expect(summary.getByText('Class 2')).toBeVisible();
+  expect(summary.getByText('QA Parent')).toBeVisible();
+  expect(summary.getByText('qa@example.test')).toBeVisible();
   expect(screen.queryByText('Profile Review Rules')).not.toBeInTheDocument();
   expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
 });

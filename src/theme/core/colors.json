@@ -39,6 +39,9 @@
     "darker": "#7A4100",
     "contrastText": "#1C252E"
   },
+  "toast": {
+    "warningLightBackground": "#FFB82E"
+  },
   "error": {
     "lighter": "#FFE9D5",
     "light": "#FFAC82",

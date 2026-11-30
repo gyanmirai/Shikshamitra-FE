@@ -14,27 +14,28 @@ import {
 const VERSION_UNCHANGED = 'Admissions.FormVersionUnchanged';
 export const FORM_RESTORE_INVALID_DEFINITION = 'Admissions.FormRestoreInvalidDefinition';
 const VERSION_UNCHANGED_MESSAGE =
-  'This draft matches the latest published version. Make a change before publishing, or keep using the published version.';
+  'This draft is the same as the published form. Make and save a change before publishing.';
 
 export class UnchangedAdmissionFormError extends Error {}
 
 export function getUnchangedVersionMessage(errors: string[]) {
-  const error = errors.find((issue) => issue.startsWith(`${VERSION_UNCHANGED}:`));
-  if (!error) return null;
-  const version = error.slice(VERSION_UNCHANGED.length + 1);
-  return /^[1-9]\d*$/.test(version)
-    ? `This draft matches published v${version}. Make a change before publishing, or keep using v${version}.`
-    : VERSION_UNCHANGED_MESSAGE;
+  return errors.some((issue) => issue === VERSION_UNCHANGED || issue.startsWith(`${VERSION_UNCHANGED}:`))
+    ? VERSION_UNCHANGED_MESSAGE
+    : null;
 }
 
 export function getUnchangedVersionPublishError(error: unknown) {
   if (error instanceof UnchangedAdmissionFormError) return error;
-  const problem = parseApiProblemDetail(error);
-  return problem.errorCode === VERSION_UNCHANGED
-    ? new UnchangedAdmissionFormError(
-        problem.detail.startsWith('This draft matches') ? problem.detail : VERSION_UNCHANGED_MESSAGE
-      )
+  return parseApiProblemDetail(error).errorCode === VERSION_UNCHANGED
+    ? new UnchangedAdmissionFormError(VERSION_UNCHANGED_MESSAGE)
     : null;
+}
+
+export function getInvalidFormDefinitionIssues(error: unknown) {
+  const problem = error as { data?: { errorCode?: string; data?: { Errors?: unknown } } } | null;
+  if (problem?.data?.errorCode !== 'Admissions.FormInvalidDefinition') return null;
+  const issues = problem.data.data?.Errors;
+  return typeof issues === 'string' ? issues.split(';').map((issue) => issue.trim()).filter(Boolean) : [];
 }
 
 const VALIDATION_MESSAGES: Record<string, string> = {
@@ -74,7 +75,10 @@ export function formatAdmissionFormValidationError(error: string, ownerLabel?: s
   if (code === addressDependencyErrorCodes.order) return ownerLabel
     ? `${addressOrderMessage} Check the position of ${ownerLabel}.`
     : addressOrderMessage;
-  if (owner && FIELD_MESSAGES[code]) return `${ownerLabel || owner} ${FIELD_MESSAGES[code]}.`;
+  if (owner && FIELD_MESSAGES[code]) {
+    const fieldLabel = ownerLabel || (owner === 'APPLICANT_GENDER' ? 'Student gender' : owner);
+    return `${fieldLabel} ${FIELD_MESSAGES[code]}.`;
+  }
   return VALIDATION_MESSAGES[error] ?? 'Review the form settings before publishing.';
 }
 

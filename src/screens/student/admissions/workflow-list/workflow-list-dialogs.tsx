@@ -65,6 +65,7 @@ export function WorkflowListDialogs({ actions }: { actions: Actions }) {
   const pending = actions.pendingConfirmation;
   const deleting = pending?.action === 'delete';
   const reopening = pending?.action === 'reopen';
+  const publishing = pending?.action === 'publish';
   const busy = actions.confirmationBusy;
   const details = confirmationDetails[pending?.action ?? 'archive'];
   return (
@@ -100,7 +101,7 @@ export function WorkflowListDialogs({ actions }: { actions: Actions }) {
         onClose={actions.closeConfirmation}
         disableCancel={busy}
         disableEscapeKeyDown={busy}
-        icon={deleting ? 'error' : reopening ? 'info' : 'warning'}
+        icon={deleting ? 'error' : reopening ? 'info' : publishing ? 'success' : 'warning'}
         title={details.title}
         content={
           <Stack spacing={1.5}>

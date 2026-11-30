@@ -65,7 +65,6 @@ export function AdmissionOfferingActionDialog({
       aria-describedby="offering-action-description"
       showCloseButton={activating}
       cancelText={blocked ? 'Close' : 'Cancel'}
-      slotProps={activating ? { backdrop: { sx: { backdropFilter: 'blur(4px)' } } } : undefined}
       disableBackdropClick
       disableCancel={commanding}
       disableEscapeKeyDown={commanding}

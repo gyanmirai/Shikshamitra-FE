@@ -1280,6 +1280,7 @@ const formik = useFormik({
 - The Policies checklist at `src/screens/finance/settings/FeeStructure/Components/FeeStructurePoliciesStep.tsx` groups Collection and Refund attachments in one outlined MUI Card, using shared `FormSectionHeader` rows, theme status tokens, compact Edit/Select controls, and the existing picker/coverage dialogs. Display coverage only from the attached version's evidence; policy-selection readiness does not replace backend publication checks. Keep removal in the picker footer and preserve permission-aware removal when browsing replacements is unavailable.
 - Do not place long multi-step workflows inside a small dialog; use a page, drawer, or stepper when the task is larger than a focused decision or edit.
 - Do not place breadcrumbs, page-level filters, tables, or unrelated actions inside a dialog.
+- Use the shared `ConfirmDialog` for focused confirmation popups. The shared dialog theme adds a 4 px blur to the backdrop for `CustomDialog` and `ConfirmDialog` while keeping the dialog content sharp.
 - Keep keyboard focus, Escape behavior, close-button labeling, and mobile sizing provided by the shared dialog implementation.
 
 **Validation**
@@ -1702,6 +1703,7 @@ shikshaMitraToast.promise(saveRecord(payload).unwrap(), {
 
 - Always use `shikshaMitraToast`; do not import `toast` from `sonner` in feature code.
 - Select the severity that matches the outcome: success for completion, error for failure, warning for risk or prerequisite, and info for neutral context.
+- Filled warning toasts use the `toast.warningLightBackground` token in light mode. Dark mode and other warning surfaces use the standard Alert palette.
 - Always provide a concise, user-facing `message`; do not expose raw exceptions, stack traces, API payloads, internal IDs, or permission names.
 - Error messages must explain what failed and what the user can do next when recovery is possible.
 - Success messages should confirm the completed outcome and identify the affected record or task when that improves clarity.

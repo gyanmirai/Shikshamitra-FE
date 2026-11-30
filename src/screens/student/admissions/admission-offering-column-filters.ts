@@ -7,7 +7,6 @@ import type { AdmissionOfferingFilters } from './use-admission-offering-filters'
 export const offeringScopeColumns = {
   boardName: 'boardId',
   mediumName: 'mediumId',
-  stageName: 'stageId',
   standardName: 'standardId',
   availabilityStatus: 'availabilityStatus',
   configurationStatus: 'configurationStatus',
@@ -15,8 +14,7 @@ export const offeringScopeColumns = {
 
 export function offeringScopeChanges(
   criteria: IParams['filters'],
-  current: Pick<AdmissionOfferingFilters, 'boardId' | 'mediumId'> &
-    Partial<Pick<AdmissionOfferingFilters, 'stageId'>>
+  current: Pick<AdmissionOfferingFilters, 'boardId' | 'mediumId'>
 ): Partial<AdmissionOfferingFilters> {
   const changes: Partial<AdmissionOfferingFilters> = {};
   Object.entries(offeringScopeColumns).forEach(([column, field]) => {
@@ -31,12 +29,8 @@ export function offeringScopeChanges(
   });
   if (changes.boardId !== current.boardId) {
     changes.mediumId = '';
-    changes.stageId = '';
     changes.standardId = '';
   } else if (changes.mediumId !== current.mediumId) {
-    changes.stageId = '';
-    changes.standardId = '';
-  } else if (current.stageId !== undefined && changes.stageId !== current.stageId) {
     changes.standardId = '';
   }
   return changes;

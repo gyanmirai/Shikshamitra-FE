@@ -40,7 +40,6 @@ export default function AdmissionOfferingsScreen() {
   };
   const hasActiveFilters = Boolean(
     screen.filters.campusId ||
-    screen.filters.stageId ||
     screen.filters.standardId ||
     screen.filters.isActive ||
     screen.filters.availabilityStatus ||
@@ -107,7 +106,6 @@ export default function AdmissionOfferingsScreen() {
         filterAction={
           <>
             <AdmissionOfferingMoreFilters
-              cycle={screen.cycle}
               values={screen.filters}
               onChange={screen.update}
             />

@@ -334,6 +334,36 @@ it('displays saved physical dimensions and follows presets and orientation in th
   expect(preview.getByText('Portrait')).toBeVisible();
 });
 
+it('summarizes the fields and enabled sides of the current template', () => {
+  const template = createStudentICardTemplate();
+  const layout = JSON.parse(template.layoutJson!);
+  renderTemplateEditor({
+    ...template,
+    fields: ['StudentName'],
+    showPhoto: false,
+    showQrCode: false,
+    layoutJson: JSON.stringify({
+      ...layout,
+      front: {
+        elements: layout.front.elements.map((element: { fieldKey?: string }) => ({
+          ...element,
+          visible: element.fieldKey === 'StudentName',
+        })),
+      },
+      back: { elements: [] },
+    }),
+  });
+
+  const fields = within(screen.getByRole('region', { name: 'Included Fields' }));
+  const preview = within(screen.getByRole('region', { name: 'Template Preview' }));
+  expect(fields.getByText('Student Name')).toBeVisible();
+  expect(preview.getByText('Front and back')).toBeVisible();
+
+  fireEvent.click(screen.getByRole('button', { name: /Formal Student/ }));
+  expect(fields.getByText('Student Name')).toBeVisible();
+  expect(preview.getByText('Front only')).toBeVisible();
+});
+
 it('shows both sides of each preset and previews orientation while a blank name blocks Next and Save', () => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
     width: 210,

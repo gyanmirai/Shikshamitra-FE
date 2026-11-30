@@ -1,6 +1,6 @@
 import { View } from '@react-pdf/renderer';
 
-import { PRINT_MM } from './form-print-advanced-layout';
+import { PRINT_MM, PRINT_SAFE_EDGE_MM, PRINT_BORDER_GAP_MM } from './form-print-advanced-layout';
 
 import type { AdvancedPrintOptions } from './form-print-advanced-layout';
 
@@ -15,8 +15,10 @@ export function AdmissionPrintPageBorder({
 }) {
   if (!border.enabled) return null;
 
-  // Keep the frame outside the content without changing the page layout.
-  const inset = Math.min(border.inset * PRINT_MM, margin - 2 * PRINT_MM);
+  const inset = Math.min(
+    Math.max(border.inset, PRINT_SAFE_EDGE_MM) * PRINT_MM,
+    margin - PRINT_BORDER_GAP_MM * PRINT_MM
+  );
   const borderWidth = { thin: 0.5, medium: 1, thick: 1.5 }[border.thickness];
   const rounded = border.corners === 'rounded';
 

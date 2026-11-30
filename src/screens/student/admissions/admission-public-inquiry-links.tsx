@@ -626,6 +626,7 @@ export function AdmissionPublicInquiryLinks({
             directActionLimit={link.isActive ? 1 : 0}
             placement="top-right"
             moreLabel={`More Actions For ${link.name}`}
+            moreTooltip="More actions"
             sx={{
               justifyContent: 'flex-end',
               gap: 1,
@@ -725,7 +726,7 @@ export function AdmissionPublicInquiryLinks({
       <CustomDialog
         open={Boolean(viewLink) && !regenerateTarget}
         handleClose={() => setViewLinkId(null)}
-        title={viewLink ? `Inquiry Link: ${viewLink.name}` : 'Inquiry Link Details'}
+        title="Inquiry Link Details"
         titleInfo="Review the saved admission period, inquiry form, source and availability of this link."
         titleInfoPlacement="right"
         hasForm={false}

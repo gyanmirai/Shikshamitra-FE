@@ -5,13 +5,14 @@ import { it, vi, expect } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
-import { render, screen, within, waitFor } from '@testing-library/react';
+import { render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
 
 import { addAddressFieldGroup } from './address-field-group';
 import { FormBuilderSections } from './form-builder-sections';
 import { addAcademicClassSelector } from './academic-class-selector';
 import { newField, getBlankAdmissionFormInitialValues } from './form-dialog-model';
+import { FormBuilderUnitActions } from './components/form-builder-unit-actions';
 
 const warning = vi.hoisted(() => vi.fn());
 vi.mock('src/components/toast', async (importOriginal) => {
@@ -52,6 +53,31 @@ function renderBuilder(
 function savedForm(): CreateUpdateAdmissionForm {
   return JSON.parse(screen.getByTestId('form-json').textContent ?? '{}');
 }
+
+it.each(['step', 'field'] as const)(
+  'shows concise overflow help for a builder %s',
+  async (unit) => {
+    const onEdit = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <ThemeProvider theme={createTheme(defaultSettings)}>
+        <FormBuilderUnitActions
+          name="Student details"
+          unit={unit}
+          onEdit={onEdit}
+          onDelete={vi.fn()}
+        />
+      </ThemeProvider>
+    );
+
+    const moreActions = screen.getByRole('button', { name: `Actions For Student details ${unit}` });
+    fireEvent.mouseOver(moreActions);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/^More actions$/);
+    await user.click(moreActions);
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    expect(onEdit).toHaveBeenCalledOnce();
+  }
+);
 
 it('moves the whole address group to another step and removes only that group after confirmation', async () => {
   const user = userEvent.setup({ delay: null });

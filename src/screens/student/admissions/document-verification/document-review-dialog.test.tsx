@@ -63,6 +63,7 @@ describe('document review commands', { timeout: 15000 }, () => {
     const dialog = await openReview();
     expect(dialog.queryByRole('textbox', { name: 'Notes' })).not.toBeInTheDocument();
     expect(dialog.queryByRole('textbox', { name: /Reason/i })).not.toBeInTheDocument();
+    expect(dialog.getAllByRole('button', { name: /^close$/i })).toHaveLength(1);
     await userEvent.click(dialog.getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(submitted).toEqual({
@@ -143,7 +144,6 @@ describe('document review commands', { timeout: 15000 }, () => {
       expect(dialog.queryByRole('textbox', { name: 'Notes' })).not.toBeInTheDocument();
       expect(dialog.getByRole('button', { name: 'close' })).toBeDisabled();
       expect(dialog.getByRole('button', { name: 'Reject' })).toBeDisabled();
-      expect(dialog.getByRole('button', { name: 'close' })).toBeDisabled();
       expect(dialog.queryByRole('button', { name: /History/ })).not.toBeInTheDocument();
       await userEvent.keyboard('{Escape}');
       fireEvent.click(approve);

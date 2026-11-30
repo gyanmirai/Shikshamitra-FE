@@ -23,29 +23,41 @@ it('does not use the guide stage as an Offering School Level filter', () => {
   mocks.embedded = true;
   mocks.query = 'stage=admissions&setting=admission-offerings&guideYear=year-a';
   const { result } = renderHook(() => useAdmissionOfferingFilters());
-  expect(result.current.filters.stageId).toBe('');
+  expect(result.current.filters).not.toHaveProperty('stageId');
 });
 
 it('keeps embedded Offering filters local without replacing the guide URL', () => {
   mocks.embedded = true;
   mocks.query = 'stage=admissions&setting=admission-offerings&guideYear=year-a';
   const { result } = renderHook(() => useAdmissionOfferingFilters());
-  act(() => result.current.update({ stageId: 'primary-stage', search: 'Class 1' }));
-  expect(result.current.filters).toMatchObject({ stageId: 'primary-stage', search: 'Class 1' });
+  act(() => result.current.update({ search: 'Class 1' }));
+  expect(result.current.filters.search).toBe('Class 1');
   expect(mocks.replace).not.toHaveBeenCalled();
 });
 
-it('retains shareable School Level filtering on the standalone Offering page', () => {
-  mocks.query = 'stage=primary-stage&page=3&size=25';
+it('ignores legacy School Level filters while retaining supported URL filters', () => {
+  const nameFilter = { column: 'name', type: 'contains', value: 'General', valueType: 'string' };
+  const criteria = [
+    { column: 'stageName', type: 'equals', value: 'primary-stage', valueType: 'enum' },
+    nameFilter,
+  ];
+  mocks.query = new URLSearchParams({
+    stage: 'primary-stage',
+    page: '3',
+    size: '25',
+    filters: JSON.stringify(criteria),
+  }).toString();
   const { result } = renderHook(() => useAdmissionOfferingFilters());
+  expect(result.current.filters).not.toHaveProperty('stageId');
   expect(result.current.filters).toMatchObject({
-    stageId: 'primary-stage',
+    columnFilters: JSON.stringify([nameFilter]),
     page: 2,
     rowsPerPage: 25,
   });
   act(() => result.current.update({ search: 'Class 1' }));
   const params = new URL(mocks.replace.mock.lastCall![0], 'http://localhost').searchParams;
-  expect(params.get('stage')).toBe('primary-stage');
+  expect(params.has('stage')).toBe(false);
+  expect(params.get('filters')).toBe(JSON.stringify([nameFilter]));
   expect(params.get('search')).toBe('Class 1');
   expect(params.has('page')).toBe(false);
 });

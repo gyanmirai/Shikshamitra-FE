@@ -14,6 +14,8 @@ import type {
 } from './form-print-model';
 
 export const PRINT_MM = 72 / 25.4;
+export const PRINT_SAFE_EDGE_MM = 6;
+export const PRINT_BORDER_GAP_MM = 2;
 export const formatAdmissionPrintPhotoSize = (width: number, height: number) => {
   const toMillimeters = (points: number) => Math.round((points * 10) / PRINT_MM) / 10;
   return `${toMillimeters(width)} × ${toMillimeters(height)} mm`;
@@ -51,9 +53,19 @@ export function advancedPrintGeometry(
 ) {
   const size = PRINT_PAPER_POINTS[model.settings.paperSize] ?? PRINT_PAPER_POINTS.A4;
   const [width, height] = options.paper.orientation === 'landscape' ? [...size].reverse() : size;
-  const margins = Object.fromEntries(
-    Object.entries(options.paper.margins).map(([side, mm]) => [side, mm * PRINT_MM])
-  ) as Record<'top' | 'right' | 'bottom' | 'left', number>;
+  const borderClearance = options.border.enabled ? PRINT_SAFE_EDGE_MM + PRINT_BORDER_GAP_MM : 0;
+  const { footer } = options;
+  const hasFooter =
+    footer.placement !== 'none' &&
+    (footer.pageNumbers || footer.formTitle || footer.schoolName || footer.registrationReference);
+  const minimumBottom = Math.max(borderClearance, hasFooter ? PRINT_SAFE_EDGE_MM : 0);
+  const { margins: paperMargins } = options.paper;
+  const margins = {
+    top: Math.max(paperMargins.top, borderClearance) * PRINT_MM,
+    right: Math.max(paperMargins.right, borderClearance) * PRINT_MM,
+    bottom: Math.max(paperMargins.bottom, minimumBottom) * PRINT_MM,
+    left: Math.max(paperMargins.left, borderClearance) * PRINT_MM,
+  };
   return { width, height, margins, contentWidth: width - margins.left - margins.right };
 }
 

@@ -52,6 +52,9 @@ it('preserves control-level feedback without an overlay while locking custom con
   expect(screen.getByRole('button')).toBeVisible();
   expect(screen.getByRole('button')).toBeDisabled();
   expect(screen.getByRole('link').closest('[inert]')).not.toBeNull();
-  expect(screen.getByRole('status', { name: 'Finalizing admission…' })).toBeInTheDocument();
+  expect(screen.getByRole('status', { name: 'Finalizing admission…' })).toHaveStyle({
+    width: '1px',
+    height: '1px',
+  });
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
 });

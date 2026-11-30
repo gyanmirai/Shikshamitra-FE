@@ -213,7 +213,7 @@ describe('Admission Offering form rules', () => {
     });
   });
 
-  it('allows incomplete bulk configuration only when saving inactive', async () => {
+  it('requires workflow and inquiry selections for inactive bulk creation', async () => {
     const admissionCycle: AdmissionCycle = {
       id: 'cycle',
       name: 'General Admission',
@@ -239,10 +239,19 @@ describe('Admission Offering form rules', () => {
       isActive: false,
     };
 
-    await expect(bulkOfferingSchema.validate(draft)).resolves.toMatchObject({ isActive: false });
-    await expect(bulkOfferingSchema.validate({ ...draft, isActive: true })).rejects.toThrow(
-      /required for activation/
+    await expect(bulkOfferingSchema.validateAt('workflowDefinitionId', draft)).rejects.toThrow(
+      'Select a published workflow.'
     );
+    await expect(bulkOfferingSchema.validateAt('inquiryFormDefinitionId', draft)).rejects.toThrow(
+      'Select a published inquiry form.'
+    );
+    await expect(
+      bulkOfferingSchema.validate({
+        ...draft,
+        workflowDefinitionId: 'workflow',
+        inquiryFormDefinitionId: 'inquiry',
+      })
+    ).resolves.toMatchObject({ isActive: false });
   });
 
   it('derives only valid child options for the selected hierarchy', () => {

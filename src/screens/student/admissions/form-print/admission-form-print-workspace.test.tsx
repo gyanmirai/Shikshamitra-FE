@@ -250,6 +250,31 @@ describe('Registration print workspace controls', () => {
     expect(onSettingsChange).not.toHaveBeenCalled();
   });
 
+  it('shows the selected paper and prints the same regenerated PDF after switching to Letter', () => {
+    const onSettingsChange = vi.fn();
+    mocks.preview.mockImplementation((model) => ({
+      url: `blob:${model.settings.paperSize}`,
+      loading: false,
+      error: false,
+    }));
+    render(
+      <AdmissionFormPrintWorkspace form={form} readOnly onSettingsChange={onSettingsChange} />
+    );
+
+    expect(screen.getByText('A4 · Portrait')).toBeVisible();
+    expect(screen.getByTestId('pdf-preview')).toHaveTextContent('blob:A4');
+    fireEvent.click(screen.getByRole('button', { name: 'Print' }));
+    expect(mocks.print).toHaveBeenLastCalledWith('blob:A4');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Paper size' }), {
+      target: { value: 'LETTER' },
+    });
+    expect(screen.getByText('Letter · Portrait')).toBeVisible();
+    expect(screen.getByTestId('pdf-preview')).toHaveTextContent('blob:LETTER');
+    fireEvent.click(screen.getByRole('button', { name: 'Print' }));
+    expect(mocks.print).toHaveBeenLastCalledWith('blob:LETTER');
+    expect(onSettingsChange).not.toHaveBeenCalled();
+  });
+
   it('prints a filled builder example without querying applicant-specific choices', () => {
     render(<AdmissionFormPrintWorkspace form={form} sampleDetails />);
     expect(mocks.preview.mock.lastCall![0].registrationNumber).toBe('');

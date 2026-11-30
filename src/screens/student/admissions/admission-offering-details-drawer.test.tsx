@@ -131,7 +131,7 @@ describe('Admission offering details drawer', () => {
     expect(
       screen.getByRole('presentation').querySelector('.MuiDrawer-paperAnchorRight')
     ).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Class 1 Admission' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Offering Details' })).toBeVisible();
     expect(
       screen.getByRole('button', { name: 'Admission Offering Details information' })
     ).toBeVisible();

@@ -179,10 +179,11 @@ function SessionSetupContent({
     form.dirty || Boolean(pending.current),
     busy || form.isSubmitting,
     true,
-    undefined,
-    pending.current
-      ? 'The last confirmation response was not received. Retry Submit to check the same request safely before closing.'
-      : undefined
+    {
+      description: pending.current
+        ? 'The last confirmation response was not received. Retry Submit to check the same request safely before closing.'
+        : undefined,
+    }
   );
   const close = () => guard.requestNavigation(() => closeAfterExit(onClose));
   const disabled =

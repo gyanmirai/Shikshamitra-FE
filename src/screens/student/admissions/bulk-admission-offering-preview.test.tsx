@@ -115,7 +115,7 @@ describe('Bulk offering preview', () => {
     expect(screen.getByText('Resolve the class issues before creating offerings.')).toBeVisible();
   });
 
-  it('does not block inactive preparation for activation-only issues', () => {
+  it('omits missing-selection reminders and preserves inactive readiness status', () => {
     renderPreview(
       preview([
         {
@@ -123,18 +123,21 @@ describe('Bulk offering preview', () => {
           canActivate: false,
           errors: [
             { code: 'WorkflowRequired', message: 'Select a published workflow before activation.' },
+            { code: 'InquiryFormMissing', message: 'Select an inquiry form before activation.' },
+            { code: 'ApplicationFormMissing', message: 'Select a registration form in the workflow.' },
           ],
         },
       ])
     );
     expect(screen.getByText('Ready to Create')).toBeVisible();
     expect(screen.getByText(/configuration needs attention before activation/)).toBeVisible();
-    expect(screen.getByText(/Select a published workflow before activation\./)).toBeVisible();
+    expect(screen.queryByText('Configuration Checks')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Select (a|an) (published workflow|inquiry form|registration form)/)).not.toBeInTheDocument();
   });
 
   it('shows common configuration issues once while keeping duplicate issues attached to each class', () => {
     const errors = [
-      { code: 'WorkflowRequired', message: 'Choose a published workflow.' },
+      { code: 'ApplicationFormMissing', message: 'Select a registration form in the workflow.' },
       { code: 'OfferingDuplicate', message: 'An offering already exists for this class.' },
     ];
     renderPreview(
@@ -147,7 +150,7 @@ describe('Bulk offering preview', () => {
       ),
       false
     );
-    expect(screen.getAllByText(/Choose a published workflow\./)).toHaveLength(1);
+    expect(screen.getAllByText(/Select a registration form in the workflow\./)).toHaveLength(1);
     expect(screen.getByText('Configuration Checks')).toBeVisible();
     expect(screen.getByText('Published Workflow')).toBeVisible();
     expect(screen.getAllByText('An offering already exists for this class.')).toHaveLength(2);
@@ -182,7 +185,7 @@ describe('Bulk offering preview', () => {
             canSaveInactive: false,
             canActivate: false,
             errors: [
-              { code: 'InquiryFormMissing', message: 'Published Inquiry Form is required.' },
+              { code: 'InquiryFormNotPublished', message: 'The selected Inquiry form is no longer published.' },
               { code: 'Duplicate', message: 'An offering already exists for this class.' },
             ],
           },
@@ -193,10 +196,10 @@ describe('Bulk offering preview', () => {
     );
     const inquiry = screen.getByText('Inquiry Form').parentElement!;
     expect(
-      within(inquiry).getByText('Before Activation: Published Inquiry Form is required.')
+      within(inquiry).getByText('The selected Inquiry form is no longer published.')
     ).toBeVisible();
     const row = screen.getByText('Class 1').closest('tr')!;
-    expect(within(row).queryByText(/Published Inquiry Form/)).not.toBeInTheDocument();
+    expect(within(row).queryByText(/selected Inquiry form/)).not.toBeInTheDocument();
     expect(within(row).getByText('An offering already exists for this class.')).toBeVisible();
   });
 

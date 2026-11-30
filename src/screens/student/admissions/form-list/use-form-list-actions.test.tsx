@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import type {
   AdmissionForm,
   CreateUpdateAdmissionForm,
@@ -15,7 +16,7 @@ const publication = vi.hoisted(() => ({ validate: vi.fn(), publish: vi.fn() }));
 const saving = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), version: vi.fn(), clone: vi.fn() }));
 const deletion = vi.hoisted(() => ({ remove: vi.fn() }));
 const freshForm = vi.hoisted(() => ({ load: vi.fn() }));
-const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
+const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }));
 const navigation = vi.hoisted(() => ({ push: vi.fn() }));
 
 vi.mock('next/navigation', () => ({ useRouter: () => navigation }));
@@ -126,11 +127,8 @@ describe('useFormListActions editor mode', () => {
           </button>
           <AdmissionFormPublishDialog
             form={actions.pendingPublish}
-            issues={actions.publishIssues}
-            validating={actions.validatingPublish}
             publishing={actions.publishing}
             onClose={actions.clearPendingPublish}
-            onEdit={actions.editPendingPublish}
             onPublish={actions.confirmPublish}
           />
         </>
@@ -138,11 +136,22 @@ describe('useFormListActions editor mode', () => {
     }
     render(<TablePublication />);
     fireEvent.click(screen.getByRole('button', { name: 'Publish from table' }));
-    await screen.findByRole('dialog', { name: 'Form Needs Changes' });
-    expect(screen.getByText('APPLICANT_GENDER needs valid choices.')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
+    await screen.findByRole('dialog', { name: 'Publish Form?' });
+    expect(publication.validate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
+    expect(screen.queryByRole('dialog', { name: 'Form Needs Changes' })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(publication.publish).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Draft' }));
+    const notice = toast.error.mock.lastCall![0] as {
+      message: string;
+      alertProps: (id: string) => { action: ReactElement };
+    };
+    expect(notice.message).toContain('Student gender needs valid choices.');
+    render(notice.alertProps('publish-issue').action);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit draft' }));
+    expect(toast.dismiss).toHaveBeenCalledWith('publish-issue');
+    expect(freshForm.load).toHaveBeenCalledWith('draft', false);
     expect(screen.getByLabelText('Editing form')).toHaveTextContent('draft');
     fireEvent.click(await screen.findByRole('button', { name: 'Save correction' }));
     await waitFor(() => expect(screen.getByLabelText('Editing form')).toBeEmptyDOMElement());
@@ -299,7 +308,7 @@ describe('useFormListActions editor mode', () => {
     });
   });
 
-  it('blocks table publication and gives the latest published version when a draft matches it', async () => {
+  it('explains that an unchanged draft needs a saved change', async () => {
     publication.validate.mockReturnValue({
       unwrap: async () => ({ isValid: false, errors: ['Admissions.FormVersionUnchanged:3'] }),
     });
@@ -307,14 +316,18 @@ describe('useFormListActions editor mode', () => {
     await act(async () => {
       await result.current.requestPublish({ id: 'draft', version: 4 } as AdmissionForm);
     });
-    expect(result.current.publishIssues).toEqual([
-      'This draft matches published v3. Make a change before publishing, or keep using v3.',
-    ]);
-    expect(await result.current.confirmPublish()).toBe(false);
+    await act(async () => {
+      expect(await result.current.confirmPublish()).toBe(false);
+    });
+    expect(result.current.pendingPublish).toBeNull();
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith({
+      message: 'This draft is the same as the published form. Make and save a change before publishing.',
+      alertProps: expect.any(Function),
+    });
     expect(publication.publish).not.toHaveBeenCalled();
   });
 
-  it('shows the matching version if the publish endpoint rejects after a passing table check', async () => {
+  it('uses the same actionable toast if the publish endpoint finds the draft unchanged', async () => {
     const message =
       'This draft matches published v3. Make a change before publishing, or keep using v3.';
     publication.validate.mockReturnValue({ unwrap: async () => ({ isValid: true, errors: [] }) });
@@ -340,7 +353,11 @@ describe('useFormListActions editor mode', () => {
     await act(async () => {
       expect(await result.current.confirmPublish()).toBe(false);
     });
-    expect(result.current.publishIssues).toEqual([message]);
+    expect(result.current.pendingPublish).toBeNull();
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith({
+      message: 'This draft is the same as the published form. Make and save a change before publishing.',
+      alertProps: expect.any(Function),
+    });
     expect(await result.current.confirmPublish()).toBe(false);
     expect(publication.publish).toHaveBeenCalledOnce();
   });
@@ -393,7 +410,7 @@ describe('useFormListActions editor mode', () => {
     expect(publication.publish).not.toHaveBeenCalled();
   });
 
-  it('shows form validation issues before publishing a draft', async () => {
+  it('shows the specific layout correction in the toast', async () => {
     publication.validate.mockReturnValue({
       unwrap: () =>
         Promise.resolve({ isValid: false, errors: ['Admissions.FormStepperRequiresTwoSteps'] }),
@@ -406,12 +423,16 @@ describe('useFormListActions editor mode', () => {
         concurrencyStamp: 'current',
       } as AdmissionForm);
     });
+    await act(async () => {
+      expect(await result.current.confirmPublish()).toBe(false);
+    });
 
     expect(publication.validate).toHaveBeenCalledWith('draft');
     expect(publication.publish).not.toHaveBeenCalled();
-    expect(result.current.publishIssues).toEqual([
-      'Add a second step or change the form layout to Single page before publishing.',
-    ]);
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith({
+      message: 'Add a second step or change the form layout to Single page before publishing.',
+      alertProps: expect.any(Function),
+    });
   });
 
   it('publishes a valid draft directly without a review request', async () => {
@@ -427,7 +448,7 @@ describe('useFormListActions editor mode', () => {
         concurrencyStamp: 'current',
       } as AdmissionForm);
     });
-    expect(result.current.publishIssues).toEqual([]);
+    expect(publication.validate).not.toHaveBeenCalled();
     await act(async () => {
       await result.current.confirmPublish();
     });

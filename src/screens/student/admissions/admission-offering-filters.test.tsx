@@ -1,34 +1,36 @@
 import type { AdmissionCycle } from 'src/redux/student/admissions/admission-cycles-api';
 
-import { vi, it, expect, describe } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { render, screen } from '@testing-library/react';
+import { vi, it, expect, describe, afterEach } from 'vitest';
 import { defaultSettings } from 'src/components/settings/config-settings';
 
 import { AdmissionOfferingFilters } from './admission-offering-filters';
 
 import type { AdmissionOfferingFilters as FilterValues } from './use-admission-offering-filters';
 
+const hierarchy = vi.hoisted(() => ({
+  currentData: {
+    items: [
+      {
+        id: 'stage-1',
+        label: 'Primary',
+        boardId: 'board-1',
+        boardName: 'CBSE',
+        mediumId: 'medium-1',
+        mediumName: 'English',
+      },
+    ],
+  },
+  isFetching: false,
+  isError: false,
+  refetch: vi.fn(),
+}));
+const hierarchyQuery = vi.hoisted(() => ({ result: {} as Partial<typeof hierarchy> }));
 vi.mock('src/redux/academicOrganizationOptions/academicOrganizationOptionsApi', () => ({
-  useGetAcademicOrganizationOptionsQuery: () => ({
-    currentData: {
-      items: [
-        {
-          id: 'stage-1',
-          label: 'Primary',
-          boardId: 'board-1',
-          boardName: 'CBSE',
-          mediumId: 'medium-1',
-          mediumName: 'English',
-        },
-      ],
-    },
-    isFetching: false,
-    isError: false,
-    refetch: vi.fn(),
-  }),
+  useGetAcademicOrganizationOptionsQuery: () => ({ ...hierarchy, ...hierarchyQuery.result }),
 }));
 
 vi.mock('src/redux/class/classApi', () => ({
@@ -49,7 +51,6 @@ const values: FilterValues = {
   campusId: '',
   boardId: '',
   mediumId: '',
-  stageId: '',
   standardId: '',
   isActive: '',
   availabilityStatus: '',
@@ -60,12 +61,13 @@ const values: FilterValues = {
   rowsPerPage: 10,
 };
 
-const renderFilters = (filters: FilterValues) => {
+const renderFilters = (filters: FilterValues, scope?: { cycle: AdmissionCycle | null; cyclesLoading?: boolean }) => {
   const onChange = vi.fn();
   render(
     <ThemeProvider theme={createTheme(defaultSettings)}>
       <AdmissionOfferingFilters
-        cycle={cycle}
+        cycle={scope ? scope.cycle : cycle}
+        cyclesLoading={scope?.cyclesLoading}
         values={filters}
         onChange={onChange}
         filterAction={<button type="button">Filters</button>}
@@ -76,6 +78,30 @@ const renderFilters = (filters: FilterValues) => {
 };
 
 describe('Admission Offering primary filters', () => {
+  afterEach(() => {
+    hierarchyQuery.result = {};
+  });
+
+  it.each(['cycle', 'hierarchy'])('shows Board and Medium skeletons while the %s loads', (phase) => {
+    if (phase === 'cycle') {
+      renderFilters(values, { cycle: null, cyclesLoading: true });
+    } else {
+      hierarchyQuery.result = { isFetching: true, currentData: undefined };
+      renderFilters(values);
+    }
+    expect(screen.queryByRole('combobox', { name: 'Board' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Medium' })).not.toBeInTheDocument();
+    expect(document.querySelectorAll('.MuiSkeleton-root')).toHaveLength(phase === 'cycle' ? 3 : 2);
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeVisible();
+  });
+
+  it('keeps loaded Board and Medium visible during a background refresh', () => {
+    hierarchyQuery.result = { isFetching: true };
+    renderFilters({ ...values, boardId: 'board-1', mediumId: 'medium-1' });
+    expect(screen.getByRole('combobox', { name: 'Board' })).toHaveTextContent('CBSE');
+    expect(screen.getByRole('combobox', { name: 'Medium' })).toHaveTextContent('English');
+  });
+
   it('shows Board, Medium, and Class outside advanced filters and resets descendants on Board change', async () => {
     const user = userEvent.setup();
     const onChange = renderFilters(values);
@@ -91,7 +117,6 @@ describe('Admission Offering primary filters', () => {
     expect(onChange).toHaveBeenCalledWith({
       boardId: 'board-1',
       mediumId: '',
-      stageId: '',
       standardId: '',
     });
   });

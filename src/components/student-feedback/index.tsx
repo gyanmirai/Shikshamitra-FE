@@ -15,8 +15,10 @@ export type StudentFeedbackProps = AlertProps & {
   notificationKey: string;
   /** Request failures use toast; inline/persistent are reserved for local validation and business state. */
   presentation?: Presentation;
-  /** Optional recovery control inside a request-failure toast; never creates a page action row. */
+  /** Optional action inside the toast. */
   toastAction?: ReactNode;
+  /** Keep actionable feedback within the drawer or dialog that owns it. */
+  toasterId?: string;
   closeDisabled?: boolean;
   ref?: Ref<HTMLDivElement>;
   /** Additional identity for persisted user-specific notices or record-specific contexts. */
@@ -81,6 +83,7 @@ export function StudentFeedback({
   scopeKey: noticeScope,
   presentation = 'toast',
   toastAction,
+  toasterId,
   severity = 'success',
   children,
   action,
@@ -99,7 +102,13 @@ export function StudentFeedback({
   const text = messageText(children).replace(/\s+/g, ' ').trim();
   // Identical notices in nested/sibling regions share an announcement. JSX identity,
   // event handlers, sx and loading/disabled action changes do not create new events.
-  const signature = JSON.stringify([scope, noticeScope, severity, text || notificationKey]);
+  const signature = JSON.stringify([
+    scope,
+    noticeScope,
+    toasterId,
+    severity,
+    text || notificationKey,
+  ]);
 
   useEffect(() => {
     latest.current = { children, toastAction, onClose, closeDisabled, closeText };
@@ -110,6 +119,7 @@ export function StudentFeedback({
     return acquireNotice(signature, () =>
       shikshaMitraToast[severity]({
         message: latest.current.children,
+        ...(toasterId && { toasterId }),
         alertProps: (toastId: string | number) => ({
           action: presentation === 'toast' ? latest.current.toastAction : undefined,
           closeText: latest.current.closeText,
@@ -121,7 +131,7 @@ export function StudentFeedback({
         }),
       })
     );
-  }, [presentation, severity, signature, text]);
+  }, [presentation, severity, signature, text, toasterId]);
 
   // A toast must not leave an orphan Retry/Reload row in the page. Local validation
   // and business blockers explicitly opt into inline/persistent presentation below.
@@ -169,7 +179,15 @@ export function StudentFeedback({
 /** Shared tables retain their existing behavior outside the Student workspace. */
 export function StudentScopedFeedback(props: StudentFeedbackProps) {
   const scope = useContext(FeedbackScope);
-  const { notificationKey, presentation, closeDisabled, scopeKey, ...alertProps } = props;
+  const {
+    notificationKey,
+    presentation,
+    closeDisabled,
+    scopeKey,
+    toastAction,
+    toasterId,
+    ...alertProps
+  } = props;
   return scope == null ? (
     <Alert {...alertProps} />
   ) : (

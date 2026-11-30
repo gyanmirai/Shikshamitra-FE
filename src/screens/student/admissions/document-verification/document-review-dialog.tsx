@@ -43,7 +43,9 @@ export function DocumentReviewDialog({
     readOnly,
     snapshot.summary.policy?.allowWaivers === true
   );
-  const canApprove = actions.includes('accept') && !disabled && !action && permissions.view;
+  const showApprove = actions.includes('accept');
+  const showReject = actions.includes('reject');
+  const canApprove = showApprove && !disabled && !action && permissions.view;
   const { formik, error } = useDocumentActionForm({
     ...snapshot,
     action: 'accept',
@@ -140,43 +142,35 @@ export function DocumentReviewDialog({
             </Box>
           </DialogScrollContent>
         </Box>
-        <DialogActions sx={{ px: 2, py: 1, flexWrap: 'wrap' }}>
-          <Button
-            size="small"
-            variant="outlined"
-            disabled={formik.isSubmitting || Boolean(action)}
-            startIcon={<Iconify icon="mdi:close" />}
-            onClick={onClose}
-            sx={{ mr: 'auto' }}
-          >
-            Close
-          </Button>
-          {actions.includes('reject') && (
-            <Button
-              size="small"
-              variant="outlined"
-              color="error"
-              disabled={locked}
-              startIcon={<Iconify icon="mdi:close" />}
-              onClick={() => chooseAction('reject')}
-            >
-              Reject
-            </Button>
-          )}
-          {actions.includes('accept') && (
-            <Button
-              size="small"
-              variant="contained"
-              disabled={!canApprove || formik.isSubmitting}
-              loading={formik.isSubmitting}
-              loadingPosition="start"
-              startIcon={<Iconify icon={documentReviewActionIcons.accept} />}
-              onClick={() => formik.handleSubmit()}
-            >
-              Approve
-            </Button>
-          )}
-        </DialogActions>
+        {(showReject || showApprove) && (
+          <DialogActions sx={{ px: 2, py: 1, flexWrap: 'wrap' }}>
+            {showReject && (
+              <Button
+                size="small"
+                variant="outlined"
+                color="error"
+                disabled={locked}
+                startIcon={<Iconify icon="mdi:close" />}
+                onClick={() => chooseAction('reject')}
+              >
+                Reject
+              </Button>
+            )}
+            {showApprove && (
+              <Button
+                size="small"
+                variant="contained"
+                disabled={!canApprove || formik.isSubmitting}
+                loading={formik.isSubmitting}
+                loadingPosition="start"
+                startIcon={<Iconify icon={documentReviewActionIcons.accept} />}
+                onClick={() => formik.handleSubmit()}
+              >
+                Approve
+              </Button>
+            )}
+          </DialogActions>
+        )}
       </CustomDialog>
       {action && (
         <DocumentActionDialog

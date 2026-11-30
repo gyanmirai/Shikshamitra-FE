@@ -15,6 +15,9 @@ import { AdmissionCycleDialog } from './admission-cycle-dialog';
 
 import type { AdmissionCycleDialogProps } from './admission-cycle-dialog';
 
+const errorToast = vi.hoisted(() => vi.fn());
+vi.mock('src/components/toast', () => ({ shikshaMitraToast: { error: errorToast } }));
+
 ['mdi:information-outline', 'basil:cross-solid', 'material-symbols-light:save'].forEach((name) => {
   addIcon(name, { body: '<path d="M0 0h16v16H0z"/>', width: 16, height: 16 });
 });
@@ -49,6 +52,15 @@ const editingCycle = {
 };
 
 describe('admission cycle dialog', () => {
+  it('blurs the page behind the edit form', () => {
+    renderDateDialog({ editingCycle });
+
+    const dialog = screen.getByRole('dialog', { name: 'Edit Admission Cycle' });
+    const backdrop = dialog.closest('.MuiDialog-root')!.querySelector('.MuiDialog-backdrop')!;
+    expect(window.getComputedStyle(backdrop).backdropFilter).toBe('blur(4px)');
+    expect(window.getComputedStyle(dialog).backdropFilter).not.toBe('blur(4px)');
+  });
+
   it('keeps typed date sections and explains why a past date is unavailable', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-22T06:00:00Z'));
@@ -59,13 +71,18 @@ describe('admission cycle dialog', () => {
       await user.type(opening.getByRole('spinbutton', { name: 'Day' }), '21');
       await user.type(opening.getByRole('spinbutton', { name: 'Month' }), '11');
       await user.type(opening.getByRole('spinbutton', { name: 'Year' }), '2026');
-      expect(await screen.findByText('Choose a date on or after 22/11/2026.')).toBeVisible();
+      await user.click(screen.getByRole('button', { name: 'Submit' }));
+      const message = 'Choose a date on or after 22/11/2026.';
+      await waitFor(() => expect(errorToast).toHaveBeenLastCalledWith({
+        message: expect.stringContaining(message),
+      }));
+      expect(screen.queryByText(message)).not.toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it('uses inline required validation and focuses the first invalid field', async () => {
+  it('uses a validation toast and focuses the first invalid field', async () => {
     const user = userEvent.setup();
     const onSave = vi.fn();
     renderDateDialog({ onSave });
@@ -73,12 +90,15 @@ describe('admission cycle dialog', () => {
 
     expect(name.closest('form')).toHaveAttribute('novalidate');
     await user.click(screen.getByRole('button', { name: 'Submit' }));
-    expect(await screen.findByText('Cycle name is required')).toBeVisible();
+    await waitFor(() => expect(errorToast).toHaveBeenLastCalledWith({
+      message: expect.stringContaining('Cycle name is required'),
+    }));
+    expect(screen.queryByText('Cycle name is required')).not.toBeInTheDocument();
     await waitFor(() => expect(name).toHaveFocus());
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it('shows a duplicate name on the edit field and keeps the draft available for correction', async () => {
+  it('shows a duplicate-name toast and keeps the draft available for correction', async () => {
     const user = userEvent.setup();
     const onSave = vi
       .fn()
@@ -93,9 +113,9 @@ describe('admission cycle dialog', () => {
     await user.click(screen.getByRole('button', { name: 'Submit' }));
 
     const message = 'An admission cycle with this name already exists. Enter a different name.';
-    expect(await screen.findByText(message)).toBeVisible();
+    await waitFor(() => expect(errorToast).toHaveBeenLastCalledWith({ message }));
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
     expect(name).toHaveAttribute('aria-invalid', 'true');
-    expect(name).toHaveAccessibleDescription(message);
     expect(name).toHaveValue('TEST ONE');
     expect(screen.getByRole('textbox', { name: 'Description' })).toHaveValue(
       editingCycle.description

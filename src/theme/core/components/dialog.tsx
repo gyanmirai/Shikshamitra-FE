@@ -7,6 +7,10 @@ const MuiDialog: Components<Theme>['MuiDialog'] = {
    * STYLE
    *************************************** */
   styleOverrides: {
+    backdrop: {
+      backdropFilter: 'blur(4px)',
+      WebkitBackdropFilter: 'blur(4px)',
+    },
     paper: ({ ownerState, theme }) => ({
       boxShadow: theme.customShadows.dialog,
       borderRadius: +theme.shape.borderRadius * 2,

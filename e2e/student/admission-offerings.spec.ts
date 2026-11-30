@@ -396,13 +396,13 @@ test.describe('Admission Offering setup', { tag: ['@student', '@critical'] }, ()
     await expect(page.getByRole('button', { name: 'Add offering' })).toBeEnabled();
     expect(await seriousAccessibilityViolations(page, 'main')).toEqual([]);
     await page.setViewportSize({ width: 390, height: 844 });
-    const availabilityFilter = page.getByRole('combobox', { name: 'Availability' });
+    const availabilityFilter = page.getByRole('combobox', { name: 'Status', exact: true });
     await availabilityFilter.click();
     await page.getByRole('option', { name: 'Open', exact: true }).click();
     await expect(page.getByText('No offerings match the current filters.')).toBeVisible();
     await page.getByRole('button', { name: 'Clear filters' }).click();
     await expect(page.getByText('No offerings match the current filters.')).toBeHidden();
-    await expect(availabilityFilter).toContainText('All availability statuses');
+    await expect(availabilityFilter).toContainText('All Statuses');
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= document.documentElement.clientWidth
@@ -637,7 +637,7 @@ test.describe('Admission Offering setup', { tag: ['@student', '@critical'] }, ()
     await page.keyboard.press('Escape');
     await dialog.getByLabel('Code prefix *').fill('ADM');
 
-    await dialog.getByRole('button', { name: 'Preview Offerings' }).click();
+    await dialog.getByRole('button', { name: 'Preview', exact: true }).click();
     await expect.poll(() => bulkPayloads.length).toBe(1);
     await expect(dialog.getByText('Can be saved as inactive').first()).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Create as inactive' })).toBeEnabled();
@@ -650,7 +650,7 @@ test.describe('Admission Offering setup', { tag: ['@student', '@critical'] }, ()
     await dialog.getByLabel('Application form').click();
     await page.getByRole('option', { name: 'Grade 5 Registration v1' }).click();
 
-    await dialog.getByRole('button', { name: 'Preview Offerings' }).click();
+    await dialog.getByRole('button', { name: 'Preview', exact: true }).click();
     await expect.poll(() => bulkPayloads.length).toBe(2);
     await expect(dialog.getByText('ADM-GRADE-1')).toBeVisible();
     await expect(dialog.getByText('ADM-GRADE-5')).toBeVisible();

@@ -97,7 +97,6 @@ export function DocumentActionFields({
                     .join(',')}
                   maxFileSizeMb={maxFileSizeMb}
                   disabled={formik.isSubmitting}
-                  loading={formik.isSubmitting}
                   parentsProps={{ role: 'group', 'aria-labelledby': fileId }}
                   dragProps={{
                     'aria-describedby': fileHelpId,

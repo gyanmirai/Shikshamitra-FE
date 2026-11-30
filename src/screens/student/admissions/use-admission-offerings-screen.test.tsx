@@ -86,7 +86,6 @@ describe('Offering cycle context', () => {
       isActive: 'true',
       availabilityStatus: '2',
       configurationStatus: '1',
-      stageId: 'old-stage',
       columnFilters: '[{"column":"name","type":"contains","value":"old"}]',
       page: 3,
     };
@@ -107,7 +106,6 @@ describe('Offering cycle context', () => {
         mediumId: 'created-medium',
         campusId: '',
         standardId: 'class-1,class-2',
-        stageId: '',
         isActive: '',
         availabilityStatus: '',
         configurationStatus: '',

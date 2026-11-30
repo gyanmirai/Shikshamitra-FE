@@ -20,7 +20,7 @@ import {
   useGetAdmissionCyclesQuery,
 } from 'src/redux/student/admissions/admission-cycles-api';
 
-import { availabilityLabels } from './admission-offering-model';
+import { offeringAvailability } from './admission-offering-model';
 import { getAdmissionHierarchyOptions } from './admission-hierarchy-options';
 import { useAdmissionOfferingActions } from './use-admission-offering-actions';
 import { useAdmissionOfferingFilters } from './use-admission-offering-filters';
@@ -37,9 +37,8 @@ import type { BulkOfferingValues } from './bulk-admission-offering-model';
 const scopeColumnLabels: Record<keyof typeof offeringScopeColumns, string> = {
   boardName: 'Board',
   mediumName: 'Medium',
-  stageName: 'School Level',
   standardName: 'Class',
-  availabilityStatus: 'Availability',
+  availabilityStatus: 'Status',
   configurationStatus: 'Configuration',
 };
 
@@ -51,7 +50,6 @@ const toListInput = (
   campusId: filters.campusId || undefined,
   boardId: filters.boardId || undefined,
   mediumId: filters.mediumId || undefined,
-  stageId: filters.stageId || undefined,
   ...academicClassFilterInput(filters.standardId),
   isActive: filters.isActive === '' ? undefined : filters.isActive === 'true',
   availabilityStatus:
@@ -183,16 +181,9 @@ export function useAdmissionOfferingsScreen() {
   const columnOptions = {
     boardName: options(hierarchy.boards),
     mediumName: options(hierarchy.mediums),
-    stageName: options(hierarchy.stages),
-    standardName: options(
-      ((standardsQuery.currentData ?? []) as Standards[]).filter(
-        (item) =>
-          !filterState.filters.stageId ||
-          item.educationMediumStageId === filterState.filters.stageId
-      )
-    ),
-    availabilityStatus: Object.entries(availabilityLabels).map(([value, label]) => ({
-      value,
+    standardName: options((standardsQuery.currentData ?? []) as Standards[]),
+    availabilityStatus: offeringAvailability.map(({ label }, index) => ({
+      value: String(index),
       label,
     })),
     configurationStatus: [
@@ -263,7 +254,6 @@ export function useAdmissionOfferingsScreen() {
       mediumId: scope.mediumId,
       campusId: scope.campusId ?? '',
       standardId: scope.standardIds.join(','),
-      stageId: '',
       isActive: '',
       availabilityStatus: '',
       configurationStatus: '',

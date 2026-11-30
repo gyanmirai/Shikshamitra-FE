@@ -56,7 +56,6 @@ describe('Bulk offering field feedback', () => {
         names
       )
     ).toEqual({
-      inquiryFormDefinitionId: { message: errors[0].message, blocking: false },
       standardIds: { message: 'Class 1, Class 2: An offering already exists.', blocking: true },
     });
   });

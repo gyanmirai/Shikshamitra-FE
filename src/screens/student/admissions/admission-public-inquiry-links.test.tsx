@@ -902,7 +902,7 @@ describe('public inquiry link details and actions', () => {
     const user = userEvent.setup();
     renderList();
     await user.click(screen.getByRole('cell', { name: activeLink.name }));
-    const dialog = screen.getByRole('dialog', { name: `Inquiry Link: ${activeLink.name}` });
+    const dialog = screen.getByRole('dialog', { name: 'Inquiry Link Details' });
     expect(dialog.querySelectorAll('section.MuiCard-root')).toHaveLength(2);
     expect(within(dialog).getByRole('heading', { name: 'Link Details' })).toBeVisible();
     expect(within(dialog).getByRole('heading', { name: 'Routing' })).toBeVisible();
@@ -984,7 +984,7 @@ describe('public inquiry link details and actions', () => {
   it.each(['Enter', ' '])('retains keyboard details access using %s', (key) => {
     renderList();
     fireEvent.keyDown(screen.getByRole('row', { name: /School website/ }), { key });
-    expect(screen.getByRole('dialog', { name: `Inquiry Link: ${activeLink.name}` })).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Inquiry Link Details' })).toBeVisible();
   });
 
   it('shows Copy and More Actions with only Rename Link and Revoke Link in the menu', async () => {
@@ -995,9 +995,12 @@ describe('public inquiry link details and actions', () => {
     expect(
       within(row).getByRole('button', { name: `Copy Inquiry Link For ${activeLink.name}` })
     ).toBeVisible();
-    await user.click(
-      within(row).getByRole('button', { name: `More Actions For ${activeLink.name}` })
-    );
+    const moreActions = within(row).getByRole('button', {
+      name: `More Actions For ${activeLink.name}`,
+    });
+    fireEvent.mouseOver(moreActions);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/^More actions$/);
+    await user.click(moreActions);
     const menu = within(screen.getByRole('menu', { name: `More Actions For ${activeLink.name}` }));
     expect(menu.getAllByRole('menuitem')).toHaveLength(2);
     expect(menu.getByRole('menuitem', { name: 'Rename Link' })).toBeVisible();
@@ -1040,9 +1043,7 @@ describe('public inquiry link details and actions', () => {
     expect(confirm.getByText(/old address from working/)).toBeVisible();
     await user.click(confirm.getByRole('button', { name: 'Cancel' }));
     expect(hooks.regenerate).not.toHaveBeenCalled();
-    const details = within(
-      screen.getByRole('dialog', { name: `Inquiry Link: ${activeLink.name}` })
-    );
+    const details = within(screen.getByRole('dialog', { name: 'Inquiry Link Details' }));
     await user.click(details.getByRole('button', { name: 'Regenerate Link' }));
     confirm = within(screen.getByRole('dialog', { name: 'Regenerate Inquiry Link?' }));
     await user.click(confirm.getByRole('button', { name: 'Regenerate Link' }));

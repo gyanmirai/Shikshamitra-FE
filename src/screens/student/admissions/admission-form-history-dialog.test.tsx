@@ -126,9 +126,7 @@ describe('Admission form history dialog', () => {
   it('shows grouped empty states and a single header close action', async () => {
     const user = userEvent.setup();
     render(<AdmissionFormHistoryDialog {...props} />);
-    expect(
-      screen.getByRole('dialog', { name: 'History & Versions · School inquiry' })
-    ).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'History & Versions' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Compare versions' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Activity' })).toBeVisible();
     expect(screen.getByText('No other versions are available yet.')).toBeVisible();

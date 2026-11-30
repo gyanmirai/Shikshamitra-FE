@@ -1,8 +1,10 @@
 import type { AlertProps } from '@mui/material';
 
 import { toast } from 'sonner';
-import { Alert, AlertTitle } from '@mui/material';
+import COLORS from 'src/theme/core/colors.json';
+import { stylesMode } from 'src/theme/styles/utils';
 import { safeHrText } from 'src/screens/hr/recovery/hr-failure';
+import { Alert, styled, AlertTitle, alertClasses } from '@mui/material';
 import { isHrRecoveryVisible } from 'src/screens/hr/recovery/hr-recovery-events';
 import {
   formatPermissionDenied,
@@ -10,15 +12,21 @@ import {
   isGenericPermissionMessage,
 } from 'src/utils/permission-denied';
 
+const WarningToastAlert = styled(Alert)({
+  [`${stylesMode.light}.${alertClasses.filled}.${alertClasses.colorWarning}`]: {
+    backgroundColor: COLORS.toast.warningLightBackground,
+  },
+});
+
+type ToastOptions<Message = React.ReactNode> = {
+  message: Message;
+  alertProps?: AlertProps | ((t: string | number) => AlertProps);
+  toasterId?: string;
+};
+
 export const shikshaMitraToast = {
   dismiss: (id?: string | number) => toast.dismiss(id),
-  error: ({
-    message,
-    alertProps,
-  }: {
-    message: React.ReactNode;
-    alertProps?: AlertProps | ((t: string | number) => AlertProps);
-  }) => {
+  error: ({ message, alertProps, toasterId }: ToastOptions) => {
     // HR mutation failures already own persistent, accessible feedback. Do not announce
     // the same request again through legacy catch/helper toasts while that dialog is open.
     if (isHrRecoveryVisible()) return 'hr-recovery-dialog';
@@ -68,19 +76,17 @@ export const shikshaMitraToast = {
           </Alert>
         );
       },
-      permissionDenied
-        ? { id: `permission:${String(resolvedMessage)}`, duration: 10000 }
-        : undefined
+      {
+        toasterId,
+        ...(permissionDenied && {
+          id: `permission:${toasterId ? `${toasterId}:` : ''}${String(resolvedMessage)}`,
+          duration: 10000,
+        }),
+      }
     );
   },
-  success: ({
-    message,
-    alertProps,
-  }: {
-    message: React.ReactNode;
-    alertProps?: AlertProps | ((t: string | number) => AlertProps);
-  }) =>
-    toast.custom((t) => {
+  success: ({ message, alertProps, toasterId }: ToastOptions) => {
+    const render = (t: string | number) => {
       if (typeof alertProps === 'function') {
         alertProps = alertProps(t);
       }
@@ -105,15 +111,15 @@ export const shikshaMitraToast = {
           {message}
         </Alert>
       );
-    }),
+    };
+    return toast.custom(render, { toasterId });
+  },
   info: ({
     message,
     alertProps,
-  }: {
-    message: React.ReactNode | ((t: string | number) => React.ReactNode);
-    alertProps?: AlertProps | ((t: string | number) => AlertProps);
-  }) =>
-    toast.custom((t) => {
+    toasterId,
+  }: ToastOptions<React.ReactNode | ((t: string | number) => React.ReactNode)>) => {
+    const render = (t: string | number) => {
       const resolvedMessage = typeof message === 'function' ? message(t) : message;
       if (typeof alertProps === 'function') {
         alertProps = alertProps(t);
@@ -138,20 +144,16 @@ export const shikshaMitraToast = {
           {resolvedMessage}
         </Alert>
       );
-    }),
-  warning: ({
-    message,
-    alertProps,
-  }: {
-    message: React.ReactNode;
-    alertProps?: ((t: string | number) => AlertProps) | AlertProps;
-  }) =>
-    toast.custom((t) => {
+    };
+    return toast.custom(render, { toasterId });
+  },
+  warning: ({ message, alertProps, toasterId }: ToastOptions) => {
+    const render = (t: string | number) => {
       if (typeof alertProps === 'function') {
         alertProps = alertProps(t);
       }
       return (
-        <Alert
+        <WarningToastAlert
           severity="warning"
           variant="filled"
           onClose={() => {
@@ -166,9 +168,11 @@ export const shikshaMitraToast = {
           {...alertProps}
         >
           {message}
-        </Alert>
+        </WarningToastAlert>
       );
-    }),
+    };
+    return toast.custom(render, { toasterId });
+  },
 
   promise: (
     promise: Promise<any>,

@@ -36,6 +36,7 @@ export function FormBuilderUnitActions({
       <ThreeDotsActions
         placement="top-right"
         moreLabel={moreLabel ?? `Actions For ${name} ${unit}`}
+        moreTooltip="More actions"
         sx={{ flexShrink: 0, '& .MuiIconButton-root': { width: 44, height: 44 } }}
         actions={({ popover }) => (
           <>
