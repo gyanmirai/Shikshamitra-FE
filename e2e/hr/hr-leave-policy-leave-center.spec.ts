@@ -76,6 +76,7 @@ const settlementRun = {
   totalEncashedDays: 5,
   totalForfeitedDays: 0,
   totalEncashmentAmount: 5000,
+  reviewToken: 'A'.repeat(64),
   items: [
     {
       id: 'settlement-item-clear-e2e',
@@ -141,6 +142,9 @@ const clearSettlementRun = {
   items: [settlementRun.items[0]],
 };
 
+const editLeavePolicy = 'HR.LeaveManagement.Setting.LeavePolicy.Edit';
+const adjustPayroll = 'HR.PayrollManagement.RunPayroll.Adjustments';
+
 const grantedPermissions = [
   'ShikshaMitra.Module.HR',
   'ShikshaMitra.Module.HR.Policies',
@@ -149,7 +153,8 @@ const grantedPermissions = [
   'HR.LeaveManagement.Setting.LeavePolicy',
   'HR.LeaveManagement.Setting.LeavePolicy.View',
   'HR.LeaveManagement.Setting.LeavePolicy.Add',
-  'HR.LeaveManagement.Setting.LeavePolicy.Edit',
+  editLeavePolicy,
+  adjustPayroll,
   'HR.LeaveManagement.LeaveCenter',
   'HR.Policies.View',
   'HR.Policies.Create',
@@ -165,9 +170,16 @@ async function fulfillJson(route: Route, json: unknown, status = 200) {
   });
 }
 
-function failOnUnauthorizedApiLeak(page: Page) {
+function failOnUnauthorizedApiLeak(page: Page, expectSettlementScopeDenied: boolean) {
   page.on('response', (response) => {
     const status = response.status();
+    if (
+      expectSettlementScopeDenied &&
+      status === 403 &&
+      response.request().method() === 'GET' &&
+      new URL(response.url()).pathname === '/api/leave-management/year-end-settlements'
+    )
+      return;
     if ((status === 401 || status === 403) && response.url().includes('/api/')) {
       throw new Error(
         `Mocked Leave Center spec leaked ${status} from ${response
@@ -178,7 +190,7 @@ function failOnUnauthorizedApiLeak(page: Page) {
   });
 }
 
-async function seedAcademicYear(page: Page) {
+async function seedAcademicYear(page: Page, grants = grantedPermissions) {
   await page.addInitScript(
     ({ year, authEmployee, permissions }) => {
       window.localStorage.setItem(
@@ -210,13 +222,23 @@ async function seedAcademicYear(page: Page) {
     {
       year: academicYear,
       authEmployee: employee,
-      permissions: grantedPermissions.map((name) => ({ name, isGranted: true })),
+      permissions: grants.map((name) => ({ name, isGranted: true })),
     }
   );
 }
 
-async function installPermissionRoutes(page: Page) {
-  failOnUnauthorizedApiLeak(page);
+async function installPermissionRoutes(
+  page: Page,
+  grants = grantedPermissions,
+  expectSettlementScopeDenied = false
+) {
+  failOnUnauthorizedApiLeak(page, expectSettlementScopeDenied);
+  await page.route('**/api/communication/notifications/me/unread-count**', (route) =>
+    fulfillJson(route, { unreadCount: 0 })
+  );
+  await page.route('**/api/multi-tenancy/tenants/leave-policy-center-school-e2e', (route) =>
+    fulfillJson(route, { id: 'leave-policy-center-school-e2e', name: 'Leave Policy Test School' })
+  );
   await page.route('**/api/host/session-context', (route) =>
     fulfillJson(route, {
       accountMode: 'tenant',
@@ -251,7 +273,7 @@ async function installPermissionRoutes(page: Page) {
         roles: ['hr-manager'],
       },
       auth: {
-        grantedPolicies: Object.fromEntries(grantedPermissions.map((name) => [name, true])),
+        grantedPolicies: Object.fromEntries(grants.map((name) => [name, true])),
       },
     })
   );
@@ -277,7 +299,7 @@ async function installPermissionRoutes(page: Page) {
       groups: [
         {
           name: 'HR E2E',
-          permissions: grantedPermissions.map((name) => ({ name, isGranted: true })),
+          permissions: grants.map((name) => ({ name, isGranted: true })),
         },
       ],
     })
@@ -292,9 +314,12 @@ async function installLeavePolicyRoutes(
     previewPayload?: any;
     finalizedRunId?: string;
     settlementRun?: any;
-  }
+    changedSettlementRun?: typeof clearSettlementRun;
+    settlementScopeDenied?: boolean;
+  },
+  grants = grantedPermissions
 ) {
-  await installPermissionRoutes(page);
+  await installPermissionRoutes(page, grants, state.settlementScopeDenied);
 
   await page.route('**/api/hr-leave-types**', async (route) => {
     throw new Error(`Legacy leave-type endpoint should not be called: ${route.request().url()}`);
@@ -313,6 +338,17 @@ async function installLeavePolicyRoutes(
     const url = new URL(request.url());
 
     if (request.method() === 'GET' && url.pathname.endsWith('/year-end-settlements')) {
+      if (state.settlementScopeDenied) {
+        await fulfillJson(
+          route,
+          {
+            errorCode: 'HR:Leave:020045',
+            detail: 'Year-end settlements require school-wide HR access.',
+          },
+          403
+        );
+        return;
+      }
       await fulfillJson(route, [activeSettlementRun]);
       return;
     }
@@ -324,12 +360,29 @@ async function installLeavePolicyRoutes(
 
     if (request.method() === 'POST' && url.pathname.endsWith('/preview')) {
       state.previewPayload = request.postDataJSON();
-      activeSettlementRun = { ...(state.settlementRun || settlementRun), status: 'Draft' };
+      activeSettlementRun = {
+        ...(state.changedSettlementRun || state.settlementRun || settlementRun),
+        status: 'Draft',
+      };
       await fulfillJson(route, activeSettlementRun);
       return;
     }
 
     if (request.method() === 'POST' && url.pathname.endsWith('/finalize')) {
+      const expectedToken =
+        state.changedSettlementRun?.reviewToken || activeSettlementRun.reviewToken;
+      if (request.postDataJSON().reviewToken !== expectedToken) {
+        await fulfillJson(
+          route,
+          {
+            errorCode: 'HR:Leave:020044',
+            detail: 'The settlement changed.',
+          },
+          409
+        );
+        return;
+      }
+
       if (activeSettlementRun.blockedItems > 0) {
         await fulfillJson(
           route,
@@ -407,7 +460,12 @@ async function installLeavePolicyRoutes(
 
 async function installLeaveCenterRoutes(
   page: Page,
-  state: { paidForm?: string; unpaidForm?: string; balancePayload?: any }
+  state: {
+    paidForm?: string;
+    unpaidForm?: string;
+    balancePayload?: any;
+    rejectPaidForBalance?: boolean;
+  }
 ) {
   await installPermissionRoutes(page);
 
@@ -483,16 +541,29 @@ async function installLeaveCenterRoutes(
 
     if (request.method() === 'POST') {
       const body = request.postData() || '';
-      if (body.includes('name="paidType"\r\n\r\nUnpaid')) {
+      const unpaid = body.includes('name="paidType"\r\n\r\nUnpaid');
+      if (unpaid) {
         state.unpaidForm = body;
       } else {
         state.paidForm = body;
       }
 
+      if (state.rejectPaidForBalance && !unpaid) {
+        await fulfillJson(
+          route,
+          {
+            errorCode: 'HR:Leave:020017',
+            detail: 'The server found insufficient paid leave balance.',
+          },
+          400
+        );
+        return;
+      }
+
       await fulfillJson(route, {
-        id: `leave-${state.unpaidForm ? 'unpaid' : 'paid'}-center-e2e`,
+        id: `leave-${unpaid ? 'unpaid' : 'paid'}-center-e2e`,
         employeeId: employee.id,
-        paidType: state.unpaidForm ? 'Unpaid' : 'Paid',
+        paidType: unpaid ? 'Unpaid' : 'Paid',
         status: 'Pending',
       });
       return;
@@ -552,9 +623,64 @@ function leaveDate() {
   )}/${date.getFullYear()}`;
 }
 
+[
+  { label: 'view only', canPreview: false, canFinalize: false, width: 1440, height: 900 },
+  { label: 'leave edit only', canPreview: true, canFinalize: false, width: 768, height: 1024 },
+  {
+    label: 'payroll adjustments only',
+    canPreview: false,
+    canFinalize: true,
+    width: 1440,
+    height: 900,
+  },
+  { label: 'both action grants', canPreview: true, canFinalize: true, width: 390, height: 844 },
+].forEach(({ label, canPreview, canFinalize, width, height }) => {
+  test(`settlement actions reflect ${label}`, async ({ page }, testInfo) => {
+    const grants = grantedPermissions.filter(
+      (grant) =>
+        (canPreview || grant !== editLeavePolicy) && (canFinalize || grant !== adjustPayroll)
+    );
+    await page.setViewportSize({ width, height });
+    await seedAcademicYear(page, grants);
+    await installLeavePolicyRoutes(page, { settlementRun: clearSettlementRun }, grants);
+    await gotoLeavePolicies(page);
+    const opener = page.getByRole('button', { name: 'Review year-end settlements' });
+    await opener.click();
+    const drawer = page.getByRole('dialog', { name: 'Year-End Settlements' });
+    await expect(drawer.getByText('4 carried')).toBeVisible();
+    await expect(drawer.getByRole('button', { name: 'Refresh preview' })).toHaveCount(
+      Number(canPreview)
+    );
+    await expect(drawer.getByRole('button', { name: 'Finalize settlement' })).toHaveCount(
+      Number(canFinalize)
+    );
+    await expect(
+      drawer.getByText(clearSettlementRun.items[0].employeeName, { exact: true })
+    ).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width
+    );
+    await page.screenshot({ path: testInfo.outputPath(`settlement-${width}.png`) });
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    await expect(opener).toBeFocused();
+  });
+});
+
 test.describe('Leave policy and Leave Center matrix', () => {
   test.beforeEach(async ({ page }) => {
     await seedAcademicYear(page);
+  });
+
+  test('explains school-wide scope denial and hides settlement actions', async ({ page }) => {
+    await installLeavePolicyRoutes(page, { settlementScopeDenied: true });
+    await gotoLeavePolicies(page);
+    await page.getByRole('button', { name: 'Review year-end settlements' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Year-End Settlements' });
+    await expect(
+      drawer.getByText('Year-end settlements require school-wide HR access.')
+    ).toBeVisible();
+    await expect(drawer.getByRole('button', { name: /preview|finalize|retry/i })).toHaveCount(0);
   });
 
   test('opens the policy list without requesting archived records, assignments, or settlements', async ({
@@ -569,10 +695,12 @@ test.describe('Leave policy and Leave Center matrix', () => {
       '/api/hr/payroll/policies',
       '/api/hr/attendance/policies',
     ]);
-    await page.route((url) => unrelatedListPaths.has(url.pathname), (route) =>
-      route.request().method() === 'GET'
-        ? fulfillJson(route, { items: [], totalCount: 0 })
-        : route.fallback()
+    await page.route(
+      (url) => unrelatedListPaths.has(url.pathname),
+      (route) =>
+        route.request().method() === 'GET'
+          ? fulfillJson(route, { items: [], totalCount: 0 })
+          : route.fallback()
     );
     const requests: URL[] = [];
     page.on('request', (request) => {
@@ -602,7 +730,7 @@ test.describe('Leave policy and Leave Center matrix', () => {
       )
       .toBe(true);
 
-    await page.getByRole('button', { name: 'Show settlement details' }).click();
+    await page.getByRole('button', { name: 'Review year-end settlements' }).click();
     await expect(page.getByText('4 carried')).toBeVisible();
   });
 
@@ -688,6 +816,7 @@ test.describe('Leave policy and Leave Center matrix', () => {
     );
     expect(JSON.stringify(state.createPayload)).not.toContain('leaveTypeId');
     expect(JSON.stringify(state.createPayload)).not.toContain('leaveTypeMasterId');
+    await expect(dialog).toBeHidden();
 
     await page
       .getByRole('button', { name: `Edit ${policy.policyTitle}`, exact: true })
@@ -734,16 +863,15 @@ test.describe('Leave policy and Leave Center matrix', () => {
     await installLeavePolicyRoutes(page, state);
 
     await gotoLeavePolicies(page);
-    await expect(page.getByText('Year-End Settlements')).toBeVisible({ timeout: 60_000 });
-    await page.getByRole('button', { name: /Show settlement details/i }).click();
+    await page.getByRole('button', { name: 'Review year-end settlements' }).click();
     await expect(page.getByText('4 carried')).toBeVisible();
     await expect(page.getByText('5 encashed')).toBeVisible();
     await expect(page.getByText('Pending leave', { exact: true })).toBeVisible();
 
-    const finalizeButton = page.getByRole('button', { name: /^Finalize$/i });
+    const finalizeButton = page.getByRole('button', { name: 'Finalize settlement' });
     await expect(finalizeButton).toBeDisabled();
 
-    await page.getByRole('button', { name: /^Preview$/i }).click();
+    await page.getByRole('button', { name: 'Refresh preview' }).click();
     await expect
       .poll(() => state.previewPayload)
       .toEqual({
@@ -762,18 +890,17 @@ test.describe('Leave policy and Leave Center matrix', () => {
     await installLeavePolicyRoutes(page, state);
 
     await gotoLeavePolicies(page);
-    await expect(page.getByText('Year-End Settlements')).toBeVisible({ timeout: 60_000 });
-    await page.getByRole('button', { name: /Show settlement details/i }).click();
+    await page.getByRole('button', { name: 'Review year-end settlements' }).click();
     await expect(page.getByText('0 blocked')).toBeVisible();
 
-    await page.getByRole('button', { name: /^Preview$/i }).click();
+    await page.getByRole('button', { name: 'Refresh preview' }).click();
     await expect
       .poll(() => state.previewPayload)
       .toEqual({
         academicYearId: academicYear.id,
       });
 
-    await page.getByRole('button', { name: /^Finalize$/i }).click();
+    await page.getByRole('button', { name: 'Finalize settlement' }).click();
     const dialog = page.getByRole('dialog', { name: /Finalize settlement/i });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText(/all-or-nothing/i)).toBeVisible();
@@ -783,8 +910,50 @@ test.describe('Leave policy and Leave Center matrix', () => {
     await expect(page.getByText('Finalized').first()).toBeVisible();
   });
 
-  test('warns and blocks finite over-balance Paid leave before submit', async ({ page }) => {
-    const state: { paidForm?: string; unpaidForm?: string; balancePayload?: any } = {
+  test('requires a refreshed settlement review before posting changed payroll amounts', async ({
+    page,
+  }) => {
+    const state = {
+      settlementRun: clearSettlementRun,
+      finalizedRunId: undefined as string | undefined,
+      changedSettlementRun: {
+        ...clearSettlementRun,
+        reviewToken: 'B'.repeat(64),
+        totalEncashmentAmount: 4000,
+        items: [{ ...clearSettlementRun.items[0], amount: 4000 }],
+      },
+    };
+    await installLeavePolicyRoutes(page, state);
+    await gotoLeavePolicies(page);
+    await page.getByRole('button', { name: 'Review year-end settlements' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Year-End Settlements' });
+    const finalizeButton = drawer.getByRole('button', { name: 'Finalize settlement' });
+    const confirmation = page.getByRole('dialog', { name: 'Finalize settlement' });
+    await finalizeButton.click();
+    await expect(confirmation.getByText(/₹5,000/)).toBeVisible();
+    await confirmation.getByRole('button', { name: 'Finalize', exact: true }).click();
+    const recovery = page.getByRole('dialog', { name: 'Review the Latest Record' });
+    await expect(recovery.getByText('The settlement changed.')).toBeVisible();
+    await recovery.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(
+      drawer.getByText(/Refresh the preview and review the updated results/)
+    ).toBeVisible();
+    await expect(finalizeButton).toBeDisabled();
+    expect(state.finalizedRunId).toBeUndefined();
+
+    await drawer.getByRole('button', { name: 'Refresh preview' }).click();
+    await expect(drawer.getByText('Encashment ₹4,000')).toBeVisible();
+    await finalizeButton.click();
+    await expect(confirmation.getByText(/₹4,000/)).toBeVisible();
+    await confirmation.getByRole('button', { name: 'Finalize', exact: true }).click();
+    await expect.poll(() => state.finalizedRunId).toBe(settlementRun.id);
+  });
+
+  test('warns about finite paid leave balance and retains the draft if the server rejects it', async ({
+    page,
+  }) => {
+    const state: { paidForm?: string; balancePayload: unknown; rejectPaidForBalance: boolean } = {
+      rejectPaidForBalance: true,
       balancePayload: {
         items: [
           {
@@ -818,7 +987,7 @@ test.describe('Leave policy and Leave Center matrix', () => {
     await clickLeaveRequest(page);
 
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('combobox', { name: /Employee \*/i }).fill(employee.fullName);
+    await dialog.getByRole('combobox', { name: /Staff \*/i }).fill(employee.fullName);
     await page.getByRole('option', { name: new RegExp(employee.fullName, 'i') }).click();
     await expect(dialog.getByText(/Effective leave policy/i)).toBeVisible();
     await chooseComboboxOption(dialog, 1, /^Paid$/i);
@@ -827,8 +996,13 @@ test.describe('Leave policy and Leave Center matrix', () => {
     await dialog.getByLabel(/Reason for leave/i).fill('Over balance paid leave');
 
     await expect(dialog.getByText(/Paid leave balance is 0.5 day\(s\)/i)).toBeVisible();
-    await expect(dialog.getByRole('button', { name: /^Submit$/i })).toBeDisabled();
-    expect(state.paidForm).toBeUndefined();
+    await dialog.getByRole('button', { name: /^Submit$/i }).click();
+    await expect(
+      dialog.getByText('The server found insufficient paid leave balance.')
+    ).toBeVisible();
+    expect(state.paidForm).toContain('name="paidType"\r\n\r\nPaid');
+    await dialog.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(dialog.getByLabel(/Reason for leave/i)).toHaveValue('Over balance paid leave');
   });
 
   test('shows accrued, unlimited, negative balances and submits Paid and Unpaid requests', async ({
@@ -852,7 +1026,7 @@ test.describe('Leave policy and Leave Center matrix', () => {
     const submitLeaveRequest = async (paidType: 'Paid' | 'Unpaid', reason: string) => {
       await clickLeaveRequest(page);
       const dialog = page.getByRole('dialog');
-      await dialog.getByRole('combobox', { name: /Employee \*/i }).fill(employee.fullName);
+      await dialog.getByRole('combobox', { name: /Staff \*/i }).fill(employee.fullName);
       await page.getByRole('option', { name: new RegExp(employee.fullName, 'i') }).click();
       await expect(dialog.getByText(/Effective leave policy/i)).toBeVisible();
       await chooseComboboxOption(dialog, 1, new RegExp(`^${paidType}$`, 'i'));
