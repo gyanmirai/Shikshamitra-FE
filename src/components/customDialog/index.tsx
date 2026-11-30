@@ -21,6 +21,7 @@ import type { ScrollbarProps } from '../scrollbar';
 type CustomDialogProps = Omit<DialogProps, 'title'> & {
   handleClose: (event?: {}, reason?: 'backdropClick' | 'escapeKeyDown') => void;
   title: React.ReactNode | string;
+  titleStatus?: React.ReactNode;
   titleInfo?: string;
   titleInfoPlacement?: 'bottom' | 'right';
   headerContent?: React.ReactNode;
@@ -41,6 +42,7 @@ const CustomDialog = ({
   open,
   handleClose,
   title,
+  titleStatus,
   titleInfo,
   titleInfoPlacement = 'bottom',
   headerContent,
@@ -148,10 +150,19 @@ const CustomDialog = ({
               ...(Array.isArray(headerSx) ? headerSx : [headerSx]),
             ]}
           >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}>
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 0.5,
+                minWidth: 0,
+                ...(titleStatus && { flexWrap: 'wrap', columnGap: 1, rowGap: 0 }),
+              }}
+            >
               <Typography id={titleId} variant="h6" sx={{ fontWeight: 700 }}>
                 {title}
               </Typography>
+              {titleStatus}
               {titleInfo &&
                 (titleInfoPlacement === 'right' ? (
                   <InfoTooltipIcon title={titleInfo} label={infoLabel} />

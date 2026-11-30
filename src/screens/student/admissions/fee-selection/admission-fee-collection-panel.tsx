@@ -42,6 +42,7 @@ import {
   usePrepareAdmissionFeeCollectionMutation,
 } from 'src/redux/student/admissions/admission-fee-collection-api';
 
+import { AdmissionPaymentTotals } from './admission-payment-totals';
 import { useAdmissionJoiningDate } from './use-admission-joining-date';
 import { ADMISSION_DATE_TIME_FORMAT } from '../admission-date-formats';
 import { AdmissionJoiningDateField } from './admission-joining-date-field';
@@ -573,6 +574,26 @@ export default function AdmissionFeeCollectionPanel({
         )}
         <PaymentCollectionSection
           framed={stretch}
+          collapsible
+          title="Payment Summary"
+          icon="mdi:cash-multiple"
+          help="Shows the academic year’s fees before any joining-date reduction, payments confirmed by Finance, and the remaining fee balance."
+        >
+          <AdmissionPaymentTotals
+            summary={state}
+            preview={activePreview}
+            usesDatePreview={showingDatePreview}
+            canEnterVariableAmounts={access.canCollect}
+          />
+        </PaymentCollectionSection>
+        {state.pendingVerificationAmount > 0 && (
+          <StudentFeedback notificationKey="STU-0334" presentation="persistent" severity="warning">
+            {amount(state.pendingVerificationAmount)} is awaiting Finance verification. It is shown
+            separately from confirmed payments.
+          </StudentFeedback>
+        )}
+        <PaymentCollectionSection
+          framed={stretch}
           title="Payment Details"
           icon="mdi:calendar-range"
         >
@@ -581,6 +602,11 @@ export default function AdmissionFeeCollectionPanel({
             useFlexGap
             sx={{ width: 1, maxWidth: stretch ? undefined : '15rem' }}
           >
+            {stretch && joiningDate.state?.canPreview && (
+              <Typography variant="body2" color="text.secondary">
+                Check the student’s actual joining date to preview fees before collecting payment.
+              </Typography>
+            )}
             <AdmissionJoiningDateField
               controller={joiningDate}
               compact={stretch}
@@ -702,90 +728,6 @@ export default function AdmissionFeeCollectionPanel({
             )}
           </StudentFeedback>
         ) : null}
-        <PaymentCollectionSection
-          framed={stretch}
-          collapsible
-          title="Payment Summary"
-          icon="mdi:cash-multiple"
-          help="Shows calculated fees, confirmed payments and the remaining fee balance."
-        >
-          <Box
-            component="dl"
-            sx={{
-              m: 0,
-              display: 'grid',
-              gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, minmax(0, 1fr))' },
-              gap: stretch ? 0 : 1.5,
-            }}
-          >
-            {[
-              [
-                'Scheduled fees',
-                joiningDate.state?.canPreview
-                  ? (joiningDate.preview?.totalAmount ?? null)
-                  : state.totalAmount,
-              ],
-              ['Confirmed payments', state.confirmedPaidAmount],
-              [
-                'Fee balance',
-                joiningDate.state?.canPreview
-                  ? (joiningDate.preview?.totalAmount ?? null)
-                  : state.outstandingAmount,
-              ],
-            ].map(([title, value], index) => (
-              <Box
-                key={title}
-                sx={{
-                  minWidth: 0,
-                  ...(stretch && {
-                    pr: { sm: 1.5 },
-                    py: 1,
-                    ...(index > 0 && {
-                      pl: { sm: 1.5 },
-                      borderTop: { xs: 1, sm: 0 },
-                      borderInlineStart: { sm: 1 },
-                      borderColor: 'divider',
-                    }),
-                  }),
-                }}
-              >
-                <Typography component="dt" variant="caption" color="text.secondary">
-                  {title}
-                </Typography>
-                <Typography
-                  component="dd"
-                  variant="subtitle1"
-                  sx={{ m: 0, overflowWrap: 'anywhere' }}
-                >
-                  {requiresVariableAmounts && title !== 'Confirmed payments' ? (
-                    'Set Variable Amounts'
-                  ) : value == null && stretch ? (
-                    <Typography component="span" variant="body2" color="text.secondary">
-                      Not calculated
-                    </Typography>
-                  ) : value == null ? (
-                    <Box component="span" aria-label="Not Calculated">
-                      —
-                    </Box>
-                  ) : (
-                    amount(Number(value))
-                  )}
-                </Typography>
-              </Box>
-            ))}
-          </Box>
-        </PaymentCollectionSection>
-        {!stretch && !state.isSettled && (
-          <Typography variant="caption" color="text.secondary">
-            Charges and late fees are shown separately in the collection form.
-          </Typography>
-        )}
-        {state.pendingVerificationAmount > 0 && (
-          <StudentFeedback notificationKey="STU-0334" presentation="persistent" severity="warning">
-            {amount(state.pendingVerificationAmount)} is awaiting Finance verification. It is shown
-            separately from confirmed payments.
-          </StudentFeedback>
-        )}
         {collectionBlocker &&
           !joiningDate.state?.canPreview &&
           (stretch ? (
@@ -813,6 +755,27 @@ export default function AdmissionFeeCollectionPanel({
           <StudentFeedback notificationKey="STU-0337" presentation="persistent" severity="error">
             {openingError}
           </StudentFeedback>
+        )}
+        {!showingDatePreview && state.feeHeads.length > 0 && (
+          <DetailSection
+            title="Fee Breakdown"
+            icon="mdi:format-list-bulleted"
+            helpText="Shows how the calculated fees, confirmed payments, and balances are split across each fee head."
+            collapsible
+            defaultExpanded={false}
+          >
+            <DetailGrid>
+              {state.feeHeads.map((head) => (
+                <DetailField
+                  key={head.feeHeadId}
+                  label={head.feeHeadName}
+                  labelAppearance="standard"
+                  value={amount(head.totalAmount)}
+                  secondary={`Confirmed ${amount(head.paidAmount)} · Balance ${amount(head.outstandingAmount)}`}
+                />
+              ))}
+            </DetailGrid>
+          </DetailSection>
         )}
         {((access.canViewReceipts && Boolean(state.receipts.length)) ||
           !state.hasPaymentEvidence) && (

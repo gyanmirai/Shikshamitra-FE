@@ -548,7 +548,7 @@ describe('New inquiry form', () => {
     expect(screen.getByText('Age: 4y 3m · Minimum: 5y')).toBeVisible();
     await userEvent.hover(screen.getByLabelText('Date of birth Information'));
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Birth certificate date. Age at academic year start (01/04/2026)'
+      'Birth certificate date. The applicant is 4 years and 3 months old on 1 April 2026, the first day of the academic year. The minimum age for this class is 5 years. You can still save this inquiry.'
     );
     await waitFor(() =>
       expect(shikshaMitraToast.warning).toHaveBeenCalledWith({

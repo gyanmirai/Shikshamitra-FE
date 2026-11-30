@@ -125,6 +125,7 @@ export default function AdmissionApplicationDetailScreen({
   const endJourneyDialog = useBoolean();
   const resumeJourneyDialog = useBoolean();
   const [resumeBusy, setResumeBusy] = useState(false);
+  const [retryingFormHandoff, setRetryingFormHandoff] = useState(false);
   const activityDrawer = useBoolean();
   const correctionDrawer = useBoolean();
   const [finalizationOpen, setFinalizationOpen] = useState(false);
@@ -586,7 +587,7 @@ export default function AdmissionApplicationDetailScreen({
     stageReadiness?.stageId === selectedStage?.id &&
     stageReadiness?.canComplete
   );
-  const continueAdmission = () => {
+  const continueAdmission = async () => {
     if (
       !canLeaveFeeEditor ||
       decisionDraftDirty ||
@@ -595,8 +596,14 @@ export default function AdmissionApplicationDetailScreen({
       !currentStage
     )
       return;
-    if (canRetryFormHandoff) detail.submitApplication();
-    else if (managedCanComplete)
+    if (canRetryFormHandoff) {
+      setRetryingFormHandoff(true);
+      try {
+        await detail.submitApplication();
+      } finally {
+        setRetryingFormHandoff(false);
+      }
+    } else if (managedCanComplete)
       detail.advance(
         stageReadiness?.concurrencyStamp
           ? { concurrencyStamp: stageReadiness.concurrencyStamp }
@@ -1055,8 +1062,12 @@ export default function AdmissionApplicationDetailScreen({
                       panelBusy.validation
                         ? 'Checking form…'
                         : detail.advanceState.isLoading
-                          ? 'Moving to the Next Admission Stage…'
-                          : 'Updating Admission Details…'
+                          ? 'Moving to the next admission stage…'
+                          : detail.submitState.isLoading
+                            ? 'Submitting application…'
+                            : detail.updateState.isLoading
+                              ? 'Saving registration…'
+                              : 'Updating admission details…'
                     }
                   >
                     <Box
@@ -1181,7 +1192,7 @@ export default function AdmissionApplicationDetailScreen({
                       size="small"
                       variant="contained"
                       endIcon={<Iconify icon="mdi:arrow-right" />}
-                      loading={detail.advanceState.isLoading || detail.submitState.isLoading}
+                      loading={detail.advanceState.isLoading || retryingFormHandoff}
                       loadingPosition="end"
                       disabled={
                         workspaceBusy ||
@@ -1195,9 +1206,9 @@ export default function AdmissionApplicationDetailScreen({
                       onClick={continueAdmission}
                     >
                       {detail.advanceState.isLoading
-                        ? 'Moving to Next Stage…'
-                        : detail.submitState.isLoading
-                          ? 'Submitting Application…'
+                        ? 'Moving to next stage…'
+                        : retryingFormHandoff
+                          ? 'Continuing admission…'
                           : 'Continue Admission'}
                     </LoadingButton>
                   ) : null}

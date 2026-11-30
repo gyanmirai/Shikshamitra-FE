@@ -57,7 +57,6 @@ export function getAdmissionInquiryActions(
   options: Options
 ): AdaptiveThreeDotsAction[] {
   const actions: AdaptiveThreeDotsAction[] = [];
-  const reference = formatAdmissionReference(inquiry.inquiryNumber);
   if (options.pipeline)
     return [
       {
@@ -77,7 +76,7 @@ export function getAdmissionInquiryActions(
   if (options.canManage)
     actions.push({
       id: 'edit',
-      label: `Edit ${reference}`,
+      label: 'Edit',
       icon: GlobalIcons.edit,
       disabled: options.isMoving,
       tooltip: options.isMoving ? 'Wait for the Inquiry to Move to the Next Stage.' : undefined,
@@ -86,7 +85,7 @@ export function getAdmissionInquiryActions(
   if (options.canManage && options.onFollowUp)
     actions.push({
       id: 'follow-up',
-      label: `Follow-Up ${reference}`,
+      label: 'Follow-Up',
       icon: GlobalIcons.notebook,
       disabled:
         options.isMoving ||
@@ -160,6 +159,7 @@ function InquiryRowActions({ inquiry, options }: { inquiry: AdmissionInquiry; op
         collapseOnOverflow={false}
         disablePopoverClose={moving}
         moreLabel={`Actions For ${inquiry.applicantName}`}
+        moreTooltip="More actions"
         placement={opensAbove ? 'bottom-right' : 'top-right'}
         popoverAction={popoverAction}
         onClickThreeDots={(event) => {

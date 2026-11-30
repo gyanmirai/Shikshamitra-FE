@@ -1,14 +1,11 @@
 import type { AdmissionInquiry } from 'src/redux/student/admissions/admission-inquiries-api';
 
-import { Label } from 'src/components/label';
-import { GlobalIcons } from 'src/utils/icons';
-import { Iconify } from 'src/components/iconify';
-import { Box, Stack, Typography } from '@mui/material';
+import { Stack, Typography } from '@mui/material';
 import CustomSelect from 'src/components/custom-select';
 import ShakingTextField from 'src/components/shaking-text-field';
 
-import { AdmissionInquirySavedParent } from './admission-inquiry-parent-review';
 import { inquiryContactMatches } from './admission-inquiry-parent-review-model';
+import { InquiryFamilyParents, InquiryFamilyChildren } from './admission-inquiry-family-details';
 
 import type { InquiryFamilyReview } from './admission-inquiry-parent-review-model';
 
@@ -22,6 +19,7 @@ type Props = {
   guardianEmail?: string;
   currentChild?: Pick<AdmissionInquiry, 'applicantId' | 'applicantName' | 'inquiryNumber'>;
   linked?: boolean;
+  readOnly?: boolean;
 };
 
 /** Family selection is explicit; children are read-only context for the link. */
@@ -35,6 +33,7 @@ export function AdmissionInquiryFamilyReview({
   guardianEmail = '',
   currentChild,
   linked = false,
+  readOnly = false,
 }: Props) {
   const contactMatches = inquiryContactMatches(
     selectedFamily?.children ?? families.flatMap((family) => family.children),
@@ -58,9 +57,10 @@ export function AdmissionInquiryFamilyReview({
   const message = [
     singleChild ? 'We found a possible sibling.' : 'We found possible siblings.',
     contactMessage,
-    singleChild
-      ? 'Confirm both children belong to the same family.'
-      : 'Confirm the children belong to the same family.',
+    !readOnly &&
+      (singleChild
+        ? 'Confirm both children belong to the same family.'
+        : 'Confirm the children belong to the same family.'),
   ]
     .filter(Boolean)
     .join(' ');
@@ -97,19 +97,13 @@ export function AdmissionInquiryFamilyReview({
     : children;
   return (
     <Stack spacing={2} sx={{ minWidth: 0 }}>
-      {linked ? (
-        <Box>
-          <Label color="success">Siblings linked</Label>
-        </Box>
-      ) : (
-        families.length > 0 && <Typography variant="body2">{message}</Typography>
-      )}
+      {!linked && families.length > 0 && <Typography variant="body2">{message}</Typography>}
       {families.length > 1 && (
         <ShakingTextField error={Boolean(error)}>
           <CustomSelect
             name="inquirySiblingFamily"
             label="Family"
-            required
+            required={!readOnly}
             fullWidth
             size="small"
             value={selectedFamily?.familyId ?? ''}
@@ -121,66 +115,13 @@ export function AdmissionInquiryFamilyReview({
           />
         </ShakingTextField>
       )}
-      {currentChild && selectedFamily && (
-        <Stack spacing={1}>
-          <Typography variant="subtitle2">Saved parent details</Typography>
-          {selectedFamily.parents.map(({ key, parent }) => (
-            <AdmissionInquirySavedParent key={key} parent={parent} />
-          ))}
-          {!selectedFamily.parents.length && (
-            <Typography variant="body2" color="text.secondary">
-              Saved parent details are unavailable for this family.
-            </Typography>
-          )}
-        </Stack>
-      )}
+      {currentChild && selectedFamily && <InquiryFamilyParents parents={selectedFamily.parents} />}
       {selectedFamily && (
-        <Box
-          component="ul"
-          aria-label="Children in this family"
-          sx={{ m: 0, p: 0, listStyle: 'none' }}
-        >
-          {reviewedChildren.map((child) => (
-            <Stack
-              component="li"
-              key={child.applicantId}
-              direction="row"
-              spacing={1.5}
-              alignItems="center"
-              sx={{
-                py: 1,
-                minWidth: 0,
-                '&:not(:last-child)': { borderBottom: 1, borderColor: 'divider' },
-              }}
-            >
-              <Box
-                sx={{
-                  display: 'flex',
-                  p: 1,
-                  borderRadius: 1,
-                  bgcolor: 'background.neutral',
-                  color: 'text.secondary',
-                }}
-              >
-                <Iconify icon={GlobalIcons.studentProfile} width={20} aria-hidden="true" />
-              </Box>
-              <Stack spacing={0.25} sx={{ minWidth: 0 }}>
-                <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
-                  {child.applicantName}
-                </Typography>
-                {child.existingInquiryNumber && (
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{ overflowWrap: 'anywhere' }}
-                  >
-                    {child.existingInquiryNumber}
-                  </Typography>
-                )}
-              </Stack>
-            </Stack>
-          ))}
-        </Box>
+        <InquiryFamilyChildren
+          children={reviewedChildren}
+          showSection={Boolean(currentChild)}
+          includesUnlinkedInquiry={Boolean(currentChild) && !linked}
+        />
       )}
     </Stack>
   );

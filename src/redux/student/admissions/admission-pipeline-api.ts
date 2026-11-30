@@ -62,7 +62,7 @@ const unwrap = <T>(response: T | { data: T }): T =>
   response && typeof response === 'object' && 'data' in response ? response.data : (response as T);
 const url = '/student/enrollment/admissions/applications/pipeline';
 const tags = [
-  studentAdmissionsCrmType.admissionApplication,
+  { type: studentAdmissionsCrmType.admissionApplication, id: 'LIST' } as const,
   { type: studentAdmissionsCrmType.admissionInquiry, id: 'PIPELINE' } as const,
 ];
 

@@ -389,10 +389,11 @@ it('skips financial reads and renders no collection controls without exact Finan
   expect(mocks.prepare).not.toHaveBeenCalled();
 });
 
-it('renders only the Finance proration result without Student-side policy inputs', () => {
+it('renders Finance proration without Student-side policy inputs', () => {
   mocks.summary.mockReturnValue({
     currentData: {
       ...summary,
+      totalAmount: 8000,
       prorationPolicy: {
         policyName: 'Monthly Finance policy',
         policyVersion: 2,
@@ -420,7 +421,10 @@ it('renders only the Finance proration result without Student-side policy inputs
   renderPanel();
   expect(screen.getByText('Monthly Finance policy · v2')).toBeVisible();
   expect(screen.getByText(/Finance default for 2026-2027/)).toBeVisible();
-  expect(screen.getByText('Joining date reduction')).toBeVisible();
+  expect(
+    screen.getByText('Joining date reduction', { selector: 'dt' }).nextElementSibling
+  ).toHaveTextContent('2,000');
+  expect(screen.getByText('Fees after adjustment').nextElementSibling).toHaveTextContent('8,000');
   expect(screen.queryByRole('combobox', { name: /proration/i })).not.toBeInTheDocument();
   expect(mocks.prepare).not.toHaveBeenCalled();
 });
@@ -914,13 +918,74 @@ it('uses server balances and separates unverified money instead of deriving tota
   renderPanel();
   expect(screen.getByText('Fee balance').nextElementSibling).toHaveTextContent('6,000');
   expect(screen.getByText('Confirmed payments').nextElementSibling).toHaveTextContent('4,000');
-  expect(screen.getByText('Scheduled fees')).toBeInTheDocument();
+  expect(screen.getByText('Full-year fees').nextElementSibling).toHaveTextContent('12,000');
   expect(screen.getByText('Fee balance')).toBeInTheDocument();
   expect(
     screen.getByText('Charges and late fees are shown separately in the collection form.')
   ).toBeInTheDocument();
   expect(screen.getByText(/is awaiting Finance verification/)).toHaveTextContent('2,000');
   expect(mocks.prepare).not.toHaveBeenCalled();
+});
+
+it('shows the full-year and adjusted Finance totals above the joining date controls', async () => {
+  const date = editableDate();
+  mocks.previewDate.mockReturnValue({
+    currentData: {
+      joiningDate: date.joiningDate,
+      scheduledAmount: 12000,
+      reductionAmount: 2027,
+      totalAmount: 9973,
+      proration: null,
+      warnings: [],
+    },
+    isFetching: false,
+    isError: false,
+  });
+  renderPanel({ stretch: true });
+
+  const totals = screen.getByRole('region', { name: 'Payment Summary' });
+  await waitFor(() =>
+    expect(within(totals).getByText('Full-year fees').nextElementSibling).toHaveTextContent(
+      '12,000'
+    )
+  );
+  expect(within(totals).getByText('2026-2027 · Joining date preview')).toBeVisible();
+  expect(
+    within(totals).getByText('Joining date reduction').nextElementSibling
+  ).toHaveTextContent('2,027');
+  expect(
+    within(totals).getByText('Fees after adjustment').nextElementSibling
+  ).toHaveTextContent('9,973');
+  expect(within(totals).getByText('Fee balance').nextElementSibling).toHaveTextContent('9,973');
+  expect(
+    totals.compareDocumentPosition(screen.getByRole('region', { name: 'Payment Details' }))
+  ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(mocks.prepare).not.toHaveBeenCalled();
+});
+
+it('shows the Finance breakdown when fee-head totals are available', () => {
+  mocks.summary.mockReturnValue({
+    currentData: {
+      ...summary,
+      feeHeads: [
+        {
+          feeHeadId: 'tuition',
+          feeHeadName: 'Tuition',
+          totalAmount: 12000,
+          paidAmount: 4000,
+          outstandingAmount: 6000,
+          status: 'pendingVerification',
+        },
+      ],
+    },
+    isFetching: false,
+  });
+  renderPanel({ stretch: true });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Expand Fee Breakdown' }));
+  const breakdown = screen.getByRole('region', { name: 'Collapse Fee Breakdown' });
+  expect(within(breakdown).getByText('Tuition').nextElementSibling).toHaveTextContent('12,000');
+  expect(within(breakdown).getByText('Confirmed ₹4,000 · Balance ₹6,000')).toBeVisible();
 });
 
 it.each([false, true])(
@@ -1048,7 +1113,7 @@ it('discloses Payment Summary and Payment History independently with the keyboar
   await user.keyboard('{Enter}');
   expect(summaryToggle).toHaveAccessibleName('Expand Payment Summary');
   expect(summaryToggle).toHaveFocus();
-  await waitFor(() => expect(screen.getByText('Scheduled fees')).not.toBeVisible());
+  await waitFor(() => expect(screen.getByText('Full-year fees')).not.toBeVisible());
   expect(screen.getByText('FEE-0001')).toBeVisible();
 
   historyToggle.focus();
@@ -1058,7 +1123,7 @@ it('discloses Payment Summary and Payment History independently with the keyboar
   expect(screen.getByRole('button', { name: 'Collect Fees' })).toBeVisible();
 
   await user.click(summaryToggle);
-  expect(screen.getByText('Scheduled fees')).toBeVisible();
+  expect(screen.getByText('Full-year fees')).toBeVisible();
   expect(historyToggle).toHaveAttribute('aria-expanded', 'false');
 });
 

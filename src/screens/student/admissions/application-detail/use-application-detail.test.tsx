@@ -20,6 +20,7 @@ const context = vi.hoisted(() => ({
   manage: false,
   canEndJourney: true,
   stageId: 'current-form',
+  applicationStageId: undefined as string | undefined,
   applicationLoaded: true,
   emailForm: false,
   readonlyInherited: false,
@@ -95,6 +96,7 @@ vi.mock('src/redux/student/admissions/admission-applications-api', () => {
             ...application,
             id,
             concurrencyStamp: context.stamp,
+            currentStageInstanceId: context.applicationStageId,
             canEndJourney: context.canEndJourney,
           }
         : undefined,
@@ -159,6 +161,7 @@ describe('application answer validation timing', () => {
     context.manage = false;
     context.canEndJourney = true;
     context.stageId = 'current-form';
+    context.applicationStageId = undefined;
     context.applicationLoaded = true;
     context.staleWorkflow = false;
     context.emailForm = false;
@@ -570,6 +573,50 @@ describe('application answer validation timing', () => {
     });
     expect(result.current.advanceState.isLoading).toBe(false);
     expect(requests.advance).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledOnce();
+  });
+
+  it('posts Continue immediately when the loaded application and workflow agree', async () => {
+    context.stageId = 'documents';
+    context.applicationStageId = 'documents';
+    const { result } = renderHook(() => useApplicationDetail('application'));
+    const workflow = result.current.workflowQuery.data;
+    requests.advance.mockReturnValue({ unwrap: async () => workflow });
+    requests.applicationRefetch.mockReturnValue({ unwrap: async () => application });
+    requests.workflowRefetch.mockReturnValue({ unwrap: async () => workflow });
+
+    await act(async () => expect(await result.current.advance()).toBe(true));
+    expect(requests.advance).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        concurrencyStamp: 'current',
+        expectedCurrentStageInstanceId: 'documents',
+      })
+    );
+    expect(requests.applicationRefetch).toHaveBeenCalledOnce();
+    expect(requests.workflowRefetch).toHaveBeenCalledOnce();
+    expect(requests.advance.mock.invocationCallOrder[0]).toBeLessThan(
+      requests.applicationRefetch.mock.invocationCallOrder[0]
+    );
+  });
+
+  it('refreshes a stale stage after the server rejects Continue without replaying it', async () => {
+    context.stageId = 'documents';
+    context.applicationStageId = 'documents';
+    const { result } = renderHook(() => useApplicationDetail('application'));
+    requests.advance.mockReturnValue({
+      unwrap: async () => {
+        throw Object.assign(new Error('The application changed.'), {
+          status: 409,
+          data: { error: { code: 'Admissions:ApplicationConcurrencyConflict' } },
+        });
+      },
+    });
+
+    await act(async () => expect(await result.current.advance()).toBe(false));
+    expect(requests.advance).toHaveBeenCalledOnce();
+    expect(requests.applicationRefetch).toHaveBeenCalledOnce();
+    expect(requests.workflowRefetch).toHaveBeenCalledOnce();
+    expect(result.current.advanceState.isLoading).toBe(false);
     expect(toast.error).toHaveBeenCalledOnce();
   });
 
