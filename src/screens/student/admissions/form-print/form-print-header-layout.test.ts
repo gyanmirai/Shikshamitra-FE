@@ -1,7 +1,43 @@
 import { it, expect } from 'vitest';
 
 import { buildAdmissionPrintDocument } from './form-print-model';
-import { getAdmissionPrintHeaderElements } from './form-print-header-layout';
+import { anchorAdmissionPrintHeader, getAdmissionPrintHeaderElements } from './form-print-header-layout';
+
+it('preserves physical heading positions when other settings change the header geometry', () => {
+  const branding = { schoolName: 'Example Institute', addressLines: ['First line', 'Second line'] };
+  const model = buildAdmissionPrintDocument({
+    definition: { name: 'Registration', sections: [] },
+    values: {},
+    mode: 'blank',
+    settings: {
+      advanced: { header: { layout: { title: { x: 30, y: 40, width: 25, height: 20 } } } },
+    },
+  });
+  const settings = anchorAdmissionPrintHeader(model, branding);
+  const location = (document: typeof model) => {
+    const frame = getAdmissionPrintHeaderElements(document, branding);
+    const { placement } = frame.elements.find(({ key }) => key === 'title')!;
+    return [
+      frame.left + (placement.x * frame.width) / 100,
+      frame.top + (placement.y * frame.height) / 100,
+    ];
+  };
+  const changed = {
+    ...model,
+    settings: {
+      ...settings,
+      layout: 'spacious' as const,
+      advanced: {
+        ...settings.advanced,
+        paper: { margins: { top: 25, right: 10, bottom: 10, left: 25 } },
+        style: { titleSize: 22 },
+        header: { ...settings.advanced?.header, address: false, academicYear: true },
+      },
+    },
+  };
+  expect(location(changed)[0]).toBeCloseTo(location(model)[0]);
+  expect(location(changed)[1]).toBeCloseTo(location(model)[1]);
+});
 
 it('uses printable width for a horizontal address and leaves room for it above the title', () => {
   const model = buildAdmissionPrintDocument({
@@ -24,6 +60,29 @@ it('uses printable width for a horizontal address and leaves room for it above t
   expect(address.text).not.toMatch(/[\r\n]/);
   expect(address.placement.width).toBe(100);
   expect(address.placement.y + address.placement.height).toBeCloseTo(title.placement.y);
+});
+
+it('anchors a legacy banner that only prints on a later page', () => {
+  const model = buildAdmissionPrintDocument({
+    definition: { name: 'Registration', sections: [] },
+    values: {},
+    mode: 'blank',
+    settings: {
+      advanced: {
+        branding: { bannerPlacement: 'selected', bannerPages: [2] },
+        header: { layout: { banner: { x: 10, y: 10, width: 50, height: 20 } } },
+      },
+    },
+  });
+  const branding = { bannerUrl: 'banner.png' };
+  const settings = anchorAdmissionPrintHeader(model, branding);
+  expect(settings.advanced?.header?.layout?.title).toBeUndefined();
+  const bannerTop = (document: typeof model) => {
+    const frame = getAdmissionPrintHeaderElements(document, branding, 2);
+    const banner = frame.elements.find(({ key }) => key === 'banner')!;
+    return frame.top + (banner.placement.y * frame.height) / 100;
+  };
+  expect(bannerTop({ ...model, settings })).toBeCloseTo(bannerTop(model));
 });
 
 it('keeps movable header elements within the same printable frame', () => {

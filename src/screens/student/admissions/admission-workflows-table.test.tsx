@@ -10,8 +10,6 @@ const hooks = vi.hoisted(() => ({
   query: vi.fn(),
   table: vi.fn(),
   columns: vi.fn(),
-  usageQuery: vi.fn(),
-  usagePanel: vi.fn(),
   navigate: vi.fn(),
   update: vi.fn(),
   clear: vi.fn(),
@@ -33,10 +31,6 @@ const hooks = vi.hoisted(() => ({
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
 
 vi.mock('src/redux/student/admissions/admission-workflows-api', () => ({
-  useGetAdmissionWorkflowUsageQuery: (id: string, options: { skip: boolean }) => {
-    hooks.usageQuery(id, options);
-    return { currentData: undefined, isFetching: !options.skip, isError: false };
-  },
   useGetAdmissionWorkflowsQuery: (params: unknown) => {
     hooks.query(params);
     return {
@@ -90,16 +84,6 @@ vi.mock('./workflow-list/workflow-columns', () => ({
   createWorkflowColumns: (_permissions: unknown, handlers: unknown) => {
     hooks.columns(handlers);
     return [];
-  },
-}));
-vi.mock('./workflow-builder/components/workflow-side-panel', () => ({
-  WorkflowSidePanel: ({ onClose, ...props }: { onClose: () => void }) => {
-    hooks.usagePanel(props);
-    return (
-      <button type="button" onClick={onClose}>
-        Close usage
-      </button>
-    );
   },
 }));
 vi.mock('./workflow-list/workflow-list-filters', () => ({ WorkflowListFilters: () => null }));
@@ -274,7 +258,6 @@ describe('Admission stage server table', () => {
     expect(table.rowsPerPageOptions).toEqual([10, 25, 50, 100]);
     table.getRowAction(row).onClick();
     expect(hooks.navigate).toHaveBeenCalledExactlyOnceWith(row, 'preview');
-    expect(hooks.usagePanel).not.toHaveBeenCalled();
 
     hooks.pendingNavigationId = row.id;
     rerender(<AdmissionWorkflowsScreen />);
@@ -284,30 +267,7 @@ describe('Admission stage server table', () => {
       onClick: expect.any(Function),
       disabled: true,
     });
-    expect(openingTable.rowProps(row)).toEqual({ 'aria-busy': true });
-  });
-
-  it('opens usage over the same listing without navigating or resetting pagination', () => {
-    const workflow = { id: 'used', name: 'Admissions', stages: [], transitions: [] };
-    hooks.currentData = { items: [workflow], totalCount: 21 };
-    render(<AdmissionWorkflowsScreen />);
-
-    act(() => hooks.columns.mock.lastCall![0].onUsage(workflow));
-    expect(hooks.navigate).not.toHaveBeenCalled();
-    expect(hooks.usageQuery).toHaveBeenLastCalledWith(workflow.id, { skip: false });
-    expect(hooks.usagePanel.mock.lastCall![0]).toMatchObject({
-      panel: 'usage',
-      workflow,
-      usageLoading: true,
-    });
-    expect(hooks.table.mock.lastCall![0]).toMatchObject({
-      data: [workflow],
-      page: 2,
-      rowsPerPage: 10,
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Close usage' }));
-    expect(hooks.usageQuery).toHaveBeenLastCalledWith('', { skip: true });
-    expect(hooks.update).not.toHaveBeenCalled();
+    expect(openingTable.rowProps(row)).toMatchObject({ 'aria-busy': true });
   });
 
   it.each(['publishingId', 'creatingVersionId'] as const)(

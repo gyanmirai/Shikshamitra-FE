@@ -3,7 +3,7 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Box, Stack, Radio, RadioGroup, Typography, FormControlLabel } from '@mui/material';
 import { resolveAdmissionPrintAdvancedSettings } from 'src/redux/student/admissions/admission-form-print-settings';
 
-import { PrintInstructionsListEditor } from './print-instructions-list-editor';
+import { PrintInstructionsEditor } from './print-instructions-editor';
 import {
   PrintSettingText,
   PrintSettingsCard,
@@ -13,7 +13,7 @@ import {
   PrintSettingsCards,
 } from './admission-print-setting-controls';
 
-import type { AdmissionPrintDefinition, AdmissionPrintSettings } from './form-print-model';
+import type { AdmissionPrintSettings, AdmissionPrintDefinition } from './form-print-model';
 
 const PRINT_TEMPLATES = [
   ['boxed-grid', 'Boxed Grid'],
@@ -259,9 +259,10 @@ export function AdmissionPrintSettingsPanel({
           }
         />
         {content.showInstructions && (
-          <PrintInstructionsListEditor
-            value={content.translations[defaultLanguage]?.instructions ?? ''}
-            onChange={(instructions) =>
+          <PrintInstructionsEditor
+            html={content.translations[defaultLanguage]?.instructionsHtml}
+            instructions={content.translations[defaultLanguage]?.instructions}
+            onChange={(instructionsHtml) =>
               onChange({
                 ...settings,
                 advanced: {
@@ -270,7 +271,10 @@ export function AdmissionPrintSettingsPanel({
                     ...settings.advanced?.content,
                     translations: {
                       ...content.translations,
-                      [defaultLanguage]: { ...content.translations[defaultLanguage], instructions },
+                      [defaultLanguage]: {
+                        ...content.translations[defaultLanguage],
+                        instructionsHtml,
+                      },
                     },
                   },
                 },

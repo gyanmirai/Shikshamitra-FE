@@ -21,7 +21,6 @@ import {
 } from 'src/redux/student/admissions/admission-forms-api';
 import {
   useGetAdmissionWorkflowQuery,
-  useGetAdmissionWorkflowUsageQuery,
   useGetAdmissionWorkflowVersionsQuery,
   useGetAdmissionWorkflowStageTypesQuery,
 } from 'src/redux/student/admissions/admission-workflows-api';
@@ -74,22 +73,14 @@ export default function AdmissionWorkflowBuilder({ workflowId }: Props) {
   const canEdit = workflowAccess.canManage;
   const canPublish = workflowAccess.canManage;
   const canCreateVersion = workflowAccess.canManage;
-  const canViewUsage = workflowAccess.canView;
   const workflowQuery = useGetAdmissionWorkflowQuery(workflowId);
   const stageTypesQuery = useGetAdmissionWorkflowStageTypesQuery();
   const publishedFormsQuery = useGetAdmissionFormsQuery({ status: 1, maxResultCount: 100 });
   const workflow = workflowQuery.data;
   const draft = useWorkflowBuilderDraft(
     workflow,
-    searchParams.get('panel') === 'usage'
-      ? 'usage'
-      : searchParams.get('panel') === 'preview'
-        ? 'preview'
-        : null
+    searchParams.get('panel') === 'preview' ? 'preview' : null
   );
-  const usageQuery = useGetAdmissionWorkflowUsageQuery(workflowId, {
-    skip: !canViewUsage || draft.sidePanel !== 'usage',
-  });
   const versionsQuery = useGetAdmissionWorkflowVersionsQuery(workflowId, {
     skip: draft.sidePanel !== 'versions',
   });
@@ -385,9 +376,6 @@ export default function AdmissionWorkflowBuilder({ workflowId }: Props) {
         versionsLoading={versionsQuery.isFetching}
         versionsError={versionsQuery.isError}
         onRetryVersions={() => versionsQuery.refetch()}
-        usage={usageQuery.currentData}
-        usageLoading={usageQuery.isLoading}
-        usageError={usageQuery.isError}
         canCreateVersion={canCreateVersion}
         governanceLoading={false}
         onClose={() => draft.setSidePanel(null)}

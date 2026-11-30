@@ -4,8 +4,8 @@ import { Iconify } from 'src/components/iconify';
 import { Stack, Button, Tooltip, IconButton, Typography } from '@mui/material';
 import { MAX_ADMISSION_PRINT_CUSTOM_SIGNATURES } from 'src/redux/student/admissions/admission-form-print-settings';
 
+import { PrintInstructionsEditor } from './print-instructions-editor';
 import { getAdmissionLanguageLabel } from '../form-dialog/form-languages';
-import { PrintInstructionsListEditor } from './print-instructions-list-editor';
 import {
   PrintSettingText,
   PrintSettingsGrid,
@@ -83,11 +83,11 @@ export function AdmissionPrintContentCopiesSettings({
         )}
       </PrintSettingsCard>
       <PrintSettingsCard
-        title="Instructions"
+        title="Writing Instructions"
         icon={GlobalIcons.info}
         action={
           <PrintSettingsResetButton
-            title="Instructions"
+            title="Writing Instructions"
             disabled={!language}
             onReset={() =>
               resetContentCard(
@@ -95,7 +95,9 @@ export function AdmissionPrintContentCopiesSettings({
                   instructionsPlacement: 'first',
                   instructionSection: '',
                 },
-                language !== (form.defaultLanguage ?? 'en') ? { instructions: undefined } : undefined
+                language !== (form.defaultLanguage ?? 'en')
+                  ? { instructions: undefined, instructionsHtml: undefined }
+                  : undefined
               )
             }
           />
@@ -135,9 +137,11 @@ export function AdmissionPrintContentCopiesSettings({
           />
         )}
         {language && content.showInstructions && (
-          <PrintInstructionsListEditor
-            value={translation.instructions}
-            onChange={(instructions) => updateTranslation({ instructions })}
+          <PrintInstructionsEditor
+            key={language}
+            html={translation.instructionsHtml}
+            instructions={translation.instructions}
+            onChange={(instructionsHtml) => updateTranslation({ instructionsHtml })}
           />
         )}
       </PrintSettingsCard>

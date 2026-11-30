@@ -18,7 +18,7 @@ const ACTION_LABELS = [
   'Changes Requested',
   'Scheduled',
   'Published',
-  'Superseded',
+  'Previous version',
   'Archived',
   'Rollback Draft Created',
   'Reopened',

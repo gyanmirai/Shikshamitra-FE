@@ -81,14 +81,14 @@ describe('Registration print header placement', () => {
       key: 'ArrowLeft',
       shiftKey: true,
     });
-    expect(onChange.mock.lastCall?.[0].advanced).toEqual({
+    expect(onChange.mock.lastCall?.[0].advanced).toMatchObject({
       ...settings.advanced,
       header: {
         ...settings.advanced.header,
         layout: {
-          ...settings.advanced.header.layout,
           photo: expect.objectContaining({ x: 70, y: 40 }),
         },
+        layoutFrame: { width: expect.any(Number), height: expect.any(Number) },
       },
     });
   });

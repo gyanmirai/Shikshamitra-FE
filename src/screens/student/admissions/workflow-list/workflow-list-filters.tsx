@@ -134,7 +134,7 @@ export function WorkflowListFilters({ filters, onUpdate, onClear }: Props) {
               <MenuItem value={5}>Approved</MenuItem>
               <MenuItem value={6}>Scheduled</MenuItem>
               <MenuItem value={1}>Published</MenuItem>
-              <MenuItem value={7}>Superseded</MenuItem>
+              <MenuItem value={7}>Previous version</MenuItem>
               <MenuItem value={2}>Archived</MenuItem>
             </TextField>
 

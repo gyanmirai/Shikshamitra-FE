@@ -120,7 +120,8 @@ export function getAdmissionPrintPreviewTarget(
     beforeContent.instructionTextSize !== content.instructionTextSize ||
     beforeContent.instructionTextWeight !== content.instructionTextWeight ||
     beforeContent.instructionTextColor !== content.instructionTextColor ||
-    previousTranslation?.instructions !== translation?.instructions
+    previousTranslation?.instructions !== translation?.instructions ||
+    previousTranslation?.instructionsHtml !== translation?.instructionsHtml
   ) {
     const section = sections.find((item) => item.code.toUpperCase() === content.instructionSection);
     if (content.instructionsPlacement === 'before-declaration')
@@ -205,7 +206,10 @@ export function getAdmissionPrintPreviewTarget(
     return first('Header on later pages', 2);
   if (
     before.showSchoolHeader !== after.showSchoolHeader ||
-    changed({ ...previous.header, layout: undefined }, { ...next.header, layout: undefined })
+    changed(
+      { ...previous.header, layout: undefined, layoutFrame: undefined },
+      { ...next.header, layout: undefined, layoutFrame: undefined }
+    )
   )
     return first('School header');
   if (changed(previous.branding, next.branding)) {

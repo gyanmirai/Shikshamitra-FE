@@ -27,12 +27,10 @@ const columns = createWorkflowColumns(
     canCreateVersion: false,
     canArchive: false,
     canReopen: false,
-    canViewUsage: false,
   },
   {
     onEdit: () => undefined,
     onCreateVersion: () => undefined,
-    onUsage: () => undefined,
     onArchive: () => undefined,
     onReopen: () => undefined,
     onDelete: () => undefined,
@@ -40,13 +38,14 @@ const columns = createWorkflowColumns(
   }
 );
 
-it('shows the workflow version and status beside the shared workflow name', () => {
+it('shows the workflow name without repeating version and status', () => {
   const nameColumn = columns.find((column) => column.id === 'name');
 
   render(<>{nameColumn?.render?.(workflow.name, workflow)}</>);
 
   expect(screen.getByText('Stage 8 Main Workflow')).toBeInTheDocument();
-  expect(screen.getByText('Version 2 · Draft')).toBeInTheDocument();
+  expect(screen.queryByText('Version 2 · Draft')).not.toBeInTheDocument();
+  expect(columns.find(({ id }) => id === 'lastModificationTime')).toBeUndefined();
 });
 
 it('left-aligns the requested columns and offers an optional Created At column', () => {

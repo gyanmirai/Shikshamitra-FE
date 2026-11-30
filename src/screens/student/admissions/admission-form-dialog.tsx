@@ -95,7 +95,6 @@ function AdmissionFormEditorShell({
 }) {
   const formType = purpose === 0 ? 'Inquiry' : 'Registration';
   const stepCount = getAdmissionWizardSteps(purpose).length;
-  const isPrintLayout = stepCount === 4 && activeStep === 3;
   return (
     <CustomDialog
       open
@@ -103,7 +102,6 @@ function AdmissionFormEditorShell({
       guardUnsavedChanges={false}
       disableClose={busy}
       hasForm={false}
-      headerSx={isPrintLayout ? { py: 0.5 } : undefined}
       title={
         <Box component="span" sx={{ display: 'block' }}>
           <Stack component="span" direction="row" spacing={1.25} alignItems="center">
@@ -118,7 +116,7 @@ function AdmissionFormEditorShell({
             value={((activeStep + 1) / stepCount) * 100}
             aria-label={`Step ${activeStep + 1} of ${stepCount}`}
             sx={{
-              mt: isPrintLayout ? 0.5 : 1,
+              mt: 1,
               height: 4,
               borderRadius: 1,
               display: { xs: 'block', md: 'none' },
@@ -299,7 +297,7 @@ function AdmissionFormEditor({
   const stepSlots =
     !editing && wizard.activeStep === 0 ? getAdmissionWizardSteps(1).length : undefined;
   const useCompactProgress =
-    formType === 'Registration' && (Boolean(editing) || wizard.activeStep > 0);
+    formType === 'Registration' && (wizard.activeStep === 1 || wizard.activeStep === 3);
   return (
     <>
       <AdmissionFormEditorShell

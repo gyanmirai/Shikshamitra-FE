@@ -1,7 +1,6 @@
 import type {
   AdmissionWorkflow,
   AdmissionWorkflowStage,
-  AdmissionWorkflowUsage,
   AdmissionWorkflowTransition,
   AdmissionWorkflowStageTypeMetadata,
   AdmissionWorkflowGovernanceHistory,
@@ -23,7 +22,6 @@ const TITLES: Record<Exclude<WorkflowSidePanel, null>, string> = {
   preview: 'Workflow Preview',
   simulation: 'Test Workflow Routes',
   versions: 'Version History',
-  usage: 'Workflow Usage',
   governance: 'Governance History',
 };
 
@@ -31,7 +29,6 @@ const DESCRIPTIONS: Record<Exclude<WorkflowSidePanel, null>, string> = {
   preview: 'Review the applicant journey and every configured onward route.',
   simulation: 'Try common admission outcomes before validating or publishing this workflow.',
   versions: 'Compare this workflow with its earlier and published versions.',
-  usage: 'See where this workflow is currently connected and used.',
   governance: 'Review approval decisions and governance activity for this version.',
 };
 
@@ -45,10 +42,6 @@ type Props = {
   versionsLoading?: boolean;
   versionsError?: boolean;
   onRetryVersions?: () => void;
-  usage?: AdmissionWorkflowUsage;
-  usageLoading: boolean;
-  usageError?: boolean;
-  onRetryUsage?: () => void;
   canCreateVersion: boolean;
   governanceHistory?: AdmissionWorkflowGovernanceHistory[];
   governanceLoading: boolean;
@@ -65,10 +58,6 @@ export function WorkflowSidePanel({
   versionsLoading,
   versionsError,
   onRetryVersions,
-  usage,
-  usageLoading,
-  usageError = false,
-  onRetryUsage,
   canCreateVersion,
   governanceHistory,
   governanceLoading,
@@ -117,11 +106,6 @@ export function WorkflowSidePanel({
               />
             )}
           </Typography>
-          {panel === 'usage' && (
-            <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-              {workflow.name} · Version {workflow.version}
-            </Typography>
-          )}
         </Box>
         <IconButton
           aria-label="Close Panel"
@@ -149,10 +133,6 @@ export function WorkflowSidePanel({
               stageTypes={stageTypes}
               transitions={transitions}
               versions={versions}
-              usage={usage}
-              usageLoading={usageLoading}
-              usageError={usageError}
-              onRetryUsage={onRetryUsage}
               canCreateVersion={canCreateVersion}
               governanceHistory={governanceHistory}
               governanceLoading={governanceLoading}

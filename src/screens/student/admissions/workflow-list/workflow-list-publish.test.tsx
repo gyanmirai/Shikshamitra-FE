@@ -9,7 +9,15 @@ import { mswServer } from 'src/test/mswServer';
 import { configureStore } from '@reduxjs/toolkit';
 import { shikshaMitraToast } from 'src/components/toast';
 import { it, vi, expect, afterEach, beforeEach } from 'vitest';
-import { act, render, screen, within, waitFor, fireEvent, renderHook } from '@testing-library/react';
+import {
+  act,
+  render,
+  screen,
+  within,
+  waitFor,
+  fireEvent,
+  renderHook,
+} from '@testing-library/react';
 
 import { WorkflowListDialogs } from './workflow-list-dialogs';
 import { useWorkflowListActions } from './use-workflow-list-actions';
@@ -153,59 +161,64 @@ it('cancels creating a new version without requesting a draft or navigating', ()
 it.each([
   ['delete', 'Delete Workflow Draft?', 'Delete'],
   ['createVersion', 'Create New Version?', 'Create New Version'],
-  ['publish', 'Publish Workflow?', 'Publish Workflow'],
-] as const)('keeps the %s confirmation loading feedback inside its action button', async (action, title, label) => {
-  let release!: () => void;
-  const pending = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const endpoint = '*/api/student/enrollment/admissions/workflows/workflow-1';
-  mswServer.use(
-    http.get(endpoint, async () => {
-      await pending;
-      return HttpResponse.json({ data: current });
-    }),
-    http.delete(endpoint, () => new HttpResponse(null, { status: 204 })),
-    http.post(`${endpoint}/new-version`, async () => {
-      await pending;
-      return HttpResponse.json({ data: { ...workflow, id: 'new-version' } });
-    })
-  );
+  ['publish', 'Publish Workflow?', 'Publish'],
+] as const)(
+  'keeps the %s confirmation loading feedback inside its action button',
+  async (action, title, label) => {
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const endpoint = '*/api/student/enrollment/admissions/workflows/workflow-1';
+    mswServer.use(
+      http.get(endpoint, async () => {
+        await pending;
+        return HttpResponse.json({ data: current });
+      }),
+      http.delete(endpoint, () => new HttpResponse(null, { status: 204 })),
+      http.post(`${endpoint}/new-version`, async () => {
+        await pending;
+        return HttpResponse.json({ data: { ...workflow, id: 'new-version' } });
+      })
+    );
 
-  function Harness() {
-    const actions = useWorkflowListActions();
-    return (
-      <>
-        <button
-          type="button"
-          onClick={() => {
-            if (action === 'createVersion') actions.createVersion({ ...workflow, status: 1 });
-            else if (action === 'publish') actions.publish(workflow);
-            else actions.requestConfirmation(workflow, action);
-          }}
-        >
-          Open confirmation
-        </button>
-        <WorkflowListDialogs actions={actions} />
-      </>
+    function Harness() {
+      const actions = useWorkflowListActions();
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              if (action === 'createVersion') actions.createVersion({ ...workflow, status: 1 });
+              else if (action === 'publish') actions.publish(workflow);
+              else actions.requestConfirmation(workflow, action);
+            }}
+          >
+            Open confirmation
+          </button>
+          <WorkflowListDialogs actions={actions} />
+        </>
+      );
+    }
+
+    render(<Harness />, { wrapper });
+    fireEvent.click(screen.getByRole('button', { name: 'Open confirmation' }));
+    const dialog = within(screen.getByRole('dialog', { name: title }));
+    expect(dialog.getByText(/Regular admission/)).toBeVisible();
+    const submit = dialog.getByRole('button', { name: label });
+    expect(submit).toBeEnabled();
+    fireEvent.click(submit);
+    expect(submit).toBeDisabled();
+    expect(submit).toHaveClass('MuiButton-loadingPositionCenter');
+    expect(submit).toHaveTextContent(label);
+    expect(within(submit).getByRole('progressbar')).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    release();
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: title })).not.toBeInTheDocument()
     );
   }
-
-  render(<Harness />, { wrapper });
-  fireEvent.click(screen.getByRole('button', { name: 'Open confirmation' }));
-  const dialog = within(screen.getByRole('dialog', { name: title }));
-  expect(dialog.getByText(/Regular admission/)).toBeVisible();
-  const submit = dialog.getByRole('button', { name: label });
-  expect(submit).toBeEnabled();
-  fireEvent.click(submit);
-  expect(submit).toBeDisabled();
-  expect(submit).toHaveClass('MuiButton-loadingPositionCenter');
-  expect(submit).toHaveTextContent(label);
-  expect(within(submit).getByRole('progressbar')).toBeInTheDocument();
-  expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
-  release();
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: title })).not.toBeInTheDocument());
-});
+);
 
 it('validates the latest saved journey and publishes once with the post-validation stamp', async () => {
   const { result } = renderHook(() => useWorkflowListActions(), { wrapper });

@@ -83,42 +83,6 @@ export type AdmissionWorkflowValidationPreviewRequest = Pick<
   CreateUpdateAdmissionWorkflow,
   'defaultInquiryFormDefinitionId' | 'stages' | 'transitions'
 >;
-export type AdmissionWorkflowUsage = {
-  workflowDefinitionId: string;
-  offeringCount: number;
-  campusCount?: number;
-  applicationCount: number;
-  canDelete: boolean;
-  runtimeAnalytics?: {
-    startedCount: number;
-    activeCount: number;
-    completedCount: number;
-    completionRatePercent: number;
-    averageCompletionHours?: number | null;
-    stages: {
-      definitionStageId: string;
-      code: string;
-      name: string;
-      stageType: AdmissionWorkflowStageType;
-      displayOrder: number;
-      enteredCount: number;
-      activeCount: number;
-      completedCount: number;
-      skippedCount: number;
-      completionRatePercent: number;
-      averageDurationHours?: number | null;
-      oldestActiveEnteredAt?: string | null;
-    }[];
-  };
-  offerings: {
-    id: string;
-    admissionCycleId: string;
-    campusId?: string | null;
-    admissionCycleName: string;
-    code: string;
-    isActive: boolean;
-  }[];
-};
 export type AdmissionWorkflowStageTypeMetadata = {
   type: AdmissionWorkflowStageType;
   displayName: string;
@@ -562,10 +526,6 @@ export const admissionWorkflowsApi = api.injectEndpoints({
         { type: studentAdmissionsCrmType.admissionWorkflow, id: `VERSIONS-${id}` },
       ],
     }),
-    getAdmissionWorkflowUsage: builder.query<AdmissionWorkflowUsage, string>({
-      query: (id) => ({ url: `/student/enrollment/admissions/workflows/${id}/usage` }),
-      transformResponse: (r: Result<AdmissionWorkflowUsage> | AdmissionWorkflowUsage) => unwrap(r),
-    }),
     getAdmissionWorkflowStageTypes: builder.query<AdmissionWorkflowStageTypeMetadata[], void>({
       query: () => ({ url: '/student/enrollment/admissions/workflows/stage-types' }),
       transformResponse: (
@@ -601,6 +561,5 @@ export const {
   useArchiveAdmissionWorkflowMutation,
   useReopenAdmissionWorkflowMutation,
   useGetAdmissionWorkflowVersionsQuery,
-  useGetAdmissionWorkflowUsageQuery,
   useGetAdmissionWorkflowStageTypesQuery,
 } = admissionWorkflowsApi;

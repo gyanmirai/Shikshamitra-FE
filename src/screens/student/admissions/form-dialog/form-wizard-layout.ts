@@ -22,9 +22,9 @@ export const getFormWizardLayout = (
   bgcolor: 'background.neutral',
   '& > div': {
     width: { sm: 'calc(100% - 16px)' },
-    height: { sm: activeStep === 3 ? 'calc(100% - 8px)' : 'calc(100% - 16px)' },
+    height: { sm: 'calc(100% - 16px)' },
     mx: { sm: 1 },
-    my: { sm: activeStep === 3 ? 0.5 : 1 },
+    my: { sm: 1 },
     minWidth: 0,
     minHeight: 0,
     overflow: 'hidden',

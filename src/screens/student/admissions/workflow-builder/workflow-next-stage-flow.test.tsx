@@ -159,9 +159,6 @@ async function setup(openNextStage = true, initialWorkflow = workflow, types = [
     http.get('*/api/student/enrollment/admissions/workflows/workflow-next/versions', () =>
       HttpResponse.json({ data: [] })
     ),
-    http.get('*/api/student/enrollment/admissions/workflows/workflow-next/usage', () =>
-      HttpResponse.json({ data: { offeringCount: 0, applicationCount: 0 } })
-    ),
     http.get('*/api/student/enrollment/admissions/forms', () =>
       HttpResponse.json({ data: { items: [], totalCount: 0 } })
     ),
