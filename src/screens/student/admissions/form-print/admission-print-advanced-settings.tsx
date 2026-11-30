@@ -51,13 +51,18 @@ function AdvancedTabScrollButton({
       onClick={onClick}
       sx={{
         width: 36,
+        height: 36,
+        minHeight: 36,
+        alignSelf: 'center',
         flexShrink: 0,
         mx: 0.5,
         border: 1,
         borderRadius: 1,
         borderColor: 'divider',
         color: 'text.primary',
-        '@media (any-pointer: coarse)': { width: 44 },
+        bgcolor: 'background.paper',
+        '&.Mui-disabled': { color: 'text.disabled', opacity: 1 },
+        '@media (any-pointer: coarse)': { width: 44, height: 44, minHeight: 44 },
       }}
     >
       <Iconify icon={left ? 'solar:arrow-left-bold' : 'solar:arrow-right-bold'} width={18} />
@@ -105,9 +110,15 @@ export function AdmissionPrintAdvancedSettings({
           value={tabs.value}
           onChange={tabs.onChange}
           variant="scrollable"
-          scrollButtons="auto"
+          scrollButtons
           allowScrollButtonsMobile
           slots={{ scrollButtons: AdvancedTabScrollButton }}
+          slotProps={{
+            scrollButtons: {
+              minHeight: 36,
+              '@media (any-pointer: coarse)': { minHeight: 44 },
+            },
+          }}
           aria-label="Advanced print settings"
         >
           {TABS.map((item) => (

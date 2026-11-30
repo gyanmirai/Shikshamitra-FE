@@ -17,7 +17,10 @@ type Actions = ReturnType<typeof useWorkflowListActions>;
 const defaultWorkflowCopyName = (name: string | undefined) => {
   if (!name) return '';
   const suffix = ' Copy';
-  return `${name.trim().slice(0, 128 - suffix.length).trimEnd()}${suffix}`;
+  return `${name
+    .trim()
+    .slice(0, 128 - suffix.length)
+    .trimEnd()}${suffix}`;
 };
 
 const confirmationDetails = {
@@ -33,7 +36,7 @@ const confirmationDetails = {
     label: 'Re-open',
     icon: 'mdi:archive-arrow-up-outline',
     description: (workflow: AdmissionWorkflow) =>
-      `Re-open ${workflow.name} (version ${workflow.version}) with its published content kept read-only. It returns to Published unless it was already Superseded or another published version exists; in those cases it remains Superseded. Offerings stay unchanged.`,
+      `Re-open ${workflow.name} (version ${workflow.version}) with its published content kept read-only. It returns to Published unless it was already a previous version or another published version exists; in those cases it remains a previous version. Offerings stay unchanged.`,
   },
   archive: {
     title: 'Archive Workflow?',
@@ -50,7 +53,7 @@ const confirmationDetails = {
   },
   publish: {
     title: 'Publish Workflow?',
-    label: 'Publish Workflow',
+    label: 'Publish',
     icon: GlobalIcons.publish,
     description: (workflow: AdmissionWorkflow) =>
       `Publish '${workflow.name}' (version ${workflow.version}) for use in admission offerings?`,

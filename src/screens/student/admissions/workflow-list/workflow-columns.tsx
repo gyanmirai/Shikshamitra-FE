@@ -5,7 +5,6 @@ import type {
 } from 'src/redux/student/admissions/admission-workflows-api';
 
 import { Label } from 'src/components/label';
-import { Box, Typography } from '@mui/material';
 import { fNumber } from 'src/utils/format-number';
 
 import { WorkflowRowActions } from './workflow-row-actions';
@@ -22,7 +21,7 @@ export const STATUS_LABELS: Record<AdmissionWorkflowStatus, string> = {
   4: 'Submitted',
   5: 'Approved',
   6: 'Scheduled',
-  7: 'Superseded',
+  7: 'Previous version',
 };
 const STATUS_COLORS: Record<
   AdmissionWorkflowStatus,
@@ -35,13 +34,12 @@ const STATUS_COLORS: Record<
   4: 'warning',
   5: 'primary',
   6: 'secondary',
-  7: 'default',
+  7: 'info',
 };
 
 type Handlers = {
   onEdit: (workflow: AdmissionWorkflow) => void;
   onCreateVersion: (workflow: AdmissionWorkflow) => void;
-  onUsage: (workflow: AdmissionWorkflow) => void;
   onArchive: (workflow: AdmissionWorkflow) => void;
   onReopen: (workflow: AdmissionWorkflow) => void;
   onDelete: (workflow: AdmissionWorkflow) => void;
@@ -65,17 +63,7 @@ export function createWorkflowColumns(
       stickyPosition: 'left',
       stickyOnMobile: false,
       isFilter: true,
-      render: (value, row) => {
-        const workflow = row as AdmissionWorkflow;
-        return (
-          <Box sx={{ minWidth: 0 }}>
-            <AdmissionTableText text={String(value ?? '')} strong />
-            <Typography component="div" variant="caption" color="text.secondary">
-              Version {workflow.version} · {STATUS_LABELS[workflow.status]}
-            </Typography>
-          </Box>
-        );
-      },
+      render: (value) => <AdmissionTableText text={String(value ?? '')} strong />,
     },
     {
       id: 'version',
@@ -109,24 +97,18 @@ export function createWorkflowColumns(
       ),
     },
     {
-      id: 'lastModificationTime',
-      label: 'Last Modified',
-      filterType: 'date' as const,
-      minWidth: 170,
-      isFilter: true,
-      render: (value, row) => {
-        const date = (value as string | null) || (row as AdmissionWorkflow).creationTime;
-        return <AdmissionTableText text={formatWorkflowDateTime(date)} />;
-      },
-    },
-    {
       id: 'publishedAt',
       label: 'Published At',
       filterType: 'date' as const,
       minWidth: 170,
       isFilter: true,
       render: (value) => (
-        <AdmissionTableText text={formatWorkflowDateTime(value as string | null)} />
+        <AdmissionTableText
+          text={formatWorkflowDateTime(value as string | null).replace(
+            /^(\d{2}\/\d{2}\/\d{4}) /,
+            '$1 / '
+          )}
+        />
       ),
     },
     {
@@ -169,7 +151,6 @@ export function createWorkflowColumns(
             workflow={workflow}
             onEdit={() => handlers.onEdit(workflow)}
             onCreateVersion={() => handlers.onCreateVersion(workflow)}
-            onUsage={() => handlers.onUsage(workflow)}
             onArchive={() => handlers.onArchive(workflow)}
             onReopen={() => handlers.onReopen(workflow)}
             onDelete={() => handlers.onDelete(workflow)}

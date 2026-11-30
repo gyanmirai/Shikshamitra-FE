@@ -77,7 +77,6 @@ export function useWorkflowListActions(returnTo?: string) {
     canCreateVersion: workflowAccess.canManage,
     canArchive: workflowAccess.canManage,
     canReopen: workflowAccess.canManage,
-    canViewUsage: workflowAccess.canView,
     canPublish: workflowAccess.canManage,
   };
   const [createWorkflow, createState] = useCreateAdmissionWorkflowMutation();
@@ -89,7 +88,7 @@ export function useWorkflowListActions(returnTo?: string) {
   const confirmingRef = useRef(false);
   const [deleteWorkflow] = useDeleteAdmissionWorkflowMutation();
   const [getLatestWorkflow] = useLazyGetAdmissionWorkflowQuery();
-  const navigate = (workflow: AdmissionWorkflow, panel?: 'preview' | 'usage') =>
+  const navigate = (workflow: AdmissionWorkflow, panel?: 'preview') =>
     navigation.navigate(
       workflow.id,
       withReturn(

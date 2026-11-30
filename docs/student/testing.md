@@ -1506,7 +1506,6 @@ The 2026-09-18 focused Form Builder run passed 11 files and 62 tests covering th
 
 ## Workflow builder checks
 
-`workflow-builder/workflow-usage.test.tsx` covers used and unused usage results, loading, failed reads with cached data, and closed-panel error isolation. A successful View usage read must show its offerings and stage statistics without deletion advice or warning toasts. Keep the existing workflow-list concurrency tests in the regression set so delete/reopen handling remains separate from usage reads.
 
 ```bash
 npx vitest run src/utils/permissions.test.ts src/screens/student/admissions/workflow-builder-utils.test.ts src/screens/student/admissions/admission-visibility-rules.test.ts src/screens/student/admissions/admission-form-validation.test.ts --pool=threads

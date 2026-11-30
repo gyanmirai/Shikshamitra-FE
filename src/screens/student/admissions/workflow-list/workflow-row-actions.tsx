@@ -13,7 +13,6 @@ export type WorkflowActionPermissions = {
   canCreateVersion: boolean;
   canArchive: boolean;
   canReopen: boolean;
-  canViewUsage: boolean;
   canPublish?: boolean;
 };
 
@@ -21,7 +20,6 @@ type Props = WorkflowActionPermissions & {
   workflow: AdmissionWorkflow;
   onEdit: () => void;
   onCreateVersion: () => void;
-  onUsage: () => void;
   onArchive: () => void;
   onReopen: () => void;
   onDelete: () => void;
@@ -38,14 +36,12 @@ export function WorkflowRowActions({
   canCreateVersion,
   canArchive,
   canReopen,
-  canViewUsage,
   canPublish,
   publishing = false,
   creatingVersion = false,
   busy = false,
   onEdit,
   onCreateVersion,
-  onUsage,
   onArchive,
   onReopen,
   onDelete,
@@ -57,7 +53,8 @@ export function WorkflowRowActions({
   const showPublish = Boolean(canPublish && isAdmissionWorkflowPublishable(workflow.status));
   const deleteAction: AdaptiveThreeDotsAction = {
     id: 'delete',
-    label: `Delete ${workflow.name}`,
+    label: 'Delete',
+    ariaLabel: `Delete ${workflow.name}`,
     icon: GlobalIcons.delete,
     color: workflow.status === 0 ? 'error.main' : 'text.disabled',
     disabled: workflow.status !== 0,
@@ -66,7 +63,7 @@ export function WorkflowRowActions({
   if (showPublish)
     actions.push({
       id: 'publish',
-      label: `Publish ${workflow.name}`,
+      label: 'Publish',
       icon: 'mdi:publish',
       loading: publishing,
       onClick: onPublish,
@@ -81,7 +78,8 @@ export function WorkflowRowActions({
   if (canEdit)
     actions.push({
       id: 'edit',
-      label: `Edit ${workflow.name}`,
+      label: 'Edit',
+      ariaLabel: `Edit ${workflow.name}`,
       icon: GlobalIcons.edit,
       disabled: ![0, 3].includes(workflow.status),
       tooltip: [0, 3].includes(workflow.status)
@@ -99,13 +97,6 @@ export function WorkflowRowActions({
       loading: creatingVersion,
       onClick: onCreateVersion,
     });
-  if (canViewUsage)
-    actions.push({
-      id: 'usage',
-      label: 'View Usage',
-      icon: 'mdi:chart-box-outline',
-      onClick: onUsage,
-    });
   if (canArchive && [1, 7].includes(workflow.status))
     actions.push({
       id: 'archive',
@@ -118,22 +109,15 @@ export function WorkflowRowActions({
   return (
     <AdaptiveThreeDotsActions
       placement="right-top"
-      moreLabel={`Actions For ${workflow.name}`}
+      moreLabel="More actions"
       directActionLimit={directActionLimit}
       collapseOnOverflow={false}
       sx={{
         justifyContent: 'flex-start',
-        gap: 0,
+        gap: 1,
         '& .MuiIconButton-root': { width: { xs: 44, sm: 30 }, height: { xs: 44, sm: 30 } },
       }}
-      actions={actions.map((action, index) => ({
-        ...action,
-        label:
-          action.id === 'delete' && (isMobile || index >= directActionLimit)
-            ? 'Delete'
-            : action.label,
-        disabled: busy || action.disabled,
-      }))}
+      actions={actions.map((action) => ({ ...action, disabled: busy || action.disabled }))}
     />
   );
 }

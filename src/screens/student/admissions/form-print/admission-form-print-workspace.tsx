@@ -26,6 +26,7 @@ import { useSchoolPrintBranding } from './use-school-print-branding';
 import { getAdmissionPrintSampleAnswers } from './form-print-sample';
 import { AdmissionPrintSettingsPanel } from './admission-print-settings';
 import { useAdmissionPrintOptions } from './use-admission-print-options';
+import { preserveAdmissionPrintHeader } from './form-print-header-layout';
 import { getAdmissionLanguageLabel } from '../form-dialog/form-languages';
 import { getAdmissionFormStepGroups } from '../form-dialog/form-step-groups';
 import { AdmissionPrintHeaderEditor } from './admission-print-header-editor';
@@ -180,6 +181,7 @@ export function AdmissionFormPrintWorkspace({
       : undefined;
   const revealResult = shownChange?.id === currentChange?.id ? shownChange : undefined;
   const handleSettingsChange = (next: AdmissionFormPrintSettings) => {
+    const persisted = preserveAdmissionPrintHeader(effectiveSettings, next);
     const change = getAdmissionPrintPreviewTarget(model, effectiveSettings, next);
     setPreviewChange(
       change
@@ -187,11 +189,11 @@ export function AdmissionFormPrintWorkspace({
             ...change,
             id: (changeId.current += 1),
             context: previewContext,
-            settingsKey: JSON.stringify(next),
+            settingsKey: JSON.stringify(persisted),
           }
         : undefined
     );
-    onSettingsChange?.(next);
+    onSettingsChange?.(persisted);
   };
   const clearPreviewChange = useCallback(() => {
     changeId.current += 1;
@@ -302,7 +304,7 @@ export function AdmissionFormPrintWorkspace({
         gridTemplateColumns: showSettings
           ? {
               xs: 'minmax(0, 1fr)',
-              md: `minmax(0, 1fr) ${settingsView === 'advanced' ? 'clamp(360px, 40%, 520px)' : '336px'}`,
+              md: 'minmax(0, 1fr) clamp(360px, 40%, 520px)',
             }
           : 'minmax(0, 1fr)',
       }}

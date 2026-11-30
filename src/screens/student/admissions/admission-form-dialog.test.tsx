@@ -274,7 +274,10 @@ it.each([
       const printStep = screen.getByRole('button', { name: 'Step 4: Print layout' });
       await user.click(printStep);
       await screen.findByRole('heading', { name: 'Print layout preview' });
-      expect(printStep).toHaveAttribute('aria-current', 'step');
+      expect(screen.getByRole('button', { name: /Step 4: Print layout/i })).toHaveAttribute(
+        'aria-current',
+        'step'
+      );
       expect(onPublishNow).not.toHaveBeenCalled();
     } else {
       expect(

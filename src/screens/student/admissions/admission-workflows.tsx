@@ -2,28 +2,23 @@
 
 import type { AdmissionWorkflow } from 'src/redux/student/admissions/admission-workflows-api';
 
-import { useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { useSearchParams } from 'next/navigation';
 import { studentPaths } from 'src/constants/student-menu';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { Box, Stack, Alert, Button, Typography } from '@mui/material';
 import { studentSetupReturnUrl } from 'src/screens/student/setup/embedding/student-setup-return';
+import { useGetAdmissionWorkflowsQuery } from 'src/redux/student/admissions/admission-workflows-api';
 import {
   useStudentSetupEmbedding,
   StudentSetupManagerHeader as CustomBreadcrumbs,
 } from 'src/screens/student/setup/embedding';
-import {
-  useGetAdmissionWorkflowsQuery,
-  useGetAdmissionWorkflowUsageQuery,
-} from 'src/redux/student/admissions/admission-workflows-api';
 
 import { AdmissionQueryError } from './admission-query-error';
 import { workflowCreatedRange } from './workflow-list/workflow-date-range';
 import { WorkflowListFilters } from './workflow-list/workflow-list-filters';
 import { WorkflowListDialogs } from './workflow-list/workflow-list-dialogs';
 import { useWorkflowListActions } from './workflow-list/use-workflow-list-actions';
-import { WorkflowSidePanel } from './workflow-builder/components/workflow-side-panel';
 import { workflowColumnFiltersRequest } from './workflow-list/workflow-column-filters';
 import { STATUS_LABELS, createWorkflowColumns } from './workflow-list/workflow-columns';
 import { useWorkflowFilters, WORKFLOW_PAGE_SIZES } from './workflow-list/use-workflow-filters';
@@ -41,11 +36,6 @@ export default function AdmissionWorkflowsScreen() {
       ? studentSetupReturnUrl('admission-stages', params.get('guideYear'), params.get('returnTo'))
       : undefined
   );
-  const [usageWorkflow, setUsageWorkflow] = useState<AdmissionWorkflow | null>(null);
-  const showUsage = Boolean(usageWorkflow && actions.allowed.canViewUsage);
-  const usageQuery = useGetAdmissionWorkflowUsageQuery(usageWorkflow?.id ?? '', {
-    skip: !showUsage,
-  });
   const lifecycleLoading = Boolean(actions.creatingVersionId || actions.publishingId);
   const { filters } = filterState;
   const query = useGetAdmissionWorkflowsQuery({
@@ -65,7 +55,6 @@ export default function AdmissionWorkflowsScreen() {
   const columns = createWorkflowColumns(actions.allowed, {
     onEdit: (workflow) => actions.navigate(workflow),
     onCreateVersion: actions.createVersion,
-    onUsage: setUsageWorkflow,
     onArchive: (workflow) => actions.requestConfirmation(workflow, 'archive'),
     onReopen: (workflow) => actions.requestConfirmation(workflow, 'reopen'),
     onDelete: (workflow) => actions.requestConfirmation(workflow, 'delete'),
@@ -88,8 +77,7 @@ export default function AdmissionWorkflowsScreen() {
         editorOpen={
           actions.createDialog.value ||
           actions.cloneDialog.value ||
-          Boolean(actions.pendingConfirmation) ||
-          showUsage
+          Boolean(actions.pendingConfirmation)
         }
         busy={
           actions.createState.isLoading ||
@@ -188,6 +176,13 @@ export default function AdmissionWorkflowsScreen() {
             })}
             rowProps={(row) => ({
               'aria-busy': actions.pendingNavigationId === row.id || undefined,
+              sx: {
+                '&:hover > .MuiTableCell-root': {
+                  bgcolor: 'background.paper',
+                  backgroundImage: (theme) =>
+                    `linear-gradient(${theme.palette.action.hover}, ${theme.palette.action.hover})`,
+                },
+              },
             })}
             isLoading={!data && (query.isLoading || query.isFetching)}
             refreshIndicator="none"
@@ -250,21 +245,6 @@ export default function AdmissionWorkflowsScreen() {
             }
           />
         </Box>
-      )}
-      {showUsage && usageWorkflow && (
-        <WorkflowSidePanel
-          panel="usage"
-          workflow={usageWorkflow}
-          stages={usageWorkflow.stages}
-          transitions={usageWorkflow.transitions}
-          usage={usageQuery.currentData}
-          usageLoading={usageQuery.isFetching && !usageQuery.currentData}
-          usageError={usageQuery.isError}
-          onRetryUsage={() => usageQuery.refetch()}
-          canCreateVersion={false}
-          governanceLoading={false}
-          onClose={() => setUsageWorkflow(null)}
-        />
       )}
       <WorkflowListDialogs actions={actions} />
     </Box>

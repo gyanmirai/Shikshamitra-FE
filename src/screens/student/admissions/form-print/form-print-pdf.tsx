@@ -4,15 +4,17 @@ import { resolveAdmissionPrintAdvancedSettings } from 'src/redux/student/admissi
 
 import { AdmissionPrintPageBorder } from './form-print-page-border';
 import { AdmissionPaperTemplate } from './form-print-paper-templates';
+import { AdmissionStandardPrintHeader } from './form-print-standard-header';
+import { estimateStandardPrintFieldHeight } from './form-print-text-layout';
 import { AdmissionAdvancedPaperTemplate } from './form-print-advanced-template';
 import { PrintSectionStart, ContinuedPrintSection } from './form-print-continued-section';
-import { estimatePrintTextLines, estimateStandardPrintFieldHeight } from './form-print-text-layout';
 import {
   getLegacyAdmissionPrintColors,
   usesAdvancedAdmissionPrintLayout,
 } from './form-print-appearance';
 import {
   PRINT_PAPER_POINTS,
+  getStandardPrintHeader,
   AdmissionPrintLayoutError,
   getAdmissionPrintLayoutError,
   formatAdmissionPrintPhotoSize,
@@ -103,6 +105,7 @@ export async function createAdmissionFormPdfBlob(
         branding={branding}
         baseFamily={BASE_FAMILY}
         devanagariFamily={DEVANAGARI_FAMILY}
+        standardTextRuns={textRuns}
       />
     ).toBlob();
   }
@@ -129,28 +132,8 @@ export async function createAdmissionFormPdfBlob(
   const labelSize = spacious ? 9 : 8;
   const [pageWidth, pageHeight] = PRINT_PAPER_POINTS.A4;
   const footerReserve = 43;
-  const schoolHeader = model.settings.showSchoolHeader;
-  const addressLines = schoolHeader
-    ? (branding.addressLines ?? []).filter((line) => line.trim())
-    : [];
-  const brandingWidth = pageWidth - margin * 2 - (schoolHeader && branding.logoUrl ? 54 : 0);
-  const titleSize = schoolHeader && branding.schoolName ? 10 : 14;
-  const brandingHeight = Math.max(
-    schoolHeader && branding.logoUrl ? 44 : 0,
-    (schoolHeader && branding.schoolName
-      ? estimatePrintTextLines(branding.schoolName, brandingWidth, 8.4) * 18
-      : 0) +
-      addressLines.reduce(
-        (height, line) => height + estimatePrintTextLines(line, brandingWidth, 4.8) * 11,
-        0
-      ) +
-      estimatePrintTextLines(model.title, brandingWidth, titleSize * 0.6) * (titleSize + 3) +
-      2
-  );
-  const headerHeight = Math.max(
-    schoolHeader && branding.bannerUrl ? 113 : schoolHeader ? 78 : 42,
-    brandingHeight + (schoolHeader && branding.bannerUrl ? 57 : 0) + 18
-  );
+  const header = getStandardPrintHeader(model, branding, pageWidth);
+  const headerHeight = header.margin + header.height - margin;
   const photoWidth = 70;
   const photoHeight = 84;
   const bodyCapacity = pageHeight - margin - headerHeight - footerReserve;
@@ -289,57 +272,12 @@ export async function createAdmissionFormPdfBlob(
           color={colors.border}
           margin={margin}
         />
-        <View
-          fixed
-          style={{
-            position: 'absolute',
-            top: margin,
-            left: margin,
-            right: margin,
-            height: headerHeight - 10,
-            borderBottomWidth: 0.7,
-            borderBottomColor: colors.border,
-            paddingBottom: 8,
-          }}
-        >
-          {schoolHeader && branding.bannerUrl ? (
-            <Image
-              src={branding.bannerUrl}
-              style={{ height: 52, width: '100%', objectFit: 'contain', marginBottom: 5 }}
-            />
-          ) : null}
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            {schoolHeader && branding.logoUrl ? (
-              <Image
-                src={branding.logoUrl}
-                style={{ width: 44, height: 44, objectFit: 'contain', marginRight: 10 }}
-              />
-            ) : null}
-            <View style={{ flex: 1 }}>
-              {schoolHeader && branding.schoolName ? (
-                <Text style={{ fontSize: 14, fontWeight: 700 }}>
-                  {textRuns(branding.schoolName)}
-                </Text>
-              ) : null}
-              {schoolHeader
-                ? addressLines.map((line, index) => (
-                    <Text key={index} style={{ fontSize: 8 }}>
-                      {textRuns(line)}
-                    </Text>
-                  ))
-                : null}
-              <Text
-                style={{
-                  fontWeight: 700,
-                  fontSize: schoolHeader && branding.schoolName ? 10 : 14,
-                  marginTop: 2,
-                }}
-              >
-                {textRuns(model.title)}
-              </Text>
-            </View>
-          </View>
-        </View>
+        <AdmissionStandardPrintHeader
+          model={model}
+          header={header}
+          baseFamily={BASE_FAMILY}
+          textRuns={textRuns}
+        />
         {model.steps.flatMap((step) =>
           step.sections.flatMap((section, sectionIndex) => {
             const tracker = { started: false };

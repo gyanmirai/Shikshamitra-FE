@@ -122,7 +122,7 @@ export function FormRowActions({
     <AdaptiveThreeDotsActions
       placement="right-top"
       popoverSlotProps={{ paper: { sx: { ml: -1 } } }}
-      moreLabel={`More Actions `}
+      moreLabel={`More actions for ${form.name}, version ${form.version}`}
       directActionLimit={2}
       collapseOnOverflow={false}
       sx={{

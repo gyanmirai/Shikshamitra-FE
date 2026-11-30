@@ -5,9 +5,14 @@ import { resolveAdmissionPrintAdvancedSettings } from 'src/redux/student/admissi
 
 import { AdmissionPrintPageBorder } from './form-print-page-border';
 import { getLegacyAdmissionPrintColors } from './form-print-appearance';
+import { AdmissionStandardPrintHeader } from './form-print-standard-header';
 import { PrintSectionStart, ContinuedPrintSection } from './form-print-continued-section';
-import { PRINT_PAPER_POINTS, formatAdmissionPrintPhotoSize } from './form-print-advanced-layout';
-import { estimatePrintTextLines, estimateStandardPrintFieldHeight } from './form-print-text-layout';
+import { printBoxCharacters, estimateStandardPrintFieldHeight } from './form-print-text-layout';
+import {
+  PRINT_PAPER_POINTS,
+  getStandardPrintHeader,
+  formatAdmissionPrintPhotoSize,
+} from './form-print-advanced-layout';
 
 import type {
   AdmissionPrintField,
@@ -42,24 +47,8 @@ export function AdmissionPaperTemplate({
   const footerReserve = 44;
   const colors = getLegacyAdmissionPrintColors(model.settings.advanced?.style);
   const { border } = colors;
-  const schoolHeader = model.settings.showSchoolHeader;
-  const addressLines = schoolHeader
-    ? (branding.addressLines ?? []).filter((line) => line.trim())
-    : [];
-  const brandingWidth = pageWidth - margin * 2 - (schoolHeader && branding.logoUrl ? 57 : 0);
-  // Reserve wrapped content before placing the fixed header so long Institute Setup addresses
-  // remain complete and can never overlap the first question or registration-number line.
-  const estimatedLines = (value: string, characterWidth: number) =>
-    estimatePrintTextLines(value, brandingWidth, characterWidth);
-  const mastheadHeight = Math.max(
-    schoolHeader && branding.logoUrl ? 47 : 0,
-    (schoolHeader && branding.schoolName ? estimatedLines(branding.schoolName, 10) * 24 : 0) +
-      addressLines.reduce((height, line) => height + estimatedLines(line, 4.5) * 12, 0) +
-      estimatedLines(model.title, 7.2) * 16 +
-      7
-  );
-  const bannerHeight = schoolHeader && branding.bannerUrl ? 51 : 0;
-  const headerHeight = mastheadHeight + bannerHeight + 37;
+  const header = getStandardPrintHeader(model, branding, pageWidth);
+  const headerHeight = header.margin + header.height - margin;
   const bodyCapacity = pageHeight - margin - headerHeight - footerReserve;
   const estimateRowHeight = (row: AdmissionPrintField[]) => {
     const fieldWidth = (pageWidth - margin * 2) / row.length - padding * 2;
@@ -73,7 +62,6 @@ export function AdmissionPaperTemplate({
   const paperRows = (fields: AdmissionPrintField[], columns: number) =>
     fieldRows(fields, columns).flatMap((row) =>
       boxed &&
-      model.mode === 'blank' &&
       row.length > 2 &&
       row.some(
         (field) => field.kind === 'text' && field.writingFormat && field.writingFormat !== 'line'
@@ -140,7 +128,16 @@ export function AdmissionPaperTemplate({
   );
   const renderWritingSpace = (field: AdmissionPrintField, rowCount: number) => {
     const format = field.writingFormat;
-    if (boxed && model.mode === 'blank' && format && format !== 'line' && field.kind === 'text') {
+    if (
+      boxed &&
+      format &&
+      format !== 'line' &&
+      field.kind === 'text' &&
+      (format !== 'date' ||
+        model.mode === 'blank' ||
+        !field.value ||
+        /^\d{2}\/\d{2}\/\d{4}$/.test(field.value))
+    ) {
       const availableWidth = (pageWidth - margin * 2) / rowCount - padding * 2 - 2;
       const count =
         format === 'date'
@@ -149,27 +146,43 @@ export function AdmissionPaperTemplate({
             ? 10
             : format === 'aadhaar'
               ? 12
-              : Math.min(30, Math.floor(availableWidth / 14));
+              : Math.max(1, Math.min(30, Math.floor(availableWidth / 14)));
       const cellSize = Math.min(
         spacious ? 19 : 17,
         (availableWidth - count - (format === 'date' ? 14 : 0)) / count
       );
+      const value = model.mode === 'filled' ? field.value : '';
+      const letters = printBoxCharacters(
+        format === 'date' ? value.replace(/\D/g, '') || value : value
+      );
+      const total = Math.max(count, letters.length);
       return (
-        <View style={{ flexDirection: 'row', marginTop: 3 }}>
-          {Array.from({ length: count }, (_, index) => (
-            <View key={index} style={{ flexDirection: 'row' }}>
-              {format === 'date' && [2, 4].includes(index) ? (
-                <Text style={{ width: 7, textAlign: 'center', marginTop: 3 }}>/</Text>
-              ) : null}
-              <View
-                style={{
-                  width: cellSize,
-                  height: spacious ? 23 : 20,
-                  borderWidth: 0.5,
-                  marginRight: 1,
-                  borderColor: border,
-                }}
-              />
+        <View style={{ marginTop: 3 }}>
+          {Array.from({ length: Math.ceil(total / count) }, (_, row) => (
+            <View key={row} style={{ flexDirection: 'row', marginBottom: 3 }}>
+              {Array.from({ length: Math.min(count, total - row * count) }, (unused, column) => {
+                const index = row * count + column;
+                return (
+                  <View key={index} style={{ flexDirection: 'row' }}>
+                    {format === 'date' && [2, 4].includes(index) ? (
+                      <Text style={{ width: 7, textAlign: 'center', marginTop: 3 }}>/</Text>
+                    ) : null}
+                    <View
+                      style={{
+                        width: cellSize,
+                        height: spacious ? 23 : 20,
+                        borderWidth: 0.5,
+                        marginRight: 1,
+                        borderColor: border,
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <Text>{textRuns(letters[index] || ' ')}</Text>
+                    </View>
+                  </View>
+                );
+              })}
             </View>
           ))}
         </View>
@@ -256,71 +269,12 @@ export function AdmissionPaperTemplate({
           color={border}
           margin={margin}
         />
-        <View
-          fixed
-          style={{
-            position: 'absolute',
-            top: margin,
-            left: margin,
-            right: margin,
-            height: headerHeight - 9,
-          }}
-        >
-          {schoolHeader && branding.bannerUrl ? (
-            <Image
-              src={branding.bannerUrl}
-              style={{ height: 45, width: '100%', objectFit: 'contain', marginBottom: 6 }}
-            />
-          ) : null}
-          <View style={{ flexDirection: 'row', minHeight: mastheadHeight, alignItems: 'center' }}>
-            {schoolHeader && branding.logoUrl ? (
-              <Image
-                src={branding.logoUrl}
-                style={{ width: 47, height: 47, objectFit: 'contain', marginRight: 10 }}
-              />
-            ) : null}
-            <View style={{ flex: 1 }}>
-              {schoolHeader && branding.schoolName ? (
-                <Text style={{ fontSize: 17, fontWeight: 700, marginBottom: 3 }}>
-                  {textRuns(branding.schoolName)}
-                </Text>
-              ) : null}
-              {schoolHeader
-                ? addressLines.map((line, index) => (
-                    <Text key={index} style={{ fontSize: 8, marginBottom: 2 }}>
-                      {textRuns(line)}
-                    </Text>
-                  ))
-                : null}
-              <Text style={{ fontSize: 12, fontWeight: 700, marginTop: 5 }}>
-                {textRuns(model.title)}
-              </Text>
-            </View>
-          </View>
-          {/* Registration identifiers remain a normal writing line, independent of the grid template. */}
-          <View
-            style={{
-              flexDirection: 'row',
-              marginTop: 9,
-              paddingBottom: 7,
-              borderBottomWidth: 1,
-              borderBottomColor: colors.strongBorder,
-            }}
-          >
-            <View style={{ width: '65%', flexDirection: 'row', paddingRight: 25 }}>
-              <Text style={{ fontSize: 8, marginRight: 6 }}>
-                {textRuns(model.labels.registrationNumber)}
-              </Text>
-              <View style={{ flex: 1, borderBottomWidth: 0.5, borderBottomColor: border }}>
-                <Text style={{ fontSize: 9 }}>{textRuns(model.registrationNumber || ' ')}</Text>
-              </View>
-            </View>
-            <View style={{ width: '35%', flexDirection: 'row' }}>
-              <Text style={{ fontSize: 8, marginRight: 6 }}>{textRuns(model.labels.date)}</Text>
-              <View style={{ flex: 1, borderBottomWidth: 0.5, borderBottomColor: border }} />
-            </View>
-          </View>
-        </View>
+        <AdmissionStandardPrintHeader
+          model={model}
+          header={header}
+          baseFamily={baseFamily}
+          textRuns={textRuns}
+        />
         {model.steps.flatMap((step) =>
           step.sections.flatMap((section, sectionIndex) => {
             const tracker = { started: false };

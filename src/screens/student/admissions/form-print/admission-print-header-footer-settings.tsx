@@ -1,8 +1,23 @@
-import { useId } from 'react';
+import type {
+  AdmissionPrintWritingArea,
+  AdmissionPrintWritingField,
+  AdmissionPrintHeaderBackgroundPart,
+} from 'src/redux/student/admissions/admission-form-print-settings';
+
+import { useId, useState } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
+import { MuiColorInput } from 'mui-color-input';
 import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
-import { Stack, Button, Divider, Typography } from '@mui/material';
+import {
+  Box, Radio, Stack, Button, Divider, Checkbox, FormGroup, FormLabel,
+  RadioGroup, Typography, FormControl, FormControlLabel,
+} from '@mui/material';
+import {
+  ADMISSION_PRINT_PALETTES,
+  ADMISSION_PRINT_WRITING_FIELDS,
+  ADMISSION_PRINT_HEADER_BACKGROUND_PARTS,
+} from 'src/redux/student/admissions/admission-form-print-settings';
 
 import { hasAdmissionPrintPhotoField } from './form-print-model';
 import {
@@ -23,6 +38,12 @@ const ALIGNMENTS = [
   ['center', 'Centre'],
   ['right', 'Right'],
 ] as const;
+const BACKGROUND_PRESETS = [
+  ['School Blue', ADMISSION_PRINT_PALETTES['school-blue'].sectionFill],
+  ['Soft Gray', ADMISSION_PRINT_PALETTES.neutral.sectionFill],
+  ['Forest Green', ADMISSION_PRINT_PALETTES['forest-green'].sectionFill],
+  ['Warm Sand', '#FFF2DB'],
+] as const;
 
 export function AdmissionPrintHeaderFooterSettings({
   settings,
@@ -35,6 +56,26 @@ export function AdmissionPrintHeaderFooterSettings({
   update,
 }: AdmissionPrintAdvancedTabProps) {
   const { header, photo, footer } = advanced;
+  const backgroundParts =
+    header.backgroundParts ??
+    ADMISSION_PRINT_HEADER_BACKGROUND_PARTS.flatMap(([part]) =>
+      part === 'admissionDetails' ? [] : [part]
+    );
+  const toggleBackgroundPart = (part: AdmissionPrintHeaderBackgroundPart, checked: boolean) =>
+    update('header', {
+      backgroundParts: checked
+        ? [...backgroundParts, part]
+        : backgroundParts.filter((item) => item !== part),
+    });
+  const [writingField, setWritingField] = useState<AdmissionPrintWritingField>('registrationNumber');
+  const writingArea = header.writingAreas?.[writingField];
+  const updateWritingArea = (patch: AdmissionPrintWritingArea) =>
+    update('header', {
+      writingAreas: {
+        ...header.writingAreas,
+        [writingField]: { ...writingArea, ...patch },
+      },
+    });
   const { showLogo, showBanner, bannerPlacement, bannerPages } = advanced.branding;
   const bannerPagesId = useId();
   const pageNumbers = [
@@ -49,6 +90,145 @@ export function AdmissionPrintHeaderFooterSettings({
   ] as const;
   return (
     <PrintSettingsCards>
+      <PrintSettingsCard
+        title="Heading Information"
+        icon={GlobalIcons.admissionDetails}
+        descriptionTooltip="Choose a background for the printed heading and change the answer space for each header field."
+      >
+        <FormControl component="fieldset">
+          <FormLabel component="legend">Background presets</FormLabel>
+          <RadioGroup
+            aria-label="Background presets"
+            value={header.backgroundColor?.toUpperCase() ?? ''}
+            onChange={(_, backgroundColor) => update('header', { backgroundColor })}
+            sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}
+          >
+            {BACKGROUND_PRESETS.map(([label, color]) => (
+              <FormControlLabel
+                key={color}
+                value={color}
+                control={<Radio size="small" />}
+                label={
+                  <Stack direction="row" alignItems="center" spacing={0.75}>
+                    <Box
+                      aria-hidden
+                      sx={{ width: 16, height: 16, flexShrink: 0, border: 1, borderColor: 'divider', borderRadius: 0.5, bgcolor: color }}
+                    />
+                    <Typography variant="body2">{label}</Typography>
+                  </Stack>
+                }
+                sx={{ m: 0, border: 1, borderRadius: 1, borderColor: header.backgroundColor?.toUpperCase() === color ? 'primary.main' : 'divider' }}
+              />
+            ))}
+          </RadioGroup>
+        </FormControl>
+        <Stack direction="row" spacing={1} alignItems="center">
+          <MuiColorInput
+            label="Background color"
+            size="small"
+            fullWidth
+            format="hex"
+            isAlphaHidden
+            value={header.backgroundColor ?? '#FFFFFF'}
+            onChange={(backgroundColor) => {
+              if (/^#[0-9a-f]{6}$/i.test(backgroundColor)) update('header', { backgroundColor });
+            }}
+          />
+          <PrintSettingsResetButton
+            title="Heading background"
+            disabled={!header.backgroundColor && !header.backgroundParts}
+            onReset={() => update('header', { backgroundColor: undefined, backgroundParts: undefined })}
+          />
+        </Stack>
+        <FormControl component="fieldset">
+          <FormLabel component="legend">Apply color to</FormLabel>
+          <FormGroup sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+            {ADMISSION_PRINT_HEADER_BACKGROUND_PARTS.map(([part, label]) => (
+              <FormControlLabel
+                key={part}
+                label={label}
+                sx={{ m: 0 }}
+                control={
+                  <Checkbox
+                    size="small"
+                    checked={backgroundParts.includes(part)}
+                    onChange={(_, checked) => toggleBackgroundPart(part, checked)}
+                  />
+                }
+              />
+            ))}
+          </FormGroup>
+        </FormControl>
+        {onEditHeader && (
+          <Button
+            type="button"
+            size="small"
+            variant="outlined"
+            color="inherit"
+            startIcon={<Iconify icon={GlobalIcons.edit} />}
+            onClick={onEditHeader}
+            sx={{ alignSelf: 'flex-start' }}
+          >
+            Edit header layout
+          </Button>
+        )}
+        <Divider />
+        <Typography variant="subtitle2">Writing areas</Typography>
+        <PrintSettingSelect
+          label="Header field"
+          value={writingField}
+          options={ADMISSION_PRINT_WRITING_FIELDS}
+          onChange={setWritingField}
+        />
+        <PrintSettingNumber
+          label="Writing width"
+          value={writingArea?.widthPercent ?? 100}
+          min={10}
+          max={100}
+          unit="%"
+          onChange={(widthPercent) => updateWritingArea({ widthPercent })}
+        />
+        <Typography variant="body2">Writing style</Typography>
+        <RadioGroup
+          aria-label="Writing style"
+          value={writingArea?.style ?? 'line'}
+          onChange={(_, style) => updateWritingArea({ style: style === 'boxes' ? 'boxes' : 'line' })}
+          sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}
+        >
+          {([['line', 'Simple line'], ['boxes', 'Square boxes']] as const).map(([style, label]) => (
+            <FormControlLabel
+              key={style}
+              value={style}
+              control={<Radio size="small" />}
+              label={
+                <Stack spacing={0.75}>
+                  <Box aria-hidden="true" sx={{ display: 'flex', alignItems: 'end', height: 14 }}>
+                    {style === 'line' ? (
+                      <Box sx={{ width: 40, borderBottom: 1, borderColor: 'text.secondary' }} />
+                    ) : (
+                      [0, 1, 2, 3].map((index) => (
+                        <Box key={index} sx={{ width: 10, height: 10, border: 1, borderColor: 'text.secondary' }} />
+                      ))
+                    )}
+                  </Box>
+                  <Typography variant="body2">{label}</Typography>
+                </Stack>
+              }
+              sx={{
+                m: 0, p: 0.5, border: 1, borderRadius: 1,
+                borderColor: (writingArea?.style ?? 'line') === style ? 'primary.main' : 'divider',
+              }}
+            />
+          ))}
+        </RadioGroup>
+        {!header[writingField] && (
+          <PrintSettingToggle
+            label="Show this field on the printed form"
+            checked={false}
+            onChange={(visible) => update('header', { [writingField]: visible })}
+          />
+        )}
+      </PrintSettingsCard>
       <PrintSettingsCard
         defaultExpanded
         title="School Details"
@@ -70,34 +250,10 @@ export function AdmissionPrintHeaderFooterSettings({
         }
         descriptionTooltip="Use the school identity configured in Institute Setup. These options do not change Institute Setup."
       >
-        {(branding.schoolName || onEditHeader) && (
-          <Stack
-            direction="row"
-            alignItems="center"
-            justifyContent="space-between"
-            spacing={1}
-            useFlexGap
-            sx={{ flexWrap: 'wrap' }}
-          >
-            {branding.schoolName && (
-              <Typography variant="subtitle2" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-                {branding.schoolName}
-              </Typography>
-            )}
-            {onEditHeader && (
-              <Button
-                type="button"
-                size="small"
-                variant="outlined"
-                color="inherit"
-                startIcon={<Iconify icon={GlobalIcons.edit} />}
-                onClick={onEditHeader}
-                sx={{ flexShrink: 0 }}
-              >
-                Edit header
-              </Button>
-            )}
-          </Stack>
+        {branding.schoolName && (
+          <Typography variant="subtitle2" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+            {branding.schoolName}
+          </Typography>
         )}
         <Stack spacing={1.5}>
           <PrintSettingToggle

@@ -213,7 +213,6 @@ describe('Admissions settings row actions', () => {
       onView: vi.fn(),
       onEdit: vi.fn(),
       onCreateVersion: vi.fn(),
-      onUsage: vi.fn(),
       onArchive: vi.fn(),
       onReopen: vi.fn(),
       onDelete: vi.fn(),
@@ -232,7 +231,6 @@ describe('Admissions settings row actions', () => {
         canCreateVersion
         canArchive
         canReopen
-        canViewUsage
         {...handlers}
       />
     );
@@ -254,12 +252,10 @@ describe('Admissions settings row actions', () => {
         canDelete: false,
         canCreateVersion: false,
         canArchive: false,
-        canViewUsage: false,
         canReopen: false,
         onEdit,
         onReopen: vi.fn(),
         onCreateVersion: vi.fn(),
-        onUsage: vi.fn(),
         onArchive: vi.fn(),
         onDelete: vi.fn(),
       };
@@ -289,12 +285,10 @@ describe('Admissions settings row actions', () => {
       canDelete: false,
       canCreateVersion: false,
       canArchive: false,
-      canViewUsage: false,
       canReopen: true,
       onReopen,
       onEdit: vi.fn(),
       onCreateVersion: vi.fn(),
-      onUsage: vi.fn(),
       onArchive: vi.fn(),
       onDelete: vi.fn(),
     };

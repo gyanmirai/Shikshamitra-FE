@@ -1,6 +1,9 @@
 // @vitest-environment node
 import type { PdfPreviewTarget } from 'src/components/preview-document/pdf-preview/find-pdf-preview-target';
-import type { AdmissionPrintAdvancedSettings } from 'src/redux/student/admissions/admission-form-print-settings';
+import type {
+  AdmissionPrintAdvancedSettings,
+  AdmissionPrintHeaderBackgroundPart,
+} from 'src/redux/student/admissions/admission-form-print-settings';
 
 import { act } from 'react';
 import path from 'node:path';
@@ -15,6 +18,10 @@ import { findPdfPreviewTarget } from 'src/components/preview-document/pdf-previe
 import { createAdmissionFormPdfBlob } from './form-print-pdf';
 import { buildAdmissionPrintDocument } from './form-print-model';
 import { getNewAdmissionFormInitialValues } from '../form-dialog/admission-form-template-catalog';
+import {
+  anchorAdmissionPrintHeader,
+  preserveAdmissionPrintHeader,
+} from './form-print-header-layout';
 
 import type { AdmissionPrintBranding } from './form-print-model';
 
@@ -90,7 +97,324 @@ async function artifact(
   return { pages, texts, text: texts.join(' '), locations };
 }
 
+const schoolLogo =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAGklEQVR4AWO8I6LxnwEJMDGgASYGNMDEgAYAifgCH8XBj9IAAAAASUVORK5CYII=';
+const schoolBanner =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAGklEQVR4AWMUcbvznwEJMDGgASYGNMDEgAYAkDgCPdM8czMAAAAASUVORK5CYII=';
+
+async function headerCoordinates(page: Awaited<ReturnType<typeof artifact>>['pages'][number]) {
+  const { OPS, Util } = await pdfjs();
+  const { fnArray, argsArray } = page.operators;
+  const round = (point: number) => Math.round(point * 100) / 100;
+  const images: number[][] = [];
+  const stack: number[][] = [];
+  let transform = [1, 0, 0, 1, 0, 0];
+  fnArray.forEach((op, index) => {
+    if (op === OPS.save) stack.push(transform);
+    if (op === OPS.restore) transform = stack.pop() ?? transform;
+    if (op === OPS.transform) transform = Util.transform(transform, argsArray[index]);
+    if (op === OPS.paintImageXObject || op === OPS.paintInlineImageXObject) {
+      const [width, , , height, x, y] = transform;
+      images.push([x, page.viewport.height - y - height, width, height].map(round));
+    }
+  });
+  const text = page.items.flatMap((item) => {
+    if (
+      !('str' in item) ||
+      !['Example Institute', 'Complete campus address', 'Registration'].includes(item.str)
+    )
+      return [];
+    const [size, , , , x, y] = item.transform;
+    return [[x, page.viewport.height - y, size].map(round)];
+  });
+  return { images, text };
+}
+
 describe('Advanced Registration paper settings', () => {
+  it.each([false, true])(
+    'retains filled character boxes with advanced settings: %s',
+    async (advanced) => {
+      const definition = {
+        name: 'Registration',
+        sections: [
+          section('STUDENT', [
+            question('FIRST', { bindingType: 0, bindingKey: 'Applicant.FirstName' }),
+          ]),
+        ],
+      };
+      const input = {
+        definition,
+        values: { FIRST: JSON.stringify('ABCDEFGHIJKLMNOPQRSTUVWXYZ123456789') },
+        mode: 'filled' as const,
+      };
+      const boxed = await artifact(
+        'filled-boxes',
+        buildAdmissionPrintDocument({
+          ...input,
+          settings: {
+            template: 'boxed-grid',
+            showPhoto: false,
+            ...(advanced ? { advanced: {} } : {}),
+          },
+        })
+      );
+      const simple = await artifact(
+        'filled-simple',
+        buildAdmissionPrintDocument({
+          ...input,
+          settings: { template: 'simple', showPhoto: false, ...(advanced ? { advanced: {} } : {}) },
+        })
+      );
+      const boxedItems = boxed.pages.flatMap((page) =>
+        page.items.flatMap((item) => ('str' in item ? [item.str] : []))
+      );
+      expect(
+        boxedItems.filter((item) => item.length === 1 && /[A-Z0-9]/.test(item)).length
+      ).toBeGreaterThanOrEqual(35);
+      expect(boxed.text.replace(/\s/g, '')).toContain('ABCDEFGHIJKLMNOPQRSTUVWXYZ123456789');
+      expect(simple.text).toContain('ABCDEFGHIJKLMNOPQRSTUVWXYZ123456789');
+    },
+    30000
+  );
+  it.each(['standard', 'advanced', 'positioned'] as const)(
+    'keeps the %s logo and heading on paper across non-header edits and reopen',
+    async (header) => {
+      const school = { ...branding, logoUrl: schoolLogo, bannerUrl: schoolBanner };
+      const model = buildAdmissionPrintDocument({
+        definition: { name: 'Registration', sections: [section('STUDENT')] },
+        values: {},
+        mode: 'blank',
+        settings: {
+          template: 'boxed-grid',
+          ...(header !== 'standard' && {
+            advanced: {
+              header: {
+                alignment: 'left',
+                ...(header === 'positioned' && {
+                  layout: { title: { x: 20, y: 50, width: 40, height: 20 } },
+                }),
+              },
+            },
+          }),
+        },
+      });
+      const before = await artifact('before-print-layout-changes', model, school);
+      const original = await headerCoordinates(before.pages[0]);
+      expect(original.images).toHaveLength(2);
+      expect(original.text).toHaveLength(3);
+      const spacing = preserveAdmissionPrintHeader(model.settings, {
+        ...model.settings,
+        layout: 'spacious',
+      });
+      const spacious = await artifact(
+        'after-print-spacing',
+        { ...model, settings: spacing },
+        school
+      );
+      expect(await headerCoordinates(spacious.pages[0])).toEqual(original);
+      const nextSettings = {
+        ...spacing,
+        template: 'structured-classic' as const,
+        paperSize: 'LETTER' as const,
+        showSignature: false,
+        advanced: {
+          ...spacing.advanced,
+          paper: {
+            orientation: 'landscape' as const,
+            margins: { top: 27, right: 28, bottom: 19, left: 25 },
+          },
+          style: { fontFamily: 'monospace' as const, baseSize: 14 },
+          content: {
+            showInstructions: true,
+            translations: { en: { instructions: 'Use blue ink' } },
+          },
+          border: { enabled: true, dividers: false },
+          footer: { placement: 'none' as const },
+          flow: { smartPageFitting: false },
+          sections: { STUDENT: { spacing: 'spacious' as const } },
+          fields: { NAME: { width: 'full' as const } },
+          copies: { unanswered: 'dash' as const },
+        },
+      };
+      const saved = JSON.parse(JSON.stringify(preserveAdmissionPrintHeader(spacing, nextSettings)));
+      const after = await artifact(
+        'after-print-layout-changes',
+        { ...model, settings: saved },
+        school
+      );
+      expect(after.pages[0].viewport.width).toBeCloseTo(792, 0);
+      expect(await headerCoordinates(after.pages[0])).toEqual(original);
+      expect(after.text).toContain('Use blue ink');
+      expect(after.text).not.toContain('Signatures');
+    },
+    30000
+  );
+
+  it.each(['A4', 'A5', 'LETTER'] as const)(
+    'preserves the original %s header when the sheet can fit it again',
+    async (paperSize) => {
+      const school = { ...branding, logoUrl: schoolLogo, bannerUrl: schoolBanner };
+      const model = buildAdmissionPrintDocument({
+        definition: { name: 'Registration', sections: [section('STUDENT')] },
+        values: {},
+        mode: 'blank',
+        settings: { paperSize, template: 'boxed-grid' },
+      });
+      const before = await artifact('original-paper', model, school);
+      const changed = preserveAdmissionPrintHeader(model.settings, {
+        ...model.settings,
+        paperSize: paperSize === 'A4' ? 'A5' : 'A4',
+      });
+      const fitted = await artifact('changed-paper', { ...model, settings: changed }, school);
+      const originalHeader = await headerCoordinates(before.pages[0]);
+      const updatedHeader = await headerCoordinates(fitted.pages[0]);
+      expect(updatedHeader.images).toHaveLength(2);
+      if (paperSize !== 'A4') expect(updatedHeader).toEqual(originalHeader);
+      updatedHeader.images.forEach(([x, , width]) =>
+        expect(x + width).toBeLessThanOrEqual(fitted.pages[0].viewport.width)
+      );
+      const restored = preserveAdmissionPrintHeader(changed, { ...changed, paperSize });
+      const result = await artifact('restored-paper', { ...model, settings: restored }, school);
+      expect(await headerCoordinates(result.pages[0])).toEqual(originalHeader);
+    },
+    30000
+  );
+  it.each(['boxed-grid', 'structured-classic', 'simple'] as const)(
+    'keeps the %s logo, banner and heading coordinates when only section layout changes',
+    async (template) => {
+      const school = { ...branding, logoUrl: schoolLogo, bannerUrl: schoolBanner };
+      const input = {
+        definition: {
+          name: 'Registration',
+          sections: [
+            section('STUDENT'),
+            section('FAMILY', [question('PARENT_NAME')], { displayOrder: 1 }),
+          ],
+        },
+        values: {},
+        mode: 'blank' as const,
+      };
+      const before = await artifact(
+        `${template}-before-section-layout`,
+        buildAdmissionPrintDocument({ ...input, settings: { template } }),
+        school
+      );
+      const after = await artifact(
+        `${template}-after-section-layout`,
+        buildAdmissionPrintDocument({
+          ...input,
+          settings: {
+            template,
+            advanced: {
+              sections: { STUDENT: { keepTogether: true }, FAMILY: { startNewPage: true } },
+            },
+          },
+        }),
+        school
+      );
+      const originalHeader = await headerCoordinates(before.pages[0]);
+      expect(originalHeader.images).toHaveLength(2);
+      expect(originalHeader.text).toHaveLength(3);
+      expect(await headerCoordinates(after.pages[0])).toEqual(originalHeader);
+      expect(after.texts[0]).not.toContain('FAMILY');
+      expect(after.texts[1]).toContain('FAMILY');
+      expect(await headerCoordinates(after.pages[1])).toEqual(originalHeader);
+    },
+    30000
+  );
+
+  it.each([false, true])(
+    'paints only the selected header parts with positioning %s',
+    async (positioned) => {
+      const model = buildAdmissionPrintDocument({
+        definition: { name: 'Registration', sections: [section('STUDENT')] },
+        values: {},
+        mode: 'blank',
+        settings: {
+          advanced: {
+            header: {
+              backgroundColor: '#192935',
+              backgroundParts: ['title'],
+              ...(positioned && { layout: { title: { x: 12, y: 34, width: 65, height: 12 } } }),
+            },
+          },
+        },
+      });
+      const { OPS } = await pdfjs();
+      const backgroundCount = (output: Awaited<ReturnType<typeof artifact>>) => {
+        const { argsArray, fnArray } = output.pages[0].operators;
+        let fillColor: string | undefined;
+        return fnArray.filter((op, index) => {
+          if (op === OPS.setFillRGBColor) fillColor = argsArray[index][0];
+          return op === OPS.constructPath && fillColor === '#192935';
+        }).length;
+      };
+      const renderParts = (name: string, parts: AdmissionPrintHeaderBackgroundPart[]) =>
+        artifact(name, {
+          ...model,
+          settings: {
+            ...model.settings,
+            advanced: {
+              ...model.settings.advanced,
+              header: { ...model.settings.advanced?.header, backgroundParts: parts },
+            },
+          },
+        });
+      const title = await artifact('title-background', model);
+      const noParts = await renderParts('no-header-background', []);
+      const schoolAndTitle = await renderParts('school-title-background', ['schoolName', 'title']);
+      expect(title.text).toContain('Example Institute');
+      expect(backgroundCount(noParts)).toBe(0);
+      expect(backgroundCount(title)).toBeGreaterThan(0);
+      expect(backgroundCount(schoolAndTitle)).toBeGreaterThan(backgroundCount(title));
+    },
+    30000
+  );
+  it('keeps positioned header text on the same PDF coordinates across print settings', async () => {
+    const model = buildAdmissionPrintDocument({
+      definition: { name: 'Registration', sections: [section('STUDENT')] },
+      values: {},
+      mode: 'blank',
+      settings: {
+        advanced: { header: { layout: { title: { x: 25, y: 48, width: 23, height: 18 } } } },
+      },
+    });
+    const before = await artifact('position-before-settings', model);
+    const settings = anchorAdmissionPrintHeader(model, branding);
+    const after = await artifact('position-after-settings', {
+      ...model,
+      settings: {
+        ...settings,
+        layout: 'spacious',
+        advanced: {
+          ...settings.advanced,
+          header: {
+            ...settings.advanced?.header,
+            backgroundColor: '#EAF4FF',
+            address: false,
+            writingAreas: { registrationNumber: { widthPercent: 75, style: 'boxes' } },
+          },
+          flow: { smartPageFitting: false },
+        },
+      },
+    });
+    const headerPosition = (output: typeof before) => {
+      const item = output.pages[0].items.find(
+        (entry) => 'str' in entry && entry.str === 'Registration'
+      );
+      expect(item).toBeDefined();
+      return item && 'transform' in item ? item.transform.slice(4) : [];
+    };
+    expect(headerPosition(after)).toEqual(headerPosition(before));
+    const { OPS } = await pdfjs();
+    expect(
+      after.pages[0].operators.fnArray.some(
+        (op, index) =>
+          op === OPS.setFillRGBColor &&
+          String(after.pages[0].operators.argsArray[index][0]).toLowerCase() === '#eaf4ff'
+      )
+    ).toBe(true);
+  }, 30000);
   it.each(['simple', 'boxed-grid', 'structured-classic', 'header-photo'] as const)(
     'keeps the photo and content in place when changing appearance on %s',
     async (template) => {
@@ -109,7 +433,12 @@ describe('Advanced Registration paper settings', () => {
         ...(template === 'structured-classic' && { advanced: {} }),
         ...(withHeaderPhoto && { advanced: { photo: { placement: 'header-top-right' as const } } }),
       };
-      const model = buildAdmissionPrintDocument({ definition, values: {}, mode: 'blank', settings });
+      const model = buildAdmissionPrintDocument({
+        definition,
+        values: {},
+        mode: 'blank',
+        settings,
+      });
       const withoutBorder = await artifact(`without-border-${template}`, model);
       const withBorder = await artifact(`with-border-${template}`, {
         ...model,
@@ -127,7 +456,14 @@ describe('Advanced Registration paper settings', () => {
         output.pages.map((page) =>
           page.items.flatMap((item) =>
             'str' in item && item.str
-              ? [{ text: item.str, transform: item.transform, width: item.width, height: item.height }]
+              ? [
+                  {
+                    text: item.str,
+                    transform: item.transform,
+                    width: item.width,
+                    height: item.height,
+                  },
+                ]
               : []
           )
         );
@@ -260,7 +596,9 @@ describe('Advanced Registration paper settings', () => {
     });
     const output = await artifact('compact-positioned-header', model);
     const y = (text: string) => {
-      const item = output.pages[0].items.find((entry) => 'str' in entry && entry.str.includes(text));
+      const item = output.pages[0].items.find(
+        (entry) => 'str' in entry && entry.str.includes(text)
+      );
       if (!item || !('transform' in item)) throw new Error(`Missing PDF text: ${text}`);
       return item.transform[5];
     };
@@ -463,7 +801,11 @@ describe('Advanced Registration paper settings', () => {
           definition,
           values: {},
           mode: 'blank',
-          settings: { showPhoto, showSignature, advanced: { photo: { caption: 'Photo space sample' } } },
+          settings: {
+            showPhoto,
+            showSignature,
+            advanced: { photo: { caption: 'Photo space sample' } },
+          },
         })
       );
     expect((await render(true, false)).text).toContain('Photo space sample');
@@ -1020,6 +1362,46 @@ describe('Advanced Registration paper settings', () => {
     },
     30000
   );
+
+  it('prints formatted instructions before the selected section', async () => {
+    const translation = {
+      instructions: 'Legacy text',
+      instructionsHtml:
+        '<p>Use <strong>black ink</strong>.</p><ol><li><p><em>Write clearly.</em></p></li><li><p><u>Bring records.</u></p></li></ol><script>hidden</script>',
+    };
+    const model = buildAdmissionPrintDocument({
+      definition: {
+        name: 'Registration',
+        sections: [
+          section('EARLIER'),
+          section('STUDENT', [question('FULL_NAME')], { displayOrder: 1 }),
+        ],
+      },
+      values: {},
+      mode: 'blank',
+      settings: {
+        advanced: {
+          content: {
+            showInstructions: true,
+            instructionsPlacement: 'section',
+            instructionSection: 'STUDENT',
+            translations: { en: translation },
+          },
+        },
+      },
+    });
+    const result = await artifact('formatted-print-instructions', model);
+    expect(result.text).toMatch(
+      /EARLIER.*Use\s+black ink.*1\.\s+Write clearly.*2\.\s+Bring records.*STUDENT/
+    );
+    const printFont = (value: string) => {
+      const item = result.pages[0].items.find((part) => 'str' in part && part.str.includes(value));
+      return item && 'fontName' in item ? item.fontName : null;
+    };
+    expect(printFont('black ink')).not.toBe(printFont('Use'));
+    expect(printFont('Write clearly')).not.toBe(printFont('Use'));
+    expect(result.text).not.toMatch(/Legacy text|hidden|<strong>/);
+  }, 30000);
 
   it('prints each writing instruction as a separate bullet and uses uploaded signature images', async () => {
     const signature =

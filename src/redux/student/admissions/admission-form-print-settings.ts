@@ -1,4 +1,5 @@
 export const ADMISSION_PRINT_PAPER_SIZES = ['A4', 'A5', 'LETTER', 'LEGAL'] as const;
+export const MAX_ADMISSION_PRINT_INSTRUCTIONS_HTML_LENGTH = 16000;
 
 export type AdmissionPrintPaperSize = (typeof ADMISSION_PRINT_PAPER_SIZES)[number];
 export type AdmissionPrintAlignment = 'left' | 'center' | 'right';
@@ -31,6 +32,30 @@ export type AdmissionPrintHeaderElement =
   | 'date'
   | 'photo';
 
+export const ADMISSION_PRINT_WRITING_FIELDS = [
+  ['registrationNumber', 'Registration No.'],
+  ['date', 'Date'],
+  ['board', 'Board'],
+  ['class', 'Class'],
+  ['academicYear', 'Academic Year'],
+] as const;
+
+export type AdmissionPrintWritingField = (typeof ADMISSION_PRINT_WRITING_FIELDS)[number][0];
+export type AdmissionPrintWritingArea = { widthPercent?: number; style?: 'line' | 'boxes' };
+export type AdmissionPrintHeaderFrame = { width: number; height: number; top?: number; left?: number };
+
+export const ADMISSION_PRINT_HEADER_BACKGROUND_PARTS = [
+  ['schoolName', 'School name'],
+  ['address', 'School address'],
+  ['contactDetails', 'School contact details'],
+  ['title', 'Form title'],
+  ['subtitle', 'Subtitle'],
+  ['admissionDetails', 'Admission details'],
+] as const;
+
+export type AdmissionPrintHeaderBackgroundPart =
+  (typeof ADMISSION_PRINT_HEADER_BACKGROUND_PARTS)[number][0];
+
 export type AdmissionPrintAcademicDetails = Partial<
   Record<'board' | 'medium' | 'class' | 'academicYear', string>
 >;
@@ -56,7 +81,18 @@ export type AdmissionPrintFieldSettings = {
   showConditional?: boolean;
 };
 
+export type AdmissionPrintHeaderReference = {
+  template: 'simple' | 'boxed-grid' | 'structured-classic';
+  layout: 'compact' | 'spacious';
+  paperSize: AdmissionPrintPaperSize;
+  orientation: 'portrait' | 'landscape';
+  margins: { top: number; right: number; bottom: number; left: number };
+  fontFamily: 'sans' | 'serif' | 'monospace' | 'roboto';
+  baseSize: number;
+};
+
 export type AdmissionPrintAdvancedSettings = {
+  headerReference?: AdmissionPrintHeaderReference;
   paper?: {
     orientation?: 'portrait' | 'landscape';
     margins?: { top: number; right: number; bottom: number; left: number };
@@ -92,6 +128,11 @@ export type AdmissionPrintAdvancedSettings = {
   };
   header?: {
     layout?: Partial<Record<AdmissionPrintHeaderElement, AdmissionPrintAssetPlacement>>;
+    layoutFrame?: AdmissionPrintHeaderFrame;
+    backgroundColor?: string;
+    /** Omitted selection retains the original full heading band. */
+    backgroundParts?: AdmissionPrintHeaderBackgroundPart[];
+    writingAreas?: Partial<Record<AdmissionPrintWritingField, AdmissionPrintWritingArea>>;
     continuation?: 'compact' | 'full' | 'none';
     schoolName?: boolean;
     address?: boolean;
@@ -156,6 +197,7 @@ export type AdmissionPrintAdvancedSettings = {
       string,
       {
         instructions?: string;
+        instructionsHtml?: string;
         checklist?: string[];
         declaration?: string;
         parentLabel?: string;

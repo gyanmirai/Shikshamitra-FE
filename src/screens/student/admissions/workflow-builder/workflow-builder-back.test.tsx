@@ -44,7 +44,6 @@ vi.mock('src/redux/student/admissions/admission-forms-api', () => ({
 vi.mock('src/redux/student/admissions/admission-workflows-api', () => ({
   useGetAdmissionWorkflowQuery: () => ({ data: workflow }),
   useGetAdmissionWorkflowStageTypesQuery: () => ({}),
-  useGetAdmissionWorkflowUsageQuery: () => ({}),
   useGetAdmissionWorkflowVersionsQuery: () => ({}),
 }));
 vi.mock('./hooks/use-workflow-builder-commands', () => ({

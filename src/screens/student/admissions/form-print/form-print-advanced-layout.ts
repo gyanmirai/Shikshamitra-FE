@@ -4,6 +4,7 @@ import {
 } from 'src/redux/student/admissions/admission-form-print-settings';
 
 import { estimatePrintTextLines } from './form-print-text-layout';
+import { usesStandardAdmissionPrintHeader } from './form-print-appearance';
 
 import type {
   AdmissionPrintField,
@@ -29,9 +30,19 @@ export type AdvancedPrintCell = { field: AdmissionPrintField; width: number };
 
 /** Gallery identity includes the repeat entry; field IDs alone repeat for siblings/children. */
 export function collectAdvancedPrintPhotos(model: AdmissionPrintDocument) {
-  return model.steps.flatMap((step) => step.sections.flatMap((section) => section.entries.flatMap((entry) => entry.fields.filter((field) => field.kind === 'photo').map((field) => ({
-    ...field, key: `${entry.key}:${field.key}`, label: entry.label ? `${entry.label}: ${field.label}` : field.label,
-  })))));
+  return model.steps.flatMap((step) =>
+    step.sections.flatMap((section) =>
+      section.entries.flatMap((entry) =>
+        entry.fields
+          .filter((field) => field.kind === 'photo')
+          .map((field) => ({
+            ...field,
+            key: `${entry.key}:${field.key}`,
+            label: entry.label ? `${entry.label}: ${field.label}` : field.label,
+          }))
+      )
+    )
+  );
 }
 
 export function advancedPrintGeometry(
@@ -46,15 +57,84 @@ export function advancedPrintGeometry(
   return { width, height, margins, contentWidth: width - margins.left - margins.right };
 }
 
+export function getStandardPrintHeader(
+  model: AdmissionPrintDocument,
+  branding: AdmissionPrintBranding,
+  pageWidth: number,
+  includeRegistrationDetails = false,
+  sheetWidth = pageWidth
+) {
+  const reference = model.settings.advanced?.headerReference;
+  const template = reference?.template ?? model.settings.template ?? 'simple';
+  const simple = template === 'simple';
+  const showRegistrationDetails = !simple || includeRegistrationDetails;
+  const margin = (reference?.layout ?? model.settings.layout) === 'spacious' ? 36 : 28;
+  const width = Math.min(pageWidth - 2 * margin, sheetWidth - margin - 5 * PRINT_MM);
+  const school: AdmissionPrintBranding = model.settings.showSchoolHeader ? branding : {};
+  const { logoUrl, bannerUrl, schoolName, addressLines = [] } = school;
+  const address = addressLines.filter((line) => line.trim());
+  const logoSize = simple ? 44 : 47;
+  const textWidth = width - (logoUrl ? logoSize + 10 : 0);
+  const lines = (value: string, characterWidth: number) =>
+    estimatePrintTextLines(value, textWidth, characterWidth);
+  const titleSize =
+    model.settings.advanced?.style?.titleSize ?? (simple ? (schoolName ? 10 : 14) : 12);
+  const mastheadHeight = Math.max(
+    logoUrl ? logoSize : 0,
+    (schoolName ? lines(schoolName, simple ? 8.4 : 10) * (simple ? 18 : 24) : 0) +
+      address.reduce(
+        (total, line) => total + lines(line, simple ? 4.8 : 4.5) * (simple ? 11 : 12),
+        0
+      ) +
+      lines(model.title, titleSize * 0.6) * (titleSize + (simple ? 3 : 4)) +
+      (simple ? 2 : 7)
+  );
+  const contentHeight = simple
+    ? Math.max(
+        bannerUrl ? 113 : model.settings.showSchoolHeader ? 78 : 42,
+        mastheadHeight + (bannerUrl ? 57 : 0) + 18
+      )
+    : mastheadHeight + (bannerUrl ? 51 : 0) + 37;
+  const height = contentHeight + (simple && includeRegistrationDetails ? 24 : 0);
+  return {
+    simple,
+    showRegistrationDetails,
+    margin,
+    width,
+    height,
+    contentHeight,
+    mastheadHeight,
+    logoSize,
+    titleSize,
+    logoUrl,
+    bannerUrl,
+    schoolName,
+    address,
+  };
+}
+
 /** Fixed header/footer reservations and the preview guard deliberately use one measurement source. */
 export function advancedHeaderGeometry(
   model: AdmissionPrintDocument,
   branding: AdmissionPrintBranding,
   options: AdvancedPrintOptions,
-  geometry = advancedPrintGeometry(model, options)
+  sheet = advancedPrintGeometry(model, options)
 ) {
-  const { contentWidth, height, margins } = geometry;
-  const fontSize = options.style.baseSize;
+  const reference = model.settings.advanced?.headerReference;
+  const source = reference
+    ? advancedPrintGeometry(
+        { ...model, settings: { ...model.settings, paperSize: reference.paperSize } },
+        { ...options, paper: { orientation: reference.orientation, margins: reference.margins } }
+      )
+    : sheet;
+  // Retain the header's printable width if only its unused right margin is smaller.
+  const headerPageWidth = Math.min(source.width, sheet.width + source.margins.right - 5 * PRINT_MM);
+  const { height } = sheet;
+  const { margins } = source;
+  const contentWidth = headerPageWidth - margins.left - margins.right;
+  const geometry = { width: headerPageWidth, height, margins, contentWidth };
+  const fontSize = reference?.baseSize ?? options.style.baseSize;
+  const fontFamily = reference?.fontFamily ?? options.style.fontFamily;
   const title = options.header.title.trim() || model.title;
   const schoolHeader = model.settings.showSchoolHeader;
   const assets = [
@@ -106,7 +186,8 @@ export function advancedHeaderGeometry(
   const academicKeys = (['board', 'medium', 'class', 'academicYear'] as const).filter(
     (key) => options.header[key]
   );
-  const showHeaderPhoto = model.settings.showPhoto && options.photo.placement === 'header-top-right';
+  const showHeaderPhoto =
+    model.settings.showPhoto && options.photo.placement === 'header-top-right';
   const photoFields = showHeaderPhoto
     ? model.steps
         .flatMap((step) => step.sections)
@@ -137,8 +218,7 @@ export function advancedHeaderGeometry(
     estimatePrintTextLines(title, width, options.style.titleSize * 0.6) *
       (options.style.titleSize + 4) +
     (options.header.subtitle
-      ? estimatePrintTextLines(options.header.subtitle, width, fontSize * 0.55) *
-        (fontSize + 3)
+      ? estimatePrintTextLines(options.header.subtitle, width, fontSize * 0.55) * (fontSize + 3)
       : 0);
   const metadataHeight =
     (options.header.registrationNumber || options.header.date ? fontSize + 19 : 0) +
@@ -157,7 +237,9 @@ export function advancedHeaderGeometry(
             ) *
               (fontSize + 1) +
             3
-        ) + metadataHeight + 17
+        ) +
+        metadataHeight +
+        17
       : headerHeight);
   const compactLogo = logo;
   const compactLogoSize = 22;
@@ -192,15 +274,18 @@ export function advancedHeaderGeometry(
   const footerHeight =
     options.footer.placement === 'none' || !footerPreview
       ? 0
-      : estimatePrintTextLines(footerPreview, contentWidth, 4.8) * 11 + 8;
+      : estimatePrintTextLines(footerPreview, sheet.contentWidth, 4.8) * 11 + 8;
   const bodyCapacity =
     height -
-    margins.top -
-    margins.bottom -
-    Math.max(fullHeaderHeight, compactHeaderHeight) -
+    Math.max(sheet.margins.top, margins.top + Math.max(fullHeaderHeight, compactHeaderHeight)) -
+    sheet.margins.bottom -
     footerHeight -
     20;
   return {
+    geometry,
+    referencePageWidth: source.width,
+    baseSize: fontSize,
+    fontFamily,
     assets,
     showBannerOnPage,
     address,
@@ -236,6 +321,19 @@ export function getAdmissionPrintLayoutError(
   const options = resolveAdmissionPrintAdvancedSettings(model.settings.advanced);
   const geometry = advancedPrintGeometry(model, options);
   const header = advancedHeaderGeometry(model, branding, options, geometry);
+  const standard = usesStandardAdmissionPrintHeader(
+    model.settings.advanced,
+    model.settings.paperSize
+  )
+    ? getStandardPrintHeader(model, branding, header.referencePageWidth, true, geometry.width)
+    : undefined;
+  const bodyCapacity = standard
+    ? geometry.height -
+      Math.max(geometry.margins.top, standard.margin + standard.height - 7) -
+      geometry.margins.bottom -
+      header.footerHeight -
+      20
+    : header.bodyCapacity;
   const firstPhotoSpace =
     model.settings.showPhoto &&
     options.photo.placement === 'first' &&
@@ -246,7 +344,7 @@ export function getAdmissionPrintLayoutError(
     )
       ? options.photo.height * PRINT_MM + 25
       : 0;
-  if (geometry.contentWidth < 100 || header.bodyCapacity < Math.max(60, firstPhotoSpace)) {
+  if (geometry.contentWidth < 100 || bodyCapacity < Math.max(60, firstPhotoSpace)) {
     return 'The header does not fit this paper layout. Choose a larger paper size or portrait orientation, reduce header details, photo size, or margins.';
   }
   return undefined;
@@ -267,12 +365,11 @@ export function advancedFieldRows(
   fields.forEach((field) => {
     const overrides = options.fields[field.code.toUpperCase()] ?? {};
     const handwriting =
-      model.mode === 'blank' &&
-      (overrides.answerStyle === 'boxes' ||
-        (model.settings.template === 'boxed-grid' &&
-          overrides.answerStyle !== 'line' &&
-          field.writingFormat &&
-          field.writingFormat !== 'line'));
+      overrides.answerStyle === 'boxes' ||
+      (model.settings.template === 'boxed-grid' &&
+        overrides.answerStyle !== 'line' &&
+        field.writingFormat &&
+        field.writingFormat !== 'line');
     const width =
       overrides.width === 'full'
         ? 1

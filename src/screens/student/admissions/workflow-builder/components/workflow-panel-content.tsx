@@ -1,7 +1,6 @@
 import type {
   AdmissionWorkflow,
   AdmissionWorkflowStage,
-  AdmissionWorkflowUsage,
   AdmissionWorkflowTransition,
   AdmissionWorkflowStageTypeMetadata,
   AdmissionWorkflowGovernanceHistory,
@@ -11,13 +10,12 @@ import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { StudentFeedback } from 'src/components/student-feedback';
-import { Box, Card, Stack, Avatar, Button, Divider, Skeleton, Typography } from '@mui/material';
+import { Box, Card, Stack, Avatar, Divider, Skeleton, Typography } from '@mui/material';
 
 import { AdmissionQueryError } from '../../admission-query-error';
 import { getTransitionSummary } from '../../workflow-builder-utils';
 import { WorkflowVersionHistory } from './workflow-version-history';
 import { WorkflowSimulationPanel } from './workflow-simulation-panel';
-import { WorkflowRuntimeAnalytics } from './workflow-runtime-analytics';
 import { WorkflowGovernanceHistory } from './workflow-governance-history';
 
 import type { WorkflowSidePanel } from '../workflow-builder-types';
@@ -32,10 +30,6 @@ type Props = {
   versionsLoading?: boolean;
   versionsError?: boolean;
   onRetryVersions?: () => void;
-  usage?: AdmissionWorkflowUsage;
-  usageLoading: boolean;
-  usageError?: boolean;
-  onRetryUsage?: () => void;
   canCreateVersion: boolean;
   governanceHistory?: AdmissionWorkflowGovernanceHistory[];
   governanceLoading: boolean;
@@ -51,10 +45,6 @@ export function WorkflowPanelContent({
   versionsLoading,
   versionsError,
   onRetryVersions,
-  usage,
-  usageLoading,
-  usageError = false,
-  onRetryUsage,
   canCreateVersion,
   governanceHistory,
   governanceLoading,
@@ -80,15 +70,6 @@ export function WorkflowPanelContent({
         transitions={transitions}
         versions={versions ?? []}
         canCreateVersion={canCreateVersion}
-      />
-    );
-  if (panel === 'usage')
-    return (
-      <WorkflowUsage
-        usage={usage}
-        loading={usageLoading}
-        error={usageError}
-        onRetry={onRetryUsage}
       />
     );
   if (panel === 'governance')
@@ -251,82 +232,5 @@ function WorkflowPreview({
         );
       })}
     </Stack>
-  );
-}
-
-function WorkflowUsage({
-  usage,
-  loading,
-  error,
-  onRetry,
-}: {
-  usage?: AdmissionWorkflowUsage;
-  loading: boolean;
-  error: boolean;
-  onRetry?: () => void;
-}) {
-  if (loading) return <Skeleton variant="rounded" height={120} />;
-  if (error && onRetry)
-    return (
-      <StudentFeedback
-        notificationKey="STU-0568"
-        presentation="inline"
-        severity="error"
-        role="alert"
-        action={
-          <Button size="small" color="inherit" onClick={onRetry}>
-            Retry
-          </Button>
-        }
-      >
-        Workflow usage could not be loaded.
-      </StudentFeedback>
-    );
-  if (error)
-    return (
-      <StudentFeedback notificationKey="STU-0568" presentation="toast" severity="error">
-        Workflow usage could not be loaded. Refresh the page to try again.
-      </StudentFeedback>
-    );
-  if (!usage) return null;
-  return (
-    <>
-      <Box
-        sx={{
-          display: 'grid',
-          gap: 1.5,
-          gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
-        }}
-      >
-        <Card variant="outlined" sx={{ p: 2 }}>
-          <Typography variant="h4">{usage.offeringCount}</Typography>
-          <Typography color="text.secondary">Admission Offerings</Typography>
-        </Card>
-        <Card variant="outlined" sx={{ p: 2 }}>
-          <Typography variant="h4">{usage.campusCount ?? 0}</Typography>
-          <Typography color="text.secondary">Campus Scopes</Typography>
-        </Card>
-        <Card variant="outlined" sx={{ p: 2, gridColumn: { sm: '1 / -1' } }}>
-          <Typography variant="h4">{usage.applicationCount}</Typography>
-          <Typography color="text.secondary">Applications</Typography>
-        </Card>
-      </Box>
-      <WorkflowRuntimeAnalytics analytics={usage.runtimeAnalytics} />
-      {usage.offerings.map((offering) => (
-        <Card key={offering.id} variant="outlined" sx={{ p: 1.5 }}>
-          <Stack direction="row" alignItems="center" justifyContent="space-between">
-            <Box>
-              <Typography fontWeight={600}>{offering.code}</Typography>
-              <Typography variant="caption" color="text.secondary">
-                {offering.admissionCycleName || 'Admission Cycle'}
-              </Typography>
-            </Box>
-            <Label color={offering.isActive ? 'success' : 'default'}>
-              {offering.isActive ? 'Active' : 'Inactive'}
-            </Label>
-          </Stack>
-        </Card>
-      ))}
-    </>
   );
 }

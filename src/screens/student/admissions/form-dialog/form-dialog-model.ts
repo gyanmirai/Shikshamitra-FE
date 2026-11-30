@@ -6,7 +6,10 @@ import type {
 } from 'src/redux/student/admissions/admission-forms-api';
 
 import * as Yup from 'yup';
-import { ADMISSION_PRINT_PAPER_SIZES } from 'src/redux/student/admissions/admission-form-print-settings';
+import {
+  ADMISSION_PRINT_PAPER_SIZES,
+  MAX_ADMISSION_PRINT_INSTRUCTIONS_HTML_LENGTH,
+} from 'src/redux/student/admissions/admission-form-print-settings';
 
 import { ensureNewInquiryDefaults, withInquiryDefaultTranslations } from './inquiry-default-fields';
 import {
@@ -94,7 +97,13 @@ export const admissionFormSchema = Yup.object({
     showSignature: Yup.boolean().required(),
     advanced: Yup.mixed<NonNullable<AdmissionFormPrintSettings['advanced']>>()
       .nullable()
-      .optional(),
+      .optional()
+      .test('instructions-length', 'Shorten the print instructions or remove formatting.', (advanced) =>
+        Object.values(advanced?.content?.translations ?? {}).every(
+          ({ instructionsHtml }) =>
+            (instructionsHtml?.length ?? 0) <= MAX_ADMISSION_PRINT_INSTRUCTIONS_HTML_LENGTH
+        )
+      ),
   })
     .nullable()
     .default(undefined)

@@ -450,10 +450,11 @@ describe('Registration print workspace controls', () => {
       expect.objectContaining({
         showSchoolHeader: false,
         advanced: {
-          header: {
+          header: expect.objectContaining({
             title: 'School Registration',
-            layout: { title: expect.objectContaining({ y: expect.any(Number) }) },
-          },
+            layout: expect.objectContaining({ title: expect.objectContaining({ y: expect.any(Number) }) }),
+            layoutFrame: expect.objectContaining({ width: expect.any(Number), height: expect.any(Number) }),
+          }),
         },
       })
     );

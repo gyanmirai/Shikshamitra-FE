@@ -80,7 +80,6 @@ const props = {
   stages,
   transitions,
   stageTypes,
-  usageLoading: false,
   canCreateVersion: false,
   governanceLoading: false,
 };
