@@ -122,7 +122,7 @@ it.each(['below', 'above'] as const)(
         {column.render?.(null, row)}
       </ThemeProvider>
     );
-    expect(screen.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeVisible();
     const trigger = screen.getByRole('button', { name: 'Actions For QA Student' });
     const top = side === 'above' ? window.innerHeight - 40 : 150;
     vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue({
@@ -143,7 +143,7 @@ it.each(['below', 'above'] as const)(
     });
     try {
       fireEvent.click(trigger);
-      const followUp = await screen.findByRole('menuitem', { name: 'Follow-Up', exact: true });
+      const followUp = await screen.findByRole('menuitem', { name: 'Follow-Up' });
       const menu = screen.getByRole('menu', { name: 'Actions For QA Student' });
       const paper = menu.closest('.MuiPopover-paper')!;
       await waitFor(() =>

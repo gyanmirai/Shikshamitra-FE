@@ -65,7 +65,9 @@ export function InquiryFamilyChildren({
   showSection,
   includesUnlinkedInquiry,
 }: {
-  children: Pick<DuplicateMatch, 'applicantId' | 'applicantName' | 'existingInquiryNumber'>[];
+  children: (Pick<DuplicateMatch, 'applicantName' | 'existingInquiryNumber'> & {
+    applicantId?: string | null;
+  })[];
   showSection: boolean;
   includesUnlinkedInquiry: boolean;
 }) {
@@ -79,7 +81,7 @@ export function InquiryFamilyChildren({
       {children.map((child) => (
         <Stack
           component="li"
-          key={child.applicantId}
+          key={child.applicantId ?? `inquiry-${child.existingInquiryNumber}`}
           direction="row"
           spacing={1.5}
           alignItems="center"

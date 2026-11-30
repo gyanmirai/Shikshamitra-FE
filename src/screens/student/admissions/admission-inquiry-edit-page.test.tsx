@@ -354,7 +354,7 @@ describe('Edit inquiry page', () => {
     );
     fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm siblings' }));
     await screen.findByText('The inquiry changed on the server.');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Reload Matches' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reload matches' }));
     await waitFor(() => expect(familyRequests.refresh).toHaveBeenCalledWith('inquiry-1', false));
     await waitFor(() => expect(familyRequests.lookup).toHaveBeenCalledTimes(2));
     expect(screen.queryByText('Siblings linked')).not.toBeInTheDocument();
