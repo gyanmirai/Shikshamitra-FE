@@ -7,6 +7,64 @@ for (const theme of ['light', 'dark']) {
     { width: 768, height: 1024 },
     { width: 390, height: 844 },
   ]) {
+    test(`linked inquiry review at ${viewport.width}px in ${theme}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto('/?listReview&long');
+      if (theme === 'dark') await page.getByRole('button', { name: 'Change theme' }).click();
+      await expect(page.locator('html')).toHaveAttribute('data-mui-color-scheme', theme);
+      const trigger = page.getByRole('button', { name: 'Review linked siblings' });
+      await trigger.focus();
+      await page.keyboard.press('Enter');
+      const dialog = page.getByRole('dialog', { name: 'Check Parent Details' });
+      const close = dialog.getByRole('button', { name: 'Close', exact: true });
+      await expect(dialog.getByText('Siblings linked')).toBeVisible();
+      await expect(dialog.getByRole('heading', { name: 'Saved Parent Details' })).toBeVisible();
+      await expect(dialog.getByRole('heading', { name: 'Children in This Family' })).toBeVisible();
+      await expect(dialog.getByRole('listitem')).toHaveCount(13);
+      await expect(dialog.locator('form')).toHaveCount(0);
+
+      const headerHelp = dialog.getByRole('button', { name: 'Check Parent Details information' });
+      await headerHelp.focus();
+      await expect(
+        page.getByRole('tooltip', { name: /Review saved parent contacts/ })
+      ).toBeVisible();
+      await dialog.getByRole('button', { name: 'Saved Parent Details information' }).click();
+      await expect(
+        page.getByRole('tooltip', { name: /contact details already saved/ })
+      ).toBeVisible();
+      await dialog.getByRole('button', { name: 'Children in This Family information' }).click();
+      await expect(page.getByRole('tooltip', { name: /their inquiry numbers/ })).toBeVisible();
+
+      const scrollBody = dialog.locator('.simplebar-content-wrapper');
+      const title = dialog.getByRole('heading', { name: 'Check Parent Details' });
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+      });
+      const before = { title: await title.boundingBox(), close: await close.boundingBox() };
+      await scrollBody.evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+      });
+      expect(await scrollBody.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+      expect(await title.boundingBox()).toEqual(before.title);
+      expect(await close.boundingBox()).toEqual(before.close);
+      expect(
+        await scrollBody.evaluate((element) => element.scrollWidth <= element.clientWidth)
+      ).toBeTruthy();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+      ).toBeTruthy();
+
+      await close.hover();
+      await close.focus();
+      await expect(page.getByRole('tooltip')).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+      await page.keyboard.press('Enter');
+      await close.click();
+      await expect(dialog).toHaveCount(0);
+    });
+
     test(`parent review at ${viewport.width}px in ${theme}`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await page.goto('/?long&siblings');

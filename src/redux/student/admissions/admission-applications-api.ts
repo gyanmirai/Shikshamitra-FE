@@ -1,3 +1,5 @@
+import type { RootState } from 'src/redux/store';
+
 import { api } from 'src/redux/service';
 import { studentAcademicFilterParams } from 'src/utils/student-academic-filter-query';
 import {
@@ -22,6 +24,10 @@ import type {
 } from './admission-parent-family-types';
 
 const dashboardTag = { type: studentType.student, id: 'MODULE-DASHBOARD-admissions' } as const;
+const applicationTag = (id: string) => ({
+  type: studentAdmissionsCrmType.admissionApplication,
+  id,
+});
 export type ResumeAdmissionJourneyInput = {
   reason: string;
   concurrencyStamp: string;
@@ -406,13 +412,13 @@ export const admissionApplicationsApi = api.injectEndpoints({
           | Result<{ totalCount: number; items: AdmissionApplication[] }>
           | { totalCount: number; items: AdmissionApplication[] }
       ) => unwrap(response),
-      providesTags: [studentAdmissionsCrmType.admissionApplication],
+      providesTags: [applicationTag('LIST')],
     }),
     getAdmissionApplication: builder.query<AdmissionApplication, string>({
       query: (id) => `/student/enrollment/admissions/applications/${id}`,
       transformResponse: (response: Result<AdmissionApplication> | AdmissionApplication) =>
         unwrap(response),
-      providesTags: [studentAdmissionsCrmType.admissionApplication],
+      providesTags: (_result, _error, id) => [applicationTag(id)],
     }),
     getAdmissionApplicationCounsellors: builder.query<
       AdmissionApplicationCounsellor[],
@@ -506,7 +512,7 @@ export const admissionApplicationsApi = api.injectEndpoints({
       query: (id) => `/student/enrollment/admissions/applications/${id}/form`,
       transformResponse: (response: Result<AdmissionApplicationForm> | AdmissionApplicationForm) =>
         unwrap(response),
-      providesTags: [studentAdmissionsCrmType.admissionApplication],
+      providesTags: (_result, _error, id) => [applicationTag(`FORM-${id}`)],
     }),
     correctAdmissionApplicationForm: builder.mutation<
       AdmissionApplicationForm,
@@ -548,7 +554,56 @@ export const admissionApplicationsApi = api.injectEndpoints({
       }),
       transformResponse: (response: Result<AdmissionApplicationForm> | AdmissionApplicationForm) =>
         unwrap(response),
-      invalidatesTags: applicationMutationTags,
+      async onQueryStarted({ id, concurrencyStamp }, { dispatch, getState, queryFulfilled }) {
+        const saved = await queryFulfilled.then(
+          ({ data }) => data,
+          () => undefined
+        );
+        if (!saved) return;
+
+        const state = getState() as RootState;
+        const formEndpoint = admissionApplicationsApi.endpoints.getAdmissionApplicationForm;
+        const form = formEndpoint.select(id)(state);
+        // Saved parent answers can change the prefill for a different cached draft.
+        const otherDraftTags = admissionApplicationsApi.util
+          .selectCachedArgsForQuery(state, 'getAdmissionApplicationForm')
+          .filter((key) => key !== id && (formEndpoint.select(key)(state).data?.status ?? 0) === 0)
+          .map((key) => applicationTag(`FORM-${key}`));
+        if (otherDraftTags.length) dispatch(api.util.invalidateTags(otherDraftTags));
+        if (
+          !saved.concurrencyStamp ||
+          form.isLoading ||
+          form.isError ||
+          (form.data?.concurrencyStamp && form.data.concurrencyStamp !== concurrencyStamp)
+        ) {
+          dispatch(api.util.invalidateTags([applicationTag(`FORM-${id}`)]));
+          return;
+        }
+
+        dispatch(
+          admissionApplicationsApi.util.updateQueryData(
+            'getAdmissionApplicationForm',
+            id,
+            () => saved
+          )
+        );
+        dispatch(
+          admissionApplicationsApi.util.updateQueryData('getAdmissionApplication', id, (draft) => {
+            if (draft.concurrencyStamp === concurrencyStamp) {
+              draft.concurrencyStamp = saved.concurrencyStamp;
+            }
+          })
+        );
+      },
+      invalidatesTags: (_result, error, { id }) =>
+        error
+          ? []
+          : [
+              applicationTag(id),
+              applicationTag('LIST'),
+              applicationTag(`PARENT-${id}`),
+              studentAdmissionsCrmType.admissionApplicant,
+            ],
     }),
     submitAdmissionApplication: builder.mutation<
       {
@@ -583,7 +638,7 @@ export const admissionApplicationsApi = api.injectEndpoints({
       transformResponse: (
         response: Result<AdmissionFormChangeHistory[]> | AdmissionFormChangeHistory[]
       ) => unwrap(response),
-      providesTags: [studentAdmissionsCrmType.admissionApplication],
+      providesTags: (_result, _error, id) => [applicationTag(id)],
     }),
     getAdmissionApplicationDecisionHistory: builder.query<
       AdmissionApplicationDecisionHistory[],

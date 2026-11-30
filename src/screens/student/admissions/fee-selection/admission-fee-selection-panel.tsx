@@ -4,10 +4,10 @@ import type { Ref } from 'react';
 import type { RootState } from 'src/redux/store';
 
 import { api } from 'src/redux/service';
-import { useState, useCallback } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { fDateTime } from 'src/utils/format-time';
 import { Scrollbar } from 'src/components/scrollbar';
+import { useRef, useState, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { financeModuleType } from 'src/redux/tagTypes';
 import { shikshaMitraToast } from 'src/components/toast';
@@ -15,22 +15,23 @@ import CustomTooltip from 'src/components/custom-tooltip';
 import { EmptyContent } from 'src/components/empty-content';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { StudentFeedback } from 'src/components/student-feedback';
+import { FormSectionHeader } from 'src/components/form-section-card';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { Box, Stack, Button, Skeleton, IconButton, Typography } from '@mui/material';
-import { FormSectionCard, FormSectionHeader } from 'src/components/form-section-card';
 import {
   useGetAdmissionFeeSelectionQuery,
   useConfirmAdmissionFeeSelectionOnboardingMutation,
 } from 'src/redux/student/admissions/admission-fee-selection-api';
 
 import { AdmissionDialogTitle } from '../admission-dialog-title';
+import { AdmissionFeeHeads } from './admission-fee-selection-summary';
 import { ADMISSION_DATE_TIME_FORMAT } from '../admission-date-formats';
 import AdmissionFeeCollectionPanel from './admission-fee-collection-panel';
 import { AdmissionFeeSelectionEditor } from './admission-fee-selection-editor';
+import { AdmissionConfirmedFeeStructure } from './admission-confirmed-fee-structure';
 import { getAdmissionFeeCollectionAccess } from './admission-fee-collection-permissions';
 import { ADMISSION_APPLICATION_PERMISSIONS } from '../admission-application-permissions';
 import { useApplicationStageReadiness } from '../application-detail/application-stage-readiness';
-import { AdmissionFeeHeads, AdmissionFeeSelectionSummary } from './admission-fee-selection-summary';
 
 import type { AdmissionFeeSelectionEditorState } from './admission-fee-selection-editor';
 import type { ApplicationStageReadinessHandler } from '../application-detail/application-stage-readiness';
@@ -59,10 +60,10 @@ const readPermissions = [
   'Students.Onboarding.View',
 ];
 
-const paymentCardScrollProps = {
+const paymentScrollProps = {
   fillContent: true,
   slotProps: { contentWrapper: { overscrollBehaviorY: 'contain' } },
-  sx: { minHeight: 0, border: 1, borderColor: 'divider', borderRadius: 1.5 },
+  sx: { flex: '1 1 0', border: 1, borderColor: 'divider', borderRadius: 1.5 },
 } as const;
 
 export function useFeeSelectionEditorState(
@@ -103,6 +104,8 @@ export default function AdmissionFeeSelectionPanel({
   const dispatch = useDispatch();
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const workspaceLayout = compact && mode === 'admissions';
+  const paymentStage = workspaceLayout || Boolean(completionStageId);
+  const scrollElement = useRef<HTMLDivElement>(null);
   const [structureActionsElement, setStructureActionsElement] = useState<HTMLDivElement | null>(
     null
   );
@@ -154,25 +157,13 @@ export default function AdmissionFeeSelectionPanel({
     ) : workspaceLayout ? (
       <Stack role="status" aria-label="Loading Fee Structure" spacing={1.5} sx={{ flex: 1 }}>
         <Typography variant="subtitle1">Payment</Typography>
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' },
-            gap: 2,
-            flex: 1,
-          }}
+        <Stack
+          spacing={1.5}
+          sx={{ p: 2, flex: 1, border: 1, borderColor: 'divider', borderRadius: 1.5 }}
         >
-          {[0, 1].map((key) => (
-            <Stack
-              key={key}
-              spacing={1.5}
-              sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1.5 }}
-            >
-              <Skeleton variant="text" width="40%" />
-              <Skeleton variant="rounded" height={80} />
-            </Stack>
-          ))}
-        </Box>
+          <Skeleton variant="text" width="30%" />
+          <Skeleton variant="rounded" height={80} />
+        </Stack>
       </Stack>
     ) : (
       <Box aria-label="Loading Fee Structure">
@@ -213,15 +204,23 @@ export default function AdmissionFeeSelectionPanel({
     hasGrantedPermission(permissions, 'Students.Onboarding.Add');
   const { selection } = state;
   const showEditor = canEdit && editing;
+  const hideCollection = paymentStage && showEditor;
+  const changeEditing = (next: boolean) => {
+    setEditing(next);
+    if (scrollElement.current) scrollElement.current.scrollTop = 0;
+  };
   const showCollection =
-    mode === 'admissions' && !readOnly && getAdmissionFeeCollectionAccess(permissions).canView;
+    mode === 'admissions' &&
+    !readOnly &&
+    (!paymentStage || Boolean(selection)) &&
+    getAdmissionFeeCollectionAccess(permissions).canView;
   const selectionAction = canEdit && !showEditor && (
     <Button
       size="small"
       variant={!selection ? 'contained' : 'outlined'}
       startIcon={<Iconify icon="mdi:file-document-outline" width={16} />}
       disabled={query.isFetching || query.isError || continuing || collectionOpen}
-      onClick={() => setEditing(true)}
+      onClick={() => changeEditing(true)}
     >
       {selection ? 'Change Fee Structure' : 'Select Fee Structure'}
     </Button>
@@ -296,12 +295,7 @@ export default function AdmissionFeeSelectionPanel({
               {compact && mode === 'admissions' ? 'Payment' : 'Fee Structure'}
             </Typography>
             {mode === 'admissions' && (
-              <CustomTooltip
-                title={
-                  (workspaceLayout && completionBlocker) ||
-                  'A Confirmed Payment Is Sufficient. Finance-Verified Zero Payable Needs No Payment Entry. Authorized Staff Can Instead Collect Later in Onboarding with a Reason.'
-                }
-              >
+              <CustomTooltip title="You can continue after a confirmed payment or when Finance verifies there is no amount due. If available, you can defer collection to Onboarding by providing a reason.">
                 <IconButton
                   size="small"
                   color="info"
@@ -353,89 +347,89 @@ export default function AdmissionFeeSelectionPanel({
           </StudentFeedback>
         )}
         <Box
+          component={workspaceLayout ? Scrollbar : 'div'}
+          {...(workspaceLayout && paymentScrollProps)}
+          {...(workspaceLayout && { ariaLabel: 'Scroll Payment', ref: scrollElement })}
           sx={
             workspaceLayout
-              ? {
-                  display: 'grid',
-                  gridTemplateColumns: showCollection
-                    ? { xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' }
-                    : 'minmax(0, 1fr)',
-                  gridTemplateRows: showCollection
-                    ? { xs: 'repeat(2, minmax(0, 1fr))', lg: 'minmax(0, 1fr)' }
-                    : 'minmax(0, 1fr)',
-                  gap: 2,
-                  flex: '1 1 0',
-                  minHeight: 0,
-                  minWidth: 0,
-                }
+              ? paymentScrollProps.sx
               : { display: 'flex', flexDirection: 'column', gap: 1.5 }
           }
         >
-          <Box
-            component={workspaceLayout ? Scrollbar : 'div'}
-            {...(workspaceLayout && paymentCardScrollProps)}
-            {...(workspaceLayout && { ariaLabel: 'Scroll Fee Structure' })}
+          <Stack
+            component={workspaceLayout ? 'section' : 'div'}
+            aria-label={workspaceLayout ? 'Fee Structure' : undefined}
+            spacing={1.5}
+            useFlexGap
+            sx={workspaceLayout ? { p: 2, minWidth: 0 } : undefined}
           >
-            <Stack
-              component={workspaceLayout ? 'section' : 'div'}
-              aria-label={workspaceLayout ? 'Fee Structure' : undefined}
-              spacing={1.5}
-              useFlexGap
-              sx={workspaceLayout ? { p: 2, flex: 1, minWidth: 0 } : undefined}
-            >
-              {workspaceLayout && (
-                <FormSectionHeader
-                  icon="mdi:file-document-outline"
-                  title="Fee Structure"
-                  titleTypographyProps={{ component: 'h3' }}
-                  descriptionTooltip="Choose a published fee structure and review the fee heads included for this application."
-                  descriptionTooltipLabel="Fee Structure Card Information"
-                />
-              )}
-              {showEditor ? (
+            {workspaceLayout && (showEditor || !selection) && (
+              <FormSectionHeader
+                icon="mdi:file-document-outline"
+                title="Fee Structure"
+                titleTypographyProps={{ component: 'h3' }}
+                descriptionTooltip="The fee structure determines which charges apply to this applicant."
+                descriptionTooltipLabel="Fee Structure Card Information"
+              />
+            )}
+            {showEditor ? (
+              <>
+                {workspaceLayout && (
+                  <Typography variant="body2" color="text.secondary">
+                    Review the required fees and select any optional fees that apply. Confirm the
+                    structure to move to collection.
+                  </Typography>
+                )}
                 <AdmissionFeeSelectionEditor
                   key={applicationId}
                   state={state}
                   disabled={query.isError || query.isFetching || continuing}
-                  onClose={() => {
-                    setEditing(false);
-                  }}
+                  onClose={() => changeEditing(false)}
                   onEditorStateChange={onEditorStateChange}
                   compact={compact}
                   actionsElement={structureActionsElement}
                 />
-              ) : query.isFetching ? (
-                <Stack role="status" aria-label="Refreshing Fee Structure" aria-busy spacing={1.5}>
-                  <Skeleton variant="text" width="60%" height={24} />
-                  <Skeleton variant="text" width="75%" height={20} />
+              </>
+            ) : query.isFetching ? (
+              <Stack role="status" aria-label="Refreshing Fee Structure" aria-busy spacing={1.5}>
+                <Skeleton variant="text" width="60%" height={24} />
+                <Skeleton variant="text" width="75%" height={20} />
+                <Stack
+                  spacing={1.5}
+                  sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1.5 }}
+                >
+                  <Skeleton variant="text" width={160} height={24} />
+                  {[0, 1, 2].map((row) => (
+                    <Stack key={row} direction="row" justifyContent="space-between" spacing={2}>
+                      <Skeleton variant="text" width="60%" height={40} />
+                      <Skeleton variant="text" width="20%" height={40} />
+                    </Stack>
+                  ))}
+                </Stack>
+                {workspaceLayout && (
                   <Stack
                     spacing={1.5}
                     sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1.5 }}
                   >
-                    <Skeleton variant="text" width={160} height={24} />
-                    {[0, 1, 2].map((row) => (
+                    <Skeleton variant="text" width={148} height={24} />
+                    {[0, 1, 2, 3, 4].map((row) => (
                       <Stack key={row} direction="row" justifyContent="space-between" spacing={2}>
-                        <Skeleton variant="text" width="60%" height={40} />
-                        <Skeleton variant="text" width="20%" height={40} />
+                        <Skeleton variant="text" width="35%" height={22} />
+                        <Skeleton variant="text" width="40%" height={22} />
                       </Stack>
                     ))}
                   </Stack>
-                  {workspaceLayout && (
-                    <Stack
-                      spacing={1.5}
-                      sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1.5 }}
-                    >
-                      <Skeleton variant="text" width={148} height={24} />
-                      {[0, 1, 2, 3, 4].map((row) => (
-                        <Stack key={row} direction="row" justifyContent="space-between" spacing={2}>
-                          <Skeleton variant="text" width="35%" height={22} />
-                          <Skeleton variant="text" width="40%" height={22} />
-                        </Stack>
-                      ))}
-                    </Stack>
-                  )}
-                </Stack>
-              ) : selection ? (
+                )}
+              </Stack>
+            ) : selection ? (
+              workspaceLayout ? (
+                <AdmissionConfirmedFeeStructure
+                  selection={selection}
+                  ownerStageName={state.ownerStageName}
+                  isLocked={state.isLocked}
+                  action={selectionAction}
+                />
+              ) : (
                 <>
                   <Typography variant="body2" fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>
                     <AdmissionDialogTitle
@@ -444,65 +438,55 @@ export default function AdmissionFeeSelectionPanel({
                       helpText={`Fee structure confirmed ${fDateTime(selection.savedAt, ADMISSION_DATE_TIME_FORMAT)}${state.ownerStageName ? ` in ${state.ownerStageName}` : ''}.${state.isLocked ? ' Payment has been recorded. This fee selection is locked; ask Finance to review any adjustment or refund.' : ''}`}
                     />
                   </Typography>
-                  {workspaceLayout ? (
-                    <Stack spacing={2} useFlexGap>
-                      <FormSectionCard
-                        title="Published Fee Heads"
-                        titleTypographyProps={{ component: 'h4' }}
-                        icon="mdi:format-list-bulleted"
-                        iconSize={16}
-                        iconContainerSize={28}
-                        descriptionTooltip="Shows the fee heads included in the confirmed structure revision."
-                        sx={{ minWidth: 0, boxShadow: 'none' }}
-                      >
-                        <AdmissionFeeHeads heads={selection.heads} currency={selection.currency} />
-                      </FormSectionCard>
-                      <AdmissionFeeSelectionSummary selection={selection} />
-                    </Stack>
-                  ) : (
-                    <AdmissionFeeHeads heads={selection.heads} currency={selection.currency} />
-                  )}
+                  <AdmissionFeeHeads heads={selection.heads} currency={selection.currency} />
                 </>
-              ) : workspaceLayout ? (
-                <EmptyContent
-                  title={
-                    <Stack component="span" spacing={1.5} alignItems="center">
-                      <Iconify
-                        icon="mdi:file-document-outline"
-                        width={32}
-                        sx={{ color: 'text.disabled' }}
-                      />
-                      <Typography component="span" variant="subtitle2" color="text.primary">
-                        No Fee Structure Selected
-                      </Typography>
-                    </Stack>
-                  }
-                  description={
-                    readOnly
-                      ? 'No fee structure was selected in this step.'
-                      : 'Choose a published fee structure to get started.'
-                  }
-                  sx={{ flex: 1, height: 'auto', py: 3, minWidth: 0 }}
-                  slotProps={{
-                    img: { display: 'none' },
-                    description: { typography: 'body2', color: 'text.secondary' },
-                  }}
-                />
-              ) : (
-                <Typography variant="body2" color="text.secondary">
-                  {readOnly
-                    ? 'No Fee Structure Was Selected in This Step.'
-                    : 'Select a Fee Structure to Collect Fees Now, or Continue with a Reason to Collect Later in Onboarding.'}
-                </Typography>
-              )}
-              {workspaceLayout && paymentOutcome}
-            </Stack>
-          </Box>
+              )
+            ) : workspaceLayout ? (
+              <EmptyContent
+                title={
+                  <Stack component="span" spacing={1.5} alignItems="center">
+                    <Iconify
+                      icon="mdi:file-document-outline"
+                      width={32}
+                      sx={{ color: 'text.disabled' }}
+                    />
+                    <Typography component="span" variant="subtitle2" color="text.primary">
+                      No Fee Structure Selected
+                    </Typography>
+                  </Stack>
+                }
+                description={
+                  readOnly
+                    ? 'No fee structure was selected in this step.'
+                    : completionBlocker ||
+                      (canEdit
+                        ? 'Select and confirm a fee structure before collecting fees.'
+                        : 'An authorized admissions user must confirm a fee structure.')
+                }
+                sx={{ flex: 1, height: 'auto', py: 3, minWidth: 0 }}
+                slotProps={{
+                  img: { display: 'none' },
+                  description: { typography: 'body2', color: 'text.secondary' },
+                }}
+              />
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                {readOnly
+                  ? 'No Fee Structure Was Selected in This Step.'
+                  : 'Select a Fee Structure to Collect Fees Now, or Continue with a Reason to Collect Later in Onboarding.'}
+              </Typography>
+            )}
+            {workspaceLayout && selection && completionBlocker && !query.isFetching && (
+              <Typography variant="body2" color="text.secondary">
+                {completionBlocker}
+              </Typography>
+            )}
+            {workspaceLayout && paymentOutcome}
+          </Stack>
           {showCollection && (
             <Box
-              component={workspaceLayout ? Scrollbar : 'div'}
-              {...(workspaceLayout && paymentCardScrollProps)}
-              {...(workspaceLayout && { ariaLabel: 'Scroll Fee Collection' })}
+              hidden={hideCollection}
+              sx={workspaceLayout ? { borderTop: 1, borderColor: 'divider' } : undefined}
             >
               <AdmissionFeeCollectionPanel
                 key={applicationId}
@@ -522,42 +506,37 @@ export default function AdmissionFeeSelectionPanel({
             </Box>
           )}
         </Box>
-        {workspaceLayout && (showCollection || showEditor || selectionAction || deferralAction) && (
-          <Box
-            component="footer"
-            aria-label="Payment Actions"
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: showCollection
-                ? { xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' }
-                : 'minmax(0, 1fr)',
-              columnGap: 2,
-              rowGap: 1,
-              flexShrink: 0,
-              px: 1.5,
-              pt: 1.5,
-              pb: 1,
-              borderTop: 1,
-              borderColor: 'divider',
-              bgcolor: 'background.paper',
-            }}
-          >
-            <Stack
-              ref={setStructureActionsElement}
-              direction="row"
-              spacing={1}
-              useFlexGap
-              flexWrap="wrap"
-              justifyContent="flex-end"
-              sx={{ '&:empty': { display: { xs: 'none', lg: 'flex' } } }}
+        {workspaceLayout &&
+          (showCollection || showEditor || (!selection && selectionAction) || deferralAction) && (
+            <Box
+              component="footer"
+              aria-label="Payment Actions"
+              sx={{
+                flexShrink: 0,
+                px: 1.5,
+                pt: 1.5,
+                pb: 1,
+                borderTop: 1,
+                borderColor: 'divider',
+                bgcolor: 'background.paper',
+              }}
             >
-              {!showCollection && deferralAction}
-              {!showEditor && selectionAction}
-            </Stack>
-            {showCollection && <Box ref={setCollectionActionsElement} />}
-          </Box>
-        )}
-        {!workspaceLayout && deferralAction && (
+              <Stack
+                ref={setStructureActionsElement}
+                direction="row"
+                spacing={1}
+                useFlexGap
+                flexWrap="wrap"
+                justifyContent="flex-end"
+                sx={{ '&:empty': { display: 'none' } }}
+              >
+                {!showCollection && !showEditor && deferralAction}
+                {!selection && !showEditor && selectionAction}
+              </Stack>
+              {showCollection && <Box ref={setCollectionActionsElement} hidden={hideCollection} />}
+            </Box>
+          )}
+        {!workspaceLayout && !hideCollection && deferralAction && (
           <Stack
             direction={{ xs: 'column', sm: 'row' }}
             justifyContent="space-between"

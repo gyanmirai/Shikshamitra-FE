@@ -2,6 +2,7 @@ import type { AdmissionApplicationStage } from 'src/redux/student/admissions/adm
 
 import { addIcon } from '@iconify/react';
 import { it, vi, expect, describe } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { defaultSettings } from 'src/components/settings';
@@ -37,7 +38,7 @@ const renderJourney = (stages: AdmissionApplicationStage[]) =>
   );
 
 describe('ApplicationStageJourney', () => {
-  it('renders every configured stage in display order without status captions or counts', () => {
+  it('renders configured stages in order with distinct workflow statuses', () => {
     renderJourney([
       stage('future', 30, 0, 'Admission decision'),
       stage('done', 10, 2, 'Application form submitted'),
@@ -49,17 +50,18 @@ describe('ApplicationStageJourney', () => {
       ),
       stage('skipped', 40, 3, 'Optional interaction'),
       stage('failed', 50, 4, 'Eligibility exception'),
+      stage('cancelled', 60, 5, 'Interview'),
     ]);
 
     const items = screen.getAllByRole('listitem');
-    expect(items).toHaveLength(5);
+    expect(items).toHaveLength(6);
     expect(within(items[0]).getByText('Application form submitted')).toBeInTheDocument();
     expect(
       within(items[1]).getByText(/intentionally long configured stage name/)
     ).toBeInTheDocument();
     expect(items[1]).toHaveAttribute('aria-current', 'step');
-    ['Completed', 'Current step', 'Not started', 'Skipped', 'Failed'].forEach((caption) =>
-      expect(screen.queryByText(caption)).not.toBeInTheDocument()
+    ['Completed', 'In progress', 'Not started', 'Skipped', 'Failed', 'Cancelled'].forEach(
+      (caption) => expect(screen.getByText(caption)).toBeVisible()
     );
   });
 
@@ -124,7 +126,7 @@ describe('ApplicationStageJourney', () => {
     const buttons = screen.getAllByRole('button');
     expect(buttons).toHaveLength(3);
     expect(buttons[0]).toHaveAccessibleName('Registration Form');
-    expect(within(buttons[0]).getByText('1')).toBeInTheDocument();
+    expect(buttons[0]).toHaveAccessibleDescription('Completed');
     expect(buttons[1]).toHaveAccessibleName('Document Verification');
     expect(within(buttons[1]).getByText('2')).toBeInTheDocument();
     expect(buttons[1]).toHaveAttribute('aria-current', 'step');
@@ -163,6 +165,32 @@ describe('ApplicationStageJourney', () => {
       expect(button).toBeDisabled();
       fireEvent.click(button);
     });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('opens the collapsed stage tooltip on button focus without changing the selected stage', async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <ThemeProvider theme={createTheme(defaultSettings)}>
+        <ApplicationStageJourney
+          collapsed
+          currentStageId="current"
+          stages={[stage('current', 1, 1, 'Form'), stage('future', 2, 0, 'Document verification')]}
+          onChange={onChange}
+        />
+      </ThemeProvider>
+    );
+
+    const stageButton = screen.getByRole('button', { name: 'Document verification' });
+    await user.tab();
+    await user.tab();
+    expect(stageButton).toHaveFocus();
+    const tooltip = await screen.findByRole('tooltip');
+    expect(within(tooltip).getByText('Document verification')).toBeVisible();
+    expect(within(tooltip).getByText('Not started')).toBeVisible();
+    expect(stageButton).toHaveAccessibleName('Document verification');
+    expect(stageButton).toHaveAccessibleDescription('Not started');
     expect(onChange).not.toHaveBeenCalled();
   });
 

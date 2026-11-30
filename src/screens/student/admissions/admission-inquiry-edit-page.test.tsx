@@ -24,7 +24,9 @@ const { loadOfferingChoices } = vi.hoisted(() => ({
   loadOfferingChoices: () => ({ unwrap: () => Promise.resolve({ totalCount: 0, items: [] }) }),
 }));
 
-vi.mock('src/components/iconify', () => ({ Iconify: () => <span aria-hidden="true" /> }));
+vi.mock('src/components/iconify', () => ({
+  Iconify: ({ icon }: { icon: string }) => <span aria-hidden="true" data-icon={icon} />,
+}));
 vi.mock('src/components/empty-content', () => ({
   EmptyContent: ({ title, description }: { title: string; description: string }) => (
     <div>
@@ -352,7 +354,7 @@ describe('Edit inquiry page', () => {
     );
     fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm siblings' }));
     await screen.findByText('The inquiry changed on the server.');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Reload Matches' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reload matches' }));
     await waitFor(() => expect(familyRequests.refresh).toHaveBeenCalledWith('inquiry-1', false));
     await waitFor(() => expect(familyRequests.lookup).toHaveBeenCalledTimes(2));
     expect(screen.queryByText('Siblings linked')).not.toBeInTheDocument();
@@ -840,6 +842,41 @@ describe('Edit inquiry page', () => {
     ] as unknown as ReturnType<typeof useUpdateAdmissionInquiryMutation>);
   });
 
+  it('uses one field-shaped skeleton while loading the inquiry details', () => {
+    vi.mocked(useGetAdmissionInquiryQuery).mockReturnValue({
+      isLoading: true,
+    } as unknown as ReturnType<typeof useGetAdmissionInquiryQuery>);
+    vi.mocked(useGetAdmissionInquiryManagementQuery).mockReturnValue({
+      isLoading: true,
+    } as unknown as ReturnType<typeof useGetAdmissionInquiryManagementQuery>);
+
+    render(<AdmissionInquiryEditPage />);
+
+    const skeleton = screen.getByRole('status', { name: 'Loading Inquiry Form' });
+    expect(skeleton).toHaveTextContent('Admission Interest');
+    expect(skeleton.querySelectorAll('.MuiSkeleton-root')).toHaveLength(4);
+    expect(screen.queryByRole('combobox', { name: 'Board' })).not.toBeInTheDocument();
+  });
+
+  it('shows the saved fields without a skeleton while academic choices are loading', () => {
+    const catalogue = vi.mocked(useGetAdmissionInquiryCaptureCatalogueQuery)({
+      academicYearId: 'year-1',
+    });
+    vi.mocked(useGetAdmissionInquiryCaptureCatalogueQuery).mockReturnValue({
+      ...catalogue,
+      isFetching: true,
+    });
+
+    render(<AdmissionInquiryEditPage />);
+
+    expect(screen.getByRole('textbox', { name: 'Applicant name' })).toHaveValue('Riya Shah');
+    expect(screen.getByRole('combobox', { name: 'Offering' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+    expect(screen.queryByRole('status', { name: 'Loading Inquiry Form' })).not.toBeInTheDocument();
+  });
+
   it('shows age from the offering year and saves a pinned-form edit despite the age warning', async () => {
     const dob = {
       id: 'dob',
@@ -878,7 +915,9 @@ describe('Edit inquiry page', () => {
     await userEvent.hover(screen.getByLabelText('Date of birth Information'));
     const ageDetails = await screen.findByRole('tooltip');
     expect(ageDetails).toHaveTextContent('Enter the date from the birth certificate.');
-    expect(ageDetails).toHaveTextContent(/academic year start.*01\/04\/2026/);
+    expect(ageDetails).toHaveTextContent(
+      'The applicant is 4 years and 3 months old on 1 April 2026, the first day of the academic year. The minimum age for this class is 5 years. You can still save this inquiry.'
+    );
     await waitFor(() =>
       expect(shikshaMitraToast.warning).toHaveBeenCalledWith({
         message: expect.stringContaining('below the minimum age of 5 years'),
@@ -930,10 +969,14 @@ describe('Edit inquiry page', () => {
       isError: false,
     } as unknown as ReturnType<typeof useGetAdmissionInquiryQuery>);
     render(<AdmissionInquiryEditPage />);
-    expect(screen.getByText('Original inquiry · version 1')).toBeVisible();
-    expect(screen.getByRole('combobox', { name: 'Form Language' })).toHaveTextContent('Gujarati');
+    expect(screen.queryByText('Original inquiry · version 1')).not.toBeInTheDocument();
+    const interest = screen
+      .getByRole('heading', { name: 'Admission Interest' })
+      .closest('section')!;
+    const language = within(interest).getByRole('combobox', { name: 'Form language' });
+    expect(language).toHaveTextContent('Gujarati');
     expect(screen.getByRole('textbox', { name: 'વિદ્યાર્થીનું નામ' })).toHaveValue('Riya Shah');
-    await user.click(screen.getByRole('combobox', { name: 'Form Language' }));
+    await user.click(language);
     await user.click(screen.getByRole('option', { name: 'Hindi' }));
     await user.clear(screen.getByRole('textbox', { name: 'विद्यार्थी का नाम' }));
     await user.type(screen.getByRole('textbox', { name: 'विद्यार्थी का नाम' }), 'QA updated');
@@ -956,7 +999,15 @@ describe('Edit inquiry page', () => {
     render(<AdmissionInquiryEditPage />);
 
     expect(screen.getByRole('heading', { name: 'Edit Inquiry' })).toBeInTheDocument();
-    expect(screen.getByText('Original inquiry · version 1')).toBeInTheDocument();
+    expect(screen.queryByText('Original inquiry · version 1')).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Form language' })).not.toBeInTheDocument();
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    const save = screen.getByRole('button', { name: 'Save Changes' });
+    expect(cancel.firstElementChild?.querySelector('[data-icon="mdi:close"]')).toBeInTheDocument();
+    expect(
+      save.firstElementChild?.querySelector('[data-icon="mdi:content-save-outline"]')
+    ).toBeInTheDocument();
+    expect(save).toBeDisabled();
     expect(screen.queryByRole('heading', { name: 'Form History' })).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Status' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Schedule follow-up' })).not.toBeInTheDocument();
@@ -964,7 +1015,7 @@ describe('Edit inquiry page', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Applicant name' }), {
       target: { value: 'Riya S' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(save);
     await waitFor(() =>
       expect(update).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -987,8 +1038,8 @@ describe('Edit inquiry page', () => {
     render(<AdmissionInquiryManagementPage inquiry={inquiry} onClose={close} />);
 
     expect(screen.queryByRole('heading', { name: 'Form History' })).not.toBeInTheDocument();
-    expect(await screen.findByText('Original inquiry · version 1')).toBeVisible();
-    const name = screen.getByRole('textbox', { name: 'Applicant name' });
+    const name = await screen.findByRole('textbox', { name: 'Applicant name' });
+    expect(screen.queryByText('Original inquiry · version 1')).not.toBeInTheDocument();
     await user.clear(name);
     await user.type(name, 'Unsaved inquiry edit');
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -997,6 +1048,30 @@ describe('Edit inquiry page', () => {
     expect(await screen.findByRole('dialog', { name: 'Discard Changes?' })).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Discard changes' }));
     expect(close).toHaveBeenCalledOnce();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('provides inline offering feedback when a saved academic selection no longer matches', async () => {
+    const context = vi.mocked(useGetAdmissionInquiryCaptureContextQuery)('offering-1');
+    vi.mocked(useGetAdmissionInquiryCaptureContextQuery).mockReturnValue({
+      ...context,
+      currentData: {
+        ...context.currentData!,
+        offering: { ...context.currentData!.offering, standardId: 'another-class' },
+      },
+    } as ReturnType<typeof useGetAdmissionInquiryCaptureContextQuery>);
+    render(<AdmissionInquiryEditPage />);
+
+    const offering = screen.getByRole('combobox', { name: 'Offering' });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Family notes' }), {
+      target: { value: 'Updated note' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    await waitFor(() => expect(offering).toHaveAttribute('aria-invalid', 'true'));
+    expect(offering).toHaveAccessibleDescription(
+      'Choose an offering for the selected board, medium, and class'
+    );
     expect(update).not.toHaveBeenCalled();
   });
 

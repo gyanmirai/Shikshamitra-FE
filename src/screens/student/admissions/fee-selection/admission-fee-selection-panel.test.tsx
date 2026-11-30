@@ -205,7 +205,51 @@ describe('AdmissionFeeSelectionPanel', () => {
     expect(screen.getByRole('button', { name: 'Select Fee Structure' })).toBeVisible();
     expect(mocks.save).not.toHaveBeenCalled();
   });
-  it('keeps compact selection, canonical published heads and stage guards visible', () => {
+  it('opens collection only after confirmation and keeps the saved structure available to view', async () => {
+    const view = renderPanel({ compact: true, completionStageId: 'payment' });
+    expect(
+      screen.queryByRole('button', { name: 'Test collection dialog' })
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Select Fee Structure' }));
+    expect(
+      screen.queryByRole('button', { name: 'Test collection dialog' })
+    ).not.toBeInTheDocument();
+    const confirm = screen.getByRole('button', { name: 'Confirm Fee Structure' });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    fireEvent.click(confirm);
+    await waitFor(() => expect(confirm).not.toBeInTheDocument());
+    expect(
+      screen.queryByRole('button', { name: 'Test collection dialog' })
+    ).not.toBeInTheDocument();
+
+    setRead(selected);
+    view.rerender(
+      <ThemeProvider theme={createTheme(defaultSettings)}>
+        <AdmissionFeeSelectionPanel
+          applicationId="application-1"
+          compact
+          completionStageId="payment"
+        />
+      </ThemeProvider>
+    );
+    expect(screen.getByRole('button', { name: 'Test collection dialog' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Select Fee Structure' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'View fee structure' })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+
+    expect(screen.queryByRole('button', { name: 'Change Fee Structure' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'View fee structure' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Change Fee Structure' }));
+    expect(
+      screen.queryByRole('button', { name: 'Test collection dialog' })
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Test collection dialog' })).toBeEnabled();
+  });
+
+  it('offers the confirmed fee heads on demand and preserves the stage guard', async () => {
     setRead(selected);
     const onContinue = vi.fn();
     renderPanel({
@@ -215,13 +259,12 @@ describe('AdmissionFeeSelectionPanel', () => {
       onContinue,
     });
     expect(screen.getByText('Class one fees · Revision 2')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Change Fee Structure' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
-    expect(screen.getByRole('heading', { name: 'Fee Structure', level: 3 })).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Published Fee Heads', level: 4 })).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Selection Summary', level: 4 })).toBeVisible();
-    expect(screen.getByLabelText('Selected fee heads')).toBeVisible();
-    expect(screen.getByLabelText('Selection Summary')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'View fee structure' }));
+    expect(await screen.findByRole('button', { name: 'Change Fee Structure' })).toBeEnabled();
+    await waitFor(() => expect(screen.getByLabelText('Selected fee heads')).toBeVisible());
+    expect(screen.getByLabelText('Selected fee heads')).toHaveTextContent('Tuition');
+    expect(screen.getByLabelText('Selected fee heads')).not.toHaveTextContent('Transport');
     expect(onContinue).not.toHaveBeenCalled();
   });
   it('refreshes both the selected structure and the application collection summary', () => {
@@ -239,7 +282,7 @@ describe('AdmissionFeeSelectionPanel', () => {
     expect(screen.getByRole('status', { name: 'Refreshing Fee Structure' })).toBeVisible();
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     expect(screen.queryByText('Class one fees · Revision 2')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Change Fee Structure' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Change Fee Structure' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Test collection dialog' })).toBeDisabled();
     setRead(selected, { isError: true });
     view.rerender(
@@ -258,7 +301,8 @@ describe('AdmissionFeeSelectionPanel', () => {
       screen.queryByText(/Fee structure details could not be refreshed/)
     ).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Change Fee Structure' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'View fee structure' }));
+    expect(await screen.findByRole('button', { name: 'Change Fee Structure' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Test collection dialog' })).toBeDisabled();
     expect(screen.getByRole('button', { name: /^Refresh$/ })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: /^Refresh$/ }));
@@ -270,7 +314,8 @@ describe('AdmissionFeeSelectionPanel', () => {
       </ThemeProvider>
     );
     expect(screen.getByText('Class one fees · Revision 2')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Change Fee Structure' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'View fee structure' }));
+    expect(await screen.findByRole('button', { name: 'Change Fee Structure' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Test collection dialog' })).toBeEnabled();
     expect(mocks.save).not.toHaveBeenCalled();
   });
@@ -278,7 +323,8 @@ describe('AdmissionFeeSelectionPanel', () => {
   it('preserves optional-head drafts while candidate and parent selection queries refresh', async () => {
     setRead(selected);
     const view = renderPanel({ compact: true });
-    fireEvent.click(screen.getByRole('button', { name: 'Change Fee Structure' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View fee structure' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Change Fee Structure' }));
     const structureSelect = screen.getByRole('combobox', { name: /^fee structure\s*\*?$/i });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Transport' }));
     mocks.candidates.mockReturnValue({
@@ -357,7 +403,7 @@ describe('AdmissionFeeSelectionPanel', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent(/Finance Calculates Dues/);
   });
 
-  it('reports readiness and the concurrency stamp to the shared page footer without a duplicate action', () => {
+  it('reports readiness and the concurrency stamp to the shared page footer without a duplicate action', async () => {
     setRead(selected);
     const onReadinessChange = vi.fn();
     renderPanel({ compact: true, completionStageId: 'payment', onReadinessChange });
@@ -368,7 +414,8 @@ describe('AdmissionFeeSelectionPanel', () => {
       concurrencyStamp: 'stamp-1',
     });
     expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Change Fee Structure' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View fee structure' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Change Fee Structure' }));
     expect(onReadinessChange).toHaveBeenLastCalledWith({
       stageId: 'payment',
       canComplete: false,
@@ -550,6 +597,8 @@ describe('AdmissionFeeSelectionPanel', () => {
     expect(screen.queryByText(/Payment has been recorded/)).not.toBeInTheDocument();
     fireEvent.mouseOver(screen.getByRole('button', { name: 'Fee Selection Details' }));
     expect(await screen.findByRole('tooltip')).toHaveTextContent(/Payment has been recorded/);
+    fireEvent.click(screen.getByRole('button', { name: 'View fee structure' }));
+    await waitFor(() => expect(screen.getByLabelText('Selected fee heads')).toBeVisible());
     expect(screen.queryByRole('button', { name: 'Change Fee Structure' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /waive|refund/i })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Test collection dialog' })).toBeEnabled();
@@ -912,7 +961,7 @@ describe('Payment fee structure confirmation', () => {
       screen.getByText('Record a confirmed fee payment in Finance before continuing.')
     ).toBeVisible();
   });
-  it('keeps the structure prerequisite in Payment help without a notice below the cards', async () => {
+  it('shows the structure prerequisite without requiring Payment help', () => {
     const blocker = 'Select a published Finance fee structure before continuing.';
     setRead({
       ...base,
@@ -924,11 +973,9 @@ describe('Payment fee structure confirmation', () => {
       },
     });
     renderPanel({ compact: true, canContinue: true, onContinue: vi.fn() });
-    expect(screen.queryByText(blocker)).not.toBeInTheDocument();
+    expect(screen.getByText(blocker)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
     expect(screen.getByRole('heading', { name: 'Fee Structure' })).toBeVisible();
-    fireEvent.mouseOver(screen.getByRole('button', { name: 'Fee Structure Information' }));
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(blocker);
   });
   it('allows verified zero-payable clearance without inventing a payment flag', () => {
     setRead({

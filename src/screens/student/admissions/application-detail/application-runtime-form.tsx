@@ -1095,19 +1095,21 @@ export function ApplicationRuntimeFormCore({
                 <LoadingButton
                   size="small"
                   variant="outlined"
+                  aria-label={saveLabel ?? 'Save'}
                   startIcon={<Iconify icon="mdi:content-save-outline" width={16} />}
                   loading={saving && !savingStep && !submitting}
                   loadingPosition="start"
                   disabled={interactionLocked || !canEditForm}
                   onClick={onSave}
                 >
-                  {saveLabel ?? 'Save'}
+                  {saving && !savingStep && !submitting ? 'Saving…' : (saveLabel ?? 'Save')}
                 </LoadingButton>
               )}
               {!hideStepNavigation && !isLastStep && (
                 <LoadingButton
                   size="small"
                   variant={canEditForm ? 'contained' : 'outlined'}
+                  aria-label={canEditForm && showSaveDraft ? 'Save & Next' : 'Next'}
                   endIcon={<Iconify icon="mdi:arrow-right" width={16} />}
                   loading={savingStep || validatingStep}
                   loadingPosition="end"
@@ -1118,7 +1120,13 @@ export function ApplicationRuntimeFormCore({
                       : () => changeStep(Math.min(safeActiveStep + 1, visibleSteps.length - 1))
                   }
                 >
-                  {canEditForm && showSaveDraft ? 'Save & Next' : 'Next'}
+                  {validatingStep
+                    ? 'Checking form…'
+                    : savingStep
+                      ? 'Saving…'
+                      : canEditForm && showSaveDraft
+                        ? 'Save & Next'
+                        : 'Next'}
                 </LoadingButton>
               )}
               {reviewAction ||
@@ -1126,6 +1134,9 @@ export function ApplicationRuntimeFormCore({
                   <LoadingButton
                     size="small"
                     variant="contained"
+                    aria-label={
+                      submitLabel ?? (correctionMode ? 'Save Corrections' : 'Submit Application')
+                    }
                     startIcon={
                       <Iconify
                         icon={correctionMode ? GlobalIcons.submit : 'mdi:send-outline'}
@@ -1137,7 +1148,12 @@ export function ApplicationRuntimeFormCore({
                     disabled={interactionLocked || !canSubmitForm}
                     onClick={onSubmit}
                   >
-                    {submitLabel ?? (correctionMode ? 'Save Corrections' : 'Submit Application')}
+                    {submitting
+                      ? correctionMode
+                        ? 'Saving corrections…'
+                        : 'Submitting application…'
+                      : (submitLabel ??
+                        (correctionMode ? 'Save Corrections' : 'Submit Application'))}
                   </LoadingButton>
                 ))}
               {!correctionMode &&

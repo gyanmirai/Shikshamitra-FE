@@ -301,20 +301,31 @@ export function useApplicationDetail(
     try {
       let application = applicationQuery.data;
       let workflow = workflowQuery.data;
-      // Managed review and assessment actions can change the application's stamp
-      // before their query invalidations finish. Read both records at action time.
+      const expectedStageId = workflow?.currentStageInstanceId;
+      const hasCurrentSnapshot = Boolean(
+        expectedStageId &&
+        application?.id === id &&
+        application.currentStageInstanceId === expectedStageId &&
+        application.concurrencyStamp &&
+        (!options?.concurrencyStamp || options.concurrencyStamp === application.concurrencyStamp) &&
+        !applicationQuery.isFetching &&
+        !workflowQuery.isFetching
+      );
       try {
-        [application, workflow] = await Promise.all([
-          applicationQuery.refetch().unwrap(),
-          workflowQuery.refetch().unwrap(),
-        ]);
+        // Managed actions can update the stamp before both workspace reads catch up.
+        if (!hasCurrentSnapshot) {
+          [application, workflow] = await Promise.all([
+            applicationQuery.refetch().unwrap(),
+            workflowQuery.refetch().unwrap(),
+          ]);
+        }
       } catch {
         shikshaMitraToast.error({
           message: 'The latest application could not be loaded. Try again before continuing.',
         });
         return false;
       }
-      if (workflow.currentStageInstanceId !== workflowQuery.data?.currentStageInstanceId) {
+      if (workflow?.currentStageInstanceId !== expectedStageId) {
         shikshaMitraToast.info({
           message: 'The admission step changed. Review the updated step before continuing.',
         });
@@ -366,8 +377,22 @@ export function useApplicationDetail(
         });
         return true;
       } catch (error) {
+        const problem = parseApiProblemDetail(error);
+        if (
+          hasCurrentSnapshot &&
+          (problem.errorCode === 'Admissions:ApplicationConcurrencyConflict' ||
+            problem.errorCode === 'Admissions:ApplicationInvalidCurrentStage' ||
+            (typeof error === 'object' &&
+              error !== null &&
+              'status' in error &&
+              error.status === 409))
+        ) {
+          // Keep the conflict visible and load the new stage without replaying the write.
+          applicationQuery.refetch();
+          workflowQuery.refetch();
+        }
         shikshaMitraToast.error({
-          message: parseApiProblemDetail(error).detail || 'Unable to advance the workflow',
+          message: problem.detail || 'Unable to advance the workflow',
         });
         return false;
       }

@@ -13,10 +13,10 @@ import CustomizableTable from 'src/components/customizabaleTable';
 import { useUrlFilterValue } from 'src/hooks/use-url-filter-value';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
+import { Box, Stack, Button, IconButton, DialogActions } from '@mui/material';
 import { CustomDateRangePicker } from 'src/components/custom-date-range-picker';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { academicClassFilterInput } from 'src/utils/student-academic-filter-query';
-import { Box, Stack, Button, Skeleton, IconButton, DialogActions } from '@mui/material';
 import {
   type AdmissionInquiry,
   useGetAdmissionInquiryQuery,
@@ -31,6 +31,7 @@ import { formatAdmissionReference } from './admission-reference';
 import { InquiryTimeline } from './inquiry-management/inquiry-timeline';
 import { inquiryDateRange } from './inquiry-management/inquiry-date-range';
 import { useInquiryHandoff } from './inquiry-management/use-inquiry-handoff';
+import { InquiryFormSkeleton } from './inquiry-management/inquiry-form-skeleton';
 import { InquiryFollowUpDialog } from './inquiry-management/inquiry-follow-up-dialog';
 import { loadInquiryOverviewForm } from './inquiry-management/inquiry-overview-loader';
 import { preloadInquiryWorkspace } from './inquiry-management/preload-inquiry-workspace';
@@ -265,10 +266,7 @@ export default function AdmissionInquiriesScreen() {
         {linkedInquiryError ? (
           <AdmissionQueryError onRetry={() => refetchLinkedInquiry()} />
         ) : (
-          <Stack aria-label="Loading Inquiry" aria-busy="true" spacing={2}>
-            <Skeleton variant="rounded" height={84} />
-            <Skeleton variant="rounded" height={280} />
-          </Stack>
+          <InquiryFormSkeleton label="Loading Inquiry" />
         )}
       </Box>
     );

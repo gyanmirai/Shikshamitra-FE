@@ -1383,6 +1383,21 @@ describe('AdmissionApplicationDetailScreen', () => {
 });
 
 describe('Application save navigation locks', () => {
+  it('keeps Continue idle while the registration form is submitting', () => {
+    loadPaymentDetail();
+    detailState.applicationQuery.data.status = 0;
+    detailState.workflowQuery.data.currentStageInstanceId = 'form';
+    detailState.workflowQuery.data.stages = [
+      { id: 'form', name: 'Registration', stageType: 1, displayOrder: 1, status: 1 },
+    ];
+    detailState.submitState.isLoading = true;
+
+    render(<AdmissionApplicationDetailScreen />);
+
+    expect(screen.getByRole('button', { name: 'Continue Admission' })).toBeDisabled();
+    expect(screen.getByRole('status', { name: 'Submitting application…' })).toBeInTheDocument();
+  });
+
   it.each(['updateState', 'submitState', 'advanceState', 'reopenState'])(
     'locks workspace tabs while %s is busy and restores them afterwards',
     (state) => {

@@ -96,6 +96,7 @@ it.each(['below', 'above'] as const)(
   'opens the inquiry menu %s its trigger without covering row actions',
   async (side) => {
     const onMove = vi.fn(async () => true);
+    const onFollowUp = vi.fn();
     const row = {
       id: 'inquiry',
       inquiryNumber: 'INQ-2026-000058',
@@ -112,7 +113,7 @@ it.each(['below', 'above'] as const)(
       counsellorOptions: [],
       offeringOptions: [],
       onManage: vi.fn(),
-      onFollowUp: vi.fn(),
+      onFollowUp,
       onHistory: vi.fn(),
       onMove,
     }).find((item) => item.id === 'actions')!;
@@ -121,6 +122,7 @@ it.each(['below', 'above'] as const)(
         {column.render?.(null, row)}
       </ThemeProvider>
     );
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeVisible();
     const trigger = screen.getByRole('button', { name: 'Actions For QA Student' });
     const top = side === 'above' ? window.innerHeight - 40 : 150;
     vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue({
@@ -141,7 +143,7 @@ it.each(['below', 'above'] as const)(
     });
     try {
       fireEvent.click(trigger);
-      const move = await screen.findByRole('menuitem', { name: /Follow-Up/ });
+      const followUp = await screen.findByRole('menuitem', { name: 'Follow-Up' });
       const menu = screen.getByRole('menu', { name: 'Actions For QA Student' });
       const paper = menu.closest('.MuiPopover-paper')!;
       await waitFor(() =>
@@ -154,7 +156,8 @@ it.each(['below', 'above'] as const)(
       expect(arrow).toHaveStyle(
         side === 'above' ? { bottom: '-6.5px', right: '17px' } : { top: '-6.5px', right: '17px' }
       );
-      fireEvent.click(move);
+      fireEvent.click(followUp);
+      expect(onFollowUp).toHaveBeenCalledWith(row);
       expect(onMove).not.toHaveBeenCalled();
     } finally {
       if (original) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', original);

@@ -250,7 +250,7 @@ Match responses expose saved parent candidates identified by `sourceApplicantId`
 Staff Inquiry create/edit send `existingFamilyId`, `existingParentApplicantId` (a source-child witness) and `familyLinkOnly: true` after Confirm siblings. Create retains its own entered `parentRelationship`; family confirmation omits that field. Successful family linking invalidates cached details for that family so an already-open source inquiry receives the linked status; unrelated families are not refetched. Family-only linking does not autofill saved-parent contacts or establish account proof. Other legacy callers retain their explicit saved-parent contract.
 Matching keys include the current academic/admission identity and contact inputs so late responses cannot confirm an edited family.
 
-The Inquiries table uses the list response's `hasPossibleSiblingMatch` and `hasLinkedSiblings` flags. The student name cell opens the shared family review and reads `GET /student/enrollment/admissions/inquiries/{id}/sibling-matches` only on open or retry. The response contains the fresh inquiry and scoped parent/child matches. **Add as Sibling** sends the existing family-only confirmation and invalidates the list and destination family detail caches so both rows refresh.
+The Inquiries table uses the list response's `hasPossibleSiblingMatch` and `hasLinkedSiblings` flags. The student name cell opens the shared family review and reads `GET /student/enrollment/admissions/inquiries/{id}/sibling-matches` only on open or retry. The response contains the fresh inquiry and scoped parent/child matches. **Add as sibling** sends the existing family-only confirmation and invalidates the list and destination family detail caches so both rows refresh.
 
 The existing credentials workspace adds `parentSibling`; `student-parent-sibling-state.ts` derives activation readiness from that same case-bound query without another lookup.
 Quick Setup and the legacy activation callback pass optional `siblingParentSelection` with the relationship, expected email and expected user ID.
@@ -334,6 +334,11 @@ Unavailable Offering rows also accept the additive `unavailableReason` display f
 | `admission-inquiries-api.ts`    | Server-paged/sorted owner and operational queues, URL-backed filters, detail update with concurrency, timeline, filtered CSV export, duplicate resolution, scoped single/bulk assignment, and inquiry-linked Communication campaign creation | Inquiry CRM, management drawer, and inquiry dialog          |
 | `admission-applicants-api.ts`   | Applicant 360 identity/family context, application and stage progress with stage timestamps, bounded recent activity, and notes                                                                                                              | Applicant 360                                               |
 | `admission-applications-api.ts` | Start application, list, frozen workflow, form values, draft save, submit, stage advance, and transition history                                                                                                                             | Application list and detail                                 |
+
+Successful staff draft saves reuse the returned form and refresh the affected application details, history, stage readiness and lists.
+Other cached drafts are invalidated so sibling prefills pick up newly saved parent answers.
+Continue Admission uses the loaded application stamp when both records agree on the current stage, with a fresh read when the records are out of sync.
+The server still checks the expected stage and concurrency stamp on the transition.
 
 ### Admission form list
 
