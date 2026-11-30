@@ -226,7 +226,12 @@ Percentage calculation bases load complete metadata through cached, sequential p
 Policies & Rules → Overview provides shared guidance and preserves direct access to Work Calendars, Attendance Policies, Leave Policies, Payroll Policies, and Policy Assignments in the HR sidebar.
 Each page shows its current title in the shared header and uses the global academic-year selector without a duplicate year row or navigation tabs.
 On policy routes, the primary table fills the remaining workspace and the breadcrumb returns to Overview.
-Expanded year-end settlement details scroll within a bounded secondary panel so settlement rows and the main leave-policy table remain reachable on narrow screens.
+Open **Review year-end settlements** from the leave policy toolbar for the selected academic year.
+Settlement review and actions require school-wide HR scope.
+The drawer shows how unused paid leave is carried forward, paid through payroll, or forfeited, with blockers and the payroll month listed per staff member.
+Leave Policy Edit allows creating or refreshing the preview.
+Payroll Adjustments allows finalizing a clear preview after confirmation.
+If the settlement changes after preview, finalization stops and the operator must review a refreshed preview before posting.
 On mobile, policy identity and status columns scroll with the table while row actions remain pinned, avoiding overlapping frozen columns.
 
 ### Run Payroll preview feedback

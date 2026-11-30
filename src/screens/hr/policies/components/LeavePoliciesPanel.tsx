@@ -7,6 +7,7 @@ import { Add } from '@mui/icons-material';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import { useSelector, useDispatch } from 'react-redux';
+import { hrPermissions } from 'src/constants/hr-menus';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
@@ -534,22 +535,35 @@ export function LeavePoliciesPanel({ onHistory }: { onHistory?: (policy: ILeaveP
               Archived
             </Button>
           </Stack>
-          {archiveView === 'current' && canCreate ? (
-            <Button
-              variant="contained"
-              startIcon={<Add />}
-              onClick={openCreateDrawer}
-              disabled={!currentYear?.id}
-              size="small"
-              sx={{ borderRadius: 1, flexShrink: 0 }}
-            >
-              New Leave Policy
-            </Button>
-          ) : null}
+          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+            {currentYear?.id &&
+              hasGrantedPermission(permissions, hrLeavePolicyPermissions.view) && (
+                <LeaveYearEndSettlementsPanel
+                  key={currentYear.id}
+                  academicYearId={currentYear.id}
+                  academicYearName={currentYear.name}
+                  canPreview={canEdit}
+                  canPost={hasGrantedPermission(
+                    permissions,
+                    hrPermissions.payroll.runPayrollAdjustments
+                  )}
+                />
+              )}
+            {archiveView === 'current' && canCreate && (
+              <Button
+                variant="contained"
+                startIcon={<Add />}
+                onClick={openCreateDrawer}
+                disabled={!currentYear?.id}
+                size="small"
+                sx={{ borderRadius: 1, flexShrink: 0 }}
+              >
+                New Leave Policy
+              </Button>
+            )}
+          </Stack>
         </Stack>
       </Card>
-
-      <LeaveYearEndSettlementsPanel />
 
       <CustomizableTable
         wrapperProps={{ sx: { flex: 1, minHeight: 0 } }}
