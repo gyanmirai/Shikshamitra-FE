@@ -46,11 +46,13 @@ const mocks = vi.hoisted(() => ({
   errorToast: vi.fn(),
   dismissToast: vi.fn(),
   validate: vi.fn(),
+  editProps: null as null | { open: boolean; editingCycle: AdmissionCycle | null },
   guardedProps: null as null | {
     action: string | null;
     validation: unknown;
     validationError?: string | null;
     onRetryValidation?: () => void;
+    onReviseWindow?: () => void;
     onClose: () => void;
   },
 }));
@@ -101,7 +103,12 @@ vi.mock('src/components/toast', () => ({
 }));
 // Dialog workflows have their own tests. Keep the real table, toolbar, row actions,
 // skeletons, empty-state illustration and Student error presentation mounted here.
-vi.mock('./admission-cycle-dialog', () => ({ AdmissionCycleDialog: () => null }));
+vi.mock('./admission-cycle-dialog', () => ({
+  AdmissionCycleDialog: (props: NonNullable<typeof mocks.editProps>) => {
+    mocks.editProps = props;
+    return null;
+  },
+}));
 vi.mock('./admission-cycle-action-dialog', () => ({
   AdmissionCycleActionDialog: (props: NonNullable<typeof mocks.guardedProps>) => {
     mocks.guardedProps = props;
@@ -264,6 +271,26 @@ describe('Admission periods table states', () => {
     expect(mocks.validate).toHaveBeenNthCalledWith(2, cycle.id);
     expect(mocks.guardedProps?.validation).toEqual(valid);
     expect(mocks.guardedProps?.validationError).toBeNull();
+  });
+
+  it('opens the same draft in the editor when revising an ended window', async () => {
+    const expiredDraft = { ...cycle, endDate: '2027-01-02' };
+    const validation = {
+      isValid: false,
+      errors: [{ code: 'WindowEnded', message: 'Extend the window before publishing.' }],
+      warnings: [],
+    };
+    mocks.validate.mockReturnValueOnce({ unwrap: () => Promise.resolve(validation) });
+    mocks.result.currentData = { items: [expiredDraft], totalCount: 1 };
+    renderScreen();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    await waitFor(() => expect(mocks.guardedProps?.validation).toEqual(validation));
+    expect(mocks.editProps?.open).toBe(false);
+    act(() => mocks.guardedProps?.onReviseWindow?.());
+
+    expect(mocks.guardedProps?.action).toBeNull();
+    expect(mocks.editProps).toMatchObject({ open: true, editingCycle: expiredDraft });
   });
 
   it.each(['isLoading', 'isFetching'] as const)(

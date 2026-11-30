@@ -302,11 +302,8 @@ export default function AdmissionFormsScreen() {
       />
       <AdmissionFormPublishDialog
         form={actions.pendingPublish}
-        issues={actions.publishIssues}
-        validating={actions.validatingPublish}
         publishing={actions.publishing}
         onClose={actions.clearPendingPublish}
-        onEdit={actions.editPendingPublish}
         onPublish={actions.confirmPublish}
       />
       <AdmissionFormHistoryDialog

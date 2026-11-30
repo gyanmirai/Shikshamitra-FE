@@ -2,7 +2,7 @@ import type { AdmissionPipelineItem } from 'src/redux/student/admissions/admissi
 
 import { useEffect } from 'react';
 import { vi, it, expect, describe, beforeEach } from 'vitest';
-import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import AdmissionInquiryPipelineScreen from '../admission-inquiry-pipeline';
 import { loadApplicationRuntimeForm } from '../application-detail/application-workspace-panels';
@@ -221,7 +221,7 @@ describe('Pipeline worklist', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open row' }));
     expect(loadApplicationRuntimeForm).not.toHaveBeenCalled();
   });
-  it('marks the opening record and ignores repeated requests while navigation is pending', async () => {
+  it('marks the opening record busy without enabling inline feedback or repeating navigation', async () => {
     let finish!: () => void;
     context.push.mockImplementationOnce(
       () =>
@@ -235,10 +235,21 @@ describe('Pipeline worklist', () => {
     expect(context.push).toHaveBeenCalledTimes(1);
     expect(preloadAdmissionApplication).toHaveBeenCalledTimes(1);
     expect(context.table.getRowAction(context.data.items[0])).toMatchObject({
-      pending: true,
       disabled: true,
     });
+    expect(context.table.getRowAction(context.data.items[0]).pending).toBeFalsy();
+    expect(context.table.rowProps(context.data.items[0])['aria-busy']).toBe(true);
     await act(async () => finish());
+  });
+
+  it('puts Open Applications after Filters in the same filter row', () => {
+    render(<AdmissionInquiryPipelineScreen />);
+    const filterRow = within(screen.getByTestId('academic-filter-row'));
+    const applications = filterRow.getByRole('link', { name: 'Open Applications' });
+    expect(filterRow.getAllByText(/Apply operational filters|Open Applications/)).toEqual([
+      filterRow.getByRole('button', { name: 'Apply operational filters' }),
+      applications,
+    ]);
   });
 
   it('keeps the scoped worklist mounted below the drawer and closes without losing list filters', async () => {

@@ -75,7 +75,7 @@ export default function AdmissionInquiryFormPage() {
   const lastFocusedSubmit = useRef(0);
   const lastPreferredClassToast = useRef('');
   const [interestExpanded, setInterestExpanded] = useState(true);
-  const guard = useAdmissionCloseGuard(formik.dirty, controller.busy, true, router.push);
+  const guard = useAdmissionCloseGuard(formik.dirty, controller.busy, true, { push: router.push });
   const handleCancel = () => guard.requestNavigation(() => router.push(returnUrl));
   const fieldErrors = formik.errors.fields as Record<string, string> | undefined;
   const touchedFields = formik.touched.fields as Record<string, boolean> | undefined;

@@ -17,11 +17,8 @@ vi.mock('src/redux/student/admissions/admission-forms-api', () => ({
 
 const props = () => ({
   form: { id: 'draft', name: 'Admission inquiry', version: 1 } as AdmissionForm,
-  issues: [] as string[] | null,
-  validating: false,
   publishing: false,
   onClose: vi.fn(),
-  onEdit: vi.fn(),
   onPublish: vi.fn(),
 });
 
@@ -45,8 +42,8 @@ describe('Admission form publish confirmation', () => {
     expect(callbacks.onPublish).toHaveBeenCalledOnce();
   });
 
-  it.each(['validating', 'publishing'] as const)('locks confirmation while %s', (state) => {
-    const callbacks = { ...props(), [state]: true };
+  it('locks confirmation while the publish action is processing', () => {
+    const callbacks = { ...props(), publishing: true };
     render(<AdmissionFormPublishDialog {...callbacks} />);
 
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
@@ -60,15 +57,4 @@ describe('Admission form publish confirmation', () => {
     expect(callbacks.onClose).not.toHaveBeenCalled();
   });
 
-  it('keeps failed readiness checks visible and offers Edit instead of Publish', () => {
-    const callbacks = { ...props(), issues: ['Add a required student name field.'] };
-    render(<AdmissionFormPublishDialog {...callbacks} />);
-
-    expect(screen.getByRole('dialog', { name: 'Form Needs Changes' })).toBeVisible();
-    expect(screen.getByTestId('ErrorIcon')).toBeVisible();
-    expect(screen.getByText('Add a required student name field.')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Draft' }));
-    expect(callbacks.onEdit).toHaveBeenCalledOnce();
-  });
 });

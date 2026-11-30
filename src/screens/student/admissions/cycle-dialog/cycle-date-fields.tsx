@@ -3,8 +3,8 @@ import type { CreateUpdateAdmissionCycle } from 'src/redux/student/admissions/ad
 
 import dayjs from 'dayjs';
 import { Grid } from '@mui/material';
-import { useRef, useState, useEffect } from 'react';
 import { DatePicker } from '@mui/x-date-pickers';
+import { useRef, useState, useEffect } from 'react';
 import ShakingTextField from 'src/components/shaking-text-field';
 import DatePickerCalendarHeader from 'src/components/date-picker-calendar-header';
 
@@ -17,6 +17,7 @@ export function CycleDateField({
   onChange,
   minimumDate,
   error,
+  showErrorText = true,
   disabled,
 }: {
   name: 'startDate' | 'endDate';
@@ -24,6 +25,7 @@ export function CycleDateField({
   onChange: (value: string) => void;
   minimumDate?: string;
   error?: string;
+  showErrorText?: boolean;
   disabled?: boolean;
 }) {
   const [draftDate, setDraftDate] = useState(() => (value ? dayjs(value) : null));
@@ -59,7 +61,7 @@ export function CycleDateField({
               required: true,
               name,
               error: Boolean(error),
-              helperText: error,
+              helperText: showErrorText ? error : undefined,
             },
           }}
         />
@@ -88,6 +90,7 @@ export function CycleDateFields({
           : getMinimumClosingDate(formik.values.startDate, minimumDate)
       }
       error={formik.touched[name] ? formik.errors[name] : undefined}
+      showErrorText={false}
       disabled={disabled}
       onChange={(value) => {
         formik.setFieldTouched(name, true, false);

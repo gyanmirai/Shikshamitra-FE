@@ -8,7 +8,11 @@ import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 
 import { AdmissionCycleActionDialog } from './admission-cycle-action-dialog';
 
-const notices = vi.hoisted(() => ({ error: vi.fn(() => 'cycle-error'), dismiss: vi.fn() }));
+const notices = vi.hoisted(() => ({
+  error: vi.fn<typeof import('src/components/toast').shikshaMitraToast.error>(() => 'cycle-error'),
+  warning: vi.fn(() => 'cycle-warning'),
+  dismiss: vi.fn(),
+}));
 vi.mock('src/components/toast', () => ({ shikshaMitraToast: notices }));
 
 afterEach(async () => {
@@ -71,7 +75,7 @@ const renderDelete = (onConfirm = vi.fn(), onClose = vi.fn()) =>
   );
 
 it.each([
-  ['publish', 'Publish', 'Warning', 'mdi:publish'],
+  ['publish', 'Publish', 'Success', 'mdi:publish'],
   ['close', 'Close Cycle', 'Warning', 'mdi:lock-outline'],
   ['reopen', 'Reopen Cycle', 'Success', 'mdi:lock-open-outline'],
   ['archive', 'Archive', 'Warning', 'mdi:archive'],
@@ -183,7 +187,7 @@ describe('admission cycle publish confirmation', () => {
     });
   });
 
-  it('keeps invalid publication blocked and its error visible', () => {
+  it('keeps invalid publication blocked and shows the error only in a toast', () => {
     render(
       <AdmissionCycleActionDialog
         action="publish"
@@ -200,8 +204,45 @@ describe('admission cycle publish confirmation', () => {
     );
 
     expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
-    expect(screen.getByText('Correct the application window.')).toBeVisible();
-    expect(notices.error).not.toHaveBeenCalled();
+    expect(screen.queryByText('Correct the application window.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Revise window' })).not.toBeInTheDocument();
+    expect(notices.error).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      message: 'Correct the application window.',
+    }));
+  });
+
+  it('offers to revise an ended window only in the toast and keeps Publish disabled', async () => {
+    const onReviseWindow = vi.fn();
+    const onConfirm = vi.fn();
+    render(
+      <AdmissionCycleActionDialog
+        action="publish"
+        cycle={cycle}
+        validation={{
+          isValid: false,
+          errors: [{ code: 'WindowEnded', message: 'Extend the window before publishing.' }],
+          warnings: [],
+        }}
+        busy={false}
+        onReviseWindow={onReviseWindow}
+        onClose={vi.fn()}
+        onConfirm={onConfirm}
+      />
+    );
+
+    expect(screen.queryByText('Application window ended.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Revise window' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+    expect(notices.error).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      message: 'Application window ended.',
+    }));
+    const { alertProps } = notices.error.mock.calls[0][0] as {
+      alertProps: (toastId: string) => { action: React.ReactElement };
+    };
+    const toast = render(alertProps('cycle-error').action);
+    await userEvent.click(within(toast.container).getByRole('button', { name: 'Revise window' }));
+    expect(onReviseWindow).toHaveBeenCalledOnce();
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 
   it('reports a failed readiness request and makes retry reachable in the dialog footer', async () => {
@@ -223,6 +264,8 @@ describe('admission cycle publish confirmation', () => {
     expect(notices.error).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'Could not check publication readiness.' })
     );
+    expect(notices.error).toHaveBeenCalledOnce();
+    expect(screen.queryByText('Could not check publication readiness.')).not.toBeInTheDocument();
     const retry = screen.getByRole('button', { name: 'Retry check' });
     expect(retry).toBeEnabled();
     expect(within(retry).queryByRole('progressbar')).not.toBeInTheDocument();
@@ -232,7 +275,7 @@ describe('admission cycle publish confirmation', () => {
     expect(onRetryValidation).toHaveBeenCalledOnce();
   });
 
-  it('keeps publication warnings visible without blocking an otherwise valid publication', () => {
+  it('shows publication warnings in a toast without blocking publication', () => {
     render(
       <AdmissionCycleActionDialog
         action="publish"
@@ -248,9 +291,12 @@ describe('admission cycle publish confirmation', () => {
       />
     );
 
-    expect(screen.getByText('The application window closes tomorrow.')).toBeVisible();
+    expect(screen.queryByText('The application window closes tomorrow.')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Publish' })).toBeEnabled();
     expect(notices.error).not.toHaveBeenCalled();
+    expect(notices.warning).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      message: 'The application window closes tomorrow.',
+    }));
   });
 
   it('locks Publish and Cancel while publishing', () => {
@@ -329,6 +375,25 @@ describe('admission cycle delete confirmation', () => {
     );
     expect(screen.queryByText(/Could not check linked records/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
+  });
+
+  it('shows the Delete blocker in a toast when there are linked records', () => {
+    impactHook.state.isFetching = false;
+    impactHook.state.data = {
+      admissionCycleId: cycle.id,
+      linkedOfferingCount: 1,
+      activeOfferingCount: 0,
+      applicationCount: 0,
+    };
+    renderDelete();
+
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
+    expect(screen.queryByText(
+      'Only an unused draft with no offerings or applications can be deleted.'
+    )).not.toBeInTheDocument();
+    expect(notices.error).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      message: 'Only an unused draft with no offerings or applications can be deleted.',
+    }));
   });
 
   it('enables Delete only after a matching impact response confirms no linked records', async () => {
@@ -481,9 +546,12 @@ describe('admission cycle archive and reopen confirmations', () => {
     expect(screen.queryByText('Active')).not.toBeInTheDocument();
     expect(screen.queryByText('Applications')).not.toBeInTheDocument();
     expect(
-      screen.getByText('Close or deactivate active offerings before archiving this cycle.')
-    ).toBeVisible();
+      screen.queryByText('Close or deactivate active offerings before archiving this cycle.')
+    ).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Archive' })).toBeDisabled();
+    expect(notices.error).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      message: 'Close or deactivate active offerings before archiving this cycle.',
+    }));
   });
 
   it('uses a simple archive confirmation without asking staff for a reason', async () => {

@@ -98,7 +98,7 @@ export function AdmissionOfferingDetailsDrawer({
               component="h2"
               sx={{ overflowWrap: 'anywhere', minWidth: 0 }}
             >
-              {offering?.name || offering?.code || 'Offering Details'}
+              Offering Details
             </Typography>
             {offering && (
               <Label color={offering.isActive ? 'success' : 'default'}>

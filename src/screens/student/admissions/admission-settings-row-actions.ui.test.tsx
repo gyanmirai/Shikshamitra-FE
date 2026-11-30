@@ -4,7 +4,7 @@ import type { AdmissionOfferingListItem } from 'src/redux/student/admissions/adm
 
 import { it, vi, expect, describe } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 
 import { FormRowActions } from './form-list/form-row-actions';
 import { WorkflowRowActions } from './workflow-list/workflow-row-actions';
@@ -172,9 +172,12 @@ describe('Admissions settings row actions', () => {
     expect(screen.getByRole('button', { name: 'Edit' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Publish' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
-    await user.click(
-      screen.getByRole('button', { name: 'More actions for Fresh admission, version 2' })
-    );
+    const moreActions = screen.getByRole('button', {
+      name: 'More actions for Fresh admission, version 2',
+    });
+    fireEvent.mouseOver(moreActions);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/^More actions$/);
+    await user.click(moreActions);
     await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
     expect(handlers.onDelete).toHaveBeenCalledOnce();
 

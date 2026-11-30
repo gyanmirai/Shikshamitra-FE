@@ -3,14 +3,16 @@
 import type { RootState } from 'src/redux/store';
 import type { AdmissionWorkflow } from 'src/redux/student/admissions/admission-workflows-api';
 
-import { useRef, useState } from 'react';
+import { Button } from '@mui/material';
 import { useSelector } from 'react-redux';
 import { useRouter } from 'next/navigation';
 import { useBoolean } from 'src/hooks/use-boolean';
+import { useRef , useState, createElement } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
-import { studentPaths } from 'src/constants/student-menu';
+import { hasGrantedPermission } from 'src/utils/permissions';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { usePendingNavigation } from 'src/hooks/use-pending-navigation';
+import { studentPaths , studentPermissions } from 'src/constants/student-menu';
 import {
   useLazyGetAdmissionWorkflowQuery,
   useCloneAdmissionWorkflowMutation,
@@ -159,6 +161,28 @@ export function useWorkflowListActions(returnTo?: string) {
     setConfirmationNotice(null);
     setPendingConfirmation(null);
   };
+  const showPublishBlock = (workflow: AdmissionWorkflow, message: string) => {
+    clearConfirmation();
+    shikshaMitraToast.error({
+      message,
+      alertProps: (toastId) => ({
+        action: createElement(
+          Button,
+          {
+            size: 'small',
+            color: 'inherit',
+            onClick: () => {
+              if (confirmingRef.current) return;
+              shikshaMitraToast.dismiss(toastId);
+              clearConfirmation();
+              navigate(workflow);
+            },
+          },
+          [0, 3].includes(workflow.status) ? 'Edit draft' : 'Review workflow'
+        ),
+      }),
+    });
+  };
   const showLatestWorkflow = (
     workflow: AdmissionWorkflow,
     action: NonNullable<PendingWorkflowConfirmation>['action']
@@ -176,8 +200,10 @@ export function useWorkflowListActions(returnTo?: string) {
     const { workflow, action } = pendingConfirmation;
     try {
       if (action === 'publish') {
-        const published = await publication.publish(workflow, (validated) =>
-          setPendingConfirmation({ workflow: validated, action })
+        const published = await publication.publish(
+          workflow,
+          (validated) => setPendingConfirmation({ workflow: validated, action }),
+          showPublishBlock
         );
         if (published) clearConfirmation();
         return;
@@ -235,7 +261,22 @@ export function useWorkflowListActions(returnTo?: string) {
         return;
       }
       if (action === 'archive' && problem.errorCode === 'Admissions.WorkflowInUse') {
-        setConfirmationNotice(workflowArchiveErrorMessage(error));
+        clearConfirmation();
+        shikshaMitraToast.error({
+          message: workflowArchiveErrorMessage(error),
+          ...(hasGrantedPermission(permissions, studentPermissions.enrollment.settings.offerings) && {
+            alertProps: (toastId: string | number) => ({
+              action: createElement(Button, {
+                size: 'small',
+                color: 'inherit',
+                onClick: () => {
+                  shikshaMitraToast.dismiss(toastId);
+                  router.push(`${studentPaths.enrollment.settings.offerings}?active=true`);
+                },
+              }, 'View offerings'),
+            }),
+          }),
+        });
         return;
       }
       if (problem.errorCode === 'Admissions.WorkflowConcurrencyConflict') {

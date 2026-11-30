@@ -8,10 +8,11 @@ import { toasterClasses } from './classes';
 
 // ----------------------------------------------------------------------
 
-export function Snackbar() {
+export function Snackbar({ id }: { id?: string }) {
   return (
-    <Portal>
+    <Portal disablePortal={Boolean(id)}>
       <StyledToaster
+        id={id}
         expand
         gap={1}
         closeButton

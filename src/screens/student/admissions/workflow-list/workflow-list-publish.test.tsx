@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, ReactElement } from 'react';
 import type { AdmissionWorkflow } from 'src/redux/student/admissions/admission-workflows-api';
 
 import { Provider } from 'react-redux';
@@ -28,7 +28,7 @@ vi.hoisted(() => {
 const routerPush = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: routerPush }) }));
 vi.mock('src/components/toast', () => ({
-  shikshaMitraToast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() },
+  shikshaMitraToast: { success: vi.fn(), warning: vi.fn(), error: vi.fn(), dismiss: vi.fn() },
 }));
 vi.mock('../admission-workflow-dialog', () => ({ AdmissionWorkflowDialog: () => null }));
 vi.mock('../use-admission-definition-options', () => ({
@@ -63,7 +63,7 @@ let store: ReturnType<typeof makeStore>;
 let publishedStamps: string[];
 let requests: string[];
 let current: AdmissionWorkflow;
-let invalid: boolean;
+let validationIssue: { code: string; message: string } | undefined;
 let failPublish: boolean;
 const wrapper = ({ children }: { children: ReactNode }) => (
   <Provider store={store}>{children}</Provider>
@@ -83,7 +83,7 @@ beforeEach(() => {
   current = workflow;
   publishedStamps = [];
   requests = [];
-  invalid = false;
+  validationIssue = undefined;
   failPublish = false;
   mswServer.use(
     http.get('*/api/auth/session', () => HttpResponse.json(null)),
@@ -97,20 +97,12 @@ beforeEach(() => {
     }),
     http.post('*/api/student/enrollment/admissions/workflows/workflow-1/validate', () => {
       requests.push('validate');
-      current = { ...current, status: 3, concurrencyStamp: 'after-validation' };
+      if (!validationIssue) current = { ...current, status: 3, concurrencyStamp: 'after-validation' };
       return HttpResponse.json({
         data: {
-          isValid: !invalid,
-          issues: invalid
-            ? [
-                {
-                  code: 'missing-form',
-                  message: 'Select a published registration form.',
-                  severity: 0,
-                },
-              ]
-            : [],
-          errors: [],
+          isValid: !validationIssue,
+          issues: validationIssue ? [{ ...validationIssue, severity: 0 }] : [],
+          errors: validationIssue ? [validationIssue.code] : [],
           warnings: [],
         },
       });
@@ -205,6 +197,7 @@ it.each([
     fireEvent.click(screen.getByRole('button', { name: 'Open confirmation' }));
     const dialog = within(screen.getByRole('dialog', { name: title }));
     expect(dialog.getByText(/Regular admission/)).toBeVisible();
+    if (action === 'publish') expect(dialog.getByTestId('CheckCircleIcon')).toBeVisible();
     const submit = dialog.getByRole('button', { name: label });
     expect(submit).toBeEnabled();
     fireEvent.click(submit);
@@ -305,17 +298,66 @@ it('shows the existing draft guidance and opens the identified draft after a rep
   );
 });
 
-it('reports validation issues and never publishes an invalid journey', async () => {
-  invalid = true;
-  const { result } = renderHook(() => useWorkflowListActions(), { wrapper });
-  await confirmPublish(result, workflow);
+it.each([
+  [1, 'missing-form', 'Select a published registration form.', 'Select a published registration form.'],
+  [
+    2,
+    'Admissions.WorkflowVersionUnchanged',
+    'This draft matches published v1. Make a change before publishing.',
+    'This draft is the same as the published workflow. Make and save a change before publishing.',
+  ],
+])('opens workflow v%i from the publish validation toast', async (version, code, message, expected) => {
+  validationIssue = { code, message };
+  current = { ...workflow, version };
+  const source = '/student/admissions/settings/workflows?search=Regular';
+  const { result } = renderHook(() => useWorkflowListActions(source), { wrapper });
+  await confirmPublish(result, current);
   expect(publishedStamps).toEqual([]);
-  expect(shikshaMitraToast.warning).toHaveBeenCalledWith(
-    expect.objectContaining({
-      message: expect.stringContaining('Select a published registration form.'),
-    })
-  );
+  expect(shikshaMitraToast.error).toHaveBeenCalledExactlyOnceWith({
+    message: expected,
+    alertProps: expect.any(Function),
+  });
+  expect(result.current.pendingConfirmation).toBeNull();
   expect(result.current.publishingId).toBeNull();
+  const toast = vi.mocked(shikshaMitraToast.error).mock.lastCall![0];
+  const action = (toast.alertProps as (id: string) => { action: ReactElement })('publish-toast');
+  render(action.action);
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Edit draft' })));
+  expect(shikshaMitraToast.dismiss).toHaveBeenCalledWith('publish-toast');
+  const target = new URL(routerPush.mock.lastCall![0], 'https://school.test');
+  expect(target.pathname).toBe('/student/admissions/settings/workflows/workflow-1');
+  expect(target.searchParams.get('returnTo')).toBe(source);
+});
+
+it('offers read-only review when an approved workflow is blocked at publish time', async () => {
+  const approved = { ...workflow, status: 5 as const };
+  current = approved;
+  mswServer.use(
+    http.post('*/api/student/enrollment/admissions/workflows/workflow-1/validate', () =>
+      HttpResponse.json({ data: { isValid: true, issues: [], errors: [], warnings: [] } })
+    ),
+    http.post('*/api/student/enrollment/admissions/workflows/workflow-1/publish', () =>
+      HttpResponse.json(
+        { error: { code: 'Admissions.WorkflowVersionUnchanged', message: 'Workflow unchanged' } },
+        { status: 400 }
+      )
+    )
+  );
+  const { result } = renderHook(() => useWorkflowListActions(), { wrapper });
+  await confirmPublish(result, approved);
+  expect(result.current.pendingConfirmation).toBeNull();
+  expect(shikshaMitraToast.error).toHaveBeenCalledExactlyOnceWith({
+    message: 'This workflow is the same as the published version. Open it to review the current version.',
+    alertProps: expect.any(Function),
+  });
+  const toast = vi.mocked(shikshaMitraToast.error).mock.lastCall![0];
+  const action = (toast.alertProps as (id: string) => { action: ReactElement })('publish-toast');
+  render(action.action);
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Review workflow' })));
+  expect(routerPush).toHaveBeenCalledExactlyOnceWith(
+    '/student/admissions/settings/workflows/workflow-1',
+    undefined
+  );
 });
 
 it('requires review again when the list version has changed', async () => {

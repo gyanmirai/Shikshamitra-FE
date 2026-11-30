@@ -1,7 +1,10 @@
 import { it, vi, expect, describe } from 'vitest';
 import { Button, TextField } from '@mui/material';
+import { ThemeProvider } from '@mui/material/styles';
+import { createTheme } from 'src/theme/create-theme';
 import { renderWithProviders } from 'src/test/test-utils';
 import { screen, within, fireEvent } from '@testing-library/react';
+import { defaultSettings } from 'src/components/settings/config-settings';
 
 import { ConfirmDialog } from './confirm-dialog';
 
@@ -59,15 +62,20 @@ describe('confirmation dismissal', () => {
   it('ignores the backdrop and routes Escape through safe cancellation', () => {
     const close = vi.fn();
     renderWithProviders(
-      <ConfirmDialog
-        open
-        title="Archive category"
-        onClose={close}
-        content={<TextField label="Archive reason" defaultValue="Replaced this year" />}
-        action={<Button>Archive</Button>}
-      />
+      <ThemeProvider theme={createTheme(defaultSettings)}>
+        <ConfirmDialog
+          open
+          title="Archive category"
+          onClose={close}
+          content={<TextField label="Archive reason" defaultValue="Replaced this year" />}
+          action={<Button>Archive</Button>}
+        />
+      </ThemeProvider>
     );
     const dialog = screen.getByRole('dialog', { name: 'Archive category' });
+    const backdrop = dialog.closest('.MuiDialog-root')!.querySelector('.MuiDialog-backdrop')!;
+    expect(window.getComputedStyle(backdrop).backdropFilter).toBe('blur(4px)');
+    expect(window.getComputedStyle(dialog).backdropFilter).not.toBe('blur(4px)');
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
     fireEvent.click(dialog.parentElement!);
     expect(close).not.toHaveBeenCalled();

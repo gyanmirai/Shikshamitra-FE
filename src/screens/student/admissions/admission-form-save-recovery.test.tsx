@@ -174,7 +174,7 @@ it.each([0, 1] as const)(
       concurrencyStamp: 'saved-stamp',
     } as AdmissionForm;
     const message =
-      'This draft matches published v1. Make a change before publishing, or keep using v1.';
+      'This draft is the same as the published form. Make and save a change before publishing.';
     const check = vi.fn().mockResolvedValue(message);
     const save = vi.fn().mockResolvedValue(undefined);
     render(
@@ -215,7 +215,7 @@ it('keeps a server rejection visible and allows publication after a further edit
     concurrencyStamp: 'saved-stamp',
   } as AdmissionForm;
   const message =
-    'This draft matches published v1. Make a change before publishing, or keep using v1.';
+    'This draft is the same as the published form. Make and save a change before publishing.';
   const publish = vi
     .fn()
     .mockRejectedValueOnce(new UnchangedAdmissionFormError(message))

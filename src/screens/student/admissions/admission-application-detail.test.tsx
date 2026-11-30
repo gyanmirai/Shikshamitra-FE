@@ -1,5 +1,8 @@
 import { createPortal } from 'react-dom';
+import { ThemeProvider } from '@mui/material/styles';
+import { createTheme } from 'src/theme/create-theme';
 import { vi, it, expect, describe, beforeEach } from 'vitest';
+import { defaultSettings } from 'src/components/settings/config-settings';
 import { act, render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import AdmissionApplicationDetailScreen from './admission-application-detail';
@@ -898,7 +901,11 @@ describe('AdmissionApplicationDetailScreen', () => {
     expect(formRefetch).toHaveBeenCalledOnce();
     expect(workflowRefetch).toHaveBeenCalledOnce();
     expect(screen.queryByRole('dialog', { name: 'Edit Application Form' })).not.toBeInTheDocument();
-    expect(screen.getByText('APP-2026-000001')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('group', { name: 'Application Reference' })).getByText(
+        'APP-2026-000001'
+      )
+    ).toHaveClass('MuiTypography-caption');
     expect(detailState.applicationQuery.data.applicationNumber).toBe('APP/2026/001');
     expect(detailState.submitApplication).not.toHaveBeenCalled();
     expect(detailState.reopenApplication).not.toHaveBeenCalled();
@@ -1555,6 +1562,64 @@ describe('Applicant 360 full-page workspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Document verification' }));
     expect(screen.getByRole('region', { name: 'Document verification' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Continue Admission' })).toBeDisabled();
+  });
+
+  it('guides staff back from an upcoming decision and opens review when it becomes active', async () => {
+    loadPaymentDetail();
+    decisionCardProps.current = null;
+    const contactEmail = 'parent@example.test';
+    Object.assign(detailState.applicationQuery.data, { standardName: 'Class 2', contactEmail });
+    const workflow = detailState.workflowQuery.data;
+    workflow.stages[0].name = 'Payment';
+    const decision = {
+      id: 'decision',
+      name: 'Admission Decision',
+      stageType: 7,
+      isTerminalStage: true,
+      displayOrder: 2,
+      status: 0,
+    };
+    workflow.stages.push(decision);
+    const layout = () => (
+      <ThemeProvider theme={createTheme(defaultSettings)}>
+        <AdmissionApplicationDetailScreen presentation="drawer" />
+      </ThemeProvider>
+    );
+    const view = render(layout());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Admission Decision' }));
+    const drawer = within(screen.getByRole('dialog', { name: 'Test applicant' }));
+    expect(screen.getByText('Upcoming')).toBeVisible();
+    const summary = within(screen.getByRole('region', { name: 'Admission Summary' }));
+    expect(summary.getByText('Test applicant')).toBeVisible();
+    expect(summary.getByText('Class 2')).toBeVisible();
+    expect(summary.getByText(contactEmail)).toBeVisible();
+    expect(screen.getByText('Next in Student Onboarding')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Edit details' })).not.toBeInTheDocument();
+    expect(
+      drawer.queryByRole('button', { name: /^(waitlist|reject|approve & finalize)$/i })
+    ).not.toBeInTheDocument();
+    const toast = within(await drawer.findByRole('alert'));
+    expect(
+      toast.getByText('Complete the Payment step before making an admission decision.')
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Payment' })).toHaveAttribute('aria-current', 'step');
+    expect(decisionCardProps.current).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Continue Admission' })).not.toBeInTheDocument();
+    const goToPayment = toast.getByRole('button', { name: 'Go to Payment' });
+    expect(drawer.getAllByRole('button', { name: 'Go to Payment' })).toEqual([goToPayment]);
+    fireEvent.click(goToPayment);
+    expect(screen.getByRole('region', { name: 'Payment' })).toBeVisible();
+    expect(detailState.advance).not.toHaveBeenCalled();
+
+    workflow.stages[0].status = 2;
+    decision.status = 1;
+    workflow.currentStageInstanceId = decision.id;
+    view.rerender(layout());
+    expect(screen.getByRole('region', { name: 'Admission Decision' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Go to Payment' })).not.toBeInTheDocument();
+    expect(decisionCardProps.current).toMatchObject({ simplified: true, disabled: false });
+    expect(drawer.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
 

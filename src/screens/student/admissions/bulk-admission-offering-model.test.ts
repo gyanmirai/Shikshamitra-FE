@@ -29,6 +29,8 @@ describe('bulk offering class selection', () => {
         boardId: 'board-1',
         mediumId: 'medium-1',
         standardIds: ['class-1'],
+        workflowDefinitionId: 'workflow-1',
+        inquiryFormDefinitionId: 'inquiry-1',
         useCycleDates: false,
         openDate: dayjs('2026-10-20'),
         closeDate: dayjs('2026-10-05'),
@@ -59,6 +61,8 @@ describe('bulk offering class selection', () => {
       boardId: 'board-1',
       mediumId: 'medium-1',
       standardIds: ['class-1'],
+      workflowDefinitionId: 'workflow-1',
+      inquiryFormDefinitionId: 'inquiry-1',
     };
     await expect(bulkOfferingSchema.validateAt('admissionCycle', values)).rejects.toThrow(
       'Admission cycle is required'
@@ -112,7 +116,7 @@ describe('bulk offering class selection', () => {
     expect(selectBulkClasses([], classes)).toEqual({ standardIds: [] });
   });
 
-  it('serializes missing optional configuration as null, not an invalid empty GUID', () => {
+  it('serializes unset draft references as null', () => {
     expect(toBulkOfferingInput(bulkOfferingInitialValues, classes, true)).toMatchObject({
       workflowDefinitionId: null,
       inquiryFormDefinitionId: null,
@@ -127,6 +131,7 @@ describe('bulk offering class selection', () => {
       admissionCycle,
       boardId: 'board-1',
       mediumId: 'medium-1',
+      workflowDefinitionId: 'workflow-1',
       inquiryFormDefinitionId: 'inquiry-1',
       ...selectBulkClasses(['class-1', 'class-9'], classes),
     };
@@ -203,7 +208,7 @@ describe('bulk offering class selection', () => {
     }
   );
 
-  it('requires an inquiry form only for inquiry-first activation and enforces RTE registration entry', async () => {
+  it('allows Direct Registration without an inquiry form and enforces RTE registration entry', async () => {
     const values = {
       ...bulkOfferingInitialValues,
       admissionCycle,

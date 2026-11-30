@@ -1,6 +1,9 @@
 import type { AdmissionFormPrintSettings } from 'src/redux/student/admissions/admission-forms-api';
 import type { PdfPreviewReveal } from 'src/components/preview-document/pdf-preview/find-pdf-preview-target';
-import type { AdmissionPrintAcademicDetails } from 'src/redux/student/admissions/admission-form-print-settings';
+import type {
+  AdmissionPrintPaperSize,
+  AdmissionPrintAcademicDetails,
+} from 'src/redux/student/admissions/admission-form-print-settings';
 
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
@@ -10,7 +13,7 @@ import { FormBusyRegion } from 'src/components/form-busy-region';
 import PdfPreview from 'src/components/preview-document/pdf-preview';
 import { useId, useRef, useState, useEffect, useCallback } from 'react';
 import { usePopover, CustomPopover } from 'src/components/custom-popover';
-import { resolveAdmissionPrintAdvancedSettings } from 'src/redux/student/admissions/admission-form-print-settings';
+import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import {
   Box,
   Stack,
@@ -21,6 +24,10 @@ import {
   ToggleButton,
   ToggleButtonGroup,
 } from '@mui/material';
+import {
+  ADMISSION_PRINT_PAPER_SIZES,
+  resolveAdmissionPrintAdvancedSettings,
+} from 'src/redux/student/admissions/admission-form-print-settings';
 
 import { useSchoolPrintBranding } from './use-school-print-branding';
 import { getAdmissionPrintSampleAnswers } from './form-print-sample';
@@ -46,6 +53,12 @@ import {
 import type { AdmissionPrintDefinition } from './form-print-model';
 
 const PREVIEW_HIGHLIGHT_DURATION_MS = 5000;
+const PAPER_SIZE_LABELS: Record<AdmissionPrintPaperSize, string> = {
+  A4: 'A4',
+  A5: 'A5',
+  LETTER: 'Letter',
+  LEGAL: 'Legal',
+};
 
 export type AdmissionFormPrintWorkspaceProps = {
   form: AdmissionPrintDefinition;
@@ -78,10 +91,17 @@ export function AdmissionFormPrintWorkspace({
   sampleDetails = false,
   readOnly = false,
 }: AdmissionFormPrintWorkspaceProps) {
-  const effectiveSettings = {
+  const inLayoutEditor = Boolean(onSettingsChange);
+  const canEdit = inLayoutEditor && !readOnly;
+  const [printPaperSize, setPrintPaperSize] = useState<AdmissionPrintPaperSize>();
+  const savedSettings = {
     ...DEFAULT_ADMISSION_PRINT_SETTINGS,
     ...(settings ?? form.printSettings),
   };
+  const effectiveSettings =
+    !canEdit && printPaperSize && printPaperSize !== savedSettings.paperSize
+      ? preserveAdmissionPrintHeader(savedSettings, { ...savedSettings, paperSize: printPaperSize })
+      : savedSettings;
   const [mode, setMode] = useState(initialMode);
   const [settingsOpen, setSettingsOpen] = useState(true);
   const [settingsView, setSettingsView] = useState<'basic' | 'advanced'>('basic');
@@ -113,6 +133,8 @@ export function AdmissionFormPrintWorkspace({
     : (form.defaultLanguage ?? languages[0]);
   const [step, setStep] = useState('all');
   const advanced = resolveAdmissionPrintAdvancedSettings(effectiveSettings.advanced);
+  const paperSizeLabel = PAPER_SIZE_LABELS[effectiveSettings.paperSize];
+  const orientationLabel = advanced.paper.orientation === 'landscape' ? 'Landscape' : 'Portrait';
   const brand = useSchoolPrintBranding(
     effectiveSettings.showSchoolHeader ||
       (advanced.footer.placement !== 'none' && advanced.footer.schoolName),
@@ -157,8 +179,6 @@ export function AdmissionFormPrintWorkspace({
   const hasFields = model.steps.some((item) =>
     item.sections.some((section) => section.entries.some((entry) => entry.fields.length))
   );
-  const inLayoutEditor = Boolean(onSettingsChange);
-  const canEdit = inLayoutEditor && !readOnly;
   const previewContext = JSON.stringify([mode, language, step]);
   const updatePreviewPageCount = useCallback(
     (count: number) => setPreviewPages({ context: previewContext, count }),
@@ -385,6 +405,19 @@ export function AdmissionFormPrintWorkspace({
               <ToggleButton value="filled">With details</ToggleButton>
             </ToggleButtonGroup>
             {previewOptions}
+            <CustomSelect
+              label="Paper size"
+              size="small"
+              value={effectiveSettings.paperSize}
+              options={ADMISSION_PRINT_PAPER_SIZES.map((value) => ({
+                value,
+                label: PAPER_SIZE_LABELS[value],
+              }))}
+              onChange={(value) =>
+                setPrintPaperSize(ADMISSION_PRINT_PAPER_SIZES.find((size) => size === value))
+              }
+              formControlProps={{ sx: { width: { xs: 1, sm: 116 }, flexShrink: 0 } }}
+            />
           </>
         )}
         <Stack
@@ -394,6 +427,15 @@ export function AdmissionFormPrintWorkspace({
           gap={0.75}
           sx={{ ml: 'auto', minWidth: 0 }}
         >
+          <Stack direction="row" alignItems="center">
+            <Typography variant="caption" color="text.secondary">
+              {`${paperSizeLabel} · ${orientationLabel}`}
+            </Typography>
+            <InfoTooltipIcon
+              label="Print settings help"
+              title={`Select ${paperSizeLabel} and ${orientationLabel} in the print dialog. Use Fit to printable area if the edges are clipped.`}
+            />
+          </Stack>
           {!canEdit && (
             <Button
               size="small"

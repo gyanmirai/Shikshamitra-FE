@@ -70,6 +70,7 @@ export function AdmissionOfferingRowActions({ row, ...actions }: Props) {
     <AdaptiveThreeDotsActions
       placement="right-top"
       moreLabel={`More actions for ${row.code}`}
+      moreTooltip="More actions"
       directActionLimit={2}
       collapseOnOverflow={false}
       sx={{

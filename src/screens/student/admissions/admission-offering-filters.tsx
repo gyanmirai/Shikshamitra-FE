@@ -42,14 +42,15 @@ export function AdmissionOfferingFilters({
     { skip: !cycle }
   );
   const standardsQuery = useGetClassByMediumQuery(values.mediumId, { skip: !values.mediumId });
+  const hierarchyLoading = cycle
+    ? hierarchyQuery.isFetching && !hierarchyQuery.currentData
+    : cyclesLoading;
   const { boards, mediums } = getAdmissionHierarchyOptions(
     hierarchyQuery.currentData?.items ?? [],
     values.boardId,
     values.mediumId
   );
-  const standards = ((standardsQuery.currentData ?? []) as Standards[]).filter(
-    (item) => !values.stageId || item.educationMediumStageId === values.stageId
-  );
+  const standards = (standardsQuery.currentData ?? []) as Standards[];
   const selectedClassIds = readAcademicFilterIds(values.standardId);
   const allClassesSelected =
     standards.length > 0 && standards.every((item) => selectedClassIds.includes(item.id));
@@ -57,12 +58,12 @@ export function AdmissionOfferingFilters({
   useEffect(() => {
     if (!hierarchyQuery.currentData) return;
     if (!boards.some((item) => item.id === values.boardId)) {
-      if (boards[0]) onChange({ boardId: boards[0].id, mediumId: '', stageId: '', standardId: '' });
+      if (boards[0]) onChange({ boardId: boards[0].id, mediumId: '', standardId: '' });
     } else if (!mediums.some((item) => item.id === values.mediumId)) {
-      if (mediums[0]) onChange({ mediumId: mediums[0].id, stageId: '', standardId: '' });
+      if (mediums[0]) onChange({ mediumId: mediums[0].id, standardId: '' });
     } else if (standardsQuery.currentData) {
       const valid = readAcademicFilterIds(values.standardId)
-        .filter((id) => standards.some((item) => item.id === id))
+        .filter((id) => standardsQuery.currentData.some((item: Standards) => item.id === id))
         .join(',');
       if (valid !== readAcademicFilterIds(values.standardId).join(','))
         onChange({ standardId: valid });
@@ -72,7 +73,6 @@ export function AdmissionOfferingFilters({
     standardsQuery.currentData,
     boards,
     mediums,
-    standards,
     values.boardId,
     values.mediumId,
     values.standardId,
@@ -96,7 +96,6 @@ export function AdmissionOfferingFilters({
               campusId: '',
               boardId: '',
               mediumId: '',
-              stageId: '',
               standardId: '',
             })
           }
@@ -107,13 +106,12 @@ export function AdmissionOfferingFilters({
           labelKey="name"
           valueKey="id"
           value={values.boardId}
-          isLoading={hierarchyQuery.isFetching}
+          isLoading={hierarchyLoading}
           disabled={!cycle || hierarchyQuery.isError}
           onChange={(id) =>
             onChange({
               boardId: String(id),
               mediumId: '',
-              stageId: '',
               standardId: '',
             })
           }
@@ -124,11 +122,11 @@ export function AdmissionOfferingFilters({
           labelKey="name"
           valueKey="id"
           value={values.mediumId}
-          disabled={!values.boardId || hierarchyQuery.isFetching || hierarchyQuery.isError}
+          isLoading={hierarchyLoading}
+          disabled={!cycle || !values.boardId || hierarchyQuery.isError}
           onChange={(id) =>
             onChange({
               mediumId: String(id),
-              stageId: '',
               standardId: '',
             })
           }

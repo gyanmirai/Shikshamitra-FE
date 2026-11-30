@@ -17,6 +17,14 @@ import {
 import { isAdmissionWorkflowPublishable } from '../workflow-access';
 import { normalizeAdmissionWorkflowStages } from '../workflow-builder-utils';
 
+const unchangedVersionCode = 'Admissions.WorkflowVersionUnchanged';
+const reviewWorkflowMessage = 'Review the stages and routes before publishing this workflow.';
+
+const unchangedVersionMessage = ({ status }: AdmissionWorkflow) =>
+  [0, 3].includes(status)
+    ? 'This draft is the same as the published workflow. Make and save a change before publishing.'
+    : 'This workflow is the same as the published version. Open it to review the current version.';
+
 /** Publishes saved journeys through the builder's normalization, validation and fresh-stamp sequence. */
 export function useWorkflowListPublish(canPublish: boolean) {
   const dispatch = useDispatch<AppDispatch>();
@@ -29,7 +37,8 @@ export function useWorkflowListPublish(canPublish: boolean) {
 
   const publish = async (
     row: AdmissionWorkflow,
-    keepForRetry: (workflow: AdmissionWorkflow) => void
+    keepForRetry: (workflow: AdmissionWorkflow) => void,
+    onBlocked: (workflow: AdmissionWorkflow, message: string) => void
   ) => {
     if (!canPublish || active.current || !isAdmissionWorkflowPublishable(row.status)) return false;
     active.current = true;
@@ -81,10 +90,12 @@ export function useWorkflowListPublish(canPublish: boolean) {
       }
       const validation = await validateWorkflow(row.id).unwrap();
       if (!validation.isValid) {
-        shikshaMitraToast.warning({
-          message: `Fix before publishing:\n${validation.issues.map((issue) => issue.message).join('\n')}`,
-          alertProps: { sx: { '& .MuiAlert-message': { whiteSpace: 'pre-line' } } },
-        });
+        const messages = validation.issues
+          .filter((issue) => issue.severity === 0)
+          .map((issue) =>
+            issue.code === unchangedVersionCode ? unchangedVersionMessage(latest) : issue.message
+          );
+        onBlocked(latest, [...new Set(messages)].join(' ') || reviewWorkflowMessage);
         return false;
       }
       // Validation updates the stamp. The server still enforces status and concurrent writes.
@@ -115,10 +126,23 @@ export function useWorkflowListPublish(canPublish: boolean) {
       }
       return true;
     } catch (error) {
+      const problem = parseApiProblemDetail(error);
+      const blockedWorkflow = validatedWorkflow ?? row;
+      if (problem.errorCode === unchangedVersionCode) {
+        onBlocked(blockedWorkflow, unchangedVersionMessage(blockedWorkflow));
+        return false;
+      }
+      if (
+        problem.errorCode === 'Admissions.WorkflowInvalidFinalStage' ||
+        problem.errorCode === 'Admissions.WorkflowInvalidTransition'
+      ) {
+        onBlocked(blockedWorkflow, reviewWorkflowMessage);
+        return false;
+      }
       // Retrying still checks for newer edits, but should start from the stamp our validation produced.
       if (validatedWorkflow) keepForRetry(validatedWorkflow);
       shikshaMitraToast.error({
-        message: parseApiProblemDetail(error).detail || 'Unable to publish the workflow.',
+        message: problem.detail || 'Unable to publish the workflow.',
       });
       return false;
     } finally {

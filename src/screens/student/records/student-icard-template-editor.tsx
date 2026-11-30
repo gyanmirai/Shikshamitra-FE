@@ -21,6 +21,7 @@ import { StudentCardPreview } from './components/student-card-preview';
 import { StudentICardDesigner } from './components/student-icard-designer';
 import { StudentICardTemplateStep } from './components/student-icard-template-step';
 import {
+  STUDENT_ICARD_TOKENS,
   getStudentICardLayout,
   applyStudentICardDesign,
   createStudentICardTemplate,
@@ -71,6 +72,20 @@ export default function StudentICardTemplateEditor({
     size && [size.widthMm, size.heightMm].every((value) => Number.isFinite(value) && value > 0)
       ? `${size.widthMm} × ${size.heightMm} mm`
       : 'Finished size unavailable';
+  const hasBack = Boolean(layout?.back && draft.backSideEnabled);
+  const visibleElements = [
+    ...(layout?.front.elements ?? []),
+    ...(hasBack ? (layout?.back?.elements ?? []) : []),
+  ].filter((element) => element.visible && element.opacity !== 0);
+  const legacy = draft.schemaVersion !== 2;
+  const visibleFieldKeys = new Set(visibleElements.map((element) => element.fieldKey));
+  const includedFields = Object.entries(STUDENT_ICARD_TOKENS)
+    .filter(([key]) => draft.fields.includes(key) && (legacy || visibleFieldKeys.has(key)))
+    .map(([, label]) => label);
+  if (draft.showPhoto && (legacy || visibleElements.some((element) => element.type === 'photo')))
+    includedFields.push('Student photo');
+  if (draft.showQrCode && (legacy || visibleElements.some((element) => element.type === 'qr')))
+    includedFields.push('QR code');
 
   useEffect(() => {
     onBusyChange(busy);
@@ -187,25 +202,42 @@ export default function StudentICardTemplateEditor({
             onChange={patchDraft}
           />
         ) : (
-          <Grid container spacing={1.5}>
-            <Grid size={{ xs: 12, md: 8 }} sx={{ minWidth: 0 }}>
-              <StudentICardTemplateStep
-                template={draft}
-                nameError={nameError}
-                onNameBlur={() => setNameTouched(true)}
-                onChange={patchDraft}
-              />
+          <Grid container spacing={1.5} alignItems="start">
+            <Grid size={{ xs: 12, md: 7 }} sx={{ minWidth: 0 }}>
+              <Stack spacing={1.5}>
+                <StudentICardTemplateStep
+                  template={draft}
+                  nameError={nameError}
+                  onNameBlur={() => setNameTouched(true)}
+                  onChange={patchDraft}
+                />
+                <FormSectionCard
+                  title="Included Fields"
+                  aria-label="Included Fields"
+                  icon={GlobalIcons.studentProfile}
+                  descriptionTooltip="Shows the student fields, photo and QR code included on the enabled card sides. Edit them in Designer."
+                  contentSpacing={1.5}
+                >
+                  <Typography variant="body2">
+                    {includedFields.length > 0
+                      ? includedFields.join(', ')
+                      : layout || legacy
+                        ? 'No fields included'
+                        : 'Included fields unavailable'}
+                  </Typography>
+                </FormSectionCard>
+              </Stack>
             </Grid>
-            <Grid size={{ xs: 12, md: 4 }} sx={{ minWidth: 0 }}>
+            <Grid size={{ xs: 12, md: 5 }} sx={{ minWidth: 0 }}>
               <FormSectionCard
                 title="Template Preview"
                 aria-label="Template Preview"
                 icon={GlobalIcons.fullPreview}
-                descriptionTooltip="The preview uses sample fields. The size shown is the finished print size."
+                descriptionTooltip="The preview uses sample fields. The size and sides reflect the current template."
                 contentSpacing={1.5}
               >
                 <Stack spacing={1.5} alignItems="center" sx={{ minWidth: 0 }}>
-                  <Box sx={{ width: 1, maxWidth: portrait ? 176 : 320 }}>
+                  <Box sx={{ width: 1, maxWidth: portrait ? 208 : 384 }}>
                     <StudentCardPreview template={draft} previewLegacyBack />
                   </Box>
                   <Stack
@@ -220,6 +252,11 @@ export default function StudentICardTemplateEditor({
                       {finishedSize}
                     </Typography>
                     <Label>{portrait ? 'Portrait' : 'Landscape'}</Label>
+                    {(layout || legacy) && (
+                      <Typography variant="body2" color="text.secondary">
+                        {hasBack ? 'Front and back' : 'Front only'}
+                      </Typography>
+                    )}
                   </Stack>
                 </Stack>
               </FormSectionCard>

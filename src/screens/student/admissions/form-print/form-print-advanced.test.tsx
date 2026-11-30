@@ -131,6 +131,53 @@ async function headerCoordinates(page: Awaited<ReturnType<typeof artifact>>['pag
 }
 
 describe('Advanced Registration paper settings', () => {
+  it.each([
+    ['A4', 1, 595.28, 841.89],
+    ['A4', 2, 595.28, 841.89],
+    ['LETTER', 1, 612, 792],
+    ['LETTER', 2, 612, 792],
+  ] as const)('protects the border and page number on %s with %i pages', async (paperSize, pageCount, width, height) => {
+    const model = buildAdmissionPrintDocument({
+      definition: {
+        name: 'Registration',
+        sections: [section('STUDENT'), ...(pageCount === 2 ? [section('FAMILY', [question('CONTACT')], { displayOrder: 1 })] : [])],
+      },
+      values: {},
+      mode: 'blank',
+      settings: {
+        paperSize,
+        template: 'boxed-grid',
+        showPhoto: false,
+        advanced: {
+          paper: { margins: { top: 5, right: 5, bottom: 5, left: 5 } },
+          border: { enabled: true, placement: 'every', inset: 1 },
+          footer: { pageNumbers: true, placement: 'every' },
+          sections: { FAMILY: { startNewPage: true } },
+        },
+      },
+    });
+    const result = await artifact(`print-safe-${paperSize}-${pageCount}`, model);
+    const { OPS } = await pdfjs();
+    expect(result.pages).toHaveLength(pageCount);
+    result.pages.forEach((page, index) => {
+      expect(page.viewport.width).toBeCloseTo(width, 1);
+      expect(page.viewport.height).toBeCloseTo(height, 1);
+      const footer = page.items.find((item) => 'str' in item && item.str === `Page ${index + 1} of ${pageCount}`);
+      expect(footer).toBeDefined();
+      if (!footer || !('str' in footer)) throw new Error('Missing page counter');
+      const borderEdges = page.operators.fnArray.flatMap((op, opIndex) => {
+        const bounds = page.operators.argsArray[opIndex]?.[2];
+        return op === OPS.constructPath && bounds && bounds[2] - bounds[0] > width * 0.9 && bounds[3] > height * 0.9
+          ? [height - bounds[3]]
+          : [];
+      });
+      expect(borderEdges.length).toBeGreaterThan(0);
+      const borderBottom = Math.min(...borderEdges);
+      expect(borderBottom).toBeGreaterThanOrEqual(17); // 6 mm from the edge.
+      expect(footer.transform[5]).toBeGreaterThan(borderBottom);
+    });
+  }, 30000);
+
   it.each([false, true])(
     'retains filled character boxes with advanced settings: %s',
     async (advanced) => {

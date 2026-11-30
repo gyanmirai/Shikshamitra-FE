@@ -272,25 +272,6 @@ export default function AdmissionInquiryPipelineScreen() {
           { name: 'Admissions', href: studentPaths.enrollment.root },
           { name: 'Pipeline' },
         ]}
-        slotProps={{
-          action: { alignSelf: { xs: 'flex-end', md: 'center' }, maxWidth: '100%' },
-          heading: {},
-          moreLink: {},
-          breadcrumbs: {},
-        }}
-        action={
-          canView && (
-            <Button
-              size="small"
-              component={Link}
-              href={studentPaths.enrollment.applications}
-
-              variant="outlined"
-            >
-              Open Applications
-            </Button>
-          )
-        }
       />
       {!canView ? (
         <StudentFeedback notificationKey="STU-0085" presentation="persistent" severity="warning">
@@ -305,20 +286,37 @@ export default function AdmissionInquiryPipelineScreen() {
             mediumId={academic.mediumId}
             standardId={academic.standardId}
             onChange={updateAcademic}
-
             filterAction={
-              <AdmissionPipelineMoreFilters
-                key={JSON.stringify([tenantId, userId, academicInput])}
-                values={state}
-                options={options}
-                isLoading={optionsQuery.isFetching}
-                isError={optionsQuery.isError}
-                disabled={skip}
-                onRetry={() => {
-                  if (!skip && !interactionLocked.current) optionsQuery.refetch();
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'flex-end',
+                  flexWrap: 'wrap',
+                  gap: 1,
                 }}
-                onApply={updateInteractive}
-              />
+              >
+                <AdmissionPipelineMoreFilters
+                  key={JSON.stringify([tenantId, userId, academicInput])}
+                  values={state}
+                  options={options}
+                  isLoading={optionsQuery.isFetching}
+                  isError={optionsQuery.isError}
+                  disabled={skip}
+                  onRetry={() => {
+                    if (!skip && !interactionLocked.current) optionsQuery.refetch();
+                  }}
+                  onApply={updateInteractive}
+                />
+                <Button
+                  size="small"
+                  component={Link}
+                  href={studentPaths.enrollment.applications}
+                  variant="outlined"
+                >
+                  Open Applications
+                </Button>
+              </Box>
             }
           />
           {((listQuery.isError && Boolean(displayData?.items.length)) || optionsQuery.isError) &&
@@ -426,13 +424,13 @@ export default function AdmissionInquiryPipelineScreen() {
                 label: `Continue ${row.applicationNumber}`,
                 onClick: () => openApplication(row as AdmissionPipelineItem),
                 disabled: isPending,
-                pending: pendingKey === row.id,
               })}
               rowProps={(row) => ({
                 tabIndex: 0,
                 role: 'link',
                 'data-application-id': row.id,
                 'aria-label': `Continue ${row.applicationNumber}`,
+                'aria-busy': pendingKey === row.id || undefined,
                 onKeyDown: (event) => {
                   if (
                     event.target === event.currentTarget &&

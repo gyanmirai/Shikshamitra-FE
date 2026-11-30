@@ -101,7 +101,7 @@ export function BulkAdmissionOfferingDialog({
   const [initialValues] = useState(() => ({ ...bulkOfferingInitialValues, admissionCycle: cycle }));
   const selectedCount = bulk.preview?.items.length ?? 0;
 
-  const guard = useAdmissionCloseGuard(dirty, bulk.loading, open);
+  const guard = useAdmissionCloseGuard(dirty, bulk.loading, open, { discardLabel: 'Discard' });
   const requestClose = () => guard.requestNavigation(() => finishClose(onClose));
 
   const handleNext = async (
@@ -187,7 +187,7 @@ export function BulkAdmissionOfferingDialog({
           validateForwardStepClick
           showSaveButton={false}
           backButtonProps={{ sx: { ml: 'auto', '& + .MuiBox-root': { ml: 0 } } }}
-          nextButtonLabel="Preview Offerings"
+          nextButtonLabel="Preview"
           loadingLabel={activeStep === 0 ? 'Preparing offering preview…' : 'Creating offerings…'}
           finalButtonLabel={`Create ${selectedCount} Offering${selectedCount === 1 ? '' : 's'}`}
           disableSubmit={activeStep === 1 && !bulk.canSaveInactive}
@@ -514,7 +514,7 @@ function BulkAdmissionOfferingStep({
                 ? 'RTE Starts with Registration. Choose a Published Workflow That Starts with a Registration Form and Has No Inquiry or Entrance Assessment Stage.'
                 : formik.values.entryMode === 1
                   ? 'Choose a Published Workflow That Starts with a Registration Form and Has No Inquiry Stage.'
-                  : 'Workflow and Inquiry Form Are Required Before Activation. Inactive Preparation Is Allowed Without Them.'
+                  : 'Choose a published workflow and inquiry form for these offerings.'
             }
             titleTypographyProps={{
               sx: { fontSize: { xs: '1rem', sm: '1.05rem' }, fontWeight: 700 },

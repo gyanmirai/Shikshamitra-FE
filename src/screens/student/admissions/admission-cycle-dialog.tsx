@@ -6,11 +6,15 @@ import type {
   CreateUpdateAdmissionCycle,
 } from 'src/redux/student/admissions/admission-cycles-api';
 
+import { useRef, useEffect } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { Grid, DialogActions } from '@mui/material';
+import { shikshaMitraToast } from 'src/components/toast';
 import { LoadingButton } from 'src/components/loading-button';
+import { StudentFeedback } from 'src/components/student-feedback';
 import { FormSectionCard } from 'src/components/form-section-card';
+import { useFormikErrorFocus } from 'src/hooks/use-formik-error-focus';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 
 import { AdmissionDialogTitle } from './admission-dialog-title';
@@ -22,7 +26,6 @@ import {
   getAdmissionCycleToday,
   getAdmissionCycleMinimumDate,
 } from './cycle-dialog/cycle-date-limits';
-import { useFormikErrorFocus } from 'src/hooks/use-formik-error-focus';
 
 export type AdmissionCycleDialogProps = {
   open: boolean;
@@ -57,6 +60,18 @@ export function AdmissionCycleDialog({
     onClose,
   });
   useFormikErrorFocus(formik);
+  const { errors, submitCount, isSubmitting, isValidating } = formik;
+  const notifiedSubmit = useRef(0);
+  useEffect(() => {
+    if (!open || submitCount === 0) {
+      notifiedSubmit.current = 0;
+      return;
+    }
+    if (isSubmitting || isValidating || notifiedSubmit.current === submitCount) return;
+    notifiedSubmit.current = submitCount;
+    const message = [...new Set(Object.values(errors).filter(Boolean))].join(' ');
+    if (message) shikshaMitraToast.error({ message });
+  }, [open, errors, submitCount, isSubmitting, isValidating]);
   const yearMinimum =
     !editingCycle && !academicYearsLoading && !academicYearsError
       ? getAdmissionCycleMinimumDate(academicYears, formik.values.academicYearId)
@@ -93,6 +108,11 @@ export function AdmissionCycleDialog({
       }
       maxWidth="sm"
     >
+      {open && academicYearsError && (
+        <StudentFeedback notificationKey="admission-cycle:academic-years" severity="error">
+          Could not load academic years. Close the dialog and try again.
+        </StudentFeedback>
+      )}
       <DialogScrollContent>
         <FormSectionCard
           title="Cycle Details"

@@ -50,7 +50,6 @@ describe('Offering column criteria', () => {
     ).toMatchObject({
       boardId: 'board-2',
       mediumId: '',
-      stageId: '',
       standardId: '',
       configurationStatus: '0',
     });
@@ -60,12 +59,10 @@ describe('Offering column criteria', () => {
       offeringScopeChanges([], {
         boardId: 'board-2',
         mediumId: 'medium-2',
-        stageId: 'stage-2',
       })
     ).toEqual({
       boardId: 'board-2',
       mediumId: 'medium-2',
-      stageId: '',
       standardId: '',
       availabilityStatus: '',
       configurationStatus: '',
@@ -75,18 +72,17 @@ describe('Offering column criteria', () => {
     expect(
       offeringScopeChanges(
         [{ column: 'availabilityStatus', type: 'equals', value: 0, valueType: 'enum' }],
-        { boardId: 'board-2', mediumId: 'medium-2', stageId: '' }
+        { boardId: 'board-2', mediumId: 'medium-2' }
       )
     ).toEqual({
       boardId: 'board-2',
       mediumId: 'medium-2',
-      stageId: '',
       standardId: '',
       availabilityStatus: '0',
       configurationStatus: '',
     });
   });
-  it('clears dependent school level and Class for an explicit Medium column change', () => {
+  it('ignores legacy school level criteria and clears Class when Medium changes', () => {
     expect(
       offeringScopeChanges(
         [
@@ -94,12 +90,11 @@ describe('Offering column criteria', () => {
           { column: 'stageName', type: 'equals', value: 'old-stage', valueType: 'enum' },
           { column: 'standardName', type: 'equals', value: 'old-class', valueType: 'enum' },
         ],
-        { boardId: 'board-1', mediumId: 'medium-1', stageId: 'old-stage' }
+        { boardId: 'board-1', mediumId: 'medium-1' }
       )
     ).toMatchObject({
       boardId: 'board-1',
       mediumId: 'medium-2',
-      stageId: '',
       standardId: '',
     });
   });

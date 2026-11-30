@@ -171,8 +171,8 @@ describe('Bulk offering configuration', () => {
     expect(mocks.query).not.toHaveBeenCalled();
   });
 
-  it('marks activation-required fields and shows validation directly below each invalid field', async () => {
-    show({ isActive: true });
+  it('marks both fields required for inactive creation and explains invalid selections', async () => {
+    show();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Validate configuration' }));
     const workflow = screen.getByRole('combobox', { name: 'Published Workflow' });
     const inquiry = screen.getByRole('combobox', { name: 'Inquiry Form' });
@@ -187,19 +187,19 @@ describe('Bulk offering configuration', () => {
     await waitFor(() => {
       expect(
         within(workflow.closest('.MuiFormControl-root')! as HTMLElement).getByText(
-          'Workflow is required for activation'
+          'Select a published workflow.'
         )
       ).toBeVisible();
       expect(
         within(inquiry.closest('.MuiFormControl-root')! as HTMLElement).getByText(
-          'Inquiry form is required for activation'
+          'Select a published inquiry form.'
         )
       ).toBeVisible();
     });
     expect(workflow).toHaveAttribute('name', 'workflowDefinitionId');
   });
 
-  it('shows server feedback under its field without making inactive activation checks required', () => {
+  it('keeps blocking field feedback and omits activation reminders in setup', () => {
     show(
       {},
       {
@@ -215,12 +215,8 @@ describe('Bulk offering configuration', () => {
     );
     const inquiry = screen.getByRole('combobox', { name: 'Inquiry Form' });
     const workflow = screen.getByRole('combobox', { name: 'Published Workflow' });
-    expect(inquiry).not.toBeRequired();
-    expect(
-      within(inquiry.closest('.MuiFormControl-root')! as HTMLElement).getByText(
-        'Before activation: Published Inquiry Form is required.'
-      )
-    ).toBeVisible();
+    expect(inquiry).toBeRequired();
+    expect(screen.queryByText(/Published Inquiry Form is required/)).not.toBeInTheDocument();
     expect(
       within(workflow.closest('.MuiFormControl-root')! as HTMLElement).getByText(
         'The selected workflow is no longer published.'

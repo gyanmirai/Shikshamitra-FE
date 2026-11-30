@@ -10,6 +10,7 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { fDateTime } from 'src/utils/format-time';
 import { useBoolean } from 'src/hooks/use-boolean';
+import { Snackbar } from 'src/components/snackbar';
 import { Scrollbar } from 'src/components/scrollbar';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { LoadingButton } from 'src/components/loading-button';
@@ -48,6 +49,10 @@ import {
   getAdmissionApplicationStatusColor,
   getAdmissionApplicationStatusLabel,
 } from './application-status';
+import {
+  ApplicationAdmissionSummary,
+  ApplicationAdmissionOnboardingNote,
+} from './application-detail/application-admission-summary';
 import {
   ApplicationRuntimeForm,
   ApplicationDecisionCard,
@@ -224,14 +229,29 @@ export default function AdmissionApplicationDetailScreen({
         [...(workflow?.stages ?? [])].reverse().find((stage) => stage.status >= 2))
       : undefined;
   const historical = Boolean(selectedStage && selectedStage.status >= 2);
+  const selectedCurrentStage = selectedStage?.id === currentStage?.id;
+  const decisionPrerequisite =
+    workflow?.status === 0 &&
+    !selectedCurrentStage &&
+    selectedStage?.stageType === 7 &&
+    selectedStage.status === 0
+      ? currentStage
+      : undefined;
+  const decisionToasterId =
+    isDrawer && decisionPrerequisite ? `${titleId}-decision-toast` : undefined;
   const showDecisionReview =
     workspace.view === 'journey' &&
+    !decisionPrerequisite &&
     ((!historical && selectedStage?.stageType === 7 && selectedStage.isTerminalStage === true) ||
       (workflow?.status === 1 &&
         (!selectedStage ||
           isAdmissionDecisionStage(selectedStage) ||
           (!workspace.stageId && [6, 11].includes(application?.status ?? -1)))));
-  const selectedCurrentStage = selectedStage?.id === currentStage?.id;
+  const showJourneyFooter =
+    workspace.view === 'journey' &&
+    !finalizationOpen &&
+    !showDecisionReview &&
+    !decisionPrerequisite;
   const paymentWorkspace =
     !showDecisionReview && selectedStage?.stageType === 4 && !isFormStage(selectedStage);
   const stageDraftDirty = Boolean(
@@ -667,11 +687,63 @@ export default function AdmissionApplicationDetailScreen({
       );
     if (requiresForm && formQuery.isError)
       return <AdmissionQueryError onRetry={formQuery.refetch} />;
+    const panel = {
+      id: selectedStage ? `application-stage-panel-${selectedStage.id}` : undefined,
+      role: 'region',
+      'aria-label': selectedStage?.name ?? 'Admission Stage',
+    };
+    if (decisionPrerequisite) {
+      const paymentPrerequisite = decisionPrerequisite.stageType === 4;
+      const stepName = paymentPrerequisite ? 'Payment' : decisionPrerequisite.name;
+      return (
+        <Stack {...panel} spacing={1.5}>
+          <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
+            <Typography component="h2" variant="h6">
+              Admission Decision
+            </Typography>
+            <Label>Upcoming</Label>
+          </Stack>
+          <StudentFeedback
+            notificationKey="admission-upcoming-decision"
+            scopeKey={application.id}
+            presentation="toast"
+            severity="warning"
+            toasterId={decisionToasterId}
+            toastAction={
+              <Button
+                size="small"
+                variant="outlined"
+                color="inherit"
+                endIcon={<Iconify icon="mdi:arrow-right" />}
+                disabled={navigationLocked}
+                onClick={() => requestNavigation({ view: 'journey' })}
+                sx={
+                  paymentPrerequisite
+                    ? { flexShrink: 0, whiteSpace: 'nowrap', borderColor: 'currentColor' }
+                    : undefined
+                }
+              >
+                Go to {stepName}
+              </Button>
+            }
+          >
+            {`Complete the ${stepName} step before making an admission decision.`}
+          </StudentFeedback>
+          <ApplicationAdmissionSummary
+            application={application}
+            contact={
+              application.contactPhone || application.contactEmail
+                ? { mobile: application.contactPhone, email: application.contactEmail }
+                : undefined
+            }
+          />
+          <ApplicationAdmissionOnboardingNote />
+        </Stack>
+      );
+    }
     return (
       <Stack
-        id={selectedStage ? `application-stage-panel-${selectedStage.id}` : undefined}
-        role="region"
-        aria-label={selectedStage?.name ?? 'Admission Stage'}
+        {...panel}
         spacing={1.5}
         sx={
           showDecisionReview ||
@@ -846,7 +918,7 @@ export default function AdmissionApplicationDetailScreen({
           }}
         >
           <Stack
-            spacing={0.5}
+            spacing={0.75}
             sx={{
               minWidth: 0,
               ...(!isDrawer &&
@@ -857,7 +929,7 @@ export default function AdmissionApplicationDetailScreen({
                 }),
             }}
           >
-            <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
+            <Stack direction="row" spacing={1.5} alignItems="center" useFlexGap flexWrap="wrap">
               <Typography
                 id={titleId}
                 component="h2"
@@ -905,8 +977,9 @@ export default function AdmissionApplicationDetailScreen({
                     Application
                   </Typography>
                   <Typography
-                    variant="body2"
-                    sx={{ fontWeight: 'fontWeightSemiBold', overflowWrap: 'anywhere' }}
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ overflowWrap: 'anywhere' }}
                   >
                     {formatAdmissionReference(application.applicationNumber)}
                   </Typography>
@@ -987,7 +1060,9 @@ export default function AdmissionApplicationDetailScreen({
         <Box sx={{ display: 'flex', flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' }}>
           <ApplicationJourneySidebar
             stages={isError ? [] : (workflow?.stages ?? [])}
-            selectedStageId={workspace.view === 'journey' ? selectedStage?.id : undefined}
+            selectedStageId={
+              workspace.view === 'journey' && !decisionPrerequisite ? selectedStage?.id : undefined
+            }
             currentStageId={workflow?.currentStageInstanceId}
             loading={isLoading}
             busy={navigationLocked || isError || !application}
@@ -1106,7 +1181,7 @@ export default function AdmissionApplicationDetailScreen({
             }}
           />
         )}
-        {workspace.view === 'journey' && !finalizationOpen && !showDecisionReview && (
+        {showJourneyFooter && (
           <Stack
             component="footer"
             direction="row"
@@ -1249,6 +1324,7 @@ export default function AdmissionApplicationDetailScreen({
             },
           }}
         >
+          {decisionToasterId && <Snackbar id={decisionToasterId} />}
           {content}
         </Drawer>
       ) : (

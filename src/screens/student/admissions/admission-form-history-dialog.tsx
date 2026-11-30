@@ -204,7 +204,7 @@ export function AdmissionFormHistoryDialog({
     <CustomDialog
       open={Boolean(form)}
       handleClose={onClose}
-      title={`History & Versions · ${form?.name ?? ''}`}
+      title="History & Versions"
       titleInfo="Compare form versions and review their history. Restoring creates a new draft; saved inquiries and applications keep their original versions."
       titleInfoPlacement="right"
       hasForm={false}

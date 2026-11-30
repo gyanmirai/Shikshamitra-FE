@@ -49,13 +49,12 @@ export const bulkOfferingFieldLabels: Partial<Record<keyof BulkOfferingValues, s
   inquiryIntakeProfileId: 'Intake & Assignment Setup',
 };
 
-// The API permits missing configuration when saving Inactive. Keep those checks visible,
-// without turning an activation requirement into a new creation blocker.
+// The setup form already validates these required selections before requesting a preview.
+const requiredWorkflowIssues = new Set(['WorkflowMissing', 'WorkflowRequired']);
+
+// Some API checks apply only when activating an offering.
 const activationRequirements = new Set([
   'CycleUnavailable',
-  'WorkflowMissing',
-  'WorkflowRequired',
-  'InquiryFormMissing',
   'ApplicationFormMissing',
   'InquiryIntakeProfileMissing',
   'CounsellorAssignmentProfileMissing',
@@ -71,7 +70,13 @@ export function getBulkOfferingFieldIssues(
     { field: keyof BulkOfferingValues; message: string; ids: Set<string>; blocking: boolean }
   >();
   items.forEach((item) => {
+    const missingWorkflow = item.errors.some((error) => requiredWorkflowIssues.has(error.code));
     item.errors.forEach((error) => {
+      if (
+        requiredWorkflowIssues.has(error.code) ||
+        error.code === 'InquiryFormMissing' ||
+        (missingWorkflow && error.code === 'ApplicationFormMissing')
+      ) return;
       const field = bulkOfferingValidationFields[error.code];
       if (!field) return;
       const key = `${field}:${error.message}`;

@@ -1,23 +1,23 @@
 import 'simplebar-react/dist/simplebar.min.css';
 
 import { Provider } from 'react-redux';
-import { useEffect, useState } from 'react';
+import { useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { setPermissions } from 'src/redux/auth/authSlice';
 import { createTheme } from 'src/theme/create-theme';
+import { setPermissions } from 'src/redux/auth/authSlice';
 import { ThemeProvider, useColorScheme } from '@mui/material/styles';
 import { defaultSettings } from 'src/components/settings/config-settings';
+import { Box, Stack, Button, Drawer, Typography, CssBaseline } from '@mui/material';
+import { ApplicationDocumentsPanel } from 'src/screens/student/admissions/document-verification/application-documents-panel';
 import {
   documentSummary,
   documentEvidence,
   createDocumentTestStore,
 } from 'src/redux/student/admissions/document-test-fixture';
-import { ApplicationDocumentsPanel } from 'src/screens/student/admissions/document-verification/application-documents-panel';
-import { Box, Stack, Button, Drawer, Typography, CssBaseline } from '@mui/material';
 
 // Only this throwaway local fixture intercepts fetch. Production components keep their real API,
 // Redux, permission, upload, protected-preview and concurrency code. No real backend is contacted.
-let summary = structuredClone(documentSummary);
+const summary = structuredClone(documentSummary);
 summary.requirements = [
   {
     ...summary.requirements[0],
@@ -45,6 +45,14 @@ summary.requirements = [
 ];
 const reviews: unknown[] = [];
 const uploads: string[] = [];
+
+async function holdDocumentWrite() {
+  if (new URLSearchParams(window.location.search).has('holdWrites')) {
+    await new Promise<void>((resolve) => {
+      window.addEventListener('fixture-release-document-write', () => resolve(), { once: true });
+    });
+  }
+}
 
 async function syntheticDocument() {
   const canvas = document.createElement('canvas');
@@ -86,6 +94,7 @@ window.fetch = async (input, init) => {
   if (request.method === 'GET') return Response.json(summary);
   if (path.endsWith('/review')) {
     const body = await request.json();
+    await holdDocumentWrite();
     reviews.push(body);
     summary.requirements[0].status = body.decision;
     summary.requirements[0].evidence[0].status = body.decision;
@@ -96,6 +105,7 @@ window.fetch = async (input, init) => {
   }
   if (path.endsWith('/upload')) {
     const body = await request.formData();
+    await holdDocumentWrite();
     uploads.push((body.get('file') as File).name);
     window.dispatchEvent(new Event('fixture-document-command'));
     return Response.json(summary);

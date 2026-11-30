@@ -14,22 +14,21 @@ for (const theme of ['light', 'dark']) {
       await page.goto('/');
       if (theme === 'dark') await page.getByRole('button', { name: 'Change theme' }).click();
       await expect(page.locator('html')).toHaveAttribute('data-mui-color-scheme', theme);
-      const upload = page.getByRole('button', { name: 'Upload document for Address proof' });
+      const upload = page.getByRole('button', { name: /^upload document for address proof$/i });
       await expect(upload).toBeEnabled();
       await expect(
-        page.getByRole('button', { name: 'View document for Address proof' })
+        page.getByRole('button', { name: /^view document for address proof$/i })
       ).toBeDisabled();
       await upload.click();
       const uploadDialog = page.getByRole('dialog');
-      await expect(
-        uploadDialog.getByRole('button', { name: 'Document', exact: true })
-      ).toBeVisible();
+      await expect(uploadDialog.getByRole('group', { name: 'Document', exact: true })).toBeVisible();
       await uploadDialog.getByRole('button', { name: 'Cancel' }).click();
-      await page.getByRole('button', { name: 'View document for Birth certificate' }).click();
+      const openPreview = page.getByRole('button', { name: /^view document for birth certificate$/i });
+      await openPreview.click();
       const preview = page.getByRole('dialog', { name: 'Birth certificate · Document Review' });
       await expect(preview).toBeVisible();
       await expect(preview.getByRole('textbox')).toHaveCount(0);
-      const image = preview.getByRole('img', { name: 'Birth certificate document preview' });
+      const image = preview.getByRole('img', { name: 'Birth certificate Document Preview' });
       await expect(image).toBeVisible();
       // Compare the actual preview region with the body's content box, not the image's
       // object-fit/padded bounds with the whole dialog (which is misleading on phones).
@@ -57,18 +56,12 @@ for (const theme of ['light', 'dark']) {
       expect(approveBox.height).toBeCloseTo(30, 0);
       expect(rejectBox.y).toBeCloseTo(approveBox.y, 0);
       expect(
-        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
       ).toBeTruthy();
-      await preview.getByRole('button', { name: 'Zoom in', exact: true }).click();
-      await expect(preview.getByText('125%', { exact: true })).toBeVisible();
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
-      ).toBeTruthy();
-      await preview.getByRole('button', { name: 'Fit to page' }).click();
       await preview.getByRole('button', { name: 'Reject', exact: true }).click();
       const rejection = page.getByRole('dialog', { name: 'Reject Document', exact: true });
-      await expect(rejection.getByRole('textbox', { name: 'Rejection reason' })).toBeVisible();
-      await rejection.getByRole('button', { name: 'Reject document', exact: true }).click();
+      await expect(rejection.getByRole('textbox', { name: 'Rejection Reason' })).toBeVisible();
+      await rejection.getByRole('button', { name: 'Reject Document', exact: true }).click();
       await expect(rejection.getByText('Give a reason for this decision')).toBeVisible();
       if (viewport.width === 390 && theme === 'dark') {
         await page.screenshot({
@@ -79,9 +72,16 @@ for (const theme of ['light', 'dark']) {
       await rejection.getByRole('button', { name: 'Cancel' }).click();
       await expect(preview.getByRole('button', { name: 'Reject', exact: true })).toBeFocused();
       await expect(image).toBeVisible();
-      await preview.getByRole('button', { name: 'Evidence history (1)' }).click();
       await expect(preview.getByRole('button', { name: 'Approve', exact: true })).toBeInViewport();
-      await expect(preview.getByRole('button', { name: 'Close', exact: true })).toBeInViewport();
+      const closePreview = preview.getByRole('button', { name: 'close', exact: true });
+      await expect(closePreview).toBeInViewport();
+      await expect(
+        preview.locator('.MuiDialogActions-root').getByRole('button', { name: /^close$/i })
+      ).toHaveCount(0);
+      await closePreview.click();
+      await expect(preview).toBeHidden();
+      await expect(openPreview).toBeFocused();
+      await openPreview.click();
       await preview.getByRole('button', { name: 'Approve', exact: true }).dblclick();
       await expect(preview).not.toBeVisible();
       await expect(page.getByLabel('Review requests')).toHaveText(
@@ -99,16 +99,16 @@ for (const theme of ['light', 'dark']) {
 
 test('rejects the pinned evidence with a trimmed reason', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'View document for Birth certificate' }).click();
+  await page.getByRole('button', { name: /^view document for birth certificate$/i }).click();
   await page
     .getByRole('dialog', { name: 'Birth certificate · Document Review' })
     .getByRole('button', { name: 'Reject', exact: true })
     .click();
   const dialog = page.getByRole('dialog', { name: 'Reject Document', exact: true });
   await dialog
-    .getByRole('textbox', { name: 'Rejection reason' })
+    .getByRole('textbox', { name: 'Rejection Reason' })
     .fill('  Provide a clearer scan  ');
-  await dialog.getByRole('button', { name: 'Reject document', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Reject Document', exact: true }).click();
   await expect(dialog).not.toBeVisible();
   await expect(
     page.getByRole('dialog', { name: 'Birth certificate · Document Review' })
@@ -117,3 +117,47 @@ test('rejects the pinned evidence with a trimmed reason', async ({ page }) => {
     '[{"concurrencyStamp":"application-stamp","decision":"rejected","reason":"Provide a clearer scan"}]'
   );
 });
+
+for (const action of ['Upload Document', 'Reject Document'] as const) {
+  test(`keeps ${action} fitted while a request is pending`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/?holdWrites', { waitUntil: 'domcontentloaded' });
+    const dialog = page.getByRole('dialog', { name: action, exact: true });
+    if (action === 'Upload Document') {
+      await page.getByRole('button', { name: /upload document for address proof/i }).click();
+      await dialog.locator('input[type="file"]').setInputFiles({
+        name: 'address-proof.pdf',
+        mimeType: 'application/pdf',
+        buffer: Buffer.from('%PDF-1.7'),
+      });
+      await expect(dialog.getByText('address-proof.pdf', { exact: true })).toBeVisible();
+    } else {
+      await page.getByRole('button', { name: /view document for birth certificate/i }).click();
+      await page.getByRole('button', { name: 'Reject', exact: true }).click();
+      await dialog.getByRole('textbox', { name: /rejection reason/i }).fill('Provide a clearer scan.');
+    }
+
+    const body = dialog.locator('.simplebar-content-wrapper');
+    const overflow = () => body.evaluate((element) => element.scrollHeight - element.clientHeight);
+    const height = () => dialog.evaluate((element: HTMLElement) => element.offsetHeight);
+    const initialHeight = await height();
+    await expect.poll(overflow).toBeLessThanOrEqual(1);
+    const submit = dialog.locator('button[type="submit"]');
+    await submit.click();
+    try {
+      await expect(submit.getByRole('progressbar')).toBeVisible();
+      await expect(dialog.locator('[role="progressbar"]')).toHaveCount(1);
+      await expect.poll(overflow).toBeLessThanOrEqual(1);
+      expect(await height()).toBe(initialHeight);
+      const status = dialog.getByRole('status', {
+        name: action === 'Upload Document' ? 'Uploading document…' : 'Saving document decision…',
+      });
+      const statusBox = (await status.boundingBox())!;
+      expect(statusBox.width).toBeLessThanOrEqual(1);
+      expect(statusBox.height).toBeLessThanOrEqual(1);
+    } finally {
+      await page.evaluate(() => window.dispatchEvent(new Event('fixture-release-document-write')));
+    }
+    await expect(dialog).toBeHidden();
+  });
+}

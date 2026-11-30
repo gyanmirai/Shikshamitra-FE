@@ -9,14 +9,12 @@ import type {
 
 import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
-import { GlobalIcons } from 'src/utils/icons';
-import { fDate } from 'src/utils/format-time';
 import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useRef, useState, useEffect } from 'react';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { StudentFeedback } from 'src/components/student-feedback';
-import { FormSectionCard } from 'src/components/form-section-card';
 import {
   Box,
   Stack,
@@ -38,6 +36,10 @@ import {
   ApplicationFinalizedActions,
   ApplicationFinalizedSummary,
 } from './application-finalized-summary';
+import {
+  ApplicationAdmissionSummary,
+  ApplicationAdmissionOnboardingNote,
+} from './application-admission-summary';
 
 export type ApplicationAdmissionReviewProps = {
   application: AdmissionApplication;
@@ -347,10 +349,10 @@ export function ApplicationAdmissionReview({
         />
       )}
       {!reviewable && <ApplicationDecisionStatus application={application} compact />}
-      <FormSectionCard
-        title="Admission Summary"
-        icon={GlobalIcons.admissionDetails}
-        descriptionTooltip="Review the saved applicant and primary contact before finalizing admission."
+      <ApplicationAdmissionSummary
+        application={application}
+        joiningDate={preview?.joiningDate}
+        contact={preview?.primaryContact}
         action={
           decisions.canManage && [1, 4, 5, 6].includes(application.status) ? (
             <Button
@@ -366,55 +368,6 @@ export function ApplicationAdmissionReview({
           ) : undefined
         }
       >
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 14rem), 1fr))',
-            columnGap: 3,
-            rowGap: 2,
-            maxWidth: '34rem',
-          }}
-        >
-          {[
-            {
-              label: 'Student and class',
-              fields: [
-                ['Student', application.applicantName],
-                ['Class', application.standardName],
-                ...(preview?.joiningDate ? [['Joining date', fDate(preview.joiningDate)]] : []),
-              ],
-            },
-            ...(preview?.primaryContact
-              ? [
-                  {
-                    label: 'Primary contact details',
-                    fields: [
-                      ['Primary contact', preview.primaryContact.name],
-                      ['Mobile', preview.primaryContact.mobile],
-                      ['Email', preview.primaryContact.email],
-                    ],
-                  },
-                ]
-              : []),
-          ].map(({ label, fields }) => (
-            <Stack key={label} component="dl" aria-label={label} spacing={0.75} sx={{ m: 0 }}>
-              {fields.map(([field, value]) => (
-                <Box key={field} sx={{ minWidth: 0 }}>
-                  <Typography component="dt" variant="caption" color="text.secondary">
-                    {field}
-                  </Typography>
-                  <Typography
-                    component="dd"
-                    variant="body2"
-                    sx={{ m: 0, overflowWrap: 'anywhere' }}
-                  >
-                    {value || '—'}
-                  </Typography>
-                </Box>
-              ))}
-            </Stack>
-          ))}
-        </Box>
         {existing && Boolean(preview?.capturedStudentFields?.length) && (
           <>
             <FormControlLabel
@@ -452,16 +405,8 @@ export function ApplicationAdmissionReview({
             )}
           </>
         )}
-      </FormSectionCard>
-      <FormSectionCard
-        title="Next in Student Onboarding"
-        icon="mdi:account-school-outline"
-        descriptionTooltip="Admission finalization opens Student Setup. Placement and identification numbers are completed there."
-      >
-        <Typography variant="body2" color="text.secondary">
-          Division, GR number and roll number are completed in Student Setup.
-        </Typography>
-      </FormSectionCard>
+      </ApplicationAdmissionSummary>
+      <ApplicationAdmissionOnboardingNote />
       {renderFooter}
       <ApplicationDecisionDialog
         key={action ?? 'closed'}

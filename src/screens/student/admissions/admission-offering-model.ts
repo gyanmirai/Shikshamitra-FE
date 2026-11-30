@@ -23,15 +23,34 @@ export const isAdmissionOfferingConfigurationIncomplete = (
   >
 ) => !values.workflowDefinitionId || (values.entryMode !== 1 && !values.inquiryFormDefinitionId);
 
-export const availabilityLabels = [
-  'Configuration Incomplete',
-  'Not Open Yet',
-  'Open',
-  'Closed',
-  'Inactive',
+export const offeringAvailability = [
+  {
+    label: 'Setup needed',
+    color: 'warning',
+    description: 'Complete the offering setup before it can accept applications.',
+  },
+  {
+    label: 'Not open yet',
+    color: 'info',
+    description: 'Applications open once the admission cycle is published and the opening date arrives.',
+  },
+  {
+    label: 'Open',
+    color: 'success',
+    description: 'This offering is accepting new applications.',
+  },
+  {
+    label: 'Closed',
+    color: 'default',
+    description: 'The application window or admission cycle has closed.',
+  },
+  {
+    label: 'Inactive',
+    color: 'default',
+    description: 'This offering is disabled and cannot accept applications.',
+  },
 ] as const;
 
-export const availabilityColors = ['warning', 'info', 'success', 'default', 'default'] as const;
 export const admissionTrackLabels = ['General', 'RTE', 'Management', 'Staff'] as const;
 export const admissionEntryModeLabels = [
   'Inquiry First',

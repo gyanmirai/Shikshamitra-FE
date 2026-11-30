@@ -28,7 +28,6 @@ export function CycleDetailsFields({
             label="Cycle name"
             {...formik.getFieldProps('name')}
             error={Boolean(formik.touched.name && formik.errors.name)}
-            helperText={formik.touched.name ? formik.errors.name : undefined}
           />
         </ShakingTextField>
       </Grid>
@@ -51,17 +50,11 @@ export function CycleDetailsFields({
               Boolean(formik.touched.academicYearId && formik.errors.academicYearId) ||
               academicYearsError
             }
-            helperText={
-              (formik.touched.academicYearId && formik.errors.academicYearId) ||
-              (academicYearsError
-                ? 'Unable to load academic years. Please close and try again.'
-                : undefined)
-            }
             isLoading={academicYearsLoading}
             disabled={saving}
             noOptionsMessage={
               academicYearsError
-                ? 'Unable to load academic years. Please close and try again.'
+                ? 'Academic years unavailable'
                 : 'No academic years available'
             }
           />
@@ -90,7 +83,6 @@ export function CycleDetailsFields({
           }}
           {...formik.getFieldProps('description')}
           error={Boolean(formik.touched.description && formik.errors.description)}
-          helperText={formik.touched.description ? formik.errors.description : undefined}
         />
       </Grid>
     </>

@@ -123,6 +123,7 @@ export function FormRowActions({
       placement="right-top"
       popoverSlotProps={{ paper: { sx: { ml: -1 } } }}
       moreLabel={`More actions for ${form.name}, version ${form.version}`}
+      moreTooltip="More actions"
       directActionLimit={2}
       collapseOnOverflow={false}
       sx={{

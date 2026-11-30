@@ -205,6 +205,11 @@ export default function AdmissionCyclesScreen() {
   const actionBusy = publishing || closing || reopening || archiving || deleting;
   const configurationBusy = cloning || updatingWindow || scheduling;
 
+  const openEditCycle = (cycle: AdmissionCycle) => {
+    setEditingCycle(cycle);
+    editDialog.onTrue();
+  };
+
   const closeGuardedDialog = () => {
     validationRequest.current += 1;
     setGuardedAction(null);
@@ -446,10 +451,7 @@ export default function AdmissionCyclesScreen() {
                   tooltip: cycle.status === 1
                     ? 'Published cycles cannot be edited. Use Revise window to change application dates.'
                     : !canEditCycle(cycle) ? 'Only draft admission cycles can be edited.' : undefined,
-                  onClick: () => {
-                    setEditingCycle(cycle);
-                    editDialog.onTrue();
-                  },
+                  onClick: () => openEditCycle(cycle),
                 },
               ]
             : []),
@@ -779,6 +781,14 @@ export default function AdmissionCyclesScreen() {
         onRetryValidation={
           guardedAction === 'publish' && actionCycle
             ? () => openGuardedAction('publish', actionCycle)
+            : undefined
+        }
+        onReviseWindow={
+          guardedAction === 'publish' && actionCycle && canAdd && canEditCycle(actionCycle)
+            ? () => {
+                closeGuardedDialog();
+                openEditCycle(actionCycle);
+              }
             : undefined
         }
         busy={actionBusy}

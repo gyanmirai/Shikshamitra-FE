@@ -376,7 +376,7 @@ it('revalidates earlier stages before publishing from Print layout', async () =>
 it('keeps the version blocker beside the Print layout actions until a print setting changes', async () => {
   const user = userEvent.setup();
   const message =
-    'This draft matches published v1. Make a change before publishing, or keep using v1.';
+    'This draft is the same as the published form. Make and save a change before publishing.';
   const checkUnchangedVersion = vi.fn().mockResolvedValue(message);
   const onPublishNow = vi.fn().mockResolvedValue(undefined);
   const editing = {
