@@ -140,6 +140,132 @@ async function populate(page: Page) {
   });
 }
 
+test('attendance policies use one paged list and defer calendar options', async ({ page }) => {
+  await mockHr(page);
+  await populate(page);
+  const attendanceRequests: URL[] = [];
+  const calendarRequests: URL[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.endsWith('/hr/attendance/policies')) attendanceRequests.push(url);
+    if (url.pathname.endsWith('/hr/work-calendar-policies')) calendarRequests.push(url);
+  });
+  await page.route('**/api/hr/attendance/policies?**', (route) =>
+    route.fulfill({
+      json: {
+        totalCount: 1,
+        activeDefaultCount: 0,
+        items: [
+          {
+            id: 'attendance-policy',
+            name: 'Standard staff attendance',
+            status: 'active',
+            isDefault: false,
+            captureMode: 'integrated',
+            version: 1,
+            workCalendarPolicyId: calendar.id,
+            workCalendarPolicyName: calendar.name,
+          },
+        ],
+      },
+    })
+  );
+
+  await page.goto('/hr/attendance');
+  await expect(page.getByText(calendar.name, { exact: true })).toBeVisible();
+  await expect(page.getByText('Default attendance policy missing')).toBeVisible();
+  expect(attendanceRequests).toHaveLength(1);
+  expect(attendanceRequests[0].searchParams.get('maxResultCount')).toBe('10');
+  expect(calendarRequests).toHaveLength(0);
+
+  await page.getByRole('button', { name: /new standard policy/i }).click();
+  await expect(page.getByRole('combobox', { name: /work calendar/i })).toContainText(calendar.name);
+  expect(calendarRequests).toHaveLength(1);
+});
+
+test('settlement opens with 25 rows and filters the full run on the server', async ({ page }) => {
+  await mockHr(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const requests: URL[] = [];
+  const rows = Array.from({ length: 1000 }, (_, index) => ({
+    id: `settlement-${index}`,
+    employeeName: `Fixture Staff ${index + 1}`,
+    status: index === 899 ? 'Blocked' : 'Draft',
+    issueCodes: index === 899 ? ['pending_leave'] : [],
+    accruedDays: 12,
+    carriedDays: 4,
+    encashedDays: 2,
+    amount: 2000,
+  }));
+  await page.route('**/api/leave-management/year-end-settlements**', (route) => {
+    const url = new URL(route.request().url());
+    requests.push(url);
+    const { searchParams } = url;
+    const filtered =
+      searchParams.get('blockedOnly') === 'true'
+        ? rows.filter((row) => row.status === 'Blocked')
+        : rows;
+    if (url.pathname.endsWith('/export')) return route.fulfill({ json: filtered });
+    if (!url.pathname.endsWith('/page')) return route.fulfill({ status: 404 });
+
+    const skip = Number(searchParams.get('skipCount'));
+    const size = Number(searchParams.get('maxResultCount'));
+    return route.fulfill({
+      json: {
+        id: 'settlement-draft',
+        academicYearId: year.id,
+        status: 'Draft',
+        totalItems: rows.length,
+        blockedItems: 1,
+        totalCarriedDays: 4000,
+        totalEncashedDays: 2000,
+        totalEncashmentAmount: 2000000,
+        items: filtered.slice(skip, skip + size),
+      },
+    });
+  });
+
+  await page.goto('/hr/leave-policies');
+  const open = page.getByRole('button', { name: 'Review year-end settlements' });
+  await expect(open).toBeVisible();
+  expect(requests).toHaveLength(0);
+  await open.click();
+  const drawer = page.getByRole('dialog', { name: 'Year-End Settlements' });
+  await expect(drawer.getByText('Fixture Staff 1', { exact: true })).toBeVisible();
+  expect(requests).toHaveLength(1);
+  expect(requests[0].searchParams.get('maxResultCount')).toBe('25');
+  const next = drawer.getByRole('button', { name: 'Go to next page' });
+  await next.click();
+  await expect(drawer.getByText('Fixture Staff 26', { exact: true })).toBeVisible();
+  expect(requests[1].searchParams.get('skipCount')).toBe('25');
+
+  await drawer.getByRole('checkbox', { name: 'Show blocked staff only' }).check();
+  await expect(drawer.getByText('Fixture Staff 900', { exact: true })).toBeVisible();
+  await expect(drawer.getByText('1000 staff', { exact: true })).toBeVisible();
+  expect(requests[2].searchParams.get('blockedOnly')).toBe('true');
+  expect(requests[2].searchParams.get('skipCount')).toBe('0');
+  const sortedPage = page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    return (
+      url.pathname.endsWith('/year-end-settlements/page') &&
+      url.searchParams.get('sortBy') === 'amount'
+    );
+  });
+  await drawer.getByRole('button', { name: 'Sort by Payout' }).click();
+  await sortedPage;
+  await expect(drawer.getByText('Fixture Staff 900', { exact: true })).toBeVisible();
+
+  const download = page.waitForEvent('download');
+  await drawer.getByRole('button', { name: 'Export', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Excel', exact: true }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.xlsx$/);
+  const exportRequest = requests.find((url) => url.pathname.endsWith('/export'));
+  expect(exportRequest?.searchParams.get('blockedOnly')).toBe('true');
+  expect(exportRequest?.searchParams.get('sortBy')).toBe('amount');
+  expect(exportRequest?.searchParams.has('maxResultCount')).toBe(false);
+  await noOverflow(page);
+});
+
 test.describe('HR shared table consistency with synthetic readers', () => {
   test.beforeEach(async ({ page }) => {
     await mockHr(page);

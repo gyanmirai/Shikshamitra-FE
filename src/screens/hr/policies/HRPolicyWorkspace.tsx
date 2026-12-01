@@ -163,7 +163,9 @@ export default function HRPolicyWorkspace({ focus }: HRPolicyWorkspaceProps) {
       ) : null}
       {academicYearId && !drawer
         ? defaultWarnings
-            .filter(({ policy }) => tab === policy || tab === 'assignments')
+            .filter(
+              ({ policy }) => (tab === policy && policy !== 'attendance') || tab === 'assignments'
+            )
             .map(({ policy, state, canOpen }) => (
               <PolicySetupAlert
                 key={policy}

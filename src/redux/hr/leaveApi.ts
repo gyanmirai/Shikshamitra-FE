@@ -116,6 +116,12 @@ export const buildLeaveRequestQueryParams = ({
   ...(employeeId ? { employeeId } : {}),
 });
 
+type LeaveYearEndSettlementRowsQuery = {
+  blockedOnly: boolean;
+  sortBy?: string;
+  descending?: boolean;
+};
+
 export const buildLeaveYearEndSettlementQueryParams = ({
   academicYearId,
 }: {
@@ -372,23 +378,31 @@ export const leaveApi = api.injectEndpoints({
     }),
 
     // Year-end settlements
-    getLeaveYearEndSettlements: builder.query<
-      LeaveYearEndSettlementRun[],
-      { academicYearId?: string }
+    getLeaveYearEndSettlementPage: builder.query<
+      LeaveYearEndSettlementRun | null,
+      LeaveYearEndSettlementRowsQuery & {
+        academicYearId: string;
+        skipCount: number;
+        maxResultCount: number;
+      }
     >({
-      query: ({ academicYearId }) => ({
-        url: '/leave-management/year-end-settlements',
+      query: ({ academicYearId, ...page }) => ({
+        url: '/leave-management/year-end-settlements/page',
         method: 'GET',
-        params: buildLeaveYearEndSettlementQueryParams({ academicYearId }),
+        params: { ...buildLeaveYearEndSettlementQueryParams({ academicYearId }), ...page },
       }),
       providesTags: [employeeType.employeeLeavePolicy, employeeType.runPayroll],
     }),
-    getLeaveYearEndSettlementById: builder.query<LeaveYearEndSettlementRun, string>({
-      query: (id) => ({
-        url: `/leave-management/year-end-settlements/${id}`,
+    getLeaveYearEndSettlementExport: builder.query<
+      LeaveYearEndSettlementItem[],
+      LeaveYearEndSettlementRowsQuery & { id: string }
+    >({
+      query: ({ id, ...params }) => ({
+        url: `/leave-management/year-end-settlements/${id}/export`,
         method: 'GET',
+        params,
       }),
-      providesTags: [employeeType.employeeLeavePolicy, employeeType.runPayroll],
+      keepUnusedDataFor: 0,
     }),
     previewLeaveYearEndSettlement: builder.mutation<
       LeaveYearEndSettlementRun,
@@ -396,6 +410,7 @@ export const leaveApi = api.injectEndpoints({
     >({
       query: ({ academicYearId }) => ({
         url: '/leave-management/year-end-settlements/preview',
+        params: { summaryOnly: true },
         method: 'POST',
         body: buildLeaveYearEndSettlementPreviewBody({ academicYearId }),
       }),
@@ -408,6 +423,7 @@ export const leaveApi = api.injectEndpoints({
       query: ({ id, reviewToken }) => ({
         url: `/leave-management/year-end-settlements/${id}/finalize`,
         method: 'POST',
+        params: { summaryOnly: true },
         body: { reviewToken },
       }),
       invalidatesTags: [
@@ -448,8 +464,8 @@ export const {
   useRejectLeaveRequestMutation,
   useGetMyLeaveBalanceQuery,
   useGetSelfLeaveBalanceQuery,
-  useGetLeaveYearEndSettlementsQuery,
-  useGetLeaveYearEndSettlementByIdQuery,
+  useGetLeaveYearEndSettlementPageQuery,
+  useLazyGetLeaveYearEndSettlementExportQuery,
   usePreviewLeaveYearEndSettlementMutation,
   useFinalizeLeaveYearEndSettlementMutation,
 } = leaveApi;

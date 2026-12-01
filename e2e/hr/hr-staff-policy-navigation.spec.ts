@@ -101,15 +101,12 @@ test('keeps settlement rows and the leave-policy table reachable on mobile', asy
       amount: 0,
     })),
   };
-  await page.route('**/api/leave-management/year-end-settlements**', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(
-        new URL(route.request().url()).pathname.endsWith(`/${run.id}`) ? run : [run]
-      ),
-    })
-  );
+  await page.route('**/api/leave-management/year-end-settlements/page?**', (route) => {
+    const { searchParams } = new URL(route.request().url());
+    return route.fulfill({
+      json: { ...run, academicYearId: searchParams.get('academicYearId') },
+    });
+  });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/hr/leave-policies');
   await expect(page.getByRole('heading', { name: 'Leave Policies', exact: true })).toBeVisible();
