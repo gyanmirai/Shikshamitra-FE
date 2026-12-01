@@ -41,6 +41,7 @@ import {
 } from 'src/redux/finance/ChargeManagement/chargeApi';
 import {
   Box,
+  Chip,
   Grid,
   Stack,
   Alert,
@@ -53,6 +54,7 @@ import {
   Typography,
   RadioGroup,
   DialogActions,
+  InputAdornment,
   FormControlLabel,
 } from '@mui/material';
 
@@ -859,16 +861,15 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
                     </FormSectionCard>
                   </Grid>
 
-                  {/* Student Information */}
                   <Grid size={{ xs: 12 }}>
                     <FormSectionCard
-                      descriptionTooltip="Choose the board and medium whose students can receive this charge."
+                      descriptionTooltip="Choose the board, medium, and classes whose students can receive this charge. When one class is selected, leave Division empty to include every division."
                       icon="solar:users-group-rounded-bold-duotone"
                       title="Academic scope"
                     >
                       <Grid container spacing={1.5}>
                         {/* Board */}
-                        <Grid size={{ xs: 12, sm: 6 }}>
+                        <Grid size={{ xs: 12, sm: 6, md: 3 }} sx={{ minWidth: 0 }}>
                           <ShakingTextField error={!!(touched.boardId && errors.boardId)}>
                             <CustomSelect
                               disabled={!restrictions.canChangeBoardId}
@@ -911,7 +912,7 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
                         </Grid>
 
                         {/* Medium */}
-                        <Grid size={{ xs: 12, sm: 6 }}>
+                        <Grid size={{ xs: 12, sm: 6, md: 3 }} sx={{ minWidth: 0 }}>
                           <ShakingTextField
                             error={!!(touched.educationMediumId && errors.educationMediumId)}
                           >
@@ -954,175 +955,178 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
                             />
                           </ShakingTextField>
                         </Grid>
+                        <Grid size={{ xs: 12, sm: 6, md: 3 }} sx={{ minWidth: 0 }}>
+                          <ShakingTextField error={!!(touched.standardId && errors.standardId)}>
+                            <Stack role="group" aria-label="Class (required)" spacing={0.5}>
+                              <Typography variant="body2" color="text.secondary">
+                                Class *
+                              </Typography>
+                              <Box display="flex" flexWrap="wrap" gap={1}>
+                                {classesLoading && classes.length === 0 ? (
+                                  Array.from(new Array(6)).map((_, index) => (
+                                    <Skeleton
+                                      key={index}
+                                      variant="rectangular"
+                                      sx={{ width: 44, height: 30, borderRadius: 1 }}
+                                    />
+                                  ))
+                                ) : classesError && classes.length === 0 ? (
+                                  <Alert severity="error" sx={{ width: 1 }}>
+                                    <Stack alignItems="flex-start" spacing={0.5}>
+                                      Classes and divisions could not be loaded.
+                                      <Button size="small" onClick={() => retryClasses()}>
+                                        Retry
+                                      </Button>
+                                    </Stack>
+                                  </Alert>
+                                ) : visibleClasses.length > 0 ? (
+                                  visibleClasses.map((cls) => (
+                                    <Button
+                                      key={cls.id}
+                                      size="small"
+                                      aria-pressed={values.standardId.includes(cls.id)}
+                                      variant={
+                                        values.standardId.includes(cls.id)
+                                          ? 'contained'
+                                          : 'outlined'
+                                      }
+                                      color={
+                                        values.standardId.includes(cls.id) ? 'primary' : undefined
+                                      }
+                                      sx={{ minWidth: 44, textTransform: 'none', fontWeight: 500 }}
+                                      onClick={() => {
+                                        const isSelected = values.standardId.includes(cls.id);
+                                        const updated = isSelected
+                                          ? values.standardId.filter((id) => id !== cls.id)
+                                          : [...values.standardId, cls.id];
+
+                                        if (isSelected && values.studentIds.length > 0) {
+                                          setPendingSelectionChange({
+                                            type: 'class',
+                                            nextStandardIds: updated,
+                                            deselectedStandardId: cls.id,
+                                          });
+                                          return;
+                                        }
+
+                                        applySelectionChange(
+                                          {
+                                            type: 'class',
+                                            nextStandardIds: updated,
+                                            deselectedStandardId: cls.id,
+                                          },
+                                          isSelected
+                                        );
+                                      }}
+                                      disabled={!values.educationMediumId}
+                                    >
+                                      {cls.name.replace('Class ', '')}
+                                    </Button>
+                                  ))
+                                ) : (
+                                  <Typography variant="caption" color="text.secondary">
+                                    {values.educationMediumId
+                                      ? 'No classes available'
+                                      : 'Select a medium'}
+                                  </Typography>
+                                )}
+                              </Box>
+                              {touched.standardId && errors.standardId && (
+                                <Typography
+                                  variant="caption"
+                                  sx={{ color: 'error.main', mt: 0.5, display: 'block' }}
+                                >
+                                  {errors.standardId}
+                                </Typography>
+                              )}
+                            </Stack>
+                          </ShakingTextField>
+                        </Grid>
+                        <Grid size={{ xs: 12, sm: 6, md: 3 }} sx={{ minWidth: 0 }}>
+                          <Stack role="group" aria-label="Division" spacing={0.5}>
+                            <Typography variant="body2" color="text.secondary">
+                              Division
+                            </Typography>
+                            {values.standardId.length === 1 ? (
+                              <Box display="flex" flexWrap="wrap" gap={1}>
+                                {classesLoading && classes.length === 0 ? (
+                                  <Typography role="status" variant="body2">
+                                    Loading divisions…
+                                  </Typography>
+                                ) : visibleDivisions.length === 0 ? (
+                                  <Typography variant="caption" color="text.secondary">
+                                    No divisions are available in your Finance scope for this class.
+                                  </Typography>
+                                ) : (
+                                  visibleDivisions.map((div: Division) => (
+                                    <Button
+                                      key={div.id}
+                                      size="small"
+                                      aria-pressed={values.divisionIds.includes(div.id)}
+                                      variant={
+                                        values.divisionIds.includes(div.id)
+                                          ? 'contained'
+                                          : 'outlined'
+                                      }
+                                      color={
+                                        values.divisionIds.includes(div.id) ? 'primary' : undefined
+                                      }
+                                      sx={{ minWidth: 44, textTransform: 'none', fontWeight: 500 }}
+                                      onClick={() => {
+                                        const isSelected = values.divisionIds.includes(div.id);
+                                        const updated = isSelected
+                                          ? values.divisionIds.filter((id) => id !== div.id)
+                                          : [...values.divisionIds, div.id];
+
+                                        if (isSelected && values.studentIds.length > 0) {
+                                          setPendingSelectionChange({
+                                            type: 'division',
+                                            nextDivisionIds: updated,
+                                            deselectedDivisionId: div.id,
+                                          });
+                                          return;
+                                        }
+
+                                        applySelectionChange(
+                                          {
+                                            type: 'division',
+                                            nextDivisionIds: updated,
+                                            deselectedDivisionId: div.id,
+                                          },
+                                          isSelected
+                                        );
+                                      }}
+                                    >
+                                      {div.name}
+                                    </Button>
+                                  ))
+                                )}
+                              </Box>
+                            ) : (
+                              <Typography variant="caption" color="text.secondary">
+                                Select one class to choose divisions
+                              </Typography>
+                            )}
+                            {values.standardId.length === 1 &&
+                              visibleDivisions.length > 0 &&
+                              values.divisionIds.length === 0 && (
+                                <Typography variant="caption" color="text.secondary">
+                                  All divisions included
+                                </Typography>
+                              )}
+                            {touched.divisionIds && errors.divisionIds && (
+                              <Typography
+                                variant="caption"
+                                sx={{ color: 'error.main', mt: 0.5, display: 'block' }}
+                              >
+                                {errors.divisionIds}
+                              </Typography>
+                            )}
+                          </Stack>
+                        </Grid>
                       </Grid>
                     </FormSectionCard>
                   </Grid>
-
-                  <Grid size={{ xs: 12 }}>
-                    <FormSectionCard
-                      title="Classes"
-                      icon="solar:notebook-bold-duotone"
-                      descriptionTooltip="Select one or more classes within the chosen board and medium."
-                    >
-                      <ShakingTextField error={!!(touched.standardId && errors.standardId)}>
-                        <Box role="group" aria-label="Classes (required)">
-                          <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-                            {values.standardId.length === 0
-                              ? 'Select one or more classes *'
-                              : `${values.standardId.length} selected`}
-                          </Typography>
-                          <Box display="flex" flexWrap="wrap" gap={1}>
-                            {classesLoading && classes.length === 0 ? (
-                              Array.from(new Array(6)).map((_, index) => (
-                                <Skeleton
-                                  key={index}
-                                  variant="rectangular"
-                                  sx={{ width: 90, height: 36, borderRadius: 1 }}
-                                />
-                              ))
-                            ) : classesError && classes.length === 0 ? (
-                              <Alert
-                                severity="error"
-                                action={
-                                  <Button size="small" onClick={() => retryClasses()}>
-                                    Retry
-                                  </Button>
-                                }
-                              >
-                                Classes and divisions could not be loaded.
-                              </Alert>
-                            ) : visibleClasses.length > 0 ? (
-                              visibleClasses.map((cls: any) => (
-                                <Button
-                                  key={cls.id}
-                                  variant={
-                                    values.standardId.includes(cls.id) ? 'contained' : 'outlined'
-                                  }
-                                  color={values.standardId.includes(cls.id) ? 'primary' : undefined}
-                                  sx={{ minWidth: 60, textTransform: 'none', fontWeight: 500 }}
-                                  onClick={() => {
-                                    const isSelected = values.standardId.includes(cls.id);
-                                    const updated = isSelected
-                                      ? values.standardId.filter((id) => id !== cls.id)
-                                      : [...values.standardId, cls.id];
-
-                                    if (isSelected && values.studentIds.length > 0) {
-                                      setPendingSelectionChange({
-                                        type: 'class',
-                                        nextStandardIds: updated,
-                                        deselectedStandardId: cls.id,
-                                      });
-                                      return;
-                                    }
-
-                                    applySelectionChange(
-                                      {
-                                        type: 'class',
-                                        nextStandardIds: updated,
-                                        deselectedStandardId: cls.id,
-                                      },
-                                      isSelected
-                                    );
-                                  }}
-                                  disabled={!values.educationMediumId}
-                                >
-                                  {cls.name.replace('Class ', '')}
-                                </Button>
-                              ))
-                            ) : (
-                              <Box sx={{ p: 2, width: '100%', textAlign: 'center' }}>
-                                <Typography variant="body2" color="text.secondary">
-                                  No classes available
-                                </Typography>
-                              </Box>
-                            )}
-                          </Box>
-                          {touched.standardId && errors.standardId && (
-                            <Typography
-                              variant="caption"
-                              sx={{ color: 'error.main', mt: 0.5, display: 'block' }}
-                            >
-                              {errors.standardId}
-                            </Typography>
-                          )}
-                        </Box>
-                      </ShakingTextField>
-                    </FormSectionCard>
-                  </Grid>
-
-                  {values.standardId.length === 1 && (
-                    <Grid size={{ xs: 12 }}>
-                      <FormSectionCard
-                        title="Divisions"
-                        icon="solar:layers-bold-duotone"
-                        descriptionTooltip="Select divisions to narrow the class scope. Leaving this empty includes all divisions."
-                      >
-                        <Typography variant="body2" color="text.secondary">
-                          {values.divisionIds.length === 0
-                            ? 'All divisions included; select divisions to narrow the scope'
-                            : `${values.divisionIds.length} selected`}
-                        </Typography>
-                        <Box display="flex" flexWrap="wrap" gap={1}>
-                          {classesLoading && classes.length === 0 ? (
-                            <Typography role="status" variant="body2">
-                              Loading divisions…
-                            </Typography>
-                          ) : visibleDivisions.length === 0 ? (
-                            <Box sx={{ p: 2, width: '100%', textAlign: 'center' }}>
-                              <Typography variant="body2" color="text.secondary">
-                                No divisions are available in your Finance scope for this class.
-                              </Typography>
-                            </Box>
-                          ) : (
-                            visibleDivisions.map((div: Division) => (
-                              <Button
-                                key={div.id}
-                                variant={
-                                  values.divisionIds.includes(div.id) ? 'contained' : 'outlined'
-                                }
-                                color={values.divisionIds.includes(div.id) ? 'primary' : undefined}
-                                sx={{ minWidth: 60, textTransform: 'none', fontWeight: 500 }}
-                                onClick={() => {
-                                  const isSelected = values.divisionIds.includes(div.id);
-                                  const updated = isSelected
-                                    ? values.divisionIds.filter((id) => id !== div.id)
-                                    : [...values.divisionIds, div.id];
-
-                                  if (isSelected && values.studentIds.length > 0) {
-                                    setPendingSelectionChange({
-                                      type: 'division',
-                                      nextDivisionIds: updated,
-                                      deselectedDivisionId: div.id,
-                                    });
-                                    return;
-                                  }
-
-                                  applySelectionChange(
-                                    {
-                                      type: 'division',
-                                      nextDivisionIds: updated,
-                                      deselectedDivisionId: div.id,
-                                    },
-                                    isSelected
-                                  );
-                                }}
-                              >
-                                {div.name}
-                              </Button>
-                            ))
-                          )}
-                        </Box>
-                        {touched.divisionIds && errors.divisionIds && (
-                          <Typography
-                            variant="caption"
-                            sx={{ color: 'error.main', mt: 0.5, display: 'block' }}
-                          >
-                            {errors.divisionIds}
-                          </Typography>
-                        )}
-                      </FormSectionCard>
-                    </Grid>
-                  )}
 
                   {/* Student Selection Section */}
                   <Grid size={{ xs: 12 }}>
@@ -1158,11 +1162,17 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
                             label="All students in scope"
                           />
                         </RadioGroup>
-                        <Typography variant="body2" color="text.secondary">
-                          {values.selectionMode === 'all'
-                            ? `${candidateStudentIds.length} eligible students in scope`
-                            : `${values.studentIds.length} students selected`}
-                        </Typography>
+                        <Chip
+                          role="status"
+                          size="small"
+                          variant="outlined"
+                          label={
+                            values.selectionMode === 'all'
+                              ? `${candidateStudentIds.length} eligible students in scope`
+                              : `${values.studentIds.length} of ${candidateStudentIds.length} students selected`
+                          }
+                          sx={{ alignSelf: { xs: 'flex-start', sm: 'center' } }}
+                        />
                       </Stack>
 
                       {studentsError && (
@@ -1175,33 +1185,36 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
                         </Alert>
                       )}
                       <Box>
-                        <Stack
-                          direction="row"
-                          alignItems="center"
-                          justifyContent="space-between"
-                          gap={1}
-                        >
+                        <Stack direction="row" alignItems="center" gap={1}>
+                          <TextField
+                            size="small"
+                            fullWidth
+                            label="Search students"
+                            placeholder="Name, admission #, or roll #"
+                            value={studentSearch}
+                            onChange={(event) => setStudentSearch(event.target.value)}
+                            slotProps={{
+                              input: {
+                                startAdornment: (
+                                  <InputAdornment position="start">
+                                    <Iconify icon="solar:magnifer-linear" />
+                                  </InputAdornment>
+                                ),
+                              },
+                            }}
+                            sx={{ minWidth: 0 }}
+                          />
                           <Button
                             size="small"
                             onClick={() => setShowStudentFilters((visible) => !visible)}
                             aria-expanded={showStudentFilters}
                             aria-controls="charge-student-filters"
                             startIcon={<Iconify icon="solar:filter-bold-duotone" />}
+                            sx={{ flexShrink: 0 }}
                           >
-                            Filters{activeStudentFilterCount ? ` (${activeStudentFilterCount})` : ''}
+                            Filters
+                            {activeStudentFilterCount ? ` (${activeStudentFilterCount})` : ''}
                           </Button>
-                          {showStudentFilters && (
-                            <Button
-                              size="small"
-                              disabled={activeStudentFilterCount === 0 && !studentSearch}
-                              onClick={() => {
-                                setStudentFilters(emptyStudentFilters);
-                                setStudentSearch('');
-                              }}
-                            >
-                              Reset filters
-                            </Button>
-                          )}
                         </Stack>
                         <Collapse in={showStudentFilters}>
                           <Box
@@ -1314,6 +1327,17 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
                               }
                               formControlProps={{ fullWidth: true }}
                             />
+                            <Button
+                              size="small"
+                              disabled={activeStudentFilterCount === 0 && !studentSearch}
+                              onClick={() => {
+                                setStudentFilters(emptyStudentFilters);
+                                setStudentSearch('');
+                              }}
+                              sx={{ gridColumn: '1 / -1', justifySelf: 'end' }}
+                            >
+                              Reset filters
+                            </Button>
                           </Box>
                         </Collapse>
                       </Box>
@@ -1333,7 +1357,6 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
                           <StudentSelectionLayout
                             students={scopeStudents}
                             totalCount={studentTotalCount}
-                            candidateCount={candidateStudentIds.length}
                             matchingStudentIds={matchingStudentIds}
                             page={studentPage}
                             onPageChange={setStudentPage}
@@ -1374,8 +1397,6 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
                                 selectedStudents: selected,
                               }));
                             }}
-                            searchQuery={studentSearch}
-                            onSearchChange={setStudentSearch}
                             disabled={values.selectionMode === 'all'}
                           />
                         </Grid>

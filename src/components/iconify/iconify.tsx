@@ -15,8 +15,11 @@ criticalIconCollections.forEach((collection) => addCollection(collection));
 
 // ----------------------------------------------------------------------
 
+const INFO_ICON_PATTERN = /:(?:info|information)(?:-[a-z0-9-]+)?$/;
+
 export const Iconify = forwardRef<SVGElement, IconifyProps>(
-  ({ className, width = 20, sx, ...other }, ref) => {
+  ({ className, icon, width = 20, sx, ...other }, ref) => {
+    const infoIcon = typeof icon === 'string' && INFO_ICON_PATTERN.test(icon) ? '' : undefined;
     const baseStyles = {
       width,
       height: width,
@@ -28,6 +31,7 @@ export const Iconify = forwardRef<SVGElement, IconifyProps>(
       <Box
         component="span"
         className={iconifyClasses.root.concat(className ? ` ${className}` : '')}
+        data-info-icon={infoIcon}
         sx={{ ...baseStyles, ...sx }}
       />
     );
@@ -38,6 +42,8 @@ export const Iconify = forwardRef<SVGElement, IconifyProps>(
           ref={ref}
           component={Icon}
           className={iconifyClasses.root.concat(className ? ` ${className}` : '')}
+          icon={icon}
+          data-info-icon={infoIcon}
           sx={{ ...baseStyles, ...sx }}
           {...other}
         />

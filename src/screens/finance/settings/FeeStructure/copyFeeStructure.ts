@@ -6,7 +6,7 @@ import type {
 
 import { sanitizeFinanceName } from 'src/utils/finance-name';
 
-import { structureCandidate } from './feeStructureModel';
+import { structureCandidate, feeStructureNameMaxLength } from './feeStructureModel';
 
 /** Preserve schedules and money; a new copy explicitly selects each master's current policy snapshot. */
 export function copyStructureCandidate(
@@ -39,13 +39,15 @@ export function copyStructureCandidate(
 
 export function availableCopyName(name: string, existingNames: string[]): string {
   const used = new Set(existingNames.map((item) => item.trim().toLocaleLowerCase()));
-  const base = (sanitizeFinanceName(name).trim() || 'Fee Structure').slice(0, 256);
+  const fitName = (value: string, length: number) =>
+    value.slice(0, length).replace(/[\uD800-\uDBFF]$/, '').trimEnd();
+  const base = fitName(sanitizeFinanceName(name).trim() || 'Fee Structure', feeStructureNameMaxLength);
   if (!used.has(base.toLocaleLowerCase())) return base;
   let index = 1;
   let candidate: string;
   do {
     const suffix = index === 1 ? ' copy' : ` copy ${index}`;
-    candidate = `${base.slice(0, 256 - suffix.length)}${suffix}`;
+    candidate = `${fitName(base, feeStructureNameMaxLength - suffix.length)}${suffix}`;
     index += 1;
   } while (used.has(candidate.toLocaleLowerCase()));
   return candidate;

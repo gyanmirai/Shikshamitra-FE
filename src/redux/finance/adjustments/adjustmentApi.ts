@@ -19,7 +19,7 @@ export const adjustmentApi = financeModuleApi.injectEndpoints({
   endpoints: (builder) => ({
     getAdjustmentEligibility: builder.query<
       AdjustmentEligibilityDto,
-      { studentId: string; academicYearId: string }
+      { studentId: string; academicYearId: string; replacingAdjustmentId?: string }
     >({
       query: (params) => ({
         url: '/fee-adjustments/eligibility',
@@ -141,6 +141,8 @@ export const {
   useGetAdjustmentApplyContextQuery,
   useLazyGetAdjustmentApplyContextQuery,
   useCreateFeeAdjustmentMutation,
+  useUpdateFeeAdjustmentMutation,
+  useDeleteFeeAdjustmentMutation,
   useApplyFeeAdjustmentMutation,
   useRejectFeeAdjustmentMutation,
 } = adjustmentApi;

@@ -8,6 +8,8 @@ import CollectionPolicyDrawer from './CollectionPolicyDrawer';
 
 import type { IFinancePolicyRow, ICollectionPolicyFormValues } from '../types/finance-policy.types';
 
+const mutationState = vi.hoisted(() => ({ isLoading: false }));
+
 vi.mock('react-redux', () => ({
   useSelector: () => ({ currentYear: { id: 'year-1', name: '2026' } }),
 }));
@@ -29,7 +31,7 @@ vi.mock('src/redux/finance/collectionPolicy', () => ({
   useUpdateCollectionPolicyMutation: vi.fn(),
 }));
 vi.mock('src/redux/customQueryAndMutation', () => ({
-  default: () => [vi.fn(), { isLoading: false }],
+  default: () => [vi.fn(), mutationState],
 }));
 vi.mock('src/components/scrollbar', () => ({ Scrollbar: ({ children }: any) => children }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
@@ -45,17 +47,22 @@ vi.mock('src/components/confirm-dialog', () => ({
     ),
 }));
 vi.mock('./FinancePolicyDrawerHeader', () => ({
-  default: ({ onClose }: any) => (
-    <button type="button" onClick={onClose}>
+  default: ({ onClose, disabled }: any) => (
+    <button type="button" onClick={onClose} disabled={disabled}>
       Close drawer
     </button>
   ),
 }));
 vi.mock('./collection/CollectionFooterActions', () => ({
-  default: ({ onCancel }: any) => (
-    <button type="button" onClick={onCancel}>
-      Cancel form
-    </button>
+  default: ({ onCancel, isSaving }: any) => (
+    <>
+      <button type="button" onClick={onCancel} disabled={isSaving}>
+        Cancel form
+      </button>
+      <button type="submit" disabled={isSaving}>
+        Submit
+      </button>
+    </>
   ),
 }));
 vi.mock('./collection/CollectionLateFeeSection', () => ({ default: () => null }));
@@ -85,6 +92,30 @@ vi.mock('./collection/CollectionGeneralSection', () => ({
 }));
 
 describe('collection policy drawer sessions', () => {
+  it('locks the form and actions during save without a drawer overlay', () => {
+    mutationState.isLoading = true;
+    try {
+      render(<CollectionPolicyDrawer open onClose={vi.fn()} />);
+
+      expect(screen.getByLabelText('Policy name')).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Close drawer' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Cancel form' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+      expect(screen.queryByText('Saving policy…')).not.toBeInTheDocument();
+    } finally {
+      mutationState.isLoading = false;
+    }
+  });
+
+  it('shows the priority selection without repeating its description below the field', () => {
+    render(<CollectionPolicyDrawer open onClose={vi.fn()} />);
+
+    expect(screen.getByText('Installment first (earliest due)')).toBeVisible();
+    expect(
+      screen.queryByText('Clears the earliest installment first, then moves to the next installment.')
+    ).not.toBeInTheDocument();
+  });
+
   it.each(['Close drawer', 'Cancel form'])(
     'discards all draft values after %s and reopens cleanly',
     async (closeAction) => {

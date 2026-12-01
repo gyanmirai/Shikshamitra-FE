@@ -333,11 +333,12 @@ const BudgetSubCategoryDialog = ({
       open={open}
       handleClose={handleClose}
       title={
-        <Box display="flex" flexDirection="row" gap={1} alignItems="center">
+        <Box display="flex" flexDirection="row" gap={0.75} alignItems="center">
           <Typography variant="h6">
             {editData ? 'Update Budget Sub Category' : 'Add Budget Sub Category'}
           </Typography>
           <CustomTooltip
+            subtleShadow
             arrow
             placement="right"
             sx={{ textAlign: 'justify' }}

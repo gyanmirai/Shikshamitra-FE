@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { vi, it, expect, describe, beforeEach } from 'vitest';
-import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 
 import FeeCategoryForm from './FeeCategoryForm';
 
@@ -260,6 +260,26 @@ describe('Fee category editor', () => {
       expect(screen.getByRole('textbox', { name: 'Category name *' })).toHaveFocus()
     );
     expect(screen.getByText('Category Name is required')).toBeInTheDocument();
+  });
+
+  it('describes the income category control through its helper text', () => {
+    renderForm();
+
+    expect(screen.getByRole('combobox', { name: 'Income Category *' })).toHaveAccessibleDescription(
+      'Income categories are configured in Accounts Settings. Select None to exclude collections from Accounts income.'
+    );
+  });
+
+  it('places concessions below the description in each fee head', () => {
+    renderForm();
+
+    const feeHead = within(screen.getByRole('region', { name: 'Fee head 1' }));
+    const description = feeHead.getByRole('textbox', { name: 'Description' });
+    const concessions = feeHead.getByRole('switch', { name: 'Enable concessions for fee head 1' });
+
+    expect(description.compareDocumentPosition(concessions) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
   });
 
   it('keeps each concession switch associated with its fee head and preserves removal guards', () => {

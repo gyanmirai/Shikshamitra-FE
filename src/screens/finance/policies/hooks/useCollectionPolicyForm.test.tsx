@@ -61,11 +61,11 @@ describe('useCollectionPolicyForm submission validation', () => {
       ({ open }) => useCollectionPolicyForm({ open, onClose: vi.fn(), academicYearId: 'year' }),
       { initialProps: { open: false } }
     );
-    expect(mocks.listQuery).toHaveBeenLastCalledWith(expect.anything(), { skip: true });
+    expect(mocks.listQuery).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ skip: true }));
     rerender({ open: true });
     expect(mocks.listQuery).toHaveBeenLastCalledWith(
       { academicYearId: 'year', status: 'Active', skipCount: 0, maxResultCount: 1 },
-      { skip: false }
+      { skip: false, refetchOnMountOrArgChange: true }
     );
   });
   it('saves a common late-fee rule without fee heads or per-head overrides', async () => {

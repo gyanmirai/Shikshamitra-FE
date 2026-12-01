@@ -93,7 +93,7 @@ export function InstallmentSection({ formik, onAdd, onRemove, board }: Installme
     <Box ref={sectionRef} sx={{ minWidth: 0, containerType: 'inline-size' }}>
       <FormSectionCard
         icon={GlobalIcons.calendar}
-        descriptionTooltip="Every installment start date, end date, and due date must fall inside the selected board period. Installments cannot overlap and allocations must total 100%."
+        descriptionTooltip="Dates must fall inside the selected board period. Invoice dates follow the selected invoice date rule. Installments cannot overlap and allocations must total 100%."
         title="Installment Schedule"
         titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
         sx={{ minWidth: 0 }}
@@ -113,11 +113,12 @@ export function InstallmentSection({ formik, onAdd, onRemove, board }: Installme
             <Button
               size="small"
               variant="contained"
+              aria-label="Add Installment"
               startIcon={<Iconify icon={GlobalIcons.addIcon} />}
               onClick={handleAdd}
               sx={{ flexShrink: 0 }}
             >
-              Add Installment
+              Installment
             </Button>
           </Stack>
         }
@@ -185,8 +186,8 @@ export function InstallmentSection({ formik, onAdd, onRemove, board }: Installme
             'aria-label': 'Installments',
             tabIndex: 0,
           }}
-          slotProps={{ contentWrapper: { overscrollBehaviorY: 'contain' } }}
-          sx={{ flexGrow: 0, maxHeight: { xs: '35dvh', sm: '45dvh' } }}
+          slotProps={{ contentWrapper: { scrollPaddingBlockEnd: '12px' } }}
+          sx={{ flexGrow: 0, maxHeight: { xs: 'max(35dvh, 360px)', sm: '45dvh' } }}
         >
           {/* Empty state */}
           {formik.values.installments.length === 0 && (
@@ -217,7 +218,11 @@ export function InstallmentSection({ formik, onAdd, onRemove, board }: Installme
           )}
 
           {/* Installment cards */}
-          <Stack component="ol" spacing={2} sx={{ m: 0, p: 0, listStyle: 'none' }}>
+          <Stack
+            component="ol"
+            spacing={1.5}
+            sx={{ m: 0, pt: 0, pl: 0, pr: 1.5, pb: 1.5, listStyle: 'none' }}
+          >
             {formik.values.installments.map((inst, index) => {
               const prefix = `installments[${index}]`;
               const allErrors = getIn(formik.errors, prefix) ?? {};
@@ -277,9 +282,10 @@ export function InstallmentSection({ formik, onAdd, onRemove, board }: Installme
                     sx={{
                       flex: 1,
                       minWidth: 0,
-                      p: { xs: 1.5, sm: 2 },
+                      p: 1.5,
                       borderRadius: 1.5,
                       display: 'grid',
+                      alignItems: 'start',
                       gap: 1.5,
                       gridTemplateColumns: 'minmax(0, 1fr)',
                       '@container (min-width: 650px)': {
@@ -382,9 +388,7 @@ export function InstallmentSection({ formik, onAdd, onRemove, board }: Installme
                               name: `${prefix}.demandDate`,
                               onBlur: () => formik.setFieldTouched(`${prefix}.demandDate`, true),
                               error: Boolean(invoiceError),
-                              helperText:
-                                invoiceError ||
-                                (!usesSpecificDate ? 'Calculated from invoice rule' : undefined),
+                              helperText: invoiceError,
                             },
                           }}
                         />

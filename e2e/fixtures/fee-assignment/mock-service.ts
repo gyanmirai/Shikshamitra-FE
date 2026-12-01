@@ -606,18 +606,20 @@ export const api = createApi({
       const stamp = stamps.get(id) ?? 0;
       if (args.body.concurrencyStamp !== String(stamp))
         return { error: { status: 409, data: { code: 'Finance:Assignment:StalePreview' } } };
-      assigned.assignment.originalPolicies ??= assigned.assignment.policies;
-      assigned.assignment.policies = args.body.policies.flatMap(
-        (selection: { versionId: string | null }) => {
+      const assignment = {
+        ...assigned.assignment,
+        originalPolicies: assigned.assignment.originalPolicies ?? assigned.assignment.policies,
+        policies: args.body.policies.flatMap((selection: { versionId: string | null }) => {
           const policy = policyOptions.find((p) => p.versionId === selection.versionId);
           return policy ? [{ ...policy, source: 'StudentOverride' }] : [];
-        }
-      );
-      assigned.assignment.policyOverrideReason = args.body.reason;
+        }),
+        policyOverrideReason: args.body.reason,
+      };
+      saved.set(id, { ...assigned, assignment });
       stamps.set(id, stamp + 1);
       return {
         data: {
-          assignment: assigned.assignment,
+          assignment,
           warnings: [],
           concurrencyStamp: String(stamp + 1),
         },

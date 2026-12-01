@@ -724,15 +724,19 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
           ] satisfies IColumn[]
         ).filter((column) => column.id !== 'actions' || tabs.value === 'pending')}
         data={tableData}
-        noDataText={
-          <>
-            No concessions in this tab{' '}
-            {canAdd && (
-              <Button size="small" onClick={onAddConcession}>
-                Concession Request
-              </Button>
-            )}
-          </>
+        noDataText="No concessions in this tab."
+        emptyAction={
+          canAdd ? (
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={<Iconify icon={GlobalIcons.addIcon} />}
+              aria-label="Add concession request"
+              onClick={onAddConcession}
+            >
+              Concession Request
+            </Button>
+          ) : undefined
         }
         searchFieldProps={{ placeholder: 'Search' }}
       />

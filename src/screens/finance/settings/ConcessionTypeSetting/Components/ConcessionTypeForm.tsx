@@ -6,6 +6,7 @@ import { useFormik } from 'formik';
 import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import { Scrollbar } from 'src/components/scrollbar';
 import CheckBoxIcon from '@mui/icons-material/CheckBox';
 import { shikshaMitraToast } from 'src/components/toast';
 import ShakingTextField from 'src/components/shaking-text-field';
@@ -213,13 +214,12 @@ const ConcessionTypeForm: React.FC<IConcessionTypeFormProps> = ({
         }}
         sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}
       >
-        <Box
+        <Scrollbar
           sx={{
             flex: 1,
             minHeight: 0,
-            overflow: 'auto',
-            p: { xs: 2, sm: 3 },
             bgcolor: 'background.neutral',
+            '& .simplebar-content': { p: { xs: 2, sm: 3 } },
           }}
         >
           <FormBusyRegion busy={isSubmitting} label="Saving concession type…">
@@ -683,7 +683,7 @@ const ConcessionTypeForm: React.FC<IConcessionTypeFormProps> = ({
               </Stack>
             )}
           </FormBusyRegion>
-        </Box>
+        </Scrollbar>
         <Stack
           direction="row"
           spacing={1}

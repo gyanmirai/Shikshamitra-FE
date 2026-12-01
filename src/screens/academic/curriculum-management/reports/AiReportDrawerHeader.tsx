@@ -1,7 +1,12 @@
+import { useContext } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { Box, Stack, IconButton, Typography } from '@mui/material';
+import {
+  CompactHeaderHelpContext,
+  COMPACT_HEADER_HELP_INSET,
+} from 'src/components/custom-tooltip/header-help-spacing';
 
 interface Props {
   contextLabel: string;
@@ -10,6 +15,8 @@ interface Props {
 }
 
 export function AiReportDrawerHeader({ contextLabel, disableClose, onClose }: Props) {
+  const compactHeaderHelp = useContext(CompactHeaderHelpContext);
+
   return (
     <Box sx={{ px: { xs: 2, sm: 3 }, py: 2, flexShrink: 0, bgcolor: 'background.paper' }}>
       <Stack direction="row" spacing={1.5} alignItems="flex-start">
@@ -28,7 +35,13 @@ export function AiReportDrawerHeader({ contextLabel, disableClose, onClose }: Pr
           <Iconify icon={GlobalIcons.generateReport} width={24} aria-hidden />
         </Box>
         <Box sx={{ minWidth: 0, flex: 1 }}>
-          <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
+          <Stack
+            direction="row"
+            spacing={compactHeaderHelp ? 0.5 : 1}
+            alignItems="center"
+            useFlexGap
+            flexWrap="wrap"
+          >
             <Typography id="shikshamitra-ai-drawer-title" component="h2" variant="h6">
               Generate Report With ShikshaMitra AI
             </Typography>
@@ -40,7 +53,14 @@ export function AiReportDrawerHeader({ contextLabel, disableClose, onClose }: Pr
                 aria-label="AI report workspace information"
                 size="small"
                 color="info"
-                sx={{ width: 44, height: 44 }}
+                sx={{
+                  width: 44,
+                  height: 44,
+                  ...(compactHeaderHelp && {
+                    justifyContent: 'flex-start',
+                    paddingInlineStart: `${COMPACT_HEADER_HELP_INSET}px`,
+                  }),
+                }}
               >
                 <Iconify icon={GlobalIcons.info} width={16} aria-hidden />
               </IconButton>

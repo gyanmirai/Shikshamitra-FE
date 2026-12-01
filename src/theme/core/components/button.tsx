@@ -2,6 +2,7 @@ import type { ButtonProps } from '@mui/material/Button';
 import type { Theme, CSSObject, Components, ComponentsVariants } from '@mui/material/styles';
 
 import { buttonClasses } from '@mui/material/Button';
+import { touchRippleClasses } from '@mui/material/ButtonBase';
 
 import { varAlpha, stylesMode } from '../../styles';
 
@@ -46,6 +47,19 @@ const MuiButtonBase: Components<Theme>['MuiButtonBase'] = {
         cursor: 'no-drop',
       },
     }),
+  },
+};
+
+const MuiIconButton: Components<Theme>['MuiIconButton'] = {
+  styleOverrides: {
+    root: {
+      '&:has([data-info-icon])': {
+        [`& > .${touchRippleClasses.root}`]: { display: 'none' },
+        '@media (hover: hover)': {
+          '&:hover': { backgroundColor: 'transparent' },
+        },
+      },
+    },
   },
 };
 
@@ -189,4 +203,4 @@ const MuiButton: Components<Theme>['MuiButton'] = {
 
 // ----------------------------------------------------------------------
 
-export const button = { MuiButtonBase, MuiButton };
+export const button = { MuiButtonBase, MuiButton, MuiIconButton };

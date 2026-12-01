@@ -40,6 +40,7 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
   default: () => [mocks.save, { isLoading: false }],
 }));
 vi.mock('src/redux/finance/refundPolicy', () => ({
+  useGetRefundPoliciesQuery: () => ({}),
   useGetRefundPolicyByIdQuery: () => ({ currentData: mocks.detail }),
   useGetRefundPolicyImpactQuery: () => ({}),
   useCreateRefundPolicyMutation: vi.fn(),

@@ -87,6 +87,8 @@ export interface IAdjustmentTableProps {
   onView: (row: AdjustmentRequest) => void;
   onApprove?: (row: AdjustmentRequest) => void;
   onReject?: (row: AdjustmentRequest) => void;
+  onEdit?: (row: AdjustmentRequest) => void;
+  onDelete?: (row: AdjustmentRequest) => void;
   academicFilters?: import('src/screens/finance/hooks/useFinanceAcademicFilters').UseFinanceAcademicFiltersResult;
 }
 

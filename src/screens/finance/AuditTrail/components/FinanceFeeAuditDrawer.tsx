@@ -6,6 +6,7 @@ import { useSelector } from 'react-redux';
 import { Iconify } from 'src/components/iconify';
 import { useRef, useState, useEffect, useCallback } from 'react';
 import { Box, Alert, Drawer, IconButton, Typography } from '@mui/material';
+import { Scrollbar } from 'src/components/scrollbar';
 import { FinanceListSkeleton } from 'src/screens/finance/components/FinanceContentSkeletons';
 import { useLazyGetFinanceStudentAuditEventsQuery } from 'src/redux/finance/audit/financeAuditApi';
 import { useFinancePermissions } from 'src/screens/finance/hooks/useFinancePermissions';
@@ -246,7 +247,7 @@ function AuthorizedFinanceFeeAuditDrawer({
         </IconButton>
       </Box>
 
-      <Box sx={{ p: 2, flex: 1, overflow: 'auto' }}>
+      <Scrollbar sx={{ flex: 1, minHeight: 0, '& .simplebar-content': { p: 2 } }}>
         {/* Top Sentinel */}
         <Box ref={topSentinelRef} sx={{ height: 2, visibility: 'hidden' }} />
 
@@ -279,7 +280,7 @@ function AuthorizedFinanceFeeAuditDrawer({
             </Box>
           </>
         )}
-      </Box>
+      </Scrollbar>
     </Drawer>
   );
 }

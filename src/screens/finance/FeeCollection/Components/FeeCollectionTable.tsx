@@ -383,6 +383,7 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
               cellSx: { textAlign: 'right' },
               renderColumn: () => (
                 <CustomTooltip
+                  subtleShadow
                   title="Collected charges, including payments awaiting verification. Waived and reversed amounts are excluded."
                   arrow
                 >

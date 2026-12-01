@@ -75,7 +75,7 @@ export default function FeeStructureAssignTable({
       permissions,
       financePermissions.policies.prorationPolicyActions.overrideChargePeriod
     );
-  const context = useFinanceAcademicFilters({ includeWorkContext: false });
+  const context = useFinanceAcademicFilters();
   const [pagination, setPagination] = useState({ page: 1, scope: '' });
   const [pageSize, setPageSize] = useState(10);
   const [search, setSearch] = useState('');

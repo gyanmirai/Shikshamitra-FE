@@ -19,12 +19,13 @@ import ShakingTextField from 'src/components/shaking-text-field';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { FormSectionCard } from 'src/components/form-section-card';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
+import { DetailField } from 'src/screens/finance/components/detail-view';
 import FinancePrerequisiteState from 'src/screens/finance/components/FinancePrerequisiteState';
 import { Box, Stack, Alert, Button, TextField, Typography, FormHelperText } from '@mui/material';
 
 import { structureMoney } from '../feeStructurePresentation';
 import FeeStructureHeadDialog from './FeeStructureHeadDialog';
-import { amountError, paymentTermError } from '../feeStructureModel';
+import { amountError, paymentTermError, feeStructureNameMaxLength } from '../feeStructureModel';
 
 interface Props {
   scope: { feeStructureMetadataId: string; standardId: string };
@@ -36,6 +37,7 @@ interface Props {
   formik: FormikProps<StructureCandidate>;
   settings: StructureSettings;
   tableId: string;
+  viewOnly?: boolean;
   writable: boolean;
   busy: boolean;
   locked: boolean;
@@ -69,6 +71,7 @@ export default function FeeStructureHeadsStep({
   formik,
   settings,
   tableId,
+  viewOnly = false,
   writable,
   busy,
   locked,
@@ -138,31 +141,47 @@ export default function FeeStructureHeadsStep({
         icon={GlobalIcons.notebook}
         titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
         sx={{ flexShrink: 0 }}
-        descriptionTooltip="Name this class's fee structure. The name identifies it when assigning fees to students."
+        descriptionTooltip={
+          viewOnly
+            ? 'Shows the saved name used to identify this structure when assigning fees to students.'
+            : "Name this class's fee structure. The name identifies it when assigning fees to students."
+        }
       >
-        <Box sx={{ width: 1, maxWidth: 560 }}>
-          <ShakingTextField error={nameInvalid}>
-            <TextField
-              name="name"
-              label="Structure name"
-              required
-              size="small"
-              fullWidth
-              disabled={!writable}
-              value={candidate.name}
-              onChange={(event) =>
-                onChange({
-                  ...candidate,
-                  name: capitalizeFirstLetter(sanitizeFinanceName(event.target.value)),
-                })
-              }
-              onBlur={() => onTouch('name')}
-              inputProps={{ maxLength: 256 }}
-              error={nameInvalid}
-              helperText={nameInvalid ? nameError : undefined}
-            />
-          </ShakingTextField>
-        </Box>
+        {viewOnly ? (
+          <DetailField label="Structure name" value={candidate.name} />
+        ) : (
+          <Box sx={{ width: 1, maxWidth: 560 }}>
+            <ShakingTextField error={nameInvalid}>
+              <TextField
+                name="name"
+                label="Structure name"
+                required
+                size="small"
+                fullWidth
+                disabled={!writable}
+                value={candidate.name}
+                onChange={(event) =>
+                  onChange({
+                    ...candidate,
+                    name: capitalizeFirstLetter(sanitizeFinanceName(event.target.value)),
+                  })
+                }
+                onBlur={() => onTouch('name')}
+                inputProps={{ maxLength: feeStructureNameMaxLength }}
+                error={nameInvalid}
+                helperText={
+                  nameInvalid
+                    ? nameError
+                    : !writable
+                      ? undefined
+                      : candidate.name.length > feeStructureNameMaxLength
+                        ? `Use at most ${feeStructureNameMaxLength} characters when renaming.`
+                        : `${candidate.name.length} / ${feeStructureNameMaxLength} characters`
+                }
+              />
+            </ShakingTextField>
+          </Box>
+        )}
       </FormSectionCard>
       <FormSectionCard
         descriptionTooltip="Annual amounts cover the attached payment term. The total includes optional heads; variable amounts are set during student assignment. This configuration total is not a student's amount due."
@@ -195,15 +214,14 @@ export default function FeeStructureHeadsStep({
         }
       >
         {feeHeadsError && (
-          <FormHelperText
+          <Alert
             id={feeHeadsErrorId}
-            error
+            severity="error"
             tabIndex={addHeadDisabled ? -1 : undefined}
             data-invalid={addHeadDisabled}
-            sx={{ m: 0 }}
           >
             {feeHeadsError}
-          </FormHelperText>
+          </Alert>
         )}
         {(!settings.permissions.headsRead || headsError) && (
           <Alert
@@ -424,7 +442,7 @@ export default function FeeStructureHeadsStep({
                         width: 128,
                         minWidth: 128,
                         maxWidth: 128,
-                        align: 'center',
+                        align: 'left',
                         sticky: true,
                         stickyPosition: 'right',
                         isFilter: false,
@@ -435,7 +453,7 @@ export default function FeeStructureHeadsStep({
                             directActionLimit={2}
                             collapseOnOverflow={false}
                             moreLabel={`More actions for ${row.feeHeadName}`}
-                            sx={{ justifyContent: 'center' }}
+                            sx={{ justifyContent: 'flex-start', gap: 0.5 }}
                             actions={[
                               ...(writable
                                 ? [
@@ -535,7 +553,7 @@ export default function FeeStructureHeadsStep({
               }
             }}
           >
-            Delete Fee Head
+            Delete
           </Button>
         }
       />

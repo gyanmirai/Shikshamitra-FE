@@ -1292,9 +1292,10 @@ const IndependentFeeStructureCard: React.FC<IndependentFeeStructureCardProps> = 
         open={addFeeHeadDialog.value}
         handleClose={addFeeHeadDialog.onFalse}
         title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center">
+          <Box display="flex" flexDirection="row" gap={0.75} alignItems="center">
             <Typography variant="h5">Add Fee Head</Typography>
             <CustomTooltip
+              subtleShadow
               arrow
               placement="right"
               sx={{ textAlign: 'justify' }}

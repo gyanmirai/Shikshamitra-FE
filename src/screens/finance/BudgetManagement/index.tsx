@@ -198,9 +198,10 @@ const ScheduleBudget = ({ showBreadCumb = true }: { showBreadCumb?: boolean }) =
           }, 200);
         }}
         title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center">
+          <Box display="flex" flexDirection="row" gap={0.75} alignItems="center">
             <Typography variant="h5">View Budget</Typography>
             <CustomTooltip
+              subtleShadow
               arrow
               placement="right"
               sx={{ textAlign: 'justify' }}
@@ -234,9 +235,10 @@ const ScheduleBudget = ({ showBreadCumb = true }: { showBreadCumb?: boolean }) =
           }, 200);
         }}
         title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center">
+          <Box display="flex" flexDirection="row" gap={0.75} alignItems="center">
             <Typography variant="h5">View Budget</Typography>
             <CustomTooltip
+              subtleShadow
               arrow
               placement="right"
               sx={{ textAlign: 'justify' }}
@@ -269,9 +271,10 @@ const ScheduleBudget = ({ showBreadCumb = true }: { showBreadCumb?: boolean }) =
           }, 200);
         }}
         title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center">
+          <Box display="flex" flexDirection="row" gap={0.75} alignItems="center">
             <Typography variant="h5">Review Budget</Typography>
             <CustomTooltip
+              subtleShadow
               arrow
               placement="right"
               sx={{ textAlign: 'justify' }}
@@ -301,11 +304,12 @@ const ScheduleBudget = ({ showBreadCumb = true }: { showBreadCumb?: boolean }) =
       <CustomDialog
         open={onConfirmDialg.value}
         title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center">
+          <Box display="flex" flexDirection="row" gap={0.75} alignItems="center">
             <Typography variant="h5">
               {selectedMode === 'Approve' ? 'Approve Budget' : 'Reject Budget'}
             </Typography>
             <CustomTooltip
+              subtleShadow
               arrow
               placement="right"
               sx={{ textAlign: 'justify' }}

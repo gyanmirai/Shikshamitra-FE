@@ -10,6 +10,19 @@ audience: humans-and-agents
 
 # Find Finance frontend clients
 
+## Permission and academic filters
+
+The staff worklists for Collections, Charges, Concession, Adjustment, Refund, Invoice and Receipt,
+and Fee Structure Assignment use the selected year's Finance work context to constrain their
+board, medium, class, and division choices. All Classes and All Divisions include every permitted
+placement in the current selection. The Redux query uses the UserScope cache tag.
+
+The Security editor groups the exact actions provided by the backend catalogue. Finance worklists
+check the caller's current grant and the server's allowed actions before offering a row command.
+The Adjustment worklist uses the existing update and delete mutations for pending requests.
+The edit form passes the request ID to eligibility so it can show the credit held by that request.
+See [Staff access and academic scope](../../../Shikshamitra-BE/docs/modules/finance/api.md#staff-access-and-academic-scope).
+
 ## Fee Structure editor reads
 
 Only the active structure renders its workflow body. The card keeps its in-memory
@@ -181,7 +194,7 @@ Applying updates the local Formik rows and invoice rule together; the ordinary c
 
 Invoice creation is controlled once for the complete payment-term schedule. The editor synchronizes that choice to every installment's `demandEnabled` field, and manual or template-generated installments inherit the current choice.
 
-The Payment Terms workspace selects an Education Board at the top and sends its `boardId` when querying one paged master-record list with `includeArchived: true` and no fixed status. Its Status column presents one user-facing lifecycle value only: `Draft`, `Active`, or `Archived`; version lifecycle fields remain internal to version history and assignment checks. Draft terms are activated from the row actions through `POST /finance/payment-terms/{paymentTermId}/versions/{versionId}/publish`, and the Status column has no toggle. Archived terms remain in the same table; restoring preserves the underlying version state, so their status becomes Draft or Active. Details come from `GET /finance/payment-terms/{paymentTermId}`; the audit-style history table lazily queries `GET /finance/payment-terms/{paymentTermId}/versions` when its drawer tab opens. The Status column marks the default with a star labeled “Default payment term” on hover and keyboard focus. Only an Active term can be selected as default, and create/update requests that select a new default atomically clear the previous default for the same board. Other boards retain their own defaults. Draft and Archived terms cannot retain the flag; there is no standalone set-default endpoint.
+The Payment Terms workspace selects an Education Board at the top and sends its `boardId` when querying one paged master-record list with `includeArchived: true` and no fixed status. Search matches names and codes without regard to case. Its Status column presents one lifecycle value, `Draft`, `Active`, or `Archived`. Draft terms are activated from the row actions through `POST /finance/payment-terms/{paymentTermId}/versions/{versionId}/publish`. Restoring an archived term preserves its underlying Draft or Active state. The default star sits beside the name and is labeled “Default payment term” on hover and keyboard focus. Details come from `GET /finance/payment-terms/{paymentTermId}`. History lazily queries `GET /finance/payment-terms/{paymentTermId}/versions` and groups saved changes by installment. Only an Active term can be selected as default. Create and update requests that select a new default atomically clear the previous default for the same board. Other boards retain their own defaults.
 
 The Concession Type settings client includes inactive records for administration and history, while the request form receives active types only for new requests. The row action menu loads audit-backed history from `GET /concession-types/{id}/versions`. Delete is shown only for inactive, unused records. Its document contract uses `maxFileSizeBytes`, `acceptedFormats`, and `isRequired`. New document rows use local defaults of 5 MB and PDF/JPG/JPEG/PNG, so opening the form does not make a defaults request. Supporting files use the concession-scoped multipart upload endpoint in `ConcessionManagement/concessionManagementApi.ts`, which returns an opaque uploader-owned staged URL. The UI renders the shared `UploadButton` and `DocumentPreviewDialog`; saved evidence preview uses the authenticated request-scoped download route and is gated by `ViewDocument`.
 
@@ -306,7 +319,13 @@ Adjustment list and detail responses carry `availableActions` and `unavailableRe
 
 Adjustment creation includes an `idempotencyKey` in the JSON body; an unchanged form payload reuses the key after a failed or uncertain attempt. Editing an adjustment uses the same body contract when that client flow is enabled. Apply still sends its separate `Idempotency-Key` header.
 
-`src/redux/finance/financeWorkContextApi.ts` loads the selected year's server creation scope and request capabilities. Charge, concession and refund create forms restrict board, medium, class and division choices to those IDs. Adjustment creation requires the server's `adjustment.add` capability and the Add grant; its direct Create command produces a Pending request, without a separate Submit action. List filters retain the broader academic hierarchy so a manager can reach reportees' review records. Each module's backend list predicate controls which rows and counts are returned.
+`src/redux/finance/financeWorkContextApi.ts` loads the selected year's server creation scope and request capabilities. Charge, concession and refund create forms restrict board, medium, class and division choices to those IDs. Concession creation uses the complete academic catalogue when that year's response explicitly confirms `canViewAllTenant`; an absent or stale response never grants this exception. Its class subscription uses the same medium catalogue and `currentData` as Collections, so options from another medium are not reused. Adjustment creation requires the server's `adjustment.add` capability and the Add grant; its direct Create command produces a Pending request, without a separate Submit action. List filters retain the broader academic hierarchy so a manager can reach reportees' review records. Each module's backend list predicate controls which rows and counts are returned.
+
+Concession's Student field uses `PaginatedSearchSelect` and `useLazyGetStudentsByScopeQuery`.
+It loads ten records for an empty query, sends every search to the scoped server lookup, and
+loads further ten-record pages with `skipCount`. Search is applied before pagination by the
+server. Changing year, board, medium, class or division remounts the picker and invalidates its
+old results. Required scope and edit-mode guards prevent unintended lookups.
 
 Charge detail student lists declare Collected, Waived and Outstanding as numeric filters. Equals, Greater Than, Less Than and Between compare raw currency amounts, including fractional values; INR formatting is applied only to the displayed cell.
 

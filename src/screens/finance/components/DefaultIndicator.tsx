@@ -2,7 +2,13 @@ import { Box } from '@mui/material';
 import { Iconify } from 'src/components/iconify';
 import CustomTooltip from 'src/components/custom-tooltip';
 
-export function DefaultIndicator({ label }: { label: string }) {
+export function DefaultIndicator({
+  label,
+  color = 'warning.main',
+}: {
+  label: string;
+  color?: 'warning.main' | 'text.secondary';
+}) {
   return (
     <CustomTooltip arrow title={label}>
       <Box
@@ -14,7 +20,7 @@ export function DefaultIndicator({ label }: { label: string }) {
         sx={{
           display: 'inline-flex',
           flexShrink: 0,
-          color: 'warning.main',
+          color,
           borderRadius: 0.5,
           '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' },
         }}

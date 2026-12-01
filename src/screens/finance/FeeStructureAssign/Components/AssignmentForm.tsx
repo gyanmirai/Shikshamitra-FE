@@ -152,6 +152,7 @@ export function AssignmentPreviewDialog({
   children,
   onClose,
   action,
+  showResultClose = false,
 }: {
   title?: string;
   busy: boolean;
@@ -159,6 +160,7 @@ export function AssignmentPreviewDialog({
   children: ReactNode;
   onClose: () => void;
   action?: { label: string; disabled?: boolean; onClick: () => void };
+  showResultClose?: boolean;
 }) {
   return (
     <CustomDialog
@@ -180,18 +182,18 @@ export function AssignmentPreviewDialog({
           </FormBusyRegion>
         )}
       </DialogScrollContent>
-      <DialogActions>
-        <Button
-          size="small"
-          variant="outlined"
-          color="inherit"
-          disabled={busy}
-          onClick={onClose}
-          startIcon={<Iconify icon={action ? 'mdi:arrow-left' : 'mdi:close'} />}
-        >
-          {action ? 'Back to form' : 'Close'}
-        </Button>
-        {action && (
+      {action ? (
+        <DialogActions>
+          <Button
+            size="small"
+            variant="outlined"
+            color="inherit"
+            disabled={busy}
+            onClick={onClose}
+            startIcon={<Iconify icon="mdi:arrow-left" />}
+          >
+            Back to form
+          </Button>
           <Button
             size="small"
             variant="contained"
@@ -201,8 +203,21 @@ export function AssignmentPreviewDialog({
           >
             {action.label}
           </Button>
-        )}
-      </DialogActions>
+        </DialogActions>
+      ) : showResultClose && (
+        <DialogActions>
+          <Button
+            size="small"
+            variant="outlined"
+            color="inherit"
+            disabled={busy}
+            onClick={onClose}
+            startIcon={<Iconify icon="mdi:close" />}
+          >
+            Close
+          </Button>
+        </DialogActions>
+      )}
     </CustomDialog>
   );
 }

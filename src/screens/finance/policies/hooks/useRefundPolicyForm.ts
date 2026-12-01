@@ -9,13 +9,16 @@ import { useSelector } from 'react-redux';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useMemo, useState, useEffect } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
+import { hasGrantedPermission } from 'src/utils/permissions';
 import { useFormik, setNestedObjectValues } from 'formik';
 import { roundUpWithinAmount } from 'src/utils/whole-rupee-amount';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { financePermissions } from 'src/constants/finance-menu';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useGetActiveFeeHeadsQuery } from 'src/redux/feeHeadManage/feeHeadManageApi';
 import { useGetFinanceRoutingOptionsQuery } from 'src/redux/finance/financeRoutingApi';
 import {
+  useGetRefundPoliciesQuery,
   useGetRefundPolicyByIdQuery,
   useGetRefundPolicyImpactQuery,
   useCreateRefundPolicyMutation,
@@ -24,6 +27,7 @@ import {
 } from 'src/redux/finance/refundPolicy';
 
 import { refundPolicyPrerequisites } from '../utils/policy-prerequisites';
+import { willBecomeDefaultAutomatically } from '../utils/policy-default';
 import { useRefreshFinancePrerequisites } from '../../hooks/useRefreshFinancePrerequisites';
 import {
   normalizePolicyName,
@@ -194,11 +198,19 @@ export function useRefundPolicyForm({
 }: UseRefundPolicyFormOptions) {
   const policyId = editData?.id;
   const { currentYear, academicYears } = useSelector((state: RootState) => state.globalState);
-  const activeAcademicYearId = academicYearId || currentYear?.id || '';
+  const canViewPolicies = useSelector((state: RootState) =>
+    hasGrantedPermission(state.auth.permissions, financePermissions.policies.refundPolicyActions.view)
+  );
+  const activeAcademicYearId = editData?.academicYearId || academicYearId || currentYear?.id || '';
 
   const unsavedChangesDialog = useBoolean();
 
   // Queries
+  const activePoliciesQuery = useGetRefundPoliciesQuery(
+    { academicYearId: activeAcademicYearId, status: 'Active', page: 1, pageSize: 1 },
+    { skip: !open || !activeAcademicYearId || !canViewPolicies, refetchOnMountOrArgChange: true }
+  );
+  const automaticallyDefault = willBecomeDefaultAutomatically(activePoliciesQuery);
   const {
     currentData: detail,
     isFetching: isDetailFetching,
@@ -604,6 +616,7 @@ export function useRefundPolicyForm({
     academicYears,
     policyId,
     activeEdit,
+    automaticallyDefault,
     detail,
     impact,
     isImpactLoading,

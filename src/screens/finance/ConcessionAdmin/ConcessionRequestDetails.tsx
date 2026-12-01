@@ -95,7 +95,7 @@ export default function ConcessionRequestDetails({
       >
         <Stack
           direction="row"
-          spacing={1}
+          spacing={0.5}
           alignItems="center"
           flexWrap="wrap"
           useFlexGap
@@ -110,6 +110,7 @@ export default function ConcessionRequestDetails({
             </Label>
           )}
           <InfoTooltipIcon
+            compact
             title="Review the saved concession request, fee-head and instalment amounts and supporting evidence. This view is read-only."
             label={`${title} information`}
           />

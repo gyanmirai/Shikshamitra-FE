@@ -38,8 +38,8 @@ export default function GlobalAcademicSearch({ hidden = false }: { hidden?: bool
     <Box
       data-onboarding="academic-year"
       sx={{
-        flex: data.isYearOnly ? '0 0 auto' : '1 1 160px',
-        minWidth: { xs: data.isYearOnly ? 136 : 0, md: data.isYearOnly ? 200 : 300 },
+        flex: data.isYearOnly ? '0 1 auto' : '1 1 160px',
+        minWidth: { xs: 0, md: data.isYearOnly ? 200 : 300 },
         width: data.isYearOnly ? { xs: 136, md: 200 } : '100%',
         maxWidth: data.isYearOnly ? 200 : 300,
       }}

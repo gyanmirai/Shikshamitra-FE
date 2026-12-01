@@ -1,11 +1,10 @@
 'use client';
 
-import type { IParams } from 'src/components/customizabaleTable/types';
+import type { IColumn, IParams } from 'src/components/customizabaleTable/types';
 import { serializeFinanceTableFilters } from 'src/screens/finance/components/financeTableQuery';
 
 import { useFinanceFormClose } from 'src/hooks/use-finance-form-close';
 import type { RootState } from 'src/redux/store';
-import type { IColumn } from 'src/components/customizabaleTable/types';
 
 import { LoadingButton } from '@mui/lab';
 import { Add } from '@mui/icons-material';
@@ -319,28 +318,22 @@ const FinanceReceiptBookSetting = () => {
 
       <CustomizableTable
         isLoading={isLoading || isFetching}
-        noDataText={
-          <>
-            No Receipt Book Data Found{' '}
-            <Box
+        noDataText="No receipt books found."
+        emptyAction={
+          currentYear?.id ? (
+            <Button
+              size="small"
+              startIcon={<Add />}
+              variant="contained"
+              sx={{ px: '32px' }}
               onClick={() => {
                 setIsEdit(false);
-                // setOpen(true);
                 receiptBookDialog.onTrue();
               }}
-              color="primary.main"
-              fontWeight={600}
-              sx={{
-                '&:hover': {
-                  cursor: 'pointer',
-                  color: 'primary.main',
-                  textDecoration: 'underline',
-                },
-              }}
             >
-              Add Receipt Book
-            </Box>
-          </>
+              Receipt Book
+            </Button>
+          ) : undefined
         }
         tableId="finance-receipt-book-setting-table"
         columns={columns}
@@ -349,6 +342,7 @@ const FinanceReceiptBookSetting = () => {
         filters={filters}
         page={queryParams.page - 1}
         rowsPerPage={queryParams.pageSize}
+        searchTerm={queryParams.search}
         onServerFilter={(next) => {
           setFilters(next);
           setQueryParams((current) => ({ ...current, page: 1 }));
@@ -367,11 +361,12 @@ const FinanceReceiptBookSetting = () => {
           handleClose={() => handleClose()}
           open={receiptBookDialog.value}
           title={
-            <Box display="flex" flexDirection="row" gap={1} alignItems="center">
+            <Box display="flex" flexDirection="row" gap={0.75} alignItems="center">
               <Typography variant="h5">
                 {isEdit ? 'Update Receipt Book' : 'Add Receipt Book'}
               </Typography>
               <CustomTooltip
+                subtleShadow
                 arrow
                 placement="right"
                 title={
@@ -399,6 +394,7 @@ const FinanceReceiptBookSetting = () => {
 
       <ConfirmDialog
         open={activeDialog.value}
+        icon="info"
         onClose={() => handleClose()}
         title={selectedEntry?.isActive === true ? 'Deactive' : 'Active'}
         content={

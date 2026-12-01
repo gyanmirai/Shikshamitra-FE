@@ -7,6 +7,7 @@ import type { IColumn } from 'src/components/customizabaleTable/types';
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
 import { formatNumber } from 'src/utils/formate_number';
 import { financePermissions } from 'src/constants/finance-menu';
 import React, { useMemo, useRef, useEffect, useCallback } from 'react';
@@ -40,6 +41,8 @@ const AdjustmentTableContent: React.FC<IAdjustmentTableProps> = ({
   onView,
   onApprove,
   onReject,
+  onEdit,
+  onDelete,
   academicFilters,
   primaryAction,
 }) => {
@@ -165,8 +168,16 @@ const AdjustmentTableContent: React.FC<IAdjustmentTableProps> = ({
     ),
     [access.canReject, currentUserId, onReject]
   );
+  const canEditRow = useCallback(
+    (row: AdjustmentRequest) => Boolean(onEdit && access.canAdd && row.availableActions?.includes('Edit')),
+    [access.canAdd, onEdit]
+  );
+  const canDeleteRow = useCallback(
+    (row: AdjustmentRequest) => Boolean(onDelete && access.canDelete && row.availableActions?.includes('Delete')),
+    [access.canDelete, onDelete]
+  );
   const showActionsColumn = data.some((row: AdjustmentRequest) =>
-    canApproveRow(row) || canRejectRow(row)
+    canApproveRow(row) || canRejectRow(row) || canEditRow(row) || canDeleteRow(row)
   );
   const renderActions = useCallback(
     (params: { row: AdjustmentRequest }) => {
@@ -200,11 +211,24 @@ const AdjustmentTableContent: React.FC<IAdjustmentTableProps> = ({
                   },
                 ]
               : []),
+            ...(canEditRow(row) ? [{
+              id: 'edit',
+              label: `Edit for ${row.studentName}`,
+              icon: GlobalIcons.edit,
+              onClick: () => onEdit?.(row),
+            }] : []),
+            ...(canDeleteRow(row) ? [{
+              id: 'delete',
+              label: `Delete for ${row.studentName}`,
+              icon: GlobalIcons.delete,
+              color: 'error.main',
+              onClick: () => onDelete?.(row),
+            }] : []),
           ]}
         />
       );
     },
-    [canApproveRow, canRejectRow, onApprove, onReject]
+    [canApproveRow, canRejectRow, canEditRow, canDeleteRow, onApprove, onReject, onEdit, onDelete]
   );
 
   return (

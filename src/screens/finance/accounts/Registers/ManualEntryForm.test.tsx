@@ -267,6 +267,8 @@ it.each(['income', 'expense'] as const)(
       await screen.findByText('None excludes this amount from Accounts income and expenses.')
     ).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    if (direction === 'expense')
+      fireEvent.click(await screen.findByRole('button', { name: 'Record expense' }));
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(mocks.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -325,6 +327,10 @@ it.each(['income', 'expense'] as const)(
     expect(screen.queryByText('Enter a transaction name.')).not.toBeInTheDocument();
     await fill(direction);
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    if (direction === 'expense') {
+      expect(await screen.findByRole('dialog', { name: 'Confirm Expense' })).toHaveTextContent('12.34');
+      fireEvent.click(screen.getByRole('button', { name: 'Record expense' }));
+    }
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(mocks.create).toHaveBeenCalledOnce();
     expect(mocks.create.mock.calls[0][0]).toMatchObject({
@@ -341,6 +347,17 @@ it.each(['income', 'expense'] as const)(
     });
   }
 );
+
+it('lets the cashier review and cancel an expense before recording it', async () => {
+  setup('expense');
+  await fill('expense');
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  expect(await screen.findByRole('dialog', { name: 'Confirm Expense' })).toHaveTextContent('Test payer');
+  expect(mocks.create).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.getByLabelText(/^Paid to/)).toHaveValue(' Test payer ');
+  expect(mocks.create).not.toHaveBeenCalled();
+});
 
 it('protects a dirty draft on Back and preserves values when discard is cancelled', async () => {
   const { onClose } = setup();
@@ -380,6 +397,7 @@ it('requires a school bank for non-cash and clears it when changing back to cash
     target: { value: 'bank' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Record expense' }));
   await waitFor(() => expect(mocks.create).toHaveBeenCalledOnce());
   expect(mocks.create.mock.calls[0][0].body.bankAccountId).toBe('bank');
 });
@@ -467,6 +485,7 @@ it('allows spending across receipts and blocks an amount above pooled cash', asy
   fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '150.25' } });
   await waitFor(() => expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Record expense' }));
   await waitFor(() => expect(mocks.create).toHaveBeenCalledOnce());
   const { body } = mocks.create.mock.calls[0][0];
   expect(body.amount).toBe(150.25);
@@ -491,6 +510,7 @@ it('omits a previously entered noncash reference after switching to Cash', async
   });
   fireEvent.change(screen.getByLabelText('Payment method'), { target: { value: '0' } });
   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Record expense' }));
   await waitFor(() => expect(mocks.create).toHaveBeenCalledOnce());
   expect(mocks.create.mock.calls[0][0].body).not.toHaveProperty('paymentReference');
 });
@@ -502,6 +522,7 @@ it('submits the chosen actual cash payment instant after an after-noon collectio
     target: { value: '2026-10-14T15:45:00+05:30' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Record expense' }));
   await waitFor(() => expect(mocks.create).toHaveBeenCalledOnce());
   expect(mocks.create.mock.calls[0][0].body.paymentDate).toBe('2026-10-14T10:15:00.000Z');
   expect(Date.parse(mocks.create.mock.calls[0][0].body.paymentDate)).toBeGreaterThan(
@@ -524,6 +545,7 @@ it('refreshes a definitive stale cash balance without losing entered expense evi
     target: { value: 'Keep these notes' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Record expense' }));
   const refresh = await screen.findByRole('button', { name: 'Refresh cash balance' });
   const key = mocks.create.mock.calls[0][0].body.idempotencyKey;
   expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
@@ -532,6 +554,7 @@ it('refreshes a definitive stale cash balance without losing entered expense evi
   expect(screen.getByLabelText('Amount')).toHaveValue('12.34');
   expect(screen.getByLabelText('Notes')).toHaveValue('Keep these notes');
   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Record expense' }));
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   expect(mocks.create.mock.calls[1][0].body).not.toHaveProperty('cashConcurrencyStamp');
   expect(mocks.create.mock.calls[1][0].body.idempotencyKey).not.toBe(key);

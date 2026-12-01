@@ -4,8 +4,9 @@ import type { FC } from 'react';
 
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { Box, Stack, Button, Typography } from '@mui/material';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { Box, Stack, Button, Typography } from '@mui/material';
+import { dialogActionsClasses } from '@mui/material/DialogActions';
 
 export interface IDownstreamUsageWarningProps {
   open: boolean;
@@ -33,7 +34,8 @@ export const DownstreamUsageWarning: FC<IDownstreamUsageWarningProps> = ({
     title="Item is Already in Use"
     onClose={onCancel}
     disableBackdropClick={false}
-    icon={<Iconify icon={GlobalIcons.info} width={24} sx={{ color: 'text.secondary' }} />}
+    icon={<Iconify icon={GlobalIcons.info} width={20} sx={{ color: 'text.secondary' }} />}
+    sx={{ [`& .${dialogActionsClasses.root} > :not(:first-of-type)`]: { ml: 1 } }}
     content={
       <Stack spacing={1.5}>
         <Box
@@ -67,7 +69,7 @@ export const DownstreamUsageWarning: FC<IDownstreamUsageWarningProps> = ({
         color="inherit"
         onClick={onConfirm}
         loading={isLoading}
-        startIcon={<Iconify icon={GlobalIcons.edit} width={18} />}
+        startIcon={<Iconify icon={GlobalIcons.edit} width={16} />}
       >
         Continue Update
       </Button>

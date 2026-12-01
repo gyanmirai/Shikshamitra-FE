@@ -22,11 +22,7 @@ import type { IExpenseCategory, IExpenseCategoryTableProps } from './type';
 
 const ExpenseCategoryTable: React.FC<IExpenseCategoryTableProps> = ({
   data,
-  onAddExpenseCategory,
-  editData,
-  open,
-  setOpenDialog,
-  setEditData,
+  emptyAction,
   onDelete,
   onEdit,
   isLoading,
@@ -205,28 +201,8 @@ const ExpenseCategoryTable: React.FC<IExpenseCategoryTableProps> = ({
         tableId="expense-category-data-table"
         tableTitle="Expense Categories"
         searchFieldProps={{ placeholder: 'Search' }}
-        noDataText={
-          <>
-            Expense Category Data Not Found{' '}
-            <Box
-              onClick={() => {
-                onAddExpenseCategory.onTrue();
-                setOpenDialog(true);
-                setEditData(null);
-              }}
-              color="primary.main"
-              fontWeight={600}
-              sx={{
-                '&:hover': {
-                  cursor: 'pointer',
-                  textDecoration: 'underline',
-                },
-              }}
-            >
-              Add Expense Category
-            </Box>
-          </>
-        }
+        noDataText="No expense categories yet"
+        emptyAction={emptyAction}
         columns={columns}
         data={data || []}
         isLoading={isLoading}
@@ -245,6 +221,7 @@ const ExpenseCategoryTable: React.FC<IExpenseCategoryTableProps> = ({
       />
       <ConfirmDialog
         open={statusConfirm.value}
+        icon={nextStatus ? 'info' : 'warning'}
         onClose={() => {
           statusConfirm.onFalse();
           setStatusData(null);

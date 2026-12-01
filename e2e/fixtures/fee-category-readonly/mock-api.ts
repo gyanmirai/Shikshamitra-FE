@@ -5,6 +5,18 @@ export const useAddFeeCategoryMutation = () => {};
 export const useUpdateFeeCategoryMutation = () => {};
 export const useGetFinanceRoutingOptionsQuery = () => {};
 export const feeCategoryApi = {
+  endpoints: {
+    getFeeCategories: {
+      initiate: ({ page, pageSize }: { page: number; pageSize: number }) => () => ({
+        unwrap: async () => {
+          const { data } = categoryFixture.getSnapshot();
+          return { ...data, items: data.items.slice((page - 1) * pageSize, page * pageSize) };
+        },
+        abort: () => {},
+        unsubscribe: () => {},
+      }),
+    },
+  },
   util: {
     invalidateTags: () => ({ type: 'fixture/invalidate' }),
     updateQueryData: () => ({ type: 'fixture/update' }),
@@ -123,6 +135,7 @@ function createDeleteFixture<Row extends { id: string }>(
   const getSnapshot = () => result;
 
   return {
+    getSnapshot,
     useQuery: () => React.useSyncExternalStore(subscribe, getSnapshot),
     useDelete: () =>
       [

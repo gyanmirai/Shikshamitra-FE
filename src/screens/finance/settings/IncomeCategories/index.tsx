@@ -4,13 +4,12 @@ import type { RootState } from 'src/redux/store';
 import type { IParams } from 'src/components/customizabaleTable/types';
 
 import { LoadingButton } from '@mui/lab';
-import { Add } from '@mui/icons-material';
 import { useState, useCallback } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
-import { useDispatch, useSelector } from 'react-redux';
+import { useSelector } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
-import { Box, Alert, Stack, Button } from '@mui/material';
+import { Box, Alert, Stack } from '@mui/material';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
@@ -25,6 +24,7 @@ import {
 
 import IncomeCategoryForm from './Components/IncomeCategoryForm';
 import IncomeCategoryTable from './Components/IncomeCategoryTable';
+import { FinanceSettingAddButton } from '../components/FinanceSettingAddButton';
 import { getFinanceSettingErrorMessage } from '../components/finance-setting-error';
 
 import type { IIncomeCategory } from './Components/type';
@@ -33,6 +33,7 @@ const FinanceIncomeCategoriesScreen = () => {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const access = useAccountSettingPermissions('IncomeCategory');
   const academicYearId = currentYear?.id;
+  const canAdd = access.canAdd && Boolean(academicYearId);
 
   const [queryParams, setQueryParams] = useState({ page: 1, pageSize: 10, search: '' });
   const [filters, setFilters] = useState<IParams['filters']>([]);
@@ -68,7 +69,6 @@ const FinanceIncomeCategoriesScreen = () => {
   // Dialog control states
   const deleteIncomeCategoryDialog = useBoolean();
   const addIncomeCategoryDialog = useBoolean();
-  const [open, setOpen] = useState(false);
 
   // State management
   const [selectedIncomeCategory, setSelectedIncomeCategory] = useState<IIncomeCategory | null>(
@@ -81,7 +81,10 @@ const FinanceIncomeCategoriesScreen = () => {
     !selectedIncomeCategory.isSystemCategory &&
     !selectedIncomeCategory.isActive &&
     !selectedIncomeCategory.isUsedInDownstream;
-  const dispatch = useDispatch();
+  const openCreateDialog = () => {
+    setSelectedIncomeCategory(null);
+    addIncomeCategoryDialog.onTrue();
+  };
 
   /**
    * Handles closing of the income category form dialog
@@ -110,16 +113,9 @@ const FinanceIncomeCategoriesScreen = () => {
           { name: 'Income Category' },
         ]}
         action={
-          <Button
-            disabled={!access.canAdd || !academicYearId}
-            onClick={() => addIncomeCategoryDialog.onTrue()}
-            size="small"
-            startIcon={<Add />}
-            variant="contained"
-            sx={{ px: '32px' }}
-          >
+          <FinanceSettingAddButton disabled={!canAdd} onClick={openCreateDialog}>
             Income Category
-          </Button>
+          </FinanceSettingAddButton>
         }
       />
 
@@ -143,13 +139,15 @@ const FinanceIncomeCategoriesScreen = () => {
             setSelectedIncomeCategory(data);
             addIncomeCategoryDialog.onTrue();
           }}
-          open={open}
-          onAddIncomeCategory={addIncomeCategoryDialog}
-          setOpenDialog={setOpen}
-          editData={selectedIncomeCategory}
-          setEditData={setSelectedIncomeCategory}
+          emptyAction={
+            canAdd && (
+              <FinanceSettingAddButton onClick={openCreateDialog}>
+                Add Income Category
+              </FinanceSettingAddButton>
+            )
+          }
           data={incomeCategoryData?.items || []}
-          isLoading={incomeCategoryLoading || incomeCategoryFetching}
+          isLoading={incomeCategoryLoading || (incomeCategoryFetching && !incomeCategoryData)}
           error={incomeCategoryError}
           onRetry={() => refetch()}
           totalCount={incomeCategoryData?.totalCount}
@@ -169,6 +167,7 @@ const FinanceIncomeCategoriesScreen = () => {
 
       <CustomDialog
         titleInfo="Maintain the category name and description used to organize Finance records."
+        titleInfoPlacement="right"
         open={addIncomeCategoryDialog.value}
         guardUnsavedChanges={false}
         handleClose={() => handleClose()}

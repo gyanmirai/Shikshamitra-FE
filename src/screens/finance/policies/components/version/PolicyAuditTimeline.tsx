@@ -122,9 +122,9 @@ export default function PolicyAuditTimeline({
               <Typography variant="subtitle2" component="span">
                 {date === 'unknown' ? 'Date unavailable' : dayjs(date).format('DD-MM-YYYY')}
               </Typography>
-              <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1 }}>
+              <Label color="default" sx={{ ml: 1 }}>
                 {entries.length} event{entries.length === 1 ? '' : 's'}
-              </Typography>
+              </Label>
               <Iconify
                 icon="eva:arrow-ios-downward-fill"
                 width={18}
@@ -147,6 +147,8 @@ export default function PolicyAuditTimeline({
                   const hasChanges =
                     version.snapshotJson !== undefined || version.changedFields.length > 0;
                   const detailLabel = hasChanges ? 'recorded changes' : 'event details';
+                  const isFirstEvent = index === 0;
+                  const isLastEvent = index === entries.length - 1;
 
                   return (
                     <Accordion
@@ -164,9 +166,23 @@ export default function PolicyAuditTimeline({
                       sx={{
                         boxShadow: 'none',
                         bgcolor: 'transparent',
-                        borderTop: index === 0 ? 0 : 1,
+                        borderTop: isFirstEvent ? 0 : 1,
                         borderColor: 'divider',
                         '&::before': { display: 'none' },
+                        '&::after': {
+                          content: '""',
+                          position: 'absolute',
+                          display: entries.length > 1 ? 'block' : 'none',
+                          left: 20,
+                          right: 'auto',
+                          top: isFirstEvent ? 26 : 0,
+                          width: '1px',
+                          height: isLastEvent ? 26 : 'auto',
+                          bottom: isLastEvent ? 'auto' : 0,
+                          bgcolor: 'divider',
+                          opacity: 1,
+                          pointerEvents: 'none',
+                        },
                       }}
                     >
                       <AccordionSummary
@@ -174,10 +190,26 @@ export default function PolicyAuditTimeline({
                         aria-controls={`audit-changes-${version.eventId}`}
                         expandIcon={<Iconify icon="eva:arrow-ios-downward-fill" width={18} />}
                         sx={{
-                          px: { xs: 1.5, sm: 2 },
+                          position: 'relative',
+                          minHeight: 52,
+                          pl: 4.5,
+                          pr: { xs: 1.5, sm: 2 },
                           gap: 1,
+                          '&::before': {
+                            content: '""',
+                            position: 'absolute',
+                            top: 22,
+                            left: 16,
+                            width: 9,
+                            height: 9,
+                            border: 2,
+                            borderColor: 'background.paper',
+                            bgcolor: 'text.secondary',
+                            borderRadius: '50%',
+                            pointerEvents: 'none',
+                          },
                           '& .MuiAccordionSummary-content': {
-                            my: 1.25,
+                            my: 1,
                             alignItems: 'center',
                             flexWrap: 'wrap',
                             gap: 1,
@@ -186,7 +218,7 @@ export default function PolicyAuditTimeline({
                         }}
                       >
                         <Label
-                          color="default"
+                          color={action.startsWith('activat') ? 'success' : 'default'}
                           startIcon={
                             <Iconify icon={ACTION_ICONS[action] || 'mdi:history'} width={14} />
                           }
@@ -210,13 +242,13 @@ export default function PolicyAuditTimeline({
                         <Typography
                           component="span"
                           variant="caption"
-                          color="text.secondary"
-                          sx={{ ml: 'auto', whiteSpace: 'nowrap' }}
+                          color="text.primary"
+                          sx={{ ml: 'auto', fontWeight: 'fontWeightMedium' }}
                         >
                           {eventExpanded ? `Hide ${detailLabel}` : `View ${detailLabel}`}
                         </Typography>
                       </AccordionSummary>
-                      <AccordionDetails sx={{ p: 2, borderTop: 1, borderColor: 'divider' }}>
+                      <AccordionDetails sx={{ p: 2, pt: 1, pl: 4.5 }}>
                         <Typography variant="caption" color="text.secondary" display="block">
                           Change reason
                         </Typography>

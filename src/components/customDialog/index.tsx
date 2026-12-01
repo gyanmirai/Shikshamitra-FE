@@ -5,7 +5,7 @@ import type { PaperProps, DialogProps, DialogContentProps } from '@mui/material'
 import { CONFIG } from 'src/config-global';
 import Close from '@mui/icons-material/Close';
 import { useTheme } from '@mui/material/styles';
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useContext } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
@@ -15,6 +15,7 @@ import { Scrollbar } from '../scrollbar';
 import CustomTooltip from '../custom-tooltip';
 import { shouldBlockCustomDialogClose } from './close-guard';
 import { InfoTooltipIcon } from '../custom-tooltip/info-tooltip-icon';
+import { CompactHeaderHelpContext } from '../custom-tooltip/header-help-spacing';
 
 import type { ScrollbarProps } from '../scrollbar';
 
@@ -59,6 +60,7 @@ const CustomDialog = ({
   ...props
 }: CustomDialogProps) => {
   const theme = useTheme();
+  const compactHeaderHelp = useContext(CompactHeaderHelpContext);
   const generatedTitleId = React.useId();
   const titleId = props['aria-labelledby'] ?? generatedTitleId;
   const infoLabel = typeof title === 'string' ? `${title} information` : 'Dialog information';
@@ -154,7 +156,7 @@ const CustomDialog = ({
               sx={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 0.5,
+                gap: compactHeaderHelp && titleInfoPlacement === 'bottom' ? 0.25 : 0.5,
                 minWidth: 0,
                 ...(titleStatus && { flexWrap: 'wrap', columnGap: 1, rowGap: 0 }),
               }}
@@ -165,15 +167,15 @@ const CustomDialog = ({
               {titleStatus}
               {titleInfo &&
                 (titleInfoPlacement === 'right' ? (
-                  <InfoTooltipIcon title={titleInfo} label={infoLabel} />
+                  <InfoTooltipIcon title={titleInfo} label={infoLabel} compact={compactHeaderHelp} />
                 ) : (
-                  <CustomTooltip arrow placement="bottom" title={titleInfo}>
+                  <CustomTooltip subtleShadow arrow placement="bottom" title={titleInfo}>
                     <IconButton
                       size="small"
                       aria-label={infoLabel}
                       sx={{ color: 'info.main', flexShrink: 0, marginInlineStart: '-1px' }}
                     >
-                      <InfoOutlined sx={{ fontSize: 18 }} />
+                      <InfoOutlined data-info-icon="" sx={{ fontSize: 18 }} />
                     </IconButton>
                   </CustomTooltip>
                 ))}

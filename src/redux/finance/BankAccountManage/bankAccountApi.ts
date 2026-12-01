@@ -1,8 +1,7 @@
-import { accountSettingHistoryRequest, type AccountSettingHistoryQuery } from '../accountSettingHistoryQuery';
-
 import { financeModuleType } from 'src/redux/tagTypes';
 
 import { financeModuleApi } from '../financeModuleApi';
+import { accountSettingHistoryRequest, type AccountSettingHistoryQuery } from '../accountSettingHistoryQuery';
 
 export const bankAccountApi = financeModuleApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -74,6 +73,14 @@ export const bankAccountApi = financeModuleApi.injectEndpoints({
       }),
       invalidatesTags: [financeModuleType.bankAccount],
     }),
+    setDefaultBankAccount: builder.mutation<unknown, { id: string; concurrencyStamp: string }>({
+      query: ({ id, concurrencyStamp }) => ({
+        url: `/bank-accounts/${id}/default`,
+        method: 'PUT',
+        body: { concurrencyStamp },
+      }),
+      invalidatesTags: [financeModuleType.bankAccount],
+    }),
     getBankAccountVersions: builder.query({
       query: (input: AccountSettingHistoryQuery) => accountSettingHistoryRequest('bank-accounts', input),
       providesTags: [financeModuleType.bankAccount],
@@ -90,5 +97,6 @@ export const {
   usePutBankAccountMutation,
   useDeleteBankAccountMutation,
   usePatchBankAccountStatusMutation,
+  useSetDefaultBankAccountMutation,
   useGetBankAccountVersionsQuery,
 } = bankAccountApi;

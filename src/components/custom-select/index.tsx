@@ -139,7 +139,7 @@ const CustomSelect = <T extends string, J extends boolean>({
         }}
         sx={{ color: 'info.main' }}
       >
-        <InfoOutlined sx={{ fontSize: 18 }} />
+        <InfoOutlined data-info-icon="" sx={{ fontSize: 18 }} />
       </IconButton>
     </Tooltip>
   );

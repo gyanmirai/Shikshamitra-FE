@@ -153,7 +153,7 @@ export default function AssignedPolicyEditor({
           ? 'Editing variable fees requires an active enrollment and permission to edit service dates.'
           : `No variable fee has an eligible monthly schedule.${data.structureEditBlocker ? ` ${data.structureEditBlocker}` : ''}`
         : undefined;
-  const openPreview = async () => {
+  const reviewPolicies = async (showPreview: boolean) => {
     if (formBusy || formik.isValidating || variableEditorOpen) return;
     setError('');
     if (policiesChanged) {
@@ -163,7 +163,8 @@ export default function AssignedPolicyEditor({
         return;
       }
     }
-    setPreviewOpen(true);
+    if (showPreview) setPreviewOpen(true);
+    else await formik.submitForm();
   };
   useEffect(() => {
     onBusyChange?.(formBusy);
@@ -189,9 +190,12 @@ export default function AssignedPolicyEditor({
         onCancel={onCancel}
         onPreview={async (event) => {
           event.preventDefault();
-          await openPreview();
+          await reviewPolicies(true);
         }}
         previewDisabled={formBusy || formik.isValidating || variableEditorOpen}
+        onAssign={canOverridePolicies && policiesChanged ? () => reviewPolicies(false) : undefined}
+        assignLabel="Save policies"
+        assignDisabled={formBusy || formik.isValidating || variableEditorOpen}
       >
         <Stack role="region" aria-label="Assigned policy fields" spacing={2}>
           {error && !previewOpen && <Alert severity="error">{error}</Alert>}

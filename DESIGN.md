@@ -217,7 +217,7 @@ The shared table owns its toolbar, active filter chips, sticky header, body load
 Every table has a contextual accessible name that identifies its records.
 Initial table loading uses table-shaped skeleton rows through `isLoading`. Leave the pagination range blank until the current count is known.
 The animated character loader is retained in `src/assets/illustrations/table-loading-illustration.tsx` and `src/components/table-loading-state/` for future use. It is not wired into any active table or screen.
-Server refetches retain the current rows when safe and mark the table as busy. The shared default is a thin labelled progress indicator. Admissions tables use `refreshIndicator="none"` to retain rows without a visible refresh loader.
+Server refetches retain the current rows when safe and mark the table as busy. The shared default is a thin labelled progress indicator. Admissions tables use `refreshIndicator="none"`. Finance Settings uses the initiating control and toast for mutation feedback.
 Pass `isRefreshing` for a same-scope refetch with safe current data; keep `isLoading` for the initial request or a new scope without current data.
 Finance tables use body skeletons for visible refetch states and keep the toolbar, column headers, and pagination in place.
 Column headings default to left alignment independently of body-cell `align`; use the explicit `headerAlign` column option only for a documented specialized control.
@@ -316,7 +316,7 @@ Choose a loader that matches the scope of work.
 | Authentication, permission, or application bootstrap | `SplashScreen`                                                     |
 | Lazy route or major tab panel                        | Keep the shell visible and render a stable content-shaped skeleton |
 | First table request                                  | `CustomizableTable` skeleton rows                                  |
-| Table refetch                                        | Retain safe rows and mark the table as busy. Use thin labelled progress where enabled. |
+| Table refetch                                        | Retain safe rows and mark the table as busy. Finance tables may show body skeletons. |
 | Dashboard request                                    | Card and chart skeletons that preserve final geometry              |
 | Button or row mutation                               | Loading state on the initiating control                            |
 | Background refresh                                   | Non-blocking status near the affected content                      |
@@ -1066,7 +1066,7 @@ Use `ThreeDotsActions` from `src/components/three-dots-actions/` for row actions
 | Direct actions   | Show at most three frequent row actions directly. Use built-in view/edit/delete props first and `directActions` for a feature-specific `mdi:` action; place every remaining action in the three-dot menu. |
 | Server-side data | When the API supports server-side pagination, search, sorting, or filtering, enable the corresponding `serverSide*` props and provide the matching callbacks.     |
 | Loading          | Pass the API loading state through `isLoading`; retain the table geometry while the request is in progress.                                                       |
-| Scoped refresh   | Use `isRefreshing` to retain safe current rows and mark the table as busy without shifting rows or headings. Use `refreshIndicator="none"` in Admissions tables. |
+| Scoped refresh   | Use `isRefreshing` to retain safe current rows and mark the table as busy. Use `refreshIndicator="none"` in Admissions tables. Use `"circular"` for a reserved spinner outside the table header and `"linear"` for labelled overlay progress where needed. |
 | Pagination       | Use server-side pagination for API-backed collections that can grow; pass `totalCount` and handle `onServerPagination`.                                           |
 
 **Field-to-filter mapping**
@@ -1797,8 +1797,8 @@ Use `CustomTooltip` from `src/components/custom-tooltip/` for concise supplement
 
 Section headers and Finance policy drawer headers use `InfoTooltipIcon` from
 `src/components/custom-tooltip/info-tooltip-icon.tsx`. It keeps a 44px focusable/touch target
-while anchoring Popper to the visible 16px glyph. Right placement flips within the nearest
-dialog panel (or viewport); keep that shared anchoring when adding section help.
+while anchoring Popper to the visible 16px glyph. Portaled help uses the viewport for collision
+handling. Keep the shared anchoring when adding section help.
 
 The existing `InfoTooltipIcon` in `src/screens/hr/policies/components/HRPolicySharedUI.tsx` accepts an optional `label` for a named, keyboard-focusable icon button. Use it for explanatory Finance table headers and row details; existing callers without `label` retain their original presentation.
 

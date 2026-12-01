@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   year: 'year',
   userId: 'checker',
   canAdd: false,
+  canDelete: false,
   items: [] as any[],
   context: { boardId: 'board', educationMediumId: 'medium' } as any,
 }));
@@ -26,6 +27,7 @@ vi.mock('react-redux', () => ({
 vi.mock('../../hooks/useFinancePermissions', () => ({
   useFinancePermissions: () => ({
     canView: true, canAdd: state.canAdd,
+    canDelete: state.canDelete,
     canApprove: state.canAdd, canReject: state.canAdd,
   }),
 }));
@@ -103,6 +105,7 @@ beforeEach(() => {
   state.year = 'year';
   state.userId = 'checker';
   state.canAdd = false;
+  state.canDelete = false;
   state.context = { boardId: 'board', educationMediumId: 'medium' };
   state.items = [];
 });
@@ -304,4 +307,25 @@ it('keeps Actions when one partially applied row can still be approved', () => {
   render(<AdjustmentTable activeTab={AdjustmentTabEnum.Approved} onView={vi.fn()}
     onApprove={vi.fn()} onReject={vi.fn()} />);
   expect(state.table.columns.some((column: any) => column.id === 'actions')).toBe(true);
+});
+
+it.each([
+  { canAdd: true, canDelete: false, visible: 'Edit', hidden: 'Delete' },
+  { canAdd: false, canDelete: true, visible: 'Delete', hidden: 'Edit' },
+])('offers $visible using its own permission', ({ canAdd, canDelete, visible, hidden }) => {
+  state.canAdd = canAdd;
+  state.canDelete = canDelete;
+  state.items = [{
+    id: 'request', studentId: 'student', studentName: 'Student',
+    status: AdjustmentStatusEnum.Pending, availableActions: ['Edit', 'Delete'],
+  }];
+  const edit = vi.fn();
+  const remove = vi.fn();
+  render(<AdjustmentTable onView={vi.fn()} onEdit={edit} onDelete={remove} />);
+  const actions = state.table.columns.find((column: any) => column.id === 'actions');
+  render(actions.render(undefined, state.table.data[0]));
+  fireEvent.click(screen.getByRole('button', { name: `${visible} for Student` }));
+  expect(screen.queryByRole('button', { name: `${hidden} for Student` })).not.toBeInTheDocument();
+  expect(edit).toHaveBeenCalledTimes(Number(canAdd));
+  expect(remove).toHaveBeenCalledTimes(Number(canDelete));
 });

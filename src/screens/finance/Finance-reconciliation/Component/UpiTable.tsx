@@ -381,11 +381,12 @@ const UpiTable = ({
         open={isDialog.value}
         handleClose={isDialog.onFalse}
         title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center">
+          <Box display="flex" flexDirection="row" gap={0.75} alignItems="center">
             <Typography variant="h5">
               {isClearCheck ? 'Reject UPI Payment' : 'Approve UPI Payment'}
             </Typography>
             <CustomTooltip
+              subtleShadow
               arrow
               placement="right"
               sx={{ textAlign: 'justify' }}

@@ -12,12 +12,10 @@ import ShakingTextField from 'src/components/shaking-text-field';
 import {
   Box,
   Grid,
-  Stack,
   Select,
   MenuItem,
   TextField,
   InputLabel,
-  Typography,
   FormControl,
   FormHelperText,
 } from '@mui/material';
@@ -32,11 +30,16 @@ import CustomTooltip from 'src/components/custom-tooltip';
 interface RefundGeneralSectionProps {
   formik: FormikProps<IRefundPolicyFormValues>;
   activeEdit?: boolean;
+  automaticallyDefault?: boolean;
   impact?: RefundPolicyImpactResponse | null;
   isImpactLoading?: boolean;
 }
 
-export default function RefundGeneralSection({ formik, activeEdit }: RefundGeneralSectionProps) {
+export default function RefundGeneralSection({
+  formik,
+  activeEdit,
+  automaticallyDefault,
+}: RefundGeneralSectionProps) {
   const { values, errors, touched, handleChange, handleBlur } = formik;
 
   const isFieldInvalid = (name: keyof IRefundPolicyFormValues) =>
@@ -54,7 +57,7 @@ export default function RefundGeneralSection({ formik, activeEdit }: RefundGener
     >
       <Grid container spacing={2}>
         {/* Policy Name */}
-        <Grid size={{ xs: 12, sm: 6 }}>
+        <Grid size={{ xs: 12, sm: 7 }}>
           <ShakingTextField error={isFieldInvalid('policyName')}>
             <TextField
               fullWidth
@@ -78,12 +81,13 @@ export default function RefundGeneralSection({ formik, activeEdit }: RefundGener
         </Grid>
 
         {/* Status */}
-        <Grid size={{ xs: 12, sm: 6 }}>
+        <Grid size={{ xs: 12, sm: 5 }}>
           <ShakingTextField error={isFieldInvalid('status')}>
-            <FormControl fullWidth size="small" error={isFieldInvalid('status')}>
-              <InputLabel>Status *</InputLabel>
+            <FormControl fullWidth required size="small" error={isFieldInvalid('status')}>
+              <InputLabel id="refund-status-label">Status</InputLabel>
               <Select
-                label="Status *"
+                labelId="refund-status-label"
+                label="Status"
                 name="status"
                 value={values.status}
                 onChange={(event) => {
@@ -100,24 +104,14 @@ export default function RefundGeneralSection({ formik, activeEdit }: RefundGener
                 )}
               >
                 <MenuItem value="Draft" disabled={Boolean(formik.initialValues.isDefault)}>
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <Label color="warning" sx={{ height: 20 }}>
-                      Draft
-                    </Label>
-                    <Typography variant="caption" color="text.secondary">
-                      (Work in progress, not assignable)
-                    </Typography>
-                  </Stack>
+                  <Label color="warning" sx={{ height: 20 }}>
+                    Draft
+                  </Label>
                 </MenuItem>
                 <MenuItem value="Active">
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <Label color="success" sx={{ height: 20 }}>
-                      Active
-                    </Label>
-                    <Typography variant="caption" color="text.secondary">
-                      (Ready for fee structures)
-                    </Typography>
-                  </Stack>
+                  <Label color="success" sx={{ height: 20 }}>
+                    Active
+                  </Label>
                 </MenuItem>
               </Select>
               {getHelperText('status') && (
@@ -154,6 +148,7 @@ export default function RefundGeneralSection({ formik, activeEdit }: RefundGener
             status={values.status}
             checked={Boolean(values.isDefault)}
             currentDefault={Boolean(formik.initialValues.isDefault)}
+            automaticallyDefault={automaticallyDefault}
             onChange={(checked) => formik.setFieldValue('isDefault', checked)}
           />
         </Grid>
@@ -177,6 +172,7 @@ export default function RefundGeneralSection({ formik, activeEdit }: RefundGener
                 input: {
                   endAdornment: (
                     <CustomTooltip
+                      subtleShadow
                       title="This explanation is permanently logged in the policy version audit trail for regulatory compliance."
                       arrow
                     >

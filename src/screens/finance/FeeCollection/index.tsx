@@ -28,7 +28,7 @@ import type { IAdjustmentFullFormValues } from '../adjustments/types/adjustmentF
 const FeeCollection = () => {
   const access = useFinancePermissions(financePermissions.fees.collections);
   const adjustmentAccess = useFinancePermissions(financePermissions.fees.adjustment);
-  const academicFilters = useFinanceAcademicFilters({ includeWorkContext: false });
+  const academicFilters = useFinanceAcademicFilters();
   const studentDialog = useBoolean();
   const viewDialog = useBoolean();
   const adjustmentDialog = useBoolean();

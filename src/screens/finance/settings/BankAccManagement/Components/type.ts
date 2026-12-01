@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { IParams } from 'src/components/customizabaleTable/types';
 
 export enum BankAccountType {
@@ -26,16 +27,13 @@ export interface IBankAccount {
   canDelete: boolean;
   isUsedInDownstream: boolean;
   isActive: boolean;
+  isDefault?: boolean;
   deactivationReason?: string | null;
 }
 
 export interface IBankAccountTableProps {
   data: IBankAccount[];
-  onAddBankAccount: any;
-  editData: IBankAccount | null;
-  open: boolean;
-  setOpenDialog: (value: boolean) => void;
-  setEditData: (value: IBankAccount | null) => void;
+  emptyAction?: ReactNode;
   onDelete: (data: IBankAccount) => void;
   onEdit: (data: IBankAccount) => void;
   onView: (data: IBankAccount) => void;

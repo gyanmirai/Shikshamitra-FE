@@ -35,12 +35,12 @@ export function SectionCard({ title, subtitle, info, action, children }: Section
           justifyContent: 'space-between',
         }}
       >
-        <Stack direction="row" spacing={0.75} alignItems="center">
+        <Stack direction="row" spacing={0.25} alignItems="center">
           <Typography variant="subtitle1">
             {title}
           </Typography>
           {(info || subtitle) && (
-            <CustomTooltip arrow placement="bottom" title={info || subtitle || ''}>
+            <CustomTooltip subtleShadow arrow placement="bottom" title={info || subtitle || ''}>
               <IconButton size="small" aria-label={`${title} information`}>
                 <Iconify icon="lucide:info" width={16} sx={{ color: 'info.main' }} aria-hidden />
               </IconButton>

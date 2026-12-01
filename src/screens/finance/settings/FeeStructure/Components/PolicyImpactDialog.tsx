@@ -41,34 +41,29 @@ interface Props {
   onClose: () => void;
 }
 
-const effects: Record<string, { label: string; description?: string; covered: boolean }> = {
+const effects: Record<string, { label: string; covered: boolean }> = {
   'Policy eligible': {
     label: 'Eligible for refunds',
     covered: true,
   },
   Excluded: {
     label: 'Excluded',
-    description: 'The policy excludes this fee head from refunds.',
     covered: false,
   },
   'Late fee applies': {
     label: 'Late fee applies',
-    description: 'This fee head is in scope for late fees under the attached policy.',
     covered: true,
   },
   'Custom late fee': {
     label: 'Custom late-fee rule',
-    description: 'This fee head uses its own late-fee rule after the grace period.',
     covered: true,
   },
   'No late fee': {
     label: 'No late fee',
-    description: 'This policy does not charge a late fee for this fee head.',
     covered: false,
   },
   'No late fee override': {
-    label: 'No late fee',
-    description: 'This fee head has an override that disables late fees.',
+    label: 'No late fee (override)',
     covered: false,
   },
 };
@@ -231,20 +226,9 @@ export default function PolicyImpactDialog({
                       isFilter: false,
                       isSort: false,
                       render: (value) => (
-                        <Stack spacing={0.5} alignItems="flex-start">
-                          <Label color={effects[value]?.covered ? 'success' : 'default'}>
-                            {effects[value]?.label ?? value}
-                          </Label>
-                          {effects[value]?.description && (
-                            <Typography
-                              variant="body2"
-                              color="text.secondary"
-                              sx={{ whiteSpace: 'normal' }}
-                            >
-                              {effects[value].description}
-                            </Typography>
-                          )}
-                        </Stack>
+                        <Label color={effects[value]?.covered ? 'success' : 'default'}>
+                          {effects[value]?.label ?? value}
+                        </Label>
                       ),
                     },
                   ]}

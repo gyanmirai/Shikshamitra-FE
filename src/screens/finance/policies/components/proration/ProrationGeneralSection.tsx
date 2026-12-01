@@ -8,12 +8,10 @@ import ShakingTextField from 'src/components/shaking-text-field';
 import {
   Box,
   Grid,
-  Stack,
   Select,
   MenuItem,
   TextField,
   InputLabel,
-  Typography,
   FormControl,
   FormHelperText,
 } from '@mui/material';
@@ -25,14 +23,14 @@ interface ProrationGeneralSectionProps {
   formik: any;
   activeEdit?: boolean;
   canActivate?: boolean;
-  otherDefaultPolicyName?: string;
+  automaticallyDefault?: boolean;
 }
 
 export default function ProrationGeneralSection({
   formik,
   activeEdit = false,
   canActivate = false,
-  otherDefaultPolicyName,
+  automaticallyDefault,
 }: ProrationGeneralSectionProps) {
   return (
     <SectionCard
@@ -96,27 +94,17 @@ export default function ProrationGeneralSection({
                 )}
               >
                 <MenuItem value="Draft" disabled={Boolean(formik.initialValues.isDefault)}>
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <Label color="warning" sx={{ height: 20 }}>
-                      Draft
-                    </Label>
-                    <Typography variant="caption" color="text.secondary">
-                      (Work in progress, not assignable)
-                    </Typography>
-                  </Stack>
+                  <Label color="warning" sx={{ height: 20 }}>
+                    Draft
+                  </Label>
                 </MenuItem>
                 <MenuItem
                   value="Active"
                   disabled={!canActivate && formik.values.status !== 'Active'}
                 >
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <Label color="success" sx={{ height: 20 }}>
-                      Active
-                    </Label>
-                    <Typography variant="caption" color="text.secondary">
-                      (Available for fee calculation)
-                    </Typography>
-                  </Stack>
+                  <Label color="success" sx={{ height: 20 }}>
+                    Active
+                  </Label>
                 </MenuItem>
               </Select>
               {formik.touched.status && formik.errors.status && (
@@ -159,8 +147,7 @@ export default function ProrationGeneralSection({
             checked={Boolean(formik.values.isDefault)}
             currentDefault={Boolean(formik.initialValues.isDefault)}
             onChange={(checked) => formik.setFieldValue('isDefault', checked)}
-            otherDefaultPolicyName={otherDefaultPolicyName}
-            showReplacementNotice={false}
+            automaticallyDefault={automaticallyDefault}
           />
         </Grid>
 

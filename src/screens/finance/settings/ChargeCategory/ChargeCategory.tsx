@@ -1,7 +1,7 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
-import type { IParams, IColumn } from 'src/components/customizabaleTable/types';
+import type { IData, IParams, IColumn } from 'src/components/customizabaleTable/types';
 
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
@@ -27,10 +27,12 @@ import { financeNameSchema, sanitizeFinanceName } from 'src/utils/finance-name';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
+import { DetailGrid, DetailField } from 'src/screens/finance/components/detail-view';
 import { useGetFinanceRoutingOptionsQuery } from 'src/redux/finance/financeRoutingApi';
 import FinancePrerequisiteState from 'src/screens/finance/components/FinancePrerequisiteState';
 import { serializeFinanceTableFilters } from 'src/screens/finance/components/financeTableQuery';
 import DownstreamUsageWarning from 'src/screens/finance/settings/components/DownstreamUsageWarning';
+import { FinanceSettingAddButton } from 'src/screens/finance/settings/components/FinanceSettingAddButton';
 import { setupOptionsMissing } from 'src/screens/finance/settings/components/financeSetupPrerequisites';
 import { getFinanceSettingErrorMessage } from 'src/screens/finance/settings/components/finance-setting-error';
 import { FinanceSetupManagerHeader } from 'src/screens/finance/setup/embedding/FinanceSetupManagerHeader';
@@ -65,10 +67,12 @@ const FinanceChargeCategory = () => {
 
   const [selectedItem, setSelectedItem] = useState<any>(null);
   const [selectedEntry, setSelectedEntry] = useState<any>(null);
+  const [selectedDetails, setSelectedDetails] = useState<IData | null>(null);
 
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const auth = useSelector((state: RootState) => state.auth);
   const categoryPermissions = financePermissions.fees.settings.chargeCategoryActions;
+  const canView = hasGrantedPermission(auth.permissions, categoryPermissions.view);
   const canAdd = hasGrantedPermission(auth.permissions, categoryPermissions.add);
   const canEdit = hasGrantedPermission(auth.permissions, categoryPermissions.edit);
   const canChangeStatus = hasGrantedPermission(auth.permissions, categoryPermissions.changeStatus);
@@ -78,6 +82,13 @@ const FinanceChargeCategory = () => {
     financePermissions.fees.chargeActions.view
   );
   const academicYearId = currentYear?.id ?? '';
+  const getRowAction = useCallback(
+    (row: IData) => ({
+      label: `View ${row.name}`,
+      onClick: () => setSelectedDetails(row),
+    }),
+    []
+  );
 
   const [queryParams, setQueryParams] = useState({ page: 1, pageSize: 10, search: '' });
   const [filters, setFilters] = useState<IParams['filters']>([]);
@@ -91,7 +102,7 @@ const FinanceChargeCategory = () => {
   }, []);
 
   // Get charge categories data
-  const { data, isLoading, isFetching } = useQueryAndMutation({
+  const { data, isLoading, isFetching, isError } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetChargeCategoriesQuery,
     params: {
@@ -217,6 +228,7 @@ const FinanceChargeCategory = () => {
       {
         id: 'name',
         label: 'Name',
+        rowHeader: true,
         filterType: 'string' as const,
         width: 200,
         minWidth: 170,
@@ -354,6 +366,10 @@ const FinanceChargeCategory = () => {
     [canChangeStatus, canDelete, canEdit, isStatusLoading]
   );
 
+  const createAction = canAdd ? (
+    <FinanceSettingAddButton onClick={handleAdd}>Charge Category</FinanceSettingAddButton>
+  ) : undefined;
+
   return (
     <Box
       sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, minWidth: 0 }}
@@ -369,19 +385,7 @@ const FinanceChargeCategory = () => {
           { name: 'Settings' },
           { name: 'Charge Category' },
         ]}
-        action={
-          canAdd ? (
-            <Button
-              variant="contained"
-              size="small"
-              startIcon={<Iconify icon={GlobalIcons.addIcon} />}
-              onClick={handleAdd}
-              color="inherit"
-            >
-              Charge Category
-            </Button>
-          ) : undefined
-        }
+        action={createAction}
       />
 
       <CustomizableTable
@@ -390,9 +394,11 @@ const FinanceChargeCategory = () => {
         wrapperProps={{ sx: { flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' } }}
         tableContainerProps={{ sx: { height: 1 } }}
         noDataText="No charge categories found."
+        emptyAction={academicYearId && !isError ? createAction : undefined}
         isLoading={isLoading || isFetching}
         columns={columns}
         data={data?.items || []}
+        getRowAction={canView ? getRowAction : undefined}
         serverSideFilter
         filters={filters}
         onServerFilter={(next) => {
@@ -410,6 +416,48 @@ const FinanceChargeCategory = () => {
         searchFieldProps={{ placeholder: 'Search' }}
       />
 
+      {canView && selectedDetails && (
+        <CustomDialog
+          open
+          hasForm={false}
+          guardUnsavedChanges={false}
+          title={selectedDetails.name}
+          handleClose={() => setSelectedDetails(null)}
+          maxWidth="sm"
+        >
+          <DialogScrollContent>
+            <Box sx={{ containerType: 'inline-size' }}>
+              <DetailGrid desktopColumns={2}>
+                <DetailField
+                  label="Status"
+                  value={
+                    <Chip
+                      size="small"
+                      label={selectedDetails.isActive ? 'Active' : 'Archived'}
+                      color={selectedDetails.isActive ? 'success' : 'default'}
+                      variant="soft"
+                    />
+                  }
+                />
+                <DetailField
+                  label="Approval required"
+                  value={selectedDetails.isApprovalRequired === false ? 'No' : 'Yes'}
+                />
+                <DetailField
+                  label="Income category"
+                  value={
+                    selectedDetails.isAccountingReady
+                      ? selectedDetails.incomeCategoryName
+                      : 'Income category required'
+                  }
+                />
+                <DetailField label="Description" value={selectedDetails.description} fullWidth />
+              </DetailGrid>
+            </Box>
+          </DialogScrollContent>
+        </CustomDialog>
+      )}
+
       {/* Add/Edit Dialog */}
       <CustomDialog
         open={addDialog.value || editDialog.value}
@@ -417,11 +465,12 @@ const FinanceChargeCategory = () => {
         guardUnsavedChanges={false}
         handleClose={() => handleDialogClose()}
         title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center">
+          <Box display="flex" flexDirection="row" gap={0.75} alignItems="center">
             <Typography variant="h6">
               {selectedItem ? 'Update Charge Category' : 'Add Charge Category'}
             </Typography>
             <CustomTooltip
+              subtleShadow
               arrow
               placement="right"
               sx={{ textAlign: 'justify' }}
@@ -582,59 +631,55 @@ const FinanceChargeCategory = () => {
       {/* Status Confirmation Dialog */}
       <ConfirmDialog
         open={statusConfirm.value}
+        icon={nextStatus ? 'info' : 'warning'}
         disableCancel={isStatusLoading}
         disableEscapeKeyDown={isStatusLoading}
-        disableBackdropClick={isStatusLoading}
+        disableBackdropClick={!nextStatus || isStatusLoading}
         onClose={() => {
           if (isStatusLoading) return;
           statusConfirm.onFalse();
           setStatusData(null);
           setDeactivationReason('');
         }}
-        title={nextStatus ? 'Restore Charge Category' : 'Archive Charge Category'}
+        title={nextStatus ? 'Restore Charge Category' : 'Archive Charge Category?'}
         content={
           <Stack spacing={2}>
-            <Typography variant="body2">
-              {nextStatus ? 'Restore' : 'Archive'}{' '}
-              <Box component="span" fontWeight="bold" color="text.primary">
-                {statusData?.name}
-              </Box>
-              ?
+            <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+              {nextStatus && 'Restore '}
+              <strong>{statusData?.name}</strong>
+              {nextStatus
+                ? '?'
+                : ' will be unavailable for new charges until restored. Existing charges will keep this category.'}
             </Typography>
             {!nextStatus && (
-              <>
-                <Typography variant="body2" color="text.secondary">
-                  Existing charges will keep this category. It will be hidden from new charges
-                  until you restore it.
-                </Typography>
-                <TextField
-                  fullWidth
-                  multiline
-                  minRows={2}
-                  size="small"
-                  label="Archive reason"
-                  required
-                  error={deactivationReason.length > 0 && !deactivationReason.trim()}
-                  helperText={
-                    deactivationReason.length > 0 && !deactivationReason.trim()
-                      ? 'Archive reason is required.'
-                      : undefined
-                  }
-                  value={deactivationReason}
-                  onChange={(event) => setDeactivationReason(event.target.value)}
-                  inputProps={{ maxLength: ARCHIVE_REASON_MAX_LENGTH }}
-                />
-              </>
+              <TextField
+                fullWidth
+                multiline
+                minRows={2}
+                size="small"
+                label="Archive reason"
+                required
+                error={deactivationReason.length > 0 && !deactivationReason.trim()}
+                helperText={
+                  deactivationReason.length > 0 && !deactivationReason.trim()
+                    ? 'Archive reason is required.'
+                    : undefined
+                }
+                value={deactivationReason}
+                onChange={(event) => setDeactivationReason(event.target.value)}
+                slotProps={{ htmlInput: { maxLength: ARCHIVE_REASON_MAX_LENGTH } }}
+              />
             )}
           </Stack>
         }
         action={
           <LoadingButton
+            type="button"
             startIcon={<Iconify icon={nextStatus ? 'mdi:restore' : 'mdi:archive-outline'} />}
             loading={isStatusLoading}
             disabled={!nextStatus && !deactivationReason.trim()}
             variant="contained"
-            color={nextStatus ? 'primary' : 'warning'}
+            color={nextStatus ? 'primary' : 'inherit'}
             size="small"
             onClick={async () => {
               if (!statusData) return;

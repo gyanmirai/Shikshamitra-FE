@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { FeeCollectionStatusType } from 'src/enums/fee-collection-type';
 
 import type { IStudentInfo } from '../Concession/type';
@@ -103,6 +104,7 @@ export interface IStudentConcessionDetailsResponse {
 
 export interface IViewConcessionRequestProps {
   student: IStudentInfo | null;
+  renderHeader?: (isApprovalOpen: boolean) => ReactNode;
   onEdit?: (item: IConcessionRequestItem) => void;
   onApprove?: () => void;
   onReject?: () => void;

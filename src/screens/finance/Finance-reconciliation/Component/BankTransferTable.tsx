@@ -379,11 +379,12 @@ const BankTransferTable = ({
         open={isDialog.value}
         handleClose={isDialog.onFalse}
         title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center">
+          <Box display="flex" flexDirection="row" gap={0.75} alignItems="center">
             <Typography variant="h5">
               {isClearCheck ? 'Reject Bank Transfer' : 'Approve Bank Transfer'}
             </Typography>
             <CustomTooltip
+              subtleShadow
               arrow
               placement="right"
               sx={{ textAlign: 'justify' }}

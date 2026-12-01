@@ -40,9 +40,11 @@ export default function AdjustmentForm({
   defaultStandardId = '',
   defaultDivisionId = '',
   scopeOptions = null,
+  replacingAdjustmentId,
 }: IAdjustmentFormProps & {
   hideStudentInfoForm?: boolean;
   initialData?: Partial<IAdjustmentFullFormValues>;
+  replacingAdjustmentId?: string;
 }) {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const [initialValues] = useState(() =>
@@ -72,7 +74,7 @@ export default function AdjustmentForm({
     },
   });
   const eligibility = useGetAdjustmentEligibilityQuery(
-    { studentId: String(formik.values.studentId), academicYearId: currentYear?.id ?? '' },
+    { studentId: String(formik.values.studentId), academicYearId: currentYear?.id ?? '', replacingAdjustmentId },
     { skip: !formik.values.studentId || !currentYear?.id }
   );
   const selectedMonths = useMemo(
@@ -184,6 +186,7 @@ export default function AdjustmentForm({
                   <FeeHeadRefundTable
                     compact
                     mode="adjustment"
+                    replacingAdjustmentId={replacingAdjustmentId}
                     formik={formik as unknown as RefundFormik}
                     showError={Boolean(
                       (formik.touched.feeHeadRefunds || formik.submitCount > 0) &&

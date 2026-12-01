@@ -3,6 +3,7 @@
 import { sanitizeFinanceName } from 'src/utils/finance-name';
 import type { FormikProps } from 'formik';
 
+import { useId } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { FormSectionCard } from 'src/components/form-section-card';
@@ -21,6 +22,7 @@ import {
 } from '@mui/material';
 
 import { normalizePaymentTermName } from '../../paymentTermName';
+import { BOARD_DEFAULT_REPLACEMENT_MESSAGE } from '../../paymentTermLabels';
 
 import type { IPaymentTerm } from '../../type';
 import type { IBoard } from '../../hooks/usePaymentTermForm';
@@ -37,7 +39,10 @@ interface GeneralInfoSectionProps {
 // Component
 // ---------------------------------------------------------------------------
 export function GeneralInfoSection({ formik, boards }: GeneralInfoSectionProps) {
-  const defaultSelectionDisabled = formik.values.status !== 'Active';
+  const defaultLabelId = useId();
+  const defaultHelpId = useId();
+  const isSavedDefault = Boolean(formik.initialValues.id && formik.initialValues.isDefaultTerm);
+  const defaultSelectionDisabled = isSavedDefault || formik.values.status !== 'Active';
   const conflict = formik.status?.nameConflict;
   const nameError =
     (conflict &&
@@ -97,6 +102,7 @@ export function GeneralInfoSection({ formik, boards }: GeneralInfoSectionProps) 
                 labelId="payment-term-status-label"
                 label="Status *"
                 name="status"
+                disabled={isSavedDefault && formik.values.status === 'Active'}
                 value={formik.values.status === 'Archived' ? 'Draft' : formik.values.status}
                 onChange={(event) => {
                   const status = event.target.value as 'Draft' | 'Active';
@@ -107,7 +113,9 @@ export function GeneralInfoSection({ formik, boards }: GeneralInfoSectionProps) 
                 }}
                 onBlur={formik.handleBlur}
               >
-                <MenuItem value="Draft">Draft</MenuItem>
+                <MenuItem value="Draft" disabled={isSavedDefault}>
+                  Draft
+                </MenuItem>
                 <MenuItem value="Active">Active</MenuItem>
               </Select>
               <FormHelperText>
@@ -187,14 +195,30 @@ export function GeneralInfoSection({ formik, boards }: GeneralInfoSectionProps) 
                   size="small"
                   checked={formik.values.isDefaultTerm}
                   disabled={defaultSelectionDisabled}
+                  slotProps={{
+                    input: {
+                      'aria-labelledby': defaultLabelId,
+                      'aria-describedby': isSavedDefault ? defaultHelpId : undefined,
+                    },
+                  }}
                   onChange={(event) => formik.setFieldValue('isDefaultTerm', event.target.checked)}
                 />
               }
               label={
                 <Box ml={0.5}>
-                  <Typography variant="body2" fontWeight={600}>
+                  <Typography id={defaultLabelId} variant="body2" fontWeight={600}>
                     Default Payment Term
                   </Typography>
+                  {isSavedDefault && (
+                    <Typography
+                      id={defaultHelpId}
+                      variant="caption"
+                      component="p"
+                      color="text.secondary"
+                    >
+                      {BOARD_DEFAULT_REPLACEMENT_MESSAGE}
+                    </Typography>
+                  )}
                 </Box>
               }
             />

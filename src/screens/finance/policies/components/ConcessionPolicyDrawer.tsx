@@ -6,7 +6,7 @@ import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import { Box, Stack, Drawer, Button, Typography } from '@mui/material';
+import { Box, Stack, Drawer, Button } from '@mui/material';
 
 import FinancePolicyDrawerHeader from './FinancePolicyDrawerHeader';
 import { useConcessionPolicyForm } from '../hooks/useConcessionPolicyForm';
@@ -133,29 +133,13 @@ function ConcessionPolicyDrawerSession({
                 </Stack>
               </Box>
             </Scrollbar>
-            {busy && (
-              <Stack
-                role="status"
-                alignItems="center"
-                justifyContent="center"
-                spacing={1.5}
-                sx={{
-                  position: 'absolute',
-                  inset: 0,
-                  zIndex: 1,
-                  bgcolor: (theme) => alpha(theme.palette.background.paper, 0.72),
-                }}
-              >
-                <Typography variant="body2">Saving policy…</Typography>
-              </Stack>
-            )}
           </Box>
           <ConcessionFooterActions isSaving={busy} onCancel={close} isEditing={Boolean(editData)} />
         </Box>
       </Drawer>
       <ConfirmDialog
         open={unsavedChangesDialog.value}
-        icon="warning"
+        icon={null}
         disableBackdropClick
         onClose={unsavedChangesDialog.onFalse}
         title="Discard Unsaved Changes?"

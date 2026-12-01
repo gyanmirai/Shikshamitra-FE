@@ -35,9 +35,11 @@ import type { VersionValueContext } from './finance-policy-version-formatters';
 
 interface VersionDiffTableProps {
   selectedVersion: PolicyVersion;
+  showChanges?: boolean;
   valueContext?: VersionValueContext;
   showSummary?: boolean;
   showChangeReason?: boolean;
+  compact?: boolean;
   collapsibleChanges?: boolean;
   showSavedDetails?: boolean;
   noChangesMessage?: string;
@@ -78,11 +80,16 @@ const SNAPSHOT_METADATA_FIELDS = new Set([
 
 function ChangesSection({
   collapsible,
+  compact,
+  hidden,
   children,
 }: {
+  hidden: boolean;
   collapsible: boolean;
+  compact: boolean;
   children: React.ReactNode;
 }) {
+  if (hidden) return null;
   if (!collapsible) return <Box>{children}</Box>;
 
   return (
@@ -90,6 +97,7 @@ function ChangesSection({
       title="Changes"
       helpText="Before shows the previous version's recorded value. After shows the selected version's value. The first version has no previous snapshot; a dash (—) means no value was recorded."
       helpLabel="Version changes information"
+      compact={compact}
       defaultExpanded
     >
       {children}
@@ -152,9 +160,11 @@ const renderValueCell = (fieldName: string, value: unknown, valueContext?: Versi
 
 function VersionDiffTable({
   selectedVersion,
+  showChanges = true,
   valueContext,
   showSummary = true,
   showChangeReason = true,
+  compact = false,
   collapsibleChanges = false,
   showSavedDetails = false,
   noChangesMessage = 'No changes recorded for this version.',
@@ -182,7 +192,7 @@ function VersionDiffTable({
   return (
     <Stack spacing={collapsibleChanges ? 1 : 2}>
       {showSummary && (
-        <Paper variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
+        <Paper variant="outlined" sx={{ p: compact ? 1.5 : 2, borderRadius: 2 }}>
           <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
             <Typography variant="subtitle1" component="h3">
               Version {selectedVersion.versionNumber}
@@ -193,7 +203,9 @@ function VersionDiffTable({
           <Stack
             direction={{ xs: 'column', sm: 'row' }}
             spacing={{ xs: 0.5, sm: 2 }}
-            sx={{ mt: 1 }}
+            useFlexGap
+            flexWrap="wrap"
+            sx={{ mt: compact ? 0.75 : 1 }}
           >
             <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
               By {selectedVersion.actor || 'System'}
@@ -202,13 +214,14 @@ function VersionDiffTable({
               {formatVersionTimestamp(selectedVersion.date)}
             </Typography>
           </Stack>
-          {showChangeReason && (
+          {showChangeReason && selectedVersion.changeReason?.trim() && (
             <Box sx={{ mt: 1.5, p: 1.5, borderRadius: 1.5, bgcolor: 'background.neutral' }}>
-              <Stack direction="row" spacing={0.5} alignItems="center">
+              <Stack direction="row" spacing={0.25} alignItems="center">
                 <Typography variant="caption" color="text.secondary">
                   Change reason
                 </Typography>
                 <CustomTooltip
+                  subtleShadow
                   placement="right"
                   arrow
                   title="The reason recorded when this version was created. Older snapshots may have no recorded reason."
@@ -224,13 +237,18 @@ function VersionDiffTable({
                 </CustomTooltip>
               </Stack>
               <Typography variant="body2" sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>
-                {selectedVersion.changeReason || 'No reason recorded'}
+                {selectedVersion.changeReason}
               </Typography>
             </Box>
           )}
         </Paper>
       )}
-      <ChangesSection key={selectedVersion.eventId} collapsible={collapsibleChanges}>
+      <ChangesSection
+        key={selectedVersion.eventId}
+        collapsible={collapsibleChanges}
+        compact={compact}
+        hidden={!showChanges}
+      >
         {!collapsibleChanges && (
           <Stack
             direction="row"
@@ -239,17 +257,23 @@ function VersionDiffTable({
             justifyContent="space-between"
             sx={{ mb: 1.5 }}
           >
-            <Stack direction="row" spacing={0.5} alignItems="center">
+            <Stack direction="row" spacing={0.25} alignItems="center">
               <Typography variant="subtitle1" component="h3">
                 Changes
               </Typography>
               <CustomTooltip
+                subtleShadow
                 placement="right"
                 arrow
                 title="Before shows the previous version's recorded value. After shows the selected version's value. The first version has no previous snapshot; a dash (—) means no value was recorded."
               >
                 <IconButton size="small" aria-label="Version changes information">
-                  <Iconify icon="lucide:info" width={16} sx={{ color: 'info.main' }} aria-hidden />
+                  <Iconify
+                    icon="lucide:info"
+                    width={16}
+                    sx={{ color: 'info.main' }}
+                    aria-hidden
+                  />
                 </IconButton>
               </CustomTooltip>
             </Stack>
@@ -269,21 +293,24 @@ function VersionDiffTable({
               sx={{
                 tableLayout: 'fixed',
                 '& th, & td': {
-                  verticalAlign: 'top',
+                  verticalAlign: compact ? 'middle' : 'top',
                   overflowWrap: 'anywhere',
                   px: { xs: 1, sm: 1.5 },
-                  py: 1.25,
+                  py: compact ? 0.75 : 1.25,
                 },
+                ...(compact && { '& tbody tr:last-of-type > *': { borderBottom: 0 } }),
               }}
             >
               <TableHead>
                 <TableRow>
                   <TableCell
                     sx={{
-                      width: {
-                        xs: valueContext?.policyType === 'proration' ? '34%' : '30%',
-                        sm: '30%',
-                      },
+                      width: compact
+                        ? '28%'
+                        : {
+                            xs: valueContext?.policyType === 'proration' ? '34%' : '30%',
+                            sm: '30%',
+                          },
                     }}
                   >
                     Field
@@ -326,6 +353,7 @@ function VersionDiffTable({
           key={`snapshot-${selectedVersion.eventId}`}
           title="Saved version details"
           helpText="The selected version's recorded policy settings. These details come from its saved snapshot."
+          compact={compact}
         >
           <FormSectionCard
             title={`Version ${selectedVersion.versionNumber}`}

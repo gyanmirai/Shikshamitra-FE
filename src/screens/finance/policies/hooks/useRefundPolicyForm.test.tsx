@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
   routingFetching: false,
   routingError: false,
   refetchRouting: vi.fn(),
+  activePolicies: { items: [] } as { items: { isDefault?: boolean }[] } | undefined,
+  activePoliciesFetching: false,
 }));
 
 vi.mock('react-redux', () => ({
@@ -56,6 +58,10 @@ vi.mock('src/redux/finance/financeRoutingApi', () => ({
 }));
 
 vi.mock('src/redux/finance/refundPolicy', () => ({
+  useGetRefundPoliciesQuery: () => ({
+    currentData: mocks.activePolicies,
+    isFetching: mocks.activePoliciesFetching,
+  }),
   useGetRefundPolicyByIdQuery: () => ({
     data: mocks.previousPolicyDetail,
     currentData: mocks.policyDetail,
@@ -89,8 +95,25 @@ describe('useRefundPolicyForm submission validation', () => {
     mocks.routingData = {};
     mocks.routingFetching = false;
     mocks.routingError = false;
+    mocks.activePolicies = { items: [] };
+    mocks.activePoliciesFetching = false;
     mocks.createPolicy.mockReturnValue({ unwrap: vi.fn().mockResolvedValue({}) });
     mocks.updatePolicy.mockReturnValue({ unwrap: vi.fn().mockResolvedValue({}) });
+  });
+
+  it('recognizes a missing active default only from a completed year-scoped lookup', () => {
+    mocks.activePoliciesFetching = true;
+    const { result, rerender } = renderHook(() => useRefundPolicyForm({ open: true, onClose: vi.fn() }));
+    expect(result.current.automaticallyDefault).toBe(false);
+
+    mocks.activePoliciesFetching = false;
+    rerender();
+    expect(result.current.automaticallyDefault).toBe(true);
+    expect(result.current.formik.values.isDefault).toBe(false);
+
+    mocks.activePolicies = { items: [{ isDefault: true }] };
+    rerender();
+    expect(result.current.automaticallyDefault).toBe(false);
   });
 
   it('blocks submit during the initial edit query frame even before fetching starts', async () => {

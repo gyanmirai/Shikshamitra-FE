@@ -10,20 +10,24 @@ vi.mock('react-redux', () => ({
 
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 
-it('shows the record and consequence, and dismisses through the header close control', () => {
+it('shows a warning with the record and consequence and uses the confirmation footer', () => {
   const onClose = vi.fn();
   render(
     <ArchivePaymentTermDialog name="One Time Payment" onClose={onClose} onArchive={vi.fn()} />
   );
 
-  const dialog = within(screen.getByRole('dialog', { name: 'Archive Payment Term' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Archive Payment Term?' }));
   expect(dialog.getByText('One Time Payment')).toBeInTheDocument();
   expect(
-    dialog.getByText('Will no longer be available for new fee structures.')
+    dialog.getByText(/will no longer be available for new fee structures/)
   ).toBeInTheDocument();
+  expect(dialog.getByTestId('WarningAmberIcon')).toBeInTheDocument();
   expect(dialog.getByRole('textbox', { name: /Archive reason/ })).toBeRequired();
-  expect(dialog.getByRole('button', { name: 'Archive' })).toBeDisabled();
-  fireEvent.click(dialog.getByRole('button', { name: 'close' }));
+  const archive = dialog.getByRole('button', { name: 'Archive' });
+  expect(archive).toBeDisabled();
+  expect(archive).toHaveClass('MuiButton-containedInherit');
+  expect(dialog.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
   expect(onClose).toHaveBeenCalledOnce();
 });
 
@@ -40,7 +44,7 @@ it('rejects whitespace and submits a trimmed reason while locking dismissal duri
     <ArchivePaymentTermDialog name="One Time Payment" onClose={onClose} onArchive={onArchive} />
   );
 
-  const dialog = within(screen.getByRole('dialog', { name: 'Archive Payment Term' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Archive Payment Term?' }));
   const reason = dialog.getByRole('textbox', { name: /Archive reason/ });
   const archive = dialog.getByRole('button', { name: 'Archive' });
   fireEvent.change(reason, { target: { value: '   ' } });
@@ -53,7 +57,7 @@ it('rejects whitespace and submits a trimmed reason while locking dismissal duri
     expect(onArchive).toHaveBeenCalledExactlyOnceWith('Replaced by annual schedule')
   );
   expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
-  expect(dialog.getByRole('button', { name: 'close' })).toBeDisabled();
+  expect(reason).toBeDisabled();
   fireEvent.keyDown(reason, { key: 'Escape' });
   expect(onClose).not.toHaveBeenCalled();
 

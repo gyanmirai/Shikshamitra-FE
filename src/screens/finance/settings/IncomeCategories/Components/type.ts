@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { UseBooleanReturn } from 'src/hooks/use-boolean';
 
 import type { IParams } from 'src/components/customizabaleTable/types';
@@ -22,11 +23,7 @@ export interface IIncomeCategory {
 
 export interface IIncomeCategoryTableProps {
   data: IIncomeCategory[];
-  onAddIncomeCategory: any;
-  editData: IIncomeCategory | null;
-  open: boolean;
-  setOpenDialog: (value: boolean) => void;
-  setEditData: (value: IIncomeCategory | null) => void;
+  emptyAction?: ReactNode;
   onDelete: (row: IIncomeCategory) => void;
   onEdit: (row: IIncomeCategory) => void;
   isLoading?: boolean;

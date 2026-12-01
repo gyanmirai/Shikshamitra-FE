@@ -7,10 +7,12 @@ import { useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
+import { hasGrantedPermission } from 'src/utils/permissions';
 import { useFormik, setNestedObjectValues } from 'formik';
 import { financeNameSchema } from 'src/utils/finance-name';
 import { roundUpWithinAmount } from 'src/utils/whole-rupee-amount';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { financePermissions } from 'src/constants/finance-menu';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useGetFinanceRoutingOptionsQuery } from 'src/redux/finance/financeRoutingApi';
 import {
@@ -20,6 +22,7 @@ import {
 } from 'src/redux/finance/collectionPolicy';
 
 import { collectionPolicyPrerequisites } from '../utils/policy-prerequisites';
+import { willBecomeDefaultAutomatically } from '../utils/policy-default';
 import { computeSlabIssues } from '../components/collection/CollectionCommon';
 import { acceptsNumericDraft, validCollectionNumber } from '../collectionNumericLimits';
 import { useRefreshFinancePrerequisites } from '../../hooks/useRefreshFinancePrerequisites';
@@ -235,8 +238,11 @@ export function useCollectionPolicyForm({
   academicYearId = '',
 }: UseCollectionPolicyFormProps) {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
+  const canViewPolicies = useSelector((state: RootState) =>
+    hasGrantedPermission(state.auth.permissions, financePermissions.policies.collectionPolicyActions.view)
+  );
   const unsavedChangesDialog = useBoolean();
-  const effectiveAcademicYearId = academicYearId || currentYear?.id || '';
+  const effectiveAcademicYearId = editData?.academicYearId || academicYearId || currentYear?.id || '';
 
   const routingQuery = useGetFinanceRoutingOptionsQuery(
     { academicYearId: effectiveAcademicYearId, operation: 'collection-policy' },
@@ -248,20 +254,11 @@ export function useCollectionPolicyForm({
   };
   useRefreshFinancePrerequisites(refreshPrerequisites, open && Boolean(effectiveAcademicYearId));
 
-  // Load the current academic-year default so the form can explain that saving
-  // this selection will transfer the default designation to the new policy.
-  const { currentData: existingPoliciesData } = useGetCollectionPoliciesQuery(
+  const activePoliciesQuery = useGetCollectionPoliciesQuery(
     { academicYearId: effectiveAcademicYearId, status: 'Active', skipCount: 0, maxResultCount: 1 },
-    { skip: !open || !effectiveAcademicYearId }
+    { skip: !open || !effectiveAcademicYearId || !canViewPolicies, refetchOnMountOrArgChange: true }
   );
-  const otherDefaultPolicyName = useMemo(() => {
-    const items = existingPoliciesData?.items || [];
-    const currentDefault = items.find(
-      (p: any) =>
-        p.isDefault && p.id !== editData?.id && p.academicYearId === effectiveAcademicYearId
-    );
-    return currentDefault?.policyName as string | undefined;
-  }, [existingPoliciesData, editData?.id, effectiveAcademicYearId]);
+  const automaticallyDefault = willBecomeDefaultAutomatically(activePoliciesQuery);
 
   const [createPolicy, { isLoading: isCreating }] = useQueryAndMutation({
     type: 'mutation',
@@ -568,7 +565,7 @@ export function useCollectionPolicyForm({
     isSaving,
     unsavedChangesDialog,
     checks,
-    otherDefaultPolicyName,
+    automaticallyDefault,
     calcAmount,
     setCalcAmount,
     calcDaysLate,

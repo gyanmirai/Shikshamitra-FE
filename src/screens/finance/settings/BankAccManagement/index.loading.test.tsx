@@ -33,7 +33,7 @@ vi.mock('src/redux/service', async () => {
         if (args.url.startsWith('/bank-accounts/') && !args.url.endsWith('/versions')) return { data: { id: args.url.split('/').at(-1), academicYearId: transport.detailYear, bankName: 'Selected bank', maskedAccountNumber: '****9999', isActive: true } };
         return {
           data: {
-            items: [
+            items: transport.totalCount === 0 ? [] : [
               {
                 id: 'bank',
                 bankName: 'School bank',
@@ -73,8 +73,11 @@ vi.mock('./Components/BankAccountActivityDrawer', () => ({
 }));
 vi.mock('../components/AccountCategoryVersionDrawer', () => ({ default: () => null }));
 
-// Cold lazy imports can exceed the default DOM-query deadline on the local Windows test host.
-beforeAll(() => configure({ asyncUtilTimeout: 10000 }));
+beforeAll(async () => {
+  configure({ asyncUtilTimeout: 10000 });
+  // Prime the mocked lazy drawer so route tests exercise behavior without waiting on cold imports.
+  await import('./Components/BankAccountActivityDrawer');
+});
 afterAll(() => configure({ asyncUtilTimeout: 1000 }));
 
 beforeEach(() => {
@@ -116,12 +119,12 @@ it('does not navigate the route when the academic year hydrates', async () => {
   act(() => {
     store.dispatch({ type: 'changeYear', payload: 'year' });
   });
-  await screen.findByRole('button', { name: 'School bank' });
+  await screen.findByText('School bank');
   expect(navigation.replace).not.toHaveBeenCalled();
 });
 it('opens bank activity and restores the list when closed', async () => {
   show();
-  fireEvent.click(await screen.findByRole('button', { name: 'School bank' }));
+  fireEvent.click(await screen.findByRole('row', { name: 'View activity' }));
   expect(navigation.replace).not.toHaveBeenCalled();
   fireEvent.click(await screen.findByRole('button', { name: 'Close activity' }));
   expect(new URLSearchParams(window.location.search).has('bankActivity')).toBe(false);
@@ -129,7 +132,7 @@ it('opens bank activity and restores the list when closed', async () => {
 });
 it('settles the real bank table after the initial request without repeated requests', async () => {
   show();
-  await screen.findByRole('button', { name: 'School bank' });
+  await screen.findByText('School bank');
   await waitFor(() => expect(screen.getByText('1–1 of 1')).toBeVisible());
   expect(transport.calls.filter((call) => call.url === '/bank-accounts')).toHaveLength(1);
   expect(transport.calls[0].timeout).toBe(30000);
@@ -138,16 +141,25 @@ it('shows a failed request with Retry rather than the no-accounts message', asyn
   transport.fail = true;
   show();
   await screen.findByText('Bank list unavailable');
-  expect(screen.queryByText(/Bank Account Data Not Found/)).not.toBeInTheDocument();
+  expect(screen.queryByText('No bank accounts yet')).not.toBeInTheDocument();
   transport.fail = false;
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-  await screen.findByRole('button', { name: 'School bank' });
+  await screen.findByText('School bank');
   expect(transport.calls.filter((call) => call.url === '/bank-accounts')).toHaveLength(2);
+});
+it('opens the create dialog through the add button on an empty bank list', async () => {
+  transport.totalCount = 0;
+  show();
+  expect(await screen.findByText('No bank accounts yet')).toBeVisible();
+  const emptyAction = screen.getByRole('button', { name: 'Add Bank Account' });
+  expect(emptyAction).toHaveClass('MuiButton-contained', 'MuiButton-sizeSmall');
+  fireEvent.click(emptyAction);
+  expect(screen.getByRole('dialog', { name: 'Add Bank Account' })).toBeVisible();
 });
 it('waits for academic context without reporting an empty bank list', () => {
   show('');
   expect(screen.getByText(/Select an academic year to load bank accounts/)).toBeVisible();
-  expect(screen.queryByText(/Bank Account Data Not Found/)).not.toBeInTheDocument();
+  expect(screen.queryByText('No bank accounts yet')).not.toBeInTheDocument();
   expect(transport.calls).toHaveLength(0);
 });
 

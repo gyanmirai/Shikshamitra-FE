@@ -15,13 +15,24 @@ import { financePermissions } from 'src/constants/finance-menu';
 import 'simplebar-react/dist/simplebar.min.css';
 import { readyFixture, pinnedPolicyFixture, incompleteHeadsFixture } from './mock-api';
 
+const policyPermissions = [
+  financePermissions.policies.collectionPolicyActions,
+  financePermissions.policies.refundPolicyActions,
+  financePermissions.policies.prorationPolicyActions,
+];
+const currentYear = { id: 'year', name: '2026–27' };
 const store = configureStore({
   reducer: {
     confirmPopup: confirmPopupReducer,
+    globalState: (state = { currentYear, academicYears: [currentYear] }) => state,
     auth: (
       state = {
         permissions: [
           { name: financePermissions.fees.settings.feeStructureActions.create, isGranted: true },
+          ...policyPermissions.flatMap(({ view, create }) => [
+            { name: view, isGranted: true },
+            { name: create, isGranted: true },
+          ]),
         ],
       }
     ) => state,
@@ -41,16 +52,21 @@ function ThemeControls() {
   );
 }
 function Fixture() {
-  const missingPolicies = new URLSearchParams(window.location.search).has('missingPolicies');
+  const params = new URLSearchParams(window.location.search);
+  const missingPolicies = params.has('missingPolicies');
+  const viewOnly = params.has('view-only');
   const [configured, setConfigured] = React.useState(
     missingPolicies || new URLSearchParams(window.location.search).has('warnings')
   );
   const [pinned, setPinned] = React.useState(false);
   const [incomplete, setIncomplete] = React.useState(false);
-  const [workspace, setWorkspace] = React.useState(() => {
-    const params = new URLSearchParams(window.location.search);
-    return params.has('revision-name') || params.has('delete-drafts');
-  });
+  const [workspace, setWorkspace] = React.useState(
+    viewOnly ||
+    params.has('revision-name') ||
+    params.has('delete-drafts') ||
+    params.has('empty-policy-catalogues') ||
+    params.has('slow-publish')
+  );
   return (
     <Provider store={store}>
       <ThemeProvider theme={createTheme(defaultSettings)}>
@@ -153,6 +169,7 @@ function Fixture() {
               >
                 {workspace ? (
                   <FeeStructureWorkspaceDialog
+                    viewOnly={viewOnly}
                     editData={{
                       id: 'metadata',
                       name: 'Main fee structure',

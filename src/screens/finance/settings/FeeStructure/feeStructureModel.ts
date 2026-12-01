@@ -7,6 +7,8 @@ import type {
 } from 'src/redux/finance/feeStructureWorkspace';
 
 export type StructurePolicyFamily = Exclude<PolicyFamily, 'concession'>;
+export const feeStructureNameMaxLength = 60;
+export const feeStructureNameLengthError = `Use at most ${feeStructureNameMaxLength} characters.`;
 export const structurePolicyFamilies: StructurePolicyFamily[] = [
   'collection',
   'refund',

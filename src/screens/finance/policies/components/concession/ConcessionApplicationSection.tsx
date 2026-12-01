@@ -54,7 +54,7 @@ export default function ConcessionApplicationSection({ formik }: { formik: any }
           />
           <Typography variant="caption" color="text.secondary">
             {formik.values.autoCreateRefund
-              ? 'The paid concession creates linked refund requests for separate review and payout.'
+              ? 'Approving the concession creates approved refunds for the paid amount. Staff record the payout in Refunds.'
               : 'The paid concession remains refundable. Create the linked refund requests manually after approval.'}
           </Typography>
         </Stack>

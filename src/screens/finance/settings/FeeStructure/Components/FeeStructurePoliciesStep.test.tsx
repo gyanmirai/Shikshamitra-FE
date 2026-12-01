@@ -33,6 +33,7 @@ it('shows policy-list loading state, keeps cached choices during refresh and the
     name: 'School collection',
     versionNumber: 1,
     isCurrent: true,
+    isDefault: true,
   };
   const subject = (policies: (typeof choice)[], loading: boolean) => (
     <Provider store={configureStore({ reducer: (value = { confirmPopup: {} }) => value })}>
@@ -62,7 +63,9 @@ it('shows policy-list loading state, keeps cached choices during refresh and the
   view.rerender(subject([choice], true));
   expect(screen.queryByRole('status', { name: 'Loading collection policy choices' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Preview School collection version 1' })).toBeVisible();
-  expect(screen.getByText('Loading more policies…')).toBeVisible();
+  expect(screen.queryByRole('img', { name: 'Default policy' })).toBeNull();
+  expect(screen.getByRole('progressbar', { name: 'Loading more policies' })).toBeVisible();
+  expect(screen.queryByText('Loading more policies…')).toBeNull();
 
   view.rerender(subject([], false));
   expect(screen.queryByRole('status', { name: 'Loading collection policy choices' })).toBeNull();
@@ -247,7 +250,7 @@ it('reports an older fee structure API separately from a permission denial', () 
 });
 
 it.each(['collection', 'refund'] as const)(
-  'marks %s coverage as matched only when every structure head has a matching known row',
+  'marks an attached %s policy as complete without repeating its coverage details',
   (family) => {
     const candidate = {
       ...structureCandidate(),
@@ -302,7 +305,7 @@ it.each(['collection', 'refund'] as const)(
     const { container, rerender } = render(renderStep(rows));
     const matchedIcon = () => container.querySelector(`[data-icon="${GlobalIcons.approvedIcon}"]`);
     expect(matchedIcon()).not.toBeNull();
-    expect(screen.getByRole('img', { name: 'Default policy' })).toBeVisible();
+    expect(screen.getByText('Default', { exact: true })).toBeVisible();
     expect(screen.queryByText(/Version 9|v9|· Default/)).toBeNull();
     rerender(
       renderStep([
@@ -310,17 +313,17 @@ it.each(['collection', 'refund'] as const)(
         { ...rows[1], treatment: family === 'collection' ? 'No late fee' : 'Excluded' },
       ])
     );
-    expect(matchedIcon()).toBeNull();
-    expect(screen.getByText(/1 of 2 fee heads/)).toBeVisible();
+    expect(matchedIcon()).not.toBeNull();
+    expect(screen.queryByText(/1 of 2 fee heads/)).toBeNull();
     rerender(renderStep([rows[0]]));
-    expect(matchedIcon()).toBeNull();
-    expect(screen.getByText('Coverage details unavailable')).toBeVisible();
+    expect(matchedIcon()).not.toBeNull();
+    expect(screen.queryByText('Coverage details unavailable')).toBeNull();
     rerender(renderStep([{ ...rows[0], treatment: 'Unrecognized' }, rows[1]]));
-    expect(matchedIcon()).toBeNull();
-    expect(screen.getByText('Coverage details unavailable')).toBeVisible();
+    expect(matchedIcon()).not.toBeNull();
+    expect(screen.queryByText('Coverage details unavailable')).toBeNull();
     rerender(renderStep(undefined));
-    expect(matchedIcon()).toBeNull();
-    expect(screen.getByText('Coverage details unavailable')).toBeVisible();
+    expect(matchedIcon()).not.toBeNull();
+    expect(screen.queryByText('Coverage details unavailable')).toBeNull();
   }
 );
 
@@ -389,7 +392,7 @@ it.each([
   { state: 'explicit nondefault', metadata: { isDefault: false }, showStar: false },
   { state: 'unknown default status', metadata: { isDefault: undefined }, showStar: false },
 ])(
-  'preserves the published policy name and verifies its default star: $state',
+  'preserves the published policy name and verifies its Default chip: $state',
   ({ metadata, showStar }) => {
     const catalog = { items: [], loading: false, error: false, retry: vi.fn() };
     render(
@@ -441,8 +444,8 @@ it.each([
     expect(screen.getByText('Published policy name')).toBeVisible();
     expect(screen.queryByText('Current catalog name')).toBeNull();
     expect(screen.queryByText(/v7|· Default/)).toBeNull();
-    const star = screen.queryByRole('img', { name: 'Default policy' });
-    if (showStar) expect(star).toBeVisible();
-    else expect(star).toBeNull();
+    const defaultChip = screen.queryByText('Default', { exact: true });
+    if (showStar) expect(defaultChip).toBeVisible();
+    else expect(defaultChip).toBeNull();
   }
 );

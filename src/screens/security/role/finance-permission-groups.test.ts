@@ -51,6 +51,14 @@ describe('Finance grouped action enforcement', () => {
       .every((grant) => !grant.isGranted)).toBe(true);
   });
 
+  it('groups adjustment approval and rejection under Add and keeps Delete separate', () => {
+    const base = 'Finance.Fees.Adjustment';
+    const entries = catalogue(base, ['View', 'Add', 'Approve', 'Reject', 'Delete']);
+    expect(getNodeActionPermissionNamesForAction(base, 'Add', entries))
+      .toEqual(['Add', 'Approve', 'Reject'].map((action) => `${base}.${action}`));
+    expect(getNodeActionPermissionNamesForAction(base, 'Delete', entries)).toEqual([`${base}.Delete`]);
+  });
+
   it('bulk operations include collapsed children and revoke hidden grants without granting bypasses', () => {
     const refund = 'Finance.Fees.Refund';
     const all = [...grants, ...catalogue(refund, ['View', 'Add', 'Edit', 'Approve', 'Delete', 'OverrideMakerChecker', 'FutureAction'])];

@@ -13,13 +13,13 @@ import { SectionCard, CollectionInfoTip } from './CollectionCommon';
 
 interface CollectionGeneralSectionProps {
   formik: any;
-  otherDefaultPolicyName?: string;
+  automaticallyDefault?: boolean;
   activeEdit?: boolean;
 }
 
 export default function CollectionGeneralSection({
   formik,
-  otherDefaultPolicyName,
+  automaticallyDefault = false,
   activeEdit = false,
 }: CollectionGeneralSectionProps) {
   return (
@@ -57,8 +57,7 @@ export default function CollectionGeneralSection({
 
         <Grid size={{ xs: 12, sm: 5 }}>
           <ShakingTextField error={formik.touched.status && Boolean(formik.errors.status)}>
-            <CustomSelect<'label' | 'value' | 'caption', false>
-              optionDescriptionKey="caption"
+            <CustomSelect
               fullWidth
               size="small"
               label="Status *"
@@ -66,12 +65,8 @@ export default function CollectionGeneralSection({
               labelKey="label"
               valueKey="value"
               options={[
-                {
-                  value: 'Draft',
-                  label: 'Draft',
-                  caption: 'Save for review before making it active.',
-                },
-                { value: 'Active', label: 'Active', caption: 'Available for fee structures.' },
+                { value: 'Draft', label: 'Draft' },
+                { value: 'Active', label: 'Active' },
               ]}
 
               value={formik.values.status}
@@ -124,8 +119,7 @@ export default function CollectionGeneralSection({
             checked={Boolean(formik.values.isDefault)}
             currentDefault={Boolean(formik.initialValues.isDefault)}
             onChange={(checked) => formik.setFieldValue('isDefault', checked)}
-            otherDefaultPolicyName={otherDefaultPolicyName}
-            showReplacementNotice={false}
+            automaticallyDefault={automaticallyDefault}
           />
         </Grid>
 

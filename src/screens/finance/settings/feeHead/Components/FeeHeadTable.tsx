@@ -1,6 +1,7 @@
 import type { IColumn } from 'src/components/customizabaleTable/types';
 
 import { LoadingButton } from '@mui/lab';
+import { Add } from '@mui/icons-material';
 import React, { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
@@ -11,12 +12,12 @@ import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { Alert, Box, Button, Chip, Stack, Switch, TextField, Typography } from '@mui/material';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
-import FeeHeadDependencies from '../../components/FeeHeadDependencies';
 import {
   useGetFeeHeadByIdQuery,
   usePatchFeeHeadMutation,
 } from 'src/redux/feeHeadManage/feeHeadManageApi';
 
+import FeeHeadDependencies from '../../components/FeeHeadDependencies';
 import { useFinancePermissions } from '../../../hooks/useFinancePermissions';
 
 import type { IFeeHead, IFeeHeadTableProps } from './type';
@@ -205,27 +206,22 @@ const FeeHeadTable: React.FC<IFeeHeadTableProps> = ({
       <CustomizableTable
         tableId="fee-head-data-table"
         isLoading={isLoading}
-        noDataText={
-          <>
-            Fee Head Data Not Found{' '}
-            <Box
+        noDataText="No fee heads found."
+        emptyAction={
+          access.canAdd ? (
+            <Button
+              size="small"
+              startIcon={<Add />}
+              variant="contained"
+              sx={{ px: '32px' }}
               onClick={() => {
-                if (!access.canAdd) return;
-                onAddFeeHead.onTrue();
                 setEditData(null);
-              }}
-              color="primary.main"
-              fontWeight={600}
-              sx={{
-                '&:hover': {
-                  cursor: 'pointer',
-                  textDecoration: 'underline',
-                },
+                onAddFeeHead.onTrue();
               }}
             >
-              Add Fee Head
-            </Box>
-          </>
+              Fee Head
+            </Button>
+          ) : undefined
         }
         columns={columns}
         data={data || []}
@@ -243,6 +239,7 @@ const FeeHeadTable: React.FC<IFeeHeadTableProps> = ({
       />
       <ConfirmDialog
         open={statusConfirm.value}
+        icon="info"
         disableCancel={isStatusLoading}
         disableEscapeKeyDown={isStatusLoading}
         disableBackdropClick={isStatusLoading}

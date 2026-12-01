@@ -309,7 +309,7 @@ const FeeRefund = () => {
             }}
           >
             <Box sx={{ minWidth: 0, flex: 1 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                 <Typography variant="h5" sx={{ lineHeight: 1.25 }}>
                   {selectedMode === 'Approve'
                     ? 'Approve Request'
@@ -318,6 +318,7 @@ const FeeRefund = () => {
                       : 'Reject Request'}
                 </Typography>
                 <CustomTooltip
+                  subtleShadow
                   arrow
                   placement="right"
                   sx={{ textAlign: 'justify' }}

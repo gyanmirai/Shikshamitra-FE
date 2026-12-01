@@ -27,6 +27,7 @@ interface VersionSidebarProps {
   onSelectVersion: (id: string) => void;
   isLatestPage?: boolean;
   pagination?: React.ReactNode;
+  compact?: boolean;
 }
 
 function VersionSidebar({
@@ -35,6 +36,7 @@ function VersionSidebar({
   onSelectVersion,
   isLatestPage = true,
   pagination,
+  compact = false,
 }: VersionSidebarProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const searchLabel = pagination ? 'Search this page' : 'Search versions';
@@ -58,28 +60,32 @@ function VersionSidebar({
     <Paper
       variant="outlined"
       sx={{
-        height: 1,
-        p: 1.5,
+        height: compact ? 'auto' : 1,
+        maxHeight: compact ? { xs: pagination ? 248 : 208, md: '100%' } : undefined,
+        p: compact ? 1.25 : 1.5,
         display: 'flex',
         flexDirection: 'column',
         borderRadius: 2,
         minHeight: 0,
       }}
     >
-      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1.5 }}>
-        <Stack direction="row" spacing={0.5} alignItems="center">
+      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: compact ? 1 : 1.5 }}>
+        <Stack direction="row" spacing={0.25} alignItems="center">
           <Typography variant="subtitle1" component="h3">
             Versions
           </Typography>
-          <CustomTooltip
-            arrow
-            placement="right"
-            title={`Versions are listed newest first. Latest marks the newest recorded snapshot. ${searchHelp}`}
-          >
-            <IconButton size="small" aria-label="Versions information">
-              <Iconify icon="lucide:info" width={16} sx={{ color: 'info.main' }} aria-hidden />
-            </IconButton>
-          </CustomTooltip>
+          {!compact && (
+            <CustomTooltip
+              subtleShadow
+              arrow
+              placement="right"
+              title={`Versions are listed newest first. Latest marks the newest recorded snapshot. ${searchHelp}`}
+            >
+              <IconButton size="small" aria-label="Versions information">
+                <Iconify icon="lucide:info" width={16} sx={{ color: 'info.main' }} aria-hidden />
+              </IconButton>
+            </CustomTooltip>
+          )}
         </Stack>
         <Label color="default">
           {searchQuery.trim() ? `${filteredVersions.length} / ${versions.length}` : versions.length}
@@ -111,7 +117,7 @@ function VersionSidebar({
             ) : null,
           },
         }}
-        sx={{ mb: 1.5 }}
+        sx={{ mb: compact ? 1 : 1.5 }}
       />
       <Scrollbar sx={{ flex: 1, minHeight: 0 }}>
         {filteredVersions.length === 0 ? (
@@ -136,7 +142,8 @@ function VersionSidebar({
                 onClick={() => onSelectVersion(version.eventId)}
                 sx={{
                   width: 1,
-                  p: 1.5,
+                  px: compact ? 1 : 1.5,
+                  py: compact ? 0.75 : 1.5,
                   borderRadius: 1,
                   textAlign: 'left',
                   alignItems: 'flex-start',

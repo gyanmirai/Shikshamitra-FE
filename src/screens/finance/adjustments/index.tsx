@@ -4,17 +4,19 @@ import type { RootState } from 'src/redux/store';
 
 import { Suspense, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { Box, Card, Button, Typography } from '@mui/material';
+import { Alert, Box, Card, Button, Typography } from '@mui/material';
 import { FinanceListSkeleton } from 'src/screens/finance/components/FinanceContentSkeletons';
 import { GlobalIcons } from 'src/utils/icons';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { Iconify } from 'src/components/iconify';
 import CustomDialog from 'src/components/customDialog';
+import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { shikshaMitraToast } from 'src/components/toast';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { financePaths, financePermissions } from 'src/constants/finance-menu';
 import { useFinanceFormClose } from 'src/hooks/use-finance-form-close';
 import { useFinanceAcademicFilters } from 'src/screens/finance/hooks/useFinanceAcademicFilters';
+import { useGetFeeAdjustmentQuery } from 'src/redux/finance/adjustments/adjustmentApi';
 import type { IAdjustmentFullFormValues } from './types/adjustmentFormValues';
 import type { AdjustmentRequest } from './types/adjustment.types';
 
@@ -26,6 +28,7 @@ import ApplyAdjustmentScreen from './components/ApplyAdjustmentScreen';
 import { useFinancePermissions } from '../hooks/useFinancePermissions';
 import { AdjustmentStatusEnum } from './enums/adjustment.enum';
 import AdjustmentApproveRejectForm from './components/AdjustmentApproveRejectForm';
+import { buildAdjustmentEditValues } from './types/adjustmentFormValues';
 
 export default function Adjustments() {
   const access = useFinancePermissions(financePermissions.fees.adjustment);
@@ -33,14 +36,23 @@ export default function Adjustments() {
   const canCreateAdjustment =
     access.canAdd && academicFilters.requestCapabilities?.adjustment.add === true;
   const user = useSelector((state: RootState) => state.auth.user);
-  const [mode, setMode] = useState<'list' | 'create' | 'apply'>('list');
+  const [mode, setMode] = useState<'list' | 'create' | 'edit' | 'apply'>('list');
   const [selected, setSelected] = useState<AdjustmentRequest | null>(null);
   const [viewOpen, setViewOpen] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<AdjustmentRequest | null>(null);
   const [fromView, setFromView] = useState(false);
   const [workflowBusy, setWorkflowBusy] = useState(false);
   const completed = useRef(false);
-  const { createAdjustment, rejectAdjustment, isCreating, isRejecting } = useAdjustment();
+  const { createAdjustment, deleteAdjustment, rejectAdjustment, isCreating, isDeleting, isRejecting } = useAdjustment();
+  const { currentData: editDetail, isError: editError } = useGetFeeAdjustmentQuery(
+    selected?.id ?? '',
+    { skip: mode !== 'edit' || !access.canAdd || !selected }
+  );
+  const editing = mode === 'edit' && access.canAdd;
+  const canEditCurrentDetail = editing &&
+    editDetail?.academicYearId === academicFilters.filterPayload?.academicYearId &&
+    editDetail?.availableActions?.includes('Edit');
   const busy = workflowBusy || isCreating;
   const canReview = (row: AdjustmentRequest, action: 'Approve' | 'Reject') =>
     Boolean(
@@ -87,8 +99,15 @@ export default function Adjustments() {
     setRejectOpen(true);
   };
   const submit = async (values: IAdjustmentFullFormValues) => {
-    if (!canCreateAdjustment) throw new Error('Adjustment initiation is unavailable.');
-    const result = await createAdjustment(values);
+    if (mode === 'edit' && !canEditCurrentDetail)
+      throw new Error('This adjustment can no longer be edited.');
+    if (mode === 'create' && !canCreateAdjustment)
+      throw new Error('Adjustment initiation is unavailable.');
+    const result = await createAdjustment(values, mode === 'edit' ? selected?.id : undefined);
+    if (mode === 'edit') {
+      shikshaMitraToast.success({ message: 'Adjustment request updated.' });
+      return;
+    }
     let message = 'Adjustment request submitted successfully.';
     if (result.status === AdjustmentStatusEnum.Approved) {
       message = 'Adjustment approved and applied successfully.';
@@ -117,8 +136,19 @@ export default function Adjustments() {
       shikshaMitraToast.error({ message: parseApiProblemDetail(error).detail });
     }
   };
-  const title =
-    mode === 'create' ? 'Create Adjustment' : mode === 'apply' ? 'Apply Adjustment' : 'Adjustments';
+  const deletePendingAdjustment = async () => {
+    if (!deleteTarget || !access.canDelete) return;
+    try {
+      await deleteAdjustment(deleteTarget.id);
+      setDeleteTarget(null);
+      shikshaMitraToast.success({ message: 'Pending adjustment deleted.' });
+    } catch (error) {
+      shikshaMitraToast.error({ message: parseApiProblemDetail(error).detail });
+    }
+  };
+  const title = {
+    list: 'Adjustments', create: 'Create Adjustment', edit: 'Edit Adjustment', apply: 'Apply Adjustment',
+  }[mode];
 
   return (
     <Box sx={{ height: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
@@ -127,6 +157,8 @@ export default function Adjustments() {
         description={
           mode === 'create'
             ? 'Select the student, source fee installments and amount to request an adjustment.'
+            : mode === 'edit'
+              ? 'Update the pending request’s fee installments, amounts or remarks.'
             : mode === 'apply'
               ? 'Allocate the available adjustment to outstanding fees and review before applying.'
               : 'Create, review and apply non-cash student fee adjustments.'
@@ -181,8 +213,36 @@ export default function Adjustments() {
             }}
             onApprove={(row) => apply(row, false)}
             onReject={reject}
+            onEdit={(row) => {
+              if (!access.canAdd || !row.availableActions?.includes('Edit')) return;
+              setSelected(row);
+              setViewOpen(false);
+              setMode('edit');
+            }}
+            onDelete={(row) => {
+              if (access.canDelete && row.availableActions?.includes('Delete')) setDeleteTarget(row);
+            }}
           />
         </Suspense>
+      )}
+      {editing && (
+        <Card sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+          {editError || (editDetail && !canEditCurrentDetail) ? (
+            <Alert severity="warning">This adjustment is unavailable for editing.</Alert>
+          ) : !editDetail ? (
+            <FinanceListSkeleton label="Loading adjustment" columns={4} />
+          ) : (
+            <AdjustmentForm
+              key={editDetail.id}
+              initialData={buildAdjustmentEditValues(editDetail)}
+              replacingAdjustmentId={editDetail.id}
+              hideStudentInfoForm
+              onCancel={handleClose}
+              onSubmit={submit}
+              onBusyChange={setWorkflowBusy}
+            />
+          )}
+        </Card>
       )}
       {mode === 'create' && canCreateAdjustment && (
         <Card
@@ -270,6 +330,17 @@ export default function Adjustments() {
           </>
         )}
       </CustomDialog>
+      <ConfirmDialog
+        open={Boolean(deleteTarget) && access.canDelete}
+        onClose={() => { if (!isDeleting) setDeleteTarget(null); }}
+        title="Delete pending adjustment?"
+        content={`Delete the request for ${deleteTarget?.studentName ?? 'this student'} and release its reserved credit?`}
+        action={
+          <Button color="error" variant="contained" disabled={isDeleting} onClick={deletePendingAdjustment}>
+            Delete
+          </Button>
+        }
+      />
       {confirmation}
       {rejectConfirmation}
     </Box>

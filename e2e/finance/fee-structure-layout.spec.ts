@@ -1,6 +1,103 @@
 /* eslint-disable import/no-extraneous-dependencies -- Playwright is a test dependency. */
 import { test, expect } from '@playwright/test';
 
+test('reuses the original publication to create separate draft revisions', async ({ page }) => {
+  await page.goto('/?revision-name&published-revision');
+  const workspace = page.getByRole('dialog', { name: /^Manage Fee Structure/ });
+  const navigation = workspace.getByRole('list', { name: 'Fee structures' });
+  const source = navigation
+    .getByRole('button', { name: 'Class 5 Annual Fees', exact: true })
+    .filter({ hasText: 'Published' });
+  const create = workspace.getByRole('button', { name: 'Create Revision', exact: true });
+  const confirm = page
+    .getByRole('dialog', { name: 'Create Draft Revision' })
+    .getByRole('button', { name: 'Create Revision' });
+  for (const count of [1, 2]) {
+    await source.click();
+    await create.click();
+    await confirm.click();
+    await expect(navigation.getByText('Draft', { exact: true })).toHaveCount(count);
+    const name = workspace.getByRole('textbox', { name: 'Structure name' });
+    await expect(name).toBeEditable();
+    await expect(name).toHaveValue('Class 5 Annual Fees');
+  }
+  await expect(navigation.getByText('Published', { exact: true })).toHaveCount(2);
+});
+
+test('keeps the fee structure workspace read-only while browsing saved drafts', async ({ page }) => {
+  await page.goto('/?view-only');
+  const workspace = page.getByRole('dialog', { name: /^View Fee Structure/ });
+  await expect(workspace.getByText('View only', { exact: true })).toBeVisible();
+  const heads = workspace.getByRole('region', { name: 'Fee heads & terms' });
+  await expect(heads.getByText('Structure name', { exact: true })).toBeVisible();
+  await expect(heads.getByText('Class 5 Annual Fees', { exact: true })).toBeVisible();
+  await expect(heads.getByRole('textbox', { name: 'Structure name' })).toHaveCount(0);
+  await expect(workspace.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
+  await expect(workspace.getByRole('button', { name: 'Fee Head', exact: true })).toHaveCount(0);
+  await expect(workspace.getByRole('button', { name: 'Structure', exact: true })).toHaveCount(0);
+  await expect(workspace.getByRole('button', { name: 'Copy Structure' })).toHaveCount(0);
+  await expect(workspace.getByRole('button', { name: 'Delete Draft' })).toHaveCount(0);
+  await workspace.getByRole('button', { name: 'Step 2: Policies' }).click();
+  await expect(workspace.getByRole('button', { name: 'Change Collection Policy' })).toHaveCount(0);
+  await workspace.getByRole('button', { name: 'Step 3: Review', exact: true }).click();
+  await expect(workspace.getByText('Structure Summary', { exact: true })).toBeVisible();
+  await expect(workspace.getByRole('button', { name: 'Publish', exact: true })).toBeHidden();
+
+  await workspace.getByRole('tab', { name: 'Class 6', exact: true }).click();
+  await expect(heads.getByText('Class 6 Annual Fees', { exact: true })).toBeVisible();
+  await expect(workspace.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
+  await workspace.getByRole('button', { name: 'close' }).click();
+  await expect(workspace).toHaveCount(0);
+});
+
+test('creates a missing collection policy and returns to the current structure draft', async ({
+  page,
+}) => {
+  await page.goto('/?empty-policy-catalogues');
+  const workspace = page.getByRole('dialog', { name: /^Manage Fee Structure/ });
+  await workspace.getByRole('textbox', { name: 'Structure name' }).fill('Preserved draft');
+  await workspace.getByRole('button', { name: 'Step 2: Policies' }).click();
+  for (const family of ['Refund', 'Proration']) {
+    const name = `Create ${family} Policy`;
+    await workspace.getByRole('button', { name }).click();
+    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('heading', { name, exact: true })).toHaveCount(0);
+  }
+  await workspace.getByRole('button', { name: 'Create Collection Policy' }).click();
+  await page.getByRole('textbox', { name: /Policy name/ }).fill('Browser collection policy');
+  await page.getByRole('combobox', { name: /Status/ }).click();
+  await page.getByRole('option', { name: 'Active', exact: true }).click();
+  await page.getByRole('button', { name: 'Submit', exact: true }).click();
+  await expect(workspace.getByRole('button', { name: 'Step 2: Policies' })).toHaveAttribute(
+    'aria-current', 'step'
+  );
+  await workspace.getByRole('button', { name: 'Select Collection Policy' }).click();
+  await page
+    .getByRole('button', { name: 'Select Browser Collection Policy version 1', exact: true })
+    .click();
+  await expect(workspace.getByText('Browser Collection Policy', { exact: true })).toBeVisible();
+  await workspace.getByRole('button', { name: 'Back' }).click();
+  await expect(workspace.getByRole('textbox', { name: 'Structure name' })).toHaveValue(
+    'Preserved draft'
+  );
+});
+
+test('keeps publish loading in the confirmation button', async ({ page }) => {
+  await page.goto('/?slow-publish');
+  const workspace = page.getByRole('dialog', { name: /^Manage Fee Structure/ });
+  await workspace.getByRole('button', { name: 'Step 3: Review & publish' }).click();
+  await workspace.getByRole('button', { name: 'Publish', exact: true }).click();
+  const confirmation = page.getByRole('dialog', { name: 'Publish Fee Structure' });
+  await expect(confirmation.locator('.MuiDialogTitle-root svg')).toHaveCount(0);
+  const publish = confirmation.getByRole('button', { name: 'Publish', exact: true });
+  await publish.click();
+  await expect(publish).toBeDisabled();
+  await expect(confirmation.getByRole('progressbar')).toBeVisible();
+  await expect(page.getByText('Saving...', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Fee Structure Published' })).toBeVisible();
+});
+
 test('centers the empty fee heads and stretches the workspace divider', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
@@ -9,10 +106,10 @@ test('centers the empty fee heads and stretches the workspace divider', async ({
   await page.getByRole('button', { name: 'Open full-screen workspace', exact: true }).click();
   const workspace = page.getByRole('dialog').filter({ hasText: 'Manage Fee Structure' });
   await expect(workspace.getByRole('tab', { selected: true })).toHaveCSS(
-    'border-top-color',
-    'rgb(0, 0, 0)'
+    'border-top-width',
+    '0px'
   );
-  await workspace.getByRole('button', { name: 'Add Structure', exact: true }).click();
+  await workspace.getByRole('button', { name: 'Structure', exact: true }).click();
 
   const stepper = workspace.locator('.MuiStepper-vertical:visible');
   const divider = await stepper.evaluate((element) => ({
@@ -36,6 +133,11 @@ test('centers the empty fee heads and stretches the workspace divider', async ({
     };
   });
   expect(Math.abs(center.content - center.tableBody)).toBeLessThan(4);
+  await workspace.getByRole('textbox', { name: 'Structure name', exact: true }).fill('Annual fees');
+  await workspace.getByRole('button', { name: 'Draft', exact: true }).click();
+  await expect(
+    workspace.getByRole('alert').filter({ hasText: 'Add at least one fee head.' })
+  ).toBeVisible();
 });
 
 [
@@ -55,9 +157,19 @@ test('centers the empty fee heads and stretches the workspace divider', async ({
         .click();
       await page.getByRole('button', { name: 'Open full-screen workspace', exact: true }).click();
       const workspace = page.getByRole('dialog').filter({ hasText: 'Manage Fee Structure' });
+      const activeStepAppearance = () =>
+        workspace.locator('[aria-current="step"]').evaluate((step) => {
+          const labelStyle = getComputedStyle(step.querySelector('.MuiStepLabel-label')!);
+          return {
+            color: labelStyle.color,
+            weight: labelStyle.fontWeight,
+            highlight: getComputedStyle(step).backgroundColor,
+          };
+        });
       await expect(
         workspace.getByRole('button', { name: 'Step 1: Fee heads & terms' })
       ).toBeVisible();
+      const firstStepAppearance = await activeStepAppearance();
       await expect(
         workspace.getByRole('columnheader', { name: 'Annual amount', exact: true })
       ).toHaveCSS('text-align', 'left');
@@ -73,9 +185,9 @@ test('centers the empty fee heads and stretches the workspace divider', async ({
       expect(Math.abs(headerBounds!.width - cellBounds!.width)).toBeLessThan(1);
       await expect(workspace.getByRole('columnheader', { name: 'Actions', exact: true })).toHaveCSS(
         'text-align',
-        'center'
+        'left'
       );
-      const stepper = workspace.locator('.MuiStepper-horizontal:visible');
+      const stepper = workspace.locator('.MuiStepper-root:visible');
       const stepMetrics = await stepper.evaluate((element) => ({
         width: element.clientWidth,
         scroll: element.scrollWidth,
@@ -101,15 +213,17 @@ test('centers the empty fee heads and stretches the workspace divider', async ({
           .locator('xpath=ancestor::section')
           .getByRole('button', { name: 'Fee Head', exact: true })
       ).toBeVisible();
-      const longName = '8th Fee Structure GSEB — Annual Tuition, Transport and Activities '
-        .repeat(3)
-        .trim();
-      await workspace.getByRole('textbox', { name: 'Structure name', exact: true }).fill(longName);
+      const longName = '8th Fee Structure GSEB Annual Tuition Transport and Activities'.repeat(3);
+      const name = longName.slice(0, 60);
+      const nameField = workspace.getByRole('textbox', { name: 'Structure name', exact: true });
+      await nameField.fill(longName);
+      await expect(nameField).toHaveValue(name);
+      await expect(nameField).toHaveAccessibleDescription('60 / 60 characters');
       if (viewport.width < 1200)
         await workspace.getByRole('button', { name: /^Structures ·/ }).click();
       const list = page.getByRole('list', { name: 'Fee structures', exact: true });
       const selected = list.locator('[aria-current="true"]');
-      await expect(selected).toContainText(longName);
+      await expect(selected).toContainText(name);
       const nameMetrics = await selected.locator('.MuiTypography-root').evaluate((element) => ({
         wrapping: getComputedStyle(element).whiteSpace,
         width: element.clientWidth,
@@ -121,9 +235,9 @@ test('centers the empty fee heads and stretches the workspace divider', async ({
       await page.keyboard.press('Shift+Tab');
       await expect(selected).toBeFocused();
       await selected.hover();
-      await expect(page.getByRole('tooltip').filter({ hasText: longName })).toHaveCount(0);
+      await expect(page.getByRole('tooltip').filter({ hasText: name })).toHaveCount(0);
       await expect(list.getByRole('img', { name: 'Unsaved changes' })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Add Structure', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Structure', exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Copy Structure', exact: true })).toBeVisible();
       if (viewport.width < 1200)
         await page.getByRole('button', { name: 'Close Structures', exact: true }).click();
@@ -134,6 +248,7 @@ test('centers the empty fee heads and stretches the workspace divider', async ({
         page.getByRole('tooltip').filter({ hasText: "Name this class's fee structure" })
       ).toBeVisible();
       await workspace.getByRole('button', { name: 'Step 2: Policies', exact: true }).click();
+      expect(await activeStepAppearance()).toEqual(firstStepAppearance);
 
       await expect(
         workspace.getByRole('button', { name: 'Collection Policy information', exact: true })
@@ -141,6 +256,7 @@ test('centers the empty fee heads and stretches the workspace divider', async ({
       await workspace
         .getByRole('button', { name: 'Step 3: Review & publish', exact: true })
         .click();
+      expect(await activeStepAppearance()).toEqual(firstStepAppearance);
       await expect(
         workspace.getByRole('button', { name: 'Check Readiness', exact: true })
       ).toBeVisible();
@@ -150,7 +266,7 @@ test('centers the empty fee heads and stretches the workspace divider', async ({
         .click();
       await expect(
         workspace.getByRole('textbox', { name: 'Structure name', exact: true })
-      ).toHaveValue(longName);
+      ).toHaveValue(name);
       await page.screenshot({ path: testInfo.outputPath('fee-heads.png') });
     });
   });

@@ -1,9 +1,11 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
 import { financeModuleType, financePolicyType } from 'src/redux/tagTypes';
-import type { IProrationPolicy } from 'src/screens/finance/policies/types/finance-policy.types';
+import type { IProrationPolicy, IRefundPolicy } from 'src/screens/finance/policies/types/finance-policy.types';
 
 const policies = new Map<string, IProrationPolicy>();
-const cloneScenario = new URLSearchParams(window.location.search).get('clone');
+const refunds = new Map<string, IRefundPolicy>();
+const scenario = new URLSearchParams(window.location.search);
+const cloneScenario = scenario.get('clone');
 if (cloneScenario) {
   const source = {
     id: 'default-policy',
@@ -100,8 +102,12 @@ export const api = createApi({
         await new Promise((resolve) => setTimeout(resolve, 30000));
       return {
         data: [
-          { id: 'tuition', name: 'Tuition fee', academicYearId: 'synthetic-year' },
-          { id: 'transport', name: 'Transport fee', academicYearId: 'synthetic-year' },
+          { id: 'tuition', name: 'Tuition fee', academicYearId: 'synthetic-year', feeCategoryName: 'School fees' },
+          { id: 'transport', name: 'Transport fee', academicYearId: 'synthetic-year', feeCategoryName: 'School fees' },
+          ...(scenario.has('review') ? [
+            { id: 'school-hostel', name: 'Hostel fees', academicYearId: 'synthetic-year', feeCategoryName: 'School fees' },
+            { id: 'boarding-hostel', name: 'Hostel fees', academicYearId: 'synthetic-year', feeCategoryName: 'Boarding fees' },
+          ] : []),
           ...(new URLSearchParams(window.location.search).get('scroll') === 'long'
             ? Array.from({ length: 34 }, (_, index) => ({
                 id: `synthetic-${index + 3}`,
@@ -112,6 +118,33 @@ export const api = createApi({
         ],
       };
     }
+    if (args.url === '/finance-routing-options') {
+      return { data: {
+        incomeCategories: [],
+        expenseCategories: [{ id: 'school-expenses', label: 'School expenses' }],
+        bankAccounts: [{ id: 'school-bank', label: 'School bank - 1234' }],
+      } };
+    }
+    if (args.url === '/finance/refund-policies') {
+      if (args.method === 'POST') {
+        await new Promise((resolve) => setTimeout(resolve, 8500));
+        const id = `fixture-refund-${refunds.size + 1}`;
+        const becomesDefault = args.body.status === 'Active' &&
+          ![...refunds.values()].some((policy) => policy.status === 'Active' && policy.isDefault);
+        const policy: IRefundPolicy = {
+          ...args.body,
+          id,
+          isDefault: args.body.isDefault || becomesDefault,
+          version: 1,
+        };
+        refunds.set(id, policy);
+        return { data: policy };
+      }
+      const items = [...refunds.values()]
+        .filter((policy) => !args.params?.status || policy.status === args.params.status)
+        .sort((left, right) => Number(right.isDefault) - Number(left.isDefault));
+      return { data: { totalCount: items.length, items } };
+    }
     if (args.url === '/finance/proration-policies' && args.method !== 'POST') {
       const items = [...policies.values()].filter((policy) =>
         args.params?.status ? policy.status === args.params.status : policy.status !== 'Archived'
@@ -119,11 +152,15 @@ export const api = createApi({
       return { data: { totalCount: items.length, items } };
     }
     if (args.url === '/finance/proration-policies' || args.method === 'PUT') {
+      if (scenario.has('review')) await new Promise((resolve) => setTimeout(resolve, 8500));
       const id = args.method === 'PUT' ? args.url.split('/').pop() : 'fixture-policy';
+      const becomesDefault = scenario.has('review') && args.body.status === 'Active' &&
+        ![...policies.values()].some((policy) => policy.status === 'Active' && policy.isDefault);
       const policy: IProrationPolicy = {
         ...args.body,
         id,
         policyType: 'proration',
+        isDefault: args.body.isDefault || becomesDefault,
         policyCode: args.body.policyCode || 'PRO-01',
         description: args.body.description || '',
         version: (policies.get(id)?.version ?? 0) + 1,

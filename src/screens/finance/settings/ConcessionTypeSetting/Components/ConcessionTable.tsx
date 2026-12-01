@@ -11,8 +11,8 @@ import CustomTooltip from 'src/components/custom-tooltip';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { Stack, Button, TextField, Typography } from '@mui/material';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
-import { Box, Stack, Button, TextField, Typography } from '@mui/material';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { usePatchConcessionTypeStatusMutation } from 'src/redux/finance/concessionType';
 
@@ -261,22 +261,22 @@ const ConcessionTypeTable: React.FC<IConcessionTableProps> = ({
         wrapperProps={{ sx: { flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' } }}
         tableContainerProps={{ sx: { height: 1 } }}
         isLoading={isLoading}
-        noDataText={
-          <>
-            No concession types found.
-            {canAdd ? (
-              <Button
-                size="small"
-                variant="text"
-                onClick={() => {
-                  addConcessionType.onTrue();
-                  setEditData(null);
-                }}
-              >
-                Add Concession Type
-              </Button>
-            ) : null}
-          </>
+        noDataText="No concession types found."
+        emptyAction={
+          canAdd ? (
+            <Button
+              size="small"
+              color="inherit"
+              variant="contained"
+              startIcon={<Iconify icon={GlobalIcons.addIcon} />}
+              onClick={() => {
+                setEditData(null);
+                addConcessionType.onTrue();
+              }}
+            >
+              Concession Type
+            </Button>
+          ) : undefined
         }
         columns={columns}
         data={tableData || []}
@@ -295,51 +295,47 @@ const ConcessionTypeTable: React.FC<IConcessionTableProps> = ({
       />
       <ConfirmDialog
         open={statusConfirm.value}
+        icon={nextStatus ? 'info' : 'warning'}
         disableCancel={isStatusLoading}
         disableEscapeKeyDown={isStatusLoading}
-        disableBackdropClick={isStatusLoading}
+        disableBackdropClick={!nextStatus || isStatusLoading}
         onClose={() => {
           if (isStatusLoading) return;
           statusConfirm.onFalse();
           setStatusData(null);
           setDeactivationReason('');
         }}
-        title={nextStatus ? 'Restore Concession Type' : 'Archive Concession Type'}
+        title={nextStatus ? 'Restore Concession Type' : 'Archive Concession Type?'}
         content={
           <Stack spacing={2}>
-            <Typography variant="body2">
-              {nextStatus ? 'Restore' : 'Archive'}{' '}
-              <Box component="span" fontWeight="bold" color="text.primary">
-                {statusData?.name}
-              </Box>
-              ?
+            <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+              {nextStatus && 'Restore '}
+              <strong>{statusData?.name}</strong>
+              {nextStatus
+                ? '?'
+                : ' will be unavailable for new concession requests until restored. Existing requests will keep this type.'}
             </Typography>
             {!nextStatus && (
-              <>
-                <Typography variant="body2" color="text.secondary">
-                  Existing concession requests will keep this type. It will be hidden from new
-                  requests until you restore it.
-                </Typography>
-                <TextField
-                  fullWidth
-                  multiline
-                  minRows={2}
-                  size="small"
-                  label="Archive reason"
-                  required
-                  value={deactivationReason}
-                  onChange={(event) => setDeactivationReason(event.target.value)}
-                />
-              </>
+              <TextField
+                fullWidth
+                multiline
+                minRows={2}
+                size="small"
+                label="Archive reason"
+                required
+                value={deactivationReason}
+                onChange={(event) => setDeactivationReason(event.target.value)}
+              />
             )}
           </Stack>
         }
         action={
           <LoadingButton
+            type="button"
             startIcon={<Iconify icon={nextStatus ? 'mdi:restore' : 'mdi:archive-outline'} />}
             loading={isStatusLoading}
             variant="contained"
-            color={nextStatus ? 'primary' : 'warning'}
+            color={nextStatus ? 'primary' : 'inherit'}
             size="small"
             disabled={!nextStatus && !deactivationReason.trim()}
             onClick={async () => {

@@ -22,6 +22,7 @@ import { formatNumber } from 'src/utils/formate_number';
 import { CustomTabs } from 'src/components/custom-tabs';
 import CustomSelect from 'src/components/custom-select';
 import { financePaths } from 'src/constants/finance-menu';
+import { Scrollbar } from 'src/components/scrollbar';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { FormSectionHeader } from 'src/components/form-section-card';
@@ -260,6 +261,7 @@ function BankActivityContent({
       page: 1,
     }));
   const exportRows = async (request: TableExportRequest) => {
+    if (request.format === 'csv') throw new Error('Bank activity exports support Excel and PDF.');
     const blob = await exportActivity({
       bankAccountId: bank.id,
       query: {
@@ -411,7 +413,7 @@ function BankActivityContent({
         sx={{ px: { xs: 2, sm: 3 }, py: 2, borderBottom: 1, borderColor: 'divider', flexShrink: 0 }}
       >
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+          <Stack direction="row" spacing={0.5} alignItems="center" flexWrap="wrap" useFlexGap>
             <Typography
               id="bank-activity-title"
               variant="h6"
@@ -427,6 +429,7 @@ function BankActivityContent({
               {account.isActive ? 'Active' : 'Inactive'}
             </Label>
             <InfoTooltipIcon
+              compact
               label={`${bank.bankName  } information`}
               title={
                 `View credit and debit activity for this bank account. ${
@@ -521,7 +524,17 @@ function BankActivityContent({
           </Alert>
         ) : (
           <>
-            <Stack spacing={1} sx={{ flexShrink: 0, maxHeight: '50%', overflowY: 'auto' }}>
+            <Scrollbar
+              sx={{
+                flex: '0 0 auto',
+                maxHeight: '50%',
+                '& .simplebar-content': {
+                  display: 'flex',
+                  flexDirection: 'column',
+                  '& > * + *': { mt: 1 },
+                },
+              }}
+            >
               {!account.isActive && (
                 <Alert severity="info">
                   This account is inactive. Historical activity is available; new bank movements are
@@ -599,7 +612,7 @@ function BankActivityContent({
                   )}
                 </Box>
               </Collapse>
-            </Stack>
+            </Scrollbar>
             <Box
               sx={{
                 flex: 1,
