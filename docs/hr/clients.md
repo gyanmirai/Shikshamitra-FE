@@ -156,7 +156,7 @@ The durable payroll preview client is a pending coordinated release and requires
 The Run Payroll register reads the selected month through `/payroll/run/register` and passes the same criteria to the generic export.
 On direct entry, the academic year, boards, and signed-in user's scope requests start alongside session initialization.
 When the first register page is missing from the session cache, the client requests `rowsOnly=true` and the full register in parallel.
-If the opening rows arrive first, they show saved staff names and available values while the full register loads.
+If the opening rows arrive first, they show staff identities while payroll values, statuses, and row actions wait for the full register.
 If the full register arrives first, it renders immediately without waiting for the opening rows.
 Review, export, and locking continue to use the full register and their existing permission and freshness checks.
 The register cache key uses the actual request criteria, not the discovered preview ID. When a current preview completes and the loaded page belongs to a different generation, the screen refreshes that page once before allowing generation-bound actions.

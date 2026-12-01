@@ -265,9 +265,12 @@ Preview summary values come from the run-level readiness aggregate, including wh
 Unavailable checks are not shown as ready, and genuine zero totals remain visible.
 Closing the drawer restores focus without changing table selection, search, or pagination.
 Changing month or academic year closes the drawer and discards the previous context.
-Initial preparation uses table skeletons, while recalculation retains completed rows with localized progress.
+Initial preparation uses the shared table loader with no visible loading copy.
+When saved staff names arrive before payroll details, the register shows the names and leaves financial and review cells blank with a padded progress indicator above the table.
+Recalculation retains completed rows with localized progress.
 Search and pagination show table progress without labelling payroll outdated.
-Server-confirmed stale or superseded results show a single instruction above the table to recalculate payroll before continuing.
+Server-confirmed stale or superseded results show a bottom-right warning toast that instructs the operator to recalculate payroll before continuing.
+The toast clears when the state resolves or the operator leaves the month or academic year.
 Review, adjustment mutations, and locking require a current loaded preview.
 An explicit generate, refresh, or retry shows one completion toast after the requested run and its rows are ready, including empty results.
 Failures retain a Retry action, and navigation or changing month/year clears pending notifications.

@@ -2,6 +2,7 @@ import { Provider } from 'react-redux';
 import { api } from 'src/redux/service';
 import { createRoot } from 'react-dom/client';
 import { configureStore } from '@reduxjs/toolkit';
+import { Snackbar } from 'src/components/snackbar';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { hrPermissions } from 'src/constants/hr-menus';
@@ -54,6 +55,7 @@ createRoot(document.getElementById('root')!).render(
       theme={createTheme({ ...defaultSettings, colorScheme: dark ? 'dark' : 'light' })}
     >
       <CssBaseline />
+      <Snackbar />
       <LocalizationProvider dateAdapter={AdapterDayjs}>
         <Box sx={{ p: 2, minWidth: 0 }}>
           <Alert severity="info" sx={{ mb: 2 }}>

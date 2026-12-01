@@ -40,15 +40,26 @@ test('direct entry still shows saved staff when both register reads are slow', a
   const discovered = page.waitForResponse((response) =>
     new URL(response.url()).pathname === '/api/payroll/run/previews/run-1'
   );
-  await page.goto('/hr/payroll/run-payroll?month=2026-09');
+  await page.goto('/hr/payroll/run-payroll?month=2026-09&theme=dark');
   const register = page.getByRole('region', { name: 'Payroll Register' });
   try {
     await expect.poll(() => registerReads.length).toBe(2);
+    await expect(register).toHaveAttribute('aria-busy', 'true');
+    await expect(register.getByText(/Loading saved payroll/)).toHaveCount(0);
     // Model a slow first visit without sleeping in the browser test.
     await page.clock.fastForward(7000);
     releaseOpening();
     await expect(register.getByText('Asha Rao')).toBeVisible();
-    await expect(register.getByText('Showing saved staff rows. Loading payroll details…')).toBeVisible();
+    await expect(register).toHaveAttribute('aria-busy', 'true');
+    await expect(register.getByText(/Loading payroll details/)).toHaveCount(0);
+    const progress = register.getByRole('progressbar', { name: 'Loading payroll details' });
+    await expect(progress).toBeVisible();
+    const progressBounds = (await progress.boundingBox())!;
+    const toolbarBounds = (await register.getByRole('button', { name: 'Columns' }).boundingBox())!;
+    expect(toolbarBounds.y - (progressBounds.y + progressBounds.height)).toBeGreaterThan(20);
+    const cells = register.getByRole('row', { name: /Asha Rao/ }).getByRole('cell');
+    await expect(cells.nth(2)).toBeEmpty();
+    await expect(cells.nth(5)).toBeEmpty();
     await expect(register.getByRole('button', { name: 'View', exact: true })).toHaveCount(0);
     await expect(register.getByRole('checkbox', { name: 'Select payroll for Asha Rao' })).toHaveCount(0);
   } finally {
@@ -83,7 +94,7 @@ test('full payroll is available while the first names request is still pending',
     await expect(register.getByRole('button', { name: 'View', exact: true }).first())
       .toBeEnabled({ timeout: 4000 });
     await expect(register.getByText('Asha Rao')).toBeVisible();
-    await expect(register.getByText('Showing saved staff rows. Loading payroll details…')).toHaveCount(0);
+    await expect(register.getByRole('progressbar', { name: 'Loading payroll details' })).toHaveCount(0);
   } finally {
     releaseOpening();
   }
@@ -230,6 +241,96 @@ test('the register keeps payroll checks and server criteria in their standard co
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('button', { name: 'Payroll checks', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('warns about stale payroll outside the register and clears the warning after recalculation', async ({
+  page,
+}) => {
+  const warning = 'Payroll inputs changed. Recalculate payroll before continuing.';
+  await page.route('**/api/payroll/run/previews/run-1', async (route) => {
+    const response = await route.fetch();
+    const status = await response.json();
+    await route.fulfill({ response, json: { ...status, isCurrent: false } });
+  });
+  await page.goto('/hr/payroll/run-payroll?month=2026-09&previewRunId=run-1&actor=hr&theme=dark');
+  const register = page.getByRole('region', { name: 'Payroll Register' });
+  const toast = page.getByText(warning, { exact: true });
+  await expect(toast).toBeVisible();
+  const notifications = page.locator(
+    '[data-sonner-toaster][data-y-position="bottom"][data-x-position="right"]'
+  );
+  await expect(notifications.getByText(warning)).toBeVisible();
+  await expect(register.getByText(warning)).toHaveCount(0);
+  await register.getByRole('checkbox', { name: 'Select payroll for Asha Rao' }).check();
+  const unmark = register.getByRole('button', { name: 'Unmark', exact: true });
+  await expect(unmark).toBeDisabled();
+  await page.getByRole('button', { name: 'Recalculate payroll' }).click();
+  await expect(page.getByText('Payroll preview updated.', { exact: true })).toBeVisible();
+  await expect(toast).toHaveCount(0);
+  await expect(register.getByRole('checkbox', { name: 'Select payroll for Asha Rao' })).toBeEnabled();
+});
+
+test('Payroll Activity scopes events to the selected month and retries failed reads', async ({ page }) => {
+  let failFirstPage = true;
+  const auditRequests: URLSearchParams[] = [];
+  await page.route('**/api/hr/audit-events?*', async (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    auditRequests.push(query);
+    if (failFirstPage) {
+      failFirstPage = false;
+      await route.fulfill({ status: 503, json: { message: 'Synthetic audit outage' } });
+      return;
+    }
+    const month = query.get('payrollMonth');
+    const secondPage = query.get('skipCount') === '20';
+    const event = {
+      id: secondPage ? 'review-event' : 'lock-event',
+      entityType: 'payroll_run',
+      entityId: 'run-1',
+      entityName: 'September payroll',
+      action: secondPage ? 'payroll_reviewed' : 'payroll_locked',
+      actionLabel: secondPage ? 'Reviewed' : 'Locked',
+      actorDisplayName: secondPage ? 'Test Payroll Reviewer' : 'Test Payroll Approver',
+      occurredAt: '2026-09-30T12:00:00Z',
+      summary: secondPage ? 'Reviewed 1 payroll row.' : 'Locked 1 payroll row.',
+      changedFields: [],
+    };
+    await route.fulfill({
+      json: month === '2026-09' ? { items: [event], totalCount: 21 } : { items: [], totalCount: 0 },
+    });
+  });
+  await page.goto('/hr/payroll/run-payroll?month=2026-09&actor=auditor');
+  const activityButton = page.getByRole('button', { name: 'Payroll activity', exact: true });
+  await activityButton.click();
+  const activity = page.getByRole('dialog', { name: 'Payroll Activity' });
+  await expect(activity.getByText('Payroll activity could not be loaded.')).toBeVisible();
+  await activity.getByRole('button', { name: 'Retry' }).click();
+  await expect(activity.getByText('Actor: Test Payroll Approver')).toBeVisible();
+  await activity.getByRole('button', { name: 'Next' }).click();
+  await expect(activity.getByText('Actor: Test Payroll Reviewer')).toBeVisible();
+  await expect(activity.getByRole('button', { name: 'Next' })).toBeDisabled();
+  expect(auditRequests.map((query) => query.get('skipCount'))).toEqual(['0', '0', '20']);
+  auditRequests.forEach((query) => {
+    expect(query.get('payrollMonth')).toBe('2026-09');
+    expect(query.get('academicYearId')).toBe('year-2026');
+    expect(query.get('entityType')).toBe('payroll_run');
+  });
+
+  await page.keyboard.press('Escape');
+  await expect(activityButton).toBeFocused();
+  await page.getByRole('button', { name: /Choose date/ }).click();
+  await page.getByRole('radio', { name: 'October' }).click();
+  await expect(page).toHaveURL(/month=2026-10/);
+  await activityButton.click();
+  await expect(activity.getByText('No payroll activity has been recorded for this month.')).toBeVisible();
+  expect(auditRequests.at(-1)?.get('payrollMonth')).toBe('2026-10');
+  expect(auditRequests.at(-1)?.get('skipCount')).toBe('0');
+
+  const auditedReads = auditRequests.length;
+  await page.goto('/hr/payroll/run-payroll?month=2026-09&actor=hr');
+  await expect(page.getByRole('button', { name: 'Recalculate payroll' })).toBeEnabled();
+  await expect(activityButton).toHaveCount(0);
+  expect(auditRequests).toHaveLength(auditedReads);
 });
 
 test('aligns review actions with the register heading and keeps recalculation on the right', async ({
