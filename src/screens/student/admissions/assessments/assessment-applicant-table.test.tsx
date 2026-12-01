@@ -88,7 +88,7 @@ it('merges the outcome into Status and shows waived attendance as not required',
   expect(student.queryByText('Complete')).not.toBeInTheDocument();
 });
 
-it('places Status before the final Action column and opens read-only details from its button', () => {
+it('places Status before the final Actions column and opens read-only details from its button', () => {
   const onDetails = vi.fn();
   renderTable(
     [row('History action', { isActive: false, queue: 'completed' })],
@@ -97,7 +97,7 @@ it('places Status before the final Action column and opens read-only details fro
     onDetails
   );
   const headers = screen.getAllByRole('columnheader').map((header) => header.textContent?.trim());
-  expect(headers.slice(-2)).toEqual(['Status', 'Action']);
+  expect(headers.slice(-2)).toEqual(['Status', 'Actions']);
   expect(screen.queryByRole('columnheader', { name: /^Next Action\b/ })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'View details for History action' }));
   expect(onDetails).toHaveBeenCalledOnce();

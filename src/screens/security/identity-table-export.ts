@@ -1,5 +1,5 @@
 import type { AppDispatch } from 'src/redux/store';
-import type { IdentityListQuery } from 'src/redux/identity-list';
+import type { UserDirectoryQuery } from 'src/redux/user/types';
 import type { IData, TableExportRequest } from 'src/components/customizabaleTable/types';
 
 import { userApi } from 'src/redux/user/userApi';
@@ -11,7 +11,7 @@ import { getUserDisplayName } from './user/user-record';
 export async function exportIdentityTable(
   dispatch: AppDispatch,
   kind: 'users' | 'roles',
-  params: IdentityListQuery,
+  params: UserDirectoryQuery,
   request: TableExportRequest
 ) {
   const rows: IData[] = [];

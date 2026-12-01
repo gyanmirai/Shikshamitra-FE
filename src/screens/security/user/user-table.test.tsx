@@ -49,7 +49,7 @@ it('shows assigned roles and a truthful no-role state on the requested page', as
     { id: 'qa-2', userName: 'QA User 2', roleNames: [] },
   ];
   mswServer.use(
-    http.get('*/api/identity/roles/all', () =>
+    http.get('*/api/identity/users/assignable-roles', () =>
       HttpResponse.json({
         items: [
           { id: 'role-teacher', name: 'Teacher', extraProperties: { color: '#00B8D9' } },

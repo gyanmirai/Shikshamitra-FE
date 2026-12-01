@@ -117,6 +117,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
   showCheckbox = false,
   onSendNotification = () => {},
   searchFieldProps = {},
+  toolbarFilters,
   searchableFields,
   noDataText = <>No data available</>,
   emptyAction,
@@ -622,6 +623,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
                 }
               }}
               searchFieldProps={searchFieldProps}
+              toolbarFilters={toolbarFilters}
               isFullScreen={fullScreenDialog.value}
               onToggleFullScreen={fullScreenDialog.onToggle}
             />
@@ -969,6 +971,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
       handleColumnVisibilityChange,
       handleResetColumns,
       searchFieldProps,
+      toolbarFilters,
       fullScreenDialog.value,
       fullScreenDialog.onToggle,
       filters,

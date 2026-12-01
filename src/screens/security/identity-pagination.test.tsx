@@ -46,7 +46,7 @@ it.each(['users', 'roles'] as const)(
       roleNames: [],
     }));
     mswServer.use(
-      http.get('*/api/identity/roles/all', () => HttpResponse.json({ items: [] })),
+      http.get('*/api/identity/users/assignable-roles', () => HttpResponse.json({ items: [] })),
       http.get(
         `*/api/${kind === 'users' ? 'security/user-directory' : 'identity/roles'}`,
         ({ request }) => {

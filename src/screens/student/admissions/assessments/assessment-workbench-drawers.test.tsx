@@ -105,18 +105,20 @@ beforeEach(() => {
 
 it('uses the existing drawer section anatomy and dismisses through the header', async () => {
   const { props } = drawer();
-  expect(screen.getByRole('dialog', { name: 'Assessment Details' })).toBeVisible();
+  const dialog = screen.getByRole('dialog', { name: 'Assessment Details' });
+  expect(dialog).toBeVisible();
+  expect(dialog).toHaveAccessibleDescription('QA Student');
   expect(screen.getByRole('button', { name: 'Assessment Details information' })).toBeVisible();
   ['Student Details', 'Assessment Actions', 'Attempt History'].forEach((title) => {
     expect(screen.getByRole('region', { name: title })).toBeVisible();
     expect(screen.getByRole('button', { name: `${title} information` })).toBeVisible();
   });
   const identity = within(screen.getByRole('region', { name: 'Student Details' }));
-  ['QA Student', 'APP-2026-000001', 'Entrance assessment'].forEach((text) =>
+  ['APP-2026-000001', 'Entrance assessment'].forEach((text) =>
     expect(identity.getByText(text)).toBeVisible()
   );
   expect(identity.getByRole('button', { name: 'Open application' })).toBeVisible();
-  expect(identity.getByText('Application Number').parentElement).not.toContainElement(
+  expect(identity.getByText('Application number').parentElement).not.toContainElement(
     identity.getByRole('button', { name: 'Open application' })
   );
   expect(
@@ -154,10 +156,39 @@ it('groups attempt details into labelled fields without losing session or review
     'Session',
     'Attendance',
     'Created',
-    'Passing marks',
+    'Scheduled for',
     'Entrance exam',
     'Checked by staff',
   ].forEach((text) => expect(history.getByText(text)).toBeVisible());
+});
+
+it('shows a waived historical attempt with its booked slot and no pending score or actions', () => {
+  mocks.query.mockReturnValue(
+    query({
+      ...assessment,
+      blockers: ['Assessment history is read-only for this stage.', 'Other saved restriction.'],
+      attempts: [
+        {
+          ...assessment.attempts[0],
+          outcome: 'waived',
+          status: 'completed',
+          slotStartsAt: '2026-11-18T10:20:00Z',
+          slotEndsAt: '2026-11-18T10:30:00Z',
+        },
+      ],
+    })
+  );
+  drawer({ row: { ...row, isActive: false, displayStatus: 'waived' } });
+  expect(screen.queryByRole('region', { name: 'Assessment Actions' })).not.toBeInTheDocument();
+  const history = within(screen.getByRole('region', { name: 'Attempt History' }));
+  const attempt = within(history.getByRole('article', { name: 'Attempt 1' }));
+  expect(history.getAllByText('Assessment history is read-only for this stage.')).toHaveLength(1);
+  expect(history.getByText('Other saved restriction.')).toBeVisible();
+  expect(attempt.getByText('Waived')).toBeVisible();
+  expect(attempt.getByText('Not Required')).toBeVisible();
+  expect(attempt.queryByText('Pending')).not.toBeInTheDocument();
+  expect(attempt.getByText('Booked slot')).toBeVisible();
+  expect(attempt.getByText('18/11/2026 · 3:50 PM–4:00 PM IST · Room A')).toBeVisible();
 });
 
 it('shows one short session instruction in its owning section without opening a toast', () => {
@@ -228,7 +259,10 @@ it('retains the record header and close control while detail data loads', () => 
 it('keeps request failure feedback with the existing retry owner and displays no stale attempts', () => {
   mocks.query.mockReturnValue(query(assessment, { isError: true }));
   drawer();
-  expect(mocks.error).toHaveBeenCalledOnce();
+  expect(screen.getByRole('alert')).toHaveTextContent('Unable to load assessment details.');
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(mocks.refetch).toHaveBeenCalledOnce();
+  expect(mocks.error).not.toHaveBeenCalled();
   expect(mocks.info).not.toHaveBeenCalled();
   expect(screen.queryByText('Attempt 1')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Close Assessment Details' })).toBeEnabled();

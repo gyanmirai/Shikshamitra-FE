@@ -1,3 +1,7 @@
+import type { IdentityListQuery } from '../identity-list';
+
+export type UserDirectoryQuery = IdentityListQuery & { roleId?: string };
+
 export type UserRecord = {
   id: string;
   userName: string;

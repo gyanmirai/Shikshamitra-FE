@@ -3,7 +3,7 @@ module: security
 domain: permissions
 content_type: Reference
 status: canonical
-updated_on: 2026-11-17
+updated_on: 2026-12-01
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -12,13 +12,17 @@ audience: humans-and-agents
 
 ## User directory
 
-`getUserDirectory` in `src/redux/user/userApi.ts` requests one page from the [backend directory endpoint](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/common/multi-tenancy/roles.md#read-user-role-assignments), with `skipCount`, `maxResultCount`, `filter`, and `sorting`. `getRolePage` in `src/redux/role/roleApi.ts` uses the same query shape with `/identity/roles`. Role mutations invalidate both paged lists and the existing `getRoles` lookup at `/identity/roles/all`. Other workflows retain their existing role/user lookup clients.
+`getUserDirectory` in `src/redux/user/userApi.ts` requests one page with `skipCount`, `maxResultCount`, `filter`, `sorting`, and the selected `roleId` when a role is selected. See the [backend directory contract](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/common/multi-tenancy/roles.md#read-user-role-assignments).
+`getRolePage` in `src/redux/role/roleApi.ts` requests `/identity/roles` with paging, search, and sorting.
+Role mutations invalidate the Role Management pages and both role lookups.
 
 Both management tables use server pagination, debounced global search, supported identity-field sorting, and backend totals. Search, sorting, and page-size changes return to the first page. Each query argument has a separate cache entry; rows from an earlier page or search are not displayed while the new query loads. A reduced total moves an out-of-range page back to the last available page. Column filters and assigned-role sorting remain unavailable because the identity list APIs do not support those operations; the tables never apply them only to the loaded page. Full Name sorting is also unavailable: displayed names can fall back to usernames or email, which cannot be ordered faithfully through the identity API's field sorting. Email, phone, and role-name sorting remain server-backed.
 
-`user-table.tsx` also reads `getRoles` for saved role colors. `user-role-column.tsx` renders exact assigned role names with the same `SubjectColorIndicator` used by Role Management and supplies comma-separated export text. Missing color metadata uses a neutral marker without hiding assignments or blocking the directory.
+`user-table.tsx` reads `getAssignableRoles` at `/identity/users/assignable-roles` for the filter choices and saved role colors.
+`user-role-column.tsx` renders assigned role names with the same `SubjectColorIndicator` used by Role Management and supplies comma-separated export text.
+Missing color metadata uses a neutral marker.
 
-`identity-table-export.ts` retrieves every matching page only when Export is requested, preserving search, ordering, visible columns, and user display names. A failed or incomplete page prevents a partial download. Cancellation aborts the active request and prevents downloading. Normal table navigation never loads all records for export.
+`identity-table-export.ts` retrieves every matching page on export, preserving the selected role, search, ordering, visible columns, and user display names. A failed or incomplete page prevents a partial download. Cancellation aborts the active request and prevents downloading. Normal table navigation requests only the current page.
 
 ## Permission-denied feedback
 

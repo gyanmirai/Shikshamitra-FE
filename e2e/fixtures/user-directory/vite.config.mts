@@ -7,8 +7,31 @@ const users = Array.from({ length: 12 }, (_, index) => ({
   id: `qa-${index + 1}`,
   userName: `QA User ${String(index + 1).padStart(2, '0')}`,
   email: `qa-${index + 1}@example.invalid`,
-  roleNames: index === 11 ? ['Teacher', 'HR Manager'] : index === 0 ? [] : ['Admin'],
+  roleNames:
+    index === 11 ? ['Teacher', 'HR Manager', 'Support'] : index === 0 ? [] : ['Admin', 'Support'],
 }));
+users.push(
+  {
+    id: 'qa-student',
+    userName: 'QA Student',
+    email: 'student@example.invalid',
+    roleNames: ['sTuDeNt'],
+  },
+  {
+    id: 'qa-parent',
+    userName: 'QA Parent',
+    email: 'parent@example.invalid',
+    roleNames: ['Parent', 'Teacher'],
+  }
+);
+const roles = [
+  { id: 'role-teacher', name: 'Teacher', extraProperties: { Color: '#00B8D9' } },
+  { id: 'role-parent', name: 'Parent' },
+  { id: 'role-support', name: 'Support' },
+  { id: 'role-hr', name: 'HR Manager', extraProperties: { color: '#22C55E' } },
+  { id: 'role-student', name: 'sTuDeNt' },
+  { id: 'role-admin', name: 'Admin', extraProperties: { color: '#FF5630' } },
+];
 let fail = false;
 let empty = false;
 export default defineConfig({
@@ -16,6 +39,14 @@ export default defineConfig({
   publicDir: `${repo}/public`,
   cacheDir: `${repo}/node_modules/.vite/user-directory`,
   resolve: { alias: { src: `${repo}/src` } },
+  optimizeDeps: {
+    include: [
+      '@mui/icons-material/InfoOutlined',
+      '@mui/material/ListSubheader',
+      '@mui/material/TextField',
+      '@mui/material/utils',
+    ],
+  },
   define: {
     'process.env': JSON.stringify({
       NEXT_PUBLIC_API_URL: 'http://127.0.0.1:4488',
@@ -43,14 +74,8 @@ export default defineConfig({
             response.end(JSON.stringify(data));
           };
           if (url.pathname === '/api/auth/session') return send(null);
-          if (url.pathname === '/api/identity/roles/all')
-            return send({
-              items: [
-                { id: 'role-admin', name: 'Admin', extraProperties: { color: '#FF5630' } },
-                { id: 'role-hr', name: 'HR Manager', extraProperties: { color: '#22C55E' } },
-                { id: 'role-teacher', name: 'Teacher', extraProperties: { Color: '#00B8D9' } },
-              ],
-            });
+          if (url.pathname === '/api/identity/users/assignable-roles')
+            return send({ items: roles });
           if (url.pathname === '/fixture/reset') {
             fail = false;
             empty = false;
@@ -66,10 +91,18 @@ export default defineConfig({
             const skip = Number(url.searchParams.get('skipCount'));
             const size = Number(url.searchParams.get('maxResultCount'));
             const filter = (url.searchParams.get('filter') || '').toLowerCase();
+            const roleId = url.searchParams.get('roleId');
+            const selectedRole = roles.find((role) => role.id === roleId)?.name;
             const matches = empty
               ? []
-              : users.filter((user) =>
-                  `${user.userName} ${user.email}`.toLowerCase().includes(filter)
+              : users.filter(
+                  (user) =>
+                    !user.roleNames.some((role) =>
+                      ['student', 'parent'].includes(role.toLowerCase())
+                    ) &&
+                    (!roleId ||
+                      (selectedRole !== undefined && user.roleNames.includes(selectedRole))) &&
+                    `${user.userName} ${user.email}`.toLowerCase().includes(filter)
                 );
             if (url.searchParams.get('sorting')?.includes('desc')) matches.reverse();
             return send({

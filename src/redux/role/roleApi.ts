@@ -33,6 +33,10 @@ export const roleApi = api.injectEndpoints({
       query: () => ({ url: '/identity/roles/all' }),
       providesTags: [roleType.role],
     }),
+    getAssignableRoles: builder.query<IdentityRoleListResponse, void>({
+      query: () => ({ url: '/identity/users/assignable-roles' }),
+      providesTags: [roleType.role],
+    }),
     addRole: builder.mutation({
       query: (body) => ({
         url: '/identity/roles',
@@ -62,6 +66,7 @@ export const roleApi = api.injectEndpoints({
 export const {
   useGetRolePageQuery,
   useGetRolesQuery,
+  useGetAssignableRolesQuery,
   useAddRoleMutation,
   useDeleteRoleMutation,
   useUpdateRoleMutation,

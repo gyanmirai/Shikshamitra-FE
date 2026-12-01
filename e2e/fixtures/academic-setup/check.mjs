@@ -9,12 +9,6 @@ const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = [];
 const results = [];
-const room = {
-  id: '11111111-1111-1111-1111-111111111111',
-  roomName: 'B102',
-  buildingName: 'Main',
-  floorName: 'First',
-};
 page.on('pageerror', (error) => errors.push(error.message));
 const check = async (name, action) => {
   await action();
@@ -26,14 +20,6 @@ const submit = async () => {
   await page.getByRole('button', { name: 'Confirm', exact: true }).click();
 };
 try {
-  // Room options are synthetic; division saves still use the disposable real ABP backend.
-  await page.route('**/api/app/room**', (route) =>
-    route.fulfill({
-      json: route.request().url().includes(`/room/${room.id}`)
-        ? room
-        : { items: [room], totalCount: 1 },
-    })
-  );
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('button', { name: 'Edit Class 3', exact: true })).toBeVisible();
   const { stageId } = await (await page.request.get(`${origin}/fixture/context`)).json();
@@ -109,7 +95,7 @@ try {
   await check('initial setup division creation has no room field or room payload', async () => {
     await page.getByRole('button', { name: 'Onboarding Division', exact: true }).click();
     await expect(page.getByRole('combobox')).toHaveCount(0);
-    await expect(page.getByText('Room (optional)', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('combobox', { name: /Room/ })).toHaveCount(0);
     await page.getByRole('textbox', { name: 'Division Name' }).fill('A');
     await page.getByRole('spinbutton', { name: 'Strength' }).fill('50');
     const request = page.waitForRequest(
@@ -133,7 +119,9 @@ try {
       for (const button of ['Onboarding Division', 'Add Division']) {
         await page.getByRole('button', { name: button, exact: true }).click();
         await page.getByRole('textbox', { name: 'Division Name' }).fill(' a ');
-        await page.getByRole('spinbutton', { name: 'Strength' }).fill('50');
+        if (button === 'Onboarding Division') {
+          await page.getByRole('spinbutton', { name: 'Strength' }).fill('50');
+        }
         await page.getByRole('button', { name: 'Submit', exact: true }).click();
         await expect(
           page.getByText(/A division named 'A' already exists in this standard./i)
@@ -191,7 +179,7 @@ try {
     }
   );
   await check(
-    'division edits persist strength and preserve room allocations after reload',
+    'division edits derive read-only strength and preserve the room after reload',
     async () => {
       const { items } = await (await page.request.get(`${origin}/api/app/division`)).json();
       const division = items.find((item) => item.name === 'A');
@@ -204,18 +192,15 @@ try {
       ).toBe(true);
       await page.reload();
       await page.getByRole('button', { name: 'Edit Division A', exact: true }).click();
-      await expect(page.getByRole('combobox', { name: 'Room (optional)' })).toHaveValue('B101');
-      await page.getByRole('spinbutton', { name: 'Strength' }).fill('45');
-      const request = page.waitForRequest(
-        (item) => item.method() === 'PUT' && item.url().includes('/api/app/division/')
-      );
+      await expect(page.getByRole('combobox', { name: 'Room' })).toHaveValue(/B101$/);
+      await expect(page.getByRole('spinbutton', { name: 'Strength' })).toHaveValue('25');
+      await expect(page.getByRole('spinbutton', { name: 'Strength' })).toHaveAttribute('readonly', '');
       await submit();
-      expect((await request).postDataJSON()).toHaveProperty('roomNumber', 'B101');
       await expect(page.getByRole('dialog')).toHaveCount(0);
       await page.reload();
-      await expect(page.getByText('A: 45 seats; saved room: B101', { exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Edit Division A', exact: true }).click();
-      await expect(page.getByRole('spinbutton', { name: 'Strength' })).toHaveValue('45');
+      await expect(page.getByRole('combobox', { name: 'Room' })).toHaveValue(/B101$/);
+      await expect(page.getByRole('spinbutton', { name: 'Strength' })).toHaveValue('25');
       await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     }
   );
@@ -223,13 +208,14 @@ try {
     'management assigns and clears rooms; initial setup edits preserve assignments',
     async () => {
       await page.getByRole('button', { name: 'Edit Division A', exact: true }).click();
-      await page.getByRole('combobox', { name: 'Room (optional)' }).fill('B102');
-      await page.getByRole('option', { name: 'Main > First > B102' }).click();
+      await page.getByRole('combobox', { name: 'Room' }).fill('B102');
+      await page.getByRole('option', { name: 'B102', exact: true }).click();
+      await expect(page.getByRole('spinbutton', { name: 'Strength' })).toHaveValue('32');
       let request = page.waitForRequest(
         (item) => item.method() === 'PUT' && item.url().includes('/api/app/division/')
       );
       await submit();
-      expect((await request).postDataJSON()).toHaveProperty('roomNumber', room.id);
+      expect((await request).postDataJSON()).toHaveProperty('strength', 32);
       await expect(page.getByRole('dialog')).toHaveCount(0);
       await page.getByRole('button', { name: 'Onboarding Edit Division A', exact: true }).click();
       await expect(page.getByRole('combobox')).toHaveCount(0);
@@ -241,10 +227,8 @@ try {
       expect((await request).postDataJSON()).not.toHaveProperty('roomNumber');
       await expect(page.getByRole('dialog')).toHaveCount(0);
       await page.getByRole('button', { name: 'Edit Division A', exact: true }).click();
-      await expect(page.getByRole('combobox', { name: 'Room (optional)' })).toHaveValue(
-        'Main > First > B102'
-      );
-      await page.getByRole('combobox', { name: 'Room (optional)' }).hover();
+      await expect(page.getByRole('combobox', { name: 'Room' })).toHaveValue(/B102$/);
+      await page.getByRole('combobox', { name: 'Room' }).hover();
       await page.getByRole('button', { name: 'Clear', exact: true }).click();
       request = page.waitForRequest(
         (item) => item.method() === 'PUT' && item.url().includes('/api/app/division/')
@@ -258,18 +242,25 @@ try {
       ).toBeVisible();
     }
   );
-  await check('management creates a division with an optional room', async () => {
+  await check('management creates a division using room capacity and hides its assigned room', async () => {
     await page.getByRole('button', { name: 'Add Division', exact: true }).click();
     await page.getByRole('textbox', { name: 'Division Name' }).fill('B');
-    await page.getByRole('spinbutton', { name: 'Strength' }).fill('40');
-    await page.getByRole('combobox', { name: 'Room (optional)' }).fill('B102');
-    await page.getByRole('option', { name: 'Main > First > B102' }).click();
+    await expect(page.getByRole('spinbutton', { name: 'Strength' })).toHaveValue('');
+    await page.getByRole('combobox', { name: /Room/ }).fill('B102');
+    await page.getByRole('option', { name: 'B102', exact: true }).click();
+    await expect(page.getByRole('spinbutton', { name: 'Strength' })).toHaveValue('32');
     const request = page.waitForRequest(
       (item) => item.method() === 'POST' && item.url().endsWith('/api/app/division')
     );
     await submit();
-    expect((await request).postDataJSON()).toHaveProperty('roomNumber', room.id);
+    expect((await request).postDataJSON()).toHaveProperty('strength', 32);
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Add Division', exact: true }).click();
+    await page.getByRole('button', { name: 'Open', exact: true }).click();
+    await expect(page.getByRole('option', { name: 'B101', exact: true })).toBeVisible();
+    await expect(page.getByRole('option', { name: 'B102', exact: true })).toHaveCount(0);
+    await page.getByRole('combobox', { name: /Room/ }).press('Escape');
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   });
   await check('dialogs fit narrow, tablet and desktop viewports in both themes', async () => {
     for (const width of [390, 768, 1440]) {

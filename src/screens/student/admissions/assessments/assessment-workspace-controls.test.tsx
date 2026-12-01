@@ -1,7 +1,7 @@
 import { it, vi, expect } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 
-import { AssessmentWorkspaceControls } from './assessment-workspace-controls';
+import { AssessmentStatusFilter, AssessmentWorkspaceControls } from './assessment-workspace-controls';
 
 const academic = vi.hoisted(() => ({ props: null as any }));
 vi.mock('../admission-academic-filters', () => ({
@@ -28,7 +28,12 @@ it('shows exactly four progress choices using server counts and resets paging wh
     updateWorkbench: update,
     setScope: vi.fn(),
   };
-  render(<AssessmentWorkspaceControls data={data} />);
+  render(
+    <>
+      <AssessmentWorkspaceControls data={data} />
+      <AssessmentStatusFilter data={data} />
+    </>
+  );
   expect(academic.props.allowAllHierarchy).not.toBe(true);
   expect(academic.props.matchSelectHeights).toBe(true);
   const group = screen.getByRole('group', { name: 'Assessment Status Filter' });
@@ -54,14 +59,11 @@ it('shows exactly four progress choices using server counts and resets paging wh
 });
 
 it('reserves each count badge before the first response without displaying zero', () => {
-  render(<AssessmentWorkspaceControls data={{
-    state: { status: 'all', sessionId: '' },
-    academic: {},
-    sessions: {},
-    sessionChoices: [],
-    selectedSession: {},
-    updateWorkbench: vi.fn(),
-  } as any} />);
+  render(
+    <AssessmentStatusFilter
+      data={{ state: { status: 'all' }, updateWorkbench: vi.fn() } as any}
+    />
+  );
   const group = screen.getByRole('group', { name: 'Assessment Status Filter' });
   expect([...group.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
     'All—', 'Pending—', 'Complete—', 'Ongoing—',

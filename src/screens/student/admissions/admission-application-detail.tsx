@@ -325,7 +325,8 @@ export default function AdmissionApplicationDetailScreen({
         application.currentStageInstanceId !== workflow.currentStageInstanceId)
     )
       return;
-    if (isDrawer && !decisionWorkspace) return;
+    if (isDrawer && (!decisionWorkspace || pathname === studentPaths.enrollment.assessments))
+      return;
     const destination = getApplicationWorkspaceUrl(
       application.id,
       requestedReturnUrl,

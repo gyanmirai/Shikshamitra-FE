@@ -8,14 +8,21 @@ import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { act, render, screen, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
-import { assessmentResponse } from 'src/redux/student/admissions/assessment-test-fixture';
+import {
+  sessionResponse,
+  assessmentResponse,
+} from 'src/redux/student/admissions/assessment-test-fixture';
 
 import AdmissionAssessmentsScreen from '../admission-assessments';
+import { sessionBookingInput } from './assessment-student-booking-model';
+
+import type { AssessmentSessionSetupDrawerProps } from './assessment-session-setup-drawer';
 
 const mocks = vi.hoisted(() => ({
   book: false,
   canViewApplication: false,
-  setup: null as { scopes: any[] } | null,
+  setup: null as AssessmentSessionSetupDrawerProps | null,
+  confirm: vi.fn(),
   select: undefined as ((rows: any[], checked: boolean) => void) | undefined,
   table: null as Pick<
     ICustomizableTableProps,
@@ -97,7 +104,10 @@ vi.mock('./use-assessment-permissions', () => ({
   useAssessmentPermissions: () => ({ view: true, book: mocks.book, manageSessions: mocks.book }),
   canAdvanceAssessmentApplications: () => false,
 }));
-vi.mock('./assessment-workspace-controls', () => ({ AssessmentWorkspaceControls: () => null }));
+vi.mock('./assessment-workspace-controls', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./assessment-workspace-controls')>()),
+  AssessmentWorkspaceControls: () => null,
+}));
 vi.mock('./assessment-applicant-table', () => ({
   AssessmentApplicantTable: ({
     items,
@@ -135,18 +145,24 @@ vi.mock('./assessment-applicant-table', () => ({
 vi.mock('../admission-academic-filters', () => ({ AdmissionAcademicFilters: () => null }));
 vi.mock('../admission-query-error', () => ({ AdmissionQueryError: () => null }));
 vi.mock('./assessment-session-setup-drawer', () => ({
-  AssessmentSessionSetupDrawer: (props: { scopes: any[] }) => {
+  AssessmentSessionSetupDrawer: (props: AssessmentSessionSetupDrawerProps) => {
     mocks.setup = props;
     return null;
   },
 }));
 vi.mock('./assessment-student-booking-drawer', () => ({
-  AssessmentStudentBookingDrawer: ({ rows, scopes }: any) => (
+  AssessmentStudentBookingDrawer: ({ rows, scopes, onCreateSession, createdSession }: any) => (
     <div data-testid="student-booking">
       {rows.map((row: any) => row.applicantName).join(', ')} · {scopes.length} scopes
       <span data-testid="booking-capability">
         {rows.map((row: any) => String(row.assessment.canBook)).join(', ')}
       </span>
+      {onCreateSession && (
+        <button type="button" onClick={onCreateSession}>
+          Create from booking
+        </button>
+      )}
+      {createdSession?.name}
     </div>
   ),
 }));
@@ -168,7 +184,9 @@ vi.mock('./assessment-session-details-drawer', () => ({
 }));
 vi.mock('src/redux/student/admissions/admission-assessment-planning-api', () => ({
   usePreviewAssessmentSessionMutation: () => [vi.fn()],
-  useConfirmAssessmentSessionMutation: () => [vi.fn()],
+  useConfirmAssessmentSessionMutation: () => [
+    (body: unknown) => ({ unwrap: () => mocks.confirm(body) }),
+  ],
   useUpdateSharedAssessmentSessionMutation: () => [vi.fn()],
   useCancelSharedAssessmentSessionMutation: () => [vi.fn()],
   useLazyGetAssessmentInterviewersQuery: () => [vi.fn()],
@@ -178,6 +196,7 @@ vi.mock('src/redux/student/admissions/admission-assessment-planning-api', () => 
 
 beforeEach(() => {
   mocks.setup = null;
+  mocks.confirm.mockReset();
   mocks.workbench.academic.standardId = '';
   mocks.book = false;
   mocks.canViewApplication = false;
@@ -213,6 +232,18 @@ it('opens and closes the application in a drawer without leaving assessments', (
   expect(screen.getByRole('tab', { name: 'Student' })).toBeVisible();
 });
 
+it('shows the student status filters in the workspace row beside the booking action', () => {
+  mocks.book = true;
+  const page = renderPage();
+  const statusFilter = screen.getByRole('group', { name: 'Assessment Status Filter' });
+  const booking = screen.getByRole('button', { name: 'Book session (0)' });
+  expect(statusFilter.closest('.MuiPaper-root')).toContainElement(booking);
+
+  mocks.workbench.state.tab = 'sessions';
+  page.rerenderPage();
+  expect(screen.queryByRole('group', { name: 'Assessment Status Filter' })).not.toBeInTheDocument();
+});
+
 it('keeps session setup within the selected Board and Medium while allowing every class in it', () => {
   mocks.book = true;
   mocks.workbench.state.tab = 'sessions';
@@ -234,7 +265,7 @@ it('keeps session setup within the selected Board and Medium while allowing ever
   ];
   mocks.workbench.scopes.currentData = scopes;
   renderPage();
-  fireEvent.click(screen.getByRole('button', { name: 'Create Session' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Create session' }));
   expect(mocks.setup?.scopes).toEqual(scopes.slice(0, 2));
 });
 
@@ -245,7 +276,7 @@ it('disables session creation if only another Medium has scheduled assessments',
     { academicYearId: 'year', boardId: 'board-1', mediumId: 'medium-2', schedulingEnabled: true },
   ];
   renderPage();
-  expect(screen.getByRole('button', { name: 'Create Session' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Create session' })).toBeDisabled();
 });
 
 it('carries selected students into existing-session booking under the Student tab', () => {
@@ -272,13 +303,55 @@ it('carries selected students into existing-session booking under the Student ta
     expect.stringContaining('assessmentTab=sessions')
   );
   expect(screen.getByRole('tab', { name: 'Student' })).toHaveAttribute('aria-selected', 'true');
-  expect(screen.queryByRole('button', { name: 'Create Session' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Create session' })).not.toBeInTheDocument();
   expect(mocks.select).toBeDefined();
   act(() => mocks.select!([row], true));
-  fireEvent.click(screen.getByRole('button', { name: 'Book Session (1)' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Book session (1)' }));
   expect(screen.getByTestId('student-booking')).toHaveTextContent('Sweta');
   expect(screen.getByTestId('student-booking')).toHaveTextContent('1 scopes');
   expect(screen.getByText('Sweta', { exact: true })).toBeVisible();
+});
+
+it('creates from the booking drawer and returns the saved session with the students still selected', async () => {
+  mocks.book = true;
+  const row = {
+    admissionOfferingId: sessionResponse.admissionOfferingId,
+    workflowStageDefinitionId: sessionResponse.workflowStageDefinitionId,
+    applicationId: 'app',
+    stageInstanceId: 'stage',
+    applicantName: 'Sweta',
+    isActive: true,
+    assessment: {
+      ...assessmentResponse,
+      policy: { ...assessmentResponse.policy!, schedulingEnabled: true },
+    },
+  };
+  const scope = {
+    admissionOfferingId: row.admissionOfferingId,
+    workflowStageDefinitionId: row.workflowStageDefinitionId,
+    academicYearId: 'year',
+    boardId: 'board-1',
+    mediumId: 'medium-1',
+    schedulingEnabled: true,
+  };
+  const created = { ...sessionResponse, name: 'New entrance exam', roomId: 'room' };
+  mocks.workbench.scopes.currentData = [scope];
+  mocks.workbench.applicants.currentData = { items: [row], totalCount: 1 };
+  mocks.confirm.mockResolvedValue({ session: created, bookedCount: 0 });
+  renderPage();
+  act(() => mocks.select!([row], true));
+  fireEvent.click(screen.getByRole('button', { name: 'Book session (1)' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Create from booking' }));
+  expect(mocks.setup?.scopes).toEqual([scope]);
+  expect(mocks.setup?.mode).toBe('create');
+  await act(async () => {
+    await mocks.setup!.onSubmit(sessionBookingInput(created), 'preview', []);
+    mocks.setup!.onClose();
+  });
+  expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({ bookings: [] }));
+  expect(screen.getByTestId('student-booking')).toHaveTextContent('Sweta');
+  expect(screen.getByTestId('student-booking')).toHaveTextContent('New entrance exam');
+  expect(screen.getByRole('tab', { name: 'Student' })).toHaveAttribute('aria-selected', 'true');
 });
 
 it('puts session creation in Session and does not render the inactive Student table', () => {
@@ -289,7 +362,7 @@ it('puts session creation in Session and does not render the inactive Student ta
     totalCount: 1,
   };
   renderPage();
-  expect(screen.getByRole('button', { name: 'Create Session' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Create session' })).toBeInTheDocument();
   expect(screen.queryByText('InActive panel row')).not.toBeInTheDocument();
   expect(screen.getByRole('tab', { name: 'Session' })).toHaveAttribute('aria-selected', 'true');
 });
@@ -381,8 +454,8 @@ it('puts Student first and excludes already-booked selections from bulk booking'
   renderPage();
   expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Student', 'Session']);
   act(() => mocks.select!([row], true));
-  expect(screen.getByRole('button', { name: 'Book Session (0)' })).toBeDisabled();
-  fireEvent.click(screen.getByRole('button', { name: 'Book Session (0)' }));
+  expect(screen.getByRole('button', { name: 'Book session (0)' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Book session (0)' }));
   expect(screen.queryByTestId('student-booking')).not.toBeInTheDocument();
 });
 
@@ -404,14 +477,14 @@ it('keeps non-session assessments selected but disables booking with an accessib
   renderPage();
   act(() => mocks.select!(rows, true));
   expect(screen.getByText('2 Selected')).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Book Session (0)' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Book session (0)' })).toBeDisabled();
   const explanation = screen.getByLabelText('Why Session Booking Is Unavailable');
   expect(explanation).toHaveAttribute('tabindex', '0');
   fireEvent.mouseOver(explanation);
   expect(await screen.findByRole('tooltip')).toHaveTextContent(
     'This assessment does not require a session.'
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Book Session (0)' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Book session (0)' }));
   expect(screen.queryByTestId('student-booking')).not.toBeInTheDocument();
 });
 
@@ -451,7 +524,7 @@ it('counts and opens only eligible students from a mixed selection without chang
   renderPage();
   act(() => mocks.select!(rows, true));
   expect(screen.getByText('3 Selected')).toBeVisible();
-  const book = screen.getByRole('button', { name: 'Book Session (1)' });
+  const book = screen.getByRole('button', { name: 'Book session (1)' });
   expect(book).toBeEnabled();
   fireEvent.click(book);
   const drawer = screen.getByTestId('student-booking');
@@ -479,14 +552,14 @@ it('uses fresh booking capability for an already-selected student after roster r
   mocks.workbench.applicants.currentData = { items: [row], totalCount: 1 };
   const page = renderPage();
   act(() => mocks.select!([row], true));
-  expect(screen.getByRole('button', { name: 'Book Session (0)' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Book session (0)' })).toBeDisabled();
   const refreshed = { ...row, assessment: { ...row.assessment, canBook: true } };
   mocks.workbench.applicants.currentData = {
     items: [refreshed],
     totalCount: 1,
   };
   page.rerenderPage();
-  fireEvent.click(screen.getByRole('button', { name: 'Book Session (1)' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Book session (1)' }));
   expect(screen.getByTestId('booking-capability')).toHaveTextContent('true');
 });
 
@@ -509,7 +582,7 @@ it.each(['cannot-book', 'not-scheduled', 'missing-scope'])(
     mocks.workbench.applicants.currentData = { items: [row], totalCount: 1 };
     const page = renderPage();
     act(() => mocks.select!([row], true));
-    expect(screen.getByRole('button', { name: 'Book Session (1)' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Book session (1)' })).toBeEnabled();
     const refreshed = {
       ...row,
       admissionOfferingId: condition === 'missing-scope' ? '' : row.admissionOfferingId,
@@ -522,7 +595,7 @@ it.each(['cannot-book', 'not-scheduled', 'missing-scope'])(
     mocks.workbench.applicants.currentData = { items: [refreshed], totalCount: 1 };
     page.rerenderPage();
     expect(screen.getByText('1 Selected')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Book Session (0)' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Book session (0)' })).toBeDisabled();
   }
 );
 
@@ -554,7 +627,7 @@ it.each(['inactive', 'missing', 'other-application', 'missing-policy'])(
       totalCount: condition === 'missing' ? 0 : 1,
     };
     page.rerenderPage();
-    expect(screen.getByRole('button', { name: 'Book Session (0)' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Book session (0)' })).toBeDisabled();
   }
 );
 
@@ -582,6 +655,6 @@ it.each(['loading', 'error', 'paused'])(
     mocks.workbench.applicants.isFetching = condition === 'loading';
     mocks.workbench.applicants.isError = condition === 'error';
     page.rerenderPage();
-    expect(screen.getByRole('button', { name: 'Book Session (1)' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Book session (1)' })).toBeEnabled();
   }
 );

@@ -11,6 +11,7 @@ import type {
 } from 'src/redux/student/admissions/admission-assessment-types';
 
 import { useSelector } from 'react-redux';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { RouterLink } from 'src/routes/components';
 import { CustomTabs } from 'src/components/custom-tabs';
@@ -33,8 +34,8 @@ import {
 } from 'src/redux/student/admissions/admission-assessment-planning-api';
 
 import { AdmissionQueryError } from './admission-query-error';
-import AdmissionApplicationDetailScreen from './admission-application-detail';
 import { AdmissionAcademicFilters } from './admission-academic-filters';
+import AdmissionApplicationDetailScreen from './admission-application-detail';
 import { AssessmentBatchDialog } from './assessments/assessment-batch-dialog';
 import { AssessmentActionDialog } from './assessments/assessment-action-dialog';
 import { AssessmentSessionsPanel } from './assessments/assessment-sessions-panel';
@@ -44,10 +45,13 @@ import { studentBookingReason } from './assessments/assessment-student-booking-m
 import { AssessmentApplicantDrawer } from './assessments/assessment-workbench-drawers';
 import { ADMISSION_APPLICATION_PERMISSIONS } from './admission-application-permissions';
 import { useAssessmentWorkspaceData } from './assessments/use-assessment-workspace-data';
-import { AssessmentWorkspaceControls } from './assessments/assessment-workspace-controls';
 import { AssessmentSessionSetupDrawer } from './assessments/assessment-session-setup-drawer';
 import { AssessmentSessionDetailsDrawer } from './assessments/assessment-session-details-drawer';
 import { AssessmentStudentBookingDrawer } from './assessments/assessment-student-booking-drawer';
+import {
+  AssessmentStatusFilter,
+  AssessmentWorkspaceControls,
+} from './assessments/assessment-workspace-controls';
 import {
   useAssessmentPermissions,
   canAdvanceAssessmentApplications,
@@ -72,6 +76,7 @@ export default function AdmissionAssessmentsScreen() {
   const [booking, setBooking] = useState<{
     rows: AssessmentRosterItem[];
     scopes: AssessmentScope[];
+    createdSession?: AssessmentSession;
   } | null>(null);
   const workbench = useAssessmentWorkspaceData(permissions.view, !!batch);
   const { academic, scopes, state, applicants, updateWorkbench } = workbench;
@@ -88,6 +93,12 @@ export default function AdmissionAssessmentsScreen() {
         : [],
     [scopes.currentData, academic.academicYearId, academic.boardId, academic.mediumId]
   );
+  const canCreateSession =
+    permissions.view &&
+    permissions.manageSessions &&
+    !scopes.isFetching &&
+    !scopes.isError &&
+    setupScopes.length > 0;
   const openStudentBooking = (rows: AssessmentRosterItem[]) =>
     setBooking({ rows, scopes: scopes.currentData ?? [] });
   const tableFilters = useMemo<IParams['filters']>(
@@ -213,6 +224,7 @@ export default function AdmissionAssessmentsScreen() {
     if (confirmationKey.current?.payload !== payload)
       confirmationKey.current = { payload, key: crypto.randomUUID() };
     const result = await confirm({ ...body, idempotencyKey: confirmationKey.current.key }).unwrap();
+    setBooking((current) => current && { ...current, createdSession: result.session });
     shikshaMitraToast.success({
       message: `Assessment session created${
         result.session.roomReservationStatus === 2 ? '. Room approval is pending' : ''
@@ -290,7 +302,7 @@ export default function AdmissionAssessmentsScreen() {
     >
       <CustomBreadcrumbs
         heading="Assessments"
-        description="Schedule Shared Sessions, Assess Applicants and Continue Their Admission Journeys."
+        description="Schedule shared sessions, assess applicants and continue their admission journeys."
         links={[
           { name: 'Student', href: studentPaths.dashboard },
           { name: 'Admissions', href: studentPaths.enrollment.root },
@@ -347,26 +359,19 @@ export default function AdmissionAssessmentsScreen() {
                 aria-controls="assessment-session-panel"
               />
             </CustomTabs>
+            {!sessionPanel && <AssessmentStatusFilter data={workbench} />}
             <Stack direction="row" spacing={1} sx={{ ml: 'auto', px: 1, py: 0.5 }}>
               {sessionPanel
                 ? permissions.manageSessions && (
                     <Button
-                      aria-label="Create Session"
                       size="small"
                       variant="contained"
                       color="inherit"
-                      startIcon={<Iconify icon="mdi:plus" />}
-                      disabled={
-                        !academic.academicYearId ||
-                        !academic.boardId ||
-                        !academic.mediumId ||
-                        scopes.isFetching ||
-                        scopes.isError ||
-                        !setupScopes.length
-                      }
+                      startIcon={<Iconify icon={GlobalIcons.addIcon} />}
+                      disabled={!canCreateSession}
                       onClick={() => openSetup(null, 'create')}
                     >
-                      Session
+                      Create session
                     </Button>
                   )
                 : permissions.book && (
@@ -392,7 +397,7 @@ export default function AdmissionAssessmentsScreen() {
                             if (!bookingDisabled) openStudentBooking(bookableSelection);
                           }}
                         >
-                          Book Session ({bookableSelection.length})
+                          Book session ({bookableSelection.length})
                         </Button>
                       </Box>
                     </CustomTooltip>
@@ -613,7 +618,7 @@ export default function AdmissionAssessmentsScreen() {
                       </Typography>
                       {!!hasIndependentFilters && (
                         <Button size="small" variant="outlined" onClick={clearFilters}>
-                          Clear Filters
+                          Clear filters
                         </Button>
                       )}
                     </Stack>
@@ -670,6 +675,26 @@ export default function AdmissionAssessmentsScreen() {
           onClose={() => setAction(null)}
         />
       )}
+      {booking && (
+        <AssessmentStudentBookingDrawer
+          rows={booking.rows}
+          scopes={booking.scopes}
+          academicYearId={academic.academicYearId}
+          canBook={permissions.view && permissions.book}
+          createdSession={booking.createdSession}
+          onCreateSession={canCreateSession ? () => openSetup(null, 'create') : undefined}
+          onClose={() => setBooking(null)}
+          onViewBooking={(row) => {
+            if (!permissions.view) return;
+            setBooking(null);
+            setDetails(row);
+          }}
+          onBooked={() => {
+            setBooking(null);
+            setSelection([]);
+          }}
+        />
+      )}
       {editing && (
         <AssessmentSessionSetupDrawer
           key={`${editing.mode}:${editing.session?.id ?? 'new'}`}
@@ -705,24 +730,6 @@ export default function AdmissionAssessmentsScreen() {
         <AssessmentSessionDetailsDrawer
           session={viewingSession}
           onClose={() => setViewingSession(null)}
-        />
-      )}
-      {booking && (
-        <AssessmentStudentBookingDrawer
-          rows={booking.rows}
-          scopes={booking.scopes}
-          academicYearId={academic.academicYearId}
-          canBook={permissions.view && permissions.book}
-          onClose={() => setBooking(null)}
-          onViewBooking={(row) => {
-            if (!permissions.view) return;
-            setBooking(null);
-            setDetails(row);
-          }}
-          onBooked={() => {
-            setBooking(null);
-            setSelection([]);
-          }}
         />
       )}
       {batch && (

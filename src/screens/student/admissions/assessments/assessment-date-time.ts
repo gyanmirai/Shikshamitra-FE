@@ -27,8 +27,10 @@ export function formatAssessmentSchedule(startsAt?: string | null, endsAt?: stri
   const start = assessmentDateTimeTimestamp(startsAt);
   const end = endsAt ? assessmentDateTimeTimestamp(endsAt) : undefined;
   if (!Number.isFinite(start) || (end !== undefined && !Number.isFinite(end))) return null;
+  const startDate = schoolDate.format(start);
+  const endDate = end === undefined ? startDate : schoolDate.format(end);
   return {
-    date: schoolDate.format(start),
+    date: startDate === endDate ? startDate : `${startDate} – ${endDate}`,
     time: `${schoolTime.format(start)}${end === undefined ? '' : `–${schoolTime.format(end)}`} IST`,
   };
 }

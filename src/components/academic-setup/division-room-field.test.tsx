@@ -13,9 +13,27 @@ vi.hoisted(() => {
 });
 
 const rooms = [
-  { id: 'b101', roomName: 'B101', buildingName: 'Science Block', floorName: 'First Floor' },
-  { id: 'a001', roomName: 'A001', buildingName: 'Main Block', floorName: 'Ground Floor' },
-  { id: 'b102', roomName: 'B102', buildingName: 'Science Block', floorName: 'First Floor' },
+  {
+    id: 'b101',
+    roomName: 'B101',
+    buildingName: 'Science Block',
+    floorName: 'First Floor',
+    capacity: 24,
+  },
+  {
+    id: 'a001',
+    roomName: 'A001',
+    buildingName: 'Main Block',
+    floorName: 'Ground Floor',
+    capacity: 30,
+  },
+  {
+    id: 'b102',
+    roomName: 'B102',
+    buildingName: 'Science Block',
+    floorName: 'First Floor',
+    capacity: 32,
+  },
 ];
 
 function renderPicker(roomNumber?: string) {
@@ -27,7 +45,14 @@ function renderPicker(roomNumber?: string) {
   mswServer.use(http.get('*/api/auth/session', () => HttpResponse.json(null)));
   render(
     <Provider store={store}>
-      <DivisionRoomField disabled={false} roomNumber={roomNumber} onChange={onChange} />
+      <DivisionRoomField
+        classId="standard-1"
+        divisionId="division-1"
+        disabled={false}
+        roomNumber={roomNumber}
+        strength={16}
+        onChange={onChange}
+      />
     </Provider>
   );
   const input = screen.getByRole('combobox', { name: 'Room' });
@@ -43,17 +68,16 @@ it('groups interleaved results and selects and clears a stable room ID', async (
     })
   );
   const { input, onChange } = renderPicker();
-  fireEvent.mouseDown(input);
   expect(await screen.findByRole('option', { name: 'B101' })).toBeVisible();
   expect(screen.getAllByText('Science Block › First Floor')).toHaveLength(1);
   expect(screen.getByText('Main Block › Ground Floor')).toBeVisible();
   fireEvent.click(screen.getByRole('option', { name: 'B102' }));
-  expect(onChange).toHaveBeenLastCalledWith('b102');
+  expect(onChange).toHaveBeenLastCalledWith('b102', 32);
   expect(input).toHaveValue('Science Block › First Floor › B102');
-  fireEvent.mouseDown(input);
+  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
   expect(await screen.findByRole('option', { name: 'B101' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
-  expect(onChange).toHaveBeenLastCalledWith('');
+  expect(onChange).toHaveBeenLastCalledWith('', undefined);
 });
 
 it.each(['Science', 'First Floor', 'B101'])(
@@ -71,7 +95,6 @@ it.each(['Science', 'First Floor', 'B101'])(
       })
     );
     const { input } = renderPicker();
-    fireEvent.mouseDown(input);
     await screen.findByRole('option', { name: 'A001' });
     fireEvent.change(input, { target: { value: query } });
     expect(await screen.findByRole('option', { name: 'B101' })).toBeVisible();
@@ -93,7 +116,6 @@ it('preserves an edit assignment when search fails and retries without losing it
   const { input, onChange } = renderPicker('Legacy room');
   await screen.findByRole('alert');
   expect(input).toHaveValue('Legacy room');
-  fireEvent.mouseDown(input);
   fail = false;
   fireEvent.click(await screen.findByRole('button', { name: 'Retry results' }));
   expect(await screen.findByRole('option', { name: 'B101' })).toBeVisible();
@@ -105,12 +127,11 @@ it('supports keyboard selection and Escape without changing the saved choice', a
     http.get('*/api/app/room', () => HttpResponse.json({ items: rooms, totalCount: 3 }))
   );
   const { input, onChange } = renderPicker();
-  fireEvent.mouseDown(input);
   await screen.findByRole('option', { name: 'A001' });
   fireEvent.keyDown(input, { key: 'ArrowDown' });
   fireEvent.keyDown(input, { key: 'Enter' });
-  expect(onChange).toHaveBeenLastCalledWith('a001');
-  fireEvent.mouseDown(input);
+  expect(onChange).toHaveBeenLastCalledWith('a001', 30);
+  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
   fireEvent.keyDown(input, { key: 'Escape' });
   expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
   expect(onChange).toHaveBeenCalledTimes(1);
@@ -129,7 +150,7 @@ it('browses rooms after resolving the saved room details on edit', async () => {
   );
   const { input, onChange } = renderPicker(savedId);
   await waitFor(() => expect(input).toHaveValue('Science Block › First Floor › B101'));
-  fireEvent.mouseDown(input);
+  expect(screen.getByLabelText('Strength')).toHaveValue(24);
   expect(await screen.findByRole('option', { name: 'A001' })).toBeVisible();
   await waitFor(() => expect(screen.queryByRole('progressbar')).not.toBeInTheDocument());
   expect(queries.some((query) => query.includes('›'))).toBe(false);

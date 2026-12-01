@@ -15,6 +15,7 @@ import { assessmentActionLabels, latestAssessmentAttempt } from './assessment-ac
 import {
   assessmentStatusColor,
   assessmentStatusLabels,
+  assessmentAttendanceColor,
   assessmentAttendanceLabels,
   getAssessmentRosterDisplay,
 } from './assessment-roster-status';
@@ -191,17 +192,7 @@ export function AssessmentApplicantTable({
         const row = data as AssessmentRosterItem;
         const value = getAssessmentRosterDisplay(row, displayAttempt(row)).attendance;
         return (
-          <Label
-            color={
-              value === 'present'
-                ? 'success'
-                : value === 'absent'
-                  ? 'error'
-                  : value === 'pending'
-                    ? 'warning'
-                    : 'default'
-            }
-          >
+          <Label color={assessmentAttendanceColor(value)}>
             {assessmentAttendanceLabels[value]}
           </Label>
         );
@@ -229,8 +220,9 @@ export function AssessmentApplicantTable({
     },
     {
       id: 'actions',
-      label: 'Action',
-      align: 'left',
+      label: 'Actions',
+      align: 'right',
+      headerAlign: 'right',
       isSort: false,
       isFilter: false,
       excludeFromExport: true,
@@ -334,8 +326,8 @@ export function AssessmentApplicantTable({
       serverSideSort
       serverSideSortMode="single"
       searchFieldProps={{
-        placeholder: 'Search Students or Application Number',
-        inputProps: { 'aria-label': 'Search Assessment Applicants', maxLength: 128 },
+        placeholder: 'Student name or application number',
+        inputProps: { 'aria-label': 'Search students by name or application number', maxLength: 128 },
       }}
     />
   );

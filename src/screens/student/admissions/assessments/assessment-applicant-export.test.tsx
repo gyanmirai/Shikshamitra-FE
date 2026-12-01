@@ -23,7 +23,7 @@ vi.mock('./use-assessment-permissions', () => ({
   useAssessmentPermissions: () => ({ view: true }),
 }));
 
-it('exports exactly the displayed merged Status/Attendance, excludes Result/Action and preserves the progress group', () => {
+it('exports exactly the displayed merged Status/Attendance, excludes Result/Actions and preserves the progress group', () => {
   const row = {
     applicationId: 'app',
     stageInstanceId: 'stage',
@@ -64,9 +64,15 @@ it('exports exactly the displayed merged Status/Attendance, excludes Result/Acti
     )
   ).toBe('Not Required');
   expect(data[0].status).toBe('complete');
-  expect(columns.slice(-2).map((column) => column.label)).toEqual(['Status', 'Action']);
+  expect(columns.slice(-2).map((column) => column.label)).toEqual(['Status', 'Actions']);
   expect(columns.slice(-2)).toEqual([
     expect.objectContaining({ id: 'status', sticky: true, stickyPosition: 'right', width: 160 }),
-    expect.objectContaining({ id: 'actions', sticky: true, stickyPosition: 'right', width: 64 }),
+    expect.objectContaining({
+      id: 'actions',
+      sticky: true,
+      stickyPosition: 'right',
+      align: 'right',
+      headerAlign: 'right',
+    }),
   ]);
 });
