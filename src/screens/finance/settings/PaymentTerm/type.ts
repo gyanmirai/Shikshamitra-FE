@@ -1,7 +1,7 @@
 import type { IParams } from 'src/components/customizabaleTable/types';
 
 import type { Dayjs } from 'dayjs';
-import type { SyntheticEvent } from 'react';
+import type { ReactNode, SyntheticEvent } from 'react';
 import type { PaymentTermListItem } from 'src/redux/finance/paymentTerm';
 
 // ── Enums (aligned with backend PaymentTermEnums.cs) ──────────────────────────
@@ -166,6 +166,7 @@ export interface IScheduleOverride {
 // ── Component Props (unchanged) ───────────────────────────────────────────────
 
 export interface IPaymentTermTableProps {
+  emptyAction?: ReactNode;
   loading: boolean;
   data: PaymentTermListItem[];
   totalCount: number;

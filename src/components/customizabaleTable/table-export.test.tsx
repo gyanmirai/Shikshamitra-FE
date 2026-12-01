@@ -28,6 +28,49 @@ describe('table export', () => {
       '22 Oct 2026, 2:15 AM IST'
     );
   });
+  it('downloads safely quoted CSV using the visible data columns in table order', async () => {
+    let output: Blob | undefined;
+    const create = vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+      output = blob as Blob;
+      return 'blob:table-test';
+    });
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    try {
+      await exportTable({
+        format: 'csv',
+        tableTitle: 'Fee categories',
+        columns: [
+          { id: 'name', label: 'Category name' },
+          { id: 'totalFeeHeads', label: 'Mapped fee heads' },
+          { id: 'description', label: 'Description' },
+          { id: 'status', label: 'Status' },
+          { id: 'action', label: 'Actions' },
+        ],
+        columnVisibility: {
+          name: true,
+          description: true,
+          status: false,
+          action: true,
+          totalFeeHeads: true,
+        },
+        rows: [
+          { name: 'Tuition, "Primary"', totalFeeHeads: 2, description: '=1+1', status: 'Active' },
+        ],
+      });
+
+      expect(output?.type).toBe('text/csv;charset=utf-8');
+      expect((await output?.text())?.replace(/^\uFEFF/, '')).toBe(
+        '"Category name","Mapped fee heads","Description"\r\n"Tuition, ""Primary""","2","\'=1+1"'
+      );
+      expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('Fee categories.csv');
+    } finally {
+      create.mockRestore();
+      revoke.mockRestore();
+      click.mockRestore();
+    }
+  });
   it('writes complete typed Excel rows with frozen identifiers and filters, excluding hidden controls', async () => {
     const XLSX = await import('xlsx');
     let output: Blob | undefined;

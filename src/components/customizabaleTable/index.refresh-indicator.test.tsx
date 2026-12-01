@@ -67,6 +67,31 @@ it('renders the toolbar actions without a reserved refresh slot', () => {
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
 });
 
+it('uses a compact spinner outside the table header when circular refresh feedback is enabled', () => {
+  const view = renderWithProviders(table({ refreshIndicator: 'circular' }));
+  const progress = screen.getByRole('progressbar', { name: 'Refreshing Admission Inquiries' });
+  expect(progress).toHaveClass('MuiCircularProgress-root');
+  expect(screen.getByRole('table')).not.toContainElement(progress);
+  expect(progress.parentElement).toHaveAttribute('data-testid', 'table-refresh-slot');
+  expect(document.querySelector('.MuiLinearProgress-root')).not.toBeInTheDocument();
+  expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'true');
+  expect(screen.getByText('Saved applicant')).toBeVisible();
+  expect(screen.getByText('Dense')).toBeVisible();
+
+  view.rerender(table({ refreshIndicator: 'circular', isRefreshing: false }));
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+  expect(screen.getByRole('table')).not.toHaveAttribute('aria-busy');
+  expect(screen.getByText('Saved applicant')).toBeVisible();
+});
+
+it('keeps the refresh spinner in the toolbar without a green bar or header overlap', () => {
+  renderWithProviders(table({ refreshIndicator: 'circular', showToolbar: true }));
+  const progress = screen.getByRole('progressbar', { name: 'Refreshing Admission Inquiries' });
+  expect(progress.parentElement).toHaveAttribute('data-testid', 'table-refresh-slot');
+  expect(screen.getByRole('table')).not.toContainElement(progress);
+  expect(document.querySelector('.MuiLinearProgress-root')).not.toBeInTheDocument();
+});
+
 it('keeps initial table skeleton ownership and avoids an empty-state flash', () => {
   renderWithProviders(table({ isLoading: true, data: [] }));
   expect(screen.getByRole('table').querySelector('tbody .MuiSkeleton-root')).toBeVisible();

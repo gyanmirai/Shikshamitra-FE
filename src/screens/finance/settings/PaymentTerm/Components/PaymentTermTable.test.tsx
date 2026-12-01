@@ -167,8 +167,13 @@ describe('PaymentTermTable', () => {
       'tabindex',
       '0'
     );
+    expect(activeRow.getByText(active.name).parentElement).toContainElement(
+      activeRow.getByRole('img', { name: 'Default payment term' })
+    );
     expect(draftRow.queryByRole('img', { name: 'Default payment term' })).not.toBeInTheDocument();
-    expect(archivedRow.queryByRole('img', { name: 'Default payment term' })).not.toBeInTheDocument();
+    expect(
+      archivedRow.queryByRole('img', { name: 'Default payment term' })
+    ).not.toBeInTheDocument();
     expect(activeRow.getByText('v1')).toBeInTheDocument();
     expect(archivedRow.getByText('Archived')).toBeInTheDocument();
     expect(archivedRow.queryByText('Draft')).not.toBeInTheDocument();
@@ -228,6 +233,21 @@ describe('PaymentTermTable', () => {
     fireEvent.click(archive);
     expect(callbacks.onArchive).toHaveBeenCalledWith(term);
     expect(row.getByRole('menuitem', { name: 'Delete' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('disables Archive while an active term is the board default', () => {
+    const term = createTerm({ status: 'Active', hasDraft: false, isDefault: true });
+    const { rerender } = render(<PaymentTermTable {...baseProps} data={[term]} totalCount={1} />);
+
+    const archive = screen.getByRole('button', { name: 'Archive' });
+    expect(archive).toBeDisabled();
+    fireEvent.click(archive);
+    expect(callbacks.onArchive).not.toHaveBeenCalled();
+
+    const replaced = { ...term, isDefault: false };
+    rerender(<PaymentTermTable {...baseProps} data={[replaced]} totalCount={1} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    expect(callbacks.onArchive).toHaveBeenCalledWith(replaced);
   });
 
   it('permits deleting an unused Draft even when it is a revision', () => {

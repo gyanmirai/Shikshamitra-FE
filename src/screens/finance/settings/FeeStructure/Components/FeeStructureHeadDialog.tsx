@@ -39,7 +39,7 @@ const filterHeads = createFilterOptions<{
   name: string;
   categoryName: string;
   label: string;
-}>({ stringify: (head) => `${head.name} ${head.categoryName}` });
+}>({ trim: true, stringify: (head) => `${head.name} ${head.categoryName}` });
 
 interface Props {
   scope: { feeStructureMetadataId: string; standardId: string };
@@ -300,6 +300,7 @@ export default function FeeStructureHeadDialog({
     <>
       <CustomDialog
         titleInfo="Configure this fee head's annual amount and published installment schedule. Save the structure draft to persist the row."
+        titleInfoPlacement="right"
         open
         title={line ? 'Edit Fee Head' : 'Add Fee Head'}
 
@@ -366,7 +367,11 @@ export default function FeeStructureHeadDialog({
                       }}
                     />
                   )}
-                  noOptionsText="All available fee heads have been added."
+                  noOptionsText={
+                    headOptions.length
+                      ? 'No results found'
+                      : 'All available fee heads have been added.'
+                  }
                   fullWidth
                 />
               </ShakingTextField>

@@ -20,7 +20,6 @@ import {
   Drawer,
   Button,
   Skeleton,
-  Typography,
 } from '@mui/material';
 
 import { SectionCard } from './refund/RefundCommon';
@@ -39,6 +38,7 @@ interface RefundPolicyDrawerProps {
   onClose: () => void;
   editData?: IFinancePolicyRow | null;
   academicYearId?: string;
+  nested?: boolean;
 }
 
 // Scope form hooks to the open drawer so discarded drafts and simulation state
@@ -53,6 +53,7 @@ function RefundPolicyDrawerSession({
   onClose,
   editData,
   academicYearId = '',
+  nested = false,
 }: RefundPolicyDrawerProps) {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
 
@@ -69,6 +70,7 @@ function RefundPolicyDrawerSession({
     prerequisites = [],
     refreshPrerequisites,
     activeEdit,
+    automaticallyDefault,
     impact,
     isImpactLoading,
     feeHeads,
@@ -111,6 +113,7 @@ function RefundPolicyDrawerSession({
       <Drawer
         anchor="right"
         open={open}
+        sx={nested ? { zIndex: 'modal' } : undefined}
         onClose={close}
         slotProps={{
           backdrop: { sx: { bgcolor: (theme) => alpha(theme.palette.common.black, 0.32) } },
@@ -159,7 +162,6 @@ function RefundPolicyDrawerSession({
             sx={{
               flex: 1,
               minHeight: 0,
-              position: 'relative',
               bgcolor: 'background.neutral',
               overflow: 'hidden',
             }}
@@ -246,6 +248,7 @@ function RefundPolicyDrawerSession({
                       <RefundGeneralSection
                         formik={formik}
                         activeEdit={activeEdit}
+                        automaticallyDefault={automaticallyDefault}
                         impact={impact}
                         isImpactLoading={isImpactLoading}
                       />
@@ -309,22 +312,6 @@ function RefundPolicyDrawerSession({
                 )}
               </Box>
             </Scrollbar>
-            {busy && (
-              <Stack
-                role="status"
-                alignItems="center"
-                justifyContent="center"
-                spacing={1.5}
-                sx={{
-                  position: 'absolute',
-                  inset: 0,
-                  zIndex: 1,
-                  bgcolor: (theme) => alpha(theme.palette.background.paper, 0.72),
-                }}
-              >
-                <Typography variant="body2">Saving policy…</Typography>
-              </Stack>
-            )}
           </Box>
           <RefundFooterActions
             isSaving={busy}
@@ -341,7 +328,7 @@ function RefundPolicyDrawerSession({
       </Drawer>
       <ConfirmDialog
         open={unsavedChangesDialog.value}
-        icon="warning"
+        icon={null}
         disableBackdropClick
         onClose={unsavedChangesDialog.onFalse}
         title="Discard Unsaved Changes?"

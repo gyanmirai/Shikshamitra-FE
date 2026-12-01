@@ -344,7 +344,8 @@ const FinancePolicyTable: React.FC<IFinancePolicyTableProps> = ({ policyType, on
           ? isProrationFetching
           : isGenericFetching;
 
-  const [archiveCollectionPolicy] = useArchiveCollectionPolicyMutation();
+  const [archiveCollectionPolicy, { isLoading: isCollectionArchiving }] =
+    useArchiveCollectionPolicyMutation();
   const [unarchiveCollectionPolicy] = useUnarchiveCollectionPolicyMutation();
   const [cloneCollectionPolicy, { isLoading: isCollectionCloning }] =
     useCloneCollectionPolicyMutation();
@@ -354,9 +355,10 @@ const FinancePolicyTable: React.FC<IFinancePolicyTableProps> = ({ policyType, on
     useUnarchiveConcessionPolicyMutation();
   const [cloneConcessionPolicy, { isLoading: isConcessionCloning }] =
     useCloneConcessionPolicyMutation();
-  const [archiveRefundPolicy] = useArchiveRefundPolicyMutation();
+  const [archiveRefundPolicy, { isLoading: isRefundArchiving }] = useArchiveRefundPolicyMutation();
   const [unarchiveRefundPolicy] = useUnarchiveRefundPolicyMutation();
-  const [archiveProrationPolicy] = useArchiveProrationPolicyMutation();
+  const [archiveProrationPolicy, { isLoading: isProrationArchiving }] =
+    useArchiveProrationPolicyMutation();
   const [unarchiveProrationPolicy] = useUnarchiveProrationPolicyMutation();
   const [cloneProrationPolicy, { isLoading: isProrationCloning }] =
     useCloneProrationPolicyMutation();
@@ -416,7 +418,7 @@ const FinancePolicyTable: React.FC<IFinancePolicyTableProps> = ({ policyType, on
     currentQueryAndMutation: useDeleteFinancePolicyMutation,
   });
 
-  const [patchPolicy] = useQueryAndMutation({
+  const [patchPolicy, { isLoading: isPatchingPolicy }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: usePatchFinancePolicyMutation,
   });
@@ -536,6 +538,7 @@ const FinancePolicyTable: React.FC<IFinancePolicyTableProps> = ({ policyType, on
             filterType: 'number' as const,
             renderColumn: () => (
               <CustomTooltip
+                subtleShadow
                 title="Filter the displayed number. Use Calculation to choose percentage or rupee policies."
                 arrow
               >
@@ -621,7 +624,7 @@ const FinancePolicyTable: React.FC<IFinancePolicyTableProps> = ({ policyType, on
             filterType: 'enum' as const,
             enumOptions: REFUND_PAYOUT_METHODS,
             renderColumn: () => (
-              <CustomTooltip title="Filter policies that allow a payout method." arrow>
+              <CustomTooltip subtleShadow title="Filter policies that allow a payout method." arrow>
                 <Box component="span" sx={{ display: 'inline-flex', ml: 0.5 }}>
                   <Iconify icon="solar:info-circle-linear" width={14} />
                 </Box>
@@ -756,12 +759,7 @@ const FinancePolicyTable: React.FC<IFinancePolicyTableProps> = ({ policyType, on
               { label: 'Disabled', value: 'false' },
             ],
             render: (value: any) => (
-              <Chip
-                label={value ? 'Enabled' : 'Disabled'}
-                color={value ? 'warning' : 'default'}
-                size="small"
-                variant="outlined"
-              />
+              <Label color={value ? 'success' : 'default'}>{value ? 'Enabled' : 'Disabled'}</Label>
             ),
           },
         ]
@@ -937,36 +935,23 @@ const FinancePolicyTable: React.FC<IFinancePolicyTableProps> = ({ policyType, on
                             : undefined,
                       onClick: async () => {
                         const isRestoring = policy.status === 'Archived';
-                        if (isConcessionKind) {
+                        if (!isRestoring || isConcessionKind) {
                           setSelected(policy);
                           lifecycleDialog.onTrue();
                           return;
                         }
                         try {
                           if (isCollectionKind) {
-                            if (isRestoring) {
-                              await unarchiveCollectionPolicy(policy.id).unwrap();
-                            } else {
-                              await archiveCollectionPolicy(policy.id).unwrap();
-                            }
-                          } else if (isConcessionKind) {
-                            if (isRestoring) await unarchiveConcessionPolicy(policy.id).unwrap();
-                            else await archiveConcessionPolicy(policy.id).unwrap();
+                            await unarchiveCollectionPolicy(policy.id).unwrap();
                           } else if (isRefundKind) {
-                            if (isRestoring) await unarchiveRefundPolicy(policy.id).unwrap();
-                            else await archiveRefundPolicy(policy.id).unwrap();
+                            await unarchiveRefundPolicy(policy.id).unwrap();
                           } else if (isProrationKind) {
-                            if (isRestoring) await unarchiveProrationPolicy(policy.id).unwrap();
-                            else await archiveProrationPolicy(policy.id).unwrap();
+                            await unarchiveProrationPolicy(policy.id).unwrap();
                           } else {
-                            const newStatus: FinancePolicyStatus = isRestoring
-                              ? 'Active'
-                              : 'Archived';
-                            await patchPolicy({ id: policy.id, body: { status: newStatus } });
+                            await patchPolicy({ id: policy.id, body: { status: 'Active' } });
                           }
                           shikshaMitraToast.success({
-                            message: `Policy ${policy.policyName} ${isRestoring ? 'restored to Draft' : 'archived'
-                              } successfully.`,
+                            message: `Policy ${policy.policyName} restored to Draft successfully.`,
                           });
                         } catch (error) {
                           shikshaMitraToast.error({
@@ -992,16 +977,12 @@ const FinancePolicyTable: React.FC<IFinancePolicyTableProps> = ({ policyType, on
       isConcessionKind,
       isRefundKind,
       isProrationKind,
-      archiveCollectionPolicy,
       unarchiveCollectionPolicy,
-      archiveConcessionPolicy,
-      unarchiveConcessionPolicy,
       cloneConcessionPolicy,
       cloneCollectionPolicy,
-      archiveRefundPolicy,
       unarchiveRefundPolicy,
-      archiveProrationPolicy,
       unarchiveProrationPolicy,
+      patchPolicy,
       cloneProrationPolicy,
       isCollectionCloning,
       isConcessionCloning,
@@ -1036,8 +1017,28 @@ const FinancePolicyTable: React.FC<IFinancePolicyTableProps> = ({ policyType, on
         : isCollectionKind
           ? refetchCollectionPolicies()
           : refetchProrationPolicies();
-  const lifecycleBusy = isConcessionArchiving || isConcessionRestoring;
+  const lifecycleBusy =
+    isCollectionArchiving ||
+    isConcessionArchiving ||
+    isConcessionRestoring ||
+    isRefundArchiving ||
+    isProrationArchiving ||
+    isPatchingPolicy;
   const restoring = selected?.status === 'Archived';
+  const policyTitle = {
+    collection: 'Collection Policy',
+    concession: 'Concession Policy',
+    payment: 'Payment Policy',
+    proration: 'Proration Policy',
+    refund: 'Refund Policy',
+  }[policyType];
+  const archivePolicy = {
+    collection: archiveCollectionPolicy,
+    concession: archiveConcessionPolicy,
+    payment: undefined,
+    proration: archiveProrationPolicy,
+    refund: archiveRefundPolicy,
+  }[policyType];
 
   // ── Render ────────────────────────────────────────────────────────────────────
 
@@ -1254,19 +1255,23 @@ const FinancePolicyTable: React.FC<IFinancePolicyTableProps> = ({ policyType, on
         disableCancel={lifecycleBusy}
         disableEscapeKeyDown={lifecycleBusy}
         icon={restoring ? 'info' : 'warning'}
-        title={restoring ? 'Restore Concession Policy?' : 'Archive Concession Policy?'}
+        title={`${restoring ? 'Restore' : 'Archive'} ${policyTitle}?`}
         content={
           <>
             <strong>{selected?.policyName}</strong>
             {restoring
               ? ' will be restored as a draft. Review and activate it before using it on new requests.'
-              : ' will move to Archived and become unavailable for new requests. Existing request history is preserved.'}
+              : isConcessionKind
+                ? ' will move to Archived and become unavailable for new requests. Existing request history is preserved.'
+                : ' will move to Archived and become unavailable for new fee setups. Existing history is preserved.'}
           </>
         }
         action={
           <LoadingButton
+            type="button"
             size="small"
             variant="contained"
+            color="inherit"
             loading={lifecycleBusy}
             startIcon={
               <Iconify icon={restoring ? 'mdi:archive-arrow-up-outline' : 'mdi:archive-outline'} />
@@ -1275,7 +1280,8 @@ const FinancePolicyTable: React.FC<IFinancePolicyTableProps> = ({ policyType, on
               if (!selected || lifecycleBusy) return;
               try {
                 if (restoring) await unarchiveConcessionPolicy(selected.id).unwrap();
-                else await archiveConcessionPolicy(selected.id).unwrap();
+                else if (archivePolicy) await archivePolicy(selected.id).unwrap();
+                else await patchPolicy({ id: selected.id, body: { status: 'Archived' } }).unwrap();
                 shikshaMitraToast.success({
                   message: restoring ? 'Policy restored to Draft.' : 'Policy archived.',
                 });

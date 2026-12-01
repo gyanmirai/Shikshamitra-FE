@@ -3,10 +3,10 @@ import type { IColumn, IParams } from 'src/components/customizabaleTable/types';
 
 import React, { useState } from 'react';
 import { LoadingButton } from '@mui/lab';
-import { Add } from '@mui/icons-material';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
+import { useLocalStorage } from 'src/hooks/use-local-storage';
 import { Scrollbar } from 'src/components/scrollbar';
 import { useDispatch, useSelector } from 'react-redux';
 import { shikshaMitraToast } from 'src/components/toast';
@@ -19,7 +19,7 @@ import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { exportTable } from 'src/components/customizabaleTable/table-export';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
-import { DrawerHeader } from 'src/screens/hr/policies/components/HRPolicySharedUI';
+import FinancePolicyDrawerHeader from 'src/screens/finance/policies/components/FinancePolicyDrawerHeader';
 import { usePatchFeeHeadMutation } from 'src/redux/feeHeadManage/feeHeadManageApi';
 import { TableExportContext } from 'src/components/customizabaleTable/export-context';
 import {
@@ -30,7 +30,6 @@ import {
   Button,
   Drawer,
   Switch,
-  Divider,
   Skeleton,
   TextField,
   Typography,
@@ -49,6 +48,12 @@ import { collectFeeCategoryExportRows } from './fee-category-export';
 
 import type { IFeeCategory, IFeeCategoryTableProps } from './type';
 
+const feeCategoryPageSizes = [10, 25, 50, 100];
+const defaultColumnVisibility: IParams['columnVisibility'] = {};
+
+const getMappedFeeHeadCount = (category: IFeeCategory) =>
+  category.totalFeeHeads ?? category.feeHeads?.length ?? 0;
+
 const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
   onAddFeeCategory,
   setEditData,
@@ -56,6 +61,10 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
 }) => {
   const dispatch = useDispatch<AppDispatch>();
   const exportContext = React.useContext(TableExportContext);
+  const columnPreferences = useLocalStorage(
+    'finance-fee-category-column-visibility',
+    defaultColumnVisibility
+  );
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canView = hasGrantedPermission(
@@ -328,6 +337,19 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
       ),
     },
     {
+      cellSx: { textAlign: 'left' as const },
+      id: 'totalFeeHeads',
+      label: 'Mapped fee heads',
+      align: 'left',
+      filterType: 'number',
+      exportValue: (_value, row) => getMappedFeeHeadCount(row as IFeeCategory),
+      render: (_value, row) => (
+        <Typography variant="caption" fontSize="13px">
+          {getMappedFeeHeadCount(row as IFeeCategory)}
+        </Typography>
+      ),
+    },
+    {
       id: 'description',
       label: 'Description',
       align: 'left',
@@ -352,21 +374,6 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
           </Typography>
         </CustomTooltip>
       ),
-    },
-    {
-      cellSx: { textAlign: 'left' as const },
-      id: 'totalFeeHeads',
-      label: 'Mapped fee heads',
-      align: 'left',
-      filterType: 'number',
-      render(value, row) {
-        const category = row as IFeeCategory;
-        return (
-          <Typography variant="caption" fontSize="13px">
-            {category.totalFeeHeads ?? category.feeHeads?.length ?? 0}
-          </Typography>
-        );
-      },
     },
     {
       id: 'isActive',
@@ -465,7 +472,10 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
         tableId="fee-category-data-table"
         tableTitle="Fee categories"
         exportLabel="Export"
+        exportFormats={['excel', 'csv', 'pdf']}
         exportScope="all"
+        columnVisibility={columnPreferences.state}
+        onColumnVisibilityChange={columnPreferences.setState}
         onExport={async ({
           signal = new AbortController().signal,
           format,
@@ -541,27 +551,25 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
           ) : undefined
         }
         noDataText={
-          !currentYear?.id ? (
-            'Select an academic year to view fee categories.'
-          ) : (
-            <Stack alignItems="center" spacing={1.5}>
-              <span>No fee categories have been added yet.</span>
-              {canAdd && (
-                <Button
-                  variant="contained"
-                  size="small"
-                  startIcon={<Add />}
-                  aria-label="Add Fee Category"
-                  onClick={() => {
-                    setEditData(null);
-                    onAddFeeCategory.onTrue();
-                  }}
-                >
-                  Fee Category
-                </Button>
-              )}
-            </Stack>
-          )
+          currentYear?.id
+            ? 'No fee categories have been added yet.'
+            : 'Select an academic year to view fee categories.'
+        }
+        emptyAction={
+          currentYear?.id && canAdd ? (
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={<Iconify icon={GlobalIcons.addIcon} />}
+              aria-label="Add Fee Category"
+              onClick={() => {
+                setEditData(null);
+                onAddFeeCategory.onTrue();
+              }}
+            >
+              Fee Category
+            </Button>
+          ) : undefined
         }
         columns={columns}
         data={feeCategoryData?.items || []}
@@ -597,6 +605,7 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
             : {}
         }
         serverSidePagination
+        rowsPerPageOptions={feeCategoryPageSizes}
         maxServerRowsPerPage={100}
         serverSideSearch
         serverSideFilter
@@ -639,13 +648,12 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
             overflowWrap: 'anywhere',
           }}
         >
-          <DrawerHeader
+          <FinancePolicyDrawerHeader
             helpText="Fee heads mapped to this category, including their income category, concession setting, and status."
             title={feeHeadsCategory?.name ?? 'Fee heads'}
-
+            titleId="fee-category-fee-heads-title"
             onClose={() => setFeeHeadsCategoryId(null)}
           />
-          <Divider />
           <Scrollbar sx={{ flex: 1, minHeight: 0 }}>
             {isFeeHeadsError ? (
               <Alert
@@ -685,59 +693,54 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
       </FinanceSettingDeleteDialog>
       <ConfirmDialog
         open={statusConfirm.value}
+        icon={nextStatus ? 'info' : 'warning'}
         disableCancel={isStatusLoading}
         disableEscapeKeyDown={isStatusLoading}
-        disableBackdropClick={isStatusLoading}
+        disableBackdropClick={!nextStatus || isStatusLoading}
         onClose={() => {
           if (isStatusLoading) return;
           statusConfirm.onFalse();
           setStatusData(null);
           setDeactivationReason('');
         }}
-        title={nextStatus ? 'Restore Fee Category' : 'Archive Fee Category'}
+        title={nextStatus ? 'Restore Fee Category' : 'Archive Fee Category?'}
         content={
           <Stack spacing={2}>
-            <Typography variant="body2">
-              {nextStatus ? 'Restore' : 'Archive'}{' '}
-              <Box component="span" fontWeight="bold" color="text.primary">
-                {statusData?.name}
-              </Box>
-              ?
+            <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+              {nextStatus && 'Restore '}
+              <strong>{statusData?.name}</strong>
+              {nextStatus
+                ? '?'
+                : ' and its fee heads will be unavailable for new fee setups until restored. Existing records will keep using them.'}
             </Typography>
             {!nextStatus && (
-              <>
-                <Typography variant="body2" color="text.secondary">
-                  Existing fee structures and student records will keep using this category and its
-                  fee heads. The category and its fee heads will be hidden from new fee setup
-                  selections until you restore it.
-                </Typography>
-                <TextField
-                  fullWidth
-                  multiline
-                  minRows={2}
-                  size="small"
-                  label="Archive reason"
-                  required
-                  error={!!deactivationReason && !deactivationReason.trim()}
-                  helperText={
-                    deactivationReason && !deactivationReason.trim()
-                      ? 'Enter a reason containing text.'
-                      : undefined
-                  }
-                  value={deactivationReason}
-                  onChange={(event) => setDeactivationReason(event.target.value)}
-                  slotProps={{ htmlInput: { maxLength: 500 } }}
-                />
-              </>
+              <TextField
+                fullWidth
+                multiline
+                minRows={2}
+                size="small"
+                label="Archive reason"
+                required
+                error={!!deactivationReason && !deactivationReason.trim()}
+                helperText={
+                  deactivationReason && !deactivationReason.trim()
+                    ? 'Enter a reason containing text.'
+                    : undefined
+                }
+                value={deactivationReason}
+                onChange={(event) => setDeactivationReason(event.target.value)}
+                slotProps={{ htmlInput: { maxLength: 500 } }}
+              />
             )}
           </Stack>
         }
         action={
           <LoadingButton
+            type="button"
             startIcon={<Iconify icon={nextStatus ? 'mdi:restore' : 'mdi:archive-outline'} />}
             loading={isStatusLoading}
             variant="contained"
-            color={nextStatus ? 'primary' : 'warning'}
+            color={nextStatus ? 'primary' : 'inherit'}
             size="small"
             disabled={!nextStatus && !deactivationReason.trim()}
             onClick={async () => {
@@ -767,6 +770,7 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
       />
       <ConfirmDialog
         open={feeHeadStatusConfirm.value}
+        icon="info"
         disableCancel={isFeeHeadStatusLoading}
         disableEscapeKeyDown={isFeeHeadStatusLoading}
         disableBackdropClick={isFeeHeadStatusLoading}

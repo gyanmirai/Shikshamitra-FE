@@ -170,9 +170,9 @@ export default function AccountCategoryVersionDrawer({
           onClose={onClose}
         />
         {isLoading ? (
-          <Box sx={{ p: 2, flex: 1, minHeight: 0, overflow: 'auto' }}>
+          <Scrollbar sx={{ flex: 1, minHeight: 0, '& .simplebar-content': { p: 2 } }}>
             <FinancePolicySkeleton label="Loading version history" />
-          </Box>
+          </Scrollbar>
         ) : isError ? (
           <Box sx={{ p: 3, flex: 1 }}>
             <Alert
@@ -203,8 +203,8 @@ export default function AccountCategoryVersionDrawer({
           >
             <Box
               sx={{
-                width: { xs: '100%', md: 240 },
-                height: { xs: pagination ? 248 : 208, md: '100%' },
+                width: { xs: '100%', md: 248 },
+                height: { md: '100%' },
                 flexShrink: 0,
                 minHeight: 0,
               }}
@@ -216,6 +216,7 @@ export default function AccountCategoryVersionDrawer({
                 selectedVersionId={selectedVersion.eventId}
                 onSelectVersion={setSelectedVersionId}
                 pagination={pagination}
+                compact
               />
             </Box>
             <Scrollbar sx={{ flex: 1, minHeight: 0, minWidth: 0 }}>
@@ -223,6 +224,8 @@ export default function AccountCategoryVersionDrawer({
                 <VersionDiffTable
                   selectedVersion={selectedVersion}
                   renderFieldValue={renderCategoryValue}
+                  showChangeReason={false}
+                  compact
                   noChangesMessage={
                     isCategory && hasRecordedFields && selectedVersion.action !== 'unavailable'
                       ? 'No changes to display for this version.'

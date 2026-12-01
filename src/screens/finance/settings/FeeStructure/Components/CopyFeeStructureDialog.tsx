@@ -24,6 +24,7 @@ import {
 
 import { structureError } from '../feeStructureModel';
 import { availableCopyName, copyStructureCandidate } from '../copyFeeStructure';
+import { feeStructureNameMaxLength, feeStructureNameLengthError } from '../feeStructureModel';
 import { FinanceFieldSkeleton } from '../../../components/FinanceFormSkeleton';
 
 interface Props {
@@ -72,7 +73,7 @@ export default function CopyFeeStructureDialog({
       name: financeNameSchema('Structure name')
         .trim()
         .required('Enter a structure name.')
-        .max(256, 'Use at most 256 characters.'),
+        .max(feeStructureNameMaxLength, feeStructureNameLengthError),
     }),
     onSubmit: async (values, helpers) => {
       if (submitting.current || sources.isFetching || sources.isError || !policiesReady) return;
@@ -274,8 +275,13 @@ export default function CopyFeeStructureDialog({
                         )
                       }
                       onBlur={formik.handleBlur}
+                      inputProps={{ maxLength: feeStructureNameMaxLength }}
                       error={nameError}
-                      helperText={nameError ? formik.errors.name : undefined}
+                      helperText={
+                        nameError
+                          ? formik.errors.name
+                          : `${formik.values.name.length} / ${feeStructureNameMaxLength} characters`
+                      }
                     />
                   </ShakingTextField>
                 </FormSectionCard>

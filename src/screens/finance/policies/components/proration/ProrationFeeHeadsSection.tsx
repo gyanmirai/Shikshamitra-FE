@@ -18,6 +18,7 @@ import {
   Alert,
   Button,
   Switch,
+  Divider,
   Collapse,
   TextField,
   Typography,
@@ -62,11 +63,13 @@ function eventSummary(rule: IProrationFeeHeadRule, withdrawal = false) {
 function EventSettings({
   formik,
   index,
+  feeHeadLabel,
   withdrawal = false,
   update,
 }: {
   formik: PolicyFormik;
   index: number;
+  feeHeadLabel: string;
   withdrawal?: boolean;
   update: (index: number, changes: Partial<IProrationFeeHeadRule>) => void;
 }) {
@@ -112,7 +115,7 @@ function EventSettings({
   return (
     <Stack
       component="section"
-      aria-label={`${eventName} settings for ${rule.feeHeadName || rule.feeHeadId}`}
+      aria-label={`${eventName} settings for ${feeHeadLabel}`}
       spacing={2}
       sx={{ minWidth: 0 }}
     >
@@ -131,7 +134,14 @@ function EventSettings({
         />
       </Box>
       {enabled && (
-        <>
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' },
+            alignItems: 'start',
+            gap: 2,
+          }}
+        >
           <ShakingTextField error={Boolean(modelError)}>
             <CustomSelect
               label="Proration model"
@@ -282,7 +292,7 @@ function EventSettings({
                 Number.isInteger(config.cutOffDay) &&
                 config.cutOffDay! >= 1 &&
                 config.cutOffDay! <= 31 && (
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography variant="caption" color="text.secondary" sx={{ gridColumn: '1 / -1' }}>
                     {withdrawal
                       ? `Exit on/before day ${config.cutOffDay}: ${config.monthlyRule === 'HalfMonthRule' ? '50%' : '0%'} of exit month. After: full exit month. Later months excluded.`
                       : `Admission on/before day ${config.cutOffDay}: full current month. After: ${config.monthlyRule === 'HalfMonthRule' ? '50% of current month' : 'charge from next month'}.`}
@@ -290,21 +300,32 @@ function EventSettings({
                 )}
             </>
           )}
-        </>
+        </Box>
       )}
     </Stack>
   );
 }
 
-export default function ProrationFeeHeadsSection({ formik }: { formik: PolicyFormik }) {
+export default function ProrationFeeHeadsSection({
+  formik,
+  feeHeads = [],
+}: {
+  formik: PolicyFormik;
+  feeHeads?: { id: string; feeCategoryName?: string }[];
+}) {
   const rules = formik.values.feeHeadRules;
   const id = useId();
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState('');
   const query = search.trim().toLocaleLowerCase();
+  const categories = new Map(feeHeads.map((head) => [head.id, head.feeCategoryName]));
   const filteredRules = rules
-    .map((rule, index) => ({ rule, index }))
-    .filter(({ rule }) => (rule.feeHeadName || rule.feeHeadId).toLocaleLowerCase().includes(query));
+    .map((rule, index) => ({ rule, index, category: categories.get(rule.feeHeadId) }))
+    .filter(({ rule, category }) =>
+      [rule.feeHeadName || rule.feeHeadId, category].some((value) =>
+        value?.toLocaleLowerCase().includes(query)
+      )
+    );
   const presetsDisabled = formik.isSubmitting || !rules.some((rule) => rule.feeType !== 'OneTime');
   const lastSubmit = useRef(0);
   const proratedCount = rules.filter(isProratedRule).length;
@@ -360,17 +381,15 @@ export default function ProrationFeeHeadsSection({ formik }: { formik: PolicyFor
       title="Fee Head Configuration"
 
       icon="solar:widget-bold-duotone"
-      action={
-        <Label color="default">
-          {proratedCount} / {rules.filter((rule) => rule.feeType !== 'OneTime').length} prorated
-        </Label>
-      }
     >
       <Stack spacing={1.5} sx={{ mb: 2 }}>
+        <Label color="default" sx={{ alignSelf: 'flex-start' }}>
+          {proratedCount} / {rules.filter((rule) => rule.feeType !== 'OneTime').length} prorated
+        </Label>
         <TextField
           name="feeHeadSearch"
           label="Search fee heads"
-          placeholder="Search by fee head name…"
+          placeholder="Search by fee head or category…"
           size="small"
           fullWidth
           value={search}
@@ -489,7 +508,7 @@ export default function ProrationFeeHeadsSection({ formik }: { formik: PolicyFor
             borderRadius: 1.5,
           }}
         >
-          {filteredRules.map(({ rule, index }) => {
+          {filteredRules.map(({ rule, index, category }) => {
             const oneTime = rule.feeType === 'OneTime';
             const expanded = expandedRows.has(rule.feeHeadId);
             const rowError =
@@ -498,15 +517,22 @@ export default function ProrationFeeHeadsSection({ formik }: { formik: PolicyFor
                 : getIn(formik.errors, `feeHeadRules[${index}]`);
             const showRowError = formik.submitCount > 0 && Boolean(rowError);
             const toggleId = `${id}-${rule.feeHeadId}`;
-            const toggleLabel = `${expanded ? 'Collapse' : 'Configure'} ${rule.feeHeadName || rule.feeHeadId}`;
+            const feeHeadName = rule.feeHeadName || rule.feeHeadId;
+            const feeHeadLabel = [feeHeadName, category].filter(Boolean).join(', ');
+            const toggleLabel = `${expanded ? 'Collapse' : 'Configure'} ${feeHeadLabel}`;
             return (
               <Box key={rule.feeHeadId} sx={{ '& + &': { borderTop: 1, borderColor: 'divider' } }}>
                 <Stack direction="row" alignItems="center" gap={1} sx={{ p: 1.5 }}>
                   <Stack spacing={0.75} sx={{ flex: 1, minWidth: 0 }}>
                     <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap">
                       <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
-                        {rule.feeHeadName || rule.feeHeadId}
+                        {feeHeadName}
                       </Typography>
+                      {category && (
+                        <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+                          {category}
+                        </Typography>
+                      )}
                       <Label color="default">{oneTime ? 'One-time' : 'Recurring'}</Label>
                       {showRowError && <Label color="error">Check settings</Label>}
                     </Stack>
@@ -566,22 +592,18 @@ export default function ProrationFeeHeadsSection({ formik }: { formik: PolicyFor
                         {rowError}
                       </Alert>
                     )}
-                    <Box
+                    <Stack
+                      spacing={2}
+                      divider={<Divider />}
                       sx={{
-                        display: 'grid',
-                        gridTemplateColumns: {
-                          xs: 'minmax(0, 1fr)',
-                          sm: 'repeat(2, minmax(0, 1fr))',
-                        },
-                        gap: 2,
                         p: 1.5,
                         borderRadius: 1,
                         bgcolor: 'background.neutral',
                       }}
                     >
-                      <EventSettings formik={formik} index={index} update={update} />
-                      <EventSettings formik={formik} index={index} update={update} withdrawal />
-                    </Box>
+                      <EventSettings formik={formik} index={index} feeHeadLabel={feeHeadLabel} update={update} />
+                      <EventSettings formik={formik} index={index} feeHeadLabel={feeHeadLabel} update={update} withdrawal />
+                    </Stack>
                   </Stack>
                 </Collapse>
               </Box>

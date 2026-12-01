@@ -3,7 +3,6 @@
 import type { RootState } from 'src/redux/store';
 import type { IParams } from 'src/components/customizabaleTable/types';
 
-import { Add } from '@mui/icons-material';
 import { useSearchParams } from 'next/navigation';
 import { Box, Alert, Button } from '@mui/material';
 import { useBoolean } from 'src/hooks/use-boolean';
@@ -24,6 +23,7 @@ import {
 
 import BankAccountForm from './Components/BankManageForm';
 import BankAccountTable from './Components/BankAccountTable';
+import { FinanceSettingAddButton } from '../components/FinanceSettingAddButton';
 
 import type { IBankAccount } from './Components/type';
 
@@ -39,6 +39,7 @@ function replaceActivitySelection(bankId?: string) {
 const BankAccountManagement: React.FC = () => {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const access = useAccountSettingPermissions('BankAccount');
+  const canAdd = access.canAdd && Boolean(currentYear?.id);
   const searchParams = useSearchParams();
   const [activityBank, setActivityBank] = useState<IBankAccount | null>(null);
   const openActivity = useCallback((bank: IBankAccount) => {
@@ -158,12 +159,15 @@ const BankAccountManagement: React.FC = () => {
   // Dialog control states
   const deleteBankAccountDialog = useBoolean();
   const addBankAccountDialog = useBoolean();
-  const [open, setOpen] = useState(false);
 
   // Global state for tracking unsaved changes
 
   // State to store currently selected bank account for edit/delete operations
   const [selectedBankAccount, setSelectedBankAccount] = useState<IBankAccount | null>(null);
+  const openCreateDialog = () => {
+    setSelectedBankAccount(null);
+    addBankAccountDialog.onTrue();
+  };
 
   /**
    * Handles closing of add/edit bank account dialog
@@ -193,16 +197,9 @@ const BankAccountManagement: React.FC = () => {
           { name: 'Bank Accounts' },
         ]}
         action={
-          <Button
-            disabled={!access.canAdd}
-            onClick={() => addBankAccountDialog.onTrue()}
-            size="small"
-            startIcon={<Add />}
-            variant="contained"
-            color="inherit"
-          >
+          <FinanceSettingAddButton disabled={!canAdd} onClick={openCreateDialog}>
             Bank Account
-          </Button>
+          </FinanceSettingAddButton>
         }
         sx={{ px: 1 }}
       />
@@ -246,13 +243,15 @@ const BankAccountManagement: React.FC = () => {
               // Global API handler displays the error.
             }
           }}
-          open={open}
-          onAddBankAccount={addBankAccountDialog}
-          setOpenDialog={setOpen}
-          editData={selectedBankAccount}
-          setEditData={setSelectedBankAccount}
+          emptyAction={
+            canAdd && (
+              <FinanceSettingAddButton onClick={openCreateDialog}>
+                Add Bank Account
+              </FinanceSettingAddButton>
+            )
+          }
           data={bankAccountData?.items || []}
-          isLoading={bankAccountsLoading || bankAccountFetching}
+          isLoading={bankAccountsLoading || (bankAccountFetching && !bankAccountData)}
           error={bankAccountError}
           onRetry={() => refetch()}
           totalCount={bankAccountData?.totalCount}
@@ -282,6 +281,7 @@ const BankAccountManagement: React.FC = () => {
 
       <CustomDialog
         titleInfo="Maintain bank, account, and payment details used by Finance."
+        titleInfoPlacement="right"
         open={addBankAccountDialog.value}
         guardUnsavedChanges={false}
         handleClose={() => handleClose()}

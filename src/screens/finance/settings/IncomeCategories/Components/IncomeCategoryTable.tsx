@@ -23,11 +23,7 @@ import type { IIncomeCategory, IIncomeCategoryTableProps } from './type';
 
 const IncomeCategoryTable: React.FC<IIncomeCategoryTableProps> = ({
   data,
-  onAddIncomeCategory,
-  editData,
-  open,
-  setOpenDialog,
-  setEditData,
+  emptyAction,
   onDelete,
   onEdit,
   isLoading,
@@ -219,28 +215,8 @@ const IncomeCategoryTable: React.FC<IIncomeCategoryTableProps> = ({
         tableId="income-category-data-table"
         tableTitle="Income Categories"
         searchFieldProps={{ placeholder: 'Search' }}
-        noDataText={
-          <>
-            Income Category Data Not Found{' '}
-            <Box
-              onClick={() => {
-                onAddIncomeCategory.onTrue();
-                setOpenDialog(true);
-                setEditData(null);
-              }}
-              color="primary.main"
-              fontWeight={600}
-              sx={{
-                '&:hover': {
-                  cursor: 'pointer',
-                  textDecoration: 'underline',
-                },
-              }}
-            >
-              Add Income Category
-            </Box>
-          </>
-        }
+        noDataText="No income categories yet"
+        emptyAction={emptyAction}
         columns={columns}
         data={data || []}
         isLoading={isLoading}
@@ -259,6 +235,7 @@ const IncomeCategoryTable: React.FC<IIncomeCategoryTableProps> = ({
       />
       <ConfirmDialog
         open={statusConfirm.value}
+        icon={nextStatus ? 'success' : 'warning'}
         onClose={() => {
           statusConfirm.onFalse();
           setStatusData(null);
@@ -295,7 +272,7 @@ const IncomeCategoryTable: React.FC<IIncomeCategoryTableProps> = ({
             loading={isStatusLoading}
             disabled={!nextStatus && !deactivationReason.trim()}
             variant="contained"
-            color={nextStatus ? 'primary' : 'warning'}
+            color={nextStatus ? 'inherit' : 'warning'}
             size="small"
             onClick={async () => {
               if (!statusData) return;

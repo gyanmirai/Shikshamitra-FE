@@ -1,9 +1,13 @@
+'use client';
+
 import type { ReactNode } from 'react';
 import type { TypographyProps } from '@mui/material';
 
+import { useContext } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { Box, Stack, Typography } from '@mui/material';
 import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
+import { CompactHeaderHelpContext } from 'src/components/custom-tooltip/header-help-spacing';
 
 export interface FormSectionHeaderProps {
   icon?: string;
@@ -30,6 +34,8 @@ export function FormSectionHeader({
   action,
   actionFullWidthOnMobile = false,
 }: FormSectionHeaderProps) {
+  const compactHeaderHelp = useContext(CompactHeaderHelpContext);
+
   return (
     <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
       {icon && (
@@ -55,6 +61,8 @@ export function FormSectionHeader({
           </Typography>
           {descriptionTooltip && (
             <InfoTooltipIcon
+              compact={compactHeaderHelp}
+              nearIcon
               title={descriptionTooltip}
               label={
                 descriptionTooltipLabel ??

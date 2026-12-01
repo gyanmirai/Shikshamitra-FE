@@ -48,6 +48,7 @@ describe('CustomizableTable empty state', () => {
   });
 
   it('retains the default wrapper for a plain-text empty message', () => {
+    const onAdd = vi.fn();
     render(
       <table>
         <TableBody
@@ -62,12 +63,19 @@ describe('CustomizableTable empty state', () => {
           expandedRows={{}}
           onExpandRow={vi.fn()}
           noDataText="No data available"
+          emptyAction={
+            <button type="button" onClick={onAdd}>
+              Add record
+            </button>
+          }
           tableRef={600}
         />
       </table>
     );
 
     expect(screen.getByTestId('default-empty-content')).toHaveTextContent('No data available');
+    fireEvent.click(screen.getByRole('button', { name: 'Add record' }));
+    expect(onAdd).toHaveBeenCalledOnce();
   });
 
   it('replaces the true empty state with search-specific feedback and clears the criteria', () => {
@@ -86,7 +94,8 @@ describe('CustomizableTable empty state', () => {
           rowProps={() => ({})}
           expandedRows={{}}
           onExpandRow={vi.fn()}
-          noDataText={<div>Create Exam</div>}
+          noDataText="No exams yet"
+          emptyAction={<button type="button">Create Exam</button>}
           tableRef={600}
           searchTerm="  aaaa  "
           onClearCriteria={onClearCriteria}

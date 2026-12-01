@@ -1,7 +1,7 @@
 import React from 'react';
 import userEvent from '@testing-library/user-event';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
-import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import ConcessionRequestForm from './ConcessionRequestForm';
 
@@ -11,6 +11,8 @@ const state = vi.hoisted(() => ({
   contextFetching: false,
   contextError: null as any,
   queryError: null as any,
+  queryFetching: false,
+  role: 'accountant',
   preview: {} as any,
   previewRequest: vi.fn(),
   update: vi.fn(),
@@ -18,17 +20,23 @@ const state = vi.hoisted(() => ({
   refetch: vi.fn(),
   close: vi.fn(),
   getClasses: vi.fn(),
+  classes: [] as any[],
+  studentPicker: null as any,
+  loadStudents: vi.fn(),
   contextArgs: vi.fn(),
   contextRefetch: vi.fn(),
   year: { id: 'year', boards: [] },
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('next-auth/react', () => ({
-  useSession: () => ({ data: { profile: { role: 'accountant' } }, status: 'authenticated' }),
+  useSession: () => ({ data: { profile: { role: state.role } }, status: 'authenticated' }),
 }));
 vi.mock('react-redux', () => ({
   useSelector: (selector: any) =>
-    selector({ globalState: { currentYear: state.year }, auth: { permissions: [] } }),
+    selector({
+      globalState: { currentYear: state.year },
+      auth: { permissions: [], user: { sub: 'staff-user' } },
+    }),
 }));
 vi.mock('src/utils/permissions', () => ({ hasGrantedPermission: () => true }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
@@ -46,8 +54,8 @@ vi.mock('@mui/material', () => {
       {children}
     </Tag>
   );
-  const Button = ({ children, onClick, disabled }: any) => (
-    <button type="button" onClick={onClick} disabled={disabled}>
+  const Button = ({ children, onClick, disabled, 'aria-label': ariaLabel }: any) => (
+    <button type="button" onClick={onClick} disabled={disabled} aria-label={ariaLabel}>
       {children}
     </button>
   );
@@ -73,6 +81,7 @@ vi.mock('@mui/material', () => {
 vi.mock('@mui/lab', () => ({
   LoadingButton: ({ children, onClick, disabled, loading }: any) => (
     <button type="button" onClick={onClick} disabled={disabled || loading}>
+      {loading && <span role="progressbar" />}
       {children}
     </button>
   ),
@@ -91,13 +100,50 @@ vi.mock('src/components/back-popup-check/BackPopUpCheck', () => ({
   BackPopUpChecked: ({ children }: any) => children,
 }));
 vi.mock('src/components/customDialog', () => ({
-  default: () => null,
+  default: ({ open, title, children, handleClose, disableClose }: any) =>
+    open && (
+      <div role="dialog" aria-labelledby="confirmation-title">
+        <div id="confirmation-title">{title}</div>
+        <button type="button" disabled={disableClose} onClick={handleClose}>
+          Close
+        </button>
+        {children}
+      </div>
+    ),
   DialogScrollContent: ({ children }: any) => children,
 }));
-vi.mock('src/components/custom-select', () => ({ default: () => null }));
-vi.mock('src/redux/student', () => ({ useGetStudentsByScopeQuery: () => ({ currentData: [] }) }));
+vi.mock('src/components/custom-select', () => ({
+  default: ({ label, options = [], value, onChange, disabled }: any) => (
+    <select
+      aria-label={label}
+      value={value || ''}
+      disabled={disabled}
+      onChange={(event) => onChange(event.target.value)}
+    >
+      <option value="">Select</option>
+      {options.map((option: any) => (
+        <option key={option.id} value={option.id}>
+          {option.name}
+        </option>
+      ))}
+    </select>
+  ),
+}));
+vi.mock('src/components/paginated-search-select', () => ({
+  PaginatedSearchSelect: (props: any) => {
+    state.studentPicker = props;
+    return null;
+  },
+}));
+vi.mock('src/redux/student', () => ({
+  useGetStudentsByScopeQuery: () => ({ currentData: [] }),
+  useLazyGetStudentsByScopeQuery: () => [
+    (params: unknown) => ({ unwrap: () => state.loadStudents(params) }),
+  ],
+}));
 vi.mock('src/redux/class/classApi', () => ({
   useLazyGetClassByMediumQuery: () => [state.getClasses, {}],
+  useGetClassByMediumQuery: () => ({ currentData: state.classes, isFetching: false }),
 }));
 vi.mock('./ConcessionDocumentList', () => ({
   default: ({ onSave }: any) => (
@@ -133,8 +179,16 @@ vi.mock('./ConcessionPolicyFields', () => ({
 }));
 vi.mock('./ConcessionSteps/ValueEntryStep', () => ({ default: () => null }));
 vi.mock('./ConcessionRequestWorkspace', () => ({
-  default: ({ selectedIds, onToggle, valueFields, policyFields, documents }: any) => (
+  default: ({
+    selectedIds,
+    onToggle,
+    valueFields,
+    policyFields,
+    policyRetryAction,
+    documents,
+  }: any) => (
     <>
+      {policyRetryAction}
       {policyFields}
       <button type="button" onClick={() => onToggle('small')}>
         Selected fees: {selectedIds.join(',')}
@@ -148,6 +202,7 @@ vi.mock('src/redux/finance/ConcessionManagement/concessionManagementApi', () => 
   useGetConcessionRequestByIdQuery: () => ({
     data: state.detail ? { data: state.detail } : undefined,
     refetch: state.refetch,
+    isFetching: state.queryFetching,
     isError: Boolean(state.queryError),
     error: state.queryError,
   }),
@@ -171,12 +226,18 @@ vi.mock('src/redux/finance/ConcessionManagement/concessionManagementApi', () => 
 
 beforeEach(() => {
   vi.clearAllMocks();
+  state.classes = [];
+  state.studentPicker = null;
+  state.loadStudents.mockReset().mockResolvedValue([]);
   state.queryError = null;
+  state.queryFetching = false;
+  state.role = 'accountant';
   state.contextError = null;
   state.contextFetching = false;
   state.detail = {
     id: 'request',
     concessionRequestId: 'request',
+    requesterId: 'staff-user',
     concurrencyStamp: 'opened-stamp',
     boardId: 'board',
     educationMediumId: 'medium',
@@ -240,6 +301,121 @@ const formProps = {
 };
 const renderForm = () =>
   render(<ConcessionRequestForm {...formProps} editData={{ id: 'request' } as any} />);
+
+const renderCreateForm = (extra = {}) =>
+  render(
+    <ConcessionRequestForm
+      open
+      student={null as any}
+      onClose={state.close}
+      defaultBoardId="board"
+      defaultMediumId="medium"
+      defaultStandardId="class"
+      defaultDivisionId="division"
+      {...extra}
+    />
+  );
+
+describe('concession creation selectors', () => {
+  const students = Array.from({ length: 26 }, (_, index) => ({
+    studentId: `student-${index + 1}`,
+    studentName: index === 25 ? 'Zara Last Student' : `Student ${index + 1}`,
+    grNo: 1000 + index,
+    rollNo: index + 1,
+  }));
+  beforeEach(() => {
+    state.classes = [
+      { id: 'kg', name: 'KG', divisions: [{ id: 'kg-a', name: 'A' }] },
+      { id: 'class', name: 'Class 1', divisions: [{ id: 'division', name: 'A' }] },
+    ];
+    state.loadStudents.mockImplementation(async ({ search, skipCount, maxResultCount }) =>
+      students
+        .filter((item) => item.studentName.toLowerCase().includes(search.toLowerCase()))
+        .slice(skipCount, skipCount + maxResultCount)
+    );
+  });
+  it('shows all catalogue classes for an unrestricted creation scope', () => {
+    renderCreateForm();
+    expect(screen.getByRole('combobox', { name: 'Class' })).toHaveTextContent('Class 1');
+    expect(screen.getByRole('combobox', { name: 'Class' })).toHaveTextContent('KG');
+  });
+  it('keeps the form stable before class data arrives and then shows the catalogue', () => {
+    const loadedClasses = state.classes;
+    state.classes = undefined as any;
+    const view = renderCreateForm();
+    expect(screen.getByRole('combobox', { name: 'Class' })).not.toHaveTextContent('Class 1');
+    state.classes = loadedClasses;
+    view.rerender(
+      <ConcessionRequestForm
+        open
+        student={null as any}
+        onClose={state.close}
+        defaultBoardId="board"
+        defaultMediumId="medium"
+        defaultStandardId="class"
+        defaultDivisionId="division"
+      />
+    );
+    expect(screen.getByRole('combobox', { name: 'Class' })).toHaveTextContent('Class 1');
+  });
+  it('continues to hide classes outside a restricted creation scope', () => {
+    renderCreateForm({
+      scopeOptions: [
+        { boardId: 'board', mediumId: 'medium', standardId: 'kg', divisionId: 'kg-a' },
+      ],
+    });
+    expect(screen.getByRole('combobox', { name: 'Class' })).not.toHaveTextContent('Class 1');
+    expect(screen.getByRole('combobox', { name: 'Class' })).toHaveTextContent('KG');
+  });
+  it('loads ten initial students and searches the full server scope beyond those ten', async () => {
+    renderCreateForm();
+    expect(state.studentPicker).not.toBeNull();
+    const firstPage = await state.studentPicker.fetchOptions('', 1);
+    expect(firstPage.data).toHaveLength(10);
+    expect(firstPage.hasMore).toBe(true);
+    expect(state.loadStudents).toHaveBeenLastCalledWith({
+      academicYearId: 'year',
+      boardId: 'board',
+      educationMediumId: 'medium',
+      classIds: ['class'],
+      divisionIds: ['division'],
+      search: '',
+      skipCount: 0,
+      maxResultCount: 10,
+    });
+    const result = await state.studentPicker.fetchOptions(' Last ', 1);
+    expect(result.data.map((item: any) => item.studentId)).toEqual(['student-26']);
+    expect(result.hasMore).toBe(false);
+    expect(state.loadStudents).toHaveBeenLastCalledWith(
+      expect.objectContaining({ search: 'Last', skipCount: 0, maxResultCount: 10 })
+    );
+    expect(state.studentPicker.minChars).toBe(1);
+  });
+  it('loads subsequent ten-student pages with the same scope and query', async () => {
+    renderCreateForm();
+    expect(state.studentPicker).not.toBeNull();
+    const result = await state.studentPicker.fetchOptions('Student', 2);
+    expect(result.data).toHaveLength(10);
+    expect(result.data[0].studentId).toBe('student-11');
+    expect(state.loadStudents).toHaveBeenLastCalledWith(
+      expect.objectContaining({ search: 'Student', skipCount: 10, maxResultCount: 10 })
+    );
+  });
+  it('does not fetch students until class and division are selected', async () => {
+    renderCreateForm({ defaultDivisionId: '' });
+    expect(state.studentPicker).not.toBeNull();
+    expect(state.studentPicker.disabled).toBe(true);
+    expect(await state.studentPicker.fetchOptions('', 1)).toEqual({ data: [], hasMore: false });
+    expect(state.loadStudents).not.toHaveBeenCalled();
+  });
+  it('lets the shared picker show a request failure and retry it', async () => {
+    state.loadStudents.mockRejectedValueOnce(new Error('Network unavailable'));
+    renderCreateForm();
+    expect(state.studentPicker).not.toBeNull();
+    await expect(state.studentPicker.fetchOptions('', 1)).rejects.toThrow('Network unavailable');
+    expect((await state.studentPicker.fetchOptions('', 1)).data).toHaveLength(10);
+  });
+});
 
 describe('concession request update concurrency', () => {
   it('keeps the financial preview when only supporting documents change', async () => {
@@ -306,7 +482,10 @@ describe('concession request update concurrency', () => {
     view.rerender(<ConcessionRequestForm {...formProps} editData={{ id: 'request' } as any} />);
     expect(screen.getByText('Selected policy: Original policy')).toBeVisible();
     expect(screen.getByText('Selected type: Test concession')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Retry loading policies' })).toBeEnabled();
+    const retry = screen.getByRole('button', { name: 'Retry loading policies' });
+    expect(retry).toBeEnabled();
+    fireEvent.click(retry);
+    expect(state.contextRefetch).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Submit for approval' })).toBeDisabled();
   });
@@ -340,12 +519,12 @@ describe('concession request update concurrency', () => {
     expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled();
   });
 
-  it('shows fee assignment setup for the exact missing-assignment error while retaining Cancel', () => {
+  it('shows fee assignment setup for the exact missing-assignment error', () => {
     state.context = undefined;
     state.contextError = { data: { errorCode: 'Finance:Concession:010029' } };
     renderForm();
     expect(screen.getByText('fee-assignment')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Submit for approval' })).toBeDisabled();
   });
   it('releases a resolved server blocker without losing fee selections or the reviewed stamp', async () => {
@@ -536,6 +715,87 @@ describe('concession request update concurrency', () => {
     });
     expect(state.refetch).not.toHaveBeenCalled();
     expect(state.close).toHaveBeenCalledWith(null, true);
+  });
+
+  it('keeps approval confirmation busy through the draft update and submission', async () => {
+    state.role = 'admin';
+    let finishUpdate!: () => void;
+    let finishApproval!: () => void;
+    const update = new Promise((resolve) => {
+      finishUpdate = () => resolve({ data: { concurrencyStamp: 'saved-stamp', status: 6 } });
+    });
+    const approval = new Promise((resolve) => {
+      finishApproval = () => resolve({ data: { status: 1 } });
+    });
+    state.update.mockReturnValue({ unwrap: () => update });
+    state.submit.mockReturnValue({ unwrap: () => approval });
+    const view = renderForm();
+    const submit = screen.getByRole('button', { name: 'Submit and approve' });
+    await waitFor(() => expect(submit).toBeEnabled());
+    fireEvent.click(submit);
+    const dialog = await screen.findByRole('dialog', { name: 'Submit and Approve Concession?' });
+    const confirm = within(dialog).getByRole('button', { name: 'Submit and approve' });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    fireEvent.click(confirm);
+    await waitFor(() => expect(state.update).toHaveBeenCalledTimes(1));
+
+    expect(dialog).toBeVisible();
+    expect(within(confirm).getByRole('progressbar')).toBeVisible();
+    expect(confirm).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Keep editing' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toBeDisabled();
+    fireEvent.click(confirm);
+    expect(state.update).toHaveBeenCalledTimes(1);
+    expect(state.close).not.toHaveBeenCalled();
+
+    await act(async () => finishUpdate());
+    await waitFor(() => expect(state.submit).toHaveBeenCalledTimes(1));
+    state.queryFetching = true;
+    view.rerender(<ConcessionRequestForm {...formProps} editData={{ id: 'request' } as any} />);
+    expect(dialog).toBeVisible();
+    expect(within(confirm).getByRole('progressbar')).toBeVisible();
+    expect(state.close).not.toHaveBeenCalled();
+
+    await act(async () => finishApproval());
+    expect(dialog).not.toBeInTheDocument();
+    expect(state.close).toHaveBeenCalledWith(null, true);
+  });
+
+  it('shows approval failure in the confirmation and allows retry with the saved draft stamp', async () => {
+    state.role = 'admin';
+    state.submit.mockReturnValueOnce({
+      unwrap: async () => {
+        throw Object.assign(new Error('Approval failed.'), {
+          data: { detail: 'Approval is temporarily unavailable.' },
+        });
+      },
+    });
+    state.submit.mockReturnValue({ unwrap: async () => ({ data: { status: 1 } }) });
+    renderForm();
+    const submit = screen.getByRole('button', { name: 'Submit and approve' });
+    await waitFor(() => expect(submit).toBeEnabled());
+    fireEvent.click(submit);
+    const dialog = await screen.findByRole('dialog', { name: 'Submit and Approve Concession?' });
+    const confirm = within(dialog).getByRole('button', { name: 'Submit and approve' });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    fireEvent.click(confirm);
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Approval is temporarily unavailable.'
+    );
+    expect(state.close).not.toHaveBeenCalled();
+    await waitFor(() => expect(confirm).toBeEnabled());
+    expect(within(dialog).getByRole('button', { name: 'Keep editing' })).toBeEnabled();
+    fireEvent.click(confirm);
+    await waitFor(() => expect(state.close).toHaveBeenCalledWith(null, true));
+    expect(state.update.mock.calls[1][0].concurrencyStamp).toBe('saved-stamp');
+  });
+
+  it('keeps draft editing available to staff who did not create the request', async () => {
+    state.detail = { ...state.detail, requesterId: 'other-staff-user' };
+    renderForm();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled());
+    expect(screen.queryByRole('button', { name: 'Submit for approval' })).not.toBeInTheDocument();
   });
 
   it('retains edited fee choices and their original stamp after a background query refresh', async () => {

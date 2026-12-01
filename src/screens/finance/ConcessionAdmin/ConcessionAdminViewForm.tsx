@@ -500,6 +500,7 @@ const AdminDocumentDialog: React.FC<IAdminDocumentDialogProps> = ({
 
 const ViewConcessionRequest: React.FC<IViewConcessionRequestProps> = ({
   student,
+  renderHeader,
   onEdit,
   onClose,
 }) => {
@@ -596,9 +597,16 @@ const ViewConcessionRequest: React.FC<IViewConcessionRequestProps> = ({
     deleteDialog.onTrue();
   };
 
+  const renderView = (content: React.ReactNode) => (
+    <>
+      {renderHeader?.(approvalView !== null)}
+      <Card sx={{ height: '100%', boxShadow: 'var(--shadows-4)' }}>{content}</Card>
+    </>
+  );
+
   // ── Fee-head-wise approval screen (in-place) ───────────────────────────────
   if (approvalView) {
-    return (
+    return renderView(
       <ConcessionFeeHeadApprovalView
         selectedItem={approvalView.item}
         mode={approvalView.mode}
@@ -607,7 +615,7 @@ const ViewConcessionRequest: React.FC<IViewConcessionRequestProps> = ({
     );
   }
 
-  return (
+  return renderView(
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <Scrollbar sx={{ flex: 1, minHeight: 0, p: 1.5, containerType: 'inline-size' }}>
         {/* ── Stats Row ─────────────────────────────────────────────── */}
@@ -878,9 +886,10 @@ const ViewConcessionRequest: React.FC<IViewConcessionRequestProps> = ({
         }}
         maxWidth="xs"
         title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center">
+          <Box display="flex" flexDirection="row" gap={0.75} alignItems="center">
             <Typography variant="h5">Reject Concession</Typography>
             <CustomTooltip
+              subtleShadow
               arrow
               placement="right"
               sx={{ textAlign: 'justify' }}

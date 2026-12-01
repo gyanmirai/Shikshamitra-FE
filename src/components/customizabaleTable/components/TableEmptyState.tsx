@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 
 import { EmptyContent } from '../../empty-content';
 
 interface Props {
   noDataText: ReactNode;
+  emptyAction?: ReactNode;
   tableWidth: number;
   searchTerm?: string;
   hasActiveFilters?: boolean;
@@ -14,6 +16,7 @@ interface Props {
 
 export default function TableEmptyState({
   noDataText,
+  emptyAction,
   tableWidth,
   searchTerm = '',
   hasActiveFilters = false,
@@ -58,6 +61,7 @@ export default function TableEmptyState({
     <EmptyContent
       slotProps={{ img: { maxWidth: { xs: 88, sm: 192 } } }}
       title={noDataText}
+      action={emptyAction && <Box sx={{ mt: { xs: 1, sm: 2 } }}>{emptyAction}</Box>}
       sx={{ width: stickyWidth, position: 'sticky', left: 0, p: 0 }}
     />
   );

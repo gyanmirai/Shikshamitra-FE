@@ -2,6 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { it, vi, expect, beforeEach } from 'vitest';
 import { ThemeProvider } from '@mui/material/styles';
+import userEvent from '@testing-library/user-event';
 import { createTheme } from 'src/theme/create-theme';
 import { defaultSettings } from 'src/components/settings/config-settings';
 import {
@@ -24,6 +25,7 @@ const state = vi.hoisted(() => ({
   policyToast: vi.fn(),
   errorToast: vi.fn(),
   mobile: false,
+  publishing: false,
 }));
 vi.mock('react-redux', () => ({
   useSelector: (select: any) => select({ auth: { permissions: [] } }),
@@ -37,19 +39,44 @@ vi.mock('src/components/toast', () => ({
 }));
 vi.mock('./hooks/useFeeStructureLookups', () => ({ default: () => state.lookups }));
 vi.mock('src/redux/customQueryAndMutation', () => ({
-  default: () => [state.mutate, { isLoading: false }],
+  default: ({ currentQueryAndMutation }: { currentQueryAndMutation: { name: string } }) => [
+    state.mutate,
+    { isLoading: currentQueryAndMutation.name === 'publishStructure' && state.publishing },
+  ],
 }));
 vi.mock('src/redux/finance/feeStructureWorkspace', () => ({
   useGetStructureTermScheduleQuery: vi.fn(),
   useSaveStructureDraftMutation: vi.fn(),
   usePreviewStructureMutation: vi.fn(),
-  usePublishStructureMutation: vi.fn(),
+  usePublishStructureMutation: function publishStructure() {},
   useReviseStructureMutation: vi.fn(),
 }));
 vi.mock('src/redux/finance/financeFeeStructure', () => ({
   useDeleteClassWiseFeeStructureMutation: vi.fn(),
 }));
 vi.mock('./Components/StructureScheduleDialog', () => ({ default: () => null }));
+vi.mock('src/screens/finance/policies/components/CollectionPolicyDrawer', () => ({
+  default: ({ academicYearId, onClose }: { academicYearId: string; onClose: () => void }) => (
+    <div role="dialog" aria-label="Create Collection Policy">
+      <span>{academicYearId}</span>
+      <button type="button" onClick={onClose}>Close policy form</button>
+    </div>
+  ),
+}));
+vi.mock('src/screens/finance/policies/components/RefundPolicyDrawer', () => ({
+  default: ({ onClose }: { onClose: () => void }) => (
+    <div role="dialog" aria-label="Create Refund Policy">
+      <button type="button" onClick={onClose}>Close policy form</button>
+    </div>
+  ),
+}));
+vi.mock('src/screens/finance/policies/components/ProrationPolicyDrawer', () => ({
+  default: ({ onClose }: { onClose: () => void }) => (
+    <div role="dialog" aria-label="Create Proration Policy">
+      <button type="button" onClick={onClose}>Close policy form</button>
+    </div>
+  ),
+}));
 vi.mock('src/components/iconify', () => ({ Iconify: () => <svg aria-hidden="true" /> }));
 vi.mock('src/components/iconify/iconify', () => ({ Iconify: () => <svg aria-hidden="true" /> }));
 // Keep these tests focused on the editor's row interactions and request gating.
@@ -152,6 +179,7 @@ beforeEach(() => {
   state.policyToast.mockReset();
   state.errorToast.mockReset();
   state.mobile = false;
+  state.publishing = false;
   state.lookups = {
     settings: {
       academicYearId: 'year',
@@ -321,10 +349,11 @@ it('keeps Policies pending when creating a structure and first opening that step
 
 it('keeps missing policy setup guidance visible without marking the new Policies step invalid', async () => {
   state.lookups.catalogs.collection = { ...catalog, ready: true };
+  Object.assign(state.lookups.settings.permissions, { collection: true, collectionRead: true });
   render(ui());
   await addValidHead();
   fireEvent.click(screen.getByRole('button', { name: /^Step 2: Policies$/i }));
-  expect(screen.getByText('Set up a collection policy first')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Create Collection Policy' })).toBeVisible();
   expect(screen.getByRole('button', { name: /^Step 2: Policies$/i })).not.toHaveAttribute(
     'aria-invalid',
     'true'
@@ -592,7 +621,7 @@ it('saves both required policies before allowing review and publication of the s
     coverage: [],
     schedules: [],
   };
-  render(ui(record, true, undefined, onPublished));
+  const view = render(ui(record, true, undefined, onPublished));
   const publishButton = () => screen.getByRole('button', { name: 'Publish' }) as HTMLButtonElement;
   expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /^Step 2: Policies$/i }));
@@ -616,7 +645,9 @@ it('saves both required policies before allowing review and publication of the s
   state.mutate.mockReturnValueOnce({ unwrap: () => Promise.resolve(ready) });
   fireEvent.click(screen.getByRole('button', { name: 'Check Readiness' }));
   await waitFor(() => expect(publishButton().disabled).toBe(false));
-  state.mutate.mockReturnValueOnce({ unwrap: () => Promise.resolve({ ...saved, status: 0 }) });
+  let finishPublish!: (published: typeof saved) => void;
+  const publishPending = new Promise<typeof saved>((resolve) => { finishPublish = resolve; });
+  state.mutate.mockReturnValueOnce({ unwrap: () => publishPending });
   fireEvent.click(publishButton());
   expect(onPublished).not.toHaveBeenCalled();
   fireEvent.click(
@@ -630,7 +661,18 @@ it('saves both required policies before allowing review and publication of the s
     standardId: 'class',
     concurrencyStamp: 'stamp-2',
   });
+  state.publishing = true;
+  view.rerender(ui(record, true, undefined, onPublished));
+  const confirmation = within(screen.getByRole('dialog', { name: 'Publish Fee Structure' }));
+  expect(confirmation.getByRole('button', { name: 'Publish' })).toBeDisabled();
+  expect(confirmation.getByRole('progressbar')).toBeVisible();
+  expect(screen.queryByText('Saving...')).toBeNull();
+  state.publishing = false;
+  await act(async () => finishPublish({ ...saved, status: 0 }));
   await waitFor(() => expect(onPublished).toHaveBeenCalledExactlyOnceWith(saved.name));
+  expect(state.policyToast).toHaveBeenCalledWith({
+    message: 'Fee Structure published. Its configuration is now protected.',
+  });
 });
 
 it.each(['collection', 'collectionRead'])(
@@ -784,15 +826,15 @@ it.each([1, 0])(
       message:
         status === 0 ? 'This revision is already published.' : 'Draft revision ready for editing.',
     });
-    expect(screen.getByRole('button', { name: 'Create Revision' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Create Revision' })).toBeVisible();
   }
 );
 
-it('keeps revision confirmation open without success feedback when the request fails', async () => {
+it('keeps revision confirmation open with refresh guidance when the source stamp is stale', async () => {
   const onRevisionReady = vi.fn();
   state.mutate.mockReturnValue({
     unwrap: async () => {
-      throw new Error('Revision failed');
+      throw { data: { errorCode: 'Finance:FeeStructure:ConcurrencyConflict' } };
     },
   });
   render(
@@ -812,7 +854,7 @@ it('keeps revision confirmation open without success feedback when the request f
   });
   expect(onRevisionReady).not.toHaveBeenCalled();
   expect(state.policyToast).not.toHaveBeenCalled();
-  expect(screen.getByRole('dialog')).toBeVisible();
+  expect(within(screen.getByRole('dialog')).getByText(/Refresh and review/)).toBeVisible();
 });
 
 it('reuses the revision request ID after failure and changes it for the next separate revision', async () => {
@@ -911,8 +953,8 @@ it.each(['Draft', 'Save & Continue', 'Step 2: Policies', 'Step 3: Review & publi
       fireEvent.click(screen.getByRole('button', { name: action }));
     });
 
-    const error = await screen.findByText('Add at least one fee head.');
-    expect(error).toBeVisible();
+    const error = await screen.findByRole('alert');
+    expect(error).toHaveTextContent('Add at least one fee head.');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Fee Head' })).toHaveFocus());
     expect(screen.getByRole('button', { name: 'Step 1: Fee heads & terms' })).toHaveAttribute(
       'aria-current',
@@ -1065,15 +1107,38 @@ it('shows a duplicate revision name as a focused field error', async () => {
   expect(name).toHaveValue('Other fees');
 });
 
-it('replaces an empty resolved collection-policy step and recovers without losing the draft name', async () => {
+it('creates each missing policy in place without losing the draft or active step', () => {
   state.lookups.catalogs.collection = { ...catalog, ready: true };
-  const record = savedRecord();
+  state.lookups.catalogs.refund = { ...catalog, ready: true };
+  state.lookups.catalogs.proration = { ...catalog, ready: true };
+  Object.assign(state.lookups.settings.permissions, {
+    collection: true,
+    collectionRead: true,
+    refund: true,
+    refundRead: true,
+    proration: true,
+    prorationRead: true,
+  });
+  const record = {
+    ...savedRecord(),
+    prorationPolicyId: null,
+    prorationPolicyVersionId: null,
+  };
   const view = render(ui(record));
   fireEvent.change(screen.getByRole('textbox', { name: /Structure name/i }), {
     target: { value: 'Preserved draft name' },
   });
   fireEvent.click(screen.getByRole('button', { name: /^Step 2: Policies$/i }));
-  expect(screen.getByRole('heading', { name: 'Set up a collection policy first' })).toBeVisible();
+  for (const family of ['Collection', 'Refund', 'Proration']) {
+    const name = `Create ${family} Policy`;
+    fireEvent.click(screen.getByRole('button', { name }));
+    const drawer = within(screen.getByRole('dialog', { name }));
+    if (family === 'Collection') expect(drawer.getByText('year')).toBeVisible();
+    fireEvent.click(drawer.getByRole('button', { name: 'Close policy form' }));
+    expect(screen.getByRole('button', { name: 'Step 2: Policies' })).toHaveAttribute(
+      'aria-current', 'step'
+    );
+  }
   expect(screen.queryByRole('button', { name: 'Select Collection Policy' })).toBeNull();
   expect(state.mutate).not.toHaveBeenCalled();
   state.lookups.settings.policies = [
@@ -1126,15 +1191,18 @@ it('opens saved drafts with direct fee-head actions and keeps them available aft
   expect(screen.getByRole('button', { name: 'Delete Tuition' })).toBeTruthy();
 });
 
-it.each(['published', 'view-only', 'no-edit-permission'])(
+it.each(['published', 'view-only', 'view-only-without-edit', 'no-edit-permission'])(
   'hides fee-head write actions for %s structures',
   (mode) => {
-    if (mode === 'no-edit-permission') state.lookups.settings.permissions.edit = false;
+    if (mode === 'no-edit-permission' || mode === 'view-only-without-edit')
+      state.lookups.settings.permissions.edit = false;
+    const viewOnly = mode.startsWith('view-only');
+    state.lookups.settings.permissions.delete = true;
     render(
       <ThemeProvider theme={theme}>
         <FeeStructureWorkspaceCard
           index={0}
-          viewOnly={mode === 'view-only'}
+          viewOnly={viewOnly}
           initialData={{
             ...initialData,
             record: { ...savedRecord(), status: mode === 'published' ? 0 : 1 },
@@ -1143,6 +1211,14 @@ it.each(['published', 'view-only', 'no-edit-permission'])(
       </ThemeProvider>
     );
     expect(screen.queryByRole('button', { name: 'Edit Draft' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Edit$/ })).toBeNull();
+    if (viewOnly) {
+      const details = within(screen.getByRole('region', { name: 'Fee heads & terms' }));
+      expect(details.getByText('Structure name')).toBeVisible();
+      expect(details.getByText('Saved fees')).toBeVisible();
+      expect(details.queryByRole('textbox', { name: 'Structure name' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Delete Draft' })).toBeNull();
+    }
     expect(screen.queryByRole('button', { name: 'Edit Tuition' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete Tuition' })).toBeNull();
     expect(screen.queryByRole('columnheader', { name: 'Actions' })).toBeNull();
@@ -1354,6 +1430,28 @@ it('excludes fee heads already configured from the Add dropdown', async () => {
   expect(await screen.findByText('All available fee heads have been added.')).toBeTruthy();
 });
 
+it('shows all available fee heads for a blank search and distinguishes a search miss', async () => {
+  const user = userEvent.setup();
+  render(ui());
+  await user.click(screen.getByRole('button', { name: 'Fee Head' }));
+  const feeHeadDialog = within(screen.getByRole('dialog', { name: 'Add Fee Head' }));
+  const field = feeHeadDialog.getByRole('combobox', { name: /Fee head/ });
+  await user.click(field);
+  await user.paste('   ');
+  expect(field).toHaveValue('   ');
+  expect(await screen.findByRole('option', { name: 'Tuition' })).toBeVisible();
+  await user.paste('no matching fee head');
+  expect(await screen.findByText('No results found')).toBeVisible();
+  expect(screen.queryByText('All available fee heads have been added.')).toBeNull();
+});
+
+it('limits new structure names to 60 characters and exposes the limit to the user', () => {
+  render(ui());
+  const field = screen.getByRole('textbox', { name: /Structure name/i });
+  expect(field).toHaveAttribute('maxlength', '60');
+  expect(field).toHaveAccessibleDescription('0 / 60 characters');
+});
+
 it('cancels an edited row without modifying the parent draft and confirms deletion', async () => {
   render(ui(savedRecord()));
   fireEvent.click(screen.getByRole('button', { name: 'Edit Tuition' }));
@@ -1379,7 +1477,7 @@ it('cancels an edited row without modifying the parent draft and confirms deleti
   expect(screen.getByRole('button', { name: 'Edit Tuition', hidden: true })).toBeTruthy();
   fireEvent.click(
     within(await screen.findByRole('dialog', { name: 'Delete Fee Head?' })).getByRole('button', {
-      name: 'Delete Fee Head',
+      name: 'Delete',
     })
   );
   expect(screen.queryByRole('button', { name: 'Edit Tuition' })).toBeNull();
@@ -1590,7 +1688,7 @@ it('shows the policy checklist with exact-version coverage and opens its coverag
   fireEvent.click(screen.getByRole('button', { name: /^Step 2: Policies$/i }));
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.getByText('School Collection Policy')).toBeTruthy();
-  expect(screen.getByText('1 of 1 fee head has late fees')).toBeTruthy();
+  expect(screen.queryByText('1 of 1 fee head has late fees')).toBeNull();
   expect(screen.getByRole('group', { name: 'Refund Policy' })).toHaveAccessibleDescription(
     'Refund Policy is required'
   );
@@ -1599,6 +1697,9 @@ it('shows the policy checklist with exact-version coverage and opens its coverag
   fireEvent.click(screen.getByRole('button', { name: 'View Collection Policy fee head impact' }));
   const details = await screen.findByRole('dialog', { name: 'School Collection Policy · v1' });
   expect(within(details).getByText('Late fee applies')).toBeTruthy();
+  expect(
+    within(details).queryByText('This fee head is in scope for late fees under the attached policy.')
+  ).toBeNull();
 });
 
 it('shows a coverage error when the selected refund policy has no matching heads', () => {
@@ -1647,7 +1748,7 @@ it('keeps retained policy pins visible without inventing coverage when their exa
   render(ui(record));
   fireEvent.click(screen.getByRole('button', { name: /^Step 2: Policies$/i }));
   expect(screen.getByText('School Collection Policy')).toBeTruthy();
-  expect(screen.getByText('Coverage details unavailable')).toBeTruthy();
+  expect(screen.queryByText('Coverage details unavailable')).toBeNull();
   expect(screen.queryByText('1 of 1 fee head has late fees')).toBeNull();
   expect(state.mutate).not.toHaveBeenCalled();
 });

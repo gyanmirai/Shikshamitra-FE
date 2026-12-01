@@ -118,30 +118,7 @@ const Concession = () => {
             }}
           />
         </FormBusyRegion>
-      ) : viewConcessionRequest.value ? (
-        <CustomBreadcrumbs
-          description="View and manage student concession requests."
-          heading="View Concession"
-
-          links={[
-            { name: 'Finance', href: financePaths.dashboard },
-            { name: 'Fees', href: financePaths.concession },
-            {
-              name: 'Concessions',
-              href: financePaths.concession,
-              onClick(e) {
-                viewConcessionRequest.onFalse();
-                setSelectedConcessionForView(null);
-              },
-            },
-            { name: 'View Concession' },
-          ]}
-          isBack
-          onBack={() => {
-            handleClose(null, false);
-          }}
-        />
-      ) : (
+      ) : !viewConcessionRequest.value ? (
         <CustomBreadcrumbs
           description="View and manage student concession requests."
           heading="Concessions"
@@ -152,7 +129,7 @@ const Concession = () => {
             { name: 'Concessions', href: financePaths.concession },
           ]}
         />
-      )}
+      ) : null}
 
       {/* Show table only when no dialog is open */}
       {!addConcessionRequest.value && !viewConcessionRequest.value && (
@@ -203,7 +180,7 @@ const Concession = () => {
       {addConcessionRequest.value && (
         <Card sx={{ height: '100%', boxShadow: 'var(--shadows-4)' }}>
           <ConcessionRequestForm
-            scopeOptions={academicFilters.scopeOptions}
+            scopeOptions={academicFilters.canViewAllTenant ? null : academicFilters.scopeOptions}
             onBusyChange={setRequestBusy}
             open={addConcessionRequest.value}
             onClose={handleClose}
@@ -227,35 +204,55 @@ const Concession = () => {
 
       {/* Show view request form when view dialog is open */}
       {viewConcessionRequest.value && (
-        <Card sx={{ height: '100%', boxShadow: 'var(--shadows-4)' }}>
-          <ViewConcessionRequest
-            student={selectedConcessionForView}
-            onEdit={(request) => {
-              if (!selectedConcessionForView) return;
-              setSelectedConcession({
-                ...selectedConcessionForView,
-                ...request,
-                id: request.studentConcessionTypeRequestId,
-                concessionRequestId: request.studentConcessionTypeRequestId,
-              });
-              viewConcessionRequest.onFalse();
-              addConcessionRequest.onTrue();
-            }}
-            onClose={() => {
-              viewConcessionRequest.onFalse();
-              setSelectedConcessionForView(null);
-            }}
-          />
-        </Card>
+        <ViewConcessionRequest
+          student={selectedConcessionForView}
+          renderHeader={(isApprovalOpen) => (
+            <CustomBreadcrumbs
+              description="View and manage student concession requests."
+              heading="View Concession"
+              links={[
+                { name: 'Finance', href: financePaths.dashboard },
+                { name: 'Fees', href: financePaths.concession },
+                {
+                  name: 'Concessions',
+                  href: financePaths.concession,
+                  onClick() {
+                    viewConcessionRequest.onFalse();
+                    setSelectedConcessionForView(null);
+                  },
+                },
+                { name: 'View Concession' },
+              ]}
+              isBack={!isApprovalOpen}
+              onBack={() => handleClose(null, false)}
+            />
+          )}
+          onEdit={(request) => {
+            if (!selectedConcessionForView) return;
+            setSelectedConcession({
+              ...selectedConcessionForView,
+              ...request,
+              id: request.studentConcessionTypeRequestId,
+              concessionRequestId: request.studentConcessionTypeRequestId,
+            });
+            viewConcessionRequest.onFalse();
+            addConcessionRequest.onTrue();
+          }}
+          onClose={() => {
+            viewConcessionRequest.onFalse();
+            setSelectedConcessionForView(null);
+          }}
+        />
       )}
 
       {/* Rejection reason dialog. Approval always uses the fee-head allocation review. */}
       <CustomDialog
         open={onConfirmDialg.value}
         title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center">
+          <Box display="flex" flexDirection="row" gap={0.75} alignItems="center">
             <Typography variant="h5">Reject Concession</Typography>
             <CustomTooltip
+              subtleShadow
               arrow
               placement="right"
               sx={{ textAlign: 'justify' }}

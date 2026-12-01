@@ -1143,19 +1143,19 @@ const PaymentPolicyDrawer: React.FC<PaymentPolicyDrawerProps> = ({
           </Scrollbar>
 
           {/* Live Summary Panel */}
-          <Box
+          <Scrollbar
             sx={{
               width: 240,
+              flexGrow: 0,
               flexShrink: 0,
-              p: 2,
               borderLeft: '1px solid',
               borderColor: 'divider',
-              display: { xs: 'none', md: 'block' },
-              overflowY: 'auto',
+              display: { xs: 'none', md: 'flex' },
+              '& .simplebar-content': { p: 2 },
             }}
           >
             <LiveSummaryPanel values={formik.values} />
-          </Box>
+          </Scrollbar>
         </Box>
 
         {/* Sticky Footer */}

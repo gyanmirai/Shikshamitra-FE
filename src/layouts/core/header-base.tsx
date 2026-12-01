@@ -147,6 +147,7 @@ export function HeaderBase({
                 sx={{
                   mr: { xs: 0, sm: 1 },
                   ml: -1,
+                  flexShrink: 0,
                   [theme.breakpoints.up(layoutQuery)]: { display: 'none' },
                 }}
               />
@@ -189,7 +190,7 @@ export function HeaderBase({
                 alignItems: 'center',
                 justifyContent: 'flex-end',
                 gap: { xs: 0, sm: 1.5 },
-                flex: '0 0 auto',
+                flex: { xs: '0 1 auto', sm: '0 0 auto' },
                 minWidth: 0,
                 maxWidth: '100%',
               }}

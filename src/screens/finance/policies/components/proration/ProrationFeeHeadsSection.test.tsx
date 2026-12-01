@@ -39,9 +39,11 @@ const rule = (overrides: Partial<IProrationFeeHeadRule> = {}): IProrationFeeHead
 });
 function Harness({
   rules = [rule()],
+  feeHeads,
   onSubmit = vi.fn(),
 }: {
   rules?: IProrationFeeHeadRule[];
+  feeHeads?: { id: string; feeCategoryName?: string }[];
   onSubmit?: (payload: ProrationPolicySavePayload) => void;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
@@ -64,7 +66,7 @@ function Harness({
   useProrationValidationFocus(formik, formRef);
   return (
     <form ref={formRef} onSubmit={formik.handleSubmit} noValidate>
-      <ProrationFeeHeadsSection formik={formik} />
+      <ProrationFeeHeadsSection formik={formik} feeHeads={feeHeads} />
       <ProrationSummaryPanel
         formik={formik}
         checks={getProrationFormChecks(formik.values)}
@@ -92,6 +94,28 @@ beforeEach(() => {
 });
 
 describe('proration fee-head interactions', () => {
+  it('shows categories beside duplicate fee-head names and searches those categories', () => {
+    render(
+      <Harness
+        rules={[
+          rule({ feeHeadId: 'boarding', feeHeadName: 'Hostel fees' }),
+          rule({ feeHeadId: 'school', feeHeadName: 'Hostel fees' }),
+        ]}
+        feeHeads={[
+          { id: 'boarding', feeCategoryName: 'Boarding fees' },
+          { id: 'school', feeCategoryName: 'School fees' },
+        ]}
+      />
+    );
+    expect(screen.getByText('Boarding fees')).toBeVisible();
+    expect(screen.getByText('School fees')).toBeVisible();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search fee heads' }), {
+      target: { value: 'boarding' },
+    });
+    expect(screen.getByRole('button', { name: 'Configure Hostel fees, Boarding fees' })).toBeVisible();
+    expect(screen.queryByText('School fees')).not.toBeInTheDocument();
+  });
+
   it('keeps controls outside the keyboard-scrollable list and preserves expanded rows on scroll', async () => {
     render(
       <Harness

@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import dayjs from 'dayjs';
 
 export const useGetYearQuery = () => ({
@@ -65,7 +65,7 @@ export const detail = {
   versionCount: 2,
   totalInstallments: 1,
   status: 'Active',
-  isDefault: false,
+  isDefault: new URLSearchParams(window.location.search).has('default'),
   isUsedInFeeStructures: true,
   canDirectEdit: false,
   currentVersionId: 'v2',
@@ -184,14 +184,20 @@ export const useGetPaymentTermVersionHistoryQuery = () => ({
 });
 export const useGetPaymentTermsQuery = (params: any) => {
   const currentList = useSyncExternalStore(subscribeList, getTermList);
+  const status = params?.status;
+  const search = String(params?.search ?? '').trim().toLowerCase();
+  const data = useMemo(() => {
+    const items =
+      status === 'Archived'
+        ? list.items.map((item) => ({ ...item, id: 'archived-monthly', status: 'Archived' }))
+        : currentList.items;
+    const matches = items.filter((item) =>
+      [item.name, item.code].some((value) => value.toLowerCase().includes(search))
+    );
+    return { items: matches, totalCount: matches.length };
+  }, [currentList, status, search]);
   return {
-    data:
-      params?.status === 'Archived'
-        ? {
-            items: list.items.map((item) => ({ ...item, id: 'archived-monthly', status: 'Archived' })),
-            totalCount: list.items.length,
-          }
-        : currentList,
+    data,
     isLoading: false,
     isFetching: false,
     isError: false,
@@ -288,10 +294,19 @@ export const useDeletePaymentTermMutation = () => {
 export const useClonePaymentTermsMutation = mutation;
 export const useArchivePaymentTermMutation = mutation;
 export const useRestorePaymentTermMutation = mutation;
+const firstPreviewOutcome = new URLSearchParams(window.location.search).get('preview');
+let previewAttempt = 0;
 export const usePreviewPaymentTermTemplateMutation = () => [
   useCallback(
     (input: any) => ({
       unwrap: async () => {
+        previewAttempt += 1;
+        if (previewAttempt === 1 && firstPreviewOutcome === 'error') {
+          throw { data: { error: { message: 'The schedule service is temporarily unavailable.' } } };
+        }
+        if (previewAttempt === 1 && firstPreviewOutcome === 'empty') {
+          return { installments: [] };
+        }
         const start = dayjs('2026-06-01');
         const end = dayjs('2027-05-31');
         const count =

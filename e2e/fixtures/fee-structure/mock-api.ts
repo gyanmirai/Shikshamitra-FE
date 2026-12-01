@@ -5,18 +5,67 @@ import type {
   StructureCopyPolicy,
 } from 'src/redux/finance/feeStructureWorkspace';
 
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
+
+const fixtureParams = new URLSearchParams(window.location.search);
+const emptyPolicyCatalogues = fixtureParams.has('empty-policy-catalogues');
+type PolicyFamily = 'collection' | 'refund' | 'proration';
+type FixturePolicy = StructureSettings['policies'][number];
+const catalogueListeners = new Set<() => void>();
+const subscribeToCatalogue = (listener: () => void) => {
+  catalogueListeners.add(listener);
+  return () => { catalogueListeners.delete(listener); };
+};
+const getFixtureCatalogue = () => fixtureCatalogue;
+const fixtureQuery = <T,>(data?: T) => ({
+  data,
+  currentData: data,
+  isLoading: false,
+  isFetching: false,
+  isError: false,
+  isUninitialized: data === undefined,
+  refetch: () => {},
+});
 
 export const useGetStructureContextQuery = 'context';
 export const useGetStructureCatalogueQuery = 'catalogue';
 export const useGetStructureTermScheduleQuery = 'term-schedule';
-export const useGetActiveFeeHeadsQuery = 'heads';
-export const useGetCollectionPolicyByIdQuery = 'collection-detail';
-export const useGetRefundPolicyByIdQuery = 'refund-detail';
+export const useGetActiveFeeHeadsQuery = (_year: string, options?: { skip?: boolean }) =>
+  fixtureQuery(options?.skip ? undefined : fixtureHeads);
+export const useGetCollectionPolicyByIdQuery = (id: string, options?: { skip?: boolean }) =>
+  fixtureQuery(options?.skip ? undefined : policyCatalogItems.find((item) => item.id === id));
+export const useGetRefundPolicyByIdQuery = useGetCollectionPolicyByIdQuery;
 export const useGetCollectionPolicyVersionsQuery = 'collection-version';
 export const useGetRefundPolicyVersionsQuery = 'refund-version';
-export const useGetProrationPolicyByIdQuery = 'proration-detail';
+export const useGetProrationPolicyByIdQuery = useGetCollectionPolicyByIdQuery;
 export const useGetProrationPolicyVersionsQuery = 'proration-version';
+export const useGetRefundPolicyImpactQuery = () => fixtureQuery();
+export const useCreateCollectionPolicyMutation = 'create-collection';
+export const useUpdateCollectionPolicyMutation = 'update-collection';
+export const useCreateRefundPolicyMutation = 'create-refund';
+export const useUpdateRefundPolicyMutation = 'update-refund';
+const activePoliciesQuery = (family: PolicyFamily, skip?: boolean) => {
+  const items = settings.policies.filter((policy) => policy.family === family);
+  return fixtureQuery(skip ? undefined : { items, totalCount: items.length });
+};
+export const useGetCollectionPoliciesQuery = (_args: unknown, options?: { skip?: boolean }) =>
+  activePoliciesQuery('collection', options?.skip);
+export const useGetRefundPoliciesQuery = (_args: unknown, options?: { skip?: boolean }) =>
+  activePoliciesQuery('refund', options?.skip);
+export const useGetProrationPoliciesQuery = (_args: unknown, options?: { skip?: boolean }) =>
+  activePoliciesQuery('proration', options?.skip);
+export const useCreateProrationPolicyMutation = () =>
+  useFixtureApi({ type: 'mutation', currentQueryAndMutation: 'create-proration' });
+export const useUpdateProrationPolicyMutation = () =>
+  useFixtureApi({ type: 'mutation', currentQueryAndMutation: 'update-proration' });
+export const useSimulateRefundPolicyMutation = () =>
+  useFixtureApi({ type: 'mutation', currentQueryAndMutation: 'simulate-refund' });
+export const useGetFinanceRoutingOptionsQuery = () =>
+  fixtureQuery({
+    incomeCategories: [{ id: 'late-income', label: 'Late fee income' }],
+    expenseCategories: [{ id: 'refund-expense', label: 'Refund expense' }],
+    bankAccounts: [{ id: 'school-bank', label: 'School bank' }],
+  });
 export const usePreviewStructureMutation = 'preview';
 export const copyMode = new URLSearchParams(window.location.search).get('copyPolicy') ?? 'current';
 let copyCurrentVersion = ['stale', 'race'].includes(copyMode) ? 2 : 1;
@@ -185,7 +234,7 @@ const settings: StructureSettings = {
       installments,
     },
   ],
-  policies: (['collection', 'concession', 'refund', 'proration'] as const).flatMap((family) =>
+  policies: emptyPolicyCatalogues ? [] : (['collection', 'concession', 'refund', 'proration'] as const).flatMap((family) =>
     [true, false].map((isDefault): StructureSettings['policies'][number] => ({
       id: isDefault ? family : `${family}-alternate`,
       versionId: isDefault ? `${family}-v1` : `${family}-alternate-v2`,
@@ -272,6 +321,17 @@ export const fixtureClassRecords: Record<string, any[]> = {
   class: [readyFixture, { ...readyFixture, id: 'second', name: 'Class 5 Activity Fees' }],
   other: [{ ...readyFixture, id: 'class-six-fees', name: 'Class 6 Annual Fees' }],
 };
+if (emptyPolicyCatalogues) {
+  fixtureClassRecords.class = [{
+    ...readyFixture,
+    collectionPolicyId: null,
+    collectionPolicyVersionId: null,
+    refundPolicyId: null,
+    refundPolicyVersionId: null,
+    prorationPolicyId: null,
+    prorationPolicyVersionId: null,
+  }];
+}
 const deleteDrafts = new URLSearchParams(window.location.search).has('delete-drafts');
 if (deleteDrafts) {
   fixtureClassRecords.class = [
@@ -281,11 +341,13 @@ if (deleteDrafts) {
 }
 const navigationCount = Number(new URLSearchParams(window.location.search).get('structures') ?? 0);
 if (new URLSearchParams(window.location.search).has('revision-name')) {
+  const publishedRevision = new URLSearchParams(window.location.search).has('published-revision');
   fixtureClassRecords.class = [
     { ...readyFixture, status: 0 },
     {
       ...readyFixture,
       id: 'revision',
+      ...(publishedRevision ? { name: 'Class 5 Fees Updated', status: 0 } : {}),
       previousRevisionId: readyFixture.id,
       revisionNumber: 2,
       concurrencyStamp: 'revision-stamp',
@@ -387,17 +449,16 @@ export default function useFixtureApi({
   options,
 }: any): any {
   const [loading, setLoading] = useState(false);
+  const catalogue = useSyncExternalStore(subscribeToCatalogue, getFixtureCatalogue);
   const queryData = options?.skip
     ? undefined
-    : action === 'heads'
+    : action === useGetActiveFeeHeadsQuery
       ? fixtureHeads
       : action === 'catalogue'
-        ? fixtureCatalogue
+        ? catalogue
         : action === 'term-schedule'
           ? settings.terms.find((term) => term.versionId === params?.versionId)
-          : action === 'collection-detail' ||
-              action === 'refund-detail' ||
-              action === 'proration-detail'
+          : action === useGetCollectionPolicyByIdQuery
             ? policyCatalogItems.find((item) => item.id === params)
             : action === 'collection-version' ||
                 action === 'refund-version' ||
@@ -429,6 +490,32 @@ export default function useFixtureApi({
         setLoading(true);
         try {
           if (action === 'preview') return preview(args.standardFeeStructures);
+          if (action === 'create-collection' || action === 'create-refund' || action === 'create-proration') {
+            await new Promise((resolve) => setTimeout(resolve, 550));
+            const family = action.replace('create-', '') as PolicyFamily;
+            const id = crypto.randomUUID();
+            if (args.status === 'Active') {
+              const policy: FixturePolicy = {
+                id,
+                family,
+                name: args.policyName,
+                versionId: crypto.randomUUID(),
+                versionNumber: 1,
+                isCurrent: true,
+                isDefault: args.isDefault || !settings.policies.some((item) => item.family === family),
+                ...(family === 'refund' && { feeHeadScope: args.feeHeadScope }),
+              };
+              settings.policies = [...settings.policies, policy];
+              policyCatalogItems.push({
+                ...args,
+                id,
+                currentVersionId: policy.versionId,
+              });
+              fixtureCatalogue = { ...fixtureCatalogue, policies: settings.policies };
+              catalogueListeners.forEach((listener) => listener());
+            }
+            return { id };
+          }
           if (action === 'delete' && deleteDrafts) {
             if (args.structureId === 'referenced-draft') {
               throw { status: 409, data: { detail: 'This fee structure draft is now in use.' } };
@@ -458,6 +545,8 @@ export default function useFixtureApi({
             return saved;
           }
           if (action === 'publish') {
+            if (fixtureParams.has('slow-publish'))
+              await new Promise((resolve) => setTimeout(resolve, 1700));
             saved = { ...saved, status: 0, publicationReview: preview(saved) };
             return saved;
           }
@@ -500,7 +589,7 @@ const fixtureHeads = settings.heads.map((head) => ({
   ...head,
   feeCategoryName: head.categoryName,
 }));
-const fixtureCatalogue = {
+let fixtureCatalogue = {
   policies: settings.policies,
   terms: settings.terms.map((term) => ({ ...term, installments: [] })),
 };

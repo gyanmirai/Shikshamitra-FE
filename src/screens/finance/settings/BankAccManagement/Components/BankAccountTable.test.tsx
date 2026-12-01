@@ -14,6 +14,7 @@ vi.mock('src/redux/customQueryAndMutation', () => ({ default: () => [vi.fn(), {}
 vi.mock('src/redux/finance/BankAccountManage/bankAccountApi', () => ({
   useGetBankAccountVersionsQuery: () => ({}),
   usePatchBankAccountStatusMutation: vi.fn(),
+  useSetDefaultBankAccountMutation: () => [vi.fn(), {}],
 }));
 vi.mock('src/screens/finance/settings/components/AccountCategoryVersionDrawer', () => ({
   default: () => null,
@@ -23,7 +24,7 @@ vi.mock('src/components/adaptive-three-dots-actions', () => ({
   default: ({ actions, directActionLimit }: any) => (
     <div data-testid="row-actions" data-limit={directActionLimit}>
       {actions.map((action: any) => (
-        <button type="button" key={action.id} onClick={action.onClick}>
+        <button type="button" key={action.id} onClick={action.onClick} disabled={action.disabled && action.id === 'set-default'}>
           {action.label}
         </button>
       ))}
@@ -55,14 +56,9 @@ vi.mock('src/components/customizabaleTable', () => ({
   ),
 }));
 const bank = { id: 'bank', bankName: 'School Bank', isActive: true } as IBankAccount;
-function show() {
+function show(account = bank) {
   const props = {
-    data: [bank],
-    onAddBankAccount: {},
-    editData: null,
-    open: false,
-    setOpenDialog: vi.fn(),
-    setEditData: vi.fn(),
+    data: [account],
     onView: vi.fn(),
     onEdit: vi.fn(),
     onDelete: vi.fn(),
@@ -71,6 +67,12 @@ function show() {
   return props;
 }
 describe('bank list activity entry', () => {
+  it('identifies and protects the default account', () => {
+    show({ ...bank, isDefault: true });
+    expect(screen.getByText('Default')).toBeVisible();
+    expect(screen.getByRole('switch', { name: 'Deactivate School Bank' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Set as default' })).toBeDisabled();
+  });
   it('shows the bank name as text and opens through the explicit View action', () => {
     const props = show();
     expect(screen.getByText('School Bank')).toBeVisible();

@@ -57,7 +57,15 @@ the previous record's fields. When only dependent options or schedule dates are 
 the other controls and their entered values in place. Skeletons are for fetching only: saving,
 submission and preview mutations keep the existing fields, interaction locks and action progress.
 
+Collection, Refund and Proration forms show a checked, locked default switch when an Active
+policy will become the academic year's first default. The server resolves automatic assignment
+at save time. Refund groups selectable fee heads by category and Proration displays each fee
+head's category in its configuration row. Policy saves lock the drawer controls and show progress
+on Submit.
+
 ## Review a bank account's activity
+
+In Bank Accounts, open an active account's action menu and choose **Set as default**. After confirmation, the account displays a **Default** badge. Choose a replacement before deactivating the current default.
 
 The bank activity drawer is temporarily disabled at the user's request: the opening handler and drawer mount in `BankAccManagement/index.tsx` are commented out. Clicking a bank or restoring a saved `bankActivity` URL does not open it. The implementation below is retained for later re-enabling.
 
@@ -227,6 +235,17 @@ student facts show an unavailable marker rather than sample student data.
 
 ## Concession request presentation
 
+An empty concession table uses the shared table `emptyAction` slot for the contained
+Concession Request button below its message, matching Charges and Fee Category. The Add grant
+controls its visibility; filtered-empty results retain the table's clear-criteria action.
+
+For a server-confirmed tenant-wide administrator, the creation Class dropdown shows the full
+medium catalogue, matching Collections. Other users retain the server's exact creation scope.
+After choosing class and division, Student shows the first ten available records with name,
+GR number and roll number where available. Typing searches all students within the selected
+academic filters; scrolling or keyboard navigation loads subsequent pages. Failed searches
+offer the shared retry action. Choosing another academic scope clears obsolete student results.
+
 Changing a policy or concession type refreshes eligibility. Keep the selected labels, fee count
 and document requirements visible for the same student, academic year, request and assignment
 while the eligible installments reload. Save, Submit and preview require the current successful
@@ -272,15 +291,14 @@ Summary shows only server-calculated eligible fees, concession and net payable; 
 Documents sits below it with the existing file requirements and field-level missing-evidence
 errors. Fee Breakdown uses CustomAccordion. The request form has no remarks field.
 Inspecting a fee opens its original/paid/eligible breakdown without changing fee selection or
-request totals. The cards stack at narrow container widths. Cancel, Save draft
-and the permitted submit action retain their labels and styling in the fixed footer. Policy/type
-use the shared searchable CustomSelect with required markers and touch/submission-gated
-ShakingTextField validation. Shared section headings use subtitle1/600, Title Case, neutral icons,
+request totals. The cards stack at narrow container widths. Save draft and the permitted submit
+action appear in the fixed footer. Policy/type use the shared searchable CustomSelect with required
+markers and touch/submission-gated ShakingTextField validation. Shared section headings use
+subtitle1/600, Title Case, neutral icons,
 help controls and 16 px spacing. FormBusyRegion locks the fields and header navigation while
-saving; Cancel is disabled during that operation and draft saving stays locked through validation
-and command completion. Editable installment rows show original, paid and
-eligible amounts beside compact concession inputs. Request-entered installment values retain raw
-decimal text while editing and convert to numbers at the existing command boundary. Policy-fixed
+saving. Draft saving stays locked through validation and command completion. Editable installment
+rows show original, paid and eligible amounts beside compact concession inputs. Request-entered
+installment values retain raw decimal text while editing and convert to numbers at the existing command boundary. Policy-fixed
 values remain read-only. The review keeps eligible fees, concession reduction and net payable in
 one compact summary; only the server preview supplies those amounts. Its layout remains present
 while calculations refresh. Approval presents installment amounts in labeled columns with the
@@ -300,6 +318,8 @@ balances changed; it is not a maximum-concession violation.
 Draft updates send the concurrency stamp paired with the reviewed editor values rather than
 silently fetching a newer stamp before saving.
 Submitting an updated draft uses the update response stamp, including after a failed submission.
+**Submit and approve** keeps the confirmation open with button progress during the draft update
+and submission. Failed attempts show an error in the confirmation and preserve the reviewed form.
 Background detail refreshes do not replace an open editor's values or stamp.
 Concession errors preserve specific server reasons and otherwise explain known state, eligibility,
 policy-version and concurrency codes; support references include the API trace ID when supplied.
@@ -325,7 +345,8 @@ through provisional receipts, reconciliation month filtering and final receipts.
 Payment Terms display usage across all versions with a class, Fee Structure, Fee Head and version breakdown. Create, Edit and Duplicate show the current-to-new default and current-default usage when Default is on; saving a replacement requires Confirm/Cancel. The server impact is refreshed before confirmation. Existing structure assignments retain their saved versions. Archived Fee Category mapped-head status switches are disabled with a restore-category explanation.
 
 The Fee Category table applies category name and description text filters, fee-head-count numeric filters, status options, and single-column sorting on the server before pagination. Active and Archived categories appear together by default; the Status column can optionally filter either state. Clicking a category row, or pressing Enter or Space on a focused row, opens its detail view; View is not an Actions-column item. The fee-head drawer loads the full category detail, so its search, filters, and sorting cover every mapped head even if the parent table page changes. Its status switch sits in the Actions column and is disabled while the category is archived.
-Fee Category, Payment Term, Concession Type, and Charge Category can be archived even when referenced. The confirmation explains the impact and requires a reason. Existing records retain their references, new setup choices exclude archived items, and Restore makes them eligible for selection again.
+Fee Category, Payment Term, Concession Type, and Charge Category can be archived even when referenced. Replace a board's default Payment Term before archiving it. The confirmation explains the impact and requires a reason. Existing records retain their references, new setup choices exclude archived items, and Restore makes them eligible for selection again.
+Finance archive confirmations use the shared warning icon, a short consequence message naming the record, and an outlined Cancel beside a neutral Archive action.
 Export retrieves every page matching the current query and visible column order; cancellation or incomplete results do not produce a partial file.
 Category details keep one income-category value per fee head, labeled concession badges, wrapping text, and responsive cards inside the shared scrollable dialog.
 The category editor numbers fee heads with the same neutral circular badges as payment-term installments. Category and fee-head names accept letters, numbers, and whitespace; input filters special characters and Yup validation blocks invalid names before submission. Descriptions retain punctuation.
@@ -376,7 +397,7 @@ start-of-day/end-of-day timestamps; an empty end is sent as `null`.
 
 ## Cash Management
 
-Cash collections generate their receipt immediately. Add Expense records the actual payment time and uses the academic year's pooled available cash automatically, without a receipt selector or cash payment reference. The form shows available cash and blocks amounts above it; the server validates and allocates the payment. The single [Cash Management workspace](./references/cash-management.md) shows academic-year collected, spent, deposited and available cash. Board, Medium, Month, search and column filters affect table records only. Deposit cash opens one bank-selection dialog for the entire available academic-year balance, with optional notes and supporting document; it records the deposit directly without manual approval or individual receipt selection. Details retain original collection, expense and deposit evidence. Existing legacy transit alone retains its authorized bank-credit confirmation. Definitive stale-state responses refresh the latest balance without replacing the draft; uncertain responses retain the exact original request for retry.
+Cash collections generate their receipt immediately. Add Expense records the actual payment time and uses the academic year's pooled available cash automatically, without a receipt selector or cash payment reference. The form shows available cash and blocks amounts above it. Submit opens a confirmation with the exact amount and payee. Record expense sends the request to the server for validation and allocation. The single [Cash Management workspace](./references/cash-management.md) shows academic-year collected, spent, deposited and available cash. Board, Medium, Month, search and column filters affect table records only. Deposit cash opens one bank-selection dialog for the entire available academic-year balance, with optional notes and supporting document; it records the deposit directly without manual approval or individual receipt selection. Details retain original collection, expense and deposit evidence. Existing legacy transit alone retains its authorized bank-credit confirmation. Definitive stale-state responses refresh the latest balance without replacing the draft; uncertain responses retain the exact original request for retry.
 
 ## Accounts source activity
 
@@ -674,7 +695,7 @@ The request form loads active policies for the selected academic year and fee as
 2. Policy-fixed modes render server preview values without editable money fields. Request-entered percentage and fixed-total inputs are validated for usability, while the rendered concession and net payable always come from the matching latest preview.
 3. Save Draft remains available after student, year, type, and assignment context resolve even when fee selections or mandatory evidence are incomplete. Submit requires the current authoritative preview and all mandatory evidence. Removing all evidence sends an empty replacement list.
 4. Draft, Pending, Approved, Rejected, Cancelled, Partially Reversed, and Reversed are distinct tabs and labels. Edit/delete appear only for Draft; an owner with Cancel can withdraw Draft or Pending with a reason.
-5. Approval is two-step: Review Impact calls the approval-preview endpoint, then Confirm and Apply sends the returned fingerprint and current request stamp. The panel shows submitted and current maximum amounts, warns when balances changed, and requires a reason for a reduction. Reversal follows the same preview/confirm pattern and sends allocation due-row stamps.
+5. **Review impact** checks the current fee balances and policy. When the check finishes, the footer shows the reviewed concession amount and any refund outcome beside **Confirm approval**. Editing the optional approval note or refreshing to a different request stamp or preview fingerprint requires another review. Confirmation sends the reviewed fingerprint and request stamp. The screen keeps the note and approval controls locked while the action is in progress and shows the result after the server responds. Reversal follows its own preview and confirmation flow and sends allocation due-row stamps.
 6. Buttons require both the matching `Finance.Fees.Concession` permission and the server-provided available action. Administrators can approve or reject their own concession requests; ordinary creators and submitters remain blocked. Apply the same decision eligibility in the request cards, review dialogs and register. The backend verifies current configured administrator membership, exact action permission and record scope. Detail views render the stored lifecycle timeline. Opening a View-only detail does not call an approval mutation.
 
 ## Trace settings changes
@@ -691,11 +712,10 @@ one row; smaller drawers wrap to two columns, then one. Required field errors ap
 touch or submission, with live allocation-total feedback retained.
 
 The read-only drawer follows the Concession Policy section-card layout, with General Information
-and Installment Schedule sections, saved values, and section help. It omits the tab/context strip
-and the redundant Displayed schedule heading. Use Version history in the schedule section or
-the table's Version History action to inspect immutable snapshots. The header close button and
-Escape return to the list. General Information reuses the Concession Policy detail section and its
-bold uppercase field labels. History reuses the policy version sidebar and Before/After table: versions are searchable
+and Installment Schedule sections, saved values, and section help. The header shows the payment
+term's lifecycle status. Use the table's Version History action to inspect immutable snapshots.
+The header close button and Escape return to the list. General Information reuses the Concession
+Policy detail section. History reuses the policy version sidebar and Before/After table. Versions are searchable
 by version, author, date, or reason. Comparisons use recorded schedule snapshots only; term identity
 and defaults are not retroactively attributed to older versions. Missing preceding snapshots are
 explicitly identified. Saved version details expands the full snapshot and installment schedule.
@@ -716,7 +736,7 @@ The form labels the demand date as **Invoice Date** and the coverage range as **
 3. Every installment period and due date must be inside the selected board's own start/end dates, which may be narrower than the academic year. The installment range accepts typing or pasting `DD/MM/YYYY - DD/MM/YYYY`, with strict calendar-date, date-order, and board-period validation. Invalid or incomplete input clears the stored range and blocks saving until corrected. The calendar button remains available and initially opens at the selected range or, for an empty range, the board's start month. Payment Due Date and specific Invoice Date support keyboard entry as `DD/MM/YYYY`; calculated Invoice Dates remain read-only. Empty single-date calendars start at the installment start date, or the board start date when no installment start has been entered. Values retain the existing date-only API contract.
 4. Fee Structure lists published and superseded versions of active terms and stores the explicitly selected version ID. Existing pins never upgrade automatically; see [the active workspace flow](./references/fee-structure-workspace.md).
 5. Student fee assignment creates immutable DueFee schedule snapshots for the full year.
-6. Only one Active Payment Term may be selected as the default for each Education Board in an academic year. Draft and Archived terms cannot be defaults. Selecting a new Active default clears the previous default for the same board in the same transaction, while other boards retain their defaults. A filtered unique database index enforces the invariant, and the workspace board selector scopes the list to one board.
+6. The Payment Terms list marks the selected board's default with a yellow star. The editor keeps the saved default's switch on and only allows saving it as Active. To replace the default, select another Active payment term as default for the same board and confirm the change.
 7. The list separates current and archived records and presents one user-facing status: `Draft`, `Active`, or `Archived`. Internal version lifecycle states remain available in version history and assignment checks.
 8. Activation is a one-way Draft-to-Published version action exposed through row actions. Archive requires a reason and preserves versions pinned by existing fee structures and student schedules. Restore returns the term to Draft or Active according to its saved versions.
 9. Version History opens in the details drawer as a simple audit table showing version/status, action, creation date and user, and change reason. Its paged data is loaded only when the history tab opens.
@@ -832,7 +852,7 @@ the read-only drawer shows status in the header and the active version in Genera
 Policy name and Status share a row; Description and the concise Set as default toggle
 share the next row on wider screens. The create/edit form has a neutral Submit action, no
 submit shortcut, and no policy-summary, balance-preview or completion-checklist sidebar.
-Archive and restore use focused confirmations; restore returns a policy to Draft.
+Collection, Concession, Refund, and Proration Policy archive actions require confirmation before changing status. Restore returns a policy to Draft. Concession Policy also confirms before restoring.
 
 All four policy editors trim names and collapse repeated internal whitespace at the payload
 boundary. Server duplicate-name rules appear inline under Policy name, retain entered values,

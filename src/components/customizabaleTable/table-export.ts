@@ -113,6 +113,21 @@ export function getTypedCellValueForExport(
   return getCellValueForExport(row, column);
 }
 
+function escapeCsvCell(text: string): string {
+  // A quoted CSV field can still be interpreted as a formula by spreadsheet apps.
+  const safe = /^[\t\r\n]|^\s*[=+\-@＝＋－＠]/.test(text) ? `'${text}` : text;
+  return `"${safe.replaceAll('"', '""')}"`;
+}
+
+function downloadTableFile(blob: Blob, filename: string) {
+  const href = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = href;
+  anchor.download = filename;
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(href), 0);
+}
+
 export async function exportTable({
   format,
   columns,
@@ -141,6 +156,14 @@ export async function exportTable({
     typeof column.label === 'string' ? column.label : column.id
   );
   const body = rows.map((row) => exportColumns.map((column) => getCellValueForExport(row, column)));
+
+  if (format === 'csv') {
+    const csv = [head, ...body].map((row) => row.map(escapeCsvCell).join(',')).join('\r\n');
+    beforeDownload?.();
+    downloadTableFile(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }), `${title}.csv`);
+    return;
+  }
+
   const details = [
     ...context,
     `Generated: ${formatExportTimestamp()}`,
@@ -202,15 +225,11 @@ export async function exportTable({
     );
     const bytes = new Uint8Array(XLSX.CFB.write(archive, { type: 'array', fileType: 'zip' }));
     beforeDownload?.();
-    const href = URL.createObjectURL(
+    downloadTableFile(
       new Blob([bytes], {
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      })
+      }),
+      `${title}.xlsx`
     );
-    const anchor = document.createElement('a');
-    anchor.href = href;
-    anchor.download = `${title}.xlsx`;
-    anchor.click();
-    setTimeout(() => URL.revokeObjectURL(href), 0);
   }
 }

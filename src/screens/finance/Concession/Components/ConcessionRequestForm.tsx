@@ -2,6 +2,7 @@
 
 import type { FormikProps } from 'formik';
 import type { RootState } from 'src/redux/store';
+import type { StudentLookupItem } from 'src/redux/student';
 import type {
   ConcessionDraftCommand,
   ConcessionRequestContext,
@@ -15,18 +16,20 @@ import { useSelector } from 'react-redux';
 import { useSession } from 'next-auth/react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import { Scrollbar } from 'src/components/scrollbar';
 import CustomSelect from 'src/components/custom-select';
 import { formatNumber } from 'src/utils/formate_number';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { useGetStudentsByScopeQuery } from 'src/redux/student';
+import { useLazyGetStudentsByScopeQuery } from 'src/redux/student';
 import { financePermissions } from 'src/constants/finance-menu';
 import { FormBusyRegion } from 'src/components/form-busy-region';
 import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
-import { useLazyGetClassByMediumQuery } from 'src/redux/class/classApi';
+import { useGetClassByMediumQuery } from 'src/redux/class/classApi';
+import { PaginatedSearchSelect } from 'src/components/paginated-search-select';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import React, { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
@@ -46,7 +49,6 @@ import {
   Skeleton,
   TextField,
   Typography,
-  Autocomplete,
   DialogActions,
 } from '@mui/material';
 import {
@@ -82,6 +84,8 @@ import type { IConcessionFormProps } from '../type';
 // ---------------------------------------------------------------------------
 
 type ValueEntry = { basedOn: 0 | 1; amount: number | string; netAmount: number };
+type StudentOption = StudentLookupItem & { name: string };
+const STUDENT_PAGE_SIZE = 10;
 
 const FEE_STRUCTURE_ASSIGNMENT_REQUIRED = 'Finance:Concession:010029';
 type FormValues = {
@@ -267,13 +271,14 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
   const isEditMode = !!editData?.id;
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const permissions = useSelector((state: RootState) => state.auth.permissions);
+  const actorId = useSelector((state: RootState) => state.auth.user?.sub);
   const concessionPermissions = financePermissions.fees.concessionActions;
   const adminCanApprove = hasGrantedPermission(permissions, concessionPermissions.approve);
   const canSaveDraft = hasGrantedPermission(
     permissions,
     isEditMode ? concessionPermissions.edit : concessionPermissions.add
   );
-  const canSubmit =
+  const hasSubmitAccess =
     sessionStatus !== 'loading' &&
     hasGrantedPermission(permissions, concessionPermissions.submit) &&
     (!isAdminCreator || adminCanApprove) &&
@@ -306,7 +311,6 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
     isError: isConcessionLoadError,
     error: concessionLoadError,
     refetch: refetchConcessionData,
-    isLoading: isLoadingConcession,
     isFetching: isFetchingConcession,
   } = useQueryAndMutation({
     type: 'query',
@@ -321,6 +325,9 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
   // Keep the reviewed values and stamp together. A background refresh must not
   // replace edits or authorize overwriting a version the user has never seen.
   const [editSnapshot, setEditSnapshot] = useState<{ id: string; detail: any } | null>(null);
+  const canSubmit = hasSubmitAccess && (!isEditMode || (
+    actorId && editSnapshot?.detail.requesterId?.toLowerCase() === actorId.toLowerCase()
+  ));
   useEffect(() => {
     if (!editData?.id) {
       setEditSnapshot(null);
@@ -339,11 +346,6 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
     type: 'mutation',
     currentQueryAndMutation: useUpdateConcessionRequestMutation,
     popupConfig: { error: false },
-  });
-
-  const [getClassByMedium, { data: classes, isLoading: classLoading }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useLazyGetClassByMediumQuery,
   });
 
   const [createConcessionRequest, { isLoading: createLoading }] = useQueryAndMutation({
@@ -452,8 +454,9 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
           dueFeeConcessions,
         }).unwrap();
 
+        const { concurrencyStamp, ...reviewedValues } = values;
         const adminSnapshot = JSON.stringify({
-          values,
+          values: reviewedValues,
           fingerprint: latestPreview.previewFingerprint,
         });
         if (isAdminCreator && confirmedAdminSnapshotRef.current !== adminSnapshot) {
@@ -499,7 +502,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
           const updateResult = await updateConcessionRequest({
             ...baseCommand,
             concessionRequestId: values.concessionRequestId,
-            concurrencyStamp: values.concurrencyStamp,
+            concurrencyStamp,
             idempotencyKey: getCommandKey('update-draft'),
           }).unwrap();
           // Retain the new stamp if submission fails after this draft save.
@@ -535,10 +538,9 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                 : 'Concession request submitted for approval.',
           });
         }
-        confirmedAdminSnapshotRef.current = null;
+        setAdminConfirmation(null);
         onClose(null, true);
       } catch (err: any) {
-        confirmedAdminSnapshotRef.current = null;
         const message = concessionErrorMessage(
           err,
           'Could not submit the concession request. Review the values and try again.'
@@ -564,6 +566,12 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
   }, [currentYear?.id]); // Log formik values on every change for debugging
 
   const { values, touched, errors, setFieldValue, setFieldTouched } = formik;
+  const { currentData: classes, isFetching: classLoading } = useQueryAndMutation({
+    type: 'query',
+    currentQueryAndMutation: useGetClassByMediumQuery,
+    params: values.mediumId,
+    options: { skip: !values.mediumId, refetchOnMountOrArgChange: false },
+  });
   const scopedClasses = useMemo(
     () =>
       (classes ?? []).filter(
@@ -584,8 +592,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
     onBusyChange?.(isSaving);
     return () => onBusyChange?.(false);
   }, [isSaving, onBusyChange]);
-  const [studentSearchInput, setStudentSearchInput] = useState('');
-  const [studentSearch, setStudentSearch] = useState('');
+  const [loadStudents] = useLazyGetStudentsByScopeQuery();
   const studentSearchScope = JSON.stringify([
     currentYear?.id,
     values.boardId,
@@ -593,43 +600,42 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
     values.standardId,
     values.divisionId,
   ]);
-  useEffect(() => {
-    setStudentSearchInput('');
-    setStudentSearch('');
-  }, [studentSearchScope]);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setStudentSearch(studentSearchInput.trim()), 350);
-    return () => window.clearTimeout(timer);
-  }, [studentSearchInput]);
-  const {
-    currentData: studentsData,
-    isLoading: studentLoading,
-    isFetching: studentFetching,
-    isError: studentsError,
-  } = useGetStudentsByScopeQuery(
-    {
-      academicYearId: currentYear?.id || '',
-      boardId: values.boardId,
-      educationMediumId: values.mediumId,
-      classIds: [values.standardId],
-      divisionIds: [values.divisionId],
-      search: studentSearch,
-      maxResultCount: 100,
-    },
-    {
-      skip:
+  const fetchStudentOptions = useCallback(
+    async (query: string, page: number) => {
+      if (
         !currentYear?.id ||
         !values.boardId ||
         !values.mediumId ||
         !values.standardId ||
         !values.divisionId ||
-        isEditMode ||
-        studentSearch.length < 2,
-    }
-  );
-  const studentOptions = useMemo(
-    () => studentsData?.map((item) => ({ ...item, name: item.studentName })) || [],
-    [studentsData]
+        isEditMode
+      )
+        return { data: [], hasMore: false };
+
+      const items = await loadStudents({
+        academicYearId: currentYear.id,
+        boardId: values.boardId,
+        educationMediumId: values.mediumId,
+        classIds: [values.standardId],
+        divisionIds: [values.divisionId],
+        search: query.trim(),
+        skipCount: (page - 1) * STUDENT_PAGE_SIZE,
+        maxResultCount: STUDENT_PAGE_SIZE,
+      }).unwrap();
+      return {
+        data: items.map((item) => ({ ...item, name: item.studentName })),
+        hasMore: items.length === STUDENT_PAGE_SIZE,
+      };
+    },
+    [
+      currentYear?.id,
+      values.boardId,
+      values.mediumId,
+      values.standardId,
+      values.divisionId,
+      isEditMode,
+      loadStudents,
+    ]
   );
 
   // -- Fee structure ---------------------------------------------------------
@@ -897,8 +903,12 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
   // -- Handlers --------------------------------------------------------------
 
   const handleSubmit = useCallback(() => {
-    if (!isSaving) formik.handleSubmit();
-  }, [formik, isSaving]);
+    if (!isSaving && !adminConfirmation) formik.handleSubmit();
+  }, [adminConfirmation, formik, isSaving]);
+
+  const dismissAdminConfirmation = () => {
+    if (!isSaving && confirmedAdminSnapshotRef.current === null) setAdminConfirmation(null);
+  };
 
   const handleSaveDraft = useCallback(async () => {
     if (hasMissingPrerequisites) return;
@@ -1110,10 +1120,6 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
   }, [values.boardId, boards, scopeOptions]);
 
   useEffect(() => {
-    if (values.mediumId) getClassByMedium(values.mediumId);
-  }, [values.mediumId, getClassByMedium]);
-
-  useEffect(() => {
     setAllDivisions(
       (scopedClasses.find((cls: any) => cls.id === values.standardId)?.divisions || []).filter(
         (division: any) =>
@@ -1151,11 +1157,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
     );
   }
 
-  if (
-    isLoadingConcession ||
-    isFetchingConcession ||
-    (isEditMode && editSnapshot?.id !== editData?.id)
-  ) {
+  if (isEditMode && editSnapshot?.id !== editData?.id) {
     return (
       <Stack spacing={1.5} sx={{ p: { xs: 1.5, sm: 2 }, height: '100%', overflow: 'auto' }}>
         {/* Student Information skeleton */}
@@ -1222,25 +1224,19 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          if (!isSaving) formik.handleSubmit(event);
+          if (!isSaving && !adminConfirmation) formik.handleSubmit(event);
         }}
         style={{ height: '100%' }}
       >
         <Box display="flex" flexDirection="column" height="100%" minHeight={0}>
-          <Box
-            role="region"
-            aria-label="Concession request form fields"
-            tabIndex={0}
-            sx={{
-              flex: 1,
-              minHeight: 0,
-              overflowY: 'auto',
-              overflowX: 'hidden',
-              display: 'flex',
-              flexDirection: 'column',
-            }}
+          <FormBusyRegion
+            fillContent
+            flattenFieldset
+            busy={isSaving}
+            showOverlay={!adminConfirmation}
+            label="Saving concession request…"
           >
-            <FormBusyRegion fillContent busy={isSaving} label="Saving concession request…">
+            <Scrollbar fillContent ariaLabel="Concession request form fields" sx={{ flex: 1 }}>
               <Box
                 sx={{
                   p: 1.5,
@@ -1411,26 +1407,22 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                         </Grid>
                         <Grid size={{ xs: 12 }}>
                           <ShakingTextField error={!!(touched.studentId && errors.studentId)}>
-                            <Autocomplete
+                            <PaginatedSearchSelect<StudentOption>
+                              key={`${studentSearchScope}:${isEditMode}`}
+                              label="Student"
+                              name="studentId"
+                              required
                               size="small"
-                              loading={studentLoading || studentFetching}
-                              noOptionsText={
-                                studentsError
-                                  ? 'Unable to load students'
-                                  : studentSearch.length < 2
-                                    ? 'Type at least 2 characters to search'
-                                    : 'No Student Found'
-                              }
+                              minChars={1}
+                              debounceMs={350}
+                              fetchOptions={fetchStudentOptions}
+                              placeholder="Search students"
+                              noOptionsText="No students found"
                               fullWidth
                               disabled={isEditMode || !values.divisionId}
-                              options={studentOptions}
                               filterOptions={(options) => options}
-                              onInputChange={(_event, input, reason) => {
-                                if (reason === 'input' || reason === 'clear')
-                                  setStudentSearchInput(input);
-                              }}
                               value={
-                                studentOptions.find((s) => s.studentId === values.studentId) ||
+                                values.selectedStudent ||
                                 (values.studentId
                                   ? { studentId: values.studentId, name: values.studentName }
                                   : null)
@@ -1438,7 +1430,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                               isOptionEqualToValue={(option, value) =>
                                 option.studentId === value.studentId
                               }
-                              onChange={(_e, value: any) => {
+                              onChange={(_e, value) => {
                                 setSelectedAssignmentId('');
                                 setFieldValue('studentId', value?.studentId || '');
                                 setFieldTouched('studentId', false);
@@ -1448,27 +1440,32 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                                 setFieldValue('concessionPolicyVersionId', '');
                                 setFieldValue('dueFeeEntries', {});
                               }}
-                              getOptionLabel={(option: any) => option.name || ''}
-                              renderOption={(props, option: any) => (
-                                <li {...props} key={option.studentId}>
-                                  {option.name}
+                              getOptionLabel={(option) => option.name || ''}
+                              getOptionKey={(option) => option.studentId}
+                              renderOption={({ key, ...optionProps }, option) => (
+                                <li key={key} {...optionProps}>
+                                  <Stack sx={{ minWidth: 0 }}>
+                                    <Typography variant="body2">{option.name}</Typography>
+                                    {(option.grNo != null || option.rollNo != null) && (
+                                      <Typography variant="caption" color="text.secondary">
+                                        {[
+                                          option.grNo != null ? `GR: ${option.grNo}` : null,
+                                          option.rollNo != null
+                                            ? `Roll no.: ${option.rollNo}`
+                                            : null,
+                                        ]
+                                          .filter(Boolean)
+                                          .join(' · ')}
+                                      </Typography>
+                                    )}
+                                  </Stack>
                                 </li>
                               )}
-                              renderInput={(params) => (
-                                <TextField
-                                  {...params}
-                                  size="small"
-                                  label="Student"
-                                  name="studentId"
-                                  required
-                                  onBlur={formik.handleBlur}
-                                  fullWidth
-                                  error={!!errors.studentId && touched.studentId}
-                                  helperText={
-                                    ((touched.studentId && errors.studentId) as string) || undefined
-                                  }
-                                />
-                              )}
+                              onBlur={formik.handleBlur}
+                              error={!!errors.studentId && touched.studentId}
+                              helperText={
+                                ((touched.studentId && errors.studentId) as string) || undefined
+                              }
                             />
                           </ShakingTextField>
                         </Grid>
@@ -1559,6 +1556,29 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                         key={`${values.studentId}:${values.concessionPolicyVersionId}:${
                           values.concessionTypeId
                         }`}
+                        policyRetryAction={
+                          feeStructureIsError && (
+                            <Button
+                              type="button"
+                              size="small"
+                              variant="contained"
+                              color="inherit"
+                              disabled={isSaving}
+                              aria-label="Retry loading policies"
+                              startIcon={<Iconify icon={GlobalIcons.refresh} />}
+                              onClick={() => refetchRequestContext()}
+                              sx={{
+                                '&:not(.Mui-disabled)': {
+                                  bgcolor: 'common.black',
+                                  color: 'common.white',
+                                  '&:hover': { bgcolor: 'grey.800' },
+                                },
+                              }}
+                            >
+                              Retry
+                            </Button>
+                          )
+                        }
                         policyFields={
                           <Stack spacing={1}>
                             <ConcessionPolicyFields
@@ -1631,16 +1651,6 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                                   : undefined)
                               }
                             />
-                            {feeStructureIsError && values.studentId && (
-                              <Button
-                                size="small"
-                                disabled={isSaving}
-                                startIcon={<Iconify icon={GlobalIcons.refresh} />}
-                                onClick={() => refetchRequestContext()}
-                              >
-                                Retry loading policies
-                              </Button>
-                            )}
                           </Stack>
                         }
                         feeHeads={
@@ -1739,8 +1749,8 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                   )}
                 </Grid>
               </Box>
-            </FormBusyRegion>
-          </Box>
+            </Scrollbar>
+          </FormBusyRegion>
 
           {/* ── Sticky Action Bar ── */}
           <Box
@@ -1759,7 +1769,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                 Approve permission is required to submit an automatically approved concession.
               </Alert>
             )}
-            {submitError && (
+            {submitError && !adminConfirmation && (
               <Alert severity="error" sx={{ mb: 1 }}>
                 {submitError}
               </Alert>
@@ -1778,23 +1788,12 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                 flexWrap="wrap"
                 justifyContent="flex-end"
               >
-                <Button
-                  startIcon={<Iconify icon={GlobalIcons.cancel} />}
-                  onClick={() => {
-                    if (!isSaving) onClose(null, false);
-                  }}
-                  disabled={isSaving}
-                  variant="outlined"
-                  size="small"
-                >
-                  Cancel
-                </Button>
                 {canSaveDraft && (
                   <LoadingButton
                     type="button"
                     variant="outlined"
                     size="small"
-                    loading={createDraftLoading || updateLoading}
+                    loading={!adminConfirmation && (createDraftLoading || updateLoading)}
                     disabled={
                       hasMissingPrerequisites ||
                       !hasResolvedAssignment ||
@@ -1833,11 +1832,12 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                     }
                     startIcon={<Iconify icon={GlobalIcons.submit} />}
                     loading={
-                      formik.isSubmitting ||
-                      createLoading ||
-                      submitLoading ||
-                      updateLoading ||
-                      previewLoading
+                      !adminConfirmation &&
+                      (formik.isSubmitting ||
+                        createLoading ||
+                        submitLoading ||
+                        updateLoading ||
+                        previewLoading)
                     }
                     onClick={handleSubmit}
                   >
@@ -1862,7 +1862,8 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
           }}
           hasForm={false}
           guardUnsavedChanges={false}
-          handleClose={() => setAdminConfirmation(null)}
+          disableClose={isSaving}
+          handleClose={dismissAdminConfirmation}
         >
           <DialogScrollContent scrollBarProps={{ sx: { flexGrow: 0 } }}>
             <Stack spacing={2.5}>
@@ -1909,10 +1910,12 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                 </Typography>
                 {adminConfirmation?.autoCreateRefund && (
                   <Typography variant="body2" color="text.secondary">
-                    Any linked refund request follows its own approval workflow.
+                    Any refund generated by this approval will be approved automatically. Staff
+                    record the payout in Refunds.
                   </Typography>
                 )}
               </Stack>
+              {submitError && <Alert severity="error">{submitError}</Alert>}
             </Stack>
           </DialogScrollContent>
           <DialogActions
@@ -1925,7 +1928,8 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
               color="inherit"
               autoFocus
               startIcon={<Iconify icon={GlobalIcons.cancel} />}
-              onClick={() => setAdminConfirmation(null)}
+              disabled={isSaving}
+              onClick={dismissAdminConfirmation}
             >
               Keep editing
             </Button>
@@ -1934,11 +1938,17 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
               startIcon={<Iconify icon={GlobalIcons.submit} />}
               type="button"
               variant="contained"
-              loading={formik.isSubmitting || createLoading || submitLoading}
-              onClick={() => {
-                confirmedAdminSnapshotRef.current = adminConfirmation?.snapshot ?? null;
-                setAdminConfirmation(null);
-                formik.submitForm();
+              loading={isSaving}
+              loadingPosition="start"
+              onClick={async () => {
+                if (!adminConfirmation || isSaving || confirmedAdminSnapshotRef.current !== null)
+                  return;
+                confirmedAdminSnapshotRef.current = adminConfirmation.snapshot;
+                try {
+                  await formik.submitForm();
+                } finally {
+                  confirmedAdminSnapshotRef.current = null;
+                }
               }}
             >
               Submit and approve

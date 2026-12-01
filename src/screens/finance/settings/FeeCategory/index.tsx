@@ -111,12 +111,13 @@ const FeeCategoryCreation = () => {
         maxWidth="md"
         title="View Fee Category Details"
         titleInfo="View this fee category, its mapped fee heads, and their concession settings."
+        titleInfoPlacement="right"
         hasForm={false}
         guardUnsavedChanges={false}
         closeOnBackdropClick
       >
         <DialogScrollContent
-          sx={{ p: { xs: 2, sm: 2.5 } }}
+          sx={{ p: { xs: 2, sm: 2.5 }, pb: { xs: 2, sm: 3 } }}
           scrollBarProps={{ sx: { flex: 1, minHeight: 0 } }}
         >
           {selectedFeeCategory?.id && <FeeCategoryView id={selectedFeeCategory.id} />}

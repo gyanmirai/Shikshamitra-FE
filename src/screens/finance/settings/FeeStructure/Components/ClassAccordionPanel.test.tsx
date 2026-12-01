@@ -1,16 +1,20 @@
 import React from 'react';
+import { Provider } from 'react-redux';
 import { createPortal } from 'react-dom';
 import { it, vi, expect, afterEach } from 'vitest';
+import { configureStore } from '@reduxjs/toolkit';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { defaultSettings } from 'src/components/settings/config-settings';
 import { render, screen, within, cleanup, fireEvent } from '@testing-library/react';
+import confirmPopupReducer from 'src/redux/confirmPopup/confirmPopupSlice';
 
 import ClassAccordionPanel from './ClassAccordionPanel';
 
 const state = vi.hoisted(() => ({
   records: [] as any[],
   loading: false,
+  detail: undefined as { id: string; name: string; feeHeads: unknown[] } | undefined,
   revision: null as any,
   showActions: false,
 }));
@@ -24,7 +28,7 @@ vi.mock('../hooks/useClassWiseFeeStructureHooks', () => ({
   }),
 }));
 vi.mock('src/redux/finance/feeStructureWorkspace', () => ({
-  useGetStructureDetailQuery: () => ({}),
+  useGetStructureDetailQuery: () => ({ currentData: state.detail }),
 }));
 vi.mock('src/hooks/use-responsive', () => ({ useResponsive: () => true }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => <svg aria-hidden="true" /> }));
@@ -32,6 +36,8 @@ vi.mock('./CopyFeeStructureDialog', () => ({ default: () => null }));
 vi.mock('./FeeStructureWorkspaceCard', () => ({
   default: function Editor({
     initialData,
+    isActive,
+    onLoadingChange,
     onDirtyChange,
     onBusyChange,
     onNameChange,
@@ -43,6 +49,9 @@ vi.mock('./FeeStructureWorkspaceCard', () => ({
     const [name, setName] = React.useState(initialData.name || '');
     const fieldId = React.useId();
     const [step, setStep] = React.useState(0);
+    React.useLayoutEffect(() => {
+      if (isActive) onLoadingChange?.(false);
+    }, [isActive, onLoadingChange]);
     return (
       <div>
         {state.showActions &&
@@ -101,18 +110,24 @@ vi.mock('./FeeStructureWorkspaceCard', () => ({
 
 afterEach(() => {
   state.loading = false;
+  state.detail = undefined;
   state.showActions = false;
   cleanup();
 });
 const ui = (canAdd = true) => (
-  <ThemeProvider theme={createTheme(defaultSettings)}>
-    <ClassAccordionPanel classId="class" feeStructureMetaDataId="metadata" canAdd={canAdd} />
-  </ThemeProvider>
+  <Provider store={configureStore({ reducer: { confirmPopup: confirmPopupReducer } })}>
+    <ThemeProvider theme={createTheme(defaultSettings)}>
+      <ClassAccordionPanel classId="class" feeStructureMetaDataId="metadata" canAdd={canAdd} />
+    </ThemeProvider>
+  </Provider>
 );
-function setup(canAdd = true) {
+function setup(canAdd = true, additionalRecords = 0) {
   state.records = [
     { id: 'general', name: 'General fees', status: 1, feeHeads: [], concurrencyStamp: 'a1' },
     { id: 'activity', name: 'Activity fees', status: 0, feeHeads: [], concurrencyStamp: 'b1' },
+    ...Array.from({ length: additionalRecords }, (_, index) => ({
+      id: `extra-${index}`, name: `Extra structure ${index}`, status: 1, feeHeads: [],
+    })),
   ];
   return render(ui(canAdd));
 }
@@ -172,7 +187,7 @@ it('selects structures with Enter and Space through the row button', () => {
 });
 
 it('opens the returned revision before a list refresh and keeps one editor after refetch', () => {
-  const view = setup();
+  const view = setup(true, 4);
   state.revision = {
     ...state.records[1],
     id: 'revision',
@@ -188,7 +203,7 @@ it('opens the returned revision before a list refresh and keeps one editor after
   fireEvent.click(screen.getByRole('button', { name: 'Open revision response' }));
   const navigation = within(screen.getByRole('list', { name: 'Fee structures' }));
   expect(screen.getByRole('textbox', { name: 'Search structures' })).toHaveValue('');
-  expect(navigation.getAllByRole('button')).toHaveLength(3);
+  expect(navigation.getAllByRole('button')).toHaveLength(7);
   expect(navigation.getAllByRole('button', { name: 'Activity fees' })).toHaveLength(2);
   fireEvent.change(screen.getByRole('textbox', { name: 'Draft name' }), {
     target: { value: 'Revised fees in progress' },
@@ -198,7 +213,7 @@ it('opens the returned revision before a list refresh and keeps one editor after
   expect(screen.getByRole('textbox', { name: 'Draft name' })).toHaveValue(
     'Revised fees in progress'
   );
-  expect(navigation.getAllByRole('button')).toHaveLength(3);
+  expect(navigation.getAllByRole('button')).toHaveLength(7);
   fireEvent.click(screen.getByRole('button', { name: 'Save & Next' }));
   fireEvent.click(navigation.getByRole('button', { name: 'Activity fees' }));
   expect(screen.getByRole('textbox', { name: 'Draft name' })).toHaveValue('Activity fees');
@@ -206,7 +221,7 @@ it('opens the returned revision before a list refresh and keeps one editor after
   expect(screen.getByRole('textbox', { name: 'Draft name' })).toHaveValue(
     'Revised fees in progress'
   );
-  expect(navigation.getAllByRole('button')).toHaveLength(3);
+  expect(navigation.getAllByRole('button')).toHaveLength(7);
 });
 
 it('opens an existing revision without replacing its visited editor or saved input', () => {
@@ -325,6 +340,27 @@ it('shows the sidebar skeleton while the first class request is pending', () => 
     within(screen.getByRole('complementary')).getByLabelText('Loading fee structures')
   ).toBeVisible();
   expect(screen.queryByText('No fee structures')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Copy Structure' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Structure' })).toBeDisabled();
+});
+
+it('opens a draft from the empty class workspace', () => {
+  state.records = [];
+  render(ui());
+
+  fireEvent.click(screen.getByRole('button', { name: 'Fee Structure', exact: true }));
+
+  expect(screen.getByRole('textbox', { name: 'Draft name' })).toBeVisible();
+});
+
+it('keeps creation disabled until the selected structure data is present', () => {
+  state.records = [{ id: 'summary', name: 'Saved fees', status: 1 }];
+  const view = render(ui());
+  const add = screen.getByRole('button', { name: 'Structure' });
+  expect(add).toBeDisabled();
+  state.detail = { id: 'summary', name: 'Saved fees', feeHeads: [] };
+  view.rerender(ui());
+  expect(add).toBeEnabled();
 });
 
 it('asks before switching a dirty structure and keeps all input when continuing to edit', () => {
@@ -334,7 +370,10 @@ it('asks before switching a dirty structure and keeps all input when continuing 
   });
   fireEvent.click(screen.getByRole('button', { name: 'Activity fees' }));
   const confirmation = screen.getByRole('dialog', { name: 'Discard Unsaved Changes?' });
-  expect(within(confirmation).getByText(/Unsaved fees/)).toBeVisible();
+  expect(confirmation).toHaveAccessibleDescription(
+    'If you continue, your unsaved changes to “Unsaved fees” will be lost.'
+  );
+  expect(within(confirmation).getByTestId('ErrorIcon')).toHaveClass('MuiSvgIcon-colorError');
   fireEvent.click(within(confirmation).getByRole('button', { name: 'Keep editing' }));
   expect(screen.getByRole('textbox', { name: 'Draft name' })).toHaveValue('Unsaved fees');
   expect(screen.getByRole('button', { name: 'Unsaved fees' })).toHaveAttribute(
@@ -425,13 +464,19 @@ it('dismisses only the switch confirmation on Escape and preserves edits', () =>
 });
 
 it('shows status for an unopened structure and numbers the filtered list', () => {
-  setup();
-  expect(screen.getByText('Published')).toBeVisible();
-  expect(screen.getByText('Draft')).toBeVisible();
+  setup(true, 4);
+  expect(within(screen.getByRole('button', { name: 'Activity fees' })).getByText('Published')).toBeVisible();
+  expect(within(screen.getByRole('button', { name: 'General fees' })).getByText('Draft')).toBeVisible();
   fireEvent.change(screen.getByRole('textbox', { name: 'Search structures' }), {
     target: { value: 'Activity' },
   });
   expect(within(screen.getByRole('list', { name: 'Fee structures' })).getByText('1')).toBeVisible();
+});
+
+it('hides the list filter and count when five structures are visible', () => {
+  setup(true, 3);
+  expect(screen.queryByRole('textbox', { name: 'Search structures' })).toBeNull();
+  expect(screen.getByRole('heading', { name: /^Structures$/ })).toBeVisible();
 });
 
 it('keeps edits and updates the list name when cancelling a structure switch', () => {
@@ -482,7 +527,7 @@ it('preserves changed structure navigation and save state without an extra dot',
 });
 
 it('filters structures without losing edits and clears the filter when adding a new structure', () => {
-  setup();
+  setup(true, 4);
   fireEvent.change(screen.getByRole('textbox', { name: 'Draft name' }), {
     target: { value: 'Updated general fees' },
   });

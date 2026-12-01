@@ -32,7 +32,14 @@ vi.mock('src/components/scrollbar', () => ({
 }));
 vi.mock('src/components/preview-document/DocumentPreviewDialog', () => ({ default: () => null }));
 vi.mock('./StucentConcessionCard', () => ({ default: () => <div>Student information</div> }));
-vi.mock('./ConcessionFeeHeadApprovalView', () => ({ default: () => <div>Approval panel</div> }));
+vi.mock('./ConcessionFeeHeadApprovalView', () => ({
+  default: ({ onBack }: { onBack: () => void }) => (
+    <div>
+      Approval panel
+      <button type="button" onClick={onBack}>Back to requests</button>
+    </div>
+  ),
+}));
 vi.mock('./ConcessionRequestDetails', () => ({
   default: ({ item, onClose }: any) => (
     <div role="dialog" aria-label="Request details">
@@ -108,6 +115,28 @@ describe('Student concession approval entry', () => {
     state.yearId = 'year';
     state.check.mockReset().mockResolvedValue({});
     state.toast.mockClear();
+  });
+
+  it('restores the breadcrumb back control after leaving approval', async () => {
+    render(
+      <ViewConcessionRequest
+        student={{ studentId: 'student' } as any}
+        onClose={vi.fn()}
+        renderHeader={(isApprovalOpen: boolean) => (
+          <header>
+            <h1>View Concession</h1>
+            {!isApprovalOpen && <button type="button">Back to concessions</button>}
+          </header>
+        )}
+      />
+    );
+    expect(screen.getByRole('button', { name: 'Back to concessions' })).toBeVisible();
+    approve();
+    const backToRequests = await screen.findByRole('button', { name: 'Back to requests' });
+    expect(screen.getByRole('heading', { name: 'View Concession' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Back to concessions' })).not.toBeInTheDocument();
+    fireEvent.click(backToRequests);
+    expect(screen.getByRole('button', { name: 'Back to concessions' })).toBeVisible();
   });
 
   it.each([

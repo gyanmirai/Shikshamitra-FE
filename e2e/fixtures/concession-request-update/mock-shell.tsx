@@ -3,7 +3,10 @@ import { financePermissions } from 'src/constants/finance-menu';
 const permissionNames = Object.values(financePermissions.fees.concessionActions);
 const store = {
   confirmPopup: { isChanges: false, currentRoute: '', nextRoute: '', dialog: false },
-  auth: { permissions: permissionNames.map((name) => ({ name, isGranted: true })) },
+  auth: {
+    user: { sub: 'finance-user' },
+    permissions: permissionNames.map((name) => ({ name, isGranted: true })),
+  },
   globalState: {
     currentYear: {
       id: 'year',

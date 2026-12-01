@@ -5,6 +5,7 @@ import type {
 
 import { useRef, useState, useEffect, useCallback } from 'react';
 import { Label } from 'src/components/label';
+import { Scrollbar } from 'src/components/scrollbar';
 import { DefaultIndicator } from 'src/screens/finance/components/DefaultIndicator';
 import { shikshaMitraToast } from 'src/components/toast';
 import FinanceFormSkeleton from 'src/screens/finance/components/FinanceFormSkeleton';
@@ -21,6 +22,7 @@ import {
   TextField,
   Typography,
   ListItemButton,
+  CircularProgress,
 } from '@mui/material';
 
 import StructurePolicyPreview from './StructurePolicyPreview';
@@ -32,6 +34,7 @@ import type { StructurePolicyImpact } from './FeeStructurePoliciesStep';
 
 export interface StructurePolicyCatalog {
   items: ImpactPolicyData[];
+  ready?: boolean;
   loading: boolean;
   error: boolean;
   retry: () => void;
@@ -131,6 +134,7 @@ export default function StructurePolicyPicker({
       open
       title={`Choose ${label}`}
       titleInfo={description}
+      titleInfoPlacement="right"
       maxWidth="lg"
       hasForm={false}
       guardUnsavedChanges={false}
@@ -231,7 +235,9 @@ export default function StructurePolicyPicker({
                               <Typography component="span" variant="subtitle2">
                                 {policy.name}
                               </Typography>
-                              {policy.isDefault && <DefaultIndicator label="Default policy" />}
+                              {key !== 'collection' && policy.isDefault && (
+                                <DefaultIndicator label="Default policy" />
+                              )}
                             </Stack>
                             {key === 'collection' && (
                               <Typography component="span" variant="caption" color="text.secondary">
@@ -319,24 +325,25 @@ export default function StructurePolicyPicker({
               )}
             </Box>
             {catalog.loading && options.length > 0 && (
-              <Typography variant="caption" role="status" sx={{ p: 1.5 }}>
-                Loading more policies…
-              </Typography>
+              <Box sx={{ display: 'grid', placeItems: 'center', p: 1.5 }}>
+                <CircularProgress size={20} aria-label="Loading more policies" />
+              </Box>
             )}
           </Paper>
           {preview && (
             <Paper
-              ref={previewPane}
               component="section"
               aria-label="Policy configuration"
               variant="outlined"
-              sx={{ minWidth: 0, minHeight: 0, overflowY: { md: 'auto' } }}
+              sx={{ display: 'flex', minWidth: 0, minHeight: 0 }}
             >
-              <StructurePolicyPreview
-                option={preview.policy}
-                settings={settings}
-                onVersionChanged={markCatalogForRefresh}
-              />
+              <Scrollbar ref={previewPane} sx={{ width: 1, height: { md: 1 } }}>
+                <StructurePolicyPreview
+                  option={preview.policy}
+                  settings={settings}
+                  onVersionChanged={markCatalogForRefresh}
+                />
+              </Scrollbar>
             </Paper>
           )}
         </Box>

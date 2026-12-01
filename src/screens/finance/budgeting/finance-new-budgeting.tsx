@@ -273,9 +273,10 @@ const FinanceNewBudgetingScreen = () => {
         open={budgetDialog.value}
         maxWidth="sm"
         title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center">
+          <Box display="flex" flexDirection="row" gap={0.75} alignItems="center">
             <Typography variant="h5">{isEdit ? 'Edit Budget' : 'Create Budget'}</Typography>
             <CustomTooltip
+              subtleShadow
               arrow
               placement="right"
               sx={{ textAlign: 'justify' }}

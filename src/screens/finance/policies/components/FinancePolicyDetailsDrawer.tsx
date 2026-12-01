@@ -174,7 +174,14 @@ export function FinancePolicyDetails({
             policy.academicYearName || 'Current academic year'
           }`}
           title={policy.policyName}
-          titleAdornment={feeStructure && policy.isDefault ? <DefaultIndicator label="Default policy" /> : undefined}
+          titleAdornment={
+            feeStructure && policy.isDefault &&
+            (type === 'collection' ? (
+              <Label color="primary">Default</Label>
+            ) : (
+              <DefaultIndicator label="Default policy" />
+            ))
+          }
           titleId={drawerTitleId ?? titleId}
 
           onClose={onClose}
@@ -230,7 +237,7 @@ export function FinancePolicyDetails({
                 >
                   <DetailGrid desktopMinWidth={feeStructure ? 440 : undefined}>
                     <DetailField label="Policy name" value={
-                      feeStructure ? (
+                      feeStructure && type !== 'collection' ? (
                         <Stack direction="row" spacing={0.5} alignItems="center">
                           <span>{policy.policyName}</span>
                           {policy.isDefault && <DefaultIndicator label="Default policy" />}

@@ -59,7 +59,7 @@ import { feeHeadDependencyMessage } from '../../components/FeeHeadDependencies';
 import type { IFeeCategoryFormProps } from './type';
 
 const FormInfoIcon = ({ label, title }: { label: string; title: string }) => (
-  <CustomTooltip arrow placement="right" title={title}>
+  <CustomTooltip subtleShadow arrow placement="right" title={title}>
     <IconButton aria-label={label} size="small" sx={{ marginInlineStart: '-1px' }}>
       <Iconify icon="lucide:info" width={16} sx={{ color: 'info.main' }} aria-hidden />
     </IconButton>
@@ -373,7 +373,7 @@ const FeeCategoryForm: React.FC<IFeeCategoryFormProps> = ({
               flexShrink: 0,
             }}
           >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flex: 1, minWidth: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25, flex: 1, minWidth: 0 }}>
               <Typography variant="h6" sx={{ fontWeight: 700 }}>
                 {editData ? 'Update Fee Category' : 'Add Fee Category'}
               </Typography>
@@ -423,7 +423,7 @@ const FeeCategoryForm: React.FC<IFeeCategoryFormProps> = ({
                         width={20}
                         sx={{ color: 'text.secondary' }}
                       />
-                      <Stack direction="row" spacing={0.5} alignItems="center">
+                      <Stack direction="row" spacing={0.25} alignItems="center">
                         <Typography
                           id="category-details-heading"
                           variant="subtitle1"
@@ -505,7 +505,7 @@ const FeeCategoryForm: React.FC<IFeeCategoryFormProps> = ({
                       />
                       <Stack
                         direction="row"
-                        spacing={0.5}
+                        spacing={0.25}
                         alignItems="center"
                         sx={{ flex: 1, minWidth: 0 }}
                       >
@@ -555,7 +555,7 @@ const FeeCategoryForm: React.FC<IFeeCategoryFormProps> = ({
                         </Typography>
                       </Box>
                     ) : (
-                      <Stack spacing={1}>
+                      <Stack spacing={2}>
                         {formik.values.feeHeads.map((fh, idx) => {
                           const feeHeadError = Array.isArray(formik.errors.feeHeads)
                             ? (formik.errors.feeHeads[idx] as FormikErrors<any>)
@@ -593,7 +593,7 @@ const FeeCategoryForm: React.FC<IFeeCategoryFormProps> = ({
                               <Box
                                 aria-label={`Fee head ${idx + 1}`}
                                 sx={{
-                                  mt: 1.5,
+                                  mt: { xs: 1.5, sm: 2 },
                                   width: 28,
                                   height: 28,
                                   flexShrink: 0,
@@ -611,14 +611,14 @@ const FeeCategoryForm: React.FC<IFeeCategoryFormProps> = ({
                               <Paper
                                 variant="outlined"
                                 sx={{
-                                  p: 1.5,
+                                  p: { xs: 1.5, sm: 2 },
                                   minWidth: 0,
                                   bgcolor: 'background.neutral',
                                   borderRadius: 2,
                                   display: 'grid',
                                   gridTemplateColumns: 'minmax(0, 1fr) 44px',
-                                  columnGap: 0.5,
-                                  rowGap: 1,
+                                  columnGap: 1,
+                                  rowGap: 2,
                                 }}
                               >
                                 <Box
@@ -630,7 +630,7 @@ const FeeCategoryForm: React.FC<IFeeCategoryFormProps> = ({
                                       xs: 'minmax(0, 1fr)',
                                       sm: 'repeat(2, minmax(0, 1fr))',
                                     },
-                                    gap: 1,
+                                    gap: 2,
                                     alignItems: 'start',
                                   }}
                                 >
@@ -754,23 +754,11 @@ const FeeCategoryForm: React.FC<IFeeCategoryFormProps> = ({
                                                 )
                                               }
                                               helperText={
-                                                (feeHeadTouched?.incomeCategoryId &&
-                                                  feeHeadError?.incomeCategoryId
+                                                feeHeadTouched?.incomeCategoryId &&
+                                                feeHeadError?.incomeCategoryId
                                                   ? (feeHeadError.incomeCategoryId as string)
-                                                  : undefined) || undefined
+                                                  : 'Income categories are configured in Accounts Settings. Select None to exclude collections from Accounts income.'
                                               }
-                                              InputProps={{
-                                                ...params.InputProps,
-                                                endAdornment: (
-                                                  <>
-                                                    <FormInfoIcon
-                                                      label="About income categories"
-                                                      title="Income categories are configured in Accounts Settings. Select None to exclude collections from Accounts income."
-                                                    />
-                                                    {params.InputProps.endAdornment}
-                                                  </>
-                                                ),
-                                              }}
                                               inputProps={{
                                                 ...params.inputProps,
                                                 title: selectedIncomeCategory?.displayName || '',
@@ -795,65 +783,6 @@ const FeeCategoryForm: React.FC<IFeeCategoryFormProps> = ({
                                         />
                                       </FinanceFieldSkeleton>
                                     </ShakingTextField>
-                                  </Box>
-
-                                  {/* Concession Applicable Switch */}
-                                  <Box sx={{ gridColumn: '1 / -1', minWidth: 0 }}>
-                                    <FormControlLabel
-                                      sx={{
-                                        m: 0,
-                                        width: '100%',
-                                        gap: 1,
-                                        justifyContent: 'flex-start',
-                                      }}
-                                      labelPlacement="start"
-                                      control={
-                                        <Switch
-                                          checked={fh.isConcessionApplied}
-                                          slotProps={{
-                                            input: {
-                                              role: 'switch',
-                                              'aria-label': `Enable concessions for ${fh.name.trim() || `fee head ${idx + 1}`}`,
-                                            },
-                                          }}
-                                          onChange={(e) => {
-                                            formik.setFieldValue(
-                                              `feeHeads.${idx}.isConcessionApplied`,
-                                              e.target.checked
-                                            );
-                                          }}
-                                          size="small"
-                                        />
-                                      }
-                                      label={
-                                        <Typography variant="body2" color="text.secondary">
-                                          Enable concessions
-                                        </Typography>
-                                      }
-                                    />
-                                  </Box>
-
-                                  <Box sx={{ gridColumn: '1 / -1', minWidth: 0 }}>
-                                    <TextField
-                                      fullWidth
-                                      size="small"
-                                      multiline
-                                      minRows={2}
-                                      maxRows={4}
-                                      label="Description"
-                                      name={`feeHeads.${idx}.description`}
-                                      value={fh.description}
-                                      onChange={formik.handleChange}
-                                      error={
-                                        !!(feeHeadTouched?.description && feeHeadError?.description)
-                                      }
-                                      helperText={
-                                        (feeHeadTouched?.description && feeHeadError?.description
-                                          ? (feeHeadError.description as string)
-                                          : undefined) || undefined
-                                      }
-                                      inputProps={{ maxLength: 500 }}
-                                    />
                                   </Box>
                                 </Box>
                                 <Box
@@ -880,7 +809,13 @@ const FeeCategoryForm: React.FC<IFeeCategoryFormProps> = ({
                                       <IconButton
                                         color="error"
                                         size="small"
-                                        sx={{ width: 44, height: 44 }}
+                                        sx={{
+                                          width: 44,
+                                          height: 44,
+                                          p: '6px',
+                                          borderRadius: '50%',
+                                          backgroundClip: 'content-box',
+                                        }}
                                         disabled={
                                           formik.values.feeHeads.length <= 1 || removalBlocked
                                         }
@@ -892,6 +827,53 @@ const FeeCategoryForm: React.FC<IFeeCategoryFormProps> = ({
                                     </span>
                                   </Tooltip>
                                 </Box>
+                                <TextField
+                                  fullWidth
+                                  size="small"
+                                  multiline
+                                  minRows={2}
+                                  maxRows={4}
+                                  label="Description"
+                                  name={`feeHeads.${idx}.description`}
+                                  value={fh.description}
+                                  onChange={formik.handleChange}
+                                  error={
+                                    !!(feeHeadTouched?.description && feeHeadError?.description)
+                                  }
+                                  helperText={
+                                    (feeHeadTouched?.description && feeHeadError?.description
+                                      ? (feeHeadError.description as string)
+                                      : undefined) || undefined
+                                  }
+                                  inputProps={{ maxLength: 500 }}
+                                  sx={{ gridColumn: '1 / -1', minWidth: 0 }}
+                                />
+                                <FormControlLabel
+                                  sx={{ gridColumn: '1 / -1', justifySelf: 'start', m: 0, gap: 1 }}
+                                  control={
+                                    <Switch
+                                      checked={fh.isConcessionApplied}
+                                      slotProps={{
+                                        input: {
+                                          role: 'switch',
+                                          'aria-label': `Enable concessions for ${fh.name.trim() || `fee head ${idx + 1}`}`,
+                                        },
+                                      }}
+                                      onChange={(e) => {
+                                        formik.setFieldValue(
+                                          `feeHeads.${idx}.isConcessionApplied`,
+                                          e.target.checked
+                                        );
+                                      }}
+                                      size="small"
+                                    />
+                                  }
+                                  label={
+                                    <Typography variant="body2" color="text.secondary">
+                                      Enable concessions
+                                    </Typography>
+                                  }
+                                />
                               </Paper>
                             </Box>
                           );

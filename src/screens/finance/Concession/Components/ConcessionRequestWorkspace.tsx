@@ -22,6 +22,7 @@ import ConcessionFeeHeadSelection, {
 
 type Props = {
   policyFields: ReactNode;
+  policyRetryAction?: ReactNode;
   feeHeads: ConcessionSelectableFeeHead[];
   installments: ConcessionEligibleDueFee[];
   selectedIds: string[];
@@ -38,6 +39,7 @@ type Props = {
 
 export default function ConcessionRequestWorkspace({
   policyFields,
+  policyRetryAction,
   feeHeads,
   installments,
   selectedIds,
@@ -179,9 +181,24 @@ export default function ConcessionRequestWorkspace({
         contentSpacing={1}
         descriptionTooltip="Select a policy, concession type and eligible fees. Enter installment values when the policy allows them."
         action={
-          <Label color="default">
-            {selectedIds.length} selected fee{selectedIds.length === 1 ? '' : 's'}
-          </Label>
+          <Stack
+            direction="row"
+            gap={1}
+            alignItems="center"
+            justifyContent="flex-end"
+            flexWrap="wrap"
+            sx={{
+              '@container (max-width: 280px)': {
+                flexDirection: 'column-reverse',
+                alignItems: 'flex-end',
+              },
+            }}
+          >
+            <Label color="default">
+              {selectedIds.length} selected fee{selectedIds.length === 1 ? '' : 's'}
+            </Label>
+            {policyRetryAction}
+          </Stack>
         }
         sx={{ p: 1.5, minWidth: 0, containerType: 'inline-size', bgcolor: 'background.paper' }}
       >

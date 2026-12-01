@@ -232,6 +232,7 @@ export const useGetConcessionApprovalContextQuery = (requestId: string) => {
     approvalCache.set(key, {
       data: {
         concessionRequestId: requestId,
+        requesterId: 'finance-user',
         concessionPolicyName: 'Fixed concession',
         concessionPolicyVersion: 1,
         requestConcurrencyStamp: 'pending-stamp',
@@ -292,5 +293,14 @@ export const useGetStudentsByScopeQuery = () => ({
   isFetching: false,
 });
 export const useLazyGetClassByMediumQuery = () => [getClass, { data: classes, isLoading: false }];
+export const useGetClassByMediumQuery = () => ({ currentData: classes, isFetching: false });
+export const useLazyGetStudentsByScopeQuery = () => [
+  ({ search = '', skipCount = 0, maxResultCount = 10 }) => ({
+    unwrap: async () =>
+      students
+        .filter((student) => student.studentName.toLowerCase().includes(search.toLowerCase()))
+        .slice(skipCount, skipCount + maxResultCount),
+  }),
+];
 export const useGetConcessionTypeByIdQuery = () => ({ isLoading: false });
 export const useUploadConcessionDocumentFileMutation = () => [update, { isLoading: false }];

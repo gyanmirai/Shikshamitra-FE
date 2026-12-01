@@ -315,7 +315,7 @@ and implementation when using this guide. This map does not replace the type def
 | Server operations | Wire matching `serverSidePagination`, `serverSideSearch`, `serverSideSort`, `serverSideFilter` flags and callbacks; `serverSide` alone does not wire these behaviors |
 | Column criteria | `filterType`, `enumOptions`, `isFilter`, `isSort`; controlled `filters` / `sorts` use `IParams`; callbacks serialize only supported backend fields |
 | Server-paged header filters | `serverSidePagination` without a real `onServerFilter` forces all column filters off; `serverSideFilter` alone is insufficient. Follow the wiring requirements above |
-| Content states | `isLoading` replaces rows with skeleton; `errorContent` supplies error/retry; `noDataText` is ReactNode empty content; no public `isRefreshing` or `onRetry` prop |
+| Content states | `isLoading` shows skeleton rows, `isRefreshing` retains current rows, `errorContent` supplies error content, and `noDataText` and `emptyAction` configure the unfiltered empty state |
 | Export | `exportLabel`, `tableTitle`, `excludeFromExport`; built-in export receives current `sortedData`, which is only the loaded data under server paging |
 
 For growing datasets use server operations over the full active scope: filter/search before
@@ -336,7 +336,7 @@ Keep header, context, statuses, toolbar, headings, and footer mounted with stabl
 | State | Presentation / action |
 | --- | --- |
 | Initial loading | Shared skeleton via `isLoading`; preserve context/column widths. Charges image shows pending data, not a completed empty result |
-| Safe same-scope refresh | Retain valid rows and compose a thin labelled progress indicator in the owning feature; there is no separate table refresh prop |
+| Safe same-scope refresh | Retain valid rows with `isRefreshing`; use an optional circular indicator in the toolbar when visual feedback is needed |
 | Scope transition | Show honest pending state; do not present previous-scope rows/counts as current |
 | Empty dataset | Center complete message/help/action group; offer create only when valid and permitted |
 | Search no-results | Describe search, retain term, offer `Clear search`; no create action |
@@ -345,8 +345,8 @@ Keep header, context, statuses, toolbar, headings, and footer mounted with stabl
 | Missing prerequisite | Explain required selection/configuration, offer a valid resolution; avoid unscoped query |
 | Error | `errorContent` with useful explanation and safe retry; never successful-empty content |
 
-`TableEmptyState` wraps `noDataText` in `EmptyContent.title`; custom content must be valid for
-that render context. Extend the shared API in an implementation task if richer content needs it.
+`TableEmptyState` wraps `noDataText` in `EmptyContent.title`. Pass creation controls separately
+through `emptyAction` so they render only for an unfiltered empty result.
 Center the complete group in the visible body even during horizontal scroll. Pagination range,
 selected size, and previous/next availability must agree with active data; pending zero is not empty.
 

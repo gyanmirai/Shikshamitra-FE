@@ -5,26 +5,40 @@ import { Fade, Tooltip } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import { tooltipClasses } from '@mui/material/Tooltip';
 
-const LightTooltip = styled(({ className, ...props }: TooltipProps) => (
-  <Tooltip {...props} classes={{ popper: className }} />
-))(({ theme }) => ({
-  [`& .${tooltipClasses.tooltip}`]: {
-    backgroundColor: theme.vars?.palette.background.paper || theme.palette.background.paper,
-    color: theme.vars?.palette.text.primary || theme.palette.text.primary,
-    boxShadow: theme.shadows[4],
-    fontSize: 11,
-    p: 0,
-  },
-  [`& .${tooltipClasses.arrow}`]: {
-    color: theme.vars?.palette.background.paper || theme.palette.background.paper,
-    '&::before': {
-      backgroundColor: theme.vars?.palette.background.paper || theme.palette.background.paper,
-      boxShadow: theme.shadows[5],
-    },
-  },
-}));
+type CustomTooltipProps = TooltipProps & {
+  /** Use an outlined surface with light elevation for info icon help. */
+  subtleShadow?: boolean;
+};
 
-const CustomTooltip = ({ title, children, sx, ...props }: TooltipProps) => (
+const LightTooltip = styled(
+  ({ className, subtleShadow: _subtleShadow, ...props }: CustomTooltipProps) => (
+    <Tooltip {...props} classes={{ popper: className }} />
+  )
+)(({ theme, subtleShadow }) => {
+  const { background, divider, text } = (theme.vars ?? theme).palette;
+  const outline = subtleShadow ? `1px solid ${divider}` : undefined;
+
+  return {
+    [`& .${tooltipClasses.tooltip}`]: {
+      backgroundColor: background.paper,
+      color: text.primary,
+      boxShadow: theme.shadows[subtleShadow ? 1 : 4],
+      outline,
+      fontSize: 11,
+      p: 0,
+    },
+    [`& .${tooltipClasses.arrow}`]: {
+      color: background.paper,
+      '&::before': {
+        backgroundColor: background.paper,
+        boxShadow: theme.shadows[subtleShadow ? 0 : 5],
+        outline,
+      },
+    },
+  };
+});
+
+const CustomTooltip = ({ title, children, sx, ...props }: CustomTooltipProps) => (
   <LightTooltip
     // Give the pointer time to cross from the trigger to the interactive help.
     leaveDelay={150}

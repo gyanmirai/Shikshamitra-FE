@@ -1097,7 +1097,7 @@ describe('assignment review and commit boundaries', () => {
   it('keeps setup in one form and opens the preview on demand', async () => {
     mount();
     expect(screen.queryByRole('button', { name: /^Step [0-9]:/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Assign fees' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Assign fees' })).toBeDisabled();
     await chooseStructure();
     expect(screen.queryByRole('button', { name: 'Aarav' })).not.toBeInTheDocument();
     expect(screen.queryByText('Select fee structure')).not.toBeInTheDocument();
@@ -1110,6 +1110,14 @@ describe('assignment review and commit boundaries', () => {
     expect(within(review).getByRole('button', { name: 'Assign fees' })).toBeEnabled();
     fireEvent.click(within(review).getByRole('button', { name: 'Back to form' }));
     expect(screen.getByRole('button', { name: 'Include transport for one' })).toBeEnabled();
+  });
+  it('assigns directly from the form using the server preview token', async () => {
+    mount();
+    await chooseStructure();
+    fireEvent.click(screen.getByRole('button', { name: 'Assign fees' }));
+    await screen.findByText('Committed amount 12000');
+    expect(mocks.preview).toHaveBeenCalledOnce();
+    expect(mocks.commit).toHaveBeenCalledWith(expect.objectContaining({ previewToken: expect.any(String) }));
   });
   it('validates policies on the same screen before preview without an override reason', async () => {
     mount(undefined, true);
@@ -1266,7 +1274,8 @@ describe('assignment review and commit boundaries', () => {
       target: { value: 'Approved grace policy' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Save policies' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Assignment Preview' }))
+      .getByRole('button', { name: 'Save policies' }));
     await waitFor(() =>
       expect(mocks.update).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -1326,7 +1335,8 @@ describe('assignment review and commit boundaries', () => {
       target: { value: 'Approved grace policy' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Save policies' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Assignment Preview' }))
+      .getByRole('button', { name: 'Save policies' }));
     await screen.findByText(/Reopen the assignment/);
     fireEvent.click(screen.getByRole('button', { name: 'Back to form' }));
     expect(screen.getByRole('combobox', { name: 'Collection policy' })).toHaveValue(
@@ -1482,7 +1492,7 @@ describe('assignment review and commit boundaries', () => {
     expect(screen.getByRole('button', { name: 'Assign fees' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Back to form' }));
     fireEvent.click(screen.getByRole('button', { name: 'Include transport for one' }));
-    expect(screen.queryByRole('button', { name: 'Assign fees' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Assign fees' })).toBeDisabled();
     expect(screen.queryByText('Preview amount 12000')).not.toBeInTheDocument();
     expect(mocks.commit).not.toHaveBeenCalled();
   });
@@ -1499,7 +1509,8 @@ describe('assignment review and commit boundaries', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
     await waitFor(() => expect(mocks.preview).toHaveBeenCalledTimes(1));
     const dialog = screen.getByRole('dialog', { name: 'Assignment Preview' });
-    expect(within(dialog).getByRole('button', { name: 'Close' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'close' })).toBeDisabled();
+    expect(within(dialog).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
     expect(screen.getByText('Cancel', { selector: 'button' })).toBeDisabled();
     expect(screen.getByText('Preview', { selector: 'button' })).toBeDisabled();
     expect(screen.getByText('Include transport for one', { selector: 'button' })).toBeDisabled();
@@ -1621,7 +1632,7 @@ describe('assignment review and commit boundaries', () => {
     mount();
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
     await waitFor(() => expect(screen.getByRole('combobox')).toBeInTheDocument());
-    expect(screen.queryByRole('button', { name: 'Assign fees' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Assign fees' })).toBeDisabled();
     expect(mocks.preview).not.toHaveBeenCalled();
   });
 

@@ -35,13 +35,20 @@ export default function FinancePolicyDrawerHeader({
       sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: 'divider', flexShrink: 0 }}
     >
       <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+        <Stack
+          direction="row"
+          spacing={0.5}
+          alignItems="center"
+          flexWrap="wrap"
+          useFlexGap
+        >
           <Typography id={titleId} variant="h6" component="h2" sx={{ overflowWrap: 'anywhere' }}>
             {title}
           </Typography>
           {titleAdornment}
           {(descriptionDisplay === 'tooltip' || helpText) && (
             <InfoTooltipIcon
+              compact
               title={helpText || description}
               label={`${title} information`}
               disabled={disabled}

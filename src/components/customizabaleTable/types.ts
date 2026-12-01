@@ -123,6 +123,9 @@ export interface ICustomizableTableProps {
   onServerPagination?: (page: number, rowsPerPage: number) => void;
   onSearchInputChange?: (searchTerm: string) => void;
   onServerSearch?: (searchTerm: string) => void;
+  /** Controlled visibility by column ID, with unspecified columns using their defaults. */
+  columnVisibility?: IParams['columnVisibility'];
+  onColumnVisibilityChange?: (columnVisibility: IParams['columnVisibility']) => void;
   onVisibleColumnsChange?: (columns: string[]) => void;
   onServerFilter?: (filters: IParams['filters']) => void;
   onSortChange?: (sorts: IParams['sorts']) => void;
@@ -135,10 +138,10 @@ export interface ICustomizableTableProps {
   /** Primary record action, available by clicking the row or pressing Enter/Space. */
   getRowAction?: (row: IData, index: number) => TableRowAction | undefined;
   isLoading?: boolean;
-  /** Same-scope refresh: retain safe rows and show a labelled progress indicator. */
+  /** Same-scope refresh: retain safe rows and mark the table busy. */
   isRefreshing?: boolean;
-  /** Use 'none' to retain rows with aria-busy and no visible refresh indicator. */
-  refreshIndicator?: 'linear' | 'none';
+  /** Optional refresh feedback. Use 'none' to keep rows busy without a visible loader. */
+  refreshIndicator?: 'linear' | 'circular' | 'none';
   isPagination?: boolean;
   isFilter?: boolean;
   isSearch?: boolean;
@@ -163,6 +166,8 @@ export interface ICustomizableTableProps {
   searchFieldProps?: TextFieldProps;
   searchableFields?: string[];
   noDataText?: React.ReactNode;
+  /** Action for an unfiltered, successfully loaded empty table. */
+  emptyAction?: ReactNode;
   /** Criteria owned by the screen, such as a category or event selector. */
   externalFiltersActive?: boolean;
   errorContent?: ReactNode;
@@ -171,7 +176,7 @@ export interface ICustomizableTableProps {
   wrapperProps?: BoxProps;
 }
 
-export type TableExportFormat = 'excel' | 'pdf';
+export type TableExportFormat = 'csv' | 'excel' | 'pdf';
 export type TableExportRequest = {
   signal?: AbortSignal;
   format: TableExportFormat;

@@ -13,6 +13,7 @@ import type {
 
 export const ALL_CLASS_OPTION = { id: 'All Classes', name: 'All Classes' };
 export const ALL_DIVISION_OPTION = { id: 'All Divisions', name: 'All Divisions' };
+const EMPTY_SCOPE_OPTIONS: FinanceScopeOption[] = [];
 
 export interface FinanceAcademicFilterPayload {
   academicYearId: string;
@@ -23,6 +24,7 @@ export interface FinanceAcademicFilterPayload {
 }
 
 export interface UseFinanceAcademicFiltersResult {
+  canViewAllTenant: boolean;
   scopeOptions: FinanceScopeOption[];
   requestCapabilities: FinanceWorkContext['requestCapabilities'] | null;
   scopeLabel: string;
@@ -60,15 +62,47 @@ export function useFinanceAcademicFilters({
     { academicYearId: currentYear?.id ?? '' },
     { skip: !currentYear?.id || !includeWorkContext }
   );
-  const currentWorkContext = workContext?.academicYearId === currentYear?.id ? workContext : null;
+  const currentWorkContext =
+    !contextError && workContext?.academicYearId === currentYear?.id ? workContext : null;
+  const canViewAllTenant = currentWorkContext?.canViewAllTenant === true;
+  const scopeOptions = currentWorkContext?.scopeOptions ?? EMPTY_SCOPE_OPTIONS;
+  const restrictToScope = includeWorkContext && !canViewAllTenant;
 
   const [selectedBoard, setSelectedBoardState] = useState('');
   const [selectedMedium, setSelectedMediumState] = useState('');
-  const [selectedStandardId, setSelectedStandardIdState] = useState('All Classes');
-  const [selectedDivisionId, setSelectedDivisionIdState] = useState('All Divisions');
+  const [requestedStandardId, setSelectedStandardIdState] = useState(ALL_CLASS_OPTION.id);
+  const [requestedDivisionId, setSelectedDivisionIdState] = useState(ALL_DIVISION_OPTION.id);
   const initializedYearId = useRef<string | null>(null);
 
-  const boards = useMemo<Board[]>(() => currentYear?.boards ?? [], [currentYear?.boards]);
+  const boards = useMemo<Board[]>(() => {
+    const yearBoards: Board[] = currentYear?.boards ?? [];
+    if (!restrictToScope) return yearBoards;
+    return yearBoards
+      .map((board) => ({
+        ...board,
+        educationMediums: (board.educationMediums ?? []).filter((medium) =>
+          scopeOptions.some((scope) => scope.boardId === board.id && scope.mediumId === medium.id)
+        ),
+      }))
+      .filter((board) => board.educationMediums.length > 0);
+  }, [currentYear?.boards, restrictToScope, scopeOptions]);
+
+  const mediumScope = useMemo(
+    () => scopeOptions.filter(
+      (scope) => scope.boardId === selectedBoard && scope.mediumId === selectedMedium
+    ),
+    [scopeOptions, selectedBoard, selectedMedium]
+  );
+  const selectedStandardId =
+    !restrictToScope || mediumScope.some((scope) => scope.standardId === requestedStandardId)
+      ? requestedStandardId
+      : ALL_CLASS_OPTION.id;
+  const selectedDivisionId =
+    !restrictToScope || mediumScope.some(
+      (scope) => scope.standardId === selectedStandardId && scope.divisionId === requestedDivisionId
+    )
+      ? requestedDivisionId
+      : ALL_DIVISION_OPTION.id;
 
   const mediums = useMemo<Medium[]>(() => {
     if (!selectedBoard) return [];
@@ -88,16 +122,32 @@ export function useFinanceAcademicFilters({
 
   // Subscribe by medium so class/division changes and table remounts reuse the
   // same reference data. currentData excludes options belonging to a previous medium.
-  const { currentData: classes = [], isFetching: classesLoading } = useQueryAndMutation({
+  const { currentData: mediumClasses, isFetching: classesLoading } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetClassByMediumQuery,
     params: selectedMedium,
     options: { skip: !isReady, refetchOnMountOrArgChange: false },
   });
+  const classes = useMemo(() => {
+    const available = mediumClasses ?? [];
+    if (!restrictToScope) return available;
+    return available
+      .filter((standard: { id: string }) =>
+        mediumScope.some((scope) => scope.standardId === standard.id)
+      )
+      .map((standard: { id: string; divisions?: { id: string }[] }) => ({
+        ...standard,
+        divisions: (standard.divisions ?? []).filter((division) =>
+          mediumScope.some(
+            (scope) => scope.standardId === standard.id && scope.divisionId === division.id
+          )
+        ),
+      }));
+  }, [mediumClasses, mediumScope, restrictToScope]);
 
   const divisions = useMemo(() => {
     if (!selectedStandardId || selectedStandardId === 'All Classes') return [];
-    return classes?.find((cls: any) => cls.id === selectedStandardId)?.divisions ?? [];
+    return classes.find((cls: { id: string }) => cls.id === selectedStandardId)?.divisions ?? [];
   }, [classes, selectedStandardId]);
 
   const isDivisionDisabled = !selectedStandardId || selectedStandardId === 'All Classes';
@@ -182,7 +232,8 @@ export function useFinanceAcademicFilters({
   }, [isReady, currentYear, selectedBoard, selectedMedium, selectedStandardId, selectedDivisionId]);
 
   return {
-    scopeOptions: currentWorkContext?.scopeOptions ?? [],
+    canViewAllTenant,
+    scopeOptions,
     requestCapabilities: currentWorkContext?.requestCapabilities ?? null,
     scopeLabel: currentWorkContext?.scopeLabel ?? '',
     contextLoading,

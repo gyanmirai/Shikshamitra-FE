@@ -120,6 +120,7 @@ describe('Charge category approval configuration', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Charge Category Name *' }), {
       target: { value: 'Unsaved' },
     });
+    fireEvent(window, new Event('blur'));
     fireEvent(window, new Event('focus'));
     expect(refetch).toHaveBeenCalledOnce();
     mocks.routing = { currentData: { items: [] }, refetch };

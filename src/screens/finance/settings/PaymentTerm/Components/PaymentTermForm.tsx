@@ -16,15 +16,7 @@ import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 import FinancePrerequisiteState from 'src/screens/finance/components/FinancePrerequisiteState';
 import FinancePolicyDrawerHeader from 'src/screens/finance/policies/components/FinancePolicyDrawerHeader';
-import {
-  Box,
-  Alert,
-  Stack,
-  Button,
-  Drawer,
-  Typography,
-  DialogActions,
-} from '@mui/material';
+import { Box, Alert, Stack, Button, Drawer, Typography, DialogActions } from '@mui/material';
 
 import { FormFooter } from './FormFooter';
 import { PaymentTermDefaultSummary } from './PaymentTermUsage';
@@ -107,9 +99,7 @@ function PaymentTermFormSession({ open, onClose, editData }: IPaymentTermFormPro
             helpText="Payment terms set installment and invoice dates. Drafts remain editable; active terms are available to fee structures."
             title={editData ? 'Edit Payment Term' : 'Create Payment Term'}
             titleId="payment-term-title"
-
             descriptionDisplay="tooltip"
-
             badges={
               <Label color={formik.values.status === 'Active' ? 'success' : 'warning'}>
                 {formik.values.status === 'Active' ? 'Active' : 'Draft'}
@@ -128,12 +118,21 @@ function PaymentTermFormSession({ open, onClose, editData }: IPaymentTermFormPro
               bgcolor: 'background.neutral',
             }}
           >
-            <Scrollbar sx={{ height: 1 }}>
+            <Scrollbar
+              sx={{ height: 1 }}
+              slotProps={{ contentWrapper: { scrollPaddingBlockEnd: '32px' } }}
+            >
               <Box
                 component="fieldset"
                 ref={formBodyRef}
                 disabled={busy}
-                sx={{ border: 0, m: 0, minWidth: 0, p: { xs: 2, sm: 3 } }}
+                sx={{
+                  border: 0,
+                  m: 0,
+                  minWidth: 0,
+                  p: { xs: 2, sm: 3 },
+                  pb: { xs: 4, sm: 5 },
+                }}
               >
                 {fetching ? (
                   <PaymentTermFormSkeleton
@@ -226,24 +225,29 @@ function PaymentTermFormSession({ open, onClose, editData }: IPaymentTermFormPro
               hasForm={false}
               guardUnsavedChanges={false}
               disableClose={isSubmitting}
-              title={
-                <Stack component="span" direction="row" spacing={1} alignItems="center">
-                  <Iconify icon="mdi:alert-outline" sx={{ color: 'warning.main', flexShrink: 0 }} />
-                  <span>Replace Default Payment Term?</span>
-                </Stack>
-              }
+              maxWidth="sm"
+              title="Replace Default Payment Term?"
               handleClose={() => {
                 if (!isSubmitting) cancelDefaultConfirmation();
               }}
             >
-              <DialogScrollContent>
+              <DialogScrollContent sx={{ p: { xs: 2, sm: 2.5 } }}>
                 <PaymentTermDefaultSummary
                   impact={confirmationImpact}
                   name={formik.values.paymentTermName}
                   version={nextVersion}
                 />
               </DialogScrollContent>
-              <DialogActions>
+              <DialogActions
+                sx={{
+                  px: { xs: 2, sm: 2.5 },
+                  py: 1.5,
+                  gap: 1,
+                  borderTop: 1,
+                  borderColor: 'divider',
+                }}
+                disableSpacing
+              >
                 <Button
                   type="button"
                   size="small"
@@ -258,6 +262,7 @@ function PaymentTermFormSession({ open, onClose, editData }: IPaymentTermFormPro
                 <Button
                   type="button"
                   size="small"
+                  color="inherit"
                   startIcon={<Iconify icon="mdi:check-circle-outline" />}
                   variant="contained"
                   loading={isSubmitting}
@@ -276,7 +281,7 @@ function PaymentTermFormSession({ open, onClose, editData }: IPaymentTermFormPro
             content="You have unsaved changes. Discard them?"
             onClose={discardDialog.onFalse}
             disableBackdropClick
-            cancelText="Stay"
+            cancelText="Cancel"
             action={
               <Button
                 startIcon={<Iconify icon="mdi:exit-to-app" />}

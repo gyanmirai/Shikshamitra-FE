@@ -7,7 +7,6 @@ import type { IParams } from 'src/components/customizabaleTable/types';
 import type { PaymentTermListItem } from 'src/redux/finance/paymentTerm';
 
 import { LoadingButton } from '@mui/lab';
-import { Add } from '@mui/icons-material';
 import { useSelector } from 'react-redux';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
@@ -15,8 +14,10 @@ import { shikshaMitraToast } from 'src/components/toast';
 import { useGetYearQuery } from 'src/redux/year/yearApi';
 import { useGetAcademicHierarchyQuery } from 'src/redux/board/boardApi';
 import { hasGrantedPermission } from 'src/utils/permissions';
+import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { FinanceSettingDeleteDialog } from 'src/screens/finance/settings/components/FinanceSettingDeleteDialog';
+import { FinanceSettingAddButton } from 'src/screens/finance/settings/components/FinanceSettingAddButton';
 import { financePermissions } from 'src/constants/finance-menu';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { serializeFinanceTableFilters } from 'src/screens/finance/components/financeTableQuery';
@@ -49,6 +50,7 @@ import {
 
 import PaymentTermForm from './Components/PaymentTermForm';
 import { getCloneAcademicYears } from './cloneAcademicYears';
+import { BOARD_DEFAULT_REPLACEMENT_MESSAGE } from './paymentTermLabels';
 import PaymentTermTable, { canDeletePaymentTerm } from './Components/PaymentTermTable';
 import PaymentTermDetailsDrawer from './Components/PaymentTermDetailsDrawer';
 import { ArchivePaymentTermDialog } from './Components/ArchivePaymentTermDialog';
@@ -126,6 +128,16 @@ const PaymentTerm = () => {
   const paymentTermPermissions = financePermissions.fees.settings.paymentTermActions;
   const canView = hasGrantedPermission(permissions, paymentTermPermissions.view);
   const canCreate = hasGrantedPermission(permissions, paymentTermPermissions.create);
+  const createAction = canCreate && (
+    <FinanceSettingAddButton
+      onClick={() => {
+        setSelectedPaymentTerm(null);
+        addPaymentTermDrawer.onTrue();
+      }}
+    >
+      Payment Term
+    </FinanceSettingAddButton>
+  );
   const canEdit = hasGrantedPermission(permissions, paymentTermPermissions.edit);
   const canPublish = hasGrantedPermission(permissions, paymentTermPermissions.publish);
   const canArchive = hasGrantedPermission(permissions, paymentTermPermissions.archive);
@@ -264,8 +276,14 @@ const PaymentTerm = () => {
           message: `Payment term "${archiveTarget.name}" archived successfully.`,
         });
         setArchiveTarget(null);
-      } catch {
-        shikshaMitraToast.error({ message: 'Failed to archive the payment term.' });
+      } catch (error) {
+        const { errorCode } = parseApiProblemDetail(error);
+        shikshaMitraToast.error({
+          message:
+            errorCode === 'Finance:PaymentTerm:000037'
+              ? BOARD_DEFAULT_REPLACEMENT_MESSAGE
+              : 'Failed to archive the payment term.',
+        });
       }
     },
     [archivePaymentTerm, archiveTarget]
@@ -355,19 +373,7 @@ const PaymentTerm = () => {
                 Clone Previous Year
               </Button>
             ) : null} */}
-            {canCreate ? (
-              <Button
-                onClick={() => {
-                  setSelectedPaymentTerm(null);
-                  addPaymentTermDrawer.onTrue();
-                }}
-                size="small"
-                startIcon={<Add />}
-                variant="contained"
-              >
-                Payment Term
-              </Button>
-            ) : null}
+            {createAction}
           </Stack>
         </Stack>
       </Card>
@@ -387,6 +393,7 @@ const PaymentTerm = () => {
 
       <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         <PaymentTermTable
+          emptyAction={paymentTermPage.isError ? undefined : createAction}
           data={paymentTermPage.data?.items ?? []}
           totalCount={paymentTermPage.data?.totalCount ?? 0}
           loading={paymentTermPage.isLoading || paymentTermPage.isFetching}
@@ -458,7 +465,7 @@ const PaymentTerm = () => {
 
       <ConfirmDialog
         open={Boolean(publishTarget)}
-        icon="warning"
+        icon={null}
         onClose={() => setPublishTarget(null)}
         title="Activate Payment Term"
         content={
@@ -491,7 +498,7 @@ const PaymentTerm = () => {
 
       <ConfirmDialog
         open={Boolean(restoreTarget)}
-        icon="warning"
+        icon={null}
         title="Restore Payment Term"
         onClose={() => setRestoreTarget(null)}
         disableCancel={restoreState.isLoading}

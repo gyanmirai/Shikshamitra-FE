@@ -62,13 +62,26 @@ const props = {
 };
 async function choose(label: string, option: string) {
   fireEvent.mouseDown(screen.getByRole('combobox', { name: new RegExp(`^${label}`) }));
-  fireEvent.click(await screen.findByRole('option', { name: option }));
+  const item = await screen.findByRole('option', { name: option });
+  await act(async () => {
+    fireEvent.click(item);
+  });
 }
 async function ready() {
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Generate Preview' })).toBeEnabled()
   );
 }
+
+it('places the invoice rule before the payment due date in the configuration', () => {
+  render(<InstallmentTemplateDialog {...props} />);
+
+  expect(screen.getAllByRole('combobox')).toEqual([
+    screen.getByRole('combobox', { name: /^Schedule template/ }),
+    screen.getByRole('combobox', { name: /^Invoice date rule/ }),
+    screen.getByRole('combobox', { name: /^Payment due date/ }),
+  ]);
+});
 beforeEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -167,6 +180,40 @@ describe('complete payment term template schedule', () => {
     });
     expect(screen.queryByRole('button', { name: 'Replace Installments' })).not.toBeInTheDocument();
     expect(props.onApply).not.toHaveBeenCalled();
+  });
+
+  it('ends the preview loading state on an empty result and lets the user generate again', async () => {
+    render(<InstallmentTemplateDialog {...props} />);
+    await ready();
+    let resolve: (value: typeof geometry) => void = () => {};
+    request.mockImplementationOnce(() => ({
+      unwrap: () =>
+        new Promise<typeof geometry>((finish) => {
+          resolve = finish;
+        }),
+    }));
+    fireEvent.click(screen.getByRole('button', { name: 'Generate Preview' }));
+    expect(screen.getByRole('status', { name: 'Generating installment preview' })).toBeVisible();
+    await act(async () => resolve({ installments: [], installmentCount: 0 }));
+    expect(screen.getByText(/No installments were generated/)).toBeVisible();
+    expect(screen.queryByRole('status', { name: 'Generating installment preview' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Replace Installments' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Generate Preview' }));
+    expect(await screen.findByTestId('preview')).toHaveTextContent('First');
+  });
+
+  it('keeps schedule settings available after a failed preview', async () => {
+    request.mockImplementationOnce(() => ({
+      unwrap: () => Promise.reject({ status: 503, data: { detail: 'Schedule service unavailable' } }),
+    }));
+    render(<InstallmentTemplateDialog {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Generate Preview' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Schedule service unavailable');
+    expect(screen.getByRole('combobox', { name: /^Schedule template/ })).toHaveTextContent(
+      'Quarterly — 4 installments'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Generate Preview' }));
+    expect(await screen.findByTestId('preview')).toHaveTextContent('First');
   });
   it('uses the smallest server start-to-due gap and blocks excessive, zero and empty offsets', async () => {
     render(<InstallmentTemplateDialog {...props} />);

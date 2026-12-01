@@ -36,6 +36,7 @@ interface FeeHeadRefundTableProps {
   mode?: 'refund' | 'adjustment';
   compact?: boolean;
   lockedReceiptId?: string;
+  replacingAdjustmentId?: string;
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────
@@ -48,6 +49,7 @@ const FeeHeadRefundTable: React.FC<FeeHeadRefundTableProps> = ({
   mode = 'refund',
   compact = false,
   lockedReceiptId,
+  replacingAdjustmentId,
 }): React.ReactElement | null => {
   const theme = useTheme();
   const isAdj = mode === 'adjustment';
@@ -62,7 +64,7 @@ const FeeHeadRefundTable: React.FC<FeeHeadRefundTableProps> = ({
   );
 
   const adjustmentEligibility = useGetAdjustmentEligibilityQuery(
-    { studentId, academicYearId: currentYear?.id ?? '' },
+    { studentId, academicYearId: currentYear?.id ?? '', replacingAdjustmentId },
     { skip: skipEligibility || !isAdj, refetchOnMountOrArgChange: true }
   );
 

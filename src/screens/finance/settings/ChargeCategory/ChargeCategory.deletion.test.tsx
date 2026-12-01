@@ -48,6 +48,7 @@ vi.mock('react-redux', () => ({
       globalState: { currentYear: { id: 'year' } },
       auth: {
         permissions: [
+          { name: 'Finance.Settings.ChargeCategory.View', isGranted: true },
           { name: 'Finance.Settings.ChargeCategory.Delete', isGranted: true },
           { name: 'Finance.Fees.Charges.View', isGranted: true },
         ],
@@ -70,7 +71,18 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
     type === 'mutation'
       ? [vi.fn(), { isLoading: false }]
       : {
-          data: { items: [{ id: 'category', name: '8th Charge Category', isActive: true }] },
+          data: {
+            items: [
+              {
+                id: 'category',
+                name: '8th Charge Category',
+                isActive: true,
+                isAccountingReady: true,
+                incomeCategoryName: 'School income',
+                description: 'Charges for extra activities',
+              },
+            ],
+          },
           isLoading: false,
         },
 }));
@@ -79,10 +91,13 @@ vi.mock('src/hooks/use-finance-form-close', () => ({
 }));
 vi.mock('src/components/custom-breadcrumbs', () => ({ CustomBreadcrumbs: () => null }));
 vi.mock('src/components/customizabaleTable', () => ({
-  default: ({ columns, data }: any) => (
+  default: ({ columns, data, getRowAction }: any) => (
     <div>
       {data.map((row: any) => (
         <div key={row.id}>
+          <button type="button" onClick={getRowAction?.(row)?.onClick}>
+            {row.name}
+          </button>
           {columns.find((column: any) => column.id === 'actions').render(null, row)}
         </div>
       ))}
@@ -125,6 +140,18 @@ describe('Charge category deletion dependencies', () => {
   beforeEach(() => {
     mocks.usage.mockReset().mockResolvedValue(unused);
     mocks.remove.mockReset().mockResolvedValue({});
+  });
+
+  it('opens read-only category details from the row', async () => {
+    render(<FinanceChargeCategory />);
+
+    fireEvent.click(screen.getByRole('button', { name: '8th Charge Category' }));
+
+    const dialog = await screen.findByRole('dialog', { name: '8th Charge Category' });
+    expect(within(dialog).getByText('School income')).toBeVisible();
+    expect(within(dialog).getByText('Charges for extra activities')).toBeVisible();
+    expect(within(dialog).queryByRole('button', { name: 'Delete' })).toBeNull();
+    expect(mocks.usage).not.toHaveBeenCalled();
   });
 
   it('shows the named dependency, count and review action before any delete request', async () => {

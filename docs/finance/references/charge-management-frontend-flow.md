@@ -3,7 +3,7 @@ module: finance
 domain: charge-management
 content_type: Reference
 status: active
-updated_on: 2026-10-14
+updated_on: 2026-11-30
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -15,6 +15,14 @@ audience: humans-and-agents
 The canonical workspace is `/finance/charge-management`; the former `chargesRequest` and `chargesList` URLs redirect there. The workspace now uses typed charge requests/responses, explicit all-in-scope versus selected-student audience modes, server paging/search, exact action permissions plus backend `availableActions`, optimistic concurrency stamps, collected/outstanding amounts, and an audited void dialog. Charge Category setup requires an Income Category and displays its resolved account head.
 
 Collected charges cannot be voided from this screen. Users are directed to reconciliation/refund handling, and the backend enforces that boundary. A charge-specific paid-refund UI, immutable event timeline, notifications, export parity, and browser automation remain follow-up work.
+
+Charge creation honors `canViewAllTenant` from the current academic year's server work context.
+Tenant-wide administrators see the complete configured class and division catalogue; other users
+retain the exact server `scopeOptions`, including an empty scope while context is unavailable.
+Student eligibility and backend authorization remain enforced independently of these selectors.
+`ChargesManage.creation-scope.test.tsx` covers admin access with partial or empty student scope,
+restricted and unconfirmed access, and reapplying restrictions to an open form. The shared
+`useFinanceAcademicFilters.test.tsx` covers rejecting a tenant-wide flag from a previous year.
 
 The inbox shows Pending, In Process, Completed and Rejected with server counts and status badges. Charge Category Add/Edit exposes Approval Required, defaulting to true for a new category. Categories requiring approval keep the existing pending/checker workflow and administrator exception. Categories not requiring approval use the server's existing approval side effects on creation; the form previews this automatic approval and requires confirmation. The request retains the approval requirement at creation so later category edits do not relabel its historical behavior. Detail distinguishes approval decisions from collection status and shows collected, waived and outstanding amounts per student. Payment, waiver and reconciliation mutations refresh subscribed charge queries. Completion uses the server's batch `workflowStatus`; the original student `status` remains the approval decision. See [Finance testing](../testing.md) for focused regression commands.
 

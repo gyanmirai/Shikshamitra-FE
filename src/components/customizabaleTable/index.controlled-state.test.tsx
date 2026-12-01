@@ -1,5 +1,7 @@
 import type { ReactElement } from 'react';
+import type { IParams } from './types';
 
+import { useState } from 'react';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { renderWithProviders } from 'src/test/test-utils';
@@ -413,6 +415,34 @@ describe('CustomizableTable controlled server state', () => {
     act(() => vi.advanceTimersByTime(500));
     expect(onServerSearch).toHaveBeenCalledOnce();
     expect(onServerSearch).toHaveBeenCalledWith('patel family');
+  });
+
+  it('clears a controlled search when resetting filters renders before the search debounce', () => {
+    const onServerSearch = vi.fn();
+    function ControlledEmptyTable() {
+      const [filters, setFilters] = useState<IParams['filters']>([]);
+      return (
+        <CustomizableTable
+          tableId="controlled-empty-search"
+          columns={columns}
+          data={[]}
+          serverSideSearch
+          serverSideFilter
+          searchTerm="missing term"
+          filters={filters}
+          onServerSearch={onServerSearch}
+          onServerFilter={setFilters}
+        />
+      );
+    }
+    renderTable(<ControlledEmptyTable />);
+    act(() => vi.advanceTimersByTime(500));
+    onServerSearch.mockClear();
+
+    fireEvent.click(screen.getByText('Clear search'));
+    expect(screen.getByRole('textbox', { name: /search/i })).toHaveValue('');
+    act(() => vi.advanceTimersByTime(500));
+    expect(onServerSearch).toHaveBeenCalledExactlyOnceWith('');
   });
 
   it('hydrates controlled sorting and reports the complete server sort order', () => {

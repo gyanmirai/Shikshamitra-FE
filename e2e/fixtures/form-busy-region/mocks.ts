@@ -21,6 +21,8 @@ export const context = {
 export const detail = {
   data: {
     id: 'draft',
+    requesterId: 'fixture-admin',
+    concurrencyStamp: 'opened-stamp',
     studentId: 'student',
     studentName: 'Sample Student',
     boardId: 'board',
@@ -50,6 +52,14 @@ const trigger = () => ({ unwrap: async () => preview });
 const blocked = () => {
   throw new Error('Financial writes forbidden in this fixture');
 };
+const completeAfterDelay = (data: { concurrencyStamp: string; status: number }) => () => ({
+  unwrap: async () => {
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    return { data };
+  },
+});
+const updateDraft = completeAfterDelay({ concurrencyStamp: 'saved-stamp', status: 6 });
+const submitDraft = completeAfterDelay({ concurrencyStamp: 'submitted-stamp', status: 1 });
 const query = {
   data: detail,
   isLoading: false,
@@ -59,6 +69,7 @@ const query = {
 export const useGetConcessionRequestByIdQuery = () => query;
 export const useGetConcessionRequestContextQuery = () => ({
   data: context,
+  currentData: context,
   isLoading: false,
   isFetching: false,
   isError: false,
@@ -66,15 +77,14 @@ export const useGetConcessionRequestContextQuery = () => ({
 });
 export const usePreviewConcessionRequestMutation = () => [trigger, {}];
 export const useCreateConcessionDraftMutation = () => [blocked, {}];
-export const useSubmitConcessionRequestMutation = () => [blocked, {}];
-export const useUpdateConcessionRequestMutation = () => [blocked, {}];
+export const useSubmitConcessionRequestMutation = () => [submitDraft, {}];
+export const useUpdateConcessionRequestMutation = () => [updateDraft, {}];
 export const useCreateConcessionRequestMutation = () => [blocked, {}];
 export const useGetConcessionTypeByIdQuery = () => ({ data: { documents: [] } });
 export const useUploadConcessionDocumentsMutation = () => [blocked, {}];
 export const useUploadConcessionDocumentFileMutation = () => [blocked, {}];
-const classTrigger = () => ({ unwrap: async () => classes });
-export const useLazyGetClassByMediumQuery = () => [classTrigger, { data: classes }];
-export const useGetStudentsByScopeQuery = () => ({ data: [] });
+export const useGetClassByMediumQuery = () => ({ currentData: classes, isFetching: false });
+export const useLazyGetStudentsByScopeQuery = () => [() => ({ unwrap: async () => [] })];
 const session = { data: { profile: { role: 'admin' } }, status: 'authenticated' };
 export const useSession = () => session;
 export const useRouter = () => ({ push: () => {} });

@@ -72,14 +72,12 @@ export function AcademicContextInput({
         minWidth: 0,
         width: '100%',
         '& *': { fontSize: '14px !important' },
-        ...(!isYearOnly && {
-          '& .MuiInputLabel-root': {
-            maxWidth: 'calc(100% - 32px)',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          },
-        }),
+        '& .MuiInputLabel-root': {
+          maxWidth: 'calc(100% - 32px)',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+        },
       }}
     />
   );

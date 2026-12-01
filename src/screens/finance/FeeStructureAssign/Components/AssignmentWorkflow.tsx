@@ -563,12 +563,14 @@ function AssignmentEditor({
   }, [busy, complete, onCompleted, outcomes, showResults]);
   const selectedPreviewItems =
     preview?.results.filter((r) => r.preview && !committedIds.has(r.studentId)) ?? [];
-  const expiredAt = Math.min(
-    ...selectedPreviewItems.flatMap((item) => {
-      const expires = Date.parse(item.preview?.previewExpiresAt ?? '');
-      return Number.isFinite(expires) ? [expires] : [];
-    })
-  );
+  const expiryOf = (items: AssignmentBulkPreview['results']) =>
+    Math.min(
+      ...items.flatMap((item) => {
+        const expires = Date.parse(item.preview?.previewExpiresAt ?? '');
+        return Number.isFinite(expires) ? [expires] : [];
+      })
+    );
+  const expiredAt = expiryOf(selectedPreviewItems);
   const previewExpired = expiredAt <= previewClock;
   useEffect(() => {
     setPreviewClock(Date.now());
@@ -609,26 +611,26 @@ function AssignmentEditor({
     );
   };
 
-  const runPreview = async (values: AssignmentValues) => {
-    if (missingStructure) return;
+  const runPreview = async (values: AssignmentValues): Promise<AssignmentBulkPreview | undefined> => {
+    if (missingStructure) return undefined;
     generation.current += 1;
     const ticket = generation.current;
     setError('');
     setPreview(undefined);
     const items = values.requests.filter((r) => !committedIds.has(r.studentId));
-    if (!items.length) return;
+    if (!items.length) return undefined;
     const editReasonError = items.map(assignmentEditReasonError).find(Boolean);
     if (editReasonError) {
       setShowEditReasonError(true);
       setError(editReasonError);
-      return;
+      return undefined;
     }
     const candidate = candidates.data?.find((item) => item.id === values.structureId);
     if (!candidate) {
       setStructureValidated(false);
       setError('Reload the selected fee structure.');
       setActiveStep(0);
-      return;
+      return undefined;
     }
     const missingPolicy = items.find((request) => assignmentPolicyError(candidate, request));
     if (missingPolicy) {
@@ -640,7 +642,7 @@ function AssignmentEditor({
         students.find((student) => student.studentId === missingPolicy.studentId)?.studentName ||
         'Student';
       setError(students.length === 1 || isBulk ? policyErr : `${studentName}: ${policyErr}`);
-      return;
+      return undefined;
     }
     const missingReason = items.find((request) => policyReasonMissing(candidate, request));
     if (missingReason) {
@@ -648,7 +650,7 @@ function AssignmentEditor({
       setSelectedStudentId(missingReason.studentId);
       setActiveStep(0);
       setError('Enter a policy override reason.');
-      return;
+      return undefined;
     }
     const invalidRequest =
       candidate &&
@@ -670,7 +672,7 @@ function AssignmentEditor({
         }`
       );
       setActiveStep(1);
-      return;
+      return undefined;
     }
     try {
       const result: AssignmentBulkPreview =
@@ -713,14 +715,16 @@ function AssignmentEditor({
         if (!isBulk) setPreviewDialogOpen(true);
         setReachedStep(2);
         setActiveStep(2);
+        return result;
       }
     } catch (e) {
       if (assignmentErrorCode(e).endsWith('AlreadyAssigned')) onAssignedConflict();
       if (ticket === generation.current) setError(assignmentError(e));
     }
+    return undefined;
   };
 
-  const runCommit = async (values: AssignmentValues) => {
+  const runCommit = async (values: AssignmentValues, reviewedItems = selectedPreviewItems) => {
     setError('');
     if (reviewedValues.current !== JSON.stringify(values)) {
       invalidate();
@@ -730,11 +734,11 @@ function AssignmentEditor({
     }
     // A lost response may already have committed. Let the server resolve an
     // identical retry even after expiry; never block retrieval of saved evidence.
-    if (!retryingConfirmation && expiredAt <= Date.now()) {
+    if (!retryingConfirmation && expiryOf(reviewedItems) <= Date.now()) {
       setPreviewClock(Date.now());
       return;
     }
-    const items = selectedPreviewItems.map((r) => ({
+    const items = reviewedItems.map((r) => ({
       ...values.requests.find((request) => request.studentId === r.studentId)!,
       previewToken: r.preview!.previewToken,
     }));
@@ -827,13 +831,17 @@ function AssignmentEditor({
         : 'Saving…'
       : `Previewing ${students.length - committedIds.size} student${students.length - committedIds.size === 1 ? '' : 's'}…`;
 
-  const runCreationOperation = async (phase: 'preview' | 'commit', values: AssignmentValues) => {
+  const runCreationOperation = async (
+    phase: 'preview' | 'commit',
+    values: AssignmentValues,
+    direct = false
+  ) => {
     if (
       operation.current ||
       busy ||
       missingStructure ||
       showResults ||
-      (phase === 'preview' && (candidates.isLoading || candidates.isError))
+      ((phase === 'preview' || direct) && (candidates.isLoading || candidates.isError))
     )
       return;
     if (phase === 'preview' && !isBulk && retryingConfirmation) {
@@ -843,8 +851,15 @@ function AssignmentEditor({
     operation.current = true;
     setOperationPhase(phase);
     try {
-      if (phase === 'preview') await runPreview(values);
-      else await runCommit(values);
+      if (phase === 'preview') {
+        await runPreview(values);
+      } else if (direct && !retryingConfirmation) {
+        const reviewed = await runPreview(values);
+        if (reviewed) await runCommit(values, reviewed.results.filter((item) => item.preview));
+      } else {
+        if (direct) setPreviewDialogOpen(true);
+        await runCommit(values);
+      }
     } finally {
       operation.current = false;
       setOperationPhase(undefined);
@@ -1785,14 +1800,23 @@ function AssignmentEditor({
                     ? async () => {
                         if (!assignDisabled) await runCreationOperation('commit', formik.values);
                       }
-                    : undefined
+                    : async () => {
+                        if (Object.keys(await formik.validateForm()).length === 0)
+                          await runCreationOperation('commit', formik.values, true);
+                      }
                 }
                 previewDisabled={previewDisabled}
-                assignDisabled={assignDisabled}
+                assignDisabled={
+                  isBulk
+                    ? assignDisabled
+                    : previewDisabled || !formik.values.structureId || formik.isValidating
+                }
                 assignLabel={
                   isBulk && selectedPreviewItems.length > 0
                     ? `Assign fees (${selectedPreviewItems.length})`
-                    : 'Assign fees'
+                    : !isBulk && retryingConfirmation
+                      ? 'Retry confirmation'
+                      : confirmLabel
                 }
                 resultAction={
                   isBulk && showResults
@@ -1818,6 +1842,7 @@ function AssignmentEditor({
               {!isBulk && (previewDialogOpen || operationPhase === 'preview') && (
                 <AssignmentPreviewDialog
                   title={showResults ? 'Assignment Results' : undefined}
+                  showResultClose={showResults}
                   busy={busy}
                   loading={operationPhase === 'preview'}
                   onClose={showResults ? onClose : () => setPreviewDialogOpen(false)}

@@ -215,9 +215,10 @@ const ConcessionType = () => {
           }}
           maxWidth="md"
           title={
-            <Box display="flex" flexDirection="row" gap={1} alignItems="center">
+            <Box display="flex" flexDirection="row" gap={0.75} alignItems="center">
               <Typography variant="h5">View Concession Type Details</Typography>
               <CustomTooltip
+                subtleShadow
                 arrow
                 placement="right"
                 sx={{ textAlign: 'justify' }}

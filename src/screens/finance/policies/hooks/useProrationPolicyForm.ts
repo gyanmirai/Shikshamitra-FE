@@ -9,7 +9,9 @@ import { useSelector } from 'react-redux';
 import { useRef, useMemo, useEffect } from 'react';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
+import { hasGrantedPermission } from 'src/utils/permissions';
 import { financeNameSchema } from 'src/utils/finance-name';
+import { financePermissions } from 'src/constants/finance-menu';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useGetActiveFeeHeadsQuery } from 'src/redux/feeHeadManage/feeHeadManageApi';
 import {
@@ -20,6 +22,7 @@ import {
 } from 'src/redux/finance/prorationPolicy';
 
 import { prorationPolicyPrerequisites } from '../utils/policy-prerequisites';
+import { willBecomeDefaultAutomatically } from '../utils/policy-default';
 import { useRefreshFinancePrerequisites } from '../../hooks/useRefreshFinancePrerequisites';
 import {
   isProratedRule,
@@ -44,6 +47,7 @@ interface FeeHeadLookup {
   id: string;
   name: string;
   feeType?: 'Recurring' | 'OneTime';
+  feeCategoryName?: string;
 }
 
 export function apiRuleToForm(rule: IProrationPolicyRule): IProrationFeeHeadRule {
@@ -332,8 +336,11 @@ export function useProrationPolicyForm({
   academicYearId = '',
 }: UseProrationPolicyFormOptions) {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
+  const canViewPolicies = useSelector((state: RootState) =>
+    hasGrantedPermission(state.auth.permissions, financePermissions.policies.prorationPolicyActions.view)
+  );
   const unsavedChangesDialog = useBoolean();
-  const resolvedAcademicYearId = academicYearId || currentYear?.id || '';
+  const resolvedAcademicYearId = editData?.academicYearId || academicYearId || currentYear?.id || '';
   const { data: policyDetails, isFetching: isPolicyLoading } = useGetProrationPolicyByIdQuery(
     editData?.id ?? '',
     { skip: !open || !editData?.id }
@@ -343,25 +350,16 @@ export function useProrationPolicyForm({
     () => buildProrationValidationSchema(activeEdit),
     [activeEdit]
   );
-  const { currentData: existingPoliciesData } = useGetProrationPoliciesQuery(
+  const activePoliciesQuery = useGetProrationPoliciesQuery(
     {
       academicYearId: resolvedAcademicYearId,
       status: 'Active',
       page: 1,
       pageSize: 1,
     },
-    { skip: !open || !resolvedAcademicYearId }
+    { skip: !open || !resolvedAcademicYearId || !canViewPolicies, refetchOnMountOrArgChange: true }
   );
-  const otherDefaultPolicyName = useMemo(
-    () =>
-      existingPoliciesData?.items.find(
-        (policy) =>
-          policy.isDefault &&
-          policy.id !== editData?.id &&
-          policy.academicYearId === resolvedAcademicYearId
-      )?.policyName,
-    [editData?.id, existingPoliciesData?.items, resolvedAcademicYearId]
-  );
+  const automaticallyDefault = willBecomeDefaultAutomatically(activePoliciesQuery);
   const feeHeadsQuery = useGetActiveFeeHeadsQuery(resolvedAcademicYearId, {
     skip: !open || !resolvedAcademicYearId,
   });
@@ -378,7 +376,12 @@ export function useProrationPolicyForm({
   useRefreshFinancePrerequisites(refreshPrerequisites, open && Boolean(resolvedAcademicYearId));
 
   const feeHeads = useMemo<FeeHeadLookup[]>(
-    () => feeHeadsData.map((head) => ({ id: head.id, name: head.name, feeType: 'Recurring' })),
+    () => feeHeadsData.map((head) => ({
+      id: head.id,
+      name: head.name,
+      feeType: 'Recurring',
+      feeCategoryName: head.feeCategoryName,
+    })),
     [feeHeadsData]
   );
   // Capture initial lookup choices once per scope. Later setup refreshes append
@@ -480,7 +483,7 @@ export function useProrationPolicyForm({
     isLoading: isFeeHeadsLoading || isPolicyLoading,
     isFeeHeadsError,
     activeEdit,
-    otherDefaultPolicyName,
+    automaticallyDefault,
     unsavedChangesDialog,
     checks,
     handleCloseAttempt,
