@@ -160,6 +160,7 @@ If the opening rows arrive first, they show staff identities while payroll value
 If the full register arrives first, it renders immediately without waiting for the opening rows.
 Review, export, and locking continue to use the full register and their existing permission and freshness checks.
 The register cache key uses the actual request criteria, not the discovered preview ID. When a current preview completes and the loaded page belongs to a different generation, the screen refreshes that page once before allowing generation-bound actions.
+Only the requested generation can establish stale rows or complete the operator's calculation feedback.
 `src/redux/runPayroll/payroll-approval-api.ts` reads workflow settings and submissions, reads section, role and eligible reviewer options, sends versioned commands and invalidates the payroll register after a successful mutation.
 Section review handoff reuses the selected generation and staff IDs.
 The same client reads scoped batch details and uses the server’s allowed actions.

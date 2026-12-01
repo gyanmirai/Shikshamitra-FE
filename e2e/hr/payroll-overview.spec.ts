@@ -243,6 +243,37 @@ test('the register keeps payroll checks and server criteria in their standard co
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
+test('waits for the generated register before announcing payroll completion', async ({ page }) => {
+  let generating = false;
+  let releaseRegister!: () => void;
+  const registerGate = new Promise<void>((resolve) => { releaseRegister = resolve; });
+  await page.route('**/api/payroll/run/register?*', async (route) => {
+    if (generating) await registerGate;
+    await route.continue();
+  });
+  await page.goto('/hr/payroll/run-payroll?month=2026-08&actor=hr');
+  const generate = page.getByRole('button', { name: 'Generate payroll', exact: true });
+  const register = page.getByRole('region', { name: 'Payroll Register' });
+  const completion = page.getByText('Payroll preview updated.', { exact: true });
+  await expect(generate).toBeEnabled();
+  const generationStatus = page.waitForResponse((response) =>
+    new URL(response.url()).pathname.startsWith('/api/payroll/run/previews/run-2026-08-')
+  );
+  try {
+    generating = true;
+    await generate.click();
+    await generationStatus;
+    await expect(register).toHaveAttribute('aria-busy', 'true');
+    await expect(completion).toHaveCount(0);
+    await expect(page.getByText(/Payroll inputs changed/)).toHaveCount(0);
+  } finally {
+    releaseRegister();
+  }
+  await expect(completion).toBeVisible();
+  await expect(register.getByText('Asha Rao')).toBeVisible();
+  await expect(register).toHaveAttribute('aria-busy', 'false');
+});
+
 test('warns about stale payroll outside the register and clears the warning after recalculation', async ({
   page,
 }) => {
