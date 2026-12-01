@@ -348,7 +348,7 @@ it('opens a draft from the empty class workspace', () => {
   state.records = [];
   render(ui());
 
-  fireEvent.click(screen.getByRole('button', { name: 'Fee Structure', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Fee Structure' }));
 
   expect(screen.getByRole('textbox', { name: 'Draft name' })).toBeVisible();
 });

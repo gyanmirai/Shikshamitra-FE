@@ -261,6 +261,7 @@ function BankActivityContent({
       page: 1,
     }));
   const exportRows = async (request: TableExportRequest) => {
+    if (request.format === 'csv') throw new Error('Bank activity exports support Excel and PDF.');
     const blob = await exportActivity({
       bankAccountId: bank.id,
       query: {
