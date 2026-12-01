@@ -1038,6 +1038,45 @@ describe('AdmissionApplicationDetailScreen', () => {
       )
     );
   });
+
+  it.each([
+    { phase: 'decision', hasReachedDecision: true, status: 4 },
+    { phase: 'withdrawn', hasReachedDecision: false, status: 2 },
+  ])('keeps a $phase application open over Assessments after it loads', async ({
+    hasReachedDecision,
+    status,
+  }) => {
+    loadPaymentDetail();
+    pathname = '/student/admissions/assessments';
+    returnParams = new URLSearchParams('assessmentStatus=complete&assessmentPage=1');
+    const onClose = vi.fn();
+    const drawerProps = {
+      applicationId: 'application-1',
+      presentation: 'drawer' as const,
+      returnTo: `${pathname}?${returnParams}`,
+      onClose,
+    };
+    detailState.applicationQuery.isFetching = true;
+    const { rerender } = render(<AdmissionApplicationDetailScreen {...drawerProps} />);
+    expect(screen.getByRole('dialog', { name: 'Test applicant' })).toBeVisible();
+
+    detailState.applicationQuery.data = {
+      ...detailState.applicationQuery.data,
+      hasReachedDecision,
+      status,
+    };
+    detailState.applicationQuery.isFetching = false;
+    rerender(<AdmissionApplicationDetailScreen {...drawerProps} />);
+
+    const dialog = screen.getByRole('dialog', { name: 'Test applicant' });
+    expect(dialog).not.toHaveAttribute('inert');
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close Application' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(replace).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+  });
+
   beforeEach(() => {
     permissions = [{ name: 'Students.Admissions.Applicants.View', isGranted: true }];
     push.mockReset();

@@ -77,29 +77,40 @@ export function DivisionManagementForm({
                 }
               />
             </ShakingTextField>
-            <ShakingTextField error={formik.touched.strength && Boolean(formik.errors.strength)}>
-              <TextField
-                fullWidth
-                required
-                size="small"
-                name="strength"
-                label="Strength"
-                type="number"
-                value={formik.values.strength}
-                disabled={isSaving}
-                onChange={formik.handleChange}
-                onBlur={formik.handleBlur}
-                error={formik.touched.strength && Boolean(formik.errors.strength)}
-                helperText={formik.touched.strength && formik.errors.strength}
-              />
-            </ShakingTextField>
-            {showRoomSelection && (
+            {showRoomSelection ? (
               <DivisionRoomField
+                classId={classId}
+                divisionId={editData?.id}
                 roomId={editData?.roomId}
                 roomNumber={editData?.roomNumber}
+                strength={formik.values.strength}
                 disabled={isSaving}
-                onChange={(value) => formik.setFieldValue('roomNumber', value)}
+                error={formik.touched.roomNumber ? formik.errors.roomNumber : undefined}
+                onChange={(roomNumber, capacity) =>
+                  formik.setValues({
+                    ...formik.values,
+                    roomNumber,
+                    strength: capacity ?? editData?.strength ?? '',
+                  })
+                }
               />
+            ) : (
+              <ShakingTextField error={formik.touched.strength && Boolean(formik.errors.strength)}>
+                <TextField
+                  fullWidth
+                  required
+                  size="small"
+                  name="strength"
+                  label="Strength"
+                  type="number"
+                  value={formik.values.strength}
+                  disabled={isSaving}
+                  onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
+                  error={formik.touched.strength && Boolean(formik.errors.strength)}
+                  helperText={formik.touched.strength && formik.errors.strength}
+                />
+              </ShakingTextField>
             )}
           </Stack>
         </AcademicFormSection>

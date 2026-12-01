@@ -37,6 +37,33 @@ export function assessmentStatusColor(status: AssessmentDisplayStatus): LabelCol
   return ['scheduled', 'ongoing', 'waived'].includes(status) ? 'info' : 'default';
 }
 
+export function assessmentAttendanceColor(attendance: AssessmentDisplayAttendance): LabelColor {
+  if (attendance === 'present') return 'success';
+  if (attendance === 'absent') return 'error';
+  return attendance === 'pending' ? 'warning' : 'default';
+}
+
+export function assessmentAttemptStatus(attempt: AssessmentAttempt) {
+  if (attempt.status === 'cancelled') return { label: 'Cancelled', color: 'default' } as const;
+  const status =
+    attempt.status === 'pendingReview'
+      ? 'reviewPending'
+      : attempt.outcome === 'pending'
+        ? 'resultPending'
+        : attempt.outcome === 'retake'
+          ? 'retakeRequired'
+          : attempt.outcome;
+  return { label: assessmentStatusLabels[status], color: assessmentStatusColor(status) };
+}
+
+export function assessmentAttemptAttendance(
+  attempt: AssessmentAttempt
+): AssessmentDisplayAttendance {
+  if (attempt.attendance !== 'pending') return attempt.attendance;
+  if (attempt.status === 'cancelled') return 'notApplicable';
+  return attempt.outcome === 'waived' ? 'notRequired' : 'pending';
+}
+
 // Prefer the server projection used by filters/counts. Evidence-based fallback supports older hosts.
 export function getAssessmentRosterDisplay(row: AssessmentRosterItem, attempt?: AssessmentAttempt) {
   const required = row.assessment.policy?.attendanceRequired !== false;

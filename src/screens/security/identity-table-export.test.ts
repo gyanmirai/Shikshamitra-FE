@@ -46,6 +46,7 @@ it.each(['users', 'roles'] as const)(
           const skip = query.get('skipCount')!;
           offsets.push(skip);
           expect(query.get('filter')).toBe('Record');
+          expect(query.get('roleId')).toBe(kind === 'users' ? 'role-teacher' : null);
           expect(query.get('sorting')).toBe('name desc,id');
           expect(query.get('maxResultCount')).toBe('1000');
           return HttpResponse.json({
@@ -55,7 +56,12 @@ it.each(['users', 'roles'] as const)(
         }
       )
     );
-    await exportIdentityTable(store.dispatch, kind, params, request);
+    await exportIdentityTable(
+      store.dispatch,
+      kind,
+      kind === 'users' ? { ...params, roleId: 'role-teacher' } : params,
+      request
+    );
     expect(offsets).toEqual(['0', '1', '2']);
     expect(exportTable).toHaveBeenCalledWith(
       expect.objectContaining({

@@ -28,6 +28,12 @@ describe('formatAssessmentSchedule', () => {
   it('uses the school calendar date across the UTC day boundary', () => {
     expect(formatAssessmentSchedule('2026-10-14T20:00:00Z')?.date).toBe('15/10/2026');
   });
+  it('shows both school calendar dates when the schedule crosses midnight', () => {
+    expect(formatAssessmentSchedule('2026-10-14T18:00:00Z', '2026-10-14T20:00:00Z')).toEqual({
+      date: '14/10/2026 – 15/10/2026',
+      time: '11:30 PM–1:30 AM IST',
+    });
+  });
   it.each([null, undefined, '', 'invalid'])('omits an unavailable start %s', (value) => {
     expect(formatAssessmentSchedule(value)).toBeNull();
   });

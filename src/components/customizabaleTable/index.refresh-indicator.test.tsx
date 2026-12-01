@@ -84,6 +84,20 @@ it('uses a compact spinner outside the table header when circular refresh feedba
   expect(screen.getByText('Saved applicant')).toBeVisible();
 });
 
+it('keeps a standalone filter visible with the other toolbar controls disabled', () => {
+  renderWithProviders(
+    table({
+      showToolbar: true,
+      isSearch: false,
+      isFilter: false,
+      refreshIndicator: 'none',
+      toolbarFilters: <button type="button">Filter by role</button>,
+    })
+  );
+
+  expect(screen.getByRole('button', { name: 'Filter by role' })).toBeVisible();
+});
+
 it('keeps the refresh spinner in the toolbar without a green bar or header overlap', () => {
   renderWithProviders(table({ refreshIndicator: 'circular', showToolbar: true }));
   const progress = screen.getByRole('progressbar', { name: 'Refreshing Admission Inquiries' });

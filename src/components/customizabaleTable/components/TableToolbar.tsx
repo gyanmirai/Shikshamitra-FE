@@ -43,6 +43,7 @@ interface TableToolbarProps {
   onResetColumns: () => void;
   onExport: (format: TableExportFormat) => void;
   searchFieldProps?: TextFieldProps;
+  toolbarFilters?: React.ReactNode;
   isFullScreen: boolean;
   onToggleFullScreen: () => void;
 }
@@ -70,13 +71,23 @@ export const TableToolbar = memo(
     onResetColumns,
     onExport,
     searchFieldProps = {},
+    toolbarFilters,
     isFullScreen,
     onToggleFullScreen,
   }: TableToolbarProps) => {
     const [columnAnchor, setColumnAnchor] = useState<HTMLElement | null>(null);
     const [exportAnchor, setExportAnchor] = useState<HTMLElement | null>(null);
     const [columnSearch, setColumnSearch] = useState('');
-    if (!isSearch && !showColumns && !showExport && !showFullScreen && !showRefreshSlot) return null;
+    if (
+      !isSearch &&
+      !toolbarFilters &&
+      !showColumns &&
+      !showExport &&
+      !showFullScreen &&
+      !showRefreshSlot
+    ) {
+      return null;
+    }
     return (
       <Stack
         direction="row"
@@ -112,6 +123,7 @@ export const TableToolbar = memo(
             sx={{ width: { xs: '100%', sm: 300 }, ...searchFieldProps.sx }}
           />
         )}
+        {toolbarFilters}
         <Stack direction="row" spacing={1} alignItems="center" sx={{ ml: 'auto !important' }}>
           {showRefreshSlot && (
             <Box data-testid="table-refresh-slot" sx={{ width: 16, height: 16, flexShrink: 0 }}>

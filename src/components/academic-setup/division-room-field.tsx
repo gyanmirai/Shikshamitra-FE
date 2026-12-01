@@ -1,29 +1,37 @@
 'use client';
 
+import { TextField } from '@mui/material';
 import { useMemo, useState, useCallback } from 'react';
 import {
   useGetRoomByIdQuery,
   useLazyGetRoomsQuery,
 } from 'src/redux/InstituteSetup/RoomApi/RoomApi';
 
+import ShakingTextField from '../shaking-text-field';
 import { PaginatedSearchSelect } from '../paginated-search-select';
 import { sortRoomOptions, createRoomOption } from '../room-selection/roomOptions';
 import { renderRoomGroup, renderRoomOption } from '../room-selection/room-option-renderers';
 
 import type { RoomOption } from '../room-selection/roomOptions';
 
-type RoomRecord = { id: string; roomName: string; buildingName?: string; floorName?: string };
-
 export function DivisionRoomField({
+  classId,
+  divisionId,
   roomId,
   roomNumber,
+  strength,
   disabled,
+  error,
   onChange,
 }: {
+  classId: string | number;
+  divisionId?: string;
   roomId?: string | null;
   roomNumber?: string | null;
+  strength: number | string;
   disabled: boolean;
-  onChange: (value: string) => void;
+  error?: string;
+  onChange: (value: string, capacity?: number) => void;
 }) {
   const [selected, setSelected] = useState<RoomOption | null>();
   const [fetchRooms, { isFetching }] = useLazyGetRoomsQuery();
@@ -58,40 +66,55 @@ export function DivisionRoomField({
         skipCount: (page - 1) * pageSize,
         maxResultCount: pageSize,
         sorting: 'RoomName asc',
+        divisionStandardId: String(classId),
+        divisionId,
       }).unwrap();
-      const items: RoomRecord[] = response?.items ?? [];
+      const items = response?.items ?? [];
       return {
         data: items.map(createRoomOption),
         hasMore: (page - 1) * pageSize + items.length < (response?.totalCount ?? 0),
       };
     },
-    [fetchRooms, selected, savedValue]
+    [fetchRooms, selected, savedValue, classId, divisionId]
   );
 
+  const selectedRoom = selected === undefined ? savedValue : selected;
   return (
-    <PaginatedSearchSelect<RoomOption>
-      label="Room"
-      placeholder="Search by building, floor, or room"
-      fullWidth
-      fetchOptions={fetchOptions}
-      minChars={0}
-      size="small"
-      disabled={disabled}
-      isLoading={isFetching || isFetchingSaved}
-      value={selected === undefined ? savedValue : selected}
-      getOptionLabel={(option) => option.label}
-      groupBy={(option) => option.group}
-      filterOptions={sortRoomOptions}
-      renderGroup={renderRoomGroup}
-      renderOption={renderRoomOption}
-      isOptionEqualToValue={(option, value) => option.id === value.id}
-      onChange={(_, option) => {
-        setSelected(option);
-        onChange(option?.id ?? '');
-      }}
-      helperText={
-        isError ? 'Saved room details could not be loaded. Its assignment is preserved.' : undefined
-      }
-    />
+    <>
+      <ShakingTextField error={Boolean(error)}>
+        <PaginatedSearchSelect<RoomOption>
+          label="Room"
+          placeholder="Search by building, floor, or room"
+          fullWidth
+          fetchOptions={fetchOptions}
+          minChars={0}
+          size="small"
+          disabled={disabled}
+          isLoading={isFetching || isFetchingSaved}
+          value={selectedRoom}
+          required={!divisionId}
+          error={Boolean(error)}
+          getOptionLabel={(option) => option.label}
+          groupBy={(option) => option.group}
+          filterOptions={sortRoomOptions}
+          renderGroup={renderRoomGroup}
+          renderOption={renderRoomOption}
+          isOptionEqualToValue={(option, value) => option.id === value.id}
+          onChange={(_, option) => {
+            setSelected(option);
+            onChange(option?.id ?? '', option?.capacity);
+          }}
+          helperText={error ?? (isError ? 'Saved room details could not be loaded.' : undefined)}
+        />
+      </ShakingTextField>
+      <TextField
+        fullWidth
+        size="small"
+        label="Strength"
+        type="number"
+        value={selectedRoom?.capacity ?? strength}
+        slotProps={{ input: { readOnly: true }, inputLabel: { shrink: true } }}
+      />
+    </>
   );
 }

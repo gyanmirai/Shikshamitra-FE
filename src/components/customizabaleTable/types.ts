@@ -164,6 +164,7 @@ export interface ICustomizableTableProps {
   showCheckbox?: boolean;
   onSendNotification?: (data: any) => void;
   searchFieldProps?: TextFieldProps;
+  toolbarFilters?: ReactNode;
   searchableFields?: string[];
   noDataText?: React.ReactNode;
   /** Action for an unfiltered, successfully loaded empty table. */
