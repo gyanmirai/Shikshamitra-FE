@@ -268,7 +268,8 @@ const RunPayroll = () => {
     failed: boolean;
   } | null>(null);
   const [readinessDrawerContext, setReadinessDrawerContext] = useState<string | null>(null);
-  const [auditOpen, setAuditOpen] = useState(false);
+  const [auditContext, setAuditContext] = useState<string | null>(null);
+  const auditResultsRef = useRef<HTMLDivElement>(null);
   const [auditPage, setAuditPage] = useState(0);
   const [reviewProgress, setReviewProgress] = useState<{
     context: { key: string };
@@ -306,9 +307,6 @@ const RunPayroll = () => {
       id: row.employeeId,
       employeeName: row.employeeName,
       employeeIdentifier: row.employeeIdentifier,
-      payableDays: row.payableDays,
-      netSalary: row.netPay,
-      status: row.isLocked ? 'LOCKED' : undefined,
     })) ?? [],
     [preview.openingRows]
   );
@@ -330,7 +328,19 @@ const RunPayroll = () => {
   );
   const { loadPreview } = preview;
   const previewContextKey = `${academicYearId}:${selectedMonthKey}`;
+  const showRecalculationWarning = preview.isStale && !previewError && isDataForSelectedMonth;
+  useEffect(() => {
+    if (!showRecalculationWarning) return undefined;
+
+    const toastId = shikshaMitraToast.warning({
+      message: 'Payroll inputs changed. Recalculate payroll before continuing.',
+    });
+    return () => {
+      shikshaMitraToast.dismiss(toastId);
+    };
+  }, [previewContextKey, showRecalculationWarning]);
   const readinessOpen = readinessDrawerContext === previewContextKey;
+  const auditOpen = auditContext === previewContextKey;
   const previewContext = useRef({ key: previewContextKey });
   if (previewContext.current.key !== previewContextKey) {
     previewContext.current = { key: previewContextKey };
@@ -359,7 +369,7 @@ const RunPayroll = () => {
     setPendingPreview(null);
     explicitRequest.current = false;
     setReadinessDrawerContext(null);
-    setAuditOpen(false);
+    setAuditContext(null);
     setAuditPage(0);
     setReviewRefreshFailed(false);
     setLockFeedback(null);
@@ -1232,16 +1242,7 @@ const RunPayroll = () => {
   const openingColumns = useMemo(
     () => pagedColumns.map((column): IColumn => {
       if (column.id === 'employeeName') return column;
-      return {
-        ...column,
-        render(value) {
-          if (column.id === 'checkBox' || column.id === 'actions') return null;
-          if (column.id === 'netSalary' && typeof value === 'number') return formatPayrollCurrency(value);
-          if (column.id === 'payableDays' && typeof value === 'number') return value;
-          if (column.id === 'status' && value === 'LOCKED') return <Label color="success">Locked</Label>;
-          return <Skeleton width={44} sx={{ mx: 'auto' }} aria-hidden />;
-        },
-      };
+      return { ...column, render: () => null };
     }),
     [pagedColumns]
   );
@@ -1365,12 +1366,21 @@ const RunPayroll = () => {
     : preview.lookupFailed
       ? 'Retry lookup'
       : 'Reconnect';
+  const registerBusy =
+    showingOpeningRows ||
+    preview.isLookingUp ||
+    previewBusy ||
+    preview.fetching ||
+    preview.refreshingStatus ||
+    Boolean(reviewAction);
+  const registerBodyLoading = registerBusy && !previewError && !preview.data && !showingOpeningRows;
+  const registerProgressLabel = showingOpeningRows
+    ? 'Loading payroll details'
+    : previewBusy
+      ? 'Preparing payroll preview'
+      : 'Loading payroll rows';
   const registerGuidance = (() => {
-    if (showingOpeningRows) return 'Showing saved staff rows. Loading payroll details…';
-    if (preview.isLookingUp) return 'Loading saved payroll for this month…';
-    if (preview.isCalculating) return 'Calculating payroll for this month…';
-    if (previewError || !isDataForSelectedMonth) return null;
-    if (preview.isStale) return 'Payroll inputs changed. Recalculate payroll before continuing.';
+    if (registerBusy || previewError || preview.isStale || !isDataForSelectedMonth) return null;
     if (!selectableRows.length && tableData.some(isAttendanceReviewBlocked)) return null;
     if (sectionReview && canSubmitPayroll && sendableRows.length && preview.isCurrent && !payrollActionBusy) {
       return 'Send reviewed staff for section review. Check the section batches before locking payroll.';
@@ -1480,10 +1490,12 @@ const RunPayroll = () => {
             <LoadingButton
               size="small"
               variant="text"
+              aria-haspopup="dialog"
+              aria-expanded={auditOpen}
               startIcon={<Iconify icon="solar:history-linear" />}
               onClick={() => {
                 setAuditPage(0);
-                setAuditOpen(true);
+                setAuditContext(previewContextKey);
               }}
             >
               Payroll activity
@@ -1581,13 +1593,7 @@ const RunPayroll = () => {
           <Box
             component="section"
             aria-labelledby="payroll-register-title"
-            aria-busy={
-              !showingOpeningRows &&
-              (Boolean(reviewAction) ||
-                preview.refreshingStatus ||
-                preview.isPreparing ||
-                preview.fetching)
-            }
+            aria-busy={registerBusy}
             sx={{
               display: 'flex',
               flexDirection: 'column',
@@ -1688,7 +1694,7 @@ const RunPayroll = () => {
                         !canLockPayroll ||
                         !lockableIds.length
                       }
-                      aria-describedby="payroll-lock-explanation"
+                      aria-describedby={registerGuidance ? 'payroll-lock-explanation' : undefined}
                       startIcon={<Iconify icon="solar:lock-bold" />}
                       onClick={() => {
                         if (!preview.isCurrent) return;
@@ -1736,7 +1742,7 @@ const RunPayroll = () => {
               <Typography
                 id="payroll-lock-explanation"
                 variant="body2"
-                color={preview.isStale ? 'warning.main' : 'text.secondary'}
+                color="text.secondary"
                 aria-live="polite"
                 sx={{ px: 1, mb: 0.75, overflowWrap: 'anywhere' }}
               >
@@ -1754,23 +1760,16 @@ const RunPayroll = () => {
                 {lockFeedback.message}
               </HrNotice>
             )}
-            <Box sx={{ height: 2, flexShrink: 0 }}>
-              {(preview.data || showingOpeningRows) &&
-              (reviewAction ||
-                preview.refreshingStatus ||
-                preview.isPreparing ||
-                preview.fetching) ? (
+            <Box sx={{ display: 'grid', alignItems: 'center', height: 16, flexShrink: 0, mx: 1 }}>
+              {registerBusy && !registerBodyLoading ? (
                 <LinearProgress
-                  aria-label={
-                    reviewAction ||
-                    (preview.isPreparing ? 'Preparing payroll preview' : 'Loading payroll rows')
-                  }
+                  aria-label={reviewAction || registerProgressLabel}
                 />
               ) : null}
             </Box>
             <CustomizableTable
               showColumns
-              showExport={!showingOpeningRows}
+              showExport={Boolean(preview.data)}
               showFullScreen
               exportScope="all"
               noDataText={
@@ -1792,11 +1791,7 @@ const RunPayroll = () => {
               tableId="payroll-monthly-workbench-table"
               tableTitle="Monthly payroll workbench"
               onExport={exportTable}
-              isLoading={
-                (preview.isLookingUp || previewBusy || preview.fetching) &&
-                !preview.data &&
-                !showingOpeningRows
-              }
+              isLoading={registerBodyLoading}
               isPagination={!showingOpeningRows}
               serverSidePagination
               serverSideSearch
@@ -2644,7 +2639,7 @@ const RunPayroll = () => {
           <Drawer
             anchor="right"
             open={auditOpen}
-            onClose={() => setAuditOpen(false)}
+            onClose={() => setAuditContext(null)}
             slotProps={{
               paper: {
                 'aria-label': 'Payroll Activity',
@@ -2657,13 +2652,15 @@ const RunPayroll = () => {
                 title="Payroll Activity"
                 subtitle={month.format('MMMM YYYY')}
                 helpText="See who reviewed, removed reviews, or locked payroll this month."
-                onClose={() => setAuditOpen(false)}
+                onClose={() => setAuditContext(null)}
               />
 
               <Divider />
               <Stack
                 spacing={1}
                 sx={{ p: 2, flex: 1, minHeight: 0, overflow: 'auto' }}
+                ref={auditResultsRef}
+                tabIndex={-1}
                 aria-busy={audit.isFetching}
               >
                 {!canViewPayrollAudit ? (
@@ -2766,7 +2763,10 @@ const RunPayroll = () => {
                   <Button
                     size="small"
                     disabled={auditPage === 0 || audit.isFetching}
-                    onClick={() => setAuditPage(auditPage - 1)}
+                    onClick={() => {
+                      auditResultsRef.current?.focus();
+                      setAuditPage(auditPage - 1);
+                    }}
                   >
                     Previous
                   </Button>
@@ -2778,7 +2778,10 @@ const RunPayroll = () => {
                       (auditPage + 1) * PAYROLL_ACTIVITY_PAGE_SIZE >=
                         (payrollAuditEvents?.totalCount ?? 0)
                     }
-                    onClick={() => setAuditPage(auditPage + 1)}
+                    onClick={() => {
+                      auditResultsRef.current?.focus();
+                      setAuditPage(auditPage + 1);
+                    }}
                   >
                     Next
                   </Button>

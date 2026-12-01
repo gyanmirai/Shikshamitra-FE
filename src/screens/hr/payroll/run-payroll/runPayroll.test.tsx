@@ -26,6 +26,8 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   replace: vi.fn(),
   success: vi.fn(),
+  warning: vi.fn(() => 'stale-payroll-toast'),
+  dismiss: vi.fn(),
   error: vi.fn(),
   mark: vi.fn(),
   unmark: vi.fn(),
@@ -67,7 +69,12 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(mocks.query),
 }));
 vi.mock('src/components/toast', () => ({
-  shikshaMitraToast: { success: mocks.success, error: mocks.error },
+  shikshaMitraToast: {
+    success: mocks.success,
+    error: mocks.error,
+    warning: mocks.warning,
+    dismiss: mocks.dismiss,
+  },
 }));
 vi.mock('./use-payroll-preview-run', () => ({ usePayrollPreviewRun: () => mocks.preview }));
 vi.mock('src/redux/runPayroll/payroll-approval-api', () => ({
@@ -1044,18 +1051,23 @@ describe('Run Payroll preview feedback', () => {
     expect(mocks.success).not.toHaveBeenCalled();
   });
 
-  it('shows one actionable instruction for stale payroll and clears it when current', () => {
+  it('warns once for stale payroll and dismisses the toast when current', () => {
     mocks.preview.isStale = true;
     mocks.preview.isCurrent = false;
     const ui = render(view());
-    expect(screen.getByText('Payroll inputs changed. Recalculate payroll before continuing.'))
-      .toBeVisible();
+    expect(mocks.warning).toHaveBeenCalledWith({
+      message: 'Payroll inputs changed. Recalculate payroll before continuing.',
+    });
+    expect(screen.queryByText(/Payroll inputs changed/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Recalculate payroll' })).toBeEnabled();
+    ui.rerender(view());
+    expect(mocks.warning).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Preview needs refresh')).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     mocks.preview.isStale = false;
     mocks.preview.isCurrent = true;
     ui.rerender(view());
-    expect(screen.queryByText(/Payroll inputs changed/)).not.toBeInTheDocument();
+    expect(mocks.dismiss).toHaveBeenCalledWith('stale-payroll-toast');
   });
 
   it('notifies once after the accepted run and its current rows are ready', async () => {
