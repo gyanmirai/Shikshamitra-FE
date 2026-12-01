@@ -19,6 +19,7 @@ import WorkflowLayout from 'src/app/(auth-route)/student/admissions/settings/wor
 import UploadDocumentsLayout from 'src/app/(auth-route)/student/upload-student-documents/layout';
 import AttendanceDashboardLayout from 'src/app/(auth-route)/student/attendance/dashboard/layout';
 import IntakeLayout from 'src/app/(auth-route)/student/admissions/settings/intake-assignment/layout';
+import AssessmentSlotsLayout from 'src/app/(auth-route)/student/admissions/settings/assessment-slots/layout';
 import PublicInquiryLinksLayout from 'src/app/(auth-route)/student/admissions/settings/public-inquiry-links/layout';
 
 const auth = vi.hoisted(() => ({
@@ -43,6 +44,7 @@ const routes: [string, (props: { children: ReactNode }) => ReactNode, string][] 
   ['Offerings', OfferingLayout, 'Students.Admissions.Offerings.View'],
   ['Intake assignment', IntakeLayout, 'Students.Admissions.Offerings.View'],
   ['Public inquiry links', PublicInquiryLinksLayout, 'Students.Admissions.Offerings.View'],
+  ['Assessment slots', AssessmentSlotsLayout, 'Students.Admissions.Assessments.View'],
   ['Workflows', WorkflowLayout, 'Students.Admissions.Workflows.View'],
   ['Forms', FormLayout, 'Students.Admissions.Forms.View'],
   ['Upload photo', UploadPhotoLayout, 'Students.Records.StudentList.View'],

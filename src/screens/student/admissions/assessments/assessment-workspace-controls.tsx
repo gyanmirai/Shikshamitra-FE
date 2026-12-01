@@ -1,9 +1,10 @@
 import { Label } from 'src/components/label';
-import { Box, Stack, Button } from '@mui/material';
+import { Stack, Button } from '@mui/material';
 import CustomSelect from 'src/components/custom-select';
 import { StudentFeedback } from 'src/components/student-feedback';
 
 import { AdmissionQueryError } from '../admission-query-error';
+import { formatAssessmentSchedule } from './assessment-date-time';
 import { AdmissionAcademicFilters } from '../admission-academic-filters';
 
 import type { useAssessmentWorkspaceData } from './use-assessment-workspace-data';
@@ -35,33 +36,38 @@ export function AssessmentWorkspaceControls({
   return (
     <>
       <AdmissionAcademicFilters
-        matchSelectHeights
         boardId={academic.boardId}
         mediumId={academic.mediumId}
         standardId={academic.standardId}
         onChange={academic.update}
-        filterAction={
-          <Box sx={{ width: { xs: '100%', sm: 248 }, minWidth: 0 }}>
-            <CustomSelect
-              label="Session"
-              isSearch
-              value={state.sessionId || ALL}
-              isLoading={sessions.isLoading}
-              options={[
-                { value: ALL, label: 'All sessions' },
-                ...sessionChoices.map((session) => ({
-                  value: session.id,
-                  label: `${session.name}${session.isCancelled ? ' (cancelled)' : ''}`,
-                })),
-              ]}
-              onChange={(value) =>
-                updateWorkbench({
-                  assessmentSession: value === ALL ? undefined : String(value),
-                  assessmentPage: 0,
-                })
-              }
-            />
-          </Box>
+        additionalFilters={
+          <CustomSelect
+            fullWidth
+            label="Slot"
+            isSearch
+            value={state.sessionId || ALL}
+            isLoading={sessions.isLoading}
+            options={[
+              { value: ALL, label: 'All slots' },
+              ...sessionChoices.map((session) => ({
+                value: session.id,
+                label: [
+                  session.name,
+                  formatAssessmentSchedule(session.startsAt)?.date,
+                  session.location,
+                  session.isCancelled ? 'Cancelled' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
+              })),
+            ]}
+            onChange={(value) =>
+              updateWorkbench({
+                assessmentSession: value === ALL ? undefined : String(value),
+                assessmentPage: 0,
+              })
+            }
+          />
         }
       />
       {sessions.isError && <AdmissionQueryError onRetry={sessions.refetch} />}
@@ -70,7 +76,11 @@ export function AssessmentWorkspaceControls({
           notificationKey="STU-0286"
           presentation="persistent"
           severity="warning"
-          action={<Button size="small" onClick={() => setScope('')}>Clear filter</Button>}
+          action={
+            <Button size="small" onClick={() => setScope('')}>
+              Clear filter
+            </Button>
+          }
         >
           This assessment is unavailable in the selected academic context.
         </StudentFeedback>
@@ -85,11 +95,11 @@ export function AssessmentWorkspaceControls({
               size="small"
               onClick={() => updateWorkbench({ assessmentSession: undefined, assessmentPage: 0 })}
             >
-              Clear session
+              Clear slot
             </Button>
           }
         >
-          This session is unavailable in the selected academic context.
+          This slot is unavailable in the selected academic context.
           {selectedSession.isError && <Button onClick={selectedSession.refetch}>Retry</Button>}
         </StudentFeedback>
       )}
@@ -115,7 +125,7 @@ export function AssessmentStatusFilter({
       direction="row"
       role="group"
       aria-label="Assessment Status Filter"
-      sx={{ flexWrap: 'wrap', gap: 2, maxWidth: '100%', minWidth: 0, px: 1, py: 0.5 }}
+      sx={{ flexWrap: 'wrap', gap: 2, maxWidth: '100%', minWidth: 0, py: 0.5 }}
     >
       {assessmentWorkspaceQueues.map((tab) => (
         <Button

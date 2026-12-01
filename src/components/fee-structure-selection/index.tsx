@@ -7,6 +7,46 @@ import ShakingTextField from 'src/components/shaking-text-field';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { Box, Stack, Divider, Checkbox, Typography, FormHelperText } from '@mui/material';
 
+type FeeStructureHead = { feeHeadId: string; isOptional: boolean };
+
+export function FeeStructureEditor<Head extends FeeStructureHead>({
+  heads,
+  renderRow,
+  renderGroup,
+  optionalError,
+  emptyRequired,
+  selectionLocked,
+}: {
+  heads: Head[];
+  renderRow: (head: Head) => ReactNode;
+  renderGroup?: (optional: boolean, rows: ReactNode) => ReactNode;
+  optionalError?: string;
+  emptyRequired?: ReactNode;
+  selectionLocked?: boolean;
+}) {
+  return (
+    <Stack spacing={1.5}>
+      {[false, true].map((optional) => {
+        const group = heads.filter((head) => head.isOptional === optional);
+        const rows = group.length ? group.map(renderRow) : !optional && emptyRequired;
+        if (!rows) return null;
+        return renderGroup ? (
+          renderGroup(optional, rows)
+        ) : (
+          <FeeHeadSelectionGroup
+            key={String(optional)}
+            optional={optional}
+            error={optional ? optionalError : undefined}
+            selectionLocked={selectionLocked}
+          >
+            {rows}
+          </FeeHeadSelectionGroup>
+        );
+      })}
+    </Stack>
+  );
+}
+
 export function FeeStructureSelect({
   label = 'Fee structure',
   ...props
@@ -23,10 +63,12 @@ export function FeeHeadSelectionGroup({
   optional,
   children,
   error,
+  selectionLocked,
 }: {
   optional?: boolean;
   children: ReactNode;
   error?: string;
+  selectionLocked?: boolean;
 }) {
   const title = optional ? 'Optional Fee Heads' : 'Mandatory Fee Heads';
   const errorId = useId();
@@ -40,7 +82,9 @@ export function FeeHeadSelectionGroup({
       iconContainerSize={28}
       descriptionTooltip={
         optional
-          ? 'Select the optional fees to include.'
+          ? selectionLocked
+            ? 'These optional fees are included in the confirmed structure.'
+            : 'Select the optional fees to include.'
           : 'These fees are included with the selected structure.'
       }
       contentSpacing={1}

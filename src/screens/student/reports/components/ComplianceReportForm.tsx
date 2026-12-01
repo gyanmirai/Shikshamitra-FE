@@ -4,9 +4,9 @@ import type { ComplianceReportType } from 'src/redux/student/records/student-rec
 
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import { Stack, Button, Typography } from '@mui/material';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { FormSectionCard } from 'src/components/form-section-card';
-import { Stack, Button, Typography, LinearProgress } from '@mui/material';
 
 import ComplianceReportPreview from './ComplianceReportPreview';
 import ComplianceReportScopeFields from './ComplianceReportScopeFields';
@@ -46,7 +46,6 @@ export default function ComplianceReportForm({
           </StudentFeedback>
         )}
         <ComplianceReportScopeFields editor={editor} />
-        {editor.options.isFetching && <LinearProgress aria-label="Loading report scope" />}
         {editor.options.isError && (
           <StudentFeedback
             notificationKey="student-compliance-report-scope"

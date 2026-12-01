@@ -33,7 +33,6 @@ import {
   Tooltip,
   IconButton,
   Typography,
-  LinearProgress,
 } from '@mui/material';
 import {
   useGetRecordsReportJobsQuery,
@@ -366,9 +365,6 @@ export default function StudentRecordReports() {
           Reports could not be loaded. Your selected scope has been kept.
         </StudentFeedback>
       )}
-      {(tab === 'preview' ? preview.isFetching : jobs.isFetching) && (
-        <LinearProgress aria-label="Refreshing report data" />
-      )}
       {tab === 'preview' && preview.currentData && (
         <Typography variant="caption">
           {preview.currentData.totalCount} matching rows · Updated{' '}
@@ -405,7 +401,14 @@ export default function StudentRecordReports() {
               : (jobs.currentData?.totalCount ?? 0)
           }
           isLoading={
-            tab === 'preview' ? preview.isFetching && !preview.currentData : jobs.isLoading
+            tab === 'preview'
+              ? preview.isFetching && !preview.currentData
+              : jobs.isFetching && !jobs.currentData
+          }
+          isRefreshing={
+            tab === 'preview'
+              ? preview.isFetching && !!preview.currentData
+              : jobs.isFetching && !!jobs.currentData
           }
           errorContent={
             previewLoadFailed && !preview.isFetching ? (

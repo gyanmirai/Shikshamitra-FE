@@ -326,6 +326,8 @@ Loading, empty, error, and permission states must occupy stable geometry to prev
 Progress indicators need an accessible name when their context is not already announced.
 Avoid overlapping full-screen and panel-level loaders for the same request.
 
+Student routes and request loading states use content-shaped skeletons. Student tables keep safe rows mounted and mark the table busy during background refreshes. Keep determinate progress for measured work and loading feedback on the initiating action for mutations.
+
 ## Empty, error, permission, and integration states
 
 An empty state explains what is empty, why that may be expected, and the next available action.
@@ -1066,7 +1068,7 @@ Use `ThreeDotsActions` from `src/components/three-dots-actions/` for row actions
 | Direct actions   | Show at most three frequent row actions directly. Use built-in view/edit/delete props first and `directActions` for a feature-specific `mdi:` action; place every remaining action in the three-dot menu. |
 | Server-side data | When the API supports server-side pagination, search, sorting, or filtering, enable the corresponding `serverSide*` props and provide the matching callbacks.     |
 | Loading          | Pass the API loading state through `isLoading`; retain the table geometry while the request is in progress.                                                       |
-| Scoped refresh   | Use `isRefreshing` to retain safe current rows and mark the table as busy. Use `refreshIndicator="none"` in Admissions tables. Use `"circular"` for a reserved spinner outside the table header and `"linear"` for labelled overlay progress where needed. |
+| Scoped refresh   | Use `isRefreshing` to retain safe current rows and mark the table as busy. Student tables use the Student layout's refresh policy to retain rows without a visible refresh loader. Other modules can opt into `"circular"` for a reserved spinner outside the table header or `"linear"` for labelled overlay progress. |
 | Pagination       | Use server-side pagination for API-backed collections that can grow; pass `totalCount` and handle `onServerPagination`.                                           |
 
 **Field-to-filter mapping**
@@ -1398,6 +1400,7 @@ const formik = useFormik({
 - Use `NumericFormatCustom` for numeric and currency inputs; keep the Formik value in the expected numeric contract and validate bounds with Yup.
 - Use `OtpInputField` for fixed-length OTP or verification-code input; validate length, allowed characters, and required state with Yup.
 - Use `PaginatedSearchSelect` for remote option lists; connect selection and validation to Formik and preserve loading, empty, and error states from the fetch contract.
+- Keep field validation messages text-only. Put retry actions for failed lookups in the results dropdown or a separate request feedback region.
 - Use the Standard address components for country, state, and city fields; keep dependent values synchronized and clear state/city when their parent selection changes.
 - Use `CustomDateRangePicker` for general date-range input; map its `[startDate, endDate]` value into Formik and validate the range, required endpoints, and min/max constraints with Yup.
 - Single-input `CustomDateRangePicker` consumers may opt into keyboard entry with `allowManualInput`. It strictly parses the configured `dateFormat`, validates date order and picker constraints, and emits `[null, null]` for incomplete or invalid drafts. Keep required-range validation in the owning form. The calendar icon remains a keyboard-accessible button. Use `referenceDate` to choose the initial calendar month when the range is empty; selected ranges take precedence.
@@ -1576,6 +1579,7 @@ scrolling. Do not copy these section or field styles into individual views.
 **Rules**
 
 - Use the shared MUI/theme drawer configuration and the existing feature drawer pattern; do not create a second drawer primitive.
+- Visible modal drawer backdrops use the same 4 px blur as form and confirmation dialogs. Leave explicitly invisible backdrops transparent.
 - Use Title Case for every visible drawer title, following the dialog title rule above. Preserve user-entered record names inside dynamic titles.
 - Keep the drawer width, responsive behavior, close behavior, and paper styling consistent with the theme configuration.
 - Keep the drawer body independently scrollable when content can exceed the viewport; keep primary actions visible and keyboard accessible.

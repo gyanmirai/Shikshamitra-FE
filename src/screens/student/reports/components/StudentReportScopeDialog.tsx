@@ -7,8 +7,9 @@ import { Iconify } from 'src/components/iconify';
 import { fDateTime, formatStr } from 'src/utils/format-time';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { FormSectionCard } from 'src/components/form-section-card';
+import { skeletonReducedMotionSx } from 'src/theme/styles/skeleton';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import { Stack, Button, Typography, DialogActions, LinearProgress } from '@mui/material';
+import { Stack, Button, Skeleton, Typography, DialogActions } from '@mui/material';
 import { useGetStudentRecordsDirectoryOptionsQuery } from 'src/redux/student/records/student-records-api';
 
 import { studentReportTitle } from '../utils/compliance-report-model';
@@ -27,15 +28,19 @@ export default function StudentReportScopeDialog({
     { skip: !canReadOptions }
   );
   const data = options.currentData;
+  const loading = options.isFetching && !data && !options.isError;
   const name = (
     id: string | undefined,
     choices: { id: string; name: string }[] | undefined,
     all: string
-  ) =>
-    !id
-      ? all
-      : (choices?.find((choice) => choice.id === id)?.name ??
-        'Unavailable in your current academic scope');
+  ) => {
+    if (!id) return all;
+    if (loading) return undefined;
+    return (
+      choices?.find((choice) => choice.id === id)?.name ??
+      'Unavailable in your current academic scope'
+    );
+  };
   const facts = [
     ['Report', studentReportTitle(job.reportType)],
     ['Created', fDateTime(job.creationTime, formatStr.split.dateTime)],
@@ -76,21 +81,30 @@ export default function StudentReportScopeDialog({
           icon={GlobalIcons.report}
           descriptionTooltip="Generation and regeneration use this saved scope. Current policy and access are rechecked before creating or downloading a file."
         >
-          {options.isFetching && <LinearProgress aria-label="Resolving report scope" />}
           {options.isError && (
             <Typography role="alert" variant="body2" color="error.main">
               Academic labels could not be loaded. Saved filters remain intact.
             </Typography>
           )}
-          <Stack spacing={1}>
+          <Stack
+            spacing={1}
+            role="region"
+            aria-label="Saved report scope"
+            aria-busy={options.isFetching}
+            sx={skeletonReducedMotionSx}
+          >
             {facts.map(([label, value]) => (
               <Stack key={label} spacing={0.25}>
                 <Typography variant="caption" color="text.secondary">
                   {label}
                 </Typography>
-                <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-                  {value}
-                </Typography>
+                {value === undefined ? (
+                  <Skeleton width="50%" height={22} />
+                ) : (
+                  <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                    {value}
+                  </Typography>
+                )}
               </Stack>
             ))}
           </Stack>

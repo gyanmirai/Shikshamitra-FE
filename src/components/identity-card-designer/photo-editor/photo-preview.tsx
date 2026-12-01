@@ -1,7 +1,7 @@
 import type { PointerEvent } from 'react';
 
 import { useRef, useEffect } from 'react';
-import { Box, Typography } from '@mui/material';
+import { Box, Skeleton, Typography } from '@mui/material';
 
 import { context, fullMask, renderPhoto } from './image-processing';
 import { toSourcePoint, imageTransform, DEFAULT_SETTINGS } from './geometry';
@@ -12,6 +12,7 @@ export function PhotoPreview({ editor, disabled }: { editor: PhotoEditorState; d
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gesture = useRef<{ x: number; y: number; imageX: number; imageY: number; last?: { x: number; y: number } } | null>(null);
   const { source, mask, settings, before, version } = editor;
+  const loading = !source && !editor.error;
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !source || !mask) return;
@@ -40,11 +41,27 @@ export function PhotoPreview({ editor, disabled }: { editor: PhotoEditorState; d
   }
   return (
     <Box sx={{ minWidth: 0, position: { md: 'sticky' }, top: 0, alignSelf: 'start' }}>
-      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 240, p: 2, bgcolor: 'background.neutral', border: 1, borderColor: 'divider', borderRadius: 1 }}>
+      <Box
+        role="group"
+        aria-label={loading ? 'Loading photo' : 'Photo preview'}
+        aria-busy={loading}
+        sx={{
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          minHeight: 240,
+          p: 2,
+          bgcolor: 'background.neutral',
+          border: 1,
+          borderColor: 'divider',
+          borderRadius: 1,
+        }}
+      >
+        {loading && <Skeleton variant="rounded" width={180} height={208} />}
         <canvas
           ref={canvasRef}
           aria-label={before ? 'Original photo preview' : 'Edited photo preview. Use position controls or drag to reposition.'}
-          style={{ display: 'block', maxWidth: '100%', maxHeight: '56vh', objectFit: 'contain', touchAction: 'none', cursor: disabled ? 'default' : editor.tool === 'move' ? 'grab' : 'crosshair' }}
+          style={{ display: loading ? 'none' : 'block', maxWidth: '100%', maxHeight: '56vh', objectFit: 'contain', touchAction: 'none', cursor: disabled ? 'default' : editor.tool === 'move' ? 'grab' : 'crosshair' }}
           onPointerDown={(event) => {
             if (disabled || before || !source || !mask) return;
             const p = point(event); event.currentTarget.setPointerCapture(event.pointerId);

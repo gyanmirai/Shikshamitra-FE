@@ -5,7 +5,7 @@ import dayjs from 'dayjs';
 import { useState } from 'react';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { StudentFeedback } from 'src/components/student-feedback';
-import { Box, Button, Skeleton, Typography, LinearProgress } from '@mui/material';
+import { Box, Button, Skeleton, Typography } from '@mui/material';
 import { DashboardSectionCard } from 'src/screens/academic/AcademicDashboard/Components/DashboardSectionCard';
 
 import { sectionTitles } from '../dashboard-access';
@@ -37,56 +37,55 @@ export default function StudentDashboardSection({
         </Button>
       }
     >
-      {isFetching && (
-        <LinearProgress aria-label={`Refreshing ${sectionTitles[input.section]}`} sx={{ mb: 1 }} />
-      )}
-      {isError ? (
-        <StudentFeedback
-          notificationKey="STU-0723"
-          presentation="toast"
-          severity="error"
-          action={
-            <Button color="inherit" onClick={() => refetch()}>
-              Retry
-            </Button>
-          }
-        >
-          Unable to load {sectionTitles[input.section].toLowerCase()}. Other sections remain
-          available.
-        </StudentFeedback>
-      ) : data ? (
-        <>
-          <StudentDashboardMetrics metrics={data.metrics} permissions={permissions} />
-          {input.section === 'records' &&
-            hasGrantedPermission(permissions, 'Students.Records.StudentList.View') && (
-              <Box sx={{ mt: 1 }}>
-                <Button
-                  size="small"
-                  onClick={() => setShowStrength(!showStrength)}
-                  aria-expanded={showStrength}
-                  aria-controls="student-class-strength"
-                  sx={{ minHeight: 44 }}
-                >
-                  {showStrength ? 'Hide class strength' : 'View class strength'}
-                </Button>
-                {showStrength && (
-                  <Box id="student-class-strength">
-                    <StudentDashboardStrength rows={data.classStrength} />
-                  </Box>
-                )}
-              </Box>
-            )}
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
-            Updated {dayjs(data.generatedAt).format('DD MMM YYYY, hh:mm A')}
-          </Typography>
-        </>
-      ) : (
-        <Skeleton
-          variant="rounded"
-          height={180}
-          aria-label={`Loading ${sectionTitles[input.section]}`}
-        />
-      )}
+      <Box role="region" aria-label={sectionTitles[input.section]} aria-busy={isFetching}>
+        {isError ? (
+          <StudentFeedback
+            notificationKey="STU-0723"
+            presentation="toast"
+            severity="error"
+            action={
+              <Button color="inherit" onClick={() => refetch()}>
+                Retry
+              </Button>
+            }
+          >
+            Unable to load {sectionTitles[input.section].toLowerCase()}. Other sections remain
+            available.
+          </StudentFeedback>
+        ) : data ? (
+          <>
+            <StudentDashboardMetrics metrics={data.metrics} permissions={permissions} />
+            {input.section === 'records' &&
+              hasGrantedPermission(permissions, 'Students.Records.StudentList.View') && (
+                <Box sx={{ mt: 1 }}>
+                  <Button
+                    size="small"
+                    onClick={() => setShowStrength(!showStrength)}
+                    aria-expanded={showStrength}
+                    aria-controls="student-class-strength"
+                    sx={{ minHeight: 44 }}
+                  >
+                    {showStrength ? 'Hide class strength' : 'View class strength'}
+                  </Button>
+                  {showStrength && (
+                    <Box id="student-class-strength">
+                      <StudentDashboardStrength rows={data.classStrength} />
+                    </Box>
+                  )}
+                </Box>
+              )}
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
+              Updated {dayjs(data.generatedAt).format('DD MMM YYYY, hh:mm A')}
+            </Typography>
+          </>
+        ) : (
+          <Skeleton
+            variant="rounded"
+            height={180}
+            aria-label={`Loading ${sectionTitles[input.section]}`}
+          />
+        )}
+      </Box>
     </DashboardSectionCard>
   );
 }

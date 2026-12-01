@@ -4,6 +4,7 @@ import type { CreateUpdateAdmissionForm } from 'src/redux/student/admissions/adm
 
 import { shikshaMitraToast } from 'src/components/toast';
 
+import { getSectionStepId } from './form-step-groups';
 import { isLockedInquiryField } from './inquiry-default-fields';
 import { addressOrderMessage, getAddressOrderViolations } from './form-address-dependencies';
 import {
@@ -49,12 +50,15 @@ export function reorderFormBuilder(
     return true;
   };
   if (activeId.startsWith('section:') && overId.startsWith('section:')) {
-    const from = formik.values.sections.findIndex(
-      (section) => `section:${section.id}` === activeId
-    );
-    const to = formik.values.sections.findIndex((section) => `section:${section.id}` === overId);
+    const sections = [...formik.values.sections].sort((a, b) => a.displayOrder - b.displayOrder);
+    const from = sections.findIndex((section) => `section:${section.id}` === activeId);
+    const to = sections.findIndex((section) => `section:${section.id}` === overId);
     if (from < 0 || to < 0) return;
-    const sections = [...formik.values.sections];
+    if (
+      formik.values.layoutType === 1 &&
+      getSectionStepId(sections[from]) !== getSectionStepId(sections[to])
+    )
+      return;
     const [moved] = sections.splice(from, 1);
     sections.splice(to, 0, moved);
     saveMove(sections.map((section, index) => ({ ...section, displayOrder: index })));

@@ -43,6 +43,7 @@ import {
 } from 'src/screens/student/admissions/admission-inquiry-model';
 
 import { projectPublicInquirySections } from './public-inquiry-schema';
+import { type SiblingReview, VerifiedSiblingDialog } from './verified-sibling-dialog';
 import {
   publicAcademicError,
   PublicAcademicField,
@@ -434,8 +435,11 @@ function InquiryForm({
   const { readingPhoto, onPhotoReading } = useAdmissionPhotoReads();
   const formRef = useRef<HTMLFormElement>(null);
   const lastFocusedSubmit = useRef(0);
+  const reviewRequested = useRef(false);
   const [requestError, setRequestError] = useState('');
+  const [siblingReview, setSiblingReview] = useState<SiblingReview | null>(null);
   const submission = useRef<{ payload: string; requestId?: string } | null>(null);
+  const inquiryUrl = `${apiBase}/public/admission-inquiries/${encodeURIComponent(token)}`;
   const sections = projectPublicInquirySections(context.form?.sections ?? [])
     .map((section) => ({
       ...section,
@@ -488,7 +492,7 @@ function InquiryForm({
     initialValues,
     validationSchema,
     onSubmit: async (values) => {
-      if (readingPhoto) return;
+      if (readingPhoto || siblingReview) return;
       setRequestError('');
       const visibleFields = sections
         .filter(
@@ -554,8 +558,9 @@ function InquiryForm({
           })),
       };
 
-      try {
-        const serializedPayload = JSON.stringify(payload);
+      const sendInquiry = (verified?: { studentId: string; accessToken: string }) => {
+        const body = verified ? { ...payload, siblingStudentId: verified.studentId } : payload;
+        const serializedPayload = JSON.stringify(body);
         if (submission.current?.payload !== serializedPayload) {
           let requestId: string | undefined;
           try {
@@ -565,14 +570,29 @@ function InquiryForm({
           }
           submission.current = { payload: serializedPayload, requestId };
         }
-        const response = await fetch(
-          `${apiBase}/public/admission-inquiries/${encodeURIComponent(token)}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...payload, requestId: submission.current.requestId }),
-          }
-        );
+        return fetch(verified ? `${inquiryUrl}/verified-parent-submissions` : inquiryUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(verified && { Authorization: `Bearer ${verified.accessToken}` }),
+          },
+          body: JSON.stringify({ ...body, requestId: submission.current.requestId }),
+        });
+      };
+
+      if (reviewRequested.current) {
+        setSiblingReview({
+          admissionOfferingId: offering.id,
+          guardianPhone: identity.guardianPhone,
+          guardianEmail: identity.guardianEmail,
+          parentRelationship: identity.parentRelationship,
+          submit: (studentId, accessToken) => sendInquiry({ studentId, accessToken }),
+        });
+        return;
+      }
+
+      try {
+        const response = await sendInquiry();
         if (!response.ok) {
           const failure = await response.json().catch(() => ({}));
           throw new Error(
@@ -591,8 +611,8 @@ function InquiryForm({
     },
   });
   useEffect(() => {
-    onBusy(formik.isSubmitting || readingPhoto);
-  }, [formik.isSubmitting, onBusy, readingPhoto]);
+    onBusy(formik.isSubmitting || readingPhoto || Boolean(siblingReview));
+  }, [formik.isSubmitting, onBusy, readingPhoto, siblingReview]);
   useEffect(() => {
     if (
       !formik.submitCount ||
@@ -630,8 +650,21 @@ function InquiryForm({
     contactRoleField && formik.values.fields[contactRoleField.code]?.toLowerCase() === 'guardian'
   );
 
-  return (
-    <Box component="form" ref={formRef} noValidate onSubmit={formik.handleSubmit}>
+  const inquiryForm = (
+    <Box
+      component="form"
+      ref={formRef}
+      noValidate
+      onSubmit={(event) => {
+        if (formik.isSubmitting || siblingReview) {
+          event.preventDefault();
+          return;
+        }
+        const { submitter } = event.nativeEvent as SubmitEvent;
+        reviewRequested.current = submitter?.getAttribute('value') === 'link-sibling';
+        formik.handleSubmit(event);
+      }}
+    >
       <Stack spacing={2}>
         {context.form && (
           <>
@@ -755,16 +788,44 @@ function InquiryForm({
             {requestError}
           </StudentFeedback>
         )}
-        <Button
-          type="submit"
-          size="small"
-          variant="contained"
-          disabled={readingPhoto || formik.isSubmitting}
-          sx={{ minHeight: 44 }}
-        >
-          {formik.isSubmitting ? 'Sending inquiry...' : 'Send inquiry'}
-        </Button>
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} justifyContent="flex-end">
+          <Button
+            type="submit"
+            size="small"
+            variant="contained"
+            disabled={readingPhoto || formik.isSubmitting}
+            sx={{ minHeight: 44 }}
+          >
+            {formik.isSubmitting && !reviewRequested.current
+              ? 'Sending inquiry...'
+              : 'Send inquiry'}
+          </Button>
+          <Button
+            type="submit"
+            value="link-sibling"
+            size="small"
+            variant="outlined"
+            disabled={readingPhoto || formik.isSubmitting}
+            sx={{ minHeight: 44 }}
+          >
+            Link a sibling
+          </Button>
+        </Stack>
       </Stack>
     </Box>
+  );
+
+  return (
+    <>
+      {inquiryForm}
+      {siblingReview && (
+        <VerifiedSiblingDialog
+          inquiryUrl={inquiryUrl}
+          review={siblingReview}
+          onClose={() => setSiblingReview(null)}
+          onSubmitted={onSubmitted}
+        />
+      )}
+    </>
   );
 }

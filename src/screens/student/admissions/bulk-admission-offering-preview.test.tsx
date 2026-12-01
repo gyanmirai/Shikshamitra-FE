@@ -44,18 +44,16 @@ const renderPreview = (result: BulkAdmissionOfferingResult | null, canCreate = t
   );
 
 describe('Bulk offering preview', () => {
-  it('uses the existing section card with clear class identity and inactive creation outcome', () => {
+  it('shows the preview table directly below the shared card header', () => {
     renderPreview(preview([item]));
     expect(
       screen.getByRole('heading', { name: 'Preview Offerings' }).closest('section')
     ).not.toBeNull();
-    expect(screen.getByText('1 Class')).toBeVisible();
-    expect(screen.getByText('1 Offering')).toBeVisible();
-    expect(screen.getByText('General')).toBeVisible();
-    expect(screen.getByText('Inquiry First')).toBeVisible();
-    expect(screen.getByText(/Initial status:/)).toHaveTextContent(
-      'Initial status: Inactive. Activate from the Offering List when ready.'
-    );
+    expect(screen.getByRole('button', { name: 'Preview Offerings information' })).toBeVisible();
+    ['1 Class', '1 Offering', 'General', 'Inquiry First'].forEach((text) => {
+      expect(screen.queryByText(text)).not.toBeInTheDocument();
+    });
+    expect(screen.queryByText(/Initial status:/)).not.toBeInTheDocument();
     const table = screen.getByRole('table', { name: 'Offerings to Create table' });
     expect(
       within(table)
@@ -75,21 +73,14 @@ describe('Bulk offering preview', () => {
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
   });
 
-  it('shows the configured track and entry mode alongside the plural offering count', () => {
-    render(
-      <BulkAdmissionOfferingPreview
-        preview={preview([item, { ...item, standardId: 'class-2', code: 'ADM-CLASS-2' }])}
-        canCreate
-        standardNameById={{ 'class-1': 'Class 1', 'class-2': 'Class 2' }}
-        track={1}
-        entryMode={1}
-      />
-    );
+  it('shows each class in the table without batch count labels', () => {
+    renderPreview(preview([item, { ...item, standardId: 'class-2', code: 'ADM-CLASS-2' }]));
 
-    expect(screen.getByText('2 Classes')).toBeVisible();
-    expect(screen.getByText('2 Offerings')).toBeVisible();
-    expect(screen.getByText('RTE')).toBeVisible();
-    expect(screen.getByText('Direct Registration')).toBeVisible();
+    const table = within(screen.getByRole('table', { name: 'Offerings to Create table' }));
+    expect(table.getByRole('rowheader', { name: 'Class 1' })).toBeVisible();
+    expect(table.getByRole('rowheader', { name: 'Class 2' })).toBeVisible();
+    expect(screen.queryByText('2 Classes')).not.toBeInTheDocument();
+    expect(screen.queryByText('2 Offerings')).not.toBeInTheDocument();
   });
 
   it('shows each blocked class issue once in its own row instead of a repeated warning paragraph', () => {

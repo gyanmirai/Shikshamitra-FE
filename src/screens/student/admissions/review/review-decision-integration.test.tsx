@@ -41,11 +41,10 @@ it('records a reasoned rejection with the application concurrency token and no R
   expect(screen.queryByRole('button', { name: /review|offer/i })).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Reject' }));
   const dialog = within(screen.getByRole('dialog'));
-  await user.type(
-    dialog.getByLabelText('Reason *'),
-    'The submitted evidence does not meet the criteria.'
-  );
-  await user.click(dialog.getByRole('button', { name: 'Reject Application' }));
+  fireEvent.change(dialog.getByLabelText('Reason *'), {
+    target: { value: 'The submitted evidence does not meet the criteria.' },
+  });
+  await user.click(dialog.getByRole('button', { name: 'Reject' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(body).toEqual({
     concurrencyStamp: 'stamp',
@@ -98,7 +97,12 @@ it.each(['waitlist', 'reject'] as const)(
       })
     );
     renderReviewUi(
-      <ApplicationDecisionCard compact application={application} journeyCompleted={false} />,
+      <ApplicationDecisionCard
+        compact
+        simplified={false}
+        application={application}
+        journeyCompleted={false}
+      />,
       ['Students.Admissions.Applications.Add']
     );
     fireEvent.click(

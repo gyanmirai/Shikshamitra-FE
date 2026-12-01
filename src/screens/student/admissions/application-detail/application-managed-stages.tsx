@@ -23,6 +23,9 @@ export function ApplicationManagedStages({
   onDeferFeeCollection,
   compact = false,
   selectedStage,
+  documentHeaderActions,
+  paymentHeaderActions,
+  showStageTitle = true,
   showCompletionAction = true,
   onReadinessChange,
   onOpenAssessments,
@@ -39,6 +42,9 @@ export function ApplicationManagedStages({
   onDeferFeeCollection?: (reason: string) => Promise<boolean>;
   compact?: boolean;
   selectedStage?: AdmissionApplicationStage;
+  documentHeaderActions?: HTMLElement | null;
+  paymentHeaderActions?: HTMLElement | null;
+  showStageTitle?: boolean;
   showCompletionAction?: boolean;
   onReadinessChange?: ApplicationStageReadinessHandler;
   onOpenAssessments?: (url: string) => void;
@@ -81,7 +87,8 @@ export function ApplicationManagedStages({
     <Stack
       spacing={1}
       sx={
-        stage?.stageType === 4 || (compact && stage?.documentVerificationEnabled)
+        stage?.stageType === 4 ||
+        (compact && (stage?.documentVerificationEnabled || (stage?.assessmentEnabled && !historical)))
           ? { flex: 1, minWidth: 0, minHeight: 0 }
           : undefined
       }
@@ -106,8 +113,11 @@ export function ApplicationManagedStages({
           advancing={actions.advancing}
           onComplete={actions.onComplete}
           onFeeSelectionStateChange={onFeeSelectionStateChange}
+          currentStageName={selectedIsCurrent ? undefined : stageProps.currentStage?.name}
           onDeferCollection={onDeferFeeCollection}
           compact={compact}
+          showStageTitle={showStageTitle}
+          headerActions={paymentHeaderActions}
           readOnly={historical}
           showCompletionAction={showCompletionAction}
           onReadinessChange={onReadinessChange}
@@ -129,6 +139,7 @@ export function ApplicationManagedStages({
         canAdvance={canAdvance}
         admissionOfferingId={application.admissionOfferingId}
         compact={compact}
+        showStageTitle={showStageTitle}
         selectedStageId={selectedStage?.id}
         showCompletionAction={showCompletionAction}
         onReadinessChange={onReadinessChange}
@@ -140,6 +151,8 @@ export function ApplicationManagedStages({
         {...stageProps}
         canAdvance={canAdvance}
         layout={compact ? 'table' : 'cards'}
+        headerActions={documentHeaderActions}
+        showStageTitle={showStageTitle}
         selectedStageId={selectedStage?.id}
         showCompletionAction={showCompletionAction}
         onReadinessChange={onReadinessChange}

@@ -4,7 +4,6 @@ import type { Theme } from '@mui/material/styles';
 import type { StudentOnboardingCase } from 'src/redux/student/onboarding/student-onboarding-types';
 
 import { ValidationError } from 'yup';
-import { visuallyHidden } from '@mui/utils';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import { useRef, useState, useEffect } from 'react';
@@ -67,6 +66,11 @@ const sectionId = (view?: StudentSetupView | null) =>
     : view === 'credentials'
       ? 'quick-setup-login'
       : 'quick-setup-academic';
+
+const inactiveDocumentStageNotices = new Set([
+  'This document verification stage is read-only.',
+  'Documents can be prepared now. Continue admission from the current journey stage.',
+]);
 
 const setupActionStatus = {
   later: 'Saving student setup',
@@ -161,31 +165,26 @@ export default function StudentQuickSetupPage({
   // These subscriptions share the existing child queries and RTK Query cache keys.
   const loginSummary = useGetStudentOnboardingCredentialsQuery(student.id, summaryOptions);
   const documentSummary = useGetStudentOnboardingWorkflowDocumentsQuery(student.id, summaryOptions);
-  const emailCount = new Set(
-    loginSummary.currentData?.recipients
-      .map((recipient) => recipient.email?.trim().toLowerCase())
-      .filter(Boolean)
-  ).size;
-  const acceptedDocuments = documentSummary.currentData
-    ?.flatMap((stage) => stage.requirements)
-    .filter((requirement) => requirement.status === 'accepted').length;
-  const pendingDocuments =
-    documentSummary.currentData
-      ?.flatMap((stage) => stage.requirements)
-      .filter(
-        (requirement) =>
-          requirement.isRequired &&
-          !['accepted', 'waived', 'notRequired'].includes(requirement.status)
-      ).length ?? 0;
+  const documentRequirements =
+    documentSummary.currentData?.flatMap((stage) => stage.requirements) ?? [];
+  const pendingDocuments = documentRequirements.filter(
+    ({ isRequired, status: documentStatus }) =>
+      isRequired && !['accepted', 'waived', 'notRequired'].includes(documentStatus)
+  ).length;
+  // The admissions API includes lifecycle notices alongside actual blockers on inactive stages.
   const documentsNeedAttention =
     pendingDocuments > 0 ||
+    documentRequirements.some((requirement) => requirement.blockers.length > 0) ||
     Boolean(
-      documentSummary.currentData?.some(
-        (stage) =>
-          stage.blockers?.length ||
-          stage.requirements.some((requirement) => requirement.blockers?.length)
+      documentSummary.currentData?.some(({ blockers, isActive }) =>
+        blockers.some((blocker) => isActive || !inactiveDocumentStageNotices.has(blocker))
       )
     );
+  const resolvedDocumentLabel = documentRequirements.some(({ status: value }) => value === 'waived')
+    ? 'Resolved'
+    : documentRequirements.some(({ status: value }) => value === 'accepted')
+      ? 'Approved'
+      : undefined;
 
   useEffect(() => {
     setLoginOpen(initialSection === 'credentials');
@@ -657,38 +656,11 @@ export default function StudentQuickSetupPage({
                     onExpandedChange={setLoginOpen}
                     disabled={busy || editor.readError || scopeChanged}
                     summary={
-                      !loginSummary.currentData && !loginSummary.isError ? (
-                        <Skeleton width={160} />
-                      ) : (
-                        <Stack
-                          direction="row"
-                          spacing={1}
-                          alignItems="center"
-                          justifyContent="flex-end"
-                          useFlexGap
-                          flexWrap="wrap"
-                        >
-                          <Typography
-                            variant="body2"
-                            color={
-                              loginSummary.isError
-                                ? 'error.main'
-                                : emailCount
-                                  ? 'success.main'
-                                  : 'text.secondary'
-                            }
-                          >
-                            {loginSummary.isError
-                              ? 'Login details unavailable'
-                              : emailCount
-                                ? `${emailCount} email ${emailCount === 1 ? 'address' : 'addresses'} saved`
-                                : 'No email saved'}
-                          </Typography>
-                          {credentialSelection.selectedCount > 0 && (
-                            <Label>{credentialSelection.selectedCount} selected</Label>
-                          )}
-                        </Stack>
-                      )
+                      loginSummary.isError ? (
+                        <Label color="error">Login details unavailable</Label>
+                      ) : credentialSelection.selectedCount > 0 ? (
+                        <Label>{credentialSelection.selectedCount} selected</Label>
+                      ) : undefined
                     }
                   >
                     <StudentOnboardingPortalAccounts
@@ -750,45 +722,24 @@ export default function StudentQuickSetupPage({
                 sectionId="quick-setup-documents"
                 title="Admission & Documents"
                 icon="mdi:file-document-check-outline"
-                help="View admission approval and the required documents."
+                help="View document requirements and review results."
                 expanded={documentsOpen}
                 onExpandedChange={setDocumentsOpen}
                 disabled={busy || editor.readError || scopeChanged}
                 summary={
-                  <Stack
-                    direction="row"
-                    spacing={1}
-                    alignItems="center"
-                    justifyContent="flex-end"
-                    useFlexGap
-                    flexWrap="wrap"
-                  >
-                    {current ? (
-                      <Label color={current.admissionConfirmed === true ? 'success' : 'warning'}>
-                        {current.admissionConfirmed === true
-                          ? 'Admission approved'
-                          : current.admissionConfirmed === false
-                            ? 'Admission pending'
-                            : 'Admission unavailable'}
-                      </Label>
-                    ) : (
-                      <Skeleton width={120} height={24} aria-label="Loading admission details" />
-                    )}
-                    <Typography
-                      variant="body2"
-                      color={documentsNeedAttention ? 'warning.main' : 'text.secondary'}
-                    >
-                      {documentSummary.isError
-                        ? 'Documents unavailable'
-                        : documentsNeedAttention
-                          ? pendingDocuments
-                            ? `${pendingDocuments} ${pendingDocuments === 1 ? 'document' : 'documents'} to review`
-                            : 'Review documents'
-                          : acceptedDocuments !== undefined
-                            ? `${acceptedDocuments} accepted ${acceptedDocuments === 1 ? 'document' : 'documents'}`
-                            : 'Loading documents…'}
-                    </Typography>
-                  </Stack>
+                  documentSummary.isError ? (
+                    <Label color="error">Documents unavailable</Label>
+                  ) : !documentSummary.currentData ? (
+                    <Skeleton width={120} height={24} aria-label="Loading documents" />
+                  ) : documentsNeedAttention ? (
+                    <Label color="warning">
+                      {pendingDocuments
+                        ? `${pendingDocuments} ${pendingDocuments === 1 ? 'document' : 'documents'} to review`
+                        : 'Review documents'}
+                    </Label>
+                  ) : (
+                    resolvedDocumentLabel && <Label color="success">{resolvedDocumentLabel}</Label>
+                  )
                 }
               >
                 <Box
@@ -920,7 +871,17 @@ export default function StudentQuickSetupPage({
           component="span"
           role="status"
           aria-label={saving ? setupActionStatus[saving] : undefined}
-          sx={visuallyHidden}
+          sx={{
+            position: 'absolute',
+            width: '1px',
+            height: '1px',
+            m: '-1px',
+            p: 0,
+            border: 0,
+            overflow: 'hidden',
+            whiteSpace: 'nowrap',
+            clipPath: 'inset(50%)',
+          }}
         >
           {saving ? setupActionStatus[saving] : null}
         </Box>

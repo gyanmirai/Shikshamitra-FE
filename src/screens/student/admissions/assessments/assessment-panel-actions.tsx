@@ -4,7 +4,11 @@ import type { ManagedApplicationAssessment } from 'src/redux/student/admissions/
 import { Stack, Button } from '@mui/material';
 
 import { useAssessmentPermissions } from './use-assessment-permissions';
-import { canWaiveAssessment, assessmentActionLabels } from './assessment-action-model';
+import {
+  canWaiveAssessment,
+  assessmentActionLabels,
+  savedAssessmentAttendance,
+} from './assessment-action-model';
 
 import type { AssessmentAction } from './assessment-action-model';
 
@@ -28,10 +32,18 @@ export function AssessmentPanelActions({
   emptyContent,
 }: Props) {
   const permissions = useAssessmentPermissions();
+  const editingAttendance = Boolean(savedAssessmentAttendance(assessment));
+  const attendanceAction = {
+    action: 'attendance' as const,
+    allowed: assessment.canRecordAttendance && permissions.attendance,
+  };
+  const resultAction = {
+    action: 'result' as const,
+    allowed: assessment.canRecordResult && permissions.results,
+  };
   const actions: { action: AssessmentAction; allowed: boolean }[] = [
     { action: 'book', allowed: assessment.canBook && permissions.book },
-    { action: 'attendance', allowed: assessment.canRecordAttendance && permissions.attendance },
-    { action: 'result', allowed: assessment.canRecordResult && permissions.results },
+    ...(editingAttendance ? [resultAction, attendanceAction] : [attendanceAction, resultAction]),
     { action: 'retake', allowed: assessment.canRetake && permissions.book },
     { action: 'cancel', allowed: assessment.canCancel && permissions.book },
     { action: 'waive', allowed: permissions.waive && canWaiveAssessment(assessment) },
@@ -60,8 +72,10 @@ export function AssessmentPanelActions({
             : action === 'book' && assessment.policy.schedulingEnabled
               ? compact
                 ? 'Book Assessment Slot'
-                : 'Book Session'
-              : assessmentActionLabels[action]}
+                : 'Assign Slot'
+              : action === 'attendance' && editingAttendance
+                ? 'Edit Attendance'
+                : assessmentActionLabels[action]}
         </Button>
       ))}
       {canAdvance && (

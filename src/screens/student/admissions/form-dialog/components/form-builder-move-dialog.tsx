@@ -6,41 +6,32 @@ import Typography from '@mui/material/Typography';
 import CustomSelect from 'src/components/custom-select';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 
-import type { getFieldMoveDestinations } from '../form-builder-field-move';
-
 type Props = {
-  name: string;
-  address: boolean;
-  destinations: ReturnType<typeof getFieldMoveDestinations>;
+  unit: 'field' | 'address fields' | 'section';
+  description: string;
+  destinations: { value: string; label: string; group: string; reason: string }[];
   onClose: () => void;
-  onMove: (sectionId: string) => string | undefined;
+  onMove: (destinationId: string) => string | undefined;
 };
 
-export function FormBuilderMoveFieldDialog({
-  name,
-  address,
-  destinations,
-  onClose,
-  onMove,
-}: Props) {
+export function FormBuilderMoveDialog({ unit, description, destinations, onClose, onMove }: Props) {
   const [destination, setDestination] = useState('');
   const [error, setError] = useState('');
   const enabled = destinations.some((option) => !option.reason);
+  const destinationType = unit === 'section' ? 'step' : 'section';
   return (
     <ConfirmDialog
       open
       icon={null}
-      title={address ? 'Move address fields' : 'Move field'}
+      title={`Move ${unit}`}
       onClose={onClose}
       content={
         <Stack spacing={1.5}>
-          <Typography variant="body2">
-            {address ? `Move ${name} together to another section.` : name}
-          </Typography>
+          <Typography variant="body2">{description}</Typography>
           <CustomSelect
             fullWidth
             size="small"
-            label="Destination section"
+            label={`Destination ${destinationType}`}
             options={destinations}
             groupKey={destinations.some((option) => option.group) ? 'group' : undefined}
             disabledValues={destinations
@@ -51,7 +42,8 @@ export function FormBuilderMoveFieldDialog({
             value={destination}
             error={Boolean(error)}
             helperText={
-              error || (!enabled ? 'There are no eligible destination sections.' : undefined)
+              error ||
+              (!enabled ? `There are no eligible destination ${destinationType}s.` : undefined)
             }
             onChange={(value) => {
               setDestination(String(value));
@@ -68,7 +60,7 @@ export function FormBuilderMoveFieldDialog({
           disabled={!enabled || !destination}
           onClick={() => setError(onMove(destination) ?? '')}
         >
-          {address ? 'Move fields' : 'Move field'}
+          {unit === 'address fields' ? 'Move fields' : `Move ${unit}`}
         </Button>
       }
     />

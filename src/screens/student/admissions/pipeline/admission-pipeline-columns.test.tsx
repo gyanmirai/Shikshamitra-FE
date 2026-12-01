@@ -1,5 +1,5 @@
 import { vi, it, expect, describe, afterEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import { getCellValueForExport } from 'src/components/customizabaleTable/table-export';
 
 import { buildAdmissionPipelineColumns } from './admission-pipeline-columns';
@@ -130,7 +130,7 @@ describe('Pipeline runtime progress and contextual actions', () => {
     expect(indicator).toHaveAttribute('aria-valuemax', '4');
     expect(indicator).toHaveAttribute('aria-valuetext', 'Step 3 of 4: Payment');
     expect(screen.getByRole('img', { name: 'Assessment: Skipped' })).toBeInTheDocument();
-    expect(exportCell('currentStageName', row)).toBe('Payment 3 Of 4');
+    expect(exportCell('currentStageName', row)).toBe('Payment 3 of 4');
   });
   it('does not fabricate progress for older servers or an unknown current stage', () => {
     const view = renderCell('currentStageName', { currentStageName: 'Assessment' });
@@ -144,23 +144,35 @@ describe('Pipeline runtime progress and contextual actions', () => {
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
   it.each([
-    [2, 'Book assessment'],
+    [2, 'Book Assessment', 'book'],
+    [2, 'Continue'],
     [4, 'Collect fees'],
     [1, 'Complete form'],
     [5, 'Verify documents'],
   ])(
     'opens the existing workspace for stage %s without executing its mutation',
-    (stageType, label) => {
+    (stageType, label, assessmentAction?) => {
       const onOpen = vi.fn();
       const actions = buildAdmissionPipelineColumns(
         (id) => `/application/${id}?returnTo=pipeline`,
         onOpen
       ).find((column) => column.id === 'actions')!;
-      render(<>{actions.render!('', { id: 'app-1', applicationNumber: 'APP-1', stageType })}</>);
+      render(
+        <>
+          {actions.render!('', {
+            id: 'app-1',
+            applicationNumber: 'APP-1',
+            stageType,
+            assessmentAction,
+          })}
+        </>
+      );
       const action = screen.getByRole('link', { name: `${label} APP-1` });
       expect(action).toHaveAttribute('href', '/application/app-1?returnTo=pipeline');
       fireEvent.click(action);
-      expect(onOpen).toHaveBeenCalledExactlyOnceWith('app-1');
+      expect(onOpen).toHaveBeenCalledExactlyOnceWith(
+        ...(assessmentAction ? ['app-1', assessmentAction] : ['app-1'])
+      );
     }
   );
   it.each(progress)('shows the custom tooltip for $name on hover', async (stage) => {
@@ -186,10 +198,28 @@ describe('Pipeline runtime progress and contextual actions', () => {
       </div>
     );
     const segment = screen.getByRole('img', { name: 'Assessment: Skipped' });
-    segment.focus();
+    act(() => segment.focus());
     expect(segment).toHaveFocus();
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Assessment');
     expect(onOpen).not.toHaveBeenCalled();
+  });
+  it('uses one Tab stop and moves between stage segments without opening the row', () => {
+    renderCell('currentStageName', {
+      currentStageName: 'Payment',
+      currentStageInstanceId: 'payment',
+      stageProgress: progress,
+    });
+    const segments = screen.getAllByRole('img');
+    expect(segments.map((segment) => segment.tabIndex)).toEqual([-1, -1, 0, -1]);
+    const current = segments[2];
+    act(() => current.focus());
+    fireEvent.keyDown(current, { key: 'ArrowLeft' });
+    expect(segments[1]).toHaveFocus();
+    expect(segments.map((segment) => segment.tabIndex)).toEqual([-1, 0, -1, -1]);
+    fireEvent.keyDown(segments[1], { key: 'Home' });
+    expect(segments[0]).toHaveFocus();
+    fireEvent.keyDown(segments[0], { key: 'End' });
+    expect(segments[3]).toHaveFocus();
   });
   it('preserves modified-link navigation and exposes only the plain workspace action', () => {
     const onOpen = vi.fn();

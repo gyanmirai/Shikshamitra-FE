@@ -43,16 +43,17 @@ export function FormBuilderDeleteUnit({ name, unit, onDelete, open, onClose, hid
         }
         action={
           <Button
+            type="button"
             size="small"
             variant="contained"
             color="error"
-            aria-label={unit === 'step' ? 'Delete step' : undefined}
+            startIcon={<Iconify icon={GlobalIcons.delete} width={18} />}
             onClick={() => {
               close();
               onDelete();
             }}
           >
-            {unit === 'section' ? 'Delete section' : <Iconify icon={GlobalIcons.delete} width={18} />}
+            {unit === 'section' ? 'Delete section' : 'Delete'}
           </Button>
         }
       />

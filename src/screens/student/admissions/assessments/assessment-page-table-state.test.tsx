@@ -6,24 +6,21 @@ import { configureStore } from '@reduxjs/toolkit';
 import { it, vi, expect, beforeEach } from 'vitest';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
-import { act, render, screen, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
-import {
-  sessionResponse,
-  assessmentResponse,
-} from 'src/redux/student/admissions/assessment-test-fixture';
+import { act, render, screen, within, waitFor, fireEvent } from '@testing-library/react';
+import { assessmentResponse } from 'src/redux/student/admissions/assessment-test-fixture';
 
 import AdmissionAssessmentsScreen from '../admission-assessments';
-import { sessionBookingInput } from './assessment-student-booking-model';
-
-import type { AssessmentSessionSetupDrawerProps } from './assessment-session-setup-drawer';
 
 const mocks = vi.hoisted(() => ({
   book: false,
+  record: false,
+  advance: false,
   canViewApplication: false,
-  setup: null as AssessmentSessionSetupDrawerProps | null,
-  confirm: vi.fn(),
+  manage: false,
+  start: vi.fn(),
   select: undefined as ((rows: any[], checked: boolean) => void) | undefined,
+  selectedIds: new Set<string>() as ReadonlySet<string>,
   table: null as Pick<
     ICustomizableTableProps,
     'filters' | 'onServerFilter' | 'onClearCriteria'
@@ -73,6 +70,12 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
+vi.mock('src/redux/student/admissions/admission-assessments-api', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('src/redux/student/admissions/admission-assessments-api')
+  >()),
+  useBookAssessmentAttemptMutation: () => [mocks.start],
+}));
 vi.mock('src/utils/permissions', () => ({ hasGrantedPermission: () => mocks.canViewApplication }));
 vi.mock('../admission-application-detail', () => ({
   default: ({ applicationId, presentation, returnTo, onClose }: any) => (
@@ -101,12 +104,18 @@ vi.mock('./use-assessment-workspace-data', () => ({
   }),
 }));
 vi.mock('./use-assessment-permissions', () => ({
-  useAssessmentPermissions: () => ({ view: true, book: mocks.book, manageSessions: mocks.book }),
-  canAdvanceAssessmentApplications: () => false,
+  useAssessmentPermissions: () => ({
+    view: true,
+    book: mocks.book,
+    manageSessions: mocks.manage,
+    attendance: mocks.record,
+    results: mocks.record,
+  }),
+  canAdvanceAssessmentApplications: () => mocks.advance,
 }));
 vi.mock('./assessment-workspace-controls', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./assessment-workspace-controls')>()),
-  AssessmentWorkspaceControls: () => null,
+  AssessmentWorkspaceControls: () => <div role="group" aria-label="Assessment academic filters" />,
 }));
 vi.mock('./assessment-applicant-table', () => ({
   AssessmentApplicantTable: ({
@@ -117,16 +126,23 @@ vi.mock('./assessment-applicant-table', () => ({
     onServerFilter,
     onClearCriteria,
     onSelectionChange,
+    selectedIds,
     onDetails,
+    onOpenSlot,
+    onAction,
   }: {
     items: { applicantName: string }[];
     errorContent?: ReactNode;
     noDataText?: ReactNode;
     onSelectionChange?: (rows: any[], checked: boolean) => void;
+    selectedIds: ReadonlySet<string>;
+    onAction?: (row: any, action: 'book') => void;
+    onOpenSlot?: (slotId: string) => void;
     onDetails?: (row: any) => void;
   } & Pick<ICustomizableTableProps, 'filters' | 'onServerFilter' | 'onClearCriteria'>) => {
     mocks.table = { filters, onServerFilter, onClearCriteria };
     mocks.select = onSelectionChange;
+    mocks.selectedIds = selectedIds;
     return (
       <div>
         {items.map((row) => (
@@ -134,6 +150,12 @@ vi.mock('./assessment-applicant-table', () => ({
             {row.applicantName}
             <button type="button" onClick={() => onDetails?.(row)}>
               View assessment
+            </button>
+            <button type="button" onClick={() => onOpenSlot?.('slot-1')}>
+              Open slot
+            </button>
+            <button type="button" onClick={() => onAction?.(row, 'book')}>
+              Assign individual slot
             </button>
           </span>
         ))}
@@ -144,61 +166,56 @@ vi.mock('./assessment-applicant-table', () => ({
 }));
 vi.mock('../admission-academic-filters', () => ({ AdmissionAcademicFilters: () => null }));
 vi.mock('../admission-query-error', () => ({ AdmissionQueryError: () => null }));
-vi.mock('./assessment-session-setup-drawer', () => ({
-  AssessmentSessionSetupDrawer: (props: AssessmentSessionSetupDrawerProps) => {
-    mocks.setup = props;
-    return null;
-  },
-}));
-vi.mock('./assessment-student-booking-drawer', () => ({
-  AssessmentStudentBookingDrawer: ({ rows, scopes, onCreateSession, createdSession }: any) => (
-    <div data-testid="student-booking">
-      {rows.map((row: any) => row.applicantName).join(', ')} · {scopes.length} scopes
-      <span data-testid="booking-capability">
-        {rows.map((row: any) => String(row.assessment.canBook)).join(', ')}
-      </span>
-      {onCreateSession && (
-        <button type="button" onClick={onCreateSession}>
-          Create from booking
-        </button>
-      )}
-      {createdSession?.name}
+vi.mock('./assessment-action-dialog', () => ({
+  AssessmentActionDialog: ({
+    action,
+    assessment,
+  }: {
+    action: string;
+    assessment: typeof assessmentResponse;
+  }) => (
+    <div role="dialog" aria-label={action === 'book' ? 'Book existing slot' : action}>
+      {assessment.attempts[0]?.id}
     </div>
   ),
 }));
-vi.mock('./assessment-sessions-panel', () => ({
-  AssessmentSessionsPanel: ({ onSelect }: { onSelect: (session: any) => void }) => (
-    <button type="button" onClick={() => onSelect({ id: 'session-1', name: 'QA Exam' })}>
-      View QA Exam
-    </button>
-  ),
-}));
-vi.mock('./assessment-session-details-drawer', () => ({
-  AssessmentSessionDetailsDrawer: ({ session, onClose }: { session: any; onClose: () => void }) => (
-    <div role="dialog" aria-label={`Session details: ${session.name}`}>
+vi.mock('./assessment-scheduled-slot-dialog', () => ({
+  AssessmentScheduledSlotDialog: ({ id, onClose }: { id: string; onClose: () => void }) => (
+    <div role="dialog" aria-label="Scheduled Slot">
+      {id}
       <button type="button" onClick={onClose}>
-        Close session details
+        Close slot
       </button>
     </div>
   ),
 }));
-vi.mock('src/redux/student/admissions/admission-assessment-planning-api', () => ({
-  usePreviewAssessmentSessionMutation: () => [vi.fn()],
-  useConfirmAssessmentSessionMutation: () => [
-    (body: unknown) => ({ unwrap: () => mocks.confirm(body) }),
-  ],
-  useUpdateSharedAssessmentSessionMutation: () => [vi.fn()],
-  useCancelSharedAssessmentSessionMutation: () => [vi.fn()],
-  useLazyGetAssessmentInterviewersQuery: () => [vi.fn()],
-  useGetAssessmentSessionResourcesQuery: () => ({}),
-  useGetAssessmentSessionWorkbenchQuery: () => ({}),
+vi.mock('./assessment-slot-assignment-dialog', () => ({
+  AssessmentSlotAssignmentDialog: ({
+    rows,
+    onSaved,
+  }: {
+    rows: { applicantName: string; assessment: { canBook: boolean } }[];
+    onSaved: () => void;
+  }) => (
+    <div role="dialog" aria-label="Assign Slot" data-testid="student-booking">
+      {rows.map((row) => row.applicantName).join(', ')}
+      <span data-testid="booking-capability">
+        {rows.map((row) => String(row.assessment.canBook)).join(', ')}
+      </span>
+      <button type="button" onClick={onSaved}>
+        Save assignments
+      </button>
+    </div>
+  ),
 }));
 
 beforeEach(() => {
-  mocks.setup = null;
-  mocks.confirm.mockReset();
+  mocks.manage = true;
   mocks.workbench.academic.standardId = '';
   mocks.book = false;
+  mocks.start.mockReset();
+  mocks.record = false;
+  mocks.advance = false;
   mocks.canViewApplication = false;
   mocks.workbench.scopes.currentData = [];
   mocks.workbench.state.status = 'all';
@@ -226,61 +243,94 @@ it('opens and closes the application in a drawer without leaving assessments', (
   expect(screen.getByRole('dialog', { name: 'Application workspace' })).toHaveTextContent(
     '/student/admissions/assessments?'
   );
-  expect(screen.getByRole('tab', { name: 'Student' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Assessments' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Close application' }));
   expect(screen.queryByRole('dialog', { name: 'Application workspace' })).not.toBeInTheDocument();
-  expect(screen.getByRole('tab', { name: 'Student' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Assessments' })).toBeVisible();
 });
 
-it('shows the student status filters in the workspace row beside the booking action', () => {
+it('shows the student status card directly below the academic filters', () => {
   mocks.book = true;
-  const page = renderPage();
+  renderPage();
   const statusFilter = screen.getByRole('group', { name: 'Assessment Status Filter' });
-  const booking = screen.getByRole('button', { name: 'Book session (0)' });
-  expect(statusFilter.closest('.MuiPaper-root')).toContainElement(booking);
-
-  mocks.workbench.state.tab = 'sessions';
-  page.rerenderPage();
-  expect(screen.queryByRole('group', { name: 'Assessment Status Filter' })).not.toBeInTheDocument();
+  const academicFilters = screen.getByRole('group', { name: 'Assessment academic filters' });
+  expect(academicFilters.nextElementSibling).toContainElement(statusFilter);
+  expect(academicFilters.nextElementSibling).toContainElement(
+    screen.getByRole('button', { name: 'Assign Slot (0)' })
+  );
 });
 
-it('keeps session setup within the selected Board and Medium while allowing every class in it', () => {
-  mocks.book = true;
-  mocks.workbench.state.tab = 'sessions';
-  mocks.workbench.academic.standardId = 'class-7';
-  const english = {
-    academicYearId: 'year',
-    boardId: 'board-1',
-    mediumId: 'medium-1',
-    schedulingEnabled: true,
-    className: 'Class 7',
+it('counts only missing required attendance and keeps recorded students eligible for results', () => {
+  mocks.record = true;
+  mocks.advance = true;
+  const attempt = {
+    id: 'attempt',
+    attemptNumber: 1,
+    attendance: 'pending',
+    status: 'pending',
+    outcome: 'pending',
+    concurrencyStamp: 'stamp',
+    createdAt: '2026-11-15T09:00:00Z',
+  } as const;
+  const row = {
+    applicationId: 'app',
+    stageInstanceId: 'stage',
+    applicantName: 'QA Student',
+    isActive: true,
+    assessment: {
+      ...assessmentResponse,
+      policy: { ...assessmentResponse.policy!, attendanceRequired: true },
+      attempts: [attempt],
+      canRecordAttendance: true,
+    },
   };
-  const scopes = [
-    { ...english, admissionOfferingId: 'english-7', standardId: 'class-7' },
-    { ...english, admissionOfferingId: 'english-8', standardId: 'class-8', className: 'Class 8' },
-    { ...english, admissionOfferingId: 'gujarati-7', mediumId: 'medium-2' },
-    { ...english, admissionOfferingId: 'other-board-7', boardId: 'board-2' },
-    { ...english, admissionOfferingId: 'old-year', academicYearId: 'year-0' },
-    { ...english, admissionOfferingId: 'not-scheduled', schedulingEnabled: false },
-  ];
-  mocks.workbench.scopes.currentData = scopes;
+  const present = {
+    ...row,
+    applicationId: 'present-app',
+    stageInstanceId: 'present-stage',
+    applicantName: 'Present student',
+    assessment: {
+      ...row.assessment,
+      attempts: [{ ...attempt, attendance: 'present' as const }],
+      canRecordResult: true,
+    },
+  };
+  const optional = {
+    ...row,
+    applicationId: 'optional-app',
+    stageInstanceId: 'optional-stage',
+    applicantName: 'Optional attendance',
+    assessment: {
+      ...row.assessment,
+      policy: { ...assessmentResponse.policy!, attendanceRequired: false },
+      canRecordResult: true,
+    },
+  };
+  const rows = [row, present, optional];
+  mocks.workbench.applicants.currentData = { items: rows, totalCount: rows.length };
   renderPage();
-  fireEvent.click(screen.getByRole('button', { name: 'Create session' }));
-  expect(mocks.setup?.scopes).toEqual(scopes.slice(0, 2));
+  act(() => mocks.select!(rows, true));
+
+  const actions = screen.getByRole('group', { name: 'Student assessment actions' });
+  const statuses = screen.getByRole('group', { name: 'Assessment Status Filter' });
+  expect(statuses.parentElement).toContainElement(actions);
+  expect(within(actions).getByRole('button', { name: 'Attendance (1)' })).toBeEnabled();
+  expect(within(actions).getByRole('button', { name: 'Results (2)' })).toBeEnabled();
+  expect(
+    within(actions).queryByRole('button', { name: 'Clear Selection' })
+  ).not.toBeInTheDocument();
+  expect(within(actions).queryByText('1 Selected')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^Continue \(/ })).not.toBeInTheDocument();
+
+  act(() => mocks.select!([row], false));
+  expect(within(actions).getByRole('button', { name: 'Attendance (0)' })).toBeDisabled();
+  act(() => mocks.select!([present, optional], false));
+  expect(screen.queryByRole('button', { name: /^Attendance \(/ })).not.toBeInTheDocument();
 });
 
-it('disables session creation if only another Medium has scheduled assessments', () => {
+it('lets Book-only staff assign an existing dated slot individually', () => {
   mocks.book = true;
-  mocks.workbench.state.tab = 'sessions';
-  mocks.workbench.scopes.currentData = [
-    { academicYearId: 'year', boardId: 'board-1', mediumId: 'medium-2', schedulingEnabled: true },
-  ];
-  renderPage();
-  expect(screen.getByRole('button', { name: 'Create session' })).toBeDisabled();
-});
-
-it('carries selected students into existing-session booking under the Student tab', () => {
-  mocks.book = true;
+  mocks.manage = false;
   mocks.workbench.scopes.currentData = [
     { admissionOfferingId: 'offering', workflowStageDefinitionId: 'definition' },
   ];
@@ -298,86 +348,107 @@ it('carries selected students into existing-session booking under the Student ta
   };
   mocks.workbench.applicants.currentData = { items: [row], totalCount: 1 };
   renderPage();
-  expect(screen.getByRole('tab', { name: 'Session' })).toHaveAttribute(
-    'href',
-    expect.stringContaining('assessmentTab=sessions')
-  );
-  expect(screen.getByRole('tab', { name: 'Student' })).toHaveAttribute('aria-selected', 'true');
-  expect(screen.queryByRole('button', { name: 'Create session' })).not.toBeInTheDocument();
-  expect(mocks.select).toBeDefined();
-  act(() => mocks.select!([row], true));
-  fireEvent.click(screen.getByRole('button', { name: 'Book session (1)' }));
-  expect(screen.getByTestId('student-booking')).toHaveTextContent('Sweta');
-  expect(screen.getByTestId('student-booking')).toHaveTextContent('1 scopes');
-  expect(screen.getByText('Sweta', { exact: true })).toBeVisible();
+  expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+  expect(mocks.select).toBeUndefined();
+  expect(
+    screen.queryByRole('group', { name: 'Student assessment actions' })
+  ).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Assign individual slot' }));
+  expect(screen.getByRole('dialog', { name: 'Book existing slot' })).toBeVisible();
 });
 
-it('creates from the booking drawer and returns the saved session with the students still selected', async () => {
+it('assigns selected students with reusable slots for staff with scheduling permission', () => {
   mocks.book = true;
+  mocks.manage = true;
   const row = {
-    admissionOfferingId: sessionResponse.admissionOfferingId,
-    workflowStageDefinitionId: sessionResponse.workflowStageDefinitionId,
     applicationId: 'app',
     stageInstanceId: 'stage',
     applicantName: 'Sweta',
     isActive: true,
+    admissionOfferingId: 'offering',
+    workflowStageDefinitionId: 'definition',
     assessment: {
       ...assessmentResponse,
       policy: { ...assessmentResponse.policy!, schedulingEnabled: true },
     },
   };
-  const scope = {
-    admissionOfferingId: row.admissionOfferingId,
-    workflowStageDefinitionId: row.workflowStageDefinitionId,
-    academicYearId: 'year',
-    boardId: 'board-1',
-    mediumId: 'medium-1',
-    schedulingEnabled: true,
-  };
-  const created = { ...sessionResponse, name: 'New entrance exam', roomId: 'room' };
-  mocks.workbench.scopes.currentData = [scope];
   mocks.workbench.applicants.currentData = { items: [row], totalCount: 1 };
-  mocks.confirm.mockResolvedValue({ session: created, bookedCount: 0 });
   renderPage();
   act(() => mocks.select!([row], true));
-  fireEvent.click(screen.getByRole('button', { name: 'Book session (1)' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Create from booking' }));
-  expect(mocks.setup?.scopes).toEqual([scope]);
-  expect(mocks.setup?.mode).toBe('create');
-  await act(async () => {
-    await mocks.setup!.onSubmit(sessionBookingInput(created), 'preview', []);
-    mocks.setup!.onClose();
-  });
-  expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({ bookings: [] }));
-  expect(screen.getByTestId('student-booking')).toHaveTextContent('Sweta');
-  expect(screen.getByTestId('student-booking')).toHaveTextContent('New entrance exam');
-  expect(screen.getByRole('tab', { name: 'Student' })).toHaveAttribute('aria-selected', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'Assign Slot (1)' }));
+  const dialog = screen.getByRole('dialog', { name: 'Assign Slot' });
+  expect(dialog).toHaveTextContent('Sweta');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save assignments' }));
+  expect(screen.queryByRole('dialog', { name: 'Assign Slot' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Assign Slot (0)' })).toBeDisabled();
 });
 
-it('puts session creation in Session and does not render the inactive Student table', () => {
-  mocks.book = true;
+it.each([true, false])(
+  'starts an unscheduled attempt once and opens the next task (attendance required %s)',
+  async (attendanceRequired) => {
+    mocks.book = true;
+    mocks.record = true;
+    const assessment = {
+      ...assessmentResponse,
+      policy: { ...assessmentResponse.policy!, schedulingEnabled: false, attendanceRequired },
+      canBook: true,
+    };
+    const row = {
+      applicationId: assessment.applicationId,
+      stageInstanceId: assessment.stageInstanceId,
+      applicantName: 'QA Student',
+      isActive: true,
+      assessment,
+    };
+    mocks.workbench.applicants.currentData = { items: [row], totalCount: 1 };
+    mocks.start.mockReturnValue({
+      unwrap: async () => ({
+        ...assessment,
+        canBook: false,
+        canRecordAttendance: true,
+        canRecordResult: !attendanceRequired,
+        attempts: [
+          {
+            id: 'new-attempt',
+            attemptNumber: 1,
+            attendance: 'pending',
+            status: 'pending',
+            outcome: 'pending',
+          },
+        ],
+      }),
+    });
+    renderPage();
+    const start = screen.getByRole('button', { name: 'Assign individual slot' });
+    fireEvent.click(start);
+    fireEvent.click(start);
+    await waitFor(() => {
+      expect(
+        screen.getByRole('dialog', { name: attendanceRequired ? 'attendance' : 'result' })
+      ).toHaveTextContent('new-attempt');
+    });
+    expect(mocks.start).toHaveBeenCalledExactlyOnceWith({
+      applicationId: assessment.applicationId,
+      stageInstanceId: assessment.stageInstanceId,
+      concurrencyStamp: assessment.concurrencyStamp,
+    });
+    expect(screen.queryByRole('dialog', { name: 'Book existing slot' })).not.toBeInTheDocument();
+  }
+);
+
+it('opens the student list and scheduled-slot popup from a legacy session link', () => {
   mocks.workbench.state.tab = 'sessions';
   mocks.workbench.applicants.currentData = {
-    items: [{ applicantName: 'Inactive panel row' }],
+    items: [{ applicantName: 'QA Student', applicationId: 'app-1' }],
     totalCount: 1,
   };
   renderPage();
-  expect(screen.getByRole('button', { name: 'Create session' })).toBeInTheDocument();
-  expect(screen.queryByText('InActive panel row')).not.toBeInTheDocument();
-  expect(screen.getByRole('tab', { name: 'Session' })).toHaveAttribute('aria-selected', 'true');
-});
-
-it('opens a Session row in its own details without switching to Student', () => {
-  mocks.workbench.state.tab = 'sessions';
-  renderPage();
-  fireEvent.click(screen.getByRole('button', { name: 'View QA Exam' }));
-  expect(screen.getByRole('tab', { name: 'Session' })).toHaveAttribute('aria-selected', 'true');
-  expect(screen.getByRole('dialog', { name: 'Session details: QA Exam' })).toBeVisible();
-  expect(mocks.workbench.updateWorkbench).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Close session details' }));
-  expect(
-    screen.queryByRole('dialog', { name: 'Session details: QA Exam' })
-  ).not.toBeInTheDocument();
+  expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+  expect(screen.getByText('QA Student')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Open slot' }));
+  expect(screen.getByRole('dialog', { name: 'Scheduled Slot' })).toHaveTextContent('slot-1');
+  fireEvent.click(screen.getByRole('button', { name: 'Close slot' }));
+  expect(screen.queryByRole('dialog', { name: 'Scheduled Slot' })).not.toBeInTheDocument();
 });
 
 it('keeps status tabs out of the active table filters and preserves them when clearing criteria', () => {
@@ -435,7 +506,7 @@ it('retains safe rows after a roster refresh fails', () => {
   expect(screen.getByText('Safe applicant')).toBeInTheDocument();
 });
 
-it('puts Student first and excludes already-booked selections from bulk booking', () => {
+it('excludes already-booked selections from bulk slot assignment', () => {
   mocks.book = true;
   const row = {
     applicationId: 'app',
@@ -452,10 +523,10 @@ it('puts Student first and excludes already-booked selections from bulk booking'
   };
   mocks.workbench.applicants.currentData = { items: [row], totalCount: 1 };
   renderPage();
-  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Student', 'Session']);
+  expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
   act(() => mocks.select!([row], true));
-  expect(screen.getByRole('button', { name: 'Book session (0)' })).toBeDisabled();
-  fireEvent.click(screen.getByRole('button', { name: 'Book session (0)' }));
+  expect(screen.getByRole('button', { name: 'Assign Slot (0)' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Assign Slot (0)' }));
   expect(screen.queryByTestId('student-booking')).not.toBeInTheDocument();
 });
 
@@ -476,15 +547,15 @@ it('keeps non-session assessments selected but disables booking with an accessib
   mocks.workbench.applicants.currentData = { items: rows, totalCount: rows.length };
   renderPage();
   act(() => mocks.select!(rows, true));
-  expect(screen.getByText('2 Selected')).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Book session (0)' })).toBeDisabled();
-  const explanation = screen.getByLabelText('Why Session Booking Is Unavailable');
+  expect(mocks.selectedIds.size).toBe(2);
+  expect(screen.getByRole('button', { name: 'Assign Slot (0)' })).toBeDisabled();
+  const explanation = screen.getByLabelText('Why Slot Assignment Is Unavailable');
   expect(explanation).toHaveAttribute('tabindex', '0');
   fireEvent.mouseOver(explanation);
   expect(await screen.findByRole('tooltip')).toHaveTextContent(
     'This assessment does not require a session.'
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Book session (0)' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Assign Slot (0)' }));
   expect(screen.queryByTestId('student-booking')).not.toBeInTheDocument();
 });
 
@@ -523,15 +594,15 @@ it('counts and opens only eligible students from a mixed selection without chang
   mocks.workbench.applicants.currentData = { items: rows, totalCount: rows.length };
   renderPage();
   act(() => mocks.select!(rows, true));
-  expect(screen.getByText('3 Selected')).toBeVisible();
-  const book = screen.getByRole('button', { name: 'Book session (1)' });
+  expect(mocks.selectedIds.size).toBe(3);
+  const book = screen.getByRole('button', { name: 'Assign Slot (1)' });
   expect(book).toBeEnabled();
   fireEvent.click(book);
   const drawer = screen.getByTestId('student-booking');
   expect(drawer).toHaveTextContent('Eligible');
   expect(drawer).not.toHaveTextContent('No session');
   expect(drawer).not.toHaveTextContent('Completed');
-  expect(screen.getByText('3 Selected')).toBeVisible();
+  expect(mocks.selectedIds.size).toBe(3);
 });
 
 it('uses fresh booking capability for an already-selected student after roster refresh', () => {
@@ -552,14 +623,14 @@ it('uses fresh booking capability for an already-selected student after roster r
   mocks.workbench.applicants.currentData = { items: [row], totalCount: 1 };
   const page = renderPage();
   act(() => mocks.select!([row], true));
-  expect(screen.getByRole('button', { name: 'Book session (0)' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Assign Slot (0)' })).toBeDisabled();
   const refreshed = { ...row, assessment: { ...row.assessment, canBook: true } };
   mocks.workbench.applicants.currentData = {
     items: [refreshed],
     totalCount: 1,
   };
   page.rerenderPage();
-  fireEvent.click(screen.getByRole('button', { name: 'Book session (1)' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Assign Slot (1)' }));
   expect(screen.getByTestId('booking-capability')).toHaveTextContent('true');
 });
 
@@ -582,7 +653,7 @@ it.each(['cannot-book', 'not-scheduled', 'missing-scope'])(
     mocks.workbench.applicants.currentData = { items: [row], totalCount: 1 };
     const page = renderPage();
     act(() => mocks.select!([row], true));
-    expect(screen.getByRole('button', { name: 'Book session (1)' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Assign Slot (1)' })).toBeEnabled();
     const refreshed = {
       ...row,
       admissionOfferingId: condition === 'missing-scope' ? '' : row.admissionOfferingId,
@@ -594,8 +665,8 @@ it.each(['cannot-book', 'not-scheduled', 'missing-scope'])(
     };
     mocks.workbench.applicants.currentData = { items: [refreshed], totalCount: 1 };
     page.rerenderPage();
-    expect(screen.getByText('1 Selected')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Book session (0)' })).toBeDisabled();
+    expect(mocks.selectedIds.size).toBe(1);
+    expect(screen.getByRole('button', { name: 'Assign Slot (0)' })).toBeDisabled();
   }
 );
 
@@ -627,7 +698,7 @@ it.each(['inactive', 'missing', 'other-application', 'missing-policy'])(
       totalCount: condition === 'missing' ? 0 : 1,
     };
     page.rerenderPage();
-    expect(screen.getByRole('button', { name: 'Book session (0)' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Assign Slot (0)' })).toBeDisabled();
   }
 );
 
@@ -655,6 +726,6 @@ it.each(['loading', 'error', 'paused'])(
     mocks.workbench.applicants.isFetching = condition === 'loading';
     mocks.workbench.applicants.isError = condition === 'error';
     page.rerenderPage();
-    expect(screen.getByRole('button', { name: 'Book session (1)' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Assign Slot (1)' })).toBeEnabled();
   }
 );

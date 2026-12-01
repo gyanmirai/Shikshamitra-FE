@@ -75,12 +75,12 @@ beforeEach(() => {
 it('shows default create-slot guidance with a scoped redirect before an exam booking exists', () => {
   const redirect = vi.fn();
   renderGuidance({ onOpenAssessments: redirect });
-  expect(screen.getByText('No Assessment Slot Has Been Created', { exact: false })).toBeVisible();
+  expect(screen.getByText('No assessment slot has been assigned', { exact: false })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Go to Assessments' }));
   const url = new URL(redirect.mock.calls[0][0], 'http://localhost');
   expect(url.pathname).toBe('/student/admissions/assessments');
   expect(url.searchParams.get('assessmentScope')).toBe('offering:stage');
-  expect(url.searchParams.get('assessmentTab')).toBe('sessions');
+  expect(url.searchParams.has('assessmentTab')).toBe(false);
   expect(url.searchParams.get('board')).toBe('board-1');
   expect(url.searchParams.get('medium')).toBe('medium-1');
   expect(mocks.push).not.toHaveBeenCalled();

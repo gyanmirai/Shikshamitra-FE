@@ -3,7 +3,7 @@ import type { AdmissionOfferingListItem } from 'src/redux/student/admissions/adm
 
 import { vi, it, expect, describe, beforeEach } from 'vitest';
 import { useRef, useState, useEffect, useCallback } from 'react';
-import { render, screen, within, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import AdmissionDirectRegistrationDialog from './admission-direct-registration-dialog';
 
@@ -174,6 +174,22 @@ const offering = {
   mediumName: 'English',
   standardName: 'Class 1',
 } as AdmissionOfferingListItem;
+const mobileMatchedFamily = {
+  familyId: 'family-1',
+  familyNumber: 'FAM-1',
+  applicants: [],
+  matchByMobile: true,
+  matchByEmail: false,
+  parents: [
+    {
+      sourceApplicantId: 'sibling-1',
+      relationship: 'father',
+      name: 'Raj',
+      firstName: 'Raj',
+      mobile: '9876543210',
+    },
+  ],
+};
 const renderDrawer = () =>
   render(<AdmissionDirectRegistrationDialog open academicYearId="year-1" onClose={state.close} />);
 const selectOffering = async () => {
@@ -182,7 +198,7 @@ const selectOffering = async () => {
   await screen.findByRole('option', { name: offering.name });
   fireEvent.change(screen.getByLabelText('Admission offering'), { target: { value: offering.id } });
 };
-const fillApplicant = () => {
+const fillApplicant = (email = 'parent@example.com') => {
   const firstNames = screen.getAllByLabelText(/First name/);
   fireEvent.change(firstNames[0], { target: { value: 'Riya' } });
   fireEvent.change(firstNames[1], { target: { value: 'Aarti' } });
@@ -190,6 +206,7 @@ const fillApplicant = () => {
   fireEvent.change(screen.getByLabelText('Gender'), { target: { value: 'Female' } });
   fireEvent.change(screen.getByLabelText(/Mobile/), { target: { value: '9876543210' } });
   fireEvent.change(screen.getByLabelText('Relationship'), { target: { value: 'mother' } });
+  fireEvent.change(screen.getByRole('textbox', { name: /^Email/ }), { target: { value: email } });
 };
 beforeEach(() => {
   vi.clearAllMocks();
@@ -211,106 +228,82 @@ describe('Special direct-registration entry', () => {
     await selectOffering();
     fillApplicant();
     fireEvent.change(screen.getByLabelText('Gender'), { target: { value: 'Other' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Check existing families' }));
     await screen.findByText(/No family is available to link/);
     fireEvent.click(await screen.findByRole('button', { name: 'Start registration' }));
     await waitFor(() => expect(state.start).toHaveBeenCalledOnce());
     expect(state.start).toHaveBeenCalledWith(expect.objectContaining({ applicantGender: 'Other' }));
   });
-  it('captures an optional guardian main contact without requiring another parent or repeating the family check', async () => {
+  it('keeps only the selected first parent in the drawer and in the request', async () => {
     renderDrawer();
     await selectOffering();
     fillApplicant();
-    fireEvent.click(screen.getByRole('button', { name: 'Check existing families' }));
     await screen.findByText(/No family is available to link/);
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Add other guardian' }));
-    fireEvent.change(screen.getByLabelText(/Guardian full name/), {
-      target: { value: 'Pooja Shah' },
-    });
-    fireEvent.change(screen.getByLabelText(/Guardian relationship/), { target: { value: 'Aunt' } });
-    fireEvent.change(screen.getByLabelText('Guardian email'), {
-      target: { value: 'AUNT@Example.COM' },
-    });
-    fireEvent.change(screen.getByLabelText('Main school contact'), {
-      target: { value: 'guardian' },
-    });
-    const confirmation = screen.getByRole('dialog', { name: 'Confirm Guardian Responsibility' });
-    expect(screen.getByLabelText('Main school contact')).toHaveValue('mother');
-    fireEvent.click(within(confirmation).getByRole('button', { name: 'Cancel' }));
-    expect(screen.getByLabelText('Main school contact')).toHaveValue('mother');
-    expect(screen.getByLabelText(/Guardian full name/)).toHaveValue('Pooja Shah');
-    expect(state.start).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText('Main school contact'), {
-      target: { value: 'guardian' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Guardian' }));
-    expect(state.start).not.toHaveBeenCalled();
+    expect(screen.queryByRole('heading', { name: 'Family Contacts' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /Add other/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Main school contact')).not.toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Start registration' }));
     await waitFor(() => expect(state.start).toHaveBeenCalledOnce());
     expect(state.start).toHaveBeenCalledWith(
       expect.objectContaining({
         parentRelationship: 'mother',
-        guardianResponsibilityConfirmed: true,
         guardianFirstName: 'Aarti',
         guardianMobile: '9876543210',
-        familyContacts: {
-          mainContactRelationship: 'guardian',
-          otherGuardian: {
-            fullName: 'Pooja Shah',
-            relationship: 'Aunt',
-            email: 'aunt@example.com',
-          },
-        },
+        guardianEmail: 'parent@example.com',
+        familyContacts: { mainContactRelationship: 'mother' },
       })
     );
     expect(state.findFamilies).toHaveBeenCalledOnce();
   });
 
-  it('resets the main contact to the parent when the optional guardian is removed', async () => {
+  it('keeps the entered email when the confirmed existing parent has no saved email', async () => {
+    state.findFamilies.mockImplementation(() => ({
+      unwrap: async () => [mobileMatchedFamily],
+    }));
     renderDrawer();
     await selectOffering();
-    fillApplicant();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Add other guardian' }));
-    fireEvent.change(screen.getByLabelText('Main school contact'), {
-      target: { value: 'guardian' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Guardian' }));
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Add other guardian' }));
-    expect(screen.getByLabelText('Main school contact')).toHaveValue('mother');
-    expect(screen.queryByLabelText(/Guardian full name/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Check existing families' }));
-    await screen.findByText(/No family is available to link/);
+    fillApplicant('Entered@Example.COM');
+    await screen.findByText(/Existing family found/);
+    fireEvent.change(screen.getByLabelText('Parent'), { target: { value: 'sibling-1:father' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add Sibling' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add Sibling?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add Sibling' }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    await screen.findByText(/Sibling family confirmed/);
+    expect(screen.getByLabelText('Relationship')).toHaveValue('father');
+    expect(screen.getByRole('textbox', { name: /^Email/ })).toHaveValue('entered@example.com');
+    expect(state.findFamilies).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('button', { name: 'Start registration' }));
-    await waitFor(() => expect(state.start).toHaveBeenCalledOnce());
-    expect(state.start).toHaveBeenCalledWith(
-      expect.objectContaining({ familyContacts: { mainContactRelationship: 'mother' } })
+    await waitFor(() =>
+      expect(state.start).toHaveBeenCalledWith(
+        expect.objectContaining({
+          existingFamilyId: 'family-1',
+          existingParentApplicantId: 'sibling-1',
+          parentRelationship: 'father',
+          guardianEmail: 'entered@example.com',
+          familyContacts: { mainContactRelationship: 'father' },
+        })
+      )
     );
   });
 
-  it('keeps the default main contact on the captured parent when its relationship changes', async () => {
-    renderDrawer();
-    await selectOffering();
-    fillApplicant();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Add other parent' }));
-    expect(screen.getByLabelText('Main school contact')).toHaveValue('mother');
-    fireEvent.change(screen.getByLabelText('Relationship'), { target: { value: 'father' } });
-    expect(screen.getByLabelText('Main school contact')).toHaveValue('father');
-  });
-
-  it('requires reviewing optional parent details before a sibling confirmation can change parent roles', async () => {
+  it('rejects the application email fallback when the entered email matches another family', async () => {
     state.findFamilies.mockImplementation(() => ({
       unwrap: async () => [
+        mobileMatchedFamily,
         {
-          familyId: 'family-1',
-          familyNumber: 'FAM-1',
+          familyId: 'family-2',
+          familyNumber: 'FAM-2',
           applicants: [],
+          matchByEmail: true,
+          matchByMobile: false,
           parents: [
             {
-              sourceApplicantId: 'sibling-1',
-              relationship: 'father',
-              name: 'Raj',
-              firstName: 'Raj',
-              mobile: '9876543210',
+              sourceApplicantId: 'sibling-2',
+              relationship: 'mother',
+              name: 'Aarti',
+              firstName: 'Aarti',
+              mobile: '9876543211',
+              email: 'entered@example.com',
             },
           ],
         },
@@ -318,34 +311,25 @@ describe('Special direct-registration entry', () => {
     }));
     renderDrawer();
     await selectOffering();
-    fillApplicant();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Add other parent' }));
-    fireEvent.change(screen.getByLabelText(/Father full name/), { target: { value: 'Raj' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Check existing families' }));
-    await screen.findByText(/Existing family found/);
-    fireEvent.change(screen.getByLabelText('Parent'), { target: { value: 'sibling-1:father' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add Sibling' }));
+    fillApplicant('entered@example.com');
+    await screen.findByText('Existing Family · FAM-1');
+    expect(screen.getByText('Existing Family · FAM-2')).toBeVisible();
+    fireEvent.change(screen.getAllByLabelText('Parent')[0], {
+      target: { value: 'sibling-1:father' },
+    });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add Sibling' })[0]);
     const dialog = await screen.findByRole('dialog', { name: 'Add Sibling?' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add Sibling' }));
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(
       screen.getByText(
-        /Select the confirmed parent relationship and review the other parent details/
+        'This email is saved for another matching family. Enter an email for the selected parent.'
       )
     ).toBeVisible();
-    expect(screen.getByLabelText('Relationship')).toHaveValue('mother');
-    expect(screen.getByLabelText(/Father full name/)).toHaveValue('Raj');
+    expect(screen.queryByText(/Sibling family confirmed/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Start registration' }));
+    await screen.findByText(/Link an existing family or choose/);
     expect(state.start).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Add other parent' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add Sibling' }));
-    const reviewed = await screen.findByRole('dialog', { name: 'Add Sibling?' });
-    fireEvent.click(within(reviewed).getByRole('button', { name: 'Add Sibling' }));
-    await screen.findByText(/Sibling family confirmed/);
-    expect(
-      screen.queryByText(
-        /Select the confirmed parent relationship and review the other parent details/
-      )
-    ).not.toBeInTheDocument();
   });
 
   it.each([2, 3])(
@@ -494,23 +478,34 @@ describe('Special direct-registration entry', () => {
     await waitFor(() => expect(screen.getByLabelText('Date of birth')).toHaveFocus());
     expect(state.start).not.toHaveBeenCalled();
   });
-  it('blocks invalid identity and unchecked family submissions; succeeds only after API returns an application', async () => {
+  it('requires email and checks valid contact details automatically before starting registration', async () => {
     renderDrawer();
     await selectOffering();
     fireEvent.click(screen.getByRole('button', { name: 'Start registration' }));
     await screen.findByText('Applicant first name is required.');
     await waitFor(() => expect(screen.getAllByLabelText(/First name/)[0]).toHaveFocus());
     expect(state.start).not.toHaveBeenCalled();
-    fillApplicant();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
+    fillApplicant('');
+    const email = screen.getByRole('textbox', { name: /^Email/ });
+    expect(email).toBeRequired();
+    fireEvent.click(screen.getByRole('button', { name: 'Start registration' }));
+    await screen.findByText(/email is required/i);
+    expect(state.findFamilies).not.toHaveBeenCalled();
+    expect(state.start).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole('button', { name: 'Check existing families' })
+    ).not.toBeInTheDocument();
+    fireEvent.change(email, {
       target: { value: 'Parent+Direct@Example.COM' },
     });
-    expect(screen.getByRole('textbox', { name: 'Email' })).toHaveValue('parent+direct@example.com');
-    fireEvent.click(screen.getByRole('button', { name: 'Start registration' }));
-    await screen.findByText(/Check existing families using these parent contact details/);
-    expect(state.start).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Check existing families' }));
+    expect(email).toHaveValue('parent+direct@example.com');
+    expect(screen.getByRole('button', { name: 'Start registration' })).toBeDisabled();
     await screen.findByText(/No family is available to link/);
+    expect(state.findFamilies).toHaveBeenCalledExactlyOnceWith({
+      offeringId: offering.id,
+      guardianMobile: '9876543210',
+      guardianEmail: 'parent+direct@example.com',
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Start registration' }));
     await waitFor(() => expect(state.close).toHaveBeenCalledOnce());
     expect(state.start).toHaveBeenCalledWith(
@@ -533,7 +528,6 @@ describe('Special direct-registration entry', () => {
     renderDrawer();
     await selectOffering();
     fillApplicant();
-    fireEvent.click(screen.getByRole('button', { name: 'Check existing families' }));
     await screen.findByText(/No family is available to link/);
     fireEvent.click(screen.getByRole('button', { name: 'Start registration' }));
     await waitFor(() =>
@@ -575,7 +569,6 @@ describe('Special direct-registration entry', () => {
     renderDrawer();
     await selectOffering();
     fillApplicant();
-    fireEvent.click(screen.getByRole('button', { name: 'Check existing families' }));
     await screen.findByText(/Existing family found/);
     fireEvent.click(screen.getByRole('button', { name: 'Start registration' }));
     await screen.findByText(/Link an existing family or choose/);
@@ -606,44 +599,85 @@ describe('Special direct-registration entry', () => {
       )
     );
   }, 15000);
-  it('invalidates the family lookup when guardian mobile changes', async () => {
+  it('ignores an older family result after mobile changes while the check is in flight', async () => {
+    const staleFamily = {
+      familyId: 'old-family',
+      familyNumber: 'FAM-OLD',
+      primaryGuardianName: 'Old contact',
+      applicants: [],
+      parents: [],
+    };
+    let resolveOld!: (result: (typeof staleFamily)[]) => void;
+    state.findFamilies.mockImplementationOnce(() => ({
+      unwrap: () =>
+        new Promise((resolve) => {
+          resolveOld = resolve;
+        }),
+    }));
     renderDrawer();
     await selectOffering();
     fillApplicant();
-    fireEvent.click(screen.getByRole('button', { name: 'Check existing families' }));
-    await screen.findByText(/No family is available to link/);
+    await waitFor(() => expect(state.findFamilies).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('button', { name: 'Start registration' })).toBeDisabled();
+    expect(screen.getByLabelText(/Mobile/)).toBeEnabled();
     fireEvent.change(screen.getByLabelText(/Mobile/), { target: { value: '9876543211' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Start registration' }));
-    await screen.findByText(/Check existing families using these parent contact details/);
-    expect(state.start).not.toHaveBeenCalled();
+    await screen.findByText(/No family is available to link/);
+    expect(state.findFamilies).toHaveBeenCalledTimes(2);
+    expect(state.findFamilies).toHaveBeenLastCalledWith({
+      offeringId: offering.id,
+      guardianMobile: '9876543211',
+      guardianEmail: 'parent@example.com',
+    });
+    await act(async () => resolveOld([staleFamily]));
+    expect(screen.queryByText('FAM-OLD')).not.toBeInTheDocument();
+    expect(screen.getByText(/No family is available to link/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Start registration' })).toBeEnabled();
   });
-  it('includes normalized parent email in matching and invalidates the result when email changes', async () => {
+  it('runs a fresh automatic check when the email changes', async () => {
     renderDrawer();
     await selectOffering();
     fillApplicant();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
-      target: { value: 'Parent@Example.COM' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Check existing families' }));
     await screen.findByText(/No family is available to link/);
+    fireEvent.change(screen.getByRole('textbox', { name: /^Email/ }), {
+      target: { value: 'changed@example.com' },
+    });
+    expect(screen.queryByText(/No family is available to link/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start registration' })).toBeDisabled();
+    await screen.findByText(/No family is available to link/);
+    expect(state.findFamilies).toHaveBeenCalledTimes(2);
     expect(state.findFamilies).toHaveBeenLastCalledWith({
       offeringId: offering.id,
       guardianMobile: '9876543210',
-      guardianEmail: 'parent@example.com',
+      guardianEmail: 'changed@example.com',
     });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
-      target: { value: 'changed@example.com' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Start registration' }));
-    await screen.findByText(/Check existing families using these parent contact details/);
-    expect(state.start).not.toHaveBeenCalled();
     expect(screen.queryByRole('option', { name: 'Guardian' })).not.toBeInTheDocument();
+  });
+  it('blocks registration on a failed family check and retries the same contact details', async () => {
+    state.findFamilies.mockImplementationOnce(() => ({
+      unwrap: async () => {
+        throw new Error('Lookup unavailable');
+      },
+    }));
+    renderDrawer();
+    await selectOffering();
+    fillApplicant();
+    const retry = await screen.findByRole('button', { name: 'Retry family check' });
+    expect(screen.getByRole('button', { name: 'Start registration' })).toBeDisabled();
+    expect(screen.queryByText(/No family is available to link/)).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /^Email/ })).toHaveValue('parent@example.com');
+    expect(state.start).not.toHaveBeenCalled();
+    fireEvent.click(retry);
+    await screen.findByText(/No family is available to link/);
+    expect(state.findFamilies).toHaveBeenCalledTimes(2);
+    expect(state.findFamilies.mock.calls[1][0]).toEqual(state.findFamilies.mock.calls[0][0]);
+    expect(screen.getByRole('button', { name: 'Start registration' })).toBeEnabled();
   });
   it('requires explicit Father or Mother for the first parent before creating an account-ready admission', async () => {
     renderDrawer();
     await selectOffering();
     fillApplicant();
     fireEvent.change(screen.getByLabelText('Relationship'), { target: { value: '' } });
+    await screen.findByText(/No family is available to link/);
     fireEvent.click(screen.getByRole('button', { name: 'Start registration' }));
     await screen.findByText('Select Father or Mother.');
     expect(state.start).not.toHaveBeenCalled();
@@ -659,7 +693,6 @@ describe('Special direct-registration entry', () => {
     renderDrawer();
     await selectOffering();
     fillApplicant();
-    fireEvent.click(screen.getByRole('button', { name: 'Check existing families' }));
     await screen.findByText(/No family is available to link/);
     fireEvent.click(screen.getByRole('button', { name: 'Start registration' }));
     await waitFor(() => expect(state.start).toHaveBeenCalledOnce());

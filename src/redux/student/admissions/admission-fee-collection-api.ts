@@ -15,6 +15,7 @@ import type {
   CollectAdmissionFeeInput,
   AdmissionVariableFeeHead,
   AdmissionFeeCollectionSummary,
+  AdmissionAssignmentConfiguration,
 } from './admission-fee-collection-types';
 
 const collectionTags = (applicationId: string) => [
@@ -57,7 +58,7 @@ export const admissionFeeCollectionApi = financeModuleApi.injectEndpoints({
         variableFeeHeads: AdmissionVariableFeeHead[];
         prorationPolicyVersionId?: string | null;
         policyOverrideReason?: string;
-      }
+      } & Partial<AdmissionAssignmentConfiguration>
     >({
       query: ({ applicationId, ...body }) => ({
         url: `${admissionFeeCollectionUrl(applicationId)}/prepare`,

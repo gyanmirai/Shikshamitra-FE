@@ -1,5 +1,8 @@
 import type { Theme, Components } from '@mui/material/styles';
 
+import { backdropClasses } from '@mui/material/Backdrop';
+
+import { modalBackdropBlur } from './backdrop';
 import { paper, varAlpha, stylesMode } from '../../styles';
 
 // ----------------------------------------------------------------------
@@ -9,6 +12,9 @@ const MuiDrawer: Components<Theme>['MuiDrawer'] = {
    * STYLE
    *************************************** */
   styleOverrides: {
+    modal: {
+      [`& > .${backdropClasses.root}:not(.${backdropClasses.invisible})`]: modalBackdropBlur,
+    },
     paperAnchorRight: ({ ownerState, theme }) => ({
       ...(ownerState.variant === 'temporary' && {
         ...paper({ theme }),

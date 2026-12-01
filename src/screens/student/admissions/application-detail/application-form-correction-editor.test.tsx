@@ -137,6 +137,31 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+it('keeps the inline draft and its original concurrency stamp through a background refresh', async () => {
+  const onDraftStateChange = vi.fn();
+  const { props, rerenderProps } = setup({ inline: true, onDraftStateChange });
+  const dialog = await reasonDialog();
+  rerenderProps({
+    application: { ...props.application, concurrencyStamp: 'newer-stamp' },
+    form: { ...props.form, values: [{ fieldCode: 'NAME', valueJson: '"Latest saved value"' }] },
+  });
+  expect(onDraftStateChange).toHaveBeenLastCalledWith({
+    dirty: true,
+    busy: true,
+    unconfirmed: false,
+  });
+  await saveReason(dialog);
+  await waitFor(() =>
+    expect(api.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        concurrencyStamp: 'saved-stamp',
+        reason: 'Verified correction',
+        values: [{ fieldCode: 'NAME', valueJson: '"Corrected"' }],
+      })
+    )
+  );
+});
+
 it('guards same-document navigation until unsaved corrections are explicitly discarded', async () => {
   setup();
   fireEvent.change(screen.getByLabelText('Student name'), { target: { value: 'Corrected' } });

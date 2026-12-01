@@ -50,7 +50,7 @@ vi.mock('src/components/customDialog', () => ({
   DialogScrollContent: ({ children }: any) => <div>{children}</div>,
 }));
 vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
-  useGetStudentCredentialEmailsQuery: () => mocks.emails,
+  useGetStudentCredentialEmailsQuery: () => ({ currentData: mocks.emails.data, ...mocks.emails }),
   useSendStudentCredentialEmailMutation: () => [mocks.send, { isLoading: mocks.sending }],
   useGetStudentOnboardingDocumentsQuery: () => mocks.documents,
   useUploadStudentOnboardingDocumentMutation: () => [mocks.upload, { isLoading: false }],
@@ -307,16 +307,18 @@ describe('Onboarding credential email recovery', () => {
     expect(screen.queryByText('Email sent.')).not.toBeInTheDocument();
   });
   it('keeps loading visible and reports failed reads through the standard toast', () => {
-    mocks.emails = { isFetching: true, data: undefined };
-    const { rerender } = render(<StudentOnboardingCredentialEmails caseId="case-1" />);
+    const previousEmails = mocks.emails.data;
+    mocks.emails = { isFetching: true, data: previousEmails, currentData: undefined };
+    const { rerender } = render(<StudentOnboardingCredentialEmails caseId="case-2" />);
     expect(
       screen.getByRole('status', { name: 'Loading credential email status' })
     ).toBeInTheDocument();
+    expect(screen.queryByText(previousEmails[0].email, { exact: false })).not.toBeInTheDocument();
     expect(
       screen.queryByText('No credential email requests are available for this case.')
     ).not.toBeInTheDocument();
     mocks.emails = { isError: true, refetch: vi.fn() };
-    rerender(<StudentOnboardingCredentialEmails caseId="case-1" />);
+    rerender(<StudentOnboardingCredentialEmails caseId="case-2" />);
     expect(shikshaMitraToast.error).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'Credential email status could not be loaded.' })
     );

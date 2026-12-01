@@ -1,4 +1,3 @@
-import type { LabelColor } from 'src/components/label';
 import type { PopoverActions } from '@mui/material/Popover';
 import type { IColumn } from 'src/components/customizabaleTable/types';
 import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots-actions';
@@ -17,10 +16,10 @@ import { inquiryHandoffBlocker } from './use-inquiry-handoff';
 import { formatAdmissionReference } from '../admission-reference';
 import {
   inquirySourceLabel,
+  inquiryStatusColor,
   inquiryStatusLabel,
   INQUIRY_SOURCE_OPTIONS,
   INQUIRY_STATUS_OPTIONS,
-  normalizeInquiryStatus,
 } from './admission-inquiry-list-options';
 
 type Options = {
@@ -38,18 +37,6 @@ type Options = {
   onHistory?: (inquiry: AdmissionInquiry) => void;
   onCheckSiblings?: (inquiry: AdmissionInquiry) => void;
   onMove: (inquiry: AdmissionInquiry) => Promise<boolean>;
-};
-
-const statusColors: Record<number, LabelColor> = {
-  0: 'warning',
-  1: 'primary',
-  2: 'success',
-  3: 'warning',
-  4: 'info',
-  5: 'success',
-  6: 'default',
-  7: 'error',
-  8: 'warning',
 };
 
 export function getAdmissionInquiryActions(
@@ -299,7 +286,7 @@ export function buildAdmissionInquiryColumns(options: Options): IColumn[] {
       sticky: true,
       stickyPosition: 'right',
       render: (value) => (
-        <Label color={statusColors[normalizeInquiryStatus(value)]}>
+        <Label color={inquiryStatusColor(value)}>
           {inquiryStatusLabel(value)}
         </Label>
       ),

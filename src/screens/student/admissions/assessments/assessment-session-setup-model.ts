@@ -96,7 +96,7 @@ export function sessionSetupSchema(
   return Yup.object({
     name: Yup.string()
       .trim()
-      .required('Session name is required')
+      .required('Slot name is required')
       .max(128, 'Use at most 128 characters'),
     sessionType: Yup.string().oneOf(['exam', 'individualInterview', 'groupInterview']).required(),
     offeringIds: Yup.array()

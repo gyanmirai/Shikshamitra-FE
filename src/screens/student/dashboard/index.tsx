@@ -1,10 +1,10 @@
 'use client';
 
 import { Iconify } from 'src/components/iconify';
+import { Box, Button, Skeleton } from '@mui/material';
 import { studentPaths } from 'src/constants/student-menu';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { Box, Button, Skeleton, LinearProgress } from '@mui/material';
 
 import useStudentDashboard from './hooks/use-student-dashboard';
 import StudentDashboardWorkspace from './components/student-dashboard-workspace';
@@ -38,7 +38,12 @@ export default function StudentDashboardScreen() {
     );
   }
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, pb: 2, minWidth: 0 }}>
+    <Box
+      role="region"
+      aria-label="Student dashboard"
+      aria-busy={isFetching}
+      sx={{ display: 'flex', flexDirection: 'column', gap: 1, pb: 2, minWidth: 0 }}
+    >
       <CustomBreadcrumbs
         heading="Student Dashboard"
         description="Student records, your assigned work and permitted shortcuts for the selected academic year."
@@ -57,7 +62,6 @@ export default function StudentDashboardScreen() {
           )
         }
       />
-      {isFetching && <LinearProgress aria-label="Confirming student dashboard access" />}
       {initialized && !canRead && (
         <StudentFeedback notificationKey="STU-0726" presentation="inline" severity="info">
           You do not have permission to view the Student dashboard.

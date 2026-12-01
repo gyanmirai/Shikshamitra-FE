@@ -1,4 +1,5 @@
 import type { Dayjs } from 'dayjs';
+import type { InputAdornmentProps } from '@mui/material';
 
 import { useId, useRef } from 'react';
 import { parseDateOnly } from 'src/utils/date-only';
@@ -10,21 +11,43 @@ import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { renderDateViewCalendar } from '@mui/x-date-pickers/dateViewRenderers';
 import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import DatePickerCalendarHeader from 'src/components/date-picker-calendar-header';
-import { Stack, Button, Skeleton, FormLabel, TextField, Typography } from '@mui/material';
+import {
+  Stack,
+  Button,
+  Skeleton,
+  FormLabel,
+  TextField,
+  Typography,
+  InputAdornment,
+} from '@mui/material';
 
 import { ADMISSION_DATE_FORMAT } from '../admission-date-formats';
 
 import type { useAdmissionJoiningDate } from './use-admission-joining-date';
 
+const joiningDateTip =
+  'Use the date the student started attending school. Finance uses it to calculate fees and any proration.';
+
+function JoiningDateAdornment({ children, ...props }: InputAdornmentProps) {
+  return (
+    <InputAdornment {...props}>
+      <InfoTooltipIcon label="About Actual Joining Date" title={joiningDateTip} />
+      {children}
+    </InputAdornment>
+  );
+}
+
 export function AdmissionJoiningDateField({
   controller,
   disabled,
   compact = false,
+  floatingLabel = false,
   onDateCommit,
 }: {
   controller: ReturnType<typeof useAdmissionJoiningDate>;
   disabled: boolean;
   compact?: boolean;
+  floatingLabel?: boolean;
   onDateCommit?: (value: Dayjs | null) => void;
 }) {
   const fieldId = useId();
@@ -65,32 +88,33 @@ export function AdmissionJoiningDateField({
       </Stack>
     );
   const readOnly = state.isLocked || !state.canEdit;
-  const purpose = 'Used to calculate fees and any proration.';
   const readOnlyReason = state.lockReason || 'This joining date is read-only.';
   return (
     <Stack spacing={compact ? 0.5 : 1} sx={skeletonReducedMotionSx}>
-      <Stack direction="row" alignItems="center" spacing={compact ? 0.5 : 0}>
-        <FormLabel
-          id={`${fieldId}-label`}
-          htmlFor={fieldId}
-          required={!readOnly}
-          error={Boolean(error)}
-          sx={{ typography: 'body2' }}
-        >
-          Actual Joining Date
-        </FormLabel>
-        <InfoTooltipIcon
-          label="About Actual Joining Date"
-          title={
-            compact
-              ? 'Use the date the student started attending school. This can differ from the day you collect payment.'
-              : readOnly
-                ? state.lockReason ||
-                  'Registration and Onboarding share this saved joining date. An authorized user can confirm it before fees are prepared.'
-                : 'Registration and Onboarding share this date. Finance uses it to calculate fees. The payment date is separate.'
-          }
-        />
-      </Stack>
+      {!floatingLabel && (
+        <Stack direction="row" alignItems="center" spacing={compact ? 0.5 : 0}>
+          <FormLabel
+            id={`${fieldId}-label`}
+            htmlFor={fieldId}
+            required={!readOnly}
+            error={Boolean(error)}
+            sx={{ typography: 'body2' }}
+          >
+            Actual Joining Date
+          </FormLabel>
+          <InfoTooltipIcon
+            label="About Actual Joining Date"
+            title={
+              compact
+                ? joiningDateTip
+                : readOnly
+                  ? state.lockReason ||
+                    'Registration and Onboarding share this saved joining date. An authorized user can confirm it before fees are prepared.'
+                  : 'Registration and Onboarding share this date. Finance uses it to calculate fees. The payment date is separate.'
+            }
+          />
+        </Stack>
+      )}
       {readOnly && !compact ? (
         <TextField
           id={fieldId}
@@ -113,10 +137,18 @@ export function AdmissionJoiningDateField({
           }}
         >
           <DatePicker
+            label={floatingLabel ? 'Actual Joining Date' : undefined}
             format="DD/MM/YYYY"
             views={compact ? ['year', 'month', 'day'] : undefined}
             openTo={compact ? 'day' : undefined}
-            slots={compact ? { calendarHeader: DatePickerCalendarHeader } : undefined}
+            slots={
+              compact
+                ? {
+                    calendarHeader: DatePickerCalendarHeader,
+                    ...(floatingLabel && { inputAdornment: JoiningDateAdornment }),
+                  }
+                : undefined
+            }
             value={value}
             maxDate={parseDateOnly(state.academicYearEndDate) ?? undefined}
             onChange={(next, context) => {
@@ -155,7 +187,7 @@ export function AdmissionJoiningDateField({
               ...(onDateCommit && { actionBar: { actions: [] } }),
               textField: {
                 id: fieldId,
-                InputProps: { 'aria-labelledby': `${fieldId}-label` },
+                ...(!floatingLabel && { InputProps: { 'aria-labelledby': `${fieldId}-label` } }),
                 name: 'actualJoiningDate',
                 required: !readOnly,
                 fullWidth: true,
@@ -166,7 +198,7 @@ export function AdmissionJoiningDateField({
                   (compact
                     ? readOnly
                       ? readOnlyReason
-                      : purpose
+                      : undefined
                     : value === null
                       ? 'Required before collecting fees.'
                       : undefined),

@@ -47,6 +47,7 @@ import { getAdmissionInquiryAccess } from '../inquiry-access';
 import { ADMISSION_DATE_FORMAT } from '../admission-date-formats';
 import { useAdmissionDraftGuard } from '../use-admission-draft-guard';
 import {
+  inquiryStatusColor,
   inquiryStatusLabel,
   INQUIRY_STATUS_OPTIONS,
   normalizeInquiryStatus,
@@ -505,6 +506,7 @@ function FollowUpNoteCard({ note }: { note: InquiryFollowUpNote }) {
     .map((part) => part[0])
     .join('')
     .toUpperCase();
+  const statusColor = note.status === null ? 'default' : inquiryStatusColor(note.status);
   return (
     <Stack
       component="article"
@@ -533,20 +535,13 @@ function FollowUpNoteCard({ note }: { note: InquiryFollowUpNote }) {
           mt: 1.5,
           flexShrink: 0,
           borderRadius: '50%',
-          bgcolor:
-            note.status === 2
-              ? 'success.main'
-              : note.status === 0
-                ? 'warning.main'
-                : 'text.disabled',
+          bgcolor: statusColor === 'default' ? 'text.disabled' : `${statusColor}.main`,
         }}
       />
       <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 1.5, flex: 1, minWidth: 0, width: 1 }}>
         <Stack spacing={1.25}>
           <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
-            <Label
-              color={note.status === 2 ? 'success' : note.status === 0 ? 'warning' : 'default'}
-            >
+            <Label color={statusColor}>
               {note.status === null ? 'Note' : inquiryStatusLabel(note.status)}
             </Label>
           </Stack>

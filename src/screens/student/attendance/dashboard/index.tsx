@@ -22,16 +22,9 @@ import { studentPaths } from 'src/constants/student-menu';
 import UserHoverProfile from 'src/components/student-popover';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
+import { skeletonReducedMotionSx } from 'src/theme/styles/skeleton';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import {
-  Box,
-  Grid,
-  Paper,
-  Button,
-  Skeleton,
-  Typography,
-  LinearProgress,
-} from '@mui/material';
+import { Box, Grid, Paper, Button, Skeleton, Typography } from '@mui/material';
 import {
   AttendanceStatusType,
   AttendanceStatusOptions,
@@ -67,12 +60,12 @@ const StudentAttendanceDashboardScreen = () => {
     [selectedMonth, year?.id]
   );
   const {
-    data: attendanceSummary,
-    isLoading,
+    currentData: attendanceSummary,
     isFetching,
     isError,
     refetch,
   } = useGetStudentAttendanceDashboardSummaryQuery(attendanceSummaryQuery);
+  const summaryLoading = isFetching && !attendanceSummary && !isError;
   const attendanceClassSummary = attendanceSummary?.classes || [];
   const schoolAttendance = attendanceSummary?.schoolAttendancePercentage;
   return (
@@ -104,14 +97,14 @@ const StudentAttendanceDashboardScreen = () => {
               format="MMM"
               slotProps={{ textField: { size: 'small' } }}
             />
-            <Label sx={{ cursor: 'pointer' }} color={attendancePercentageColor(schoolAttendance)}>
-              School Attendance : {attendancePercentageLabel(schoolAttendance)}
-            </Label>
+            {summaryLoading ? (
+              <Skeleton variant="rounded" width={132} height={24} animation={false} />
+            ) : (
+              <Label sx={{ cursor: 'pointer' }} color={attendancePercentageColor(schoolAttendance)}>
+                School Attendance : {attendancePercentageLabel(schoolAttendance)}
+              </Label>
+            )}
           </Box>
-          {isLoading && <Skeleton variant="rounded" height={120} sx={{ mt: 2 }} />}
-          {isFetching && !isLoading && (
-            <LinearProgress aria-label="Refreshing attendance summary" sx={{ mt: 1 }} />
-          )}
           {isError && (
             <StudentFeedback
               notificationKey="STU-0622"
@@ -143,19 +136,47 @@ const StudentAttendanceDashboardScreen = () => {
               start dates before relying on this percentage.
             </StudentFeedback>
           )}
-          <Box display="flex" gap={1} flexWrap="wrap" mt={2}>
-            {!isLoading && !isError && attendanceClassSummary.length === 0 && (
-              <Typography variant="body2" color="text.secondary">
-                No attendance summary found.
-              </Typography>
+          <Box
+            role="region"
+            aria-label="Attendance summary"
+            aria-busy={isFetching}
+            sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 2 }}
+          >
+            {summaryLoading ? (
+              <Box
+                role="status"
+                aria-label="Loading attendance classes"
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
+                  gap: 1,
+                  width: { xs: 1, sm: 520 },
+                  ...skeletonReducedMotionSx,
+                }}
+              >
+                {Array.from({ length: 2 }, (_, index) => (
+                  <Paper key={index} sx={{ p: 2 }} elevation={3}>
+                    <Skeleton width="60%" height={26} />
+                    <Skeleton variant="rounded" height={36} sx={{ mt: 2 }} />
+                  </Paper>
+                ))}
+              </Box>
+            ) : (
+              <>
+                {!isError && attendanceClassSummary.length === 0 && (
+                  <Typography variant="body2" color="text.secondary">
+                    No attendance summary found.
+                  </Typography>
+                )}
+                {attendanceClassSummary.map((classData) => (
+                  <ClassCard
+                    key={classData.standardId || classData.name}
+                    classItem={classData}
+                    setSelectedDivision={setSelectedDivision}
+                  />
+                ))}
+              </>
             )}
-            {attendanceClassSummary.map((classData) => (
-              <ClassCard
-                key={classData.standardId || classData.name}
-                classItem={classData}
-                setSelectedDivision={setSelectedDivision}
-              />
-            ))}
           </Box>
         </>
       ) : (

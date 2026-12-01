@@ -1,3 +1,5 @@
+import type { ComponentProps } from 'react';
+import type { FormSlider } from 'src/components/form-slider';
 import type { AdmissionCycle } from 'src/redux/student/admissions/admission-cycles-api';
 
 import userEvent from '@testing-library/user-event';
@@ -30,6 +32,24 @@ vi.mock('src/redux/student/admissions/admission-cycles-api', () => ({
 }));
 vi.mock('src/components/iconify', () => ({
   Iconify: () => <span aria-hidden="true" />,
+}));
+vi.mock('src/components/form-slider', () => ({
+  FormSlider: ({
+    children,
+    step,
+    appear,
+    active = true,
+    isBackClick,
+  }: ComponentProps<typeof FormSlider>) => (
+    <div
+      data-testid={`slide-${step}`}
+      hidden={!active}
+      data-appear={appear}
+      data-backwards={isBackClick}
+    >
+      {children}
+    </div>
+  ),
 }));
 vi.mock('src/redux/student/admissions/admission-intake-profiles-api', () => ({
   useGetAdmissionIntakeSetupsQuery: () => ({ data: [] }),
@@ -109,7 +129,11 @@ vi.mock('./bulk-admission-hierarchy-fields', () => ({
   ),
 }));
 
-async function selectDefinition(user: ReturnType<typeof userEvent.setup>, label: string, option: string) {
+async function selectDefinition(
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+  option: string
+) {
   await user.click(screen.getByRole('combobox', { name: label }));
   await user.keyboard('{ArrowDown}');
   await user.click(await screen.findByRole('option', { name: option }));
@@ -253,8 +277,9 @@ describe('Bulk offering step navigation', () => {
       })
     );
     const preview = within(previewHeading.closest('section')!);
-    expect(preview.getByText('RTE')).toBeVisible();
-    expect(preview.getByText('Direct Registration')).toBeVisible();
+    expect(preview.getByRole('table', { name: 'Offerings to Create table' })).toBeVisible();
+    expect(preview.queryByText('RTE')).not.toBeInTheDocument();
+    expect(preview.queryByText('Direct Registration')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('combobox', { name: /Admission Type/ })).toHaveTextContent('RTE');
     expect(screen.getByTestId('chosen-classes')).toHaveTextContent('["class-1"]');
@@ -314,9 +339,7 @@ describe('Bulk offering step navigation', () => {
         <BulkAdmissionOfferingDialog open cycle={cycle} onClose={vi.fn()} />
       </ThemeProvider>
     );
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Preview' })).toBeDisabled()
-    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Preview' })).toBeDisabled());
     expect(screen.getByTestId('chosen-classes')).toHaveTextContent('["class-1"]');
     mocks.classQueryState.isFetching = false;
     await selectCycle(/Second cycle/);
@@ -399,10 +422,19 @@ describe('Bulk offering step navigation', () => {
     await selectDefinition(user, 'Published Workflow', 'School workflow · v1');
     await selectDefinition(user, 'Inquiry Form', 'School inquiry · v2');
 
+    const configureSlide = screen.getByTestId('slide-0');
+    const backButton = screen.getByRole('button', { name: 'Back' });
+    expect(configureSlide).toHaveAttribute('data-appear', 'false');
     await user.click(screen.getByRole('button', { name: 'Preview' }));
     await screen.findByRole('heading', { name: 'Preview Offerings' });
+    expect(configureSlide).not.toBeVisible();
+    expect(screen.getByTestId('slide-1')).toHaveAttribute('data-backwards', 'false');
+    expect(screen.getByRole('button', { name: 'Back' })).toBe(backButton);
     expect(screen.queryByRole('combobox', { name: 'Published Workflow' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByTestId('slide-0')).toBe(configureSlide);
+    expect(configureSlide).toHaveAttribute('data-backwards', 'true');
+    expect(configureSlide).toBeVisible();
     expect(screen.getByRole('combobox', { name: 'Published Workflow' })).toHaveValue(
       'School workflow · v1'
     );

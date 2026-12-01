@@ -9,7 +9,7 @@ import { fDateTime, formatStr } from 'src/utils/format-time';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { LoadingButton } from 'src/components/loading-button';
 import { StudentFeedback } from 'src/components/student-feedback';
-import { Stack, Button, IconButton, Typography, LinearProgress } from '@mui/material';
+import { Stack, Button, IconButton, Typography } from '@mui/material';
 import {
   useGetStudentCredentialEmailsQuery,
   useSendStudentCredentialEmailMutation,
@@ -33,6 +33,7 @@ export default function StudentOnboardingCredentialEmails({
 }) {
   const [correctionOpen, setCorrectionOpen] = useState(false);
   const emails = useGetStudentCredentialEmailsQuery(caseId);
+  const currentEmails = emails.currentData;
   const [sendEmail, sending] = useSendStudentCredentialEmailMutation();
   const submitting = useRef(false);
   const [resendTarget, setResendTarget] = useState<{
@@ -40,7 +41,7 @@ export default function StudentOnboardingCredentialEmails({
     accountType: 'student' | 'guardian';
     email: string;
   } | null>(null);
-  const resendEmail = emails.data?.find(
+  const resendEmail = currentEmails?.find(
     (email) =>
       resendTarget?.caseId === caseId &&
       email.accountType === resendTarget.accountType &&
@@ -53,7 +54,7 @@ export default function StudentOnboardingCredentialEmails({
   }, [resendTarget, resendEmail]);
 
   const send = async (accountType: 'student' | 'guardian', resend = false) => {
-    const email = emails.data?.find((item) => item.accountType === accountType);
+    const email = currentEmails?.find((item) => item.accountType === accountType);
     if (
       submitting.current ||
       sending.isLoading ||
@@ -91,7 +92,7 @@ export default function StudentOnboardingCredentialEmails({
   };
 
   return (
-    <Stack spacing={1}>
+    <Stack component="section" aria-label="Login Emails" aria-busy={emails.isFetching} spacing={1}>
       <Stack direction="row" spacing={0.5} alignItems="center">
         <Typography component="h4" variant="subtitle2">
           Login Emails
@@ -105,10 +106,7 @@ export default function StudentOnboardingCredentialEmails({
           </IconButton>
         </CustomTooltip>
       </Stack>
-      {emails.isFetching && emails.data && (
-        <LinearProgress aria-label="Loading credential email status" />
-      )}
-      {emails.isFetching && !emails.isError && !emails.data && (
+      {emails.isFetching && !emails.isError && !currentEmails && (
         <StudentSetupLoadingRows label="Loading credential email status" count={2} />
       )}
       {emails.isError ? (
@@ -124,8 +122,8 @@ export default function StudentOnboardingCredentialEmails({
         >
           Credential email status could not be loaded.
         </StudentFeedback>
-      ) : !emails.isFetching || emails.data ? (
-        (emails.data ?? []).map((email) => (
+      ) : (
+        (currentEmails ?? []).map((email) => (
           <Stack
             key={email.accountType}
             spacing={0.5}
@@ -235,13 +233,13 @@ export default function StudentOnboardingCredentialEmails({
             )}
           </Stack>
         ))
-      ) : null}
-      {!emails.isFetching && !emails.isError && !emails.data?.length && (
+      )}
+      {!emails.isFetching && !emails.isError && !currentEmails?.length && (
         <Typography variant="body2" color="text.secondary">
           No credential email requests are available for this case.
         </Typography>
       )}
-      {!!emails.data?.length && (
+      {!!currentEmails?.length && (
         <Button
           size="small"
           disabled={emails.isFetching || sending.isLoading}

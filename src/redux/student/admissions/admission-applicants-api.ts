@@ -54,7 +54,7 @@ export type AdmissionApplicant360 = {
     }[];
   }[];
   activities: { id: string; activityType: string; description: string; occurredAt: string }[];
-  notes: { id: string; text: string; creationTime: string }[];
+  notes: AdmissionApplicantNote[];
 };
 export type AdmissionApplicantNote = {
   id: string;

@@ -3,9 +3,9 @@
 import dayjs from 'dayjs';
 import { Label } from 'src/components/label';
 import { DatePicker } from '@mui/x-date-pickers';
+import { Box, Paper, Stack } from '@mui/material';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { Box, Paper, Stack, LinearProgress } from '@mui/material';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useGetAttendanceRegisterQuery } from 'src/redux/student/attendance-management/api';
 import {
@@ -116,9 +116,6 @@ export default function AttendanceReportScreen() {
           {attendanceError(query.error, 'Attendance report could not be loaded.')}
         </StudentFeedback>
       )}
-      {query.isFetching && !query.isLoading && (
-        <LinearProgress aria-label="Refreshing attendance register" />
-      )}
       <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
         <CustomizableTable
           tableId="attendance-canonical-register"
@@ -127,7 +124,8 @@ export default function AttendanceReportScreen() {
           wrapperProps={{ sx: { height: 1 } }}
           tableContainerProps={{ sx: { height: 1 } }}
           data={rows}
-          isLoading={query.isLoading}
+          isLoading={query.isFetching && !query.currentData && !query.isError}
+          isRefreshing={query.isFetching && Boolean(query.currentData)}
           errorContent={
             query.isError || !hasScope || !valid ? (
               <Box role="region" aria-label="Attendance report unavailable" />

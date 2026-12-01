@@ -36,7 +36,7 @@ export function AssessmentAttemptHistory({ attempts }: { attempts: AssessmentAtt
           </Stack>
           <Typography variant="body2" color="text.secondary">
             {attempt.sessionName ||
-              (attempt.sessionId ? 'Scheduled session' : 'Without scheduled session')}{' '}
+              (attempt.sessionId ? 'Scheduled slot' : 'Without scheduled slot')}{' '}
             · Attendance: {attempt.attendance}
             {attempt.marks != null ? ` · Marks: ${attempt.marks}` : ''}
             {` · Created ${dayjs(attempt.createdAt).format(ADMISSION_DATE_TIME_FORMAT)}`}

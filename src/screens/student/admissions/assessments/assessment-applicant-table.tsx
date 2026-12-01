@@ -6,18 +6,23 @@ import { Iconify } from 'src/components/iconify';
 import { useResponsive } from 'src/hooks/use-responsive';
 import CustomTooltip from 'src/components/custom-tooltip';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { Box, Checkbox, Typography, IconButton } from '@mui/material';
+import { Box, Link, Checkbox, Typography, IconButton } from '@mui/material';
 
 import { ADMISSION_PAGE_SIZES } from '../admission-page-sizes';
 import { useAssessmentPermissions } from './use-assessment-permissions';
 import { getPrimaryAssessmentAction } from './assessment-workbench-model';
-import { assessmentActionLabels, latestAssessmentAttempt } from './assessment-action-model';
+import {
+  assessmentActionLabels,
+  latestAssessmentAttempt,
+  savedAssessmentAttendance,
+} from './assessment-action-model';
 import {
   assessmentStatusColor,
-  assessmentStatusLabels,
   assessmentAttendanceColor,
   assessmentAttendanceLabels,
   getAssessmentRosterDisplay,
+  assessmentRosterStatusLabel,
+  assessmentStatusFilterLabels,
 } from './assessment-roster-status';
 
 import type { AssessmentAction } from './assessment-action-model';
@@ -30,6 +35,8 @@ type Props = Omit<ICustomizableTableProps, 'columns' | 'data' | 'tableId'> & {
   canAdvance: boolean;
   onAction: (row: AssessmentRosterItem, action: AssessmentAction | 'continue') => void;
   onDetails: (row: AssessmentRosterItem) => void;
+  onOpenSlot?: (id: string) => void;
+  startingStageId?: string | null;
 };
 export function AssessmentApplicantTable({
   items,
@@ -39,6 +46,8 @@ export function AssessmentApplicantTable({
   canAdvance,
   onAction,
   onDetails,
+  onOpenSlot,
+  startingStageId,
   ...table
 }: Props) {
   const permissions = useAssessmentPermissions();
@@ -171,12 +180,34 @@ export function AssessmentApplicantTable({
     },
     {
       id: 'sessionName',
-      label: 'Session',
+      label: 'Slot Name',
       isSort: false,
       isFilter: true,
       filterType: 'string',
       minWidth: 150,
-      render: (_, data) => displayAttempt(data as AssessmentRosterItem)?.sessionName ?? '—',
+      render: (_, data) => {
+        const attempt = displayAttempt(data as AssessmentRosterItem);
+        const name = attempt?.sessionName;
+        const id = attempt?.sessionId;
+        if (!id || !name || !onOpenSlot) return name ?? '—';
+        return (
+          <Link
+            component="button"
+            type="button"
+            variant="body2"
+            sx={{ textAlign: 'left', overflowWrap: 'anywhere' }}
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpenSlot(id);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
+            }}
+          >
+            {name}
+          </Link>
+        );
+      },
     },
     {
       id: 'attendance',
@@ -207,15 +238,24 @@ export function AssessmentApplicantTable({
       isSort: false,
       isFilter: true,
       filterType: 'enum',
-      enumOptions: Object.entries(assessmentStatusLabels)
+      enumOptions: Object.entries(assessmentStatusFilterLabels)
         .filter(([value]) => value !== 'unavailable')
         .map(([value, label]) => ({ value, label })),
       minWidth: 160,
       width: 160,
+      exportValue: (_, data) => {
+        const row = data as AssessmentRosterItem;
+        const { status } = getAssessmentRosterDisplay(row, displayAttempt(row));
+        return assessmentRosterStatusLabel(status, row);
+      },
       render: (_, data) => {
         const row = data as AssessmentRosterItem;
         const value = getAssessmentRosterDisplay(row, displayAttempt(row)).status;
-        return <Label color={assessmentStatusColor(value)}>{assessmentStatusLabels[value]}</Label>;
+        return (
+          <Label color={assessmentStatusColor(value)}>
+            {assessmentRosterStatusLabel(value, row)}
+          </Label>
+        );
       },
     },
     {
@@ -235,8 +275,8 @@ export function AssessmentApplicantTable({
         const row = data as AssessmentRosterItem;
         const action = getPrimaryAssessmentAction(row, permissions, canAdvance);
         const labels: Record<AssessmentAction | 'continue', string> = {
-          book: row.assessment.policy?.schedulingEnabled ? 'Book assessment' : 'Start assessment',
-          attendance: 'Record attendance',
+          book: row.assessment.policy?.schedulingEnabled ? 'Assign Slot' : 'Start assessment',
+          attendance: savedAssessmentAttendance(row.assessment) ? 'Edit attendance' : 'Record attendance',
           result: 'Record result',
           resultDraft: assessmentActionLabels.resultDraft,
           retake: 'Retake',
@@ -245,7 +285,9 @@ export function AssessmentApplicantTable({
           continue: 'Continue',
         };
         const icons: Record<AssessmentAction | 'continue' | 'details', string> = {
-          book: 'mdi:calendar-plus-outline',
+          book: row.assessment.policy?.schedulingEnabled
+            ? 'mdi:calendar-plus-outline'
+            : 'mdi:play-circle-outline',
           attendance: 'mdi:calendar-check-outline',
           result: 'mdi:clipboard-check-outline',
           resultDraft: 'mdi:content-save-outline',
@@ -258,19 +300,23 @@ export function AssessmentApplicantTable({
         const label = action ? labels[action] : 'View details';
         return (
           <CustomTooltip title={label} arrow>
-            <IconButton
-              size="small"
-              color="inherit"
-              sx={{ color: 'text.secondary', width: { xs: 44, sm: 30 }, height: { xs: 44, sm: 30 } }}
-              onClick={(event) => {
-                event.stopPropagation();
-                if (action) onAction(row, action);
-                else onDetails(row);
-              }}
-              aria-label={`${label} for ${row.applicantName}`}
-            >
-              <Iconify icon={icons[action ?? 'details']} width={20} aria-hidden />
-            </IconButton>
+            <span>
+              <IconButton
+                size="small"
+                color="inherit"
+                sx={{ color: 'text.secondary', width: { xs: 44, sm: 30 }, height: { xs: 44, sm: 30 } }}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  if (action) onAction(row, action);
+                  else onDetails(row);
+                }}
+                aria-label={`${label} for ${row.applicantName}`}
+                disabled={!!startingStageId}
+                loading={startingStageId === row.stageInstanceId}
+              >
+                <Iconify icon={icons[action ?? 'details']} width={20} aria-hidden />
+              </IconButton>
+            </span>
           </CustomTooltip>
         );
       },

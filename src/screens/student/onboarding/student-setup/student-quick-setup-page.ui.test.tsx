@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   readError: false,
   permissionDenied: false,
   documentsBlocked: false,
+  documentStageBlockers: [] as string[],
   saveAcademic: vi.fn(),
   saveFees: vi.fn(),
   getCase: vi.fn(),
@@ -103,6 +104,7 @@ vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
   useGetStudentOnboardingWorkflowDocumentsQuery: () => ({
     currentData: [
       {
+        isActive: false,
         requirements: [
           {
             status: mocks.documentsBlocked ? 'rejected' : 'accepted',
@@ -110,7 +112,7 @@ vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
             blockers: [],
           },
         ],
-        blockers: [],
+        blockers: mocks.documentStageBlockers,
       },
     ],
   }),
@@ -289,6 +291,8 @@ describe('single-student setup page', () => {
       unwrap: async () => makeCase({ lastError: 'Verify the required transfer certificate.' }),
     });
     renderPage();
+    expect(screen.getByText('1 document to review')).toBeVisible();
+    expect(screen.queryByText('Approved', { exact: true })).not.toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Collapse Admission & Documents' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save & Activate' }));
     await waitFor(() => expect(mocks.error).toHaveBeenCalled());
@@ -298,10 +302,39 @@ describe('single-student setup page', () => {
     );
     expect(mocks.activate).not.toHaveBeenCalled();
   });
-  it('starts with compact summaries and preserves selected login work across expansion', () => {
+  it.each([
+    'This document verification stage is read-only.',
+    'Documents can be prepared now. Continue admission from the current journey stage.',
+  ])('shows approved documents without a warning for the stage notice "%s"', (notice) => {
+    mocks.current = makeCase({ admissionConfirmed: true, studentEnrollmentId: 'enrollment-1' });
+    mocks.documentStageBlockers = [notice];
     renderPage();
-    expect(screen.getByText('2 email addresses saved')).toBeVisible();
-    expect(screen.getByText('1 accepted document')).toBeVisible();
+    expect(screen.getByText('Approved', { exact: true })).toBeVisible();
+    expect(screen.queryByText('Admission approved')).not.toBeInTheDocument();
+    expect(screen.queryByText('Review documents')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Expand Admission & Documents' })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+  });
+
+  it('still shows a stage blocker alongside the inactive-stage notice', () => {
+    mocks.documentStageBlockers = [
+      'This document verification stage is read-only.',
+      'Verify the required transfer certificate.',
+    ];
+    renderPage();
+    expect(screen.getByText('Review documents')).toBeVisible();
+    expect(screen.queryByText('Approved', { exact: true })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Collapse Admission & Documents' })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+  });
+
+  it('keeps the App Login header free of the saved-email count', () => {
+    renderPage();
+    expect(screen.queryByText('2 email addresses saved')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Expand App Login' })).toHaveAttribute(
       'aria-expanded',
       'false'
@@ -332,6 +365,7 @@ describe('single-student setup page', () => {
   });
   beforeEach(() => {
     mocks.documentsBlocked = false;
+    mocks.documentStageBlockers = [];
     mocks.feeLoading = false;
     mocks.readError = false;
     mocks.permissionDenied = false;

@@ -87,7 +87,7 @@ export function ApplicationEligibilityPanel({
                   disabled={!summary.canComplete || query.isFetching || advancing}
                   onClick={() => onComplete?.()}
                 >
-                  {advancing ? 'Continuing…' : 'Continue Admission'}
+                  {advancing ? 'Continuing…' : 'Continue'}
                 </Button>
               </Stack>
             )}

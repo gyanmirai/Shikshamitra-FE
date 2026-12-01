@@ -107,7 +107,7 @@ it('locks existing session identity before the first booking without disabling o
   expect(screen.getByRole('combobox', { name: 'Assessment type' })).toBeDisabled();
   expect(screen.getByRole('combobox', { name: 'Classes' })).toBeDisabled();
   expect(screen.queryByRole('combobox', { name: /Select Assessment/ })).not.toBeInTheDocument();
-  expect(screen.getByRole('textbox', { name: /Session name/ })).toBeEnabled();
+  expect(screen.getByRole('textbox', { name: /Slot Name/ })).toBeEnabled();
   expect(screen.getByLabelText('Starts at')).toBeEnabled();
 });
 it('permits selecting type and Offering/stage identity for a new unbooked session', async () => {
@@ -140,8 +140,7 @@ it.each([false, true])(
     fireEvent.click(option);
     await waitFor(() => expect(input).toHaveValue('A002'));
     expect(screen.getByLabelText(pipeline ? 'Capacity' : 'Session capacity')).toHaveValue('40');
-    expect(screen.getByText('Room capacity')).toBeVisible();
-    expect(screen.getByText('40 seats')).toBeVisible();
+    expect(screen.getByRole('textbox', { name: 'Room Capacity' })).toHaveValue('40 seats');
     expect(screen.getByText('Main Academic Block / Ground Floor')).toBeInTheDocument();
   }
 );

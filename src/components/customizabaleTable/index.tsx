@@ -40,6 +40,7 @@ import { TableToolbar } from './components/TableToolbar';
 import { StudentScopedFeedback } from '../student-feedback';
 import { useStickyColumns } from './hooks/useStickyColumns';
 import { ColumnFilterMenu } from './components/ColumnFilterMenu';
+import { TableRefreshIndicatorContext } from './refresh-indicator-context';
 import {
   useTableConfig,
   getNextTableSorts,
@@ -94,7 +95,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
   getRowAction,
   isLoading = false,
   isRefreshing = false,
-  refreshIndicator = 'linear',
+  refreshIndicator: requestedRefreshIndicator = 'linear',
   isPagination = true,
   isFilter = true,
   isSearch = true,
@@ -136,6 +137,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
   const exportController = useRef<AbortController | null>(null);
   useEffect(() => () => exportController.current?.abort(), []);
   const exportContext = useContext(TableExportContext);
+  const refreshIndicator = useContext(TableRefreshIndicatorContext) ?? requestedRefreshIndicator;
   const errorContent = useMemo(
     () =>
       customErrorContent ||

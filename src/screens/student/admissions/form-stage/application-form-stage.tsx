@@ -61,7 +61,7 @@ export function ApplicationFormStage({
       loadingPosition="end"
       onClick={onComplete}
     >
-      Continue Admission
+      Continue
     </Button>
   );
   const reasonDialog = action && summary && (

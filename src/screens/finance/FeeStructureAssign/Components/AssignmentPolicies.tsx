@@ -14,20 +14,8 @@ import {
   selectableAssignmentPolicyFamilies,
 } from 'src/redux/finance/studentFeeAssignment';
 
-export default function AssignmentPolicies({
-  studentId,
-  academicYearId,
-  defaults,
-  selections,
-  reason,
-  onChange,
-  canOverride,
-  disabled = false,
-  editing = false,
-  flat = false,
-}: {
+type AssignmentPolicyFieldsProps = {
   studentId: string;
-  academicYearId: string;
   defaults: AssignmentPolicy[];
   selections: AssignmentPolicySelection[];
   reason: string;
@@ -36,12 +24,39 @@ export default function AssignmentPolicies({
   disabled?: boolean;
   editing?: boolean;
   flat?: boolean;
+};
+
+export default function AssignmentPolicies({
+  academicYearId,
+  ...props
+}: AssignmentPolicyFieldsProps & { academicYearId: string }) {
+  const options = useAssignmentPolicyOptionsQuery(
+    { studentId: props.studentId, academicYearId },
+    { skip: !props.canOverride }
+  );
+  return <AssignmentPolicyFields {...props} options={options} />;
+}
+
+export function AssignmentPolicyFields({
+  studentId,
+  defaults,
+  selections,
+  reason,
+  onChange,
+  canOverride,
+  disabled = false,
+  editing = false,
+  flat = false,
+  options,
+}: AssignmentPolicyFieldsProps & {
+  options: {
+    data?: AssignmentPolicy[];
+    isLoading?: boolean;
+    isError?: boolean;
+    refetch?: () => unknown;
+  };
 }) {
   const restoreConfirmation = useBoolean();
-  const options = useAssignmentPolicyOptionsQuery(
-    { studentId, academicYearId },
-    { skip: !canOverride }
-  );
   const changed = selections.some(
     (s) => s.versionId !== (defaults.find((p) => p.family === s.family)?.versionId ?? null)
   );
@@ -52,7 +67,7 @@ export default function AssignmentPolicies({
         <Alert
           severity="error"
           action={
-            <Button disabled={disabled} onClick={() => options.refetch()}>
+            <Button size="small" disabled={disabled} onClick={() => options.refetch?.()}>
               Retry
             </Button>
           }

@@ -1,5 +1,8 @@
 import { useState } from 'react';
+import { ThemeProvider } from '@mui/material/styles';
+import { createTheme } from 'src/theme/create-theme';
 import { it, vi, expect, afterEach, beforeEach } from 'vitest';
+import { defaultSettings } from 'src/components/settings/config-settings';
 import { act, render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import { ParentRegistrationPanel } from './parent-registration-panel';
@@ -99,7 +102,7 @@ vi.mock('src/components/custom-select', () => ({
 vi.mock('src/components/customDialog', () => ({
   default: ({ open, title, children, formProps }: any) =>
     open ? (
-      <form role="dialog" noValidate onSubmit={formProps?.onSubmit}>
+      <form role="dialog" aria-label={title} noValidate onSubmit={formProps?.onSubmit}>
         {title}
         {children}
       </form>
@@ -291,7 +294,8 @@ it('sends the selected duration without the link validity helper text', async ()
   expect(dialog.queryByText(/parent completes the form/i)).not.toBeInTheDocument();
   expect(dialog.queryByText(/enter a whole number of days/i)).not.toBeInTheDocument();
   expect(dialog.queryByText(/estimated expiry/i)).not.toBeInTheDocument();
-  const validity = dialog.getByRole('textbox', { name: 'Link valid for (days)' });
+  const contact = within(dialog.getByRole('region', { name: 'Parent Contact' }));
+  const validity = contact.getByRole('textbox', { name: 'Link valid for (days)' });
   expect(validity).toHaveValue('7');
   expect(dialog.getByText('days')).toBeVisible();
 
@@ -328,7 +332,7 @@ it.each(['', '0', '-1', '1.5', '3000000', '9007199254740992'])(
   }
 );
 
-it('reactivates the same expired link and retains the command key after an uncertain response', async () => {
+it('keeps the Reactivate dialog focused on validity and retains the command key after an uncertain response', async () => {
   installInvitation();
   state.context.request.status = 'Expired';
   state.context.canReactivate = true;
@@ -344,10 +348,11 @@ it('reactivates the same expired link and retains the command key after an uncer
 
   fireEvent.click(screen.getByRole('button', { name: 'Reactivate link' }));
   const dialog = screen.getByRole('dialog');
-  expect(within(dialog).getByText('Link expired')).toBeVisible();
+  expect(within(dialog).queryByText('Link expired')).not.toBeInTheDocument();
   expect(
-    within(dialog).getByText(/same link.*saved answers.*share the link separately/i)
-  ).toBeVisible();
+    within(dialog).queryByText(/same link.*saved answers.*share the link separately/i)
+  ).not.toBeInTheDocument();
+  expect(within(dialog).queryByText(/estimated expiry/i)).not.toBeInTheDocument();
   expect(within(dialog).getByText('days')).toBeVisible();
   const validity = within(dialog).getByRole('textbox', { name: /Link valid for/ });
   fireEvent.change(validity, { target: { value: '12' } });
@@ -369,6 +374,57 @@ it('reactivates the same expired link and retains the command key after an uncer
   expect(state.reactivate.mock.calls[1][0]).toEqual(state.reactivate.mock.calls[0][0]);
   expect(state.send).not.toHaveBeenCalled();
   expect(state.copyLink).not.toHaveBeenCalled();
+});
+
+it('keeps Print, Refresh and one link menu in the header and groups existing actions inside it', () => {
+  installInvitation();
+  state.context.request.status = 'Expired';
+  state.context.canReactivate = true;
+  state.context.canCopyLink = true;
+  state.context.canSend = true;
+  state.context.canRevoke = true;
+  state.context.canTakeover = true;
+  state.context.canApply = true;
+  state.context.recipients[0].canChangeEmail = true;
+  render(
+    <ThemeProvider theme={createTheme(defaultSettings)}>
+      <ParentRegistrationPanel
+        applicationId="app"
+        canView
+        canManage
+        placement="header"
+        currentValues={{}}
+        formActions={{
+          print: <button type="button">Print</button>,
+          refresh: <button type="button">Refresh</button>,
+        }}
+      />
+    </ThemeProvider>
+  );
+
+  const toolbar = screen.getByRole('group', { name: 'Registration form actions' });
+  expect(
+    within(toolbar)
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('aria-label') ?? button.textContent)
+  ).toEqual(['Print', 'Refresh', 'Registration link actions']);
+  fireEvent.click(within(toolbar).getByRole('button', { name: 'Registration link actions' }));
+  [
+    'Reactivate link',
+    'Copy link',
+    'Send email',
+    'Update email',
+    'Email history',
+    'Review parent corrections',
+    'Revoke link',
+    'Take over',
+  ].forEach((name) => {
+    expect(screen.getByRole('menuitem', { name })).toBeVisible();
+  });
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Reactivate link' }));
+  expect(
+    within(screen.getByRole('dialog')).getByRole('textbox', { name: /link valid for/i })
+  ).toBeVisible();
 });
 
 it('requires clean Registration edits and current link eligibility to reactivate', async () => {
@@ -581,12 +637,12 @@ it.each(['inline', 'header'] as const)(
         currentValues={{}}
       />
     );
-    expect(screen.getAllByRole('button', { name: 'Update link' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Update email' })).toHaveLength(1);
     expect(
       screen.queryByRole('button', { name: 'More parent registration actions' })
     ).not.toBeInTheDocument();
     expect(screen.queryByText('saved@example.test')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Update link' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Update email' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'Parent contact' }), {
       target: { value: 'father' },
     });
@@ -610,17 +666,16 @@ it('keeps Print and Refresh outside link actions even when parent status is unav
     />
   );
   const { rerender } = render(panel());
-  const links = within(screen.getByRole('group', { name: 'Registration link actions' }));
-  const utilities = within(screen.getByRole('group', { name: 'Registration utilities' }));
-  expect(links.getByRole('button', { name: 'Send email' })).toBeVisible();
-  expect(links.getByRole('button', { name: 'Update link' })).toBeVisible();
-  expect(links.queryByRole('button', { name: 'Refresh' })).not.toBeInTheDocument();
-  const print = utilities.getByRole('button', { name: 'Print' });
-  const refresh = utilities.getByRole('button', { name: 'Refresh' });
+  const toolbar = within(screen.getByRole('group', { name: 'Registration form actions' }));
+  expect(toolbar.getByRole('button', { name: 'Registration link actions' })).toBeVisible();
+  const print = toolbar.getByRole('button', { name: 'Print' });
+  const refresh = toolbar.getByRole('button', { name: 'Refresh' });
 
   state.failed = true;
   rerender(panel());
-  expect(screen.queryByRole('button', { name: 'Update link' })).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Registration link actions' })
+  ).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Print' })).toBe(print);
   expect(screen.getByRole('button', { name: 'Refresh' })).toBe(refresh);
 });
@@ -667,6 +722,40 @@ it('explains the missing parent contact without inventing a send capability', ()
   expect(screen.queryByRole('button', { name: 'Send email' })).not.toBeInTheDocument();
 });
 
+it('moves registration prerequisites from the toolbar into the link tooltip and menu', async () => {
+  state.context.recipients = [];
+  state.context.canSend = false;
+  const stageHint = 'The Registration Form must be the current stage.';
+  state.context.blockedReason = stageHint;
+  render(
+    <ThemeProvider theme={createTheme(defaultSettings)}>
+      <ParentRegistrationPanel
+        applicationId="app"
+        placement="header"
+        canView
+        canManage
+        currentValues={{}}
+        formActions={{
+          print: <button type="button">Print</button>,
+          refresh: <button type="button">Refresh</button>,
+        }}
+      />
+    </ThemeProvider>
+  );
+
+  expect(screen.queryByText(stageHint)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Save a parent contact with an email address/)).not.toBeInTheDocument();
+  const link = screen.getByRole('button', { name: 'Registration link actions' });
+  fireEvent.mouseOver(link);
+  const tooltip = await screen.findByRole('tooltip');
+  expect(tooltip).toHaveTextContent(stageHint);
+  expect(tooltip).toHaveTextContent('Save a parent contact with an email address');
+  fireEvent.click(link);
+  const menu = screen.getByRole('menu', { name: 'Registration link actions' });
+  expect(menu).toHaveTextContent(stageHint);
+  expect(within(menu).queryByRole('menuitem', { name: 'Send email' })).not.toBeInTheDocument();
+});
+
 it.each(['email', 'documents'] as const)('guards browser Back while editing parent %s', (mode) => {
   state.context.recipients = [{ ...state.context.recipients[0], canChangeEmail: true }];
   state.context.availableDocuments = [
@@ -686,7 +775,7 @@ it.each(['email', 'documents'] as const)('guards browser Back while editing pare
   );
   fireEvent.click(
     screen.getByRole('button', {
-      name: mode === 'email' ? 'Update link' : 'Request parent documents',
+      name: mode === 'email' ? 'Update email' : 'Request parent documents',
     })
   );
   const input = screen.getByRole('textbox', {
@@ -722,7 +811,7 @@ it('keeps email setup failure visible and blocks sending or retry without lockin
   render(<ParentRegistrationPanel applicationId="app" canView canManage currentValues={{}} />);
   expect(screen.getByText('Enable an Email provider in Communication settings.')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Send email' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'Update link' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Update email' })).toBeEnabled();
 });
 it('prioritizes retry and keeps resend and access maintenance in the shared overflow menu', () => {
   state.context.canRetryDelivery = true;
@@ -810,11 +899,13 @@ it('saves an authorized parent email explicitly without sending an invitation', 
   state.context.recipients = [{ ...state.context.recipients[0], canChangeEmail: true }];
   state.changeEmail.mockReturnValue({ unwrap: async () => state.context });
   render(<ParentRegistrationPanel applicationId="app" canView canManage currentValues={{}} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Update link' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Update email' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Update Email' }));
+  expect(dialog.queryByText(/saving closes the existing parent link/i)).not.toBeInTheDocument();
   fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
     target: { value: 'changed@example.test' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Update email' }));
   await waitFor(() => expect(state.changeEmail).toHaveBeenCalledOnce());
   expect(state.changeEmail.mock.calls[0][0].input).toMatchObject({
     email: 'changed@example.test',
@@ -828,9 +919,10 @@ it('ignores unchanged email in the submit control and native form submission', a
   state.context.recipients = [{ ...state.context.recipients[0], canChangeEmail: true }];
   state.changeEmail.mockReturnValue({ unwrap: async () => state.context });
   render(<ParentRegistrationPanel applicationId="app" canView canManage currentValues={{}} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Update link' }));
-  const email = screen.getByRole('textbox', { name: 'Email' });
-  const submit = screen.getByRole('button', { name: 'Submit' });
+  fireEvent.click(screen.getByRole('button', { name: 'Update email' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Update Email' }));
+  const email = dialog.getByRole('textbox', { name: 'Email' });
+  const submit = dialog.getByRole('button', { name: 'Update email' });
   expect(submit).toBeDisabled();
   fireEvent.change(email, { target: { value: '  SAVED@EXAMPLE.TEST  ' } });
   expect(submit).toBeDisabled();
@@ -856,7 +948,7 @@ it.each(['inline', 'header'] as const)(
         currentValues={{}}
       />
     );
-    expect(screen.queryByRole('button', { name: 'Update link' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Update email' })).not.toBeInTheDocument();
     state.context.recipients = [{ ...state.context.recipients[0], canChangeEmail: true }];
     rerender(
       <ParentRegistrationPanel
@@ -868,7 +960,7 @@ it.each(['inline', 'header'] as const)(
         currentValues={{}}
       />
     );
-    expect(screen.getByRole('button', { name: 'Update link' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Update email' })).toBeDisabled();
   }
 );
 
@@ -880,14 +972,15 @@ it('retains changed email and locks a conflicting save without sending', async (
     },
   });
   render(<ParentRegistrationPanel applicationId="app" canView canManage currentValues={{}} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Update link' }));
-  fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
+  fireEvent.click(screen.getByRole('button', { name: 'Update email' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Update Email' }));
+  fireEvent.change(dialog.getByRole('textbox', { name: 'Email' }), {
     target: { value: 'kept@example.test' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Update email' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('The application changed.');
-  expect(screen.getByRole('textbox', { name: 'Email' })).toHaveValue('kept@example.test');
-  expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+  expect(dialog.getByRole('textbox', { name: 'Email' })).toHaveValue('kept@example.test');
+  expect(dialog.getByRole('button', { name: 'Update email' })).toBeDisabled();
   expect(state.send).not.toHaveBeenCalled();
 });
 it('requests only documents from the selected document stage', async () => {

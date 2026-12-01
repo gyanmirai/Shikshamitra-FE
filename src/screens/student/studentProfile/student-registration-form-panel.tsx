@@ -10,7 +10,7 @@ import { hasGrantedPermission } from 'src/utils/permissions';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { useId, useRef, useMemo, useState, useEffect } from 'react';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
-import { Box, Paper, Stack, Alert, Button, LinearProgress } from '@mui/material';
+import { Box, Paper, Stack, Alert, Button } from '@mui/material';
 import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import { useGetStudentRecordFormSnapshotQuery } from 'src/redux/student/records/student-record-details-api';
 
@@ -249,15 +249,7 @@ export function StudentRegistrationFormPanel({
                 These details are no longer editable with your current access.
               </StudentFeedback>
             ) : preparing ? (
-              <Box
-                aria-busy
-                aria-label="Loading editable student form"
-                sx={{ position: 'relative' }}
-              >
-                <LinearProgress
-                  aria-label="Loading editable section"
-                  sx={{ position: 'absolute', top: 0, left: 0, right: 0 }}
-                />
+              <Box role="group" aria-busy aria-label="Loading editable student form">
                 {readOnlyForms}
               </Box>
             ) : snapshot.isError && !ready ? (

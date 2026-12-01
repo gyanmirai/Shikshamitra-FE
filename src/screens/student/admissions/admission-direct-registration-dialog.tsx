@@ -28,6 +28,7 @@ import { FormSectionCard, FormFieldSpacing } from 'src/components/form-section-c
 import { useStudentDrawerExit } from 'src/screens/student/components/use-student-drawer-exit';
 import { useLazyGetAdmissionCyclesQuery } from 'src/redux/student/admissions/admission-cycles-api';
 import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
+import { useLazyGetAdmissionOfferingsQuery } from 'src/redux/student/admissions/admission-offerings-api';
 import {
   Box,
   Stack,
@@ -38,7 +39,6 @@ import {
   IconButton,
   Typography,
 } from '@mui/material';
-import { useLazyGetAdmissionOfferingsQuery } from 'src/redux/student/admissions/admission-offerings-api';
 import {
   useLazyFindAdmissionDirectFamiliesQuery,
   useStartAdmissionDirectRegistrationMutation,
@@ -46,24 +46,14 @@ import {
 
 import { AdmissionDialogTitle } from './admission-dialog-title';
 import { ADMISSION_DATE_FORMAT } from './admission-date-formats';
-import { AdmissionFamilyContacts } from './admission-family-contacts';
 import { useAdmissionUnsavedChanges } from './use-admission-unsaved-changes';
 import { AdmissionSiblingFamilyMatch } from './admission-sibling-family-match';
-import { GuardianResponsibilityConfirmation } from './use-inquiry-primary-contact';
-import {
-  buildAdmissionFamilyContacts,
-  admissionFamilyContactsSchema,
-  initialAdmissionFamilyContacts,
-  getAdmissionSiblingParentReviewError,
-  type AdmissionFamilyContactsFormValues,
-} from './admission-family-contacts-model';
 
 type Props = { open: boolean; academicYearId: string; onClose: () => void };
 type FormValues = {
   admissionCycle: AdmissionCycle | null;
   track: 1 | 2 | 3;
   offeringId: string;
-  counsellorId: string;
   applicantFirstName: string;
   applicantMiddleName: string;
   applicantLastName: string;
@@ -73,10 +63,7 @@ type FormValues = {
   guardianLastName: string;
   guardianMobile: string;
   guardianEmail: string;
-  guardianRelationship: 0 | 1 | 2 | 3;
-  guardianResponsibilityConfirmed: boolean;
   parentRelationship: '' | 'father' | 'mother';
-  familyContacts: AdmissionFamilyContactsFormValues;
   existingFamilyId: string;
   existingParentApplicantId: string;
   createSeparateFamily: boolean;
@@ -87,7 +74,6 @@ const initialValues: FormValues = {
   admissionCycle: null,
   track: 1,
   offeringId: '',
-  counsellorId: '',
   applicantFirstName: '',
   applicantMiddleName: '',
   applicantLastName: '',
@@ -97,18 +83,28 @@ const initialValues: FormValues = {
   guardianLastName: '',
   guardianMobile: '',
   guardianEmail: '',
-  guardianRelationship: 0,
-  guardianResponsibilityConfirmed: false,
   parentRelationship: '',
-  familyContacts: initialAdmissionFamilyContacts,
   existingFamilyId: '',
   existingParentApplicantId: '',
   createSeparateFamily: false,
   separateFamilyReason: '',
 };
 
+const parentEmailSchema = Yup.string()
+  .trim()
+  .required('Parent email is required.')
+  .email('Parent email must be a valid email address.')
+  .max(256);
+const parentMobilePattern = /^[6-9]\d{9}$/;
+
+type FamilyLookup = { key: string } & (
+  { matches: AdmissionDirectFamilyMatch[]; error?: never } | { error: string; matches?: never }
+);
+
+const getFamilyLookupKey = (offeringId: string, mobile: string, email: string) =>
+  JSON.stringify([offeringId, mobile, normalizeEmail(email)]);
+
 const schema = Yup.object({
-  familyContacts: admissionFamilyContactsSchema,
   admissionCycle: Yup.mixed<AdmissionCycle>().nullable().required('Admission cycle is required.'),
   track: Yup.number().oneOf([1, 2, 3]).required('Admission type is required.'),
   offeringId: Yup.string().required('Select a direct-registration offering.'),
@@ -127,9 +123,8 @@ const schema = Yup.object({
   guardianLastName: Yup.string().trim().max(128),
   guardianMobile: Yup.string()
     .required('Parent mobile is required.')
-    .matches(/^[6-9]\d{9}$/, 'Enter a valid 10-digit mobile number.'),
-  guardianEmail: Yup.string().email('Enter a valid email address.').max(256),
-  guardianRelationship: Yup.number().oneOf([0, 1, 2, 3]).required('Relationship is required.'),
+    .matches(parentMobilePattern, 'Enter a valid 10-digit mobile number.'),
+  guardianEmail: parentEmailSchema,
   parentRelationship: Yup.string()
     .oneOf(['father', 'mother'], 'Select Father or Mother.')
     .required('Select Father or Mother.'),
@@ -149,14 +144,9 @@ export function getDirectRegistrationSchema(coreFieldPolicyVersion?: number | nu
     guardianMobile: Yup.string()
       .required('Parent contact number is required.')
       .matches(
-        /^[6-9]\d{9}$/,
+        parentMobilePattern,
         'Parent contact number must be a valid 10-digit Indian mobile number.'
       ),
-    guardianEmail: Yup.string()
-      .trim()
-      .required('Parent email is required.')
-      .email('Parent email must be a valid email address.')
-      .max(256),
     parentRelationship: Yup.string()
       .oneOf(['father', 'mother'], 'Select a relationship to student.')
       .required('Select a relationship to student.'),
@@ -175,19 +165,14 @@ function DirectRegistrationDrawer({ academicYearId, onClose }: Omit<Props, 'open
   const discard = useBoolean();
   const [selectedOffering, setSelectedOffering] = useState<AdmissionOfferingListItem | null>(null);
   const [reload, setReload] = useState(0);
-  const [familyMatches, setFamilyMatches] = useState<AdmissionDirectFamilyMatch[] | null>(null);
-  const [familyLookupKey, setFamilyLookupKey] = useState('');
+  const [familyLookup, setFamilyLookup] = useState<FamilyLookup | null>(null);
   const [requestError, setRequestError] = useState('');
-  const [pendingGuardian, setPendingGuardian] = useState<AdmissionFamilyContactsFormValues | null>(
-    null
-  );
-  const identityRef = useRef('');
   const fieldsRef = useRef<HTMLDivElement>(null);
   const requestErrorRef = useRef<HTMLDivElement>(null);
   const lastFocusedSubmit = useRef(0);
   const [loadOfferings, offeringsQuery] = useLazyGetAdmissionOfferingsQuery();
   const [loadCycles, cyclesQuery] = useLazyGetAdmissionCyclesQuery();
-  const [findFamilies, familyLookup] = useLazyFindAdmissionDirectFamiliesQuery();
+  const [findFamilies] = useLazyFindAdmissionDirectFamiliesQuery();
   const [start, startState] = useStartAdmissionDirectRegistrationMutation();
   const corePolicy = selectedOffering?.coreFieldPolicyVersion === 1;
   const formik = useFormik<FormValues>({
@@ -196,32 +181,20 @@ function DirectRegistrationDrawer({ academicYearId, onClose }: Omit<Props, 'open
     onSubmit: async (values) => {
       if (
         startState.isLoading ||
-        familyLookup.isFetching ||
         !selectedOffering ||
         selectedOffering.id !== values.offeringId ||
         selectedOffering.track !== values.track ||
-        selectedOffering.admissionCycleId !== values.admissionCycle?.id
+        selectedOffering.admissionCycleId !== values.admissionCycle?.id ||
+        !values.parentRelationship
       )
         return;
-      const mainGuardian =
-        values.parentRelationship &&
-        buildAdmissionFamilyContacts(values.familyContacts, values.parentRelationship)
-          .mainContactRelationship === 'guardian';
-      if (
-        (mainGuardian || values.guardianRelationship !== 0) &&
-        !values.guardianResponsibilityConfirmed
-      ) {
-        setPendingGuardian(values.familyContacts);
-        return;
-      }
-      const lookupKey = `${values.offeringId}:${values.guardianMobile}:${normalizeEmail(values.guardianEmail)}`;
-      if (familyLookupKey !== lookupKey) {
-        setRequestError(
-          'Check existing families using these parent contact details before continuing.'
-        );
-        return;
-      }
-      if (familyMatches?.length && !values.existingFamilyId && !values.createSeparateFamily) {
+      const lookupKey = getFamilyLookupKey(
+        values.offeringId,
+        values.guardianMobile,
+        values.guardianEmail
+      );
+      if (familyLookup?.key !== lookupKey || !familyLookup.matches) return;
+      if (familyLookup.matches.length && !values.existingFamilyId && !values.createSeparateFamily) {
         setRequestError('Link an existing family or choose to create a separate family.');
         return;
       }
@@ -237,11 +210,8 @@ function DirectRegistrationDrawer({ academicYearId, onClose }: Omit<Props, 'open
           counsellorId: null,
           existingFamilyId: values.existingFamilyId || null,
           existingParentApplicantId: values.existingParentApplicantId || null,
-          parentRelationship: values.parentRelationship || undefined,
-          familyContacts: buildAdmissionFamilyContacts(
-            values.familyContacts,
-            values.parentRelationship as 'father' | 'mother'
-          ),
+          parentRelationship: values.parentRelationship,
+          familyContacts: { mainContactRelationship: values.parentRelationship },
           createSeparateFamily: values.createSeparateFamily,
           separateFamilyReason: values.createSeparateFamily
             ? values.separateFamilyReason.trim()
@@ -254,12 +224,8 @@ function DirectRegistrationDrawer({ academicYearId, onClose }: Omit<Props, 'open
           guardianFirstName: values.guardianFirstName.trim(),
           guardianLastName: values.guardianLastName.trim() || null,
           guardianMobile: values.guardianMobile,
-          guardianEmail: normalizeEmail(values.guardianEmail) || null,
-          guardianRelationship: values.guardianRelationship,
-          guardianResponsibilityConfirmed: Boolean(
-            (mainGuardian || values.guardianRelationship !== 0) &&
-            values.guardianResponsibilityConfirmed
-          ),
+          guardianEmail: normalizeEmail(values.guardianEmail),
+          guardianRelationship: 0,
         }).unwrap();
         if (!application.id)
           throw new Error('Registration response did not include an application.');
@@ -276,7 +242,39 @@ function DirectRegistrationDrawer({ academicYearId, onClose }: Omit<Props, 'open
       }
     },
   });
-  const busy = startState.isLoading || formik.isSubmitting || familyLookup.isFetching;
+  const busy = startState.isLoading || formik.isSubmitting;
+  const { offeringId, guardianMobile } = formik.values;
+  const guardianEmail = normalizeEmail(formik.values.guardianEmail);
+  const lookupKey =
+    !closing &&
+    offeringId &&
+    parentMobilePattern.test(guardianMobile) &&
+    parentEmailSchema.isValidSync(guardianEmail)
+      ? getFamilyLookupKey(offeringId, guardianMobile, guardianEmail)
+      : '';
+  const currentLookup = familyLookup?.key === lookupKey ? familyLookup : null;
+  const familyMatches = currentLookup?.matches;
+  const checkingFamilies = Boolean(lookupKey && !currentLookup);
+  useEffect(() => {
+    if (!checkingFamilies) return undefined;
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const matches = await findFamilies({ offeringId, guardianMobile, guardianEmail }).unwrap();
+        if (active) setFamilyLookup({ key: lookupKey, matches });
+      } catch (error) {
+        if (active)
+          setFamilyLookup({
+            key: lookupKey,
+            error: parseApiProblemDetail(error).detail || 'Family check failed. Please retry.',
+          });
+      }
+    }, 350);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [checkingFamilies, findFamilies, guardianEmail, guardianMobile, lookupKey, offeringId]);
   useEffect(() => {
     if (
       !formik.submitCount ||
@@ -366,50 +364,18 @@ function DirectRegistrationDrawer({ academicYearId, onClose }: Omit<Props, 'open
     value: string,
     changes: Partial<FormValues> = {}
   ) => {
+    if (formik.values[field] === value && !Object.keys(changes).length) return;
     formik.setValues((values) => ({
       ...values,
       ...changes,
-      ...((field === 'offeringId' || field === 'parentRelationship') && {
-        guardianResponsibilityConfirmed: false,
-      }),
       [field]: value,
-      ...(field === 'offeringId' && { counsellorId: '' }),
       existingFamilyId: '',
       existingParentApplicantId: '',
       createSeparateFamily: false,
       separateFamilyReason: '',
     }));
-    setFamilyMatches(null);
-    setPendingGuardian(null);
-    setFamilyLookupKey('');
+    if (field !== 'parentRelationship') setFamilyLookup(null);
     setRequestError('');
-    identityRef.current = '';
-  };
-  const checkFamilies = async () => {
-    const { offeringId, guardianMobile } = formik.values;
-    const guardianEmail = normalizeEmail(formik.values.guardianEmail);
-    if (!offeringId || !/^[6-9]\d{9}$/.test(guardianMobile)) {
-      setRequestError('Select an offering and enter a valid mobile number first.');
-      return;
-    }
-    setRequestError('');
-    const lookupKey = `${offeringId}:${guardianMobile}:${guardianEmail}`;
-    identityRef.current = lookupKey;
-    try {
-      const matches = await findFamilies({
-        offeringId,
-        guardianMobile,
-        guardianEmail: guardianEmail || undefined,
-      }).unwrap();
-      if (identityRef.current !== lookupKey) return;
-      setFamilyMatches(matches);
-      setFamilyLookupKey(lookupKey);
-    } catch (error) {
-      if (identityRef.current !== lookupKey) return;
-      shikshaMitraToast.error({
-        message: parseApiProblemDetail(error).detail || 'Family check failed. Please retry.',
-      });
-    }
   };
   const field = (name: keyof FormValues, label: string, required = false) => (
     <ShakingTextField error={Boolean(formik.touched[name] && formik.errors[name])}>
@@ -487,10 +453,7 @@ function DirectRegistrationDrawer({ academicYearId, onClose }: Omit<Props, 'open
         </Stack>
         <Divider />
         <Scrollbar sx={{ flex: 1, bgcolor: 'background.neutral' }}>
-          <FormBusyRegion
-            busy={busy}
-            label={familyLookup.isFetching ? 'Checking families…' : 'Starting registration…'}
-          >
+          <FormBusyRegion busy={busy} label="Starting registration…">
             <FormFieldSpacing>
               <Stack ref={fieldsRef} spacing={2} sx={{ p: 2 }}>
                 {(cyclesQuery.isError || offeringsQuery.isError) && (
@@ -553,7 +516,7 @@ function DirectRegistrationDrawer({ academicYearId, onClose }: Omit<Props, 'open
                       helperText={
                         formik.touched.admissionCycle && formik.errors.admissionCycle
                           ? String(formik.errors.admissionCycle)
-                          : 'Published, open cycles for the selected academic year.'
+                          : undefined
                       }
                       noOptionsText={
                         cyclesQuery.isError
@@ -622,9 +585,7 @@ function DirectRegistrationDrawer({ academicYearId, onClose }: Omit<Props, 'open
                       helperText={
                         formik.touched.offeringId && formik.errors.offeringId
                           ? formik.errors.offeringId
-                          : !formik.values.admissionCycle
-                            ? 'Select an admission cycle first to load offerings.'
-                            : 'Only active, open offerings for this admission type are available.'
+                          : undefined
                       }
                       noOptionsText={
                         offeringsQuery.isError
@@ -704,7 +665,7 @@ function DirectRegistrationDrawer({ academicYearId, onClose }: Omit<Props, 'open
                 <FormSectionCard
                   icon={GlobalIcons.family}
                   title="Parent Details"
-                  descriptionTooltip="Check the parent's email and mobile for an existing family. Confirm the parent before adding a sibling."
+                  descriptionTooltip="The parent's email and mobile are checked automatically. Confirm the parent before adding a sibling."
                 >
                   <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
                     {field('guardianFirstName', corePolicy ? 'Parent name' : 'First name', true)}
@@ -730,7 +691,7 @@ function DirectRegistrationDrawer({ academicYearId, onClose }: Omit<Props, 'open
                         helperText={formik.touched.guardianMobile && formik.errors.guardianMobile}
                       />
                     </ShakingTextField>
-                    {field('guardianEmail', corePolicy ? 'Parent email' : 'Email', corePolicy)}
+                    {field('guardianEmail', corePolicy ? 'Parent email' : 'Email', true)}
                   </Stack>
                   <ShakingTextField
                     error={Boolean(
@@ -762,17 +723,25 @@ function DirectRegistrationDrawer({ academicYearId, onClose }: Omit<Props, 'open
                       ]}
                     />
                   </ShakingTextField>
-                  <Button
-                    type="button"
-                    size="small"
-                    variant="outlined"
-                    disabled={familyLookup.isFetching || !formik.values.offeringId}
-                    onClick={checkFamilies}
-                    startIcon={<Iconify icon="mdi:account-search-outline" />}
-                    sx={{ alignSelf: 'flex-start' }}
-                  >
-                    {familyLookup.isFetching ? 'Checking Families…' : 'Check existing families'}
-                  </Button>
+                  {checkingFamilies && (
+                    <Typography role="status" variant="body2" color="text.secondary">
+                      Checking Families…
+                    </Typography>
+                  )}
+                  {currentLookup?.error && (
+                    <StudentFeedback
+                      notificationKey="STU-0059"
+                      presentation="persistent"
+                      severity="error"
+                      action={
+                        <Button type="button" size="small" onClick={() => setFamilyLookup(null)}>
+                          Retry family check
+                        </Button>
+                      }
+                    >
+                      {currentLookup.error}
+                    </StudentFeedback>
+                  )}
                   {familyMatches && (
                     <StudentFeedback
                       notificationKey="STU-0056"
@@ -793,35 +762,44 @@ function DirectRegistrationDrawer({ academicYearId, onClose }: Omit<Props, 'open
                       enteredMobile={formik.values.guardianMobile}
                       mobileDiffers={family.matchByEmail === true && family.matchByMobile !== true}
                       onConfirm={(parent) => {
-                        const parentReviewError = getAdmissionSiblingParentReviewError(
-                          formik.values.familyContacts,
-                          formik.values.parentRelationship,
-                          parent.relationship
-                        );
-                        if (parentReviewError) {
-                          setRequestError(parentReviewError);
-                          return;
+                        const savedEmail = normalizeEmail(parent.email || '');
+                        if (!savedEmail) {
+                          if (parent.mobile !== guardianMobile) {
+                            setRequestError(
+                              'Choose a saved parent whose mobile matches the number entered.'
+                            );
+                            return;
+                          }
+                          if (
+                            familyMatches.some(
+                              (match) => match.familyId !== family.familyId && match.matchByEmail
+                            )
+                          ) {
+                            setRequestError(
+                              'This email is saved for another matching family. Enter an email for the selected parent.'
+                            );
+                            return;
+                          }
                         }
                         setRequestError('');
-                        const nextMobile = parent.mobile || formik.values.guardianMobile;
-                        const nextEmail = normalizeEmail(parent.email || '');
+                        const nextMobile = parent.mobile || guardianMobile;
+                        const nextEmail = savedEmail || guardianEmail;
                         formik.setValues((values) => ({
                           ...values,
                           existingFamilyId: family.familyId,
                           existingParentApplicantId: parent.sourceApplicantId,
                           parentRelationship: parent.relationship,
-                          guardianResponsibilityConfirmed:
-                            values.parentRelationship === parent.relationship &&
-                            values.guardianResponsibilityConfirmed,
                           guardianFirstName: parent.firstName,
                           guardianLastName: parent.lastName || '',
                           guardianEmail: nextEmail,
                           guardianMobile: nextMobile,
                           createSeparateFamily: false,
+                          separateFamilyReason: '',
                         }));
-                        const key = `${formik.values.offeringId}:${nextMobile}:${nextEmail}`;
-                        identityRef.current = key;
-                        setFamilyLookupKey(key);
+                        setFamilyLookup({
+                          key: getFamilyLookupKey(offeringId, nextMobile, nextEmail),
+                          matches: familyMatches,
+                        });
                       }}
                     />
                   ))}
@@ -831,7 +809,7 @@ function DirectRegistrationDrawer({ academicYearId, onClose }: Omit<Props, 'open
                       presentation="inline"
                       severity="info"
                     >
-                      Sibling family confirmed. Saved parent details will be reused.
+                      Sibling family confirmed.
                     </StudentFeedback>
                   )}
                   {Boolean(familyMatches?.length) && (
@@ -841,9 +819,13 @@ function DirectRegistrationDrawer({ academicYearId, onClose }: Omit<Props, 'open
                       color="inherit"
                       variant={formik.values.createSeparateFamily ? 'contained' : 'outlined'}
                       onClick={() => {
-                        formik.setFieldValue('existingFamilyId', '');
-                        formik.setFieldValue('existingParentApplicantId', '');
-                        formik.setFieldValue('createSeparateFamily', true);
+                        setRequestError('');
+                        formik.setValues((values) => ({
+                          ...values,
+                          existingFamilyId: '',
+                          existingParentApplicantId: '',
+                          createSeparateFamily: true,
+                        }));
                       }}
                     >
                       Create a separate family
@@ -852,33 +834,6 @@ function DirectRegistrationDrawer({ academicYearId, onClose }: Omit<Props, 'open
                   {formik.values.createSeparateFamily &&
                     field('separateFamilyReason', 'Reason for separate family', true)}
                 </FormSectionCard>
-                <AdmissionFamilyContacts
-                  parentRelationship={formik.values.parentRelationship}
-                  value={formik.values.familyContacts}
-                  errors={formik.errors.familyContacts}
-                  touched={formik.touched.familyContacts}
-                  submitted={formik.submitCount > 0}
-                  disabled={busy}
-                  onChange={(value) => {
-                    const mainGuardian =
-                      value.mainContactRelationship === 'guardian' && value.addGuardian;
-                    if (
-                      mainGuardian &&
-                      formik.values.familyContacts.mainContactRelationship !== 'guardian'
-                    ) {
-                      setPendingGuardian(value);
-                      return;
-                    }
-                    formik.setValues((current) => ({
-                      ...current,
-                      familyContacts: value,
-                      guardianResponsibilityConfirmed: Boolean(
-                        mainGuardian && current.guardianResponsibilityConfirmed
-                      ),
-                    }));
-                  }}
-                  onBlur={(name) => formik.setFieldTouched(`familyContacts.${name}`, true)}
-                />
                 {requestError && (
                   <StudentFeedback
                     notificationKey="STU-0058"
@@ -915,27 +870,13 @@ function DirectRegistrationDrawer({ academicYearId, onClose }: Omit<Props, 'open
             size="small"
             variant="contained"
             loading={startState.isLoading || formik.isSubmitting}
-            disabled={familyLookup.isFetching || !selectedOffering}
+            disabled={checkingFamilies || Boolean(currentLookup?.error) || !selectedOffering}
             startIcon={<Iconify icon="mdi:account-plus-outline" />}
           >
             Start registration
           </LoadingButton>
         </Stack>
       </Drawer>
-      <GuardianResponsibilityConfirmation
-        open={Boolean(pendingGuardian)}
-        busy={busy}
-        onClose={() => setPendingGuardian(null)}
-        onConfirm={() => {
-          if (!pendingGuardian) return;
-          formik.setValues((current) => ({
-            ...current,
-            familyContacts: pendingGuardian,
-            guardianResponsibilityConfirmed: true,
-          }));
-          setPendingGuardian(null);
-        }}
-      />
       {discard.value &&
         renderUnsavedConfirmation(
           discard.onFalse,

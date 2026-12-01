@@ -5,19 +5,16 @@ import type { Ref } from 'react';
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
 import { Label } from 'src/components/label';
-import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { useBoolean } from 'src/hooks/use-boolean';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
-import CustomTooltip from 'src/components/custom-tooltip';
 import { fDateTime, formatStr } from 'src/utils/format-time';
-import CustomAccordion from 'src/components/custom-accordian';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { StudentFeedback } from 'src/components/student-feedback';
+import { FormSectionCard } from 'src/components/form-section-card';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
-import { useId, useRef, useState, useEffect, useImperativeHandle } from 'react';
-import { Stack, Button, Skeleton, Typography, IconButton, AccordionSummary } from '@mui/material';
+import { useRef, useState, useEffect, useImperativeHandle } from 'react';
+import { Box, Stack, Button, Skeleton, Typography } from '@mui/material';
 import {
   useGetStudentOnboardingCaseQuery,
   useGetStudentOnboardingFeeStructureQuery,
@@ -26,7 +23,10 @@ import {
 } from 'src/redux/student/onboarding/student-onboarding-api';
 
 import OnboardingFinanceAssignment from './onboarding-finance-assignment';
+import { AdmissionFeeHeads } from '../../admissions/fee-selection/admission-fee-selection-summary';
 import AdmissionFeeCollectionPanel from '../../admissions/fee-selection/admission-fee-collection-panel';
+import { AdmissionPaymentDisclosure } from '../../admissions/fee-selection/admission-payment-disclosure';
+import { AdmissionFeeStructureSummary } from '../../admissions/fee-selection/admission-confirmed-fee-structure';
 
 export type StudentOnboardingFeesHandle = {
   save: (options?: { allowIncomplete?: boolean }) => Promise<boolean | void>;
@@ -58,12 +58,12 @@ export default function StudentOnboardingFees({
   disabled?: boolean;
   compact?: boolean;
 }) {
-  const disclosureId = useId();
   const pendingSave = useRef(false);
   const [saveRequested, setSaveRequested] = useState(false);
   const [collectionOpen, setCollectionOpen] = useState(false);
   const [changingStructure, setChangingStructure] = useState(false);
-  const paymentDetails = useBoolean();
+  const [structureExpanded, setStructureExpanded] = useState<boolean>();
+  const [feeSummaryElement, setFeeSummaryElement] = useState<HTMLDivElement | null>(null);
   const item = useGetStudentOnboardingCaseQuery(caseId);
   const selection = useGetStudentOnboardingFeeStructureQuery(caseId);
   const caseState = item.currentData;
@@ -185,6 +185,7 @@ export default function StudentOnboardingFees({
         throw new Error('The confirmed fee structure cannot be changed here.');
       const errors = await form.validateForm();
       if (Object.keys(errors).length) {
+        setStructureExpanded(true);
         await form.setTouched({ structureId: true });
         throw new Yup.ValidationError(
           errors.structureId || 'Choose a published fee structure.',
@@ -275,10 +276,16 @@ export default function StudentOnboardingFees({
     );
   if (!caseState || !feeState || (!lockedSnapshot && candidates.isLoading))
     return (
-      <Stack role="status" aria-label="Loading fee structures">
-        <Skeleton height={64} />
-        <Skeleton height={40} />
-      </Stack>
+      <FormSectionCard
+        title="Fee Structure"
+        icon="mdi:file-document-outline"
+        sx={{ boxShadow: 'none' }}
+      >
+        <Stack role="status" aria-label="Loading fee structures">
+          <Skeleton height={32} width="60%" />
+          <Skeleton variant="rounded" height={40} />
+        </Stack>
+      </FormSectionCard>
     );
   const hasEnrollment = Boolean(caseState.studentEnrollmentId) || caseState.status === 5;
   const disabled =
@@ -296,6 +303,9 @@ export default function StudentOnboardingFees({
       <AdmissionFeeCollectionPanel
         key={caseState.applicationId}
         applicationId={caseState.applicationId}
+        stretch
+        showStageNotices={false}
+        feeSummaryElement={feeSummaryElement}
         onOpenChange={setCollectionOpen}
         disabled={
           externallyDisabled ||
@@ -311,7 +321,7 @@ export default function StudentOnboardingFees({
       />
     ) : null;
   const includedFeeHeads = chosen?.heads
-    .filter((head) => automaticallyConfirmed || !head.isOptional)
+    .filter((head) => !head.isOptional)
     .map((head) => (
       <Typography variant="body2" key={head.feeHeadId}>
         {head.feeHeadName}
@@ -321,6 +331,11 @@ export default function StudentOnboardingFees({
     chosen?.heads.filter((head) => !head.isOptional).map((head) => head.feeHeadId) ?? [];
   const showStructurePicker = !automaticallyConfirmed && (!compact || !chosen || changingStructure);
   const feeHeadsReadOnly = Boolean(lockedSnapshot) || !canManage || hasEnrollment;
+  const pinnedSelection = feeHeadsReadOnly ? feeState.selection : null;
+  const structureStatus =
+    !automaticallyConfirmed && confirmedUnchanged ? (
+      <Label color="success">Fee structure confirmed</Label>
+    ) : undefined;
   return (
     <Stack spacing={compact ? 1 : 1.5} component="form" onSubmit={form.handleSubmit}>
       {feeState.feeCollectionDeferral && (
@@ -351,174 +366,215 @@ export default function StudentOnboardingFees({
           Fee structures could not be refreshed. Retry before making changes.
         </StudentFeedback>
       )}
-      {automaticallyConfirmed && (
-        <Label color="success" sx={{ alignSelf: 'flex-end' }}>
-          Completed in Admissions
-        </Label>
-      )}
-      {feeState.onboardingConfirmed &&
-        !automaticallyConfirmed &&
-        (compact ? (
-          <Label color="success" sx={{ alignSelf: 'flex-end' }}>
-            Fee structure confirmed
-          </Label>
-        ) : (
-          <StudentFeedback notificationKey="STU-0998" presentation="inline" severity="success">
-            Fee structure confirmed: {feeState.selection?.structureName}
-          </StudentFeedback>
-        ))}
-      {!structures.length && !readError && (
-        <Stack
-          spacing={1}
-          role={form.touched.structureId ? 'alert' : 'status'}
-          tabIndex={-1}
-          data-fee-structure-empty
-        >
-          <Typography
-            variant="body2"
-            color={form.touched.structureId ? 'error.main' : 'text.secondary'}
-          >
-            No published fee structure matches this student&apos;s academic year and Class. Ask
-            Finance to publish the matching structure.
-          </Typography>
-          {canLoadCandidates && (
-            <Button
-              size="small"
-              sx={{ alignSelf: 'flex-start' }}
-              disabled={externallyDisabled || busy || loading}
-              startIcon={<Iconify icon="mdi:refresh" width={18} />}
-              onClick={() => candidates.refetch()}
-            >
-              Refresh fee structures
-            </Button>
-          )}
-        </Stack>
-      )}
-      {!showStructurePicker && chosen ? (
-        <Stack direction="row" alignItems="center" spacing={1} sx={{ minWidth: 0 }}>
-          <Stack spacing={0.5} sx={{ minWidth: 0, flex: 1 }}>
-            <Typography variant="caption" color="text.secondary">
-              Fee structure
-            </Typography>
-            <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-              {chosen.structureName} · Revision {chosen.revisionNumber}
-            </Typography>
-          </Stack>
-          {compact && !lockedSnapshot && canManage && (
-            <CustomTooltip title="Change fee structure">
-              <span>
-                <IconButton
-                  size="small"
-                  aria-label="Change fee structure"
-                  disabled={disabled}
-                  onClick={() => setChangingStructure(true)}
-                >
-                  <Iconify icon={GlobalIcons.edit} width={18} />
-                </IconButton>
-              </span>
-            </CustomTooltip>
-          )}
-        </Stack>
-      ) : structures.length > 0 ? (
-        <Stack direction="row" alignItems="flex-start" spacing={1}>
-          <ShakingTextField error={Boolean(form.touched.structureId && form.errors.structureId)}>
-            <CustomSelect
-              label="Fee structure"
-              size="small"
-              required={!compact}
-              fullWidth
-              isSearch
-              value={form.values.structureId}
-              options={structures.map((candidate) => ({
-                value: candidate.structureId,
-                label: `${candidate.structureName} · Revision ${candidate.revisionNumber}`,
-              }))}
-              disabled={disabled || feeState.isLocked || !structures.length}
-              onChange={(value) => {
-                form.setStatus(undefined);
-                setFieldValue('structureId', String(value));
-                setFieldValue('optionalHeadIds', []);
-                setChangingStructure(false);
-              }}
-              onBlur={() => form.setFieldTouched('structureId', true)}
-              error={Boolean(form.touched.structureId && form.errors.structureId)}
-              helperText={form.touched.structureId ? form.errors.structureId : undefined}
+      <AdmissionPaymentDisclosure
+        title="Fee Structure"
+        icon="mdi:file-document-outline"
+        help="Review the fee structure, collection details, policies, and fee dates."
+        defaultExpanded={!pinnedSelection}
+        expanded={structureExpanded}
+        onExpandedChange={setStructureExpanded}
+        summary={
+          pinnedSelection && (
+            <AdmissionFeeStructureSummary
+              selection={pinnedSelection}
+              ownerStageName={feeState.ownerStageName}
+              isLocked={feeState.isLocked}
             />
-          </ShakingTextField>
-          {compact && changingStructure && chosen && (
-            <Button
-              size="small"
-              aria-label="Cancel fee structure change"
-              disabled={disabled}
-              onClick={() => setChangingStructure(false)}
-            >
-              Cancel
-            </Button>
-          )}
-        </Stack>
-      ) : null}
-      {chosen && (
-        <>
-          {compact ? (
-            !changingStructure && (
-              <CustomSelect
-                label="Fee heads"
+          )
+        }
+        action={
+          <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" alignItems="center">
+            {structureStatus}
+            {compact && chosen && !changingStructure && !feeHeadsReadOnly && (
+              <Button
+                type="button"
                 size="small"
-                multiple
-                fullWidth
-                groupKey="group"
-                options={[
-                  ...chosen.heads.filter((head) => !head.isOptional),
-                  ...chosen.heads.filter((head) => head.isOptional),
-                ].map((head) => ({
-                  value: head.feeHeadId,
-                  label: head.feeHeadName,
-                  group: head.isOptional ? 'Optional fees' : 'Required fees',
-                }))}
-                value={[...requiredHeadIds, ...form.values.optionalHeadIds]}
-                disabledValues={
-                  feeHeadsReadOnly ? chosen.heads.map((head) => head.feeHeadId) : requiredHeadIds
-                }
-                disabledLabel={feeHeadsReadOnly ? 'Read-only fee selection' : 'Required fee'}
-                disabled={externallyDisabled || busy || readError || loading}
-                renderValue={(selected) => (
-                  <Typography component="span" variant="body2" noWrap sx={{ display: 'block' }}>
-                    {chosen.heads
-                      .filter((head) => (selected as string[]).includes(head.feeHeadId))
-                      .map((head) => head.feeHeadName)
-                      .join(', ')}
-                  </Typography>
-                )}
-                onChange={(value) => {
-                  if (feeHeadsReadOnly) return;
-                  setFieldValue(
-                    'optionalHeadIds',
-                    (value as string[]).filter((id) => !requiredHeadIds.includes(id))
-                  );
+                variant="outlined"
+                startIcon={<Iconify icon="mdi:file-document-outline" width={16} />}
+                disabled={disabled}
+                onClick={() => {
+                  setChangingStructure(true);
+                  setStructureExpanded(true);
                 }}
-              />
-            )
-          ) : (
-            <>
-              <Typography variant="subtitle2">Included fee heads</Typography>
-              {includedFeeHeads}
-            </>
-          )}
-          {!compact && !automaticallyConfirmed && chosen.heads.some((head) => head.isOptional) && (
-            <CustomSelect
-              label="Optional fee heads"
-              size="small"
-              multiple
-              fullWidth
-              value={form.values.optionalHeadIds}
-              options={chosen.heads
-                .filter((head) => head.isOptional)
-                .map((head) => ({ value: head.feeHeadId, label: head.feeHeadName }))}
-              disabled={disabled || feeState.isLocked}
-              onChange={(value) => setFieldValue('optionalHeadIds', value)}
+              >
+                Change fee structure
+              </Button>
+            )}
+          </Stack>
+        }
+      >
+        <Stack spacing={2}>
+          {pinnedSelection ? (
+            <AdmissionFeeHeads
+              heads={pinnedSelection.heads}
+              currency={pinnedSelection.currency}
+              showAmounts={false}
             />
+          ) : (
+            <Stack spacing={2} sx={{ px: { xs: 0, sm: 1 } }}>
+              {!structures.length && !readError && (
+                <Stack
+                  spacing={1}
+                  role={form.touched.structureId ? 'alert' : 'status'}
+                  tabIndex={-1}
+                  data-fee-structure-empty
+                >
+                  <Typography
+                    variant="body2"
+                    color={form.touched.structureId ? 'error.main' : 'text.secondary'}
+                  >
+                    No published fee structure matches this student&apos;s academic year and Class.
+                    Ask Finance to publish the matching structure.
+                  </Typography>
+                  {canLoadCandidates && (
+                    <Button
+                      size="small"
+                      sx={{ alignSelf: 'flex-start' }}
+                      disabled={externallyDisabled || busy || loading}
+                      startIcon={<Iconify icon="mdi:refresh" width={18} />}
+                      onClick={() => candidates.refetch()}
+                    >
+                      Refresh fee structures
+                    </Button>
+                  )}
+                </Stack>
+              )}
+              {!showStructurePicker && chosen ? (
+                <Typography variant="body2" fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>
+                  {chosen.structureName} · Revision {chosen.revisionNumber}
+                </Typography>
+              ) : structures.length > 0 ? (
+                <Stack direction="row" alignItems="flex-start" spacing={1}>
+                  <ShakingTextField
+                    error={Boolean(form.touched.structureId && form.errors.structureId)}
+                  >
+                    <CustomSelect
+                      label="Fee structure"
+                      size="small"
+                      required={!compact}
+                      fullWidth
+                      isSearch
+                      value={form.values.structureId}
+                      options={structures.map((candidate) => ({
+                        value: candidate.structureId,
+                        label: `${candidate.structureName} · Revision ${candidate.revisionNumber}`,
+                      }))}
+                      disabled={disabled || feeState.isLocked || !structures.length}
+                      onChange={(value) => {
+                        form.setStatus(undefined);
+                        setFieldValue('structureId', String(value));
+                        setFieldValue('optionalHeadIds', []);
+                        setChangingStructure(false);
+                      }}
+                      onBlur={() => form.setFieldTouched('structureId', true)}
+                      error={Boolean(form.touched.structureId && form.errors.structureId)}
+                      helperText={form.touched.structureId ? form.errors.structureId : undefined}
+                    />
+                  </ShakingTextField>
+                  {compact && changingStructure && chosen && (
+                    <Button
+                      size="small"
+                      aria-label="Cancel fee structure change"
+                      disabled={disabled}
+                      onClick={() => setChangingStructure(false)}
+                    >
+                      Cancel
+                    </Button>
+                  )}
+                </Stack>
+              ) : null}
+              {chosen && (
+                <>
+                  {compact ? (
+                    !changingStructure && (
+                      <CustomSelect
+                        label="Fee heads"
+                        size="small"
+                        multiple
+                        fullWidth
+                        groupKey="group"
+                        options={[
+                          ...chosen.heads.filter((head) => !head.isOptional),
+                          ...chosen.heads.filter((head) => head.isOptional),
+                        ].map((head) => ({
+                          value: head.feeHeadId,
+                          label: head.feeHeadName,
+                          group: head.isOptional ? 'Optional fees' : 'Required fees',
+                        }))}
+                        value={[...requiredHeadIds, ...form.values.optionalHeadIds]}
+                        disabledValues={
+                          feeHeadsReadOnly
+                            ? chosen.heads.map((head) => head.feeHeadId)
+                            : requiredHeadIds
+                        }
+                        disabledLabel={
+                          feeHeadsReadOnly ? 'Read-only fee selection' : 'Required fee'
+                        }
+                        disabled={externallyDisabled || busy || readError || loading}
+                        renderValue={(selected) => (
+                          <Typography
+                            component="span"
+                            variant="body2"
+                            noWrap
+                            sx={{ display: 'block' }}
+                          >
+                            {chosen.heads
+                              .filter((head) => (selected as string[]).includes(head.feeHeadId))
+                              .map((head) => head.feeHeadName)
+                              .join(', ')}
+                          </Typography>
+                        )}
+                        onChange={(value) => {
+                          if (feeHeadsReadOnly) return;
+                          setFieldValue(
+                            'optionalHeadIds',
+                            (value as string[]).filter((id) => !requiredHeadIds.includes(id))
+                          );
+                        }}
+                      />
+                    )
+                  ) : (
+                    <>
+                      <Typography variant="subtitle2">Included fee heads</Typography>
+                      {includedFeeHeads}
+                    </>
+                  )}
+                  {!compact &&
+                    !automaticallyConfirmed &&
+                    chosen.heads.some((head) => head.isOptional) && (
+                      <CustomSelect
+                        label="Optional fee heads"
+                        size="small"
+                        multiple
+                        fullWidth
+                        value={form.values.optionalHeadIds}
+                        options={chosen.heads
+                          .filter((head) => head.isOptional)
+                          .map((head) => ({ value: head.feeHeadId, label: head.feeHeadName }))}
+                        disabled={disabled || feeState.isLocked}
+                        onChange={(value) => setFieldValue('optionalHeadIds', value)}
+                      />
+                    )}
+                </>
+              )}
+            </Stack>
           )}
-        </>
+          {collectionPanel && (
+            <Box
+              sx={{
+                borderTop: 1,
+                borderColor: 'divider',
+                minWidth: 0,
+                '&:empty': { display: 'none' },
+              }}
+            >
+              {collectionPanel}
+            </Box>
+          )}
+        </Stack>
+      </AdmissionPaymentDisclosure>
+      {collectionPanel && (
+        <Box ref={setFeeSummaryElement} sx={{ minWidth: 0, '&:empty': { display: 'none' } }} />
       )}
       {form.status && (
         <StudentFeedback notificationKey="STU-1000" presentation="persistent" severity="error">
@@ -543,29 +599,6 @@ export default function StudentOnboardingFees({
           Confirm fee structure
         </Button>
       )}
-      {collectionPanel &&
-        (compact ? (
-          <CustomAccordion
-            title="Payments & Receipts"
-            expanded={paymentDetails.value}
-            summary={
-              <AccordionSummary
-                id={`${disclosureId}-payments-summary`}
-                aria-controls={`${disclosureId}-payments-content`}
-                disabled={externallyDisabled || busy}
-                expandIcon={<Iconify icon="mdi:chevron-down" />}
-              >
-                <Typography variant="subtitle2">Payments & Receipts</Typography>
-              </AccordionSummary>
-            }
-            onChange={() => {
-              if (!externallyDisabled && !busy) paymentDetails.onToggle();
-            }}
-            content={<Stack id={`${disclosureId}-payments-content`}>{collectionPanel}</Stack>}
-          />
-        ) : (
-          collectionPanel
-        ))}
     </Stack>
   );
 }

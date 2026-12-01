@@ -11,7 +11,7 @@ describe('application return navigation', () => {
     const pipeline = '/student/admissions/pipeline?page=2&stage=form&owner=mine';
     expect(getApplicationPhaseReturnUrl(pipeline, true)).toBe('/student/admissions/applications');
     expect(getApplicationWorkspaceUrl('app/1', pipeline, true)).toBe(
-      '/student/admissions/applications/app%2F1?returnTo=%2Fstudent%2Fadmissions%2Fapplications'
+      '/student/admissions/applications?application=app%2F1'
     );
   });
   it('repairs an early-stage Applications link while retaining safe same-phase context', () => {

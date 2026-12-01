@@ -6,7 +6,6 @@ import { assessmentResponse } from 'src/redux/student/admissions/assessment-test
 
 import {
   runAssessmentBatch,
-  groupAssessmentBatchRows,
   assessmentBatchWriteIntent,
   validateAssessmentBatchValue,
   assessmentBatchIntentApplied,
@@ -290,15 +289,7 @@ describe('subject result batches', () => {
     assessment: { ...row().assessment, effectiveProfile: profile },
   });
 
-  it('validates each applicant profile and allows drafts to remain incomplete', () => {
-    expect(
-      validateAssessmentBatchValue(
-        'result',
-        subjectRow(),
-        values({ subjectScores: { english: '0' } }),
-        true
-      )
-    ).toBe('');
+  it('requires complete subject marks and validates them against each applicant profile', () => {
     expect(
       validateAssessmentBatchValue(
         'result',
@@ -310,39 +301,37 @@ describe('subject result batches', () => {
       validateAssessmentBatchValue(
         'result',
         subjectRow(),
-        values({ subjectScores: { english: '51' } }),
-        true
+        values({ subjectScores: { english: '51', maths: '40' } })
       )
     ).toContain('English');
   });
 
-  it('reconciles final or draft scores only on the same attempt with exact subject codes and values', () => {
+  it('reconciles submitted scores only on the same attempt with exact subject codes and values', () => {
     const intent = assessmentBatchWriteIntent(
       'result',
       subjectRow(),
       'attempt-1',
-      values({ subjectScores: { english: '0', maths: '' }, notes: ' Saved ' }),
-      true
+      values({ subjectScores: { english: '0', maths: '40' }, notes: ' Saved ' })
     );
     const saved: AssessmentAttempt = {
       id: 'attempt-1',
       attemptNumber: 1,
       attendance: 'present',
-      status: 'pending',
-      outcome: 'pending',
+      status: 'completed',
+      outcome: 'failed',
       concurrencyStamp: 'saved',
       createdAt: '',
       notes: 'Saved',
       subjectScores: [
-        { code: 'maths', marks: null },
+        { code: 'maths', marks: 40 },
         { code: 'english', marks: 0 },
       ],
     };
     expect(intent).toMatchObject({
-      action: 'resultDraft',
+      action: 'result',
       subjectScores: [
         { code: 'english', marks: 0 },
-        { code: 'maths', marks: null },
+        { code: 'maths', marks: 40 },
       ],
     });
     expect(assessmentBatchIntentApplied(intent, saved)).toBe(true);
@@ -357,48 +346,13 @@ describe('subject result batches', () => {
     ).toBe(false);
     expect(assessmentBatchIntentApplied(intent, { ...saved, id: 'retake' })).toBe(false);
     expect(
-      assessmentBatchIntentApplied(intent, { ...saved, status: 'completed', outcome: 'failed' })
+      assessmentBatchIntentApplied(intent, { ...saved, status: 'pending', outcome: 'pending' })
     ).toBe(false);
-    const final = assessmentBatchWriteIntent(
-      'result',
-      subjectRow(),
-      'attempt-1',
-      values({ subjectScores: { english: '0', maths: '40' }, notes: 'Saved' })
-    );
-    const completed = {
-      ...saved,
-      status: 'completed' as const,
-      outcome: 'failed' as const,
-      subjectScores: [
-        { code: 'english', marks: 0 },
-        { code: 'maths', marks: 40 },
-      ],
-    };
-    expect(assessmentBatchIntentApplied(final, completed)).toBe(true);
     expect(
-      assessmentBatchIntentApplied(final, {
-        ...completed,
-        subjectScores: [...completed.subjectScores, { code: 'other', marks: 5 }],
+      assessmentBatchIntentApplied(intent, {
+        ...saved,
+        subjectScores: [...(saved.subjectScores ?? []), { code: 'other', marks: 5 }],
       })
     ).toBe(false);
-  });
-
-  it('groups mixed classes and profiles instead of reusing one class subject grid', () => {
-    const first = subjectRow();
-    const second = { ...first, stageInstanceId: 'second', className: 'Class 2' };
-    const changed = {
-      ...first,
-      stageInstanceId: 'changed',
-      assessment: {
-        ...first.assessment,
-        effectiveProfile: { ...profile, subjects: [{ ...profile.subjects[0], totalMarks: 25 }] },
-      },
-    };
-    const same = { ...first, stageInstanceId: 'same' };
-    expect(
-      groupAssessmentBatchRows([first, second, changed, same]).map((group) =>
-        group.rows.map((item) => item.stageInstanceId)
-      )
-    ).toEqual([['stage-1', 'same'], ['second'], ['changed']]);
   });
 });

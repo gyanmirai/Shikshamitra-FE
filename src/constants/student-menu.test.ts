@@ -228,6 +228,7 @@ describe('student navigation', () => {
       'Admission Stage',
       'Admission Offering',
       'Public Inquiry Links',
+      'Assessment Slots',
     ]);
     expect(settings?.children?.map((item) => item.path)).toEqual([
       '/student/admissions/settings/cycles',
@@ -235,7 +236,14 @@ describe('student navigation', () => {
       '/student/admissions/settings/workflows',
       '/student/admissions/settings/offerings',
       '/student/admissions/settings/public-inquiry-links',
+      '/student/admissions/settings/assessment-slots',
     ]);
+    expect(settings?.children?.at(-1)?.permissionName).toBe(
+      studentPermissions.enrollment.assessments
+    );
+    expect(settings?.permissionChildren?.map((item) => item.title)).not.toContain(
+      'Assessment Slots'
+    );
 
     const visibleTitles = admissions?.children?.flatMap((item) => [
       item.title,

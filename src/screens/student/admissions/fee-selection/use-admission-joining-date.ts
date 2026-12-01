@@ -1,4 +1,8 @@
 import type { Dayjs } from 'dayjs';
+import type {
+  AdmissionVariableFeeHead,
+  AdmissionAssignmentConfiguration,
+} from 'src/redux/student/admissions/admission-fee-collection-types';
 
 import dayjs from 'dayjs';
 import { useState } from 'react';
@@ -9,6 +13,12 @@ import {
 } from 'src/redux/student/admissions/admission-joining-date-api';
 
 import { useAdmissionFeePreview } from './use-admission-fee-preview';
+
+export type AdmissionJoiningDateDraft = {
+  joiningDate?: string;
+  concurrencyStamp?: string;
+  prorationPolicyVersionId?: string | null;
+};
 
 function validateJoiningDate(value: Dayjs | null, yearEnd: string) {
   if (!value) return 'Actual joining date is required.';
@@ -23,22 +33,46 @@ export function useAdmissionJoiningDate(
   {
     enabled,
     requiresVariableAmounts = false,
+    variableFeeHeads,
+    assignmentConfiguration,
+    assignmentInputsReady = true,
     defaultToToday = false,
-  }: { enabled: boolean; requiresVariableAmounts?: boolean; defaultToToday?: boolean }
+    draftStructureId,
+    initialDraft,
+  }: {
+    enabled: boolean;
+    requiresVariableAmounts?: boolean;
+    variableFeeHeads?: AdmissionVariableFeeHead[];
+    assignmentConfiguration?: AdmissionAssignmentConfiguration;
+    assignmentInputsReady?: boolean;
+    defaultToToday?: boolean;
+    draftStructureId?: string;
+    initialDraft?: AdmissionJoiningDateDraft;
+  }
 ) {
-  const query = useGetAdmissionJoiningDateQuery(applicationId, {
-    skip: !enabled || !applicationId,
-  });
+  const query = useGetAdmissionJoiningDateQuery(
+    draftStructureId ? { applicationId, draftStructureId } : applicationId,
+    { skip: !enabled || !applicationId }
+  );
   const state = query.currentData;
   const [save, saving] = useSaveAdmissionJoiningDateMutation();
   const [draft, setDraft] = useState<{
     applicationId: string;
     value: Dayjs | null;
     stamp: string;
-  }>();
+  } | null>();
   const [touched, setTouched] = useState(false);
   const [selection, setSelection] = useState<{ applicationId: string; versionId: string | null }>();
-  const applicationDraft = draft?.applicationId === applicationId ? draft : undefined;
+  const applicationDraft =
+    draft?.applicationId === applicationId
+      ? draft
+      : draft === undefined && initialDraft?.joiningDate && state
+        ? {
+            applicationId,
+            stamp: initialDraft.concurrencyStamp ?? state.concurrencyStamp,
+            value: parseDateOnly(initialDraft.joiningDate),
+          }
+        : undefined;
   const currentDraft = state?.canEdit && !state.isLocked ? applicationDraft : undefined;
   const yearEnd = toDateOnly(state?.academicYearEndDate);
   const today = dayjs().startOf('day');
@@ -56,20 +90,28 @@ export function useAdmissionJoiningDate(
   const selectedPolicyVersionId =
     selection?.applicationId === applicationId
       ? selection.versionId
-      : (state?.defaultProrationPolicyVersionId ?? null);
+      : initialDraft?.prorationPolicyVersionId !== undefined
+        ? initialDraft.prorationPolicyVersionId
+        : (state?.defaultProrationPolicyVersionId ?? null);
   const prorationPolicyEligible = Boolean(
     date && state?.academicYearStartDate && date > toDateOnly(state.academicYearStartDate)
   );
   const validation = validateJoiningDate(value, yearEnd);
   const stale = Boolean(currentDraft && currentDraft.stamp !== state?.concurrencyStamp);
   const needsPreview = Boolean(
-    enabled && state?.canPreview && !state.isLocked && !requiresVariableAmounts
+    enabled &&
+    state?.canPreview &&
+    !state.isLocked &&
+    assignmentInputsReady &&
+    (!requiresVariableAmounts || variableFeeHeads !== undefined)
   );
   const feePreview = useAdmissionFeePreview(
     {
       applicationId,
       joiningDate: date,
-      variableFeeHeads: [],
+      draftStructureId,
+      variableFeeHeads: variableFeeHeads ?? [],
+      ...assignmentConfiguration,
       ...(state?.canSelectProrationPolicy &&
         prorationPolicyEligible && {
           prorationPolicyVersionId: selectedPolicyVersionId,
@@ -134,7 +176,7 @@ export function useAdmissionJoiningDate(
       await query.refetch();
       throw failure;
     }
-    setDraft(undefined);
+    setDraft(null);
     setTouched(false);
   };
   const retry = async () => {
@@ -142,7 +184,7 @@ export function useAdmissionJoiningDate(
     // silently overwriting a competing user's date with an old draft.
     const next = await query.refetch();
     if ('data' in next && next.data) {
-      setDraft(undefined);
+      setDraft(null);
       setTouched(false);
     }
   };
@@ -159,6 +201,8 @@ export function useAdmissionJoiningDate(
     canSaveDate: canSaveValue(value),
     canSaveValue,
     hasUnsavedDateEdit,
+    editedPolicyVersionId:
+      selection?.applicationId === applicationId ? selection.versionId : undefined,
     saveDate: (candidate?: Dayjs | null) => persistDate('save', candidate),
     retry,
     stale,

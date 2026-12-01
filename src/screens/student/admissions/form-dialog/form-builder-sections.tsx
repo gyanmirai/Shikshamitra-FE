@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { FormikProps } from 'formik';
-import type { DragStartEvent } from '@dnd-kit/core';
+import type { DragStartEvent, CollisionDetection, KeyboardCoordinateGetter } from '@dnd-kit/core';
 import type {
   AdmissionFormField,
   CreateUpdateAdmissionForm,
@@ -31,6 +31,7 @@ import {
   useSensors,
   DragOverlay,
   closestCenter,
+  pointerWithin,
   PointerSensor,
   KeyboardSensor,
   defaultDropAnimationSideEffects,
@@ -70,6 +71,30 @@ const fieldDropAnimation = {
   duration: 180,
   easing: 'cubic-bezier(0.2, 0, 0, 1)',
   sideEffects: defaultDropAnimationSideEffects({ styles: { active: { opacity: '0.2' } } }),
+};
+
+const sectionDragTarget = (id: string | number) => String(id).startsWith('section:');
+
+const detectBuilderDrop: CollisionDetection = (args) => {
+  if (!sectionDragTarget(args.active.id)) return closestCenter(args);
+  const sectionArgs = {
+    ...args,
+    droppableContainers: args.droppableContainers.filter(({ id }) => sectionDragTarget(id)),
+  };
+  return args.pointerCoordinates ? pointerWithin(sectionArgs) : closestCenter(sectionArgs);
+};
+
+const getBuilderKeyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
+  const { active } = args.context;
+  if (!active || !sectionDragTarget(active.id)) return sortableKeyboardCoordinates(event, args);
+  // The sortable keyboard sensor ranks all measured targets, including nested fields.
+  const droppableRects = new Map(
+    [...args.context.droppableRects].filter(([id]) => sectionDragTarget(id))
+  );
+  return sortableKeyboardCoordinates(event, {
+    ...args,
+    context: { ...args.context, droppableRects },
+  });
 };
 
 export function FormBuilderSections({
@@ -260,7 +285,7 @@ export function FormBuilderSections({
   const { selectedSection } = selection;
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+    useSensor(KeyboardSensor, { coordinateGetter: getBuilderKeyboardCoordinates })
   );
   const handleDragStart = ({ active }: DragStartEvent) => {
     const activeId = String(active.id);
@@ -353,7 +378,7 @@ export function FormBuilderSections({
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCenter}
+      collisionDetection={detectBuilderDrop}
       onDragStart={handleDragStart}
       onDragEnd={(event) => {
         reorderFormBuilder(event, formik, selection.selectForReorder, projectForm);
@@ -551,18 +576,25 @@ export function FormBuilderSections({
                     selectedFieldId={selection.selectedFieldId}
                     onSelect={selectCanvasField}
                     projectForm={projectForm}
-                    onMoveComplete={(sectionId, fieldId) => {
-                      selection.selectForReorder(sectionId, fieldId);
+                    onMoveComplete={(sectionId, fieldId, stepId) => {
+                      if (fieldId) selection.selectForReorder(sectionId, fieldId);
+                      else selectCanvasField(sectionId, null);
                       const section = effectiveForm.sections.find((item) => item.id === sectionId);
                       if (section)
                         setNavigationRequest((previous) => ({
-                          target: {
-                            kind: 'field',
-                            owner: 'registration',
-                            sectionId,
-                            fieldId,
-                            stepId: getSectionStepId(section),
-                          },
+                          target: fieldId
+                            ? {
+                                kind: 'field',
+                                owner: 'registration',
+                                sectionId,
+                                fieldId,
+                                stepId: getSectionStepId(section),
+                              }
+                            : {
+                                kind: 'section',
+                                sectionId,
+                                stepId: stepId ?? getSectionStepId(section),
+                              },
                           sequence: (previous?.sequence ?? 0) + 1,
                         }));
                     }}

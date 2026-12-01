@@ -36,8 +36,8 @@ import { AssessmentPanelActions } from './assessment-panel-actions';
 import { AssessmentWorkbenchAttempt } from './assessment-workbench-attempt';
 import {
   assessmentStatusColor,
-  assessmentStatusLabels,
   getAssessmentRosterDisplay,
+  assessmentRosterStatusLabel,
 } from './assessment-roster-status';
 
 import type { AssessmentAction } from './assessment-action-model';
@@ -224,7 +224,7 @@ export function AssessmentApplicantDrawer({
       closing={closing}
       detailView
       recordName={row.applicantName}
-      status={<Label color={assessmentStatusColor(status)}>{assessmentStatusLabels[status]}</Label>}
+      status={<Label color={assessmentStatusColor(status)}>{assessmentRosterStatusLabel(status, row)}</Label>}
       helpText="View the student's assessment, available actions and recorded attempts."
     >
       <Stack spacing={2}>

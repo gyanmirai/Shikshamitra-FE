@@ -178,7 +178,7 @@ export const inquiryFormConfigurationMessages = {
     'Configure a required Primary contact selector with Father, Mother and Guardian choices before publishing.',
   duplicateIdentity: 'Use one field for each inquiry identity connection before publishing.',
   duplicatePrimaryEmail:
-    'Show one primary contact email question for each selected role before publishing. Keep other-parent email questions conditional.',
+    'Parent email can appear with Father email or Mother email. In Rules, hide the extra field when that parent is selected in Relationship to student, or remove it.',
 } as const;
 
 /** Published connections identify meaning; editable display labels never do. */

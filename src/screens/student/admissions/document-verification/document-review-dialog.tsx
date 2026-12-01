@@ -177,7 +177,7 @@ export function DocumentReviewDialog({
           {...snapshot}
           action={action}
           title={action === 'reject' ? 'Reject Document' : undefined}
-          submitLabel={action === 'reject' ? 'Reject Document' : undefined}
+          submitLabel={action === 'reject' ? 'Reject' : undefined}
           canSubmit={actions.includes(action) && !disabled && permissions.view}
           onClose={() => setAction(null)}
           onSuccess={onClose}

@@ -41,7 +41,7 @@ describe('documents collected during the application form', () => {
     expect(await screen.findByRole('button', { name: 'Upload Document' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Waive/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Continue Admission' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument();
   });
 
   it.each([

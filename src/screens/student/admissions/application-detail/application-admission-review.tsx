@@ -28,22 +28,21 @@ import {
 import { useAdmissionApproval } from './use-admission-approval';
 import { ApplicationDecisionDialog } from './application-decision-dialog';
 import { ApplicationDecisionStatus } from './application-decision-status';
+import { ApplicationAdmissionOverview } from './application-admission-summary';
 import { canPerformAdmissionDecision } from './use-admission-application-decisions';
 import { ApplicationFormCorrectionDrawer } from './application-form-correction-drawer';
 import { ApplicationFinalizationReadiness } from './application-finalization-readiness';
+import { ApplicationStageHeader, ApplicationStageStatus } from './application-stage-header';
 import { ApplicationApplicantIdentityDialog } from './application-applicant-identity-dialog';
 import {
   ApplicationFinalizedActions,
   ApplicationFinalizedSummary,
 } from './application-finalized-summary';
-import {
-  ApplicationAdmissionSummary,
-  ApplicationAdmissionOnboardingNote,
-} from './application-admission-summary';
 
 export type ApplicationAdmissionReviewProps = {
   application: AdmissionApplication;
   workflow?: AdmissionApplicationWorkflow;
+  stageStatus?: number;
   disabled?: boolean;
   navigationDisabled?: boolean;
   footerElement?: HTMLElement | null;
@@ -57,6 +56,7 @@ export type ApplicationAdmissionReviewProps = {
 export function ApplicationAdmissionReview({
   application,
   workflow,
+  stageStatus,
   disabled = false,
   navigationDisabled = disabled,
   footerElement,
@@ -166,18 +166,6 @@ export function ApplicationAdmissionReview({
     />
   ) : (
     <>
-      {onCancel && (
-        <Button
-          size="small"
-          variant="outlined"
-          color="inherit"
-          disabled={busy}
-          onClick={onCancel}
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-        >
-          Cancel
-        </Button>
-      )}
       {decisions.canManage && (
         <>
           <Button
@@ -212,7 +200,7 @@ export function ApplicationAdmissionReview({
             startIcon={<Iconify icon="mdi:check-decagram-outline" />}
             onClick={submit}
           >
-            Approve &amp; Finalize
+            Approve
           </Button>
         </>
       )}
@@ -279,6 +267,7 @@ export function ApplicationAdmissionReview({
           historyError={decisions.historyQuery.isError}
           onRetryHistory={() => decisions.historyQuery.refetch()}
           hideActions
+          stageStatus={stageStatus}
           navigationDisabled={navigationDisabled}
         />
         {renderFooter}
@@ -287,14 +276,16 @@ export function ApplicationAdmissionReview({
 
   return (
     <Stack spacing={2} sx={{ minWidth: 0, flex: 1 }}>
-      <Typography variant="h6" component="h2">
-        Admission Decision
-      </Typography>
-      {!loading && !hasError && !decisions.error && !blocked && selectedIdentity && (
-        <Label role="status" sx={{ alignSelf: 'flex-start' }}>
-          Status: Ready for Review
-        </Label>
-      )}
+      <ApplicationStageHeader
+        title="Admission Decision"
+        status={
+          !loading && !hasError && !decisions.error && !blocked && selectedIdentity ? (
+            <Label role="status">Status: Ready for Review</Label>
+          ) : stageStatus !== undefined ? (
+            <ApplicationStageStatus status={stageStatus} />
+          ) : undefined
+        }
+      />
       {decisions.error && (
         <StudentFeedback
           notificationKey="STU-0195"
@@ -349,7 +340,7 @@ export function ApplicationAdmissionReview({
         />
       )}
       {!reviewable && <ApplicationDecisionStatus application={application} compact />}
-      <ApplicationAdmissionSummary
+      <ApplicationAdmissionOverview
         application={application}
         joiningDate={preview?.joiningDate}
         contact={preview?.primaryContact}
@@ -405,8 +396,7 @@ export function ApplicationAdmissionReview({
             )}
           </>
         )}
-      </ApplicationAdmissionSummary>
-      <ApplicationAdmissionOnboardingNote />
+      </ApplicationAdmissionOverview>
       {renderFooter}
       <ApplicationDecisionDialog
         key={action ?? 'closed'}

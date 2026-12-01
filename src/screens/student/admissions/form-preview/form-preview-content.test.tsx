@@ -1,4 +1,6 @@
 import type { FormikProps } from 'formik';
+import type { ComponentProps } from 'react';
+import type { FormSlider } from 'src/components/form-slider';
 import type { AdmissionForm } from 'src/redux/student/admissions/admission-forms-api';
 
 import { vi, it, expect, describe } from 'vitest';
@@ -9,6 +11,13 @@ import { FormPreviewContent } from './form-preview-content';
 
 vi.mock('src/components/iconify', () => ({
   Iconify: ({ icon }: { icon: string }) => <svg aria-hidden="true" data-icon={icon} />,
+}));
+vi.mock('src/components/form-slider', () => ({
+  FormSlider: ({ children, appear, isBackClick }: ComponentProps<typeof FormSlider>) => (
+    <div data-testid="form-slide" data-appear={appear} data-backwards={isBackClick}>
+      {children}
+    </div>
+  ),
 }));
 
 vi.mock('../admission-runtime-field', () => ({
@@ -103,6 +112,7 @@ describe('embedded admission form preview', () => {
     const section = heading.closest('section');
     expect(section?.querySelector('[data-icon="mdi:clipboard-text-outline"]')).toBeInTheDocument();
     expect(within(section!).getByRole('textbox', { name: 'Student name' })).toBeVisible();
+    expect(screen.queryByTestId('form-slide')).not.toBeInTheDocument();
   });
   it('places the language selector with the form title and switches the preview language', async () => {
     const user = userEvent.setup();
@@ -242,8 +252,14 @@ describe('embedded admission form preview', () => {
     const navigation = within(panel).getByRole('navigation', { name: 'Form Steps' });
     expect(screen.getByText('Basic details')).toBeVisible();
     expect(screen.getByText('Contact details')).toBeVisible();
+    expect(screen.getByTestId('form-slide')).toHaveAttribute('data-appear', 'false');
+    expect(screen.getByTestId('form-slide')).not.toContainElement(navigation);
+    const previousButton = screen.getByRole('button', { name: 'Previous' });
     await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByText('Health details')).toBeVisible();
+    expect(screen.getByTestId('form-slide')).toHaveAttribute('data-appear', 'true');
+    expect(screen.getByTestId('form-slide')).toHaveAttribute('data-backwards', 'false');
+    expect(screen.getByRole('button', { name: 'Previous' })).toBe(previousButton);
     expect(within(navigation).getByRole('button', { name: 'Medical information' })).toHaveAttribute(
       'aria-current',
       'step'
@@ -251,6 +267,9 @@ describe('embedded admission form preview', () => {
     await user.click(screen.getByRole('button', { name: 'Previous' }));
     expect(screen.getByText('Basic details')).toBeVisible();
     expect(screen.getByText('Contact details')).toBeVisible();
+    expect(screen.getByTestId('form-slide')).toHaveAttribute('data-backwards', 'true');
+    await user.click(within(navigation).getByRole('button', { name: 'Medical information' }));
+    expect(screen.getByTestId('form-slide')).toHaveAttribute('data-backwards', 'false');
   });
 
   it('shows only the preview without validation actions or a nested form', () => {

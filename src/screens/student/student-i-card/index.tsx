@@ -12,13 +12,22 @@ import { Scrollbar } from 'src/components/scrollbar';
 import CustomDialog from 'src/components/customDialog';
 import CustomSelect from 'src/components/custom-select';
 import React, { useRef, useState, useEffect } from 'react';
-import { LoadingScreen } from 'src/components/loading-screen';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import StudentIDCardCreator from 'src/components/icard-creation';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useStudentAcademicScope } from 'src/hooks/use-student-academic-scope';
-import { Box, Paper, Button, MenuList, MenuItem, IconButton, Typography } from '@mui/material';
+import {
+  Box,
+  Stack,
+  Paper,
+  Button,
+  MenuList,
+  MenuItem,
+  Skeleton,
+  IconButton,
+  Typography,
+} from '@mui/material';
 
 import IcardPreview from './icard-preview';
 import { StudentAcademicScopeFilters } from '../student-academic-scope-filters';
@@ -231,7 +240,14 @@ const StudentICardForm = ({ handleClose }: { handleClose: () => void }): JSX.Ele
         ) : (
           <>
             {isLoading.value ? (
-              <LoadingScreen />
+              <Stack spacing={2} role="group" aria-busy aria-label="Loading I-Card template">
+                <Skeleton
+                  variant="rounded"
+                  width="100%"
+                  sx={{ maxWidth: 360, aspectRatio: '1.6', height: 'auto' }}
+                />
+                <Skeleton variant="rounded" width="100%" sx={{ maxWidth: 320 }} height={40} />
+              </Stack>
             ) : (
               <>
                 <IconButton

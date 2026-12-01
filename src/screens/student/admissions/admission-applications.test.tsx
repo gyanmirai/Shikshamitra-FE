@@ -88,14 +88,27 @@ vi.mock('./admission-query-error', () => ({
     </div>
   ),
 }));
-vi.mock('./application-detail/application-workspace-redirect', () => ({
-  ApplicationWorkspaceRedirect: ({
+vi.mock('./admission-application-detail', () => ({
+  default: ({
     applicationId,
+    presentation,
+    drawerOpen,
     returnTo,
+    onClose,
   }: {
     applicationId: string;
+    presentation: string;
+    drawerOpen: boolean;
     returnTo: string;
-  }) => <section aria-label={`Recover application ${applicationId}`} data-return-to={returnTo} />,
+    onClose: () => void;
+  }) =>
+    drawerOpen && presentation === 'drawer' ? (
+      <section role="dialog" aria-label={`Application ${applicationId}`} data-return-to={returnTo}>
+        <button type="button" onClick={onClose}>
+          Close Application
+        </button>
+      </section>
+    ) : null,
 }));
 vi.mock('./admission-academic-filters', () => ({
   AdmissionAcademicFilters: ({
@@ -226,7 +239,7 @@ describe('Applications decision workspace', () => {
     expect(preloadAdmissionApplication).toHaveBeenCalledWith(expect.any(Function), 'application-1');
     expect(row).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByRole('status', { name: 'Opening Record' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'APP-2026-000001' })).toBeVisible();
+    expect(screen.getByText('APP-2026-000001')).toBeVisible();
     await act(async () => finish());
   });
 
@@ -269,22 +282,24 @@ describe('Applications decision workspace', () => {
     expect(screen.getByText('Class 6')).toBeInTheDocument();
     expect(screen.getByText('In Review')).toBeInTheDocument();
   });
-  it('combines identity and preserves phase-aware full-page links and return context', () => {
+  it('links only the applicant name and keeps the current drawer and list context in the URL', () => {
     render(<AdmissionApplicationsScreen />);
-    const links = screen.getAllByRole('link');
-    expect(links).toHaveLength(2);
+    const link = screen.getByRole('link', { name: 'Parth Patel' });
+    expect(screen.getAllByRole('link')).toEqual([link]);
+    expect(screen.getByText('APP-2026-000001')).toBeVisible();
     expect(state.tableProps?.columns.map((column) => column.id)).not.toContain('applicationNumber');
     expect(state.tableProps?.columns.map((column) => column.id)).not.toContain('offeringCode');
     expect(state.tableProps?.columns.map((column) => column.id)).not.toContain('currentStageName');
-    links.forEach((link) => {
-      const url = new URL(link.getAttribute('href')!, 'https://school.test');
-      expect(url.pathname).toBe('/student/admissions/applications/application-1');
-      expect(url.searchParams.get('returnTo')).toBe(
-        '/student/admissions/applications?board=board-1&medium=medium-1&page=2'
-      );
+    const url = new URL(link.getAttribute('href')!, 'https://school.test');
+    expect(url.pathname).toBe('/student/admissions/applications');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      board: 'board-1',
+      medium: 'medium-1',
+      page: '2',
+      application: 'application-1',
     });
-    fireEvent.click(screen.getByRole('link', { name: 'Parth Patel' }), { button: 0 });
-    expect(state.push).toHaveBeenCalledWith(links[0].getAttribute('href'), { scroll: false });
+    fireEvent.click(link, { button: 0 });
+    expect(state.push).toHaveBeenCalledWith(link.getAttribute('href'), { scroll: false });
     expect(state.push).toHaveBeenCalledTimes(1);
     expect(preloadAdmissionApplication).toHaveBeenCalledWith(expect.any(Function), 'application-1');
     expect(state.tableProps?.columns.some(({ id }) => id === 'actions')).toBe(false);
@@ -293,7 +308,7 @@ describe('Applications decision workspace', () => {
     render(<AdmissionApplicationsScreen />);
     fireEvent.click(screen.getByRole('cell', { name: 'Class 6' }));
     expect(state.push).toHaveBeenCalledWith(
-      '/student/admissions/applications/application-1?returnTo=%2Fstudent%2Fadmissions%2Fapplications%3Fboard%3Dboard-1%26medium%3Dmedium-1%26page%3D2',
+      '/student/admissions/applications?board=board-1&medium=medium-1&page=2&application=application-1',
       { scroll: false }
     );
   });
@@ -364,14 +379,25 @@ describe('Applications decision workspace', () => {
       { scroll: false }
     );
   });
-  it('recovers old drawer bookmarks without showing the underlying table', () => {
+  it('opens a bookmarked application over the table and closes to the same filters and page', () => {
     state.search += '&application=application-1';
-    render(<AdmissionApplicationsScreen />);
-    expect(screen.getByLabelText('Recover application application-1')).toHaveAttribute(
+    const { rerender } = render(<AdmissionApplicationsScreen />);
+    expect(screen.getByRole('dialog', { name: 'Application application-1' })).toHaveAttribute(
       'data-return-to',
       '/student/admissions/applications?board=board-1&medium=medium-1&page=2'
     );
-    expect(screen.queryByLabelText('Applications table')).not.toBeInTheDocument();
+    const table = screen.getByLabelText('Applications table');
+    expect(table).toBeInTheDocument();
+    expect(screen.getByText('APP-2026-000001')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Close Application' }));
+    expect(state.replace).toHaveBeenCalledWith(
+      '/student/admissions/applications?board=board-1&medium=medium-1&page=2',
+      { scroll: false }
+    );
+    state.search = 'board=board-1&medium=medium-1&page=2';
+    rerender(<AdmissionApplicationsScreen />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Applications table')).toBe(table);
   });
   it('retains safe current rows while a background refresh is labelled', () => {
     state.queryResult.isFetching = true;

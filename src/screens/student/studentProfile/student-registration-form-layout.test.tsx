@@ -1,3 +1,6 @@
+import type { ComponentProps } from 'react';
+import type { FormSlider } from 'src/components/form-slider';
+
 import { it, vi, expect } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
@@ -5,6 +8,13 @@ import { StudentRegistrationFormFields } from './student-registration-form-field
 import { customField, customSource, customSection } from './student-custom-details-test-fixture';
 
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
+vi.mock('src/components/form-slider', () => ({
+  FormSlider: ({ children, appear, isBackClick }: ComponentProps<typeof FormSlider>) => (
+    <div data-testid="form-slide" data-appear={appear} data-backwards={isBackClick}>
+      {children}
+    </div>
+  ),
+}));
 vi.mock('./student-custom-runtime-field', () => ({
   StudentCustomRuntimeField: ({ field, value }: any) => (
     <input aria-label={field.label} value={value} readOnly />
@@ -47,6 +57,7 @@ it('shows single-page sections together without step navigation', () => {
   expect(screen.getByLabelText('Father name')).toHaveValue('Ramesh');
   expect(screen.queryByRole('navigation', { name: 'Form Steps' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
+  expect(screen.queryByTestId('form-slide')).not.toBeInTheDocument();
 });
 
 it('uses configured steps and renders only the selected step, preserving saved values', async () => {
@@ -63,12 +74,19 @@ it('uses configured steps and renders only the selected step, preserving saved v
     'step'
   );
   expect(screen.queryByLabelText('Father name')).not.toBeInTheDocument();
+  expect(screen.getByTestId('form-slide')).toHaveAttribute('data-appear', 'false');
+  const nextButton = screen.getByRole('button', { name: 'Next' });
+  expect(screen.getByTestId('form-slide')).not.toContainElement(nextButton);
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   expect(await screen.findByLabelText('Father name')).toHaveValue('Ramesh');
+  expect(screen.getByTestId('form-slide')).toHaveAttribute('data-appear', 'true');
+  expect(screen.getByTestId('form-slide')).toHaveAttribute('data-backwards', 'false');
+  expect(screen.getByRole('button', { name: 'Next' })).toBe(nextButton);
   expect(screen.queryByLabelText('Student name')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(screen.getByLabelText('Student name')).toHaveValue('Aanya');
+  expect(screen.getByTestId('form-slide')).toHaveAttribute('data-backwards', 'true');
 });
 
 it('omits hidden steps and returns to an available step when a rule hides the active one', async () => {
@@ -216,6 +234,7 @@ it('validates intervening sections when jumping forward and opens the invalid st
   fireEvent.click(screen.getByRole('button', { name: 'Address' }));
   await waitFor(() => expect(validate).toHaveBeenCalledWith(['student', 'family']));
   expect(await screen.findByLabelText('Father name')).toBeVisible();
+  expect(screen.getByTestId('form-slide')).toHaveAttribute('data-appear', 'false');
   expect(screen.getByRole('button', { name: 'Family Details' })).toHaveAttribute(
     'aria-current',
     'step'

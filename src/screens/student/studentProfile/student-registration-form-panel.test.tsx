@@ -153,9 +153,9 @@ it('keeps saved fields visible while the editable section snapshot loads', async
   await open();
   await userEvent.click(screen.getByRole('button', { name: 'Edit Offering Registration fields' }));
   try {
-    expect(
-      await screen.findByRole('progressbar', { name: 'Loading editable section' })
-    ).toBeVisible();
+    const pendingForm = await screen.findByLabelText('Loading editable student form');
+    expect(pendingForm).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /First name/ })).toHaveValue('Aanya');
     expect(screen.getByRole('textbox', { name: /First name/ })).toBeDisabled();
   } finally {

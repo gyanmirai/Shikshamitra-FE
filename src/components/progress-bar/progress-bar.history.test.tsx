@@ -25,15 +25,18 @@ it('preserves Next router metadata in legacy history entries and cancelled globa
   unmount();
 });
 
-it('uses the route skeleton for Finance links and keeps progress for other destinations', () => {
+it('uses route skeletons for Finance and Student links and keeps progress elsewhere', () => {
   vi.mocked(NProgress.start).mockClear();
   render(
     <>
       <a href="/finance/settings/fee-category" onClick={(event) => event.preventDefault()}>
         Fee Category
       </a>
-      <a href="/student" onClick={(event) => event.preventDefault()}>
-        Student
+      <a href="/student/onboarding/setup" onClick={(event) => event.preventDefault()}>
+        Student Setup
+      </a>
+      <a href="/academic" onClick={(event) => event.preventDefault()}>
+        Academic
       </a>
       <ProgressBar />
     </>
@@ -42,6 +45,9 @@ it('uses the route skeleton for Finance links and keeps progress for other desti
   fireEvent.click(screen.getByRole('link', { name: 'Fee Category' }));
   expect(NProgress.start).not.toHaveBeenCalled();
 
-  fireEvent.click(screen.getByRole('link', { name: 'Student' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Student Setup' }));
+  expect(NProgress.start).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('link', { name: 'Academic' }));
   expect(NProgress.start).toHaveBeenCalledTimes(1);
 });

@@ -16,9 +16,31 @@ type Props = {
   applicationUrl: (id: string, assessmentAction?: 'book') => string;
   onOpen?: (id: string, assessmentAction?: 'book') => void;
   onPrint?: (id: string) => void;
+  onOpenHistory?: (id: string) => void;
 };
 
-export function AdmissionPipelineRowActions({ row, applicationUrl, onOpen, onPrint }: Props) {
+export function followPipelineLink(event: MouseEvent<HTMLElement>, open?: () => void) {
+  event.stopPropagation();
+  if (
+    !open ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    event.altKey ||
+    event.button !== 0
+  )
+    return;
+  event.preventDefault();
+  open();
+}
+
+export function AdmissionPipelineRowActions({
+  row,
+  applicationUrl,
+  onOpen,
+  onPrint,
+  onOpenHistory,
+}: Props) {
   const label = pipelineActionLabel(row);
   const bookAssessment = row.stageType === 2 && row.assessmentAction === 'book';
   const reference = formatAdmissionReference(row.applicationNumber);
@@ -40,27 +62,12 @@ export function AdmissionPipelineRowActions({ row, applicationUrl, onOpen, onPri
                   : row.stageType === 7
                     ? 'mdi:school-outline'
                     : 'mdi:arrow-right-circle-outline';
-  const open = (event: MouseEvent<HTMLElement>) => {
-    event.stopPropagation();
-    if (
-      onOpen &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.shiftKey &&
-      !event.altKey &&
-      event.button === 0
-    ) {
-      event.preventDefault();
-      if (bookAssessment) onOpen(row.id, 'book');
-      else onOpen(row.id);
-    }
-  };
   return (
     <Box
       sx={{
         display: 'inline-flex',
         alignItems: 'center',
-        gap: { xs: 0, sm: 0.5 },
+        gap: 1,
         '& .MuiIconButton-root': {
           width: { xs: 44, sm: 30 },
           height: { xs: 44, sm: 30 },
@@ -74,24 +81,43 @@ export function AdmissionPipelineRowActions({ row, applicationUrl, onOpen, onPri
           component={Link}
           href={applicationUrl(row.id, bookAssessment ? 'book' : undefined)}
           aria-label={`${label} ${reference}`}
-          onClick={open}
+          onClick={(event) =>
+            followPipelineLink(
+              event,
+              onOpen && (() => (bookAssessment ? onOpen(row.id, 'book') : onOpen(row.id)))
+            )
+          }
           sx={{ color: 'text.secondary' }}
         >
-          <Iconify icon={icon} width={20} aria-hidden />
+          <Iconify icon={icon} width={16} aria-hidden />
         </IconButton>
       </CustomTooltip>
-      {onPrint && (
+      {(onOpenHistory || onPrint) && (
         <AdaptiveThreeDotsActions
-          directActionLimit={0}
-          mobileDirectActionLimit={0}
-          moreLabel={`More actions for ${reference}`}
+          directActionLimit={2}
           actions={[
-            {
-              id: 'print-form',
-              label: 'Print form',
-              icon: GlobalIcons.printer,
-              onClick: () => onPrint(row.id),
-            },
+            ...(onOpenHistory
+              ? [
+                  {
+                    id: 'application-history',
+                    label: 'Application History',
+                    ariaLabel: `Application History for ${reference}`,
+                    icon: 'mdi:history',
+                    onClick: () => onOpenHistory(row.id),
+                  },
+                ]
+              : []),
+            ...(onPrint
+              ? [
+                  {
+                    id: 'print-form',
+                    label: 'Print form',
+                    ariaLabel: `Print form for ${reference}`,
+                    icon: GlobalIcons.printer,
+                    onClick: () => onPrint(row.id),
+                  },
+                ]
+              : []),
           ]}
         />
       )}

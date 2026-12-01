@@ -14,6 +14,7 @@ import {
   useGetAdmissionInquiryCaptureCatalogueQuery,
 } from 'src/redux/student/admissions/admission-inquiries-api';
 
+import { InquiryViewDialog } from './inquiry-management/inquiry-saved-details';
 import AdmissionInquiryEditPage, { getInquiryEditReturnUrl } from './admission-inquiry-edit-page';
 import { AdmissionInquiryManagementPage } from './inquiry-management/admission-inquiry-management-page';
 
@@ -297,109 +298,21 @@ describe('Edit inquiry page', () => {
     expect(field).toHaveValue('Draft note');
     expect(field).toHaveFocus();
   });
-  it('refreshes a server-rejected target stamp without prop injection or a parent PUT, then explicitly confirms the clean inquiry', async () => {
-    const pending = { ...inquiry, applicantId: 'target-child', status: 0 as const };
+  it('keeps Edit Inquiry free of the duplicate sibling action and preserves typed answers', () => {
     vi.mocked(useGetAdmissionInquiryQuery).mockReturnValue({
-      data: pending,
-      isLoading: false,
-      isError: false,
-    } as unknown as ReturnType<typeof useGetAdmissionInquiryQuery>);
-    familyRequests.lookup.mockReturnValue({
-      unwrap: async () => [
-        {
-          applicantId: 'source-child',
-          familyId: 'family',
-          applicantName: 'Existing child',
-          existingInquiryNumber: 'INQ-A',
-          parents: [
-            {
-              sourceApplicantId: 'source-child',
-              relationship: 'mother',
-              name: 'Saved mother',
-              firstName: 'Saved',
-            },
-          ],
-        },
-      ],
-    });
-    familyRequests.confirm.mockReturnValue({
-      unwrap: async () => ({
-        ...pending,
-        siblingFamilyConfirmed: true,
-        concurrencyStamp: 'family-saved',
-      }),
-    });
-    familyRequests.confirm.mockReturnValueOnce({
-      unwrap: async () => {
-        throw Object.assign(new Error('Conflict'), {
-          data: { detail: 'The inquiry changed on the server.' },
-        });
-      },
-    });
-    familyRequests.refresh.mockReturnValue({
-      unwrap: async () => ({ ...pending, concurrencyStamp: 'server-B' }),
-    });
-    render(<AdmissionInquiryEditPage />);
-    const notes = screen.getByRole('textbox', { name: 'Family notes' });
-    fireEvent.click(await screen.findByRole('button', { name: 'Confirm Siblings' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Confirm Siblings' });
-    expect(notes).toBeDisabled();
-    await within(dialog).findByText('Existing child');
-    expect(within(dialog).queryByText('Saved mother')).not.toBeInTheDocument();
-    expect(
-      within(dialog).queryByRole('combobox', { name: /Existing Child/ })
-    ).not.toBeInTheDocument();
-    expect(within(dialog).getByRole('list', { name: 'Children in this family' })).toHaveTextContent(
-      'Existing child'
-    );
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm siblings' }));
-    await screen.findByText('The inquiry changed on the server.');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Reload matches' }));
-    await waitFor(() => expect(familyRequests.refresh).toHaveBeenCalledWith('inquiry-1', false));
-    await waitFor(() => expect(familyRequests.lookup).toHaveBeenCalledTimes(2));
-    expect(screen.queryByText('Siblings linked')).not.toBeInTheDocument();
-    expect(update).not.toHaveBeenCalled();
-    await within(dialog).findByText('Existing child');
-    expect(
-      within(dialog).queryByRole('combobox', { name: /Existing Child/ })
-    ).not.toBeInTheDocument();
-    expect(within(dialog).getByRole('list', { name: 'Children in this family' })).toHaveTextContent(
-      'Existing child'
-    );
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm siblings' }));
-    await screen.findByText('Siblings linked');
-    expect(familyRequests.confirm).toHaveBeenCalledTimes(2);
-    expect(familyRequests.confirm.mock.calls[0][0].body.concurrencyStamp).toBe('stamp-1');
-    expect(familyRequests.confirm.mock.calls[1][0].body.concurrencyStamp).toBe('server-B');
-    expect(familyRequests.confirm.mock.calls[1][0].body).toMatchObject({
-      familyLinkOnly: true,
-      existingFamilyId: 'family',
-      existingParentApplicantId: 'source-child',
-    });
-    expect(familyRequests.confirm.mock.calls[1][0].body).not.toHaveProperty('parentRelationship');
-    expect(update).not.toHaveBeenCalled();
-    expect(screen.getByRole('textbox', { name: 'Family notes' })).toHaveValue('Existing note');
-    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled();
-  });
-  it('offers confirmation only while the pending inquiry draft is clean and disables it without losing typed answers', async () => {
-    vi.mocked(useGetAdmissionInquiryQuery).mockReturnValue({
-      data: { ...inquiry, applicantId: 'target-child', status: 0 },
+      data: { ...inquiry, applicantId: 'target-child', status: 0, hasPossibleSiblingMatch: true },
       isLoading: false,
       isError: false,
     } as unknown as ReturnType<typeof useGetAdmissionInquiryQuery>);
     render(<AdmissionInquiryEditPage />);
-    const confirm = await screen.findByRole('button', { name: 'Confirm Siblings' });
-    expect(confirm).toBeEnabled();
-    expect(familyRequests.lookup).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Confirm Siblings' })).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole('textbox', { name: 'Family notes' }), {
       target: { value: 'Unsaved note preserved' },
     });
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Confirm Siblings' })).toBeDisabled()
-    );
     expect(screen.getByRole('textbox', { name: 'Family notes' })).toHaveValue(
       'Unsaved note preserved'
     );
+    expect(familyRequests.lookup).not.toHaveBeenCalled();
     expect(familyRequests.confirm).not.toHaveBeenCalled();
   });
   it('focuses the empty required parent email after saving and does not update the inquiry', async () => {
@@ -858,23 +771,59 @@ describe('Edit inquiry page', () => {
     expect(screen.queryByRole('combobox', { name: 'Board' })).not.toBeInTheDocument();
   });
 
-  it('shows the saved fields without a skeleton while academic choices are loading', () => {
+  it('keeps Admission Interest loading until academic choices arrive and preserves the saved form', () => {
     const catalogue = vi.mocked(useGetAdmissionInquiryCaptureCatalogueQuery)({
       academicYearId: 'year-1',
     });
     vi.mocked(useGetAdmissionInquiryCaptureCatalogueQuery).mockReturnValue({
       ...catalogue,
+      currentData: undefined,
       isFetching: true,
     });
 
-    render(<AdmissionInquiryEditPage />);
+    const view = render(<AdmissionInquiryEditPage />);
 
-    expect(screen.getByRole('textbox', { name: 'Applicant name' })).toHaveValue('Riya Shah');
-    expect(screen.getByRole('combobox', { name: 'Offering' })).toHaveAttribute(
-      'aria-disabled',
-      'true'
-    );
+    const applicantName = screen.getByRole('textbox', { name: 'Applicant name' });
+    expect(applicantName).toHaveValue('Riya Shah');
+    expect(screen.getByRole('status', { name: 'Loading Admission Interest' })).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Board' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Offering' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled();
     expect(screen.queryByRole('status', { name: 'Loading Inquiry Form' })).not.toBeInTheDocument();
+
+    vi.mocked(useGetAdmissionInquiryCaptureCatalogueQuery).mockReturnValue(catalogue);
+    view.rerender(<AdmissionInquiryEditPage />);
+
+    expect(screen.queryByRole('status', { name: 'Loading Admission Interest' })).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Board' })).toHaveTextContent('CBSE');
+    expect(screen.getByRole('combobox', { name: 'Medium' })).toHaveTextContent('English');
+    expect(screen.getByRole('combobox', { name: 'Class' })).toHaveTextContent('Class 1');
+    expect(screen.getByRole('combobox', { name: 'Offering' })).toHaveTextContent('Class 1');
+    expect(screen.getByRole('textbox', { name: 'Applicant name' })).toBe(applicantName);
+  });
+
+  it('waits for the saved offering label and keeps resolved selections during a catalogue refetch', () => {
+    const runtime = vi.mocked(useGetAdmissionInquiryCaptureContextQuery)('offering-1');
+    const catalogue = vi.mocked(useGetAdmissionInquiryCaptureCatalogueQuery)({
+      academicYearId: 'year-1',
+    });
+    vi.mocked(useGetAdmissionInquiryCaptureContextQuery).mockReturnValue({
+      ...runtime,
+      currentData: undefined,
+      isFetching: true,
+    });
+    const view = render(<AdmissionInquiryEditPage />);
+    expect(screen.getByRole('status', { name: 'Loading Admission Interest' })).toBeVisible();
+    expect(screen.queryByRole('combobox', { name: 'Offering' })).not.toBeInTheDocument();
+
+    vi.mocked(useGetAdmissionInquiryCaptureContextQuery).mockReturnValue(runtime);
+    vi.mocked(useGetAdmissionInquiryCaptureCatalogueQuery).mockReturnValue({
+      ...catalogue,
+      isFetching: true,
+    });
+    view.rerender(<AdmissionInquiryEditPage />);
+    expect(screen.queryByRole('status', { name: 'Loading Admission Interest' })).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Offering' })).toHaveTextContent('Class 1');
   });
 
   it('shows age from the offering year and saves a pinned-form edit despite the age warning', async () => {
@@ -1030,6 +979,75 @@ describe('Edit inquiry page', () => {
         })
       )
     );
+  });
+
+  it('shows saved inquiry details in a dialog without edit controls or edit requests', async () => {
+    const close = vi.fn();
+    render(<InquiryViewDialog inquiry={inquiry} onClose={close} onRetry={vi.fn()} />);
+
+    const dialog = within(screen.getByRole('dialog', { name: 'View Inquiry' }));
+    expect(await dialog.findByText('Existing note')).toBeVisible();
+    expect(dialog.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(dialog.queryByRole('button', { name: 'Save Changes' })).not.toBeInTheDocument();
+    expect(useGetAdmissionInquiryManagementQuery).not.toHaveBeenCalled();
+    expect(useGetAdmissionInquiryCaptureCatalogueQuery).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect(dialog.queryByText(/INQ-1 · Riya Shah/i)).not.toBeInTheDocument();
+    const closeButtons = dialog.getAllByRole('button', { name: /^close$/i });
+    expect(closeButtons).toHaveLength(1);
+    expect(closeButtons[0]).toHaveAttribute('aria-label', 'close');
+    fireEvent.click(closeButtons[0]);
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('puts a saved profile photo before the other fields in its inquiry section', () => {
+    const photoField = {
+      id: 'profile-photo',
+      code: 'profile-photo',
+      label: 'Applicant photograph',
+      fieldType: 0,
+      bindingType: 0,
+      bindingKey: 'Applicant.ProfilePhoto',
+      validationJson: '{"format":"photo"}',
+      required: false,
+      readOnly: false,
+      displayOrder: 4,
+    } as const;
+    const definition = inquiry.formDefinition!;
+    const withPhoto = {
+      ...inquiry,
+      formDefinition: {
+        ...definition,
+        sections: definition.sections.map((section) => ({
+          ...section,
+          fields: [...section.fields, photoField],
+        })),
+      },
+      formValues: [
+        ...(inquiry.formValues ?? []),
+        { fieldCode: photoField.code, valueJson: '"data:image/jpeg;base64,/9j/"' },
+      ],
+    };
+    render(<InquiryViewDialog inquiry={withPhoto} onClose={vi.fn()} onRetry={vi.fn()} />);
+
+    const dialog = within(screen.getByRole('dialog', { name: 'View Inquiry' }));
+    const photo = dialog.getByRole('img', { name: photoField.label });
+    const firstAnswer = dialog.getByText('Applicant name');
+    expect(photo.compareDocumentPosition(firstAnswer)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(dialog.getAllByRole('img', { name: photoField.label })).toHaveLength(1);
+  });
+
+  it('keeps the view dialog open if loading the inquiry fails and offers Retry', () => {
+    const close = vi.fn();
+    const retry = vi.fn();
+    const view = render(<InquiryViewDialog onClose={close} onRetry={retry} />);
+    const dialog = within(screen.getByRole('dialog', { name: 'View Inquiry' }));
+    expect(dialog.getByRole('status', { name: 'Loading Inquiry' })).toBeVisible();
+    view.rerender(<InquiryViewDialog error onClose={close} onRetry={retry} />);
+    expect(dialog.getByText('Inquiry details could not be loaded.')).toBeVisible();
+    fireEvent.click(dialog.getByRole('button', { name: 'Retry' }));
+    expect(retry).toHaveBeenCalledOnce();
+    expect(close).not.toHaveBeenCalled();
   });
 
   it('uses the same edit-only form from the inquiry list and protects dirty footer cancellation', async () => {

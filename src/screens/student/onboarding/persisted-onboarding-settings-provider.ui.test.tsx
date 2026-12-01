@@ -150,8 +150,9 @@ describe('Persisted onboarding settings year isolation', () => {
     rerender(view());
     expect(screen.queryByTestId('saved-settings')).not.toBeInTheDocument();
     expect(
-      screen.getByRole('progressbar', { name: 'Loading onboarding configuration' })
-    ).toBeInTheDocument();
+      screen.getByRole('status', { name: 'Loading onboarding configuration' })
+    ).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Student Setup' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Student' })).toHaveAttribute(
       'href',
@@ -205,6 +206,9 @@ describe('Persisted onboarding settings year isolation', () => {
       mocks.query = { ...mocks.query, currentData: undefined, isLoading: true };
       const { rerender } = render(view());
       expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
+      expect(
+        screen.getByRole('status', { name: 'Loading onboarding configuration' })
+      ).toHaveAttribute('aria-busy', 'true');
       expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Onboarding' })).toHaveAttribute(
         'href',

@@ -33,6 +33,7 @@ type Props = {
   onDirtyChange?: (dirty: boolean) => void;
   showEditor?: boolean;
   onEditStart?: () => void;
+  onEditorClose?: () => void;
   renderHistory?: (onEdit: (note: ApplicantNote) => void) => ReactNode;
 };
 
@@ -47,6 +48,7 @@ export default function AdmissionApplicantNotes({
   onDirtyChange,
   showEditor = true,
   onEditStart,
+  onEditorClose,
   renderHistory,
 }: Props) {
   const [text, setText] = useState('');
@@ -77,6 +79,7 @@ export default function AdmissionApplicantNotes({
       else await createNote({ applicantId, text: text.trim() }).unwrap();
       setText('');
       setEditingId(null);
+      onEditorClose?.();
       shikshaMitraToast.success({ message: editingId ? 'Note updated' : 'Note added' });
     } catch (error) {
       shikshaMitraToast.error({
@@ -100,6 +103,7 @@ export default function AdmissionApplicantNotes({
           multiline
           minRows={2}
           maxRows={6}
+          autoFocus={Boolean(onEditorClose)}
           label={editingId ? 'Edit Note' : 'Add Note'}
           placeholder="Add Useful Family Context, Preferences, or an Agreed Follow-Up…"
           value={text}
@@ -125,13 +129,14 @@ export default function AdmissionApplicantNotes({
           >
             {editingId ? 'Update Note' : 'Add Note'}
           </LoadingButton>
-          {editingId && (
+          {(editingId || onEditorClose) && (
             <Button
               size="small"
               variant="outlined"
               onClick={() => {
                 setEditingId(null);
                 setText('');
+                onEditorClose?.();
               }}
               disabled={busy}
               sx={compact ? undefined : { minHeight: 44 }}
@@ -159,7 +164,9 @@ export default function AdmissionApplicantNotes({
               >
                 <Typography variant="caption" color="text.secondary">
                   {fDateTime(note.creationTime, ADMISSION_DATE_TIME_FORMAT) || 'Time Not Recorded'}
-                  {note.lastEditedAt ? ` · edited ${fDateTime(note.lastEditedAt, ADMISSION_DATE_TIME_FORMAT)}` : ''}
+                  {note.lastEditedAt
+                    ? ` · edited ${fDateTime(note.lastEditedAt, ADMISSION_DATE_TIME_FORMAT)}`
+                    : ''}
                 </Typography>
                 {!readOnly && (
                   <Button

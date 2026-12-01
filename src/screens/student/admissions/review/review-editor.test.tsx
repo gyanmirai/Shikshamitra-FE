@@ -93,6 +93,6 @@ it('saves incomplete draft, submits required confirmations using the refreshed s
     },
   });
   expect(await screen.findByText('Awaiting Decision')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Continue Admission' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
   expect(onComplete).not.toHaveBeenCalled();
 }, 20000);

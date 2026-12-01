@@ -79,7 +79,8 @@ describe('Student setup workspace draft safety', () => {
     mocks.query = { ...mocks.query, currentData: undefined, data: state };
     render(<StudentSetupWorkspace {...props} scope={{ ...props.scope, academicYearId: 'year-b' }} />);
     expect(screen.queryByRole('button', { name: 'Edit subject' })).not.toBeInTheDocument();
-    expect(screen.getByText('Loading setup…')).toBeVisible();
+    expect(screen.getByRole('status', { name: 'Loading setup' })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save progress' })).toBeDisabled();
   });
 

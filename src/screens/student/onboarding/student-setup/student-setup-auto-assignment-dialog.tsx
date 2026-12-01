@@ -7,7 +7,7 @@ import CustomSelect from 'src/components/custom-select';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
-import { Stack, Button, Typography, DialogActions, LinearProgress } from '@mui/material';
+import { Box, Stack, Button, Typography, DialogActions } from '@mui/material';
 import { useStudentDrawerExit } from 'src/screens/student/components/use-student-drawer-exit';
 import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 import { useGetStudentOnboardingPlacementOptionsQuery } from 'src/redux/student/onboarding/student-onboarding-api';
@@ -115,7 +115,6 @@ export default function StudentSetupAutoAssignmentDialog({
           </Typography>
           {type === 'division' && (
             <>
-              {divisions.isFetching && <LinearProgress aria-label="Loading target divisions" />}
               {divisions.isError && (
                 <StudentFeedback
                   notificationKey="STU-1045"
@@ -130,33 +129,37 @@ export default function StudentSetupAutoAssignmentDialog({
                   Could not load division capacity.
                 </StudentFeedback>
               )}
-              <ShakingTextField error={Boolean(form.touched.divisionId && form.errors.divisionId)}>
-                <CustomSelect
-                  label="Target division"
-                  multiple={false}
-                  size="small"
-                  fullWidth
-                  labelKey="label"
-                  valueKey="id"
-                  options={(divisions.currentData ?? []).map((option) => ({
-                    ...option,
-                    label: `${option.name}${option.isFull ? ' — Full' : ` — ${option.availableSeats} seats available`}`,
-                  }))}
-                  disabledValues={(divisions.currentData ?? [])
-                    .filter((option) => option.isFull)
-                    .map((option) => option.id)}
-                  disabledLabel="Full"
-                  value={form.values.divisionId}
-                  onChange={(value) => form.setFieldValue('divisionId', value)}
-                  onBlur={() => form.setFieldTouched('divisionId')}
-                  disabled={saving || divisions.isFetching || divisions.isError || finished}
+              <Box role="group" aria-label="Target division" aria-busy={divisions.isFetching}>
+                <ShakingTextField
                   error={Boolean(form.touched.divisionId && form.errors.divisionId)}
-                  helperText={form.touched.divisionId ? form.errors.divisionId : undefined}
-                />
-              </ShakingTextField>
+                >
+                  <CustomSelect
+                    label="Target division"
+                    multiple={false}
+                    size="small"
+                    fullWidth
+                    labelKey="label"
+                    valueKey="id"
+                    options={(divisions.currentData ?? []).map((option) => ({
+                      ...option,
+                      label: `${option.name}${option.isFull ? ' — Full' : ` — ${option.availableSeats} seats available`}`,
+                    }))}
+                    disabledValues={(divisions.currentData ?? [])
+                      .filter((option) => option.isFull)
+                      .map((option) => option.id)}
+                    disabledLabel="Full"
+                    value={form.values.divisionId}
+                    onChange={(value) => form.setFieldValue('divisionId', value)}
+                    onBlur={() => form.setFieldTouched('divisionId')}
+                    isLoading={divisions.isFetching && !divisions.currentData && !divisions.isError}
+                    disabled={saving || divisions.isFetching || divisions.isError || finished}
+                    error={Boolean(form.touched.divisionId && form.errors.divisionId)}
+                    helperText={form.touched.divisionId ? form.errors.divisionId : undefined}
+                  />
+                </ShakingTextField>
+              </Box>
             </>
           )}
-          {busy && <LinearProgress aria-label="Saving student assignments" />}
           {results.length > 0 && (
             <Stack spacing={1} aria-live="polite">
               {results.map((result) => (

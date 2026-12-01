@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import type { AdmissionApplication } from 'src/redux/student/admissions/admission-applications-api';
 
-import { Typography } from '@mui/material';
 import { GlobalIcons } from 'src/utils/icons';
 import { fDate } from 'src/utils/format-time';
+import { Iconify } from 'src/components/iconify';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { DetailGrid, DetailField } from 'src/components/detail-view';
+import { Box, List, ListItem, Typography, ListItemIcon } from '@mui/material';
 
 type Props = {
   application: Pick<AdmissionApplication, 'applicantName' | 'standardName'>;
@@ -15,7 +16,33 @@ type Props = {
   children?: ReactNode;
 };
 
-export function ApplicationAdmissionSummary({
+const onboardingTasks = [
+  { label: 'Assign a division', icon: GlobalIcons.family },
+  { label: 'Set the GR number', icon: 'mdi:identifier' },
+  { label: 'Set the roll number', icon: 'mdi:format-list-numbered' },
+];
+
+export function ApplicationAdmissionOverview(props: Props) {
+  return (
+    <Box sx={{ minWidth: 0, containerType: 'inline-size' }}>
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: 'minmax(0, 1fr)',
+          gap: 2,
+          '@container (min-width: 800px)': {
+            gridTemplateColumns: 'minmax(0, 5fr) minmax(0, 3fr)',
+          },
+        }}
+      >
+        <ApplicationAdmissionSummary {...props} />
+        <ApplicationAdmissionOnboardingNote />
+      </Box>
+    </Box>
+  );
+}
+
+function ApplicationAdmissionSummary({
   application,
   joiningDate,
   contact,
@@ -52,16 +79,32 @@ export function ApplicationAdmissionSummary({
   );
 }
 
-export function ApplicationAdmissionOnboardingNote() {
+function ApplicationAdmissionOnboardingNote() {
   return (
     <FormSectionCard
       title="Next in Student Onboarding"
-      icon="mdi:account-school-outline"
-      descriptionTooltip="Admission finalization opens Student Setup. Placement and identification numbers are completed there."
+      aria-label="Next in Student Onboarding"
+      icon={GlobalIcons.admissionStudent}
+      descriptionTooltip="Complete these tasks in Student Setup after admission approval."
+      sx={{ minWidth: 0 }}
     >
-      <Typography variant="body2" color="text.secondary">
-        Division, GR number and roll number are completed in Student Setup.
-      </Typography>
+      <List disablePadding>
+        {onboardingTasks.map(({ label, icon }, index) => (
+          <ListItem
+            key={label}
+            disableGutters
+            divider={index < onboardingTasks.length - 1}
+            sx={{ py: 1.25 }}
+          >
+            <ListItemIcon sx={{ minWidth: 32, color: 'text.secondary' }}>
+              <Iconify icon={icon} width={20} aria-hidden />
+            </ListItemIcon>
+            <Typography variant="body2" component="span">
+              {label}
+            </Typography>
+          </ListItem>
+        ))}
+      </List>
     </FormSectionCard>
   );
 }

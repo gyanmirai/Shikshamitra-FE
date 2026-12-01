@@ -5,6 +5,7 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useRef, useState, useEffect } from 'react';
 import { Scrollbar } from 'src/components/scrollbar';
+import { FormSlider } from 'src/components/form-slider';
 import CustomStepper from 'src/components/custom-stepper';
 import { EmptyContent } from 'src/components/empty-content';
 import { Box, Stack, Button, Typography } from '@mui/material';
@@ -36,9 +37,9 @@ export function StudentRegistrationFormLayout({
   children: (sectionIds?: Set<string>) => ReactNode;
   initialSectionId?: string;
 }) {
-  const [activeId, setActiveId] = useState<string | undefined>(() => {
+  const [selection, setSelection] = useState<{ id?: string; backwards?: boolean }>(() => {
     const initialSection = sections.find((section) => section.id === initialSectionId);
-    return initialSection ? getSectionStepId(initialSection) : undefined;
+    return { id: initialSection ? getSectionStepId(initialSection) : undefined };
   });
   const [checking, setChecking] = useState(false);
   const checkingRef = useRef(false);
@@ -49,7 +50,7 @@ export function StudentRegistrationFormLayout({
   const steps = getAdmissionFormStepGroups(sections);
   const activeIndex = Math.max(
     0,
-    steps.findIndex((step) => step.id === activeId)
+    steps.findIndex((step) => step.id === selection.id)
   );
   const active = steps[activeIndex];
   const previousStep = useRef(active?.id);
@@ -79,7 +80,7 @@ export function StudentRegistrationFormLayout({
     if (firstInvalidId) {
       focusRequested.current = true;
       focusStepId.current = firstInvalidId;
-      if (stepper) setActiveId(firstInvalidId);
+      if (stepper) setSelection({ id: firstInvalidId });
     }
   }, [validationAttempt, validationPending, firstInvalidId, stepper]);
   useEffect(() => {
@@ -101,7 +102,8 @@ export function StudentRegistrationFormLayout({
     return () => cancelAnimationFrame(frame);
   }, [active?.id, errors, firstInvalidId, stepper, validationAttempt, checking]);
   const changeStep = async (index: number) => {
-    if (busy || checkingRef.current || !active || !steps[index]) return;
+    const next = steps[index];
+    if (busy || checkingRef.current || !active || !next || index === activeIndex) return;
     if (index > activeIndex && onValidateStep) {
       checkingRef.current = true;
       setChecking(true);
@@ -120,7 +122,7 @@ export function StudentRegistrationFormLayout({
             );
             if (invalidStep) {
               focusStepId.current = invalidStep.id;
-              setActiveId(invalidStep.id);
+              setSelection({ id: invalidStep.id });
             }
           }
           return;
@@ -130,9 +132,9 @@ export function StudentRegistrationFormLayout({
         setChecking(false);
       }
     }
-    setActiveId(steps[index].id);
+    setSelection({ id: next.id, backwards: index < activeIndex });
   };
-  if (!sections.length) return <EmptyContent title="No visible form fields" />;
+  if (!active) return <EmptyContent title="No visible form fields" />;
   if (!stepper) return <Box ref={formRoot}>{children()}</Box>;
   return (
     <Stack ref={formRoot} spacing={2} sx={{ minWidth: 0 }}>
@@ -160,7 +162,16 @@ export function StudentRegistrationFormLayout({
           />
         </Scrollbar>
       </Box>
-      {children(new Set(active?.sections.map(({ section }) => section.id)))}
+      <FormSlider
+        step={activeIndex}
+        stepKey={active.id}
+        steps={steps}
+        appear={selection.id === active.id && selection.backwards !== undefined}
+        isBackClick={selection.backwards === true}
+        containerProps={{ sx: { p: 0, height: 'auto', minWidth: 0, overflowX: 'clip' } }}
+      >
+        <Box>{children(new Set(active.sections.map(({ section }) => section.id)))}</Box>
+      </FormSlider>
       <Stack
         direction="row"
         spacing={1}

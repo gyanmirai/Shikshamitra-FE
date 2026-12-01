@@ -191,7 +191,7 @@ it('keeps a server-confirmed decision case in the Applications workspace', async
     await result.current.move(inquiry);
   });
   expect(mocks.push).toHaveBeenCalledExactlyOnceWith(
-    '/student/admissions/applications/application-1?returnTo=%2Fstudent%2Fadmissions%2Fapplications'
+    '/student/admissions/applications?application=application-1'
   );
 });
 

@@ -846,7 +846,8 @@ it('retains readable emails during refresh and prohibits stale sends', () => {
   mocks.query.isFetching = true;
   panel();
   expect(studentEmail()).toHaveValue('jay@example.test');
-  expect(screen.getByRole('progressbar', { name: 'Refreshing credentials' })).toBeVisible();
+  expect(screen.getByRole('form', { name: 'Send credentials' })).toHaveAttribute('aria-busy', 'true');
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   selectStudent();
   expect(sendButton()).toBeDisabled();
 });

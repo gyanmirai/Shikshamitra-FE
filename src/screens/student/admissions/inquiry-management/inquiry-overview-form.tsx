@@ -4,8 +4,10 @@ import type { RootState } from 'src/redux/store';
 import type { AdmissionInquiry } from 'src/redux/student/admissions/admission-inquiries-api';
 
 import { useSelector } from 'react-redux';
+import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import { Box, Stack, Button } from '@mui/material';
 import { useFormik, type FormikProps } from 'formik';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
@@ -14,7 +16,6 @@ import { LoadingButton } from 'src/components/loading-button';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { FormBusyRegion } from 'src/components/form-busy-region';
 import { StudentFeedback } from 'src/components/student-feedback';
-import { Box, Stack, Button, LinearProgress } from '@mui/material';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { FormSectionCard, FormFieldSpacing } from 'src/components/form-section-card';
 import {
@@ -29,12 +30,13 @@ import { useAdmissionPhotoReads } from '../use-admission-photo-reads';
 import { isAdmissionRuleVisible } from '../admission-visibility-rules';
 import { useInquiryPrimaryContact } from '../use-inquiry-primary-contact';
 import { useAdmissionFormLanguage } from '../use-admission-form-language';
-import { InquiryFamilyConfirmation } from './inquiry-family-confirmation';
 import { canonicalInquiryBinding } from '../admission-inquiry-field-bindings';
 import { useAdmissionUnsavedChanges } from '../use-admission-unsaved-changes';
 import { AdmissionSectionFields } from '../components/admission-section-fields';
 import { getDependentAdmissionFieldCodes } from '../admission-field-dependencies';
+import { inquiryInterestGridSx, InquiryInterestFieldsSkeleton } from './inquiry-form-skeleton';
 import { useAdmissionAddressSync, isAdmissionCopiedAddressField } from '../admission-address-sync';
+import { ApplicationWorkspaceSkeleton } from '../application-detail/application-workspace-skeleton';
 import { localizeAdmissionSection, getAdmissionLanguageLabel } from '../form-dialog/form-languages';
 import {
   inquirySectionTooltip,
@@ -49,7 +51,6 @@ import {
   preserveCompatibleInquiryAnswers,
   getAdmissionInquiryPrimaryContact,
   getAdmissionInquiryVisibleSections,
-  buildAdmissionInquiryDuplicateInput,
 } from '../admission-inquiry-model';
 
 type InquiryEditorValues = AdmissionInquiryFormValues & { preferredLanguageCode: string };
@@ -80,7 +81,6 @@ export function InquiryOverviewForm({
   const [operationBusy, setOperationBusy] = useState(false);
   const [current, setCurrent] = useState(inquiry);
   const [interestExpanded, setInterestExpanded] = useState(true);
-  const [familyOpen, setFamilyOpen] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const lastFocusedSubmit = useRef(0);
   const previousForm = useRef<{
@@ -128,8 +128,8 @@ export function InquiryOverviewForm({
       try {
         if (
           readOnly ||
-          familyOpen ||
           readingPhoto ||
+          interestLoading ||
           !selectedOffering ||
           !form ||
           loading ||
@@ -218,14 +218,14 @@ export function InquiryOverviewForm({
         fields: { ...currentValues.fields, ...changes },
       }));
     },
-    readOnly || familyOpen || updateState.isLoading || readingPhoto || runtime.isFetching
+    readOnly || updateState.isLoading || readingPhoto || runtime.isFetching
   );
   const primaryContact = useInquiryPrimaryContact({
     formik,
     fields,
     contextKey: `${current.id}:${formik.values.offeringId}:${form?.id ?? ''}`,
     isEditingSavedInquiry: true,
-    busy: readOnly || familyOpen || updateState.isLoading || readingPhoto,
+    busy: readOnly || updateState.isLoading || readingPhoto,
   });
   const ageFeedback = useAdmissionInquiryAge({
     sections,
@@ -272,12 +272,7 @@ export function InquiryOverviewForm({
   const loading = !form && runtime.isFetching;
   const loadError = runtime.isError;
   const locked =
-    readOnly ||
-    familyOpen ||
-    operationBusy ||
-    formik.isSubmitting ||
-    updateState.isLoading ||
-    readingPhoto;
+    readOnly || operationBusy || formik.isSubmitting || updateState.isLoading || readingPhoto;
   const errors = formik.errors.fields as Record<string, string> | undefined;
   const touched = formik.touched.fields as Record<string, boolean> | undefined;
   const hasInterestErrors = interestFields.some(([name]) => Boolean(formik.errors[name]));
@@ -306,15 +301,13 @@ export function InquiryOverviewForm({
   useEffect(() => {
     onDraftChange?.({
       dirty: formik.dirty,
-      busy:
-        familyOpen || operationBusy || formik.isSubmitting || updateState.isLoading || readingPhoto,
+      busy: operationBusy || formik.isSubmitting || updateState.isLoading || readingPhoto,
     });
   }, [
     formik.dirty,
     formik.isSubmitting,
     operationBusy,
     onDraftChange,
-    familyOpen,
     updateState.isLoading,
     readingPhoto,
   ]);
@@ -424,6 +417,19 @@ export function InquiryOverviewForm({
       ).values()
     ),
   };
+  const savedOfferingPending =
+    !offeringChanged &&
+    Boolean(current.admissionOfferingId) &&
+    !loadError &&
+    !runtime.currentData &&
+    (runtime.isFetching || runtime.isUninitialized) &&
+    !interestOptions.offeringId.some((option) => option.id === current.admissionOfferingId);
+  const interestLoading =
+    !readOnly &&
+    (savedOfferingPending ||
+      (!catalogue.currentData &&
+        !choicesError &&
+        (choicesLoading || catalogue.isUninitialized || catalogue.isLoading)));
   const interestDisabled = {
     boardId: choicesLoading,
     mediumId: !formik.values.boardId,
@@ -485,118 +491,54 @@ export function InquiryOverviewForm({
                 icon={GlobalIcons.admissionInterest}
                 descriptionTooltip={admissionInterestTooltip}
                 action={
-                  <InquiryFamilyConfirmation
-                    inquiry={current}
-                    readOnly={readOnly}
-                    dirty={formik.dirty}
-                    busy={
-                      updateState.isLoading ||
-                      readingPhoto ||
-                      formik.isSubmitting ||
-                      loading ||
-                      choicesLoading
-                    }
-                    duplicateInput={
-                      selectedOffering && form
-                        ? buildAdmissionInquiryDuplicateInput(
-                            formik.values,
-                            fields,
-                            selectedOffering
-                          )
-                        : undefined
-                    }
-                    onBusyChange={setFamilyOpen}
-                    onTargetRefreshed={(result) => {
-                      if (
-                        result.id !== current.id ||
-                        formik.dirty ||
-                        updateState.isLoading ||
-                        readingPhoto
-                      )
-                        return null;
-                      setCurrent(result);
-                      const refreshedValues = {
-                        ...formik.values,
-                        admissionCycleId: result.admissionCycleId,
-                        offeringId: result.admissionOfferingId ?? '',
-                        parentRelationship: result.parentRelationship ?? undefined,
-                        capturedParentRelationship: result.parentRelationship ?? undefined,
-                        guardianResponsibilityConfirmed:
-                          result.guardianResponsibilityConfirmed ?? false,
-                        fields: readAdmissionInquiryFormValues(result.formValues),
-                      };
-                      const refreshedOffering = selectedOffering;
-                      const refreshedInput =
-                        result.formDefinition &&
-                        refreshedOffering &&
-                        refreshedOffering.id === result.admissionOfferingId
-                          ? buildAdmissionInquiryDuplicateInput(
-                              refreshedValues,
-                              getAdmissionInquiryFields(result.formDefinition, refreshedValues),
-                              refreshedOffering
-                            )
-                          : undefined;
-                      return {
-                        ...refreshedInput,
-                        admissionCycleId: result.admissionCycleId,
-                        guardianPhone: refreshedInput?.guardianPhone || result.normalizedPhone,
-                        guardianEmail: refreshedInput?.guardianEmail || result.email || undefined,
-                        applicantName: refreshedInput?.applicantName || result.applicantName,
-                        applicantDateOfBirth:
-                          refreshedInput?.applicantDateOfBirth ||
-                          result.applicantDateOfBirth ||
-                          undefined,
-                      };
-                    }}
-                    onConfirmed={(result) => {
-                      if (result.id === current.id && !formik.dirty) setCurrent(result);
-                    }}
-                  />
+                  (current.hasLinkedSiblings || current.siblingFamilyConfirmed) && (
+                    <Label color="success">Siblings linked</Label>
+                  )
                 }
                 collapsible
                 expanded={interestExpanded}
                 onExpandedChange={setInterestExpanded}
               >
-                <Box
-                  sx={{
-                    display: 'grid',
-                    gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' },
-                    gap: 2,
-                  }}
-                >
-                  {interestFields.map(([name, label]) => {
-                    const error =
-                      formik.submitCount > 0 || formik.touched[name]
-                        ? formik.errors[name]
-                        : undefined;
-                    return (
-                      <ShakingTextField key={name} error={Boolean(error)}>
-                        <CustomSelect
-                          name={name}
-                          label={label}
-                          labelKey="name"
-                          valueKey="id"
-                          options={interestOptions[name]}
-                          value={formik.values[name]}
-                          disabled={locked || interestDisabled[name]}
-                          onBlur={() => formik.setFieldTouched(name, true)}
-                          onChange={(value) => {
-                            if (name === 'offeringId') formik.setFieldValue(name, String(value));
-                            else changeContext(name, String(value));
-                          }}
-                          error={Boolean(error)}
-                          helperText={error}
-                          required
-                          fullWidth
-                        />
-                      </ShakingTextField>
-                    );
-                  })}
-                  {languageSelect}
-                </Box>
+                {interestLoading ? (
+                  <InquiryInterestFieldsSkeleton label="Loading Admission Interest" />
+                ) : (
+                  <Box sx={inquiryInterestGridSx}>
+                    {interestFields.map(([name, label]) => {
+                      const error =
+                        formik.submitCount > 0 || formik.touched[name]
+                          ? formik.errors[name]
+                          : undefined;
+                      return (
+                        <ShakingTextField key={name} error={Boolean(error)}>
+                          <CustomSelect
+                            name={name}
+                            label={label}
+                            labelKey="name"
+                            valueKey="id"
+                            options={interestOptions[name]}
+                            value={formik.values[name]}
+                            disabled={locked || interestDisabled[name]}
+                            onBlur={() => formik.setFieldTouched(name, true)}
+                            onChange={(value) => {
+                              if (name === 'offeringId') formik.setFieldValue(name, String(value));
+                              else changeContext(name, String(value));
+                            }}
+                            error={Boolean(error)}
+                            helperText={error}
+                            required
+                            fullWidth
+                          />
+                        </ShakingTextField>
+                      );
+                    })}
+                    {languageSelect}
+                  </Box>
+                )}
               </FormSectionCard>
             )}
-            {offeringChanged && loading && <LinearProgress aria-label="Loading Inquiry Form" />}
+            {offeringChanged && loading && (
+              <ApplicationWorkspaceSkeleton layout="form" label="Loading Inquiry Form" />
+            )}
             {(loadError || choicesError) && (
               <StudentFeedback
                 notificationKey="STU-0421"
@@ -749,7 +691,7 @@ export function InquiryOverviewForm({
             loading={operationBusy || formik.isSubmitting || updateState.isLoading}
             disabled={
               readingPhoto ||
-              familyOpen ||
+              interestLoading ||
               !formik.dirty ||
               !form ||
               loading ||

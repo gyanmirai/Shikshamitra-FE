@@ -706,7 +706,7 @@ describe('Student Setup drawer readiness UI', () => {
       expect(screen.queryByText('An outdated blocker')).not.toBeInTheDocument();
       if (state === 'loading')
         expect(
-          screen.getByRole('progressbar', { name: 'Checking activation readiness' })
+          screen.getByRole('status', { name: 'Checking activation readiness' })
         ).toBeInTheDocument();
       else {
         await waitFor(() =>

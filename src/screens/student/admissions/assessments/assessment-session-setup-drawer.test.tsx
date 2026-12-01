@@ -37,7 +37,7 @@ vi.mock('./assessment-session-setup-fields', () => ({
   AssessmentSessionSetupFields: ({ formik, disabled }: any) => (
     <>
       <label htmlFor="session-test-name">
-        Session name
+        Slot Name
         <input id="session-test-name" {...formik.getFieldProps('name')} disabled={disabled} />
       </label>
       <button
@@ -173,7 +173,7 @@ it.each([500, 408, 'FETCH_ERROR'])(
     render(<AssessmentSessionSetupDrawer {...options} />);
     await fillAndSubmit();
     expect(await screen.findByText('Response was not received')).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Session name' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'Slot Name' })).toBeDisabled();
     expect(options.onClose).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => expect(options.onSubmit).toHaveBeenCalledTimes(2));
@@ -194,7 +194,7 @@ it('allows correcting rejected input and gets a fresh fingerprint after a defini
   render(<AssessmentSessionSetupDrawer {...options} />);
   await fillAndSubmit();
   await screen.findByText('Room availability changed');
-  const name = screen.getByRole('textbox', { name: 'Session name' });
+  const name = screen.getByRole('textbox', { name: 'Slot Name' });
   expect(name).toBeEnabled();
   await userEvent.clear(name);
   await userEvent.type(name, 'Revised exam');
@@ -213,8 +213,8 @@ it('retains the form on preview failure and checks availability again on Submit'
   render(<AssessmentSessionSetupDrawer {...options} />);
   await fillAndSubmit();
   await screen.findByText('Institute room is occupied');
-  expect(screen.getByRole('textbox', { name: 'Session name' })).toHaveValue('Entrance exam');
-  expect(screen.getByRole('textbox', { name: 'Session name' })).toBeEnabled();
+  expect(screen.getByRole('textbox', { name: 'Slot Name' })).toHaveValue('Entrance exam');
+  expect(screen.getByRole('textbox', { name: 'Slot Name' })).toBeEnabled();
   expect(options.onSubmit).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
   await waitFor(() => expect(options.onSubmit).toHaveBeenCalledOnce());
@@ -243,8 +243,8 @@ it('preserves the draft while resources and live permissions block Submit', asyn
   view.rerender(<AssessmentSessionSetupDrawer {...options} resourcesError="Rooms unavailable" />);
   expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
   view.rerender(<AssessmentSessionSetupDrawer {...options} readOnly />);
-  expect(screen.getByRole('textbox', { name: 'Session name' })).toHaveValue('Entrance exam');
-  expect(screen.getByRole('textbox', { name: 'Session name' })).toBeDisabled();
+  expect(screen.getByRole('textbox', { name: 'Slot Name' })).toHaveValue('Entrance exam');
+  expect(screen.getByRole('textbox', { name: 'Slot Name' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
   expect(options.onPreview).not.toHaveBeenCalled();
   expect(options.onSubmit).not.toHaveBeenCalled();
@@ -276,5 +276,5 @@ it('does not confirm when permission is revoked while availability is loading', 
   });
   expect(options.onSubmit).not.toHaveBeenCalled();
   expect(options.onClose).not.toHaveBeenCalled();
-  expect(screen.getByRole('textbox', { name: 'Session name' })).toHaveValue('Entrance exam');
+  expect(screen.getByRole('textbox', { name: 'Slot Name' })).toHaveValue('Entrance exam');
 });

@@ -20,6 +20,7 @@ import {
   assessmentActionLabels,
   latestAssessmentAttempt,
   validateAssessmentAction,
+  savedAssessmentAttendance,
 } from './assessment-action-model';
 
 import type { AssessmentAction, AssessmentActionValues } from './assessment-action-model';
@@ -44,21 +45,22 @@ export function AssessmentActionDialog({
   // Keep the reviewed attempt and concurrency stamp fixed while staff edit the dialog.
   const [snapshot] = useState(assessment);
   const [error, setError] = useState('');
-  const [draftValidation, setDraftValidation] = useState(false);
   const submitting = useRef(false);
   const run = useAssessmentActions(snapshot);
-  const profile = assessmentResultProfile(snapshot, latestAssessmentAttempt(snapshot));
+  const attempt = latestAssessmentAttempt(snapshot);
+  const profile = assessmentResultProfile(snapshot, attempt);
+  const recordedAttendance = action === 'attendance' ? savedAssessmentAttendance(snapshot) : undefined;
   const formik = useFormik<AssessmentActionValues>({
     initialValues: {
       sessionId: initialSessionId,
       slotStartsAt: '',
       requiresSlot: false,
-      attendance: 'present',
+      attendance: recordedAttendance ?? 'present',
       outcome: '',
       approved: true,
       marks: '',
-      notes: action === 'result' && profile ? (latestAssessmentAttempt(snapshot)?.notes ?? '') : '',
-      subjectScores: assessmentSubjectValues(latestAssessmentAttempt(snapshot)),
+      notes: recordedAttendance || (action === 'result' && profile) ? (attempt?.notes ?? '') : '',
+      subjectScores: assessmentSubjectValues(attempt),
     },
     validate: (values) => validateAssessmentAction(action, values, snapshot),
     onSubmit: async (values) => {
@@ -76,39 +78,22 @@ export function AssessmentActionDialog({
       }
     },
   });
-  const saveDraft = async () => {
-    if (submitting.current || !snapshot.canSaveResultDraft) return;
-    setDraftValidation(true);
-    const errors = validateAssessmentAction('resultDraft', formik.values, snapshot);
-    formik.setErrors(errors);
-    if (Object.keys(errors).length) return;
-    submitting.current = true;
-    formik.setSubmitting(true);
-    setError('');
-    try {
-      await run('resultDraft', formik.values);
-      shikshaMitraToast.success({ message: 'Assessment draft saved' });
-      onClose();
-    } catch (failure) {
-      setError(assessmentErrorMessage(failure));
-    } finally {
-      submitting.current = false;
-      formik.setSubmitting(false);
-    }
-  };
-  const title =
-    action === 'book' && snapshot.policy.schedulingEnabled
-      ? 'Book Assessment Session'
+  const title = recordedAttendance
+    ? 'Edit Attendance'
+    : action === 'book' && snapshot.policy.schedulingEnabled
+      ? 'Assign Assessment Slot'
       : assessmentActionLabels[action];
   const titleInfo: Record<AssessmentAction, string> = {
     book: snapshot.policy.schedulingEnabled
-      ? 'Choose an available session for this assessment attempt.'
+      ? 'Choose an available scheduled slot for this assessment attempt.'
       : 'Start a new assessment attempt. This stage does not require a scheduled session.',
-    attendance: 'Record attendance for this assessment attempt.',
+    attendance: recordedAttendance
+      ? "Change this applicant's saved attendance or notes."
+      : 'Record attendance for this assessment attempt.',
     result:
       snapshot.policy.scoringEnabled && !profile && snapshot.policy.scoringMode !== 'subjects'
         ? 'The result is calculated from these marks.'
-        : 'Record the result for this assessment attempt. Draft marks do not complete the stage.',
+        : 'Record the result for this assessment attempt.',
     resultDraft:
       'Save draft marks for this assessment attempt. Draft marks do not complete the stage.',
     retake: `Allow another attempt within the configured limit of ${snapshot.policy.maxAttempts}. Book the next attempt after saving.`,
@@ -130,41 +115,35 @@ export function AssessmentActionDialog({
         noValidate: true,
         onSubmit: (event) => {
           event.preventDefault();
-          setDraftValidation(false);
+          if (recordedAttendance && !formik.dirty) return;
           formik.handleSubmit();
         },
       }}
       actions={(requestClose) => (
         <DialogActions>
           <Button
+            type="button"
             size="small"
             variant="outlined"
             onClick={requestClose}
             disabled={formik.isSubmitting}
             startIcon={<Iconify icon={GlobalIcons.cancel} />}
           >
-            Cancel
+            {action === 'result' ? 'Close' : 'Cancel'}
           </Button>
-          {action === 'result' && profile && (
-            <Button
-              size="small"
-              variant="outlined"
-              disabled={formik.isSubmitting || !snapshot.canSaveResultDraft}
-              onClick={saveDraft}
-              startIcon={<Iconify icon={GlobalIcons.submit} />}
-            >
-              Save draft
-            </Button>
-          )}
           <Button
             size="small"
             type="submit"
             variant="contained"
-            disabled={formik.isSubmitting}
+            disabled={formik.isSubmitting || (Boolean(recordedAttendance) && !formik.dirty)}
             loading={formik.isSubmitting}
             startIcon={<Iconify icon={GlobalIcons.submit} />}
           >
-            {action === 'result' && profile ? 'Submit result' : 'Submit'}
+            {recordedAttendance
+              ? 'Save Changes'
+              : action === 'result' && profile
+                ? 'Submit result'
+                : 'Submit'}
           </Button>
         </DialogActions>
       )}
@@ -193,7 +172,6 @@ export function AssessmentActionDialog({
               formik={formik}
               admissionOfferingId={admissionOfferingId}
               workflowStageDefinitionId={workflowStageDefinitionId}
-              draftValidation={draftValidation}
             />
           </FormSectionCard>
         </FormBusyRegion>

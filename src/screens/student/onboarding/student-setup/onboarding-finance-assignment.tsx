@@ -4,7 +4,6 @@ import type { StudentOnboardingCase } from 'src/redux/student/onboarding/student
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Box, Button } from '@mui/material';
-import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { financePermissions } from 'src/constants/finance-menu';
@@ -30,7 +29,6 @@ export default function OnboardingFinanceAssignment({
   );
   const status = query.currentData?.find((item) => item.studentId === studentId)?.status;
 
-  if (!open && status === 'Assigned') return <Label color="success">Assigned</Label>;
   if (!open && (!canAssign || (status !== 'Selected' && status !== 'Prepared'))) return null;
 
   return (

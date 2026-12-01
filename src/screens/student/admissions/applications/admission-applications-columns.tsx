@@ -61,16 +61,9 @@ export function buildAdmissionApplicationsColumns({
             {row.applicantName || 'Applicant Unavailable'}
           </Typography>
           <Typography
-            component={NextLink}
-            href={applicationUrl(row.id)}
-            onClick={(event) => openLink(event, row.id)}
             variant="caption"
-            sx={{
-              color: 'text.secondary',
-              textDecoration: 'none',
-              overflowWrap: 'anywhere',
-              '&:hover': { color: 'primary.main', textDecoration: 'underline' },
-            }}
+            color="text.secondary"
+            sx={{ overflowWrap: 'anywhere' }}
           >
             {formatAdmissionReference(row.applicationNumber)}
           </Typography>

@@ -43,7 +43,9 @@ export function DocumentTableActions({
   const canDownload = permissions.view && permissions.download && file?.canDownload;
   const canCollect = permissions.view && !readOnly;
   const canUpload = canCollect && requirement.canUpload && permissions.upload;
-  const uploadLabel = `${requirement.evidence.some((item) => item.fileName) ? 'Upload Replacement' : 'Upload Document'} for ${requirement.name}`;
+  const uploadLabel = requirement.evidence.some((item) => item.fileName)
+    ? 'Upload replacement'
+    : 'Upload document';
   const collectionActions = canCollect
     ? getDocumentReviewActions(requirement, permissions, readOnly, allowWaivers).filter(
         (action) => action === 'original' || action === 'waive'
@@ -52,30 +54,36 @@ export function DocumentTableActions({
   return (
     <>
       <ThreeDotsActions
-        showViewIcon
         showThreeDots={canReadHistory || Boolean(canDownload) || collectionActions.length > 0}
-        viewLabel={`View Document For ${requirement.name}`}
-        viewIcon={GlobalIcons.eye}
-        disableViewIcon={!permissions.view || !hasEvidence || !onView}
-        handleViewClick={onView}
+        placement="top-right"
         moreLabel={`More Actions For ${requirement.name}`}
+        moreTooltip="More actions"
         sx={{ justifyContent: 'flex-start' }}
-        directActions={
-          canUpload
+        directActions={[
+          {
+            id: 'view',
+            label: 'View document',
+            ariaLabel: `View Document For ${requirement.name}`,
+            icon: GlobalIcons.eye,
+            disabled: !permissions.view || !hasEvidence || !onView,
+            onClick: onView,
+          },
+          ...(canUpload
             ? [
                 {
                   id: 'upload',
                   label: uploadLabel,
+                  ariaLabel: `${uploadLabel} for ${requirement.name}`,
                   icon: GlobalIcons.upload,
                   disabled: disabled || !onAction,
-                  tooltip: disabled ? 'Wait for the Current Update to Finish.' : uploadLabel,
+                  tooltip: disabled ? 'Wait for the current update to finish.' : uploadLabel,
                   onClick: () => {
                     if (!disabled) onAction?.('upload');
                   },
                 },
               ]
-            : []
-        }
+            : []),
+        ]}
         actions={({ popover }) => (
           <MenuList
             dense

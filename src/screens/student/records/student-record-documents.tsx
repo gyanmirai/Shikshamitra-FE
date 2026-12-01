@@ -41,7 +41,6 @@ import {
   TextField,
   Typography,
   DialogActions,
-  LinearProgress,
 } from '@mui/material';
 import {
   downloadRecordPdf,
@@ -658,6 +657,8 @@ function RecordDocuments({ fixedKind }: { fixedKind?: 'ids' | 'certificates' }) 
             <RecordDocumentFilters
               kind={kind}
               busy={busy}
+              previewLoading={previewCertificateState.isLoading || previewIdsState.isLoading}
+              issueLoading={issueCertificateState.isLoading || issueIdsState.isLoading}
               canIssue={canIssue}
               showCertificateTypeSelect={fixedKind !== 'certificates'}
               showCertificateBatch={fixedKind === 'certificates'}
@@ -816,10 +817,9 @@ function RecordDocuments({ fixedKind }: { fixedKind?: 'ids' | 'certificates' }) 
               Issue history could not be loaded.
             </StudentFeedback>
           )}
-          {(busy || query.isFetching) && <LinearProgress aria-label="Loading documents" />}
-          {bulkProgress && (
+          {(bulkProgress || downloadState.isLoading) && (
             <Typography variant="caption" role="status">
-              {bulkProgress}
+              {bulkProgress || 'Downloading document…'}
             </Typography>
           )}
           {certificatePreview && fingerprint === previewFingerprint && (
@@ -915,8 +915,10 @@ function RecordDocuments({ fixedKind }: { fixedKind?: 'ids' | 'certificates' }) 
             columns={columns}
             data={history}
             isLoading={
-              query.isLoading || (fixedKind === 'ids' && (issued.options.isLoading || (query.isFetching && !query.currentData)))
+              (query.isFetching && !query.currentData) ||
+              (fixedKind === 'ids' && issued.options.isLoading)
             }
+            isRefreshing={query.isFetching && !!query.currentData}
             {...(fixedKind === 'ids' ? issued.tableProps : {})}
             isPagination
             isSearch

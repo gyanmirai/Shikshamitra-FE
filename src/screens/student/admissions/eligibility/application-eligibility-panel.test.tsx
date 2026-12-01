@@ -87,7 +87,7 @@ it('checks saved information explicitly, shows the evidence, and waits for staff
     />
   );
   expect(await screen.findByText('Not Checked')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Continue Admission' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
   expect(evaluated).toBe(false);
   expect(historyReads).toBe(0);
   await user.click(screen.getByRole('button', { name: 'Check Eligibility' }));
@@ -100,7 +100,7 @@ it('checks saved information explicitly, shows the evidence, and waits for staff
   expect(screen.getByText(/Expected: At least 60 months/)).toBeInTheDocument();
   expect(screen.getByText('Source: Applicant date of birth')).toBeInTheDocument();
   expect(onComplete).not.toHaveBeenCalled();
-  await user.click(screen.getByRole('button', { name: 'Continue Admission' }));
+  await user.click(screen.getByRole('button', { name: 'Continue' }));
   expect(onComplete).toHaveBeenCalledWith();
 }, 15000);
 
@@ -139,7 +139,7 @@ it('shows missing-information blockers and respects server action availability',
   expect(screen.getByText('Recorded Value: Not Provided')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Check Eligibility/ })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Request an Exception' })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Continue Admission' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
 });
 
 it('allows an explicit server-approved review route for an ineligible result without making an admission decision', async () => {
@@ -166,6 +166,6 @@ it('allows an explicit server-approved review route for an ineligible result wit
   );
   expect(await screen.findByText(/configured review route/)).toBeInTheDocument();
   expect(onComplete).not.toHaveBeenCalled();
-  await user.click(screen.getByRole('button', { name: 'Continue Admission' }));
+  await user.click(screen.getByRole('button', { name: 'Continue' }));
   expect(onComplete).toHaveBeenCalledWith();
 });

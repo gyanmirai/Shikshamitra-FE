@@ -18,6 +18,9 @@ export default function TableBodyLoadingRows({
 }: Props) {
   const theme = useTheme();
   const hasExpandColumn = columns.some((column) => column.children);
+  const loadingColumns = columns.length
+    ? columns.filter((column) => columnVisibility[column.id]).map((column) => column.id)
+    : ['loading'];
 
   return (
     <MuiTableBody>
@@ -28,21 +31,18 @@ export default function TableBodyLoadingRows({
               <Skeleton variant="circular" width={24} height={24} />
             </TableCell>
           )}
-          {columns.map(
-            (column) =>
-              columnVisibility[column.id] && (
-                <TableCell
-                  key={column.id}
-                  sx={{
-                    py: dense ? 1.5 : 2,
-                    px: 2,
-                    borderBottom: `1px dashed ${theme.vars.palette.divider}`,
-                  }}
-                >
-                  <Skeleton variant="text" width="100%" />
-                </TableCell>
-              )
-          )}
+          {loadingColumns.map((id) => (
+            <TableCell
+              key={id}
+              sx={{
+                py: dense ? 1.5 : 2,
+                px: 2,
+                borderBottom: `1px dashed ${theme.vars.palette.divider}`,
+              }}
+            >
+              <Skeleton variant="text" width="100%" />
+            </TableCell>
+          ))}
         </TableRow>
       ))}
     </MuiTableBody>
