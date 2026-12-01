@@ -3,3 +3,8 @@ allowBuilds:
   msw: set this to true or false
   sharp: set this to true or false
   unrs-resolver: set this to true or false
+overrides:
+  js-cookie: ^3.0.8
+  postcss: ^8.5.15
+  esbuild: ^0.28.0
+  'minimatch@9.x': 11.0.8
