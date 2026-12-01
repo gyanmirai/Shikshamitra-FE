@@ -12,17 +12,19 @@ import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { useBoolean } from 'src/hooks/use-boolean';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import CustomAccordion from 'src/components/custom-accordian';
+import { Box, Stack, Button, Skeleton } from '@mui/material';
+import { FormSectionCard } from 'src/components/form-section-card';
+import { DetailGrid, DetailField } from 'src/components/detail-view';
 import { studentPaths, studentPermissions } from 'src/constants/student-menu';
-import { Box, Paper, Stack, Button, Divider, Skeleton, Typography } from '@mui/material';
 import { useGetStudentOnboardingCaseQuery } from 'src/redux/student/onboarding/student-onboarding-api';
 
 import { ApplicationDecisionHistory } from './application-decision-history';
 import { formatWorkflowDateTime } from '../workflow-list/workflow-list-format';
 import { ApplicationFinalizedEvidence } from './application-finalized-evidence';
 import { ApplicationOnboardingHandover } from './application-onboarding-handover';
+import { AdmissionPaymentDisclosure } from '../fee-selection/admission-payment-disclosure';
+import { ApplicationStageHeader, ApplicationStageStatus } from './application-stage-header';
 
 type Props = {
   application: AdmissionApplication;
@@ -33,6 +35,7 @@ type Props = {
   onRetryHistory: () => void;
   navigationDisabled?: boolean;
   hideActions?: boolean;
+  stageStatus?: number;
 };
 
 function useFinalizedOnboardingCase(application: AdmissionApplication) {
@@ -63,10 +66,10 @@ export function ApplicationFinalizedSummary({
   onRetryHistory,
   navigationDisabled = false,
   hideActions = false,
+  stageStatus,
 }: Props) {
   const { canViewOnboarding, caseQuery, onboardingCase, caseLoading } =
     useFinalizedOnboardingCase(application);
-  const expanded = useBoolean();
   const finalization = historyError
     ? undefined
     : history
@@ -77,85 +80,71 @@ export function ApplicationFinalizedSummary({
     caseLoading ? <Skeleton width="75%" /> : value || unavailable;
 
   return (
-    <Stack id="admission-decision" spacing={1.5} sx={{ p: 1.5, minWidth: 0 }}>
-      <Typography variant="h6" component="h2">
-        Admission Finalized
-      </Typography>
+    <Stack id="admission-decision" spacing={2} sx={{ p: 1.5, minWidth: 0, containerType: 'inline-size' }}>
+      <ApplicationStageHeader
+        title="Admission Finalized"
+        status={stageStatus !== undefined && <ApplicationStageStatus status={stageStatus} />}
+      />
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) minmax(0, 1fr)' },
-          gap: 1.5,
+          gridTemplateColumns: 'minmax(0, 1fr)',
+          gap: 2,
+          '@container (min-width: 800px)': {
+            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+          },
         }}
       >
-        <Paper variant="outlined" sx={{ p: 1.5, minWidth: 0, boxShadow: 'none' }}>
-          <Typography variant="subtitle1" component="h3">
-            Admission Summary
-          </Typography>
-          <Divider sx={{ mt: 1 }} />
-          <Box component="dl" sx={{ m: 0 }}>
+        <FormSectionCard
+          title="Admission Summary"
+          aria-label="Admission Summary"
+          icon={GlobalIcons.admissionDetails}
+          titleTypographyProps={{ component: 'h3' }}
+          descriptionTooltip="See the applicant details and who finalized the admission."
+          sx={{ minWidth: 0, containerType: 'inline-size' }}
+        >
+          <DetailGrid>
             {[
-              [
-                'Student',
-                onboardingCase?.studentName || application.applicantName || 'Not recorded',
-              ],
-              ['Application', application.applicationNumber],
-              [
-                'Class / Academic year',
-                academicValue(
+              {
+                label: 'Student',
+                value: onboardingCase?.studentName || application.applicantName || 'Not recorded',
+              },
+              { label: 'Application', value: application.applicationNumber },
+              {
+                label: 'Class / Academic year',
+                value: academicValue(
                   onboardingCase
                     ? `${onboardingCase.intendedStandardName || application.standardName || 'Not recorded'} / ${onboardingCase.academicYearName || 'Not recorded'}`
                     : undefined
                 ),
-              ],
-              [
-                'Board / Medium',
-                academicValue(
+              },
+              {
+                label: 'Board / Medium',
+                value: academicValue(
                   onboardingCase
                     ? `${onboardingCase.intendedBoardName || 'Not recorded'} / ${onboardingCase.intendedMediumName || 'Not recorded'}`
                     : undefined
                 ),
-              ],
-              [
-                'Finalized on',
-                application.finalizedAt
+              },
+              {
+                label: 'Finalized on',
+                value: application.finalizedAt
                   ? formatWorkflowDateTime(application.finalizedAt)
                   : 'Not recorded',
-              ],
-              [
-                'Finalized by',
-                historyLoading ? (
+              },
+              {
+                label: 'Finalized by',
+                value: historyLoading ? (
                   <Skeleton width="65%" />
                 ) : (
                   finalization?.actorName || (historyError ? 'History unavailable' : 'Not recorded')
                 ),
-              ],
-            ].map(([label, value]) => (
-              <Stack
-                key={String(label)}
-                direction={{ xs: 'column', sm: 'row' }}
-                spacing={0.5}
-                sx={{ py: 1, '& + div': { borderTop: 1, borderColor: 'divider' } }}
-              >
-                <Typography
-                  component="dt"
-                  variant="body2"
-                  color="text.secondary"
-                  sx={{ width: { sm: '42%' }, flexShrink: 0 }}
-                >
-                  {label}
-                </Typography>
-                <Typography
-                  component="dd"
-                  variant="body2"
-                  sx={{ m: 0, minWidth: 0, flex: 1, overflowWrap: 'anywhere' }}
-                >
-                  {value}
-                </Typography>
-              </Stack>
+              },
+            ].map(({ label, value }) => (
+              <DetailField key={label} label={label} value={value} labelAppearance="standard" />
             ))}
-          </Box>
-        </Paper>
+          </DetailGrid>
+        </FormSectionCard>
         <ApplicationOnboardingHandover
           onboardingCase={onboardingCase}
           hasCase={Boolean(application.onboardingCaseId)}
@@ -171,22 +160,20 @@ export function ApplicationFinalizedSummary({
         workflow={workflow}
         finalizationRecorded={Boolean(finalization)}
       />
-      <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, overflow: 'hidden' }}>
-        <CustomAccordion
-          title="Decision & Finalization History"
-          expanded={expanded.value}
-          onChange={expanded.onToggle}
-          content={
-            <ApplicationDecisionHistory
-              compact
-              isLoading={historyLoading}
-              isError={historyError}
-              data={history}
-              onRetry={onRetryHistory}
-            />
-          }
+      <AdmissionPaymentDisclosure
+        title="Decision & Finalization History"
+        icon={GlobalIcons.history}
+        help="Review who recorded each decision or finalized the admission, when it happened, and any reason provided."
+        defaultExpanded={false}
+      >
+        <ApplicationDecisionHistory
+          compact
+          isLoading={historyLoading}
+          isError={historyError}
+          data={history}
+          onRetry={onRetryHistory}
         />
-      </Box>
+      </AdmissionPaymentDisclosure>
       {!hideActions && (
         <ApplicationFinalizedActions application={application} disabled={navigationDisabled} />
       )}

@@ -26,7 +26,6 @@ import {
   Divider,
   TextField,
   Typography,
-  LinearProgress,
 } from '@mui/material';
 
 import { StudentCustomRuntimeField } from './student-custom-runtime-field';
@@ -609,11 +608,6 @@ export function CustomRecordChangeForm({
               );
             })}
           {!sectionTarget && reasonField}
-          {busy && (
-            <LinearProgress
-              aria-label={direct ? 'Saving student form' : 'Submitting student details change'}
-            />
-          )}
           {!hideSubmit && (
             <Button type="submit" variant="contained" disabled={busy || !form.dirty}>
               {busy ? (direct ? 'Saving…' : 'Submitting…') : direct ? 'Save' : 'Submit'}

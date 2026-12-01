@@ -25,7 +25,6 @@ import {
   TableHead,
   IconButton,
   Typography,
-  LinearProgress,
   TablePagination,
 } from '@mui/material';
 
@@ -211,11 +210,11 @@ const StudentRecordsReportPreviewDrawer = ({
         </Tooltip>
       </Box>
 
-      {isPreviewLoading && (
-        <LinearProgress aria-label="Loading report preview" sx={{ flexShrink: 0 }} />
-      )}
-
-      <Scrollbar sx={{ flex: 1, minHeight: 0 }} ariaLabel="Report preview">
+      <Scrollbar
+        sx={{ flex: 1, minHeight: 0 }}
+        ariaLabel="Report preview"
+        aria-busy={isPreviewLoading}
+      >
         {isPreviewError ? (
           <Alert
             severity="error"

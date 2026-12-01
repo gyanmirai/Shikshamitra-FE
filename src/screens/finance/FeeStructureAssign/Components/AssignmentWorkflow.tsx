@@ -79,6 +79,12 @@ import {
   admissionServicePeriods,
   admissionAssignmentRequest,
 } from './assignmentAdmissionContext';
+import {
+  AssignmentStructureFacts,
+  AssignmentStructureSection,
+  AssignmentProrationSection,
+  AssignmentFeesAndDatesSection,
+} from './AssignmentFeesAndDatesSection';
 
 import type { IFeeStructureData } from './type';
 
@@ -1009,11 +1015,7 @@ function AssignmentEditor({
       );
     const candidate = candidates.data?.find((c) => c.id === values.structureId);
     const structureFields = (
-      <FormSectionCard
-        title="Fee Structure"
-        icon="mdi:file-document-outline"
-        descriptionTooltip="Choose the published fee structure to assign for this academic year."
-      >
+      <AssignmentStructureSection>
         {candidates.isError && (
           <Alert
             severity="error"
@@ -1123,20 +1125,8 @@ function AssignmentEditor({
             }
           />
         )}
-        {candidate && (
-          <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
-            <Stack direction="row" spacing={1}>
-              <Label>{candidate.heads.filter((head) => !head.isOptional).length} required</Label>
-              {candidate.heads.some((head) => head.isOptional) && (
-                <Label>{candidate.heads.filter((head) => head.isOptional).length} optional</Label>
-              )}
-            </Stack>
-            <Typography variant="subtitle2" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-              {candidate.total == null ? '—' : formatNumber(candidate.total, 'INR')}
-            </Typography>
-          </Stack>
-        )}
-      </FormSectionCard>
+        {candidate && <AssignmentStructureFacts candidate={candidate} />}
+      </AssignmentStructureSection>
     );
     return (
       <Stack
@@ -1320,11 +1310,7 @@ function AssignmentEditor({
                 {(creating || activeStep === 0) &&
                   !isBulk &&
                   (admissionContext?.source === 'Admission' || prorationPolicy) && (
-                    <FormSectionCard
-                      title="Fee Proration"
-                      icon="mdi:calendar-range"
-                      descriptionTooltip="Finance uses the joining date recorded in Student Applications, where available, and the same fee-head rules when calculating the preview."
-                    >
+                    <AssignmentProrationSection>
                       <DetailGrid desktopColumns={2}>
                         <DetailField
                           label="Joining date"
@@ -1351,7 +1337,7 @@ function AssignmentEditor({
                             ? 'Review the policy and recalculated amounts in the assignment preview.'
                             : 'Review the scheduled fees, reductions and final amounts before assigning.'}
                       </Typography>
-                    </FormSectionCard>
+                    </AssignmentProrationSection>
                   )}
                 {(creating || activeStep === 0) && candidate && request && (
                   <AssignmentPolicies
@@ -1449,13 +1435,7 @@ function AssignmentEditor({
                     return editAssignedStructure ? (
                       fields
                     ) : (
-                      <FormSectionCard
-                        title="Fees & Dates"
-                        icon="mdi:format-list-checks"
-                        descriptionTooltip="Review included fee heads and enter amounts and service dates where permitted."
-                      >
-                        {fields}
-                      </FormSectionCard>
+                      <AssignmentFeesAndDatesSection>{fields}</AssignmentFeesAndDatesSection>
                     );
                   })()}
               </>

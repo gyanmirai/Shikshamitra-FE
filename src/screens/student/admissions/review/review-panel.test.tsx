@@ -42,7 +42,7 @@ it('shows stale evidence, overdue ownership and server blockers without permitti
   expect(screen.getByText('Recheck the changed eligibility result.')).toBeInTheDocument();
   expect(screen.getByText('Changed · Recheck Needed')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Review and Recommend' })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Continue Admission' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
 });
 
 it('requires view permission before querying review evidence', async () => {
@@ -90,7 +90,7 @@ it('queries completed Review only when expanded, supports authorized stale re-re
   expect(reads).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'Admission review · Review Records' }));
   expect(await screen.findByRole('button', { name: 'Review and Recommend' })).toBeEnabled();
-  expect(screen.queryByRole('button', { name: 'Continue Admission' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument();
   expect(historyReads).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'Review History' }));
   await waitFor(() => expect(historyReads).toHaveBeenCalledOnce());

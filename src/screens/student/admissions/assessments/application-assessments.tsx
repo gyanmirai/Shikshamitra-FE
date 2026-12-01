@@ -23,6 +23,7 @@ type Props = {
   advancing: boolean;
   onComplete: () => void;
   compact?: boolean;
+  showStageTitle?: boolean;
   selectedStageId?: string;
   showCompletionAction?: boolean;
   onReadinessChange?: ApplicationStageReadinessHandler;
@@ -50,7 +51,9 @@ export function ApplicationAssessments({ stages, currentStage, selectedStageId, 
       );
     return (
       <Stack spacing={1}>
-        <Typography variant="subtitle1">{selectedStage.name}</Typography>
+        {props.showStageTitle !== false && (
+          <Typography variant="subtitle1">{selectedStage.name}</Typography>
+        )}
         <AssessmentHistoryDetails
           applicationId={props.applicationId}
           stageInstanceId={selectedStage.id}

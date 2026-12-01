@@ -8,6 +8,7 @@ import { Alert, Stack, Button } from '@mui/material';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 
 import { readAdmissionFormValue } from '../admission-visibility-rules';
+import { AdmissionFormToolbarIcon } from './admission-form-toolbar-icon';
 import { AdmissionApplicationPrintDialog } from './admission-application-print-dialog';
 
 function PrintDecisionActions({
@@ -71,6 +72,7 @@ export function AdmissionRuntimePrintActions({
   currentStepId,
   onSave,
   canSave = true,
+  iconOnly = false,
 }: {
   applicationId: string;
   form: AdmissionApplicationForm;
@@ -79,6 +81,7 @@ export function AdmissionRuntimePrintActions({
   currentStepId?: string | null;
   onSave: () => Promise<boolean>;
   canSave?: boolean;
+  iconOnly?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -104,23 +107,33 @@ export function AdmissionRuntimePrintActions({
       setSaving(false);
     }
   };
+  const requestPrint = () => {
+    setSaveFailed(false);
+    if (hasUnsavedAdmissionPrintValues(form, values)) setConfirm(true);
+    else showPreview();
+  };
   return (
     <>
-      <Button
-        type="button"
-        size="small"
-        variant="outlined"
-        color="inherit"
-        disabled={busy || saving}
-        startIcon={<Iconify icon={GlobalIcons.printer} width={18} />}
-        onClick={() => {
-          setSaveFailed(false);
-          if (hasUnsavedAdmissionPrintValues(form, values)) setConfirm(true);
-          else showPreview();
-        }}
-      >
-        Print
-      </Button>
+      {iconOnly ? (
+        <AdmissionFormToolbarIcon
+          label="Print"
+          icon={GlobalIcons.printer}
+          disabled={busy || saving}
+          onClick={requestPrint}
+        />
+      ) : (
+        <Button
+          type="button"
+          size="small"
+          variant="outlined"
+          color="inherit"
+          disabled={busy || saving}
+          startIcon={<Iconify icon={GlobalIcons.printer} width={18} />}
+          onClick={requestPrint}
+        >
+          Print
+        </Button>
+      )}
       <ConfirmDialog
         open={confirm}
         icon="info"

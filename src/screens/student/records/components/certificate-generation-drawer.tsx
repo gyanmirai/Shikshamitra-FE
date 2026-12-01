@@ -27,7 +27,6 @@ import {
   TextField,
   RadioGroup,
   Typography,
-  LinearProgress,
   FormControlLabel,
 } from '@mui/material';
 
@@ -295,12 +294,9 @@ export default function CertificateGenerationDrawer({
             </Typography>
           )}
           {flow.busy && (
-            <Box role="status">
-              <LinearProgress />
-              <Typography variant="body2" sx={{ mt: 1 }}>
-                {flow.progress || 'Downloading certificate…'}
-              </Typography>
-            </Box>
+            <Typography role="status" variant="body2">
+              {flow.progress || 'Downloading certificate…'}
+            </Typography>
           )}
           {flow.failure && (
             <Typography role="alert" variant="body2" color="warning.main">

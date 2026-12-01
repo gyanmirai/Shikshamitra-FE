@@ -563,6 +563,7 @@ export const studentAdmissionsCrmType = {
   task: 'Student-Admissions-Crm-Task',
   timeline: 'Student-Admissions-Crm-Timeline',
   exam: 'Student-Admissions-Crm-Exam',
+  assessmentSlot: 'Student-Admissions-Assessment-Slot',
   event: 'Student-Admissions-Crm-Event',
   structuredReview: 'Student-Admissions-Crm-Structured-Review',
   analytics: 'Student-Admissions-Crm-Analytics',

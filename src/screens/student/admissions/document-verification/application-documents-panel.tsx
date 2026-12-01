@@ -6,9 +6,9 @@ import type {
 } from 'src/redux/student/admissions/admission-document-types';
 
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
-import { visuallyHidden } from '@mui/utils';
 import { Iconify } from 'src/components/iconify';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { StudentFeedback } from 'src/components/student-feedback';
@@ -24,6 +24,7 @@ import { getDocumentReviewActions } from './document-review-model';
 import { useDocumentPermissions } from './use-document-permissions';
 import { DocumentChecklistContent } from './document-checklist-content';
 import { DocumentRequirementTable } from './document-requirement-table';
+import { AdmissionFormToolbarIcon } from '../form-print/admission-form-toolbar-icon';
 import { useApplicationStageReadiness } from '../application-detail/application-stage-readiness';
 import { ParentRegistrationPanel } from '../application-detail/parent-registration/parent-registration-panel';
 
@@ -39,6 +40,8 @@ export function ApplicationDocumentsPanel({
   historical = false,
   disabled = false,
   layout = 'cards',
+  showStageTitle = true,
+  headerActions,
   showCompletionAction = true,
   onReadinessChange,
 }: {
@@ -50,6 +53,8 @@ export function ApplicationDocumentsPanel({
   historical?: boolean;
   disabled?: boolean;
   layout?: 'cards' | 'table';
+  showStageTitle?: boolean;
+  headerActions?: HTMLElement | null;
   showCompletionAction?: boolean;
   onReadinessChange?: ApplicationStageReadinessHandler;
 }) {
@@ -72,6 +77,7 @@ export function ApplicationDocumentsPanel({
   } | null>(null);
   const summary = query.currentData;
   const initialLoading = !summary && (query.isLoading || query.isFetching);
+  const refreshInHeader = historical && stage.status === 2 && headerActions !== undefined;
   const refreshChecklist = async () => {
     if (refreshing || query.isFetching || advancing) return;
     setRefreshing(true);
@@ -116,57 +122,79 @@ export function ApplicationDocumentsPanel({
         }),
       }}
     >
+      {refreshInHeader &&
+        headerActions &&
+        permissions.view &&
+        createPortal(
+          <AdmissionFormToolbarIcon
+            label="Refresh documents"
+            icon={GlobalIcons.refresh}
+            disabled={query.isFetching || advancing}
+            loading={refreshing}
+            onClick={refreshChecklist}
+          />,
+          headerActions
+        )}
       <Stack
         spacing={2}
         sx={layout === 'table' ? { flex: 1, minWidth: 0, minHeight: 0 } : undefined}
       >
-        <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
-          <Stack direction="row" alignItems="center" sx={{ minWidth: 0 }}>
-            <Typography variant="h6" sx={{ overflowWrap: 'anywhere' }}>
-              {stage.name}
-            </Typography>
-            <InfoTooltipIcon
-              label="Document verification help"
-              title={
-                <Stack spacing={1}>
-                  <Typography variant="body2">
-                    {layout === 'table'
-                      ? 'Upload documents from the table, then open a preview to approve or reject. Rejection requires a reason. History and Download are in More.'
-                      : 'Collect and review the required documents. Rejection requires a reason. Open document history to review previous versions and decisions.'}
-                  </Typography>
-                  {summary?.policy?.requireIndependentReview && (
+        {!refreshInHeader && (
+          <Stack
+            direction="row"
+            justifyContent={showStageTitle ? 'space-between' : 'flex-end'}
+            alignItems="center"
+            gap={1}
+          >
+            <Stack direction="row" alignItems="center" sx={{ minWidth: 0 }}>
+              {showStageTitle && (
+                <Typography variant="h6" sx={{ overflowWrap: 'anywhere' }}>
+                  {stage.name}
+                </Typography>
+              )}
+              <InfoTooltipIcon
+                label="Document verification help"
+                title={
+                  <Stack spacing={1}>
                     <Typography variant="body2">
-                      A different authorized reviewer must check collected evidence.
+                      {layout === 'table'
+                        ? 'Upload documents from the table, then open a preview to approve or reject. Rejection requires a reason. History and Download are in More.'
+                        : 'Collect and review the required documents. Rejection requires a reason. Open document history to review previous versions and decisions.'}
                     </Typography>
-                  )}
-                  {summary?.blockers.map((blocker) => (
-                    <Typography key={blocker} variant="body2">
-                      {blocker}
-                    </Typography>
-                  ))}
-                  {summary?.canComplete && summary.blockers.length > 0 && (
-                    <Typography variant="body2">
-                      Your workflow allows continuation. Complete pending documents in Student
-                      Onboarding before activation.
-                    </Typography>
-                  )}
-                </Stack>
-              }
-            />
+                    {summary?.policy?.requireIndependentReview && (
+                      <Typography variant="body2">
+                        A different authorized reviewer must check collected evidence.
+                      </Typography>
+                    )}
+                    {summary?.blockers.map((blocker) => (
+                      <Typography key={blocker} variant="body2">
+                        {blocker}
+                      </Typography>
+                    ))}
+                    {summary?.canComplete && summary.blockers.length > 0 && (
+                      <Typography variant="body2">
+                        Your workflow allows continuation. Complete pending documents in Student
+                        Onboarding before activation.
+                      </Typography>
+                    )}
+                  </Stack>
+                }
+              />
+            </Stack>
+            {permissions.view && (
+              <Button
+                size="small"
+                disabled={query.isFetching || advancing}
+                loading={refreshing}
+                loadingPosition="start"
+                startIcon={<Iconify icon={GlobalIcons.refresh} />}
+                onClick={refreshChecklist}
+              >
+                Refresh
+              </Button>
+            )}
           </Stack>
-          {permissions.view && (
-            <Button
-              size="small"
-              disabled={query.isFetching || advancing}
-              loading={refreshing}
-              loadingPosition="start"
-              startIcon={<Iconify icon={GlobalIcons.refresh} />}
-              onClick={refreshChecklist}
-            >
-              Refresh
-            </Button>
-          )}
-        </Stack>
+        )}
         {!permissions.view ? (
           <StudentFeedback notificationKey="STU-0303" presentation="inline" severity="info">
             Document access is required to view this checklist. Contact an admissions administrator.
@@ -174,7 +202,21 @@ export function ApplicationDocumentsPanel({
         ) : initialLoading ? (
           layout === 'table' ? (
             <>
-              <Box role="status" aria-label="Loading Document Checklist" sx={visuallyHidden}>
+              <Box
+                role="status"
+                aria-label="Loading Document Checklist"
+                sx={{
+                  position: 'absolute',
+                  width: '1px',
+                  height: '1px',
+                  m: '-1px',
+                  p: 0,
+                  border: 0,
+                  overflow: 'hidden',
+                  clip: 'rect(0 0 0 0)',
+                  whiteSpace: 'nowrap',
+                }}
+              >
                 Loading document checklist…
               </Box>
               <DocumentRequirementTable
@@ -235,7 +277,7 @@ export function ApplicationDocumentsPanel({
                   }
                   onClick={() => onComplete?.()}
                 >
-                  {advancing ? 'Continuing…' : 'Continue Admission'}
+                  {advancing ? 'Continuing…' : 'Continue'}
                 </Button>
               </Stack>
             )}

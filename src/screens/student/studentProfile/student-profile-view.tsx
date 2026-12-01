@@ -25,7 +25,6 @@ import {
   Button,
   Skeleton,
   MenuItem,
-  LinearProgress,
 } from '@mui/material';
 
 import { StudentProfileHeader } from './student-profile-header';
@@ -284,9 +283,6 @@ export function StudentProfileView({
           </>
         )}
       </Paper>
-      {detailsQuery.isFetching && details && (
-        <LinearProgress aria-label="Refreshing student details" />
-      )}
       {academicYearContext && academicYearContext.id !== currentYear?.id && (
         <StudentFeedback notificationKey="STU-0763" presentation="persistent" severity="info">
           This form is being edited for {academicYearContext.name || 'the original academic year'}.
@@ -307,6 +303,7 @@ export function StudentProfileView({
         <Box
           role="tabpanel"
           id={`student-profile-panel-${view}`}
+          aria-busy={detailsQuery.isFetching && ['overview', 'details', 'history'].includes(view)}
           aria-labelledby={
             PRIMARY.some((item) => item.value === view) ? `student-profile-tab-${view}` : undefined
           }

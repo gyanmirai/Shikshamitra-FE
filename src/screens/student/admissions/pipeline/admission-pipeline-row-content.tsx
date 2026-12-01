@@ -1,10 +1,24 @@
+import type { KeyboardEvent } from 'react';
 import type { AdmissionPipelineItem } from 'src/redux/student/admissions/admission-pipeline-api';
 
+import { useId, useState } from 'react';
 import { Label } from 'src/components/label';
 import { Box, Stack, Typography } from '@mui/material';
 import { formatNumber } from 'src/utils/formate_number';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { TableOverflowText } from 'src/components/customizabaleTable/components/TableOverflowText';
+
+const visuallyHidden = {
+  border: 0,
+  margin: '-1px',
+  padding: 0,
+  width: '1px',
+  height: '1px',
+  overflow: 'hidden',
+  position: 'absolute',
+  whiteSpace: 'nowrap',
+  clip: 'rect(0 0 0 0)',
+} as const;
 
 export function renderPipelineStep(row: AdmissionPipelineItem) {
   const stages = row.stageProgress ?? [];
@@ -20,72 +34,107 @@ export function renderPipelineStep(row: AdmissionPipelineItem) {
           </Typography>
         )}
       </Stack>
-      {current >= 0 && (
-        <Box role="group" aria-label="Admission Stages" sx={{ display: 'flex', gap: 0.5 }}>
-          <Box
-            role="progressbar"
-            aria-label="Admission Journey"
-            aria-valuemin={1}
-            aria-valuemax={stages.length}
-            aria-valuenow={current + 1}
-            aria-valuetext={`Step ${current + 1} of ${stages.length}: ${name}`}
-            sx={{
-              border: 0,
-              margin: -1,
-              padding: 0,
-              width: '1px',
-              height: '1px',
-              overflow: 'hidden',
-              position: 'absolute',
-              whiteSpace: 'nowrap',
-              clip: 'rect(0 0 0 0)',
-            }}
-          />
-          {stages.map((stage, index) => (
-            <CustomTooltip key={stage.id} title={<span>{stage.name}</span>} arrow describeChild>
-              <Box
-                component="span"
-                role="img"
-                tabIndex={0}
-                aria-label={`${stage.name}: ${['Pending', 'Active', 'Completed', 'Skipped', 'Failed', 'Cancelled'][stage.status] ?? 'Unavailable'}`}
-                sx={{
-                  flex: 1,
-                  minWidth: 0,
-                  height: 12,
-                  display: 'flex',
-                  alignItems: 'center',
-                  borderRadius: 1,
-                  '&:focus-visible': {
-                    outline: '2px solid',
-                    outlineColor: 'primary.main',
-                    outlineOffset: 2,
-                  },
-                }}
-              >
-                <Box
-                  aria-hidden="true"
-                  sx={{
-                    width: 1,
-                    height: 4,
-                    borderRadius: 1,
-                    bgcolor:
-                      index === current
-                        ? 'info.main'
-                        : stage.status === 2
-                          ? 'success.main'
-                          : stage.status === 3
-                            ? 'warning.main'
-                            : stage.status === 4
-                              ? 'error.main'
-                              : 'action.disabledBackground',
-                  }}
-                />
-              </Box>
-            </CustomTooltip>
-          ))}
-        </Box>
-      )}
+      {current >= 0 && <PipelineStageProgress stages={stages} current={current} name={name} />}
     </Stack>
+  );
+}
+
+function PipelineStageProgress({
+  stages,
+  current,
+  name,
+}: {
+  stages: NonNullable<AdmissionPipelineItem['stageProgress']>;
+  current: number;
+  name: string;
+}) {
+  const [focusedStage, setFocusedStage] = useState<string>();
+  const keyboardHelpId = useId();
+  const focusedIndex = stages.findIndex((stage) => stage.id === focusedStage);
+  const tabIndex = focusedIndex < 0 ? current : focusedIndex;
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    const segments = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>('[data-stage-segment]')
+    );
+    const index = segments.indexOf(event.target as HTMLElement);
+    if (index < 0) return;
+    let next = index;
+    if (event.key === 'ArrowLeft') next = Math.max(0, index - 1);
+    if (event.key === 'ArrowRight') next = Math.min(segments.length - 1, index + 1);
+    if (event.key === 'Home') next = 0;
+    if (event.key === 'End') next = segments.length - 1;
+    event.preventDefault();
+    event.stopPropagation();
+    segments[next]?.focus();
+  };
+
+  return (
+    <Box
+      role="group"
+      aria-label="Admission Stages"
+      aria-describedby={keyboardHelpId}
+      onKeyDown={handleKeyDown}
+      sx={{ display: 'flex', gap: 0.5 }}
+    >
+      <Box component="span" id={keyboardHelpId} sx={visuallyHidden}>
+        Use the left and right arrow keys to review stages.
+      </Box>
+      <Box
+        role="progressbar"
+        aria-label="Admission Journey"
+        aria-valuemin={1}
+        aria-valuemax={stages.length}
+        aria-valuenow={current + 1}
+        aria-valuetext={`Step ${current + 1} of ${stages.length}: ${name}`}
+        sx={visuallyHidden}
+      />
+      {stages.map((stage, index) => (
+        <CustomTooltip key={stage.id} title={<span>{stage.name}</span>} arrow describeChild>
+          <Box
+            component="span"
+            role="img"
+            data-stage-segment
+            tabIndex={index === tabIndex ? 0 : -1}
+            onFocus={() => setFocusedStage(stage.id)}
+            aria-label={`${stage.name}: ${['Pending', 'Active', 'Completed', 'Skipped', 'Failed', 'Cancelled'][stage.status] ?? 'Unavailable'}`}
+            sx={{
+              flex: 1,
+              minWidth: 0,
+              height: 12,
+              display: 'flex',
+              alignItems: 'center',
+              borderRadius: 1,
+              '&:focus-visible': {
+                outline: '2px solid',
+                outlineColor: 'primary.main',
+                outlineOffset: 2,
+              },
+            }}
+          >
+            <Box
+              aria-hidden="true"
+              sx={{
+                width: 1,
+                height: 4,
+                borderRadius: 1,
+                bgcolor:
+                  index === current
+                    ? 'info.main'
+                    : stage.status === 2
+                      ? 'success.main'
+                      : stage.status === 3
+                        ? 'warning.main'
+                        : stage.status === 4
+                          ? 'error.main'
+                          : 'action.disabledBackground',
+              }}
+            />
+          </Box>
+        </CustomTooltip>
+      ))}
+    </Box>
   );
 }
 

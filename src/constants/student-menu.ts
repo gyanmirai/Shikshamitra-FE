@@ -34,6 +34,7 @@ export const studentPaths = {
       offerings: '/student/admissions/settings/offerings',
       publicInquiryLinks: '/student/admissions/settings/public-inquiry-links',
       intakeAssignment: '/student/admissions/settings/public-inquiry-links',
+      assessmentSlots: '/student/admissions/settings/assessment-slots',
       workflows: '/student/admissions/settings/workflows',
       forms: '/student/admissions/settings/forms',
     },
@@ -116,6 +117,7 @@ export const studentPermissions = {
         `${defaultStudentPermissionName}Admissions.Offerings.View`,
         `${defaultStudentPermissionName}Admissions.Workflows.View`,
         `${defaultStudentPermissionName}Admissions.Forms.View`,
+        `${defaultStudentPermissionName}Admissions.Assessments.View`,
       ],
       cycles: `${defaultStudentPermissionName}Admissions.View`,
       offerings: `${defaultStudentPermissionName}Admissions.Offerings.View`,
@@ -210,6 +212,44 @@ export const studentProfilePermissionViews = [
   studentPermissions.records.identityCompliance,
 ];
 
+const admissionSettingsItems = [
+  {
+    title: 'Admission Periods',
+    path: studentPaths.enrollment.settings.cycles,
+    _action: 'student-admissions-settings-cycles',
+    permissionName: studentPermissions.enrollment.settings.cycles,
+    icon: menuIconView('mdi:calendar-sync-outline'),
+  },
+  {
+    title: 'Admission Form',
+    path: studentPaths.enrollment.settings.forms,
+    _action: 'student-admissions-settings-forms',
+    permissionName: studentPermissions.enrollment.settings.forms,
+    icon: menuIconView('mdi:form-select'),
+  },
+  {
+    title: 'Admission Stage',
+    path: studentPaths.enrollment.settings.workflows,
+    _action: 'student-admissions-settings-workflows',
+    permissionName: studentPermissions.enrollment.settings.workflows,
+    icon: menuIconView('mdi:graph-outline'),
+  },
+  {
+    title: 'Admission Offering',
+    path: studentPaths.enrollment.settings.offerings,
+    _action: 'student-admissions-settings-offerings',
+    permissionName: studentPermissions.enrollment.settings.offerings,
+    icon: menuIconView('mdi:school-outline'),
+  },
+  {
+    title: 'Public Inquiry Links',
+    path: studentPaths.enrollment.settings.intakeAssignment,
+    _action: 'student-admissions-settings-intake-assignment',
+    permissionName: studentPermissions.enrollment.settings.intakeAssignment,
+    icon: menuIconView('mdi:account-arrow-right-outline'),
+  },
+];
+
 const studentModule = () => ({
   [studentPath]: [
     {
@@ -284,41 +324,15 @@ const studentModule = () => ({
               _action: 'student-admissions-settings',
               permissionName: studentPermissions.enrollment.settings.root,
               icon: menuIconView('mdi:cog-outline'),
+              permissionChildren: admissionSettingsItems,
               children: [
+                ...admissionSettingsItems,
                 {
-                  title: 'Admission Periods',
-                  path: studentPaths.enrollment.settings.cycles,
-                  _action: 'student-admissions-settings-cycles',
-                  permissionName: studentPermissions.enrollment.settings.cycles,
-                  icon: menuIconView('mdi:calendar-sync-outline'),
-                },
-                {
-                  title: 'Admission Form',
-                  path: studentPaths.enrollment.settings.forms,
-                  _action: 'student-admissions-settings-forms',
-                  permissionName: studentPermissions.enrollment.settings.forms,
-                  icon: menuIconView('mdi:form-select'),
-                },
-                {
-                  title: 'Admission Stage',
-                  path: studentPaths.enrollment.settings.workflows,
-                  _action: 'student-admissions-settings-workflows',
-                  permissionName: studentPermissions.enrollment.settings.workflows,
-                  icon: menuIconView('mdi:graph-outline'),
-                },
-                {
-                  title: 'Admission Offering',
-                  path: studentPaths.enrollment.settings.offerings,
-                  _action: 'student-admissions-settings-offerings',
-                  permissionName: studentPermissions.enrollment.settings.offerings,
-                  icon: menuIconView('mdi:school-outline'),
-                },
-                {
-                  title: 'Public Inquiry Links',
-                  path: studentPaths.enrollment.settings.intakeAssignment,
-                  _action: 'student-admissions-settings-intake-assignment',
-                  permissionName: studentPermissions.enrollment.settings.intakeAssignment,
-                  icon: menuIconView('mdi:account-arrow-right-outline'),
+                  title: 'Assessment Slots',
+                  path: studentPaths.enrollment.settings.assessmentSlots,
+                  _action: 'student-admissions-settings-assessment-slots',
+                  permissionName: studentPermissions.enrollment.assessments,
+                  icon: menuIconView('mdi:calendar-clock-outline'),
                 },
               ],
             },

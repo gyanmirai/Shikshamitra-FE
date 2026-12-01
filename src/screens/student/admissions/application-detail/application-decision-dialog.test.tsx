@@ -15,10 +15,10 @@ const application: AdmissionApplication = {
   applicantName: 'Mehul Shah',
   admissionCycleId: 'cycle-1',
   admissionOfferingId: 'offering-1',
-  status: 5,
+  status: 1,
   concurrencyStamp: 'current-stamp',
 };
-function show(action: 'approve' | 'reject', busy = false) {
+function show(action: 'approve' | 'reject' | 'waitlist', busy = false) {
   const onSubmit = vi.fn().mockResolvedValue(true);
   const onClose = vi.fn();
   renderReviewUi(
@@ -47,16 +47,27 @@ it('shows the applicant and formatted application reference beside the optional 
   );
   expect(onSubmit).not.toHaveBeenCalled();
 });
-it('exposes the rejection reason as required and associates validation feedback without recording a decision', async () => {
-  const { onSubmit, onClose } = show('reject');
-  const reason = screen.getByRole('textbox', { name: /^Reason/ });
-  expect(reason).toBeRequired();
-  await userEvent.click(screen.getByRole('button', { name: 'Reject Application' }));
-  await waitFor(() => expect(reason).toHaveAttribute('aria-invalid', 'true'));
-  expect(reason).toHaveAccessibleDescription('Reason is required for this decision');
-  expect(onSubmit).not.toHaveBeenCalled();
-  expect(onClose).not.toHaveBeenCalled();
-});
+it.each([
+  ['reject', 'Reject'],
+  ['waitlist', 'Waitlist'],
+] as const)(
+  'shows a neutral %s action and validates the required reason',
+  async (action, label) => {
+    const { onSubmit, onClose } = show(action);
+    const dialog = within(screen.getByRole('dialog', { name: `${label} Application` }));
+    expect(dialog.queryByText(application.applicantName!)).not.toBeInTheDocument();
+    expect(dialog.queryByText('Application APP-2026-000042')).not.toBeInTheDocument();
+    const confirm = dialog.getByRole('button', { name: label });
+    expect(confirm).toHaveClass('MuiButton-containedInherit');
+    const reason = dialog.getByRole('textbox', { name: /^Reason/ });
+    expect(reason).toBeRequired();
+    await userEvent.click(confirm);
+    await waitFor(() => expect(reason).toHaveAttribute('aria-invalid', 'true'));
+    expect(reason).toHaveAccessibleDescription('Reason is required for this decision');
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  }
+);
 it('keeps an entered reason when cancelling the canonical discard confirmation', async () => {
   const { onClose, onSubmit } = show('reject');
   const reason = screen.getByRole('textbox', { name: /^Reason/ });
@@ -71,6 +82,6 @@ it('keeps an entered reason when cancelling the canonical discard confirmation',
 it('retains the existing write lock for the reason and decision actions', () => {
   show('reject', true);
   expect(screen.getByRole('textbox', { name: /^Reason/ })).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'Reject Application' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Reject' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
 });

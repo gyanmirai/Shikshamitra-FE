@@ -251,7 +251,7 @@ it('retains the draft and exposes server failure to the parent', async () => {
 it('reports collection dialog busy and prevents a simultaneous confirmation', async () => {
   mocks.confirmed = true;
   const ref = setup();
-  fireEvent.click(screen.getByRole('button', { name: 'Payments & Receipts' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Expand Fee Structure' }));
   fireEvent.click(screen.getByRole('button', { name: 'Collect fees' }));
   expect(screen.getByRole('button', { name: 'Collect fees' })).toBeEnabled();
   expect(mocks.state).toHaveBeenLastCalledWith(expect.objectContaining({ busy: true }));
@@ -316,14 +316,12 @@ it('combines required and optional fee heads in one dropdown after the structure
   expect(screen.queryByLabelText('Optional fee heads')).not.toBeInTheDocument();
 });
 
-it('keeps the existing payment panel mounted but collapsed in compact mode', () => {
+it('places the collection action inside Fee Structure in compact mode', () => {
   mocks.confirmed = true;
   setup();
-  expect(screen.getByRole('button', { name: 'Payments & Receipts' })).toHaveAttribute(
-    'aria-expanded',
-    'false'
-  );
-  expect(screen.getByText('Collect fees')).not.toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Payments & Receipts' }));
-  expect(screen.getByRole('button', { name: 'Collect fees' })).toBeVisible();
+  const structureCard = screen.getByRole('region', { name: /^Fee Structure$/ });
+  fireEvent.click(screen.getByRole('button', { name: 'Expand Fee Structure' }));
+  const collectButton = screen.getByRole('button', { name: 'Collect fees' });
+  expect(collectButton).toBeVisible();
+  expect(structureCard).toContainElement(collectButton);
 });

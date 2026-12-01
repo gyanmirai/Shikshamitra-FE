@@ -12,14 +12,15 @@ import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
+import { FormSlider } from 'src/components/form-slider';
 import CustomSelect from 'src/components/custom-select';
 import CustomStepper from 'src/components/custom-stepper';
 import { LoadingButton } from 'src/components/loading-button';
 import { FormBusyRegion } from 'src/components/form-busy-region';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { getStorage, setStorage } from 'src/hooks/use-local-storage';
-import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { Box, Grid, Stack, Button, Tooltip, Typography } from '@mui/material';
+import { useRef, useMemo, useState, useEffect, useCallback, useLayoutEffect } from 'react';
 import { useLazyGetAdmissionFormOptionsQuery } from 'src/redux/student/admissions/admission-forms-api';
 import {
   FormSectionCard,
@@ -34,6 +35,7 @@ import { mergeInquiryContextSections } from '../inquiry-context-presentation';
 import { AdmissionSectionFields } from '../components/admission-section-fields';
 import { dependentAdmissionFieldValues } from '../admission-field-dependencies';
 import { waitForAdmissionValidationPaint } from '../admission-validation-feedback';
+import { AdmissionFormToolbarIcon } from '../form-print/admission-form-toolbar-icon';
 import { AdmissionFormStepNavigation } from '../components/admission-form-step-navigation';
 import { isAdmissionRuleVisible, readAdmissionFormValue } from '../admission-visibility-rules';
 import { academicOptionsJson, isInstituteAcademicSource } from '../admission-academic-options';
@@ -86,6 +88,8 @@ type Props = {
   footerActions?: ReactNode;
   reviewAction?: ReactNode;
   correctionMode?: boolean;
+  inlineCorrection?: boolean;
+  fixedActionFooter?: boolean;
   onPhotoReadingChange?: (reading: boolean) => void;
   onValidationBusyChange?: (busy: boolean) => void;
   sectionActions?: ReactNode;
@@ -146,6 +150,8 @@ export function ApplicationRuntimeFormCore({
   footerActions,
   reviewAction,
   correctionMode = false,
+  inlineCorrection = false,
+  fixedActionFooter = false,
   onPhotoReadingChange,
   onValidationBusyChange,
   sectionActions,
@@ -167,23 +173,21 @@ export function ApplicationRuntimeFormCore({
 }: Props) {
   const fieldsPerRow = form.definition.fieldsPerRow ?? 1;
   const formRoot = useRef<HTMLDivElement>(null);
+  const registrationScroll = useRef<HTMLDivElement>(null);
   const previousErrors = useRef<Record<string, string>>({});
   const pendingErrorFocus = useRef(false);
-  const [activeStep, setActiveStep] = useState(0);
-  const [rememberedStep, setRememberedStep] = useState<{ key: string; id: string }>();
+  const [savedForwardStepId, setSavedForwardStepId] = useState<string>();
+  const [stepTransition, setStepTransition] = useState<{ id: string; backwards: boolean }>();
+  const [rememberedStep, setRememberedStep] = useState<{ key?: string; id: string }>();
   useEffect(() => {
     if (!resumeStepKey) return;
     const storedStep: unknown = getStorage(resumeStepKey);
     if (typeof storedStep === 'string') setRememberedStep({ key: resumeStepKey, id: storedStep });
   }, [resumeStepKey]);
   const setStaffStep = useCallback(
-    (index: number, stepId: string) => {
-      if (resumeStepKey) {
-        setRememberedStep({ key: resumeStepKey, id: stepId });
-        setStorage(resumeStepKey, stepId);
-      } else {
-        setActiveStep(index);
-      }
+    (stepId: string) => {
+      setRememberedStep({ key: resumeStepKey, id: stepId });
+      if (resumeStepKey) setStorage(resumeStepKey, stepId);
     },
     [resumeStepKey]
   );
@@ -247,44 +251,79 @@ export function ApplicationRuntimeFormCore({
   );
   const isStepper = Boolean(guidedNavigation) || form.definition.layoutType === 1;
   const showStepNavigation = isStepper && !hideStepNavigation;
-  const visibleSteps = guidedNavigation
-    ? getVisibleAdmissionFormSteps(
-        presentationSections,
-        displayValues,
-        form.definition.layoutType === 1
-      )
-    : getAdmissionFormStepGroups(presentationSections)
-        .filter(
-          (step) => correctionMode || isAdmissionRuleVisible(step.visibilityRuleJson, displayValues)
-        )
-        .map((step) => ({
-          ...step,
-          sections: step.sections.filter(({ section }) => visibleSections.includes(section)),
-        }))
-        .filter((step) => step.sections.length > 0);
+  const configuredSteps = useMemo(
+    () => getAdmissionFormStepGroups(presentationSections),
+    [presentationSections]
+  );
+  const isGuided = Boolean(guidedNavigation);
+  const visibleSteps = useMemo(
+    () =>
+      isGuided
+        ? getVisibleAdmissionFormSteps(
+            presentationSections,
+            displayValues,
+            form.definition.layoutType === 1
+          )
+        : configuredSteps
+            .filter(
+              (step) => correctionMode || isAdmissionRuleVisible(step.visibilityRuleJson, displayValues)
+            )
+            .map((step) => ({
+              ...step,
+              sections: step.sections.filter(({ section }) => visibleSections.includes(section)),
+            }))
+            .filter((step) => step.sections.length > 0),
+    [
+      configuredSteps,
+      correctionMode,
+      displayValues,
+      form.definition.layoutType,
+      isGuided,
+      presentationSections,
+      visibleSections,
+    ]
+  );
   const selectedStepId = guidedNavigation
     ? guidedNavigation.stepId
     : rememberedStep?.key === resumeStepKey
       ? rememberedStep?.id
       : undefined;
-  const safeActiveStep =
-    guidedNavigation || resumeStepKey
-      ? Math.max(
-          0,
-          visibleSteps.findIndex((step) => step.id === selectedStepId)
-        )
-      : Math.min(activeStep, Math.max(0, visibleSteps.length - 1));
+  const safeActiveStep = Math.max(
+    0,
+    visibleSteps.findIndex((step) => step.id === selectedStepId)
+  );
+  const activeStepId = visibleSteps[safeActiveStep]?.id;
+  useLayoutEffect(() => {
+    if (registrationScroll.current) registrationScroll.current.scrollTop = 0;
+  }, [activeStepId, fixedActionFooter]);
   const onGuidedStepChange = guidedNavigation?.onStepChange;
   const reviewSectionId = guidedNavigation?.reviewSectionId;
   const selectStep = (index: number) => {
     const step = visibleSteps[index];
     if (!step) return;
+    if (fixedActionFooter && index !== safeActiveStep)
+      setStepTransition({ id: step.id, backwards: index < safeActiveStep });
     if (onGuidedStepChange) {
       onGuidedStepChange(step.id);
     } else {
-      setStaffStep(index, step.id);
+      setStaffStep(step.id);
     }
   };
+  useLayoutEffect(() => {
+    if (!savedForwardStepId) return;
+    const savedIndex = visibleSteps.findIndex((step) => step.id === savedForwardStepId);
+    const savedOrder = configuredSteps.findIndex((step) => step.id === savedForwardStepId);
+    const nextStep =
+      savedIndex >= 0
+        ? visibleSteps[savedIndex + 1]
+        : (visibleSteps.find(
+            (step) => configuredSteps.findIndex(({ id }) => id === step.id) > savedOrder
+          ) ?? visibleSteps.at(-1));
+    setStepTransition(undefined);
+    if (nextStep) setStaffStep(nextStep.id);
+    setSavedForwardStepId(undefined);
+  }, [configuredSteps, savedForwardStepId, setStaffStep, visibleSteps]);
+
   const invalidCodes = new Set(
     Object.entries(fieldErrors)
       .filter(([, error]) => Boolean(error))
@@ -339,12 +378,13 @@ export function ApplicationRuntimeFormCore({
     if (!pendingErrorFocus.current) return undefined;
     if (isStepper && firstInvalidStepId && safeActiveStep !== firstInvalidStep) {
       if (onGuidedStepChange) onGuidedStepChange(firstInvalidStepId);
-      else setStaffStep(firstInvalidStep, firstInvalidStepId);
+      else setStaffStep(firstInvalidStepId);
       return undefined;
     }
     pendingErrorFocus.current = false;
     const focusError = () => {
-      const invalid = formRoot.current?.querySelector<HTMLElement>(
+      const viewport = registrationScroll.current;
+      const invalid = (viewport ?? formRoot.current)?.querySelector<HTMLElement>(
         '[aria-invalid="true"]:not([type="hidden"]):not([aria-hidden="true"]):not(:disabled):not([aria-disabled="true"])'
       );
       // MUI's segmented date field marks its nonfocusable group invalid.
@@ -353,8 +393,17 @@ export function ApplicationRuntimeFormCore({
           invalid.querySelector<HTMLElement>('input:not([aria-hidden="true"]), [tabindex="0"]') ??
           invalid)
         : invalid;
-      target?.focus();
-      target?.scrollIntoView?.({ block: 'nearest' });
+      if (!target) return;
+      if (!viewport) {
+        target.focus();
+        target.scrollIntoView?.({ block: 'nearest' });
+        return;
+      }
+      target.focus({ preventScroll: true });
+      const field = target.getBoundingClientRect();
+      const bounds = viewport.getBoundingClientRect();
+      if (field.top < bounds.top) viewport.scrollTop += field.top - bounds.top;
+      else if (field.bottom > bounds.bottom) viewport.scrollTop += field.bottom - bounds.bottom;
     };
     const frame = requestAnimationFrame(focusError);
     return () => cancelAnimationFrame(frame);
@@ -540,8 +589,13 @@ export function ApplicationRuntimeFormCore({
       const saved = await onSave();
       if (saved) {
         const stepId = visibleSteps[safeActiveStep]?.id;
-        if (stepId) setSavedStepIds((previous) => [...new Set([...previous, stepId])]);
-        selectStep(Math.min(safeActiveStep + 1, visibleSteps.length - 1));
+        if (!stepId) return;
+        setSavedStepIds((previous) => [...new Set([...previous, stepId])]);
+        if (onGuidedStepChange) {
+          selectStep(Math.min(safeActiveStep + 1, visibleSteps.length - 1));
+        } else {
+          setSavedForwardStepId(stepId);
+        }
       }
     } finally {
       stepSavePending.current = false;
@@ -575,6 +629,7 @@ export function ApplicationRuntimeFormCore({
         )}
         columns={section.fieldsPerRow ?? fieldsPerRow}
         spacing={2}
+        rowSpacing={fixedActionFooter ? 1.5 : undefined}
         renderField={(field) => {
           const context = contextFieldIds.has(field.id);
           const answers = context ? contextAnswers : values;
@@ -837,28 +892,56 @@ export function ApplicationRuntimeFormCore({
       currentStepId={visibleSteps[safeActiveStep]?.id}
       onSave={onSave}
       canSave={showSaveDraft && !readOnly && !correctionMode}
+      iconOnly={Boolean(renderToolbarActions)}
     />
   );
-  const refreshAction = onRefresh && (
-    <Button
-      type="button"
-      size="small"
-      variant="outlined"
-      color="inherit"
-      disabled={interactionLocked || hasUnsavedAdmissionPrintValues(form, values)}
-      startIcon={<Iconify icon={GlobalIcons.refresh} width={18} />}
-      onClick={onRefresh}
+  const scrollFormBody = fixedActionFooter || (correctionMode && !inlineCorrection);
+  const sectionContent = (
+    <FormFieldSpacing
+      sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}
     >
-      Refresh
-    </Button>
+      {isStepper ? (
+        currentSections.length ? (
+          currentSections.map(renderSection)
+        ) : (
+          <Typography color="text.secondary">No visible sections are available.</Typography>
+        )
+      ) : (
+        visibleSections.map(renderSection)
+      )}
+    </FormFieldSpacing>
   );
+  const inlineStepLabels = configuredSteps.length <= 5;
+  const refreshDisabled = interactionLocked || hasUnsavedAdmissionPrintValues(form, values);
+  const refreshAction =
+    onRefresh &&
+    (renderToolbarActions ? (
+      <AdmissionFormToolbarIcon
+        label="Refresh"
+        icon={GlobalIcons.refresh}
+        disabled={refreshDisabled}
+        onClick={onRefresh}
+      />
+    ) : (
+      <Button
+        type="button"
+        size="small"
+        variant="outlined"
+        color="inherit"
+        disabled={refreshDisabled}
+        startIcon={<Iconify icon={GlobalIcons.refresh} width={18} />}
+        onClick={onRefresh}
+      >
+        Refresh
+      </Button>
+    ));
 
   return (
     <FormBusyRegion
       busy={validatingStep}
       label="Checking form…"
       fillContent={compact}
-      flattenFieldset={Boolean(guidedNavigation)}
+      flattenFieldset={Boolean(guidedNavigation) || fixedActionFooter}
       showOverlay={!onValidationBusyChange}
     >
       <Box
@@ -866,7 +949,7 @@ export function ApplicationRuntimeFormCore({
         sx={{
           width: 1,
           ...(compact && { flex: 1, display: 'flex', flexDirection: 'column' }),
-          ...(correctionMode && { minHeight: 0 }),
+          ...((correctionMode || fixedActionFooter) && { minHeight: 0 }),
         }}
       >
         <Box
@@ -877,156 +960,188 @@ export function ApplicationRuntimeFormCore({
                   flex: 1,
                   display: 'flex',
                   flexDirection: 'column',
-                  ...(correctionMode && { minHeight: 0 }),
+                  ...((correctionMode || fixedActionFooter) && { minHeight: 0 }),
                 }
               : { maxWidth: 1280, mx: 'auto' }
           }
         >
-          {allowPrint &&
-            !publicMode &&
-            (renderToolbarActions ? (
-              renderToolbarActions({ print: printAction, refresh: refreshAction })
-            ) : (
-              <Stack
-                direction="row"
-                justifyContent="flex-end"
-                spacing={1}
-                useFlexGap
-                flexWrap="wrap"
-                sx={{ mb: 1 }}
-              >
-                {refreshAction}
-                {printAction}
-              </Stack>
-            ))}
-          {!compact && (
-            <Typography variant="h6" sx={{ mb: 0.5 }}>
-              {form.definition.name} · v{form.formVersion}
-            </Typography>
-          )}
-          {compact && !guidedNavigation && showStepNavigation && visibleSteps.length > 0 && (
-            <Box
-              component="nav"
-              aria-label="Form Steps"
-              sx={{
-                width: 1,
-                minWidth: 0,
-                py: 1,
-                mb: 1.5,
-                borderBottom: 1,
-                borderColor: 'divider',
-                '& .MuiStepper-root': { minWidth: visibleSteps.length * 44 },
-                '& .MuiStep-root': { px: 0, minWidth: 0, flex: 1 },
-                '& .MuiStepButton-root': { p: 0.5, minHeight: 44 },
-                '& .MuiStepConnector-root': { top: 18 },
-                '& .MuiStepConnector-line': { borderTopStyle: 'solid !important' },
-                '& .MuiStepLabel-label': {
-                  typography: 'caption',
-                  mt: { xs: '0 !important', sm: '4px !important' },
-                  position: { xs: 'absolute', sm: 'static' },
-                  width: { xs: '1px', sm: 'auto' },
-                  height: { xs: '1px', sm: 'auto' },
-                  minWidth: { xs: 0, sm: 'auto' },
-                  overflow: { xs: 'hidden', sm: 'visible' },
-                  clipPath: { xs: 'inset(50%)', sm: 'none' },
-                },
-                '& .MuiStepIcon-root.Mui-active, & .MuiStepIcon-root.Mui-completed': {
-                  color: 'primary.main',
-                },
-                '& .MuiStepConnector-root.Mui-active .MuiStepConnector-line, & .MuiStepConnector-root.Mui-completed .MuiStepConnector-line':
-                  {
-                    borderColor: 'primary.main',
-                  },
-              }}
-            >
-              <Scrollbar sx={{ flexGrow: 0 }}>
-                <CustomStepper
-                  ariaLabel="Application form sections"
-                  steps={visibleSteps.map((step) => step.name)}
-                  activeStep={safeActiveStep}
-                  stepStates={visibleSteps.map((_, index) =>
-                    completedSteps.includes(index) ? 'completed' : 'pending'
-                  )}
-                  disabled={interactionLocked}
-                  onStepClick={changeStep}
-                />
-              </Scrollbar>
-              <Typography
-                variant="caption"
-                sx={{ display: { xs: 'block', sm: 'none' }, textAlign: 'center', mt: 0.5 }}
-              >
-                {visibleSteps[safeActiveStep]?.name}
-              </Typography>
-            </Box>
-          )}
-          {!compact && (
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2 }}>
-              {form.status === 1 ? 'Submitted' : form.status === 2 ? 'Reopened' : 'Draft'}
-            </Typography>
-          )}
           <Box
-            component={correctionMode ? Scrollbar : 'div'}
-            sx={correctionMode ? { flex: '1 1 auto', minHeight: 0 } : { display: 'contents' }}
+            sx={
+              fixedActionFooter
+                ? { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }
+                : { display: 'contents' }
+            }
           >
-            {supportedLanguages.length > 1 && (
-              <Stack direction="row" justifyContent="flex-end" sx={{ mb: 2 }}>
-                <CustomSelect
-                  size="small"
-                  label="Form Language"
-                  disabled={interactionLocked}
-                  value={language}
-                  options={supportedLanguages.map((code) => ({
-                    value: code,
-                    label: getAdmissionLanguageLabel(code),
-                  }))}
-                  onChange={(value) => setLanguage(String(value))}
-                  sx={{ width: { xs: 1, sm: 220 } }}
-                />
-              </Stack>
+            {allowPrint &&
+              !publicMode &&
+              (renderToolbarActions ? (
+                renderToolbarActions({ print: printAction, refresh: refreshAction })
+              ) : (
+                <Stack
+                  direction="row"
+                  justifyContent="flex-end"
+                  spacing={1}
+                  useFlexGap
+                  flexWrap="wrap"
+                  sx={{ mb: 1 }}
+                >
+                  {refreshAction}
+                  {printAction}
+                </Stack>
+              ))}
+            {!compact && (
+              <Typography variant="h6" sx={{ mb: 0.5 }}>
+                {form.definition.name} · v{form.formVersion}
+              </Typography>
             )}
-            <Stack
-              direction={compact ? 'column' : { xs: 'column', md: 'row' }}
-              spacing={compact ? 1.5 : 3}
-              alignItems="stretch"
-            >
-              {!compact && showStepNavigation && visibleSteps.length > 0 && (
-                <Box sx={{ width: compact ? 1 : { xs: 1, md: 220 }, flexShrink: 0, minWidth: 0 }}>
-                  <AdmissionFormStepNavigation
-                    activeStep={safeActiveStep}
-                    steps={visibleSteps.map((step) => ({ id: step.id, name: step.name }))}
-                    disabled={interactionLocked}
-                    orientation={compact ? 'horizontal' : 'responsive'}
-                    compact={compact}
-                    completedSteps={completedSteps}
-                    onStepChange={changeStep}
-                  />
-                </Box>
-              )}
-              <FormFieldSpacing
-                sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}
+            {compact && !guidedNavigation && showStepNavigation && visibleSteps.length > 0 && (
+              <Box
+                component="nav"
+                aria-label="Form Steps"
+                sx={{
+                  width: 1,
+                  minWidth: 0,
+                  flexShrink: 0,
+                  py: 1,
+                  mb: 1.5,
+                  borderBottom: 1,
+                  borderColor: 'divider',
+                  '& .MuiStepper-root': { minWidth: visibleSteps.length * 44 },
+                  '& .MuiStep-root': {
+                    px: 0,
+                    minWidth: 0,
+                    ...(!inlineStepLabels && { flex: 1 }),
+                  },
+                  '& .MuiStepButton-root': { p: 0.5, minHeight: 44 },
+                  '& .MuiStepConnector-root': inlineStepLabels ? { minWidth: 12 } : { top: 18 },
+                  ...(inlineStepLabels && {
+                    '& .MuiStepLabel-root, & .MuiStepLabel-labelContainer': { minWidth: 0 },
+                    '& .MuiStepIcon-root.Mui-active': {
+                      outline: '2px solid',
+                      outlineColor: 'primary.light',
+                      outlineOffset: 1,
+                      borderRadius: '50%',
+                    },
+                  }),
+                  '& .MuiStepConnector-line': { borderTopStyle: 'solid !important' },
+                  '& .MuiStepLabel-label': {
+                    typography: 'caption',
+                    ...(inlineStepLabels && {
+                      display: 'block',
+                      whiteSpace: 'nowrap',
+                      textOverflow: 'ellipsis',
+                    }),
+                    mt: { xs: '0 !important', sm: inlineStepLabels ? 0 : '4px !important' },
+                    position: { xs: 'absolute', sm: 'static' },
+                    width: { xs: '1px', sm: 'auto' },
+                    height: { xs: '1px', sm: 'auto' },
+                    minWidth: { xs: 0, sm: 'auto' },
+                    overflow: { xs: 'hidden', sm: inlineStepLabels ? 'hidden' : 'visible' },
+                    clipPath: { xs: 'inset(50%)', sm: 'none' },
+                  },
+                  '& .MuiStepIcon-root.Mui-active, & .MuiStepIcon-root.Mui-completed': {
+                    color: 'primary.main',
+                  },
+                  '& .MuiStepConnector-root.Mui-active .MuiStepConnector-line, & .MuiStepConnector-root.Mui-completed .MuiStepConnector-line':
+                    {
+                      borderColor: 'primary.main',
+                    },
+                }}
               >
-                {isStepper ? (
-                  currentSections.length ? (
-                    currentSections.map(renderSection)
-                  ) : (
-                    <Typography color="text.secondary">
-                      No visible sections are available.
-                    </Typography>
-                  )
-                ) : (
-                  visibleSections.map(renderSection)
+                <Scrollbar sx={{ flexGrow: 0 }}>
+                  <CustomStepper
+                    ariaLabel="Application form sections"
+                    density={inlineStepLabels ? 'compact' : 'standard'}
+                    steps={visibleSteps.map((step) => step.name)}
+                    activeStep={safeActiveStep}
+                    stepStates={visibleSteps.map((_, index) =>
+                      completedSteps.includes(index) ? 'completed' : 'pending'
+                    )}
+                    disabled={interactionLocked}
+                    onStepClick={changeStep}
+                  />
+                </Scrollbar>
+                <Typography
+                  variant="caption"
+                  sx={{ display: { xs: 'block', sm: 'none' }, textAlign: 'center', mt: 0.5 }}
+                >
+                  {visibleSteps[safeActiveStep]?.name}
+                </Typography>
+              </Box>
+            )}
+            {!compact && (
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2 }}>
+                {form.status === 1 ? 'Submitted' : form.status === 2 ? 'Reopened' : 'Draft'}
+              </Typography>
+            )}
+            <Box
+              component={scrollFormBody ? Scrollbar : 'div'}
+              ref={fixedActionFooter ? registrationScroll : undefined}
+              {...(fixedActionFooter && {
+                role: 'region',
+                'aria-label': 'Registration form content',
+              })}
+              sx={scrollFormBody ? { flex: '1 1 auto', minHeight: 0 } : { display: 'contents' }}
+            >
+              {supportedLanguages.length > 1 && (
+                <Stack direction="row" justifyContent="flex-end" sx={{ mb: 2 }}>
+                  <CustomSelect
+                    size="small"
+                    label="Form Language"
+                    disabled={interactionLocked}
+                    value={language}
+                    options={supportedLanguages.map((code) => ({
+                      value: code,
+                      label: getAdmissionLanguageLabel(code),
+                    }))}
+                    onChange={(value) => setLanguage(String(value))}
+                    sx={{ width: { xs: 1, sm: 220 } }}
+                  />
+                </Stack>
+              )}
+              <Stack
+                direction={compact ? 'column' : { xs: 'column', md: 'row' }}
+                spacing={compact ? 1.5 : 3}
+                alignItems="stretch"
+              >
+                {!compact && showStepNavigation && visibleSteps.length > 0 && (
+                  <Box sx={{ width: compact ? 1 : { xs: 1, md: 220 }, flexShrink: 0, minWidth: 0 }}>
+                    <AdmissionFormStepNavigation
+                      activeStep={safeActiveStep}
+                      steps={visibleSteps.map((step) => ({ id: step.id, name: step.name }))}
+                      disabled={interactionLocked}
+                      orientation={compact ? 'horizontal' : 'responsive'}
+                      compact={compact}
+                      completedSteps={completedSteps}
+                      onStepChange={changeStep}
+                    />
+                  </Box>
                 )}
-              </FormFieldSpacing>
-            </Stack>
-            {documents && (!isStepper || safeActiveStep === visibleSteps.length - 1) && (
-              <Stack sx={{ mt: 2 }}>{documents}</Stack>
-            )}
-            {beforeActions && <Box sx={{ mt: 1.5 }}>{beforeActions}</Box>}
-            {!currentSections.length && sectionActions && (
-              <Stack direction="row" justifyContent="flex-end" sx={{ mt: 1 }}>
-                {sectionActions}
+                {fixedActionFooter && isStepper && activeStepId ? (
+                  <FormSlider
+                    step={safeActiveStep}
+                    stepKey={activeStepId}
+                    steps={visibleSteps}
+                    appear={stepTransition?.id === activeStepId}
+                    isBackClick={Boolean(stepTransition?.backwards)}
+                    containerProps={{ sx: { p: 0, minWidth: 0, overflowX: 'clip' } }}
+                  >
+                    {sectionContent}
+                  </FormSlider>
+                ) : (
+                  sectionContent
+                )}
               </Stack>
-            )}
+              {documents && (!isStepper || safeActiveStep === visibleSteps.length - 1) && (
+                <Stack sx={{ mt: 2 }}>{documents}</Stack>
+              )}
+              {beforeActions && <Box sx={{ mt: 1.5 }}>{beforeActions}</Box>}
+              {!currentSections.length && sectionActions && (
+                <Stack direction="row" justifyContent="flex-end" sx={{ mt: 1 }}>
+                  {sectionActions}
+                </Stack>
+              )}
+            </Box>
           </Box>
           <Stack
             direction="row"
@@ -1037,18 +1152,19 @@ export function ApplicationRuntimeFormCore({
             justifyContent="flex-end"
             sx={{
               mt: compact ? 'auto' : 3,
-              pt: compact ? 1 : 2,
+              ...(fixedActionFooter ? { py: 0.5 } : { pt: compact ? 1 : 2 }),
               borderTop: 1,
               borderColor: 'divider',
-              ...(correctionMode && { flexShrink: 0 }),
-              ...(compact && {
-                position: 'sticky',
-                bottom: 0,
-                bgcolor: 'background.paper',
-                pt: 1,
-                pb: 0.5,
-                zIndex: 1,
-              }),
+              ...((correctionMode || fixedActionFooter) && { flexShrink: 0 }),
+              ...(compact &&
+                !fixedActionFooter && {
+                  position: 'sticky',
+                  bottom: 0,
+                  bgcolor: 'background.paper',
+                  pt: 1,
+                  pb: 0.5,
+                  zIndex: 1,
+                }),
             }}
           >
             {errors
@@ -1156,7 +1272,7 @@ export function ApplicationRuntimeFormCore({
                         (correctionMode ? 'Save Corrections' : 'Submit Application'))}
                   </LoadingButton>
                 ))}
-              {!correctionMode &&
+              {(!correctionMode || inlineCorrection) &&
                 !readOnly &&
                 application.status === 1 &&
                 canReopen &&

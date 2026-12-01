@@ -140,6 +140,13 @@ describe('admission inquiry columns', () => {
     });
   });
 
+  it.each([6, 7, 8])('uses the red label for Not Interested status %s', (status) => {
+    const column = buildAdmissionInquiryColumns(columnOptions).find(({ id }) => id === 'status');
+    expect(column?.render?.(status, inquiry())).toMatchObject({
+      props: { color: 'error', children: 'Not Interested' },
+    });
+  });
+
   it('separates edit and follow-up with a disabled handoff for Pending', () => {
     const actions = getAdmissionInquiryActions(
       inquiry({ applicantId: 'applicant-1', admissionOfferingId: 'offering-1' }),

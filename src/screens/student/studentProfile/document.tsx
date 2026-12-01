@@ -16,7 +16,7 @@ import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import { Box, Stack, Button, Skeleton, Typography, LinearProgress } from '@mui/material';
+import { Box, Stack, Button, Skeleton, Typography } from '@mui/material';
 import { useGetStudentAdmissionEvidenceQuery } from 'src/redux/student/admissions/student-admission-evidence-api';
 import { useDownloadAdmissionDocumentMutation } from 'src/redux/student/admissions/admission-document-download-api';
 import { useDocumentPermissions } from 'src/screens/student/admissions/document-verification/use-document-permissions';
@@ -413,8 +413,11 @@ const Document = ({ student }: StudentTabsComponentType) => {
       },
     },
   ];
-  const isLoading = documents.isLoading || (canViewEvidence && evidence.isLoading);
   const isFetching = documents.isFetching || (canViewEvidence && evidence.isFetching);
+  const isLoading =
+    documents.isLoading ||
+    (canViewEvidence && evidence.isLoading) ||
+    (isFetching && data.length === 0);
   const failures = (
     <Stack spacing={1} sx={{ width: 1 }}>
       {documents.isError && (
@@ -455,7 +458,6 @@ const Document = ({ student }: StudentTabsComponentType) => {
         </StudentFeedback>
       ) : (
         <>
-          {isFetching && !isLoading && <LinearProgress aria-label="Refreshing student documents" />}
           {!canViewEvidence && (
             <StudentFeedback notificationKey="STU-0748" presentation="inline" severity="info">
               Admission document access is required to view retained admission documents.
@@ -471,6 +473,7 @@ const Document = ({ student }: StudentTabsComponentType) => {
             data={data}
             columns={columns}
             isLoading={isLoading}
+            isRefreshing={isFetching && !isLoading}
             searchFieldProps={{
               placeholder: 'Search documents...',
               inputProps: { 'aria-label': 'Search student documents' },

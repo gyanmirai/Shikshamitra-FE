@@ -77,8 +77,3 @@ export function assessmentEnteredTotal(
     })
   );
 }
-
-/** Identical profile names alone cannot establish identical columns, limits or pass rules. */
-export function assessmentProfileKey(profile: AssessmentEffectiveProfile | null) {
-  return profile ? JSON.stringify(profile) : 'single-result';
-}

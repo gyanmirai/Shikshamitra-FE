@@ -9,8 +9,9 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { LoadingButton } from 'src/components/loading-button';
+import { skeletonReducedMotionSx } from 'src/theme/styles/skeleton';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
-import { Alert, Stack, Button, Typography, LinearProgress } from '@mui/material';
+import { Alert, Stack, Button, Skeleton, Typography } from '@mui/material';
 import { useLazyGetHouseDivisionsQuery } from 'src/redux/student/house-management/house-management-api';
 
 type Props = {
@@ -90,7 +91,17 @@ export default function DivisionLeaderDialog({
                 {lookupError}
               </Alert>
             ) : (
-              <LinearProgress aria-label="Loading division leader" />
+              <Stack
+                role="status"
+                aria-label="Loading division leader"
+                aria-busy
+                spacing={1}
+                sx={skeletonReducedMotionSx}
+              >
+                <Skeleton width="45%" height={24} />
+                <Skeleton width="65%" height={22} />
+                <Skeleton width="55%" height={22} />
+              </Stack>
             ))}
           {reviewed !== undefined && !reviewed?.canManage && (
             <Alert severity="warning">Full division scope is required to change the leader.</Alert>

@@ -59,11 +59,11 @@ export function AssessmentWorkbenchAttempt({
       </Stack>
       <DetailGrid desktopColumns={2} desktopMinWidth={680}>
         <DetailField
-          label="Session"
+          label="Slot Name"
           labelAppearance="standard"
           value={
             attempt.sessionName ||
-            (attempt.sessionId ? 'Scheduled session' : 'No scheduled session')
+            (attempt.sessionId ? 'Scheduled slot' : 'No scheduled slot')
           }
         />
         <DetailField

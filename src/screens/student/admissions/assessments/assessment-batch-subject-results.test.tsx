@@ -18,7 +18,6 @@ import { AssessmentBatchDialog } from './assessment-batch-dialog';
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
-  draft: vi.fn(),
   result: vi.fn(),
   other: vi.fn(),
   closed: vi.fn(),
@@ -53,7 +52,6 @@ vi.mock('src/components/iconify/iconify', () => ({ Iconify: () => <span aria-hid
 vi.mock('src/redux/student/admissions/admission-assessments-api', () => ({
   admissionAssessmentsApi: { useLazyGetApplicationAssessmentQuery: () => [mocks.get] },
   useRecordAssessmentResultMutation: () => [mocks.result],
-  useSaveAssessmentResultDraftMutation: () => [mocks.draft],
   useRecordAssessmentAttendanceMutation: () => [mocks.other],
 }));
 vi.mock('src/redux/student/admissions/admission-applications-api', () => ({
@@ -154,20 +152,20 @@ function makeRow(
     assessment,
   };
 }
-function persist(input: AssessmentResultInput, draft: boolean) {
+function persist(input: AssessmentResultInput) {
   const key = input.attemptId.replace('attempt-', '');
   const current = mocks.state.get(key)!;
   const updated: ApplicationAssessment = {
     ...current,
-    canComplete: !draft,
-    canRecordResult: draft,
+    canComplete: true,
+    canRecordResult: false,
     attempts: [
       {
         ...current.attempts[0],
-        concurrencyStamp: `${draft ? 'draft' : 'submitted'}-${key}`,
+        concurrencyStamp: `submitted-${key}`,
         subjectScores: input.subjectScores,
-        status: draft ? 'pending' : 'completed',
-        outcome: draft ? 'pending' : 'passed',
+        status: 'completed',
+        outcome: 'passed',
         notes: input.notes,
       },
     ],
@@ -181,11 +179,8 @@ beforeEach(() => {
   mocks.get.mockImplementation(({ stageInstanceId }) => ({
     unwrap: async () => mocks.state.get(stageInstanceId),
   }));
-  mocks.draft.mockImplementation((input: AssessmentResultInput) => ({
-    unwrap: async () => persist(input, true),
-  }));
   mocks.result.mockImplementation((input: AssessmentResultInput) => ({
-    unwrap: async () => persist(input, false),
+    unwrap: async () => persist(input),
   }));
 });
 const setup = (rows: AssessmentRosterItem[]) =>
@@ -195,7 +190,7 @@ const setup = (rows: AssessmentRosterItem[]) =>
     </ThemeProvider>
   );
 
-it('keeps mixed class profiles separate, saves partial drafts, then submits complete marks with fresh stamps', async () => {
+it('shows mixed scoring in one table and saves each row with its own scoring rules', async () => {
   const rows = [
     makeRow('one', 'Class 1', [
       { code: 'english', name: 'English', totalMarks: 50, passingMarks: 10 },
@@ -205,37 +200,54 @@ it('keeps mixed class profiles separate, saves partial drafts, then submits comp
       { code: 'science', name: 'Science', totalMarks: 50, passingMarks: 10 },
     ]),
   ];
+  const single = makeRow('single', 'Class 1', []);
+  single.assessment = {
+    ...single.assessment,
+    policy: assessmentResponse.policy,
+    effectiveProfile: undefined,
+    canSaveResultDraft: false,
+    attempts: single.assessment.attempts.map((attempt) => ({
+      ...attempt,
+      effectiveProfile: undefined,
+    })),
+  };
+  mocks.state.set(single.stageInstanceId, single.assessment);
+  rows.push(single);
+  const [firstRow] = rows;
+  firstRow.assessment.attempts[0].subjectScores = [{ code: 'english', marks: 12.25 }];
   setup(rows);
-  expect(screen.getAllByTestId('batch-profile-table')).toHaveLength(2);
-  const first = within(screen.getByRole('group', { name: 'Applicant one' }));
-  const second = within(screen.getByRole('group', { name: 'Applicant two' }));
+  const table = within(screen.getByTestId('batch-profile-table'));
+  const first = within(table.getByRole('group', { name: 'Applicant one' }));
+  const second = within(table.getByRole('group', { name: 'Applicant two' }));
+  const third = within(table.getByRole('group', { name: 'Applicant single' }));
+  expect(first.queryByText(/APP-one|Class 1/)).not.toBeInTheDocument();
+  expect(table.queryByText(/Passing:|Total Entered/i)).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Save Drafts' })).not.toBeInTheDocument();
+  expect(first.queryByText('Class 1 entrance')).not.toBeInTheDocument();
   expect(first.queryByRole('textbox', { name: /Science/ })).not.toBeInTheDocument();
   expect(second.queryByRole('textbox', { name: /Maths/ })).not.toBeInTheDocument();
-  fireEvent.change(first.getByRole('textbox', { name: /English/ }), { target: { value: '12.25' } });
+  expect(third.getByRole('textbox', { name: 'Marks / 100' })).toBeVisible();
+  expect(first.getByRole('textbox', { name: /English/ })).toHaveValue('12.25');
   fireEvent.change(second.getByRole('textbox', { name: /Science/ }), { target: { value: '40' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save Drafts' }));
-  await waitFor(() => expect(mocks.draft).toHaveBeenCalledTimes(2));
-  expect(mocks.draft.mock.calls[0][0]).toMatchObject({
-    concurrencyStamp: 'reviewed',
-    subjectScores: [
-      { code: 'english', marks: 12.25 },
-      { code: 'maths', marks: null },
-    ],
-  });
-  await waitFor(() => expect(screen.getAllByText('Draft Saved')).toHaveLength(2));
   fireEvent.change(first.getByRole('textbox', { name: /Maths/ }), { target: { value: '40' } });
+  fireEvent.change(third.getByRole('textbox', { name: 'Marks / 100' }), { target: { value: '65' } });
   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
-  await waitFor(() => expect(mocks.result).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(mocks.result).toHaveBeenCalledTimes(3));
   expect(mocks.result.mock.calls[0][0]).toMatchObject({
-    concurrencyStamp: 'draft-one',
+    concurrencyStamp: 'reviewed',
     subjectScores: [
       { code: 'english', marks: 12.25 },
       { code: 'maths', marks: 40 },
     ],
   });
   expect(mocks.result.mock.calls[1][0]).toMatchObject({
-    concurrencyStamp: 'draft-two',
+    concurrencyStamp: 'reviewed',
     subjectScores: [{ code: 'science', marks: 40 }],
+  });
+  expect(mocks.result.mock.calls[2][0]).toMatchObject({
+    attemptId: 'attempt-single',
+    concurrencyStamp: 'reviewed',
+    marks: 65,
   });
 });
 
@@ -245,7 +257,7 @@ it('reconciles a lost final response by exact subject scores without sending a s
   ]);
   mocks.result.mockImplementation((input: AssessmentResultInput) => ({
     unwrap: async () => {
-      persist(input, false);
+      persist(input);
       throw new Error('Response lost');
     },
   }));
@@ -291,18 +303,6 @@ it('validates only entered rows without submitting the native form or requiring 
   expect(mocks.result).not.toHaveBeenCalled();
   expect(mocks.nativeSubmit).not.toHaveBeenCalled();
   expect(invalid).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Save Drafts' }));
-  await waitFor(() => expect(mocks.draft).toHaveBeenCalledOnce());
-  expect(mocks.draft).toHaveBeenCalledWith(
-    expect.objectContaining({
-      attemptId: 'attempt-five',
-      subjectScores: [
-        { code: 'maths', marks: 0 },
-        { code: 'science', marks: null },
-      ],
-    })
-  );
-  await waitFor(() => expect(screen.getByText('Draft Saved')).toBeVisible());
   fireEvent.change(science, { target: { value: '25' } });
   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
   await waitFor(() => expect(mocks.result).toHaveBeenCalledOnce());

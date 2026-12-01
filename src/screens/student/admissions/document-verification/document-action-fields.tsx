@@ -116,11 +116,6 @@ export function DocumentActionFields({
           and sends the evidence for review.
         </StudentFeedback>
       )}
-      {action === 'reject' && (
-        <StudentFeedback notificationKey="STU-0310" presentation="inline" severity="warning">
-          Explain what needs correcting so admissions staff can provide a replacement.
-        </StudentFeedback>
-      )}
       {action === 'waive' && (
         <StudentFeedback notificationKey="STU-0311" presentation="inline" severity="warning">
           This records an exception for this applicant. Explain why the requirement can be waived.

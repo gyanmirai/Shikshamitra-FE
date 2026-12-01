@@ -128,7 +128,7 @@ describe('assessment dialog dirty-state interactions', { timeout: 15000 }, () =>
       const { store, closed } = setup(kind);
       await userEvent.type(
         screen.getByRole('textbox', {
-          name: kind === 'session' ? /Session Name/ : 'Notes / Reason',
+          name: kind === 'session' ? /Slot Name/ : 'Notes / Reason',
         }),
         'Keep these notes'
       );

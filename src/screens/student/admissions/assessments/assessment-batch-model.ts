@@ -7,7 +7,6 @@ import type {
 import { assessmentErrorMessage } from './assessment-utils';
 import { latestAssessmentAttempt } from './assessment-action-model';
 import {
-  assessmentProfileKey,
   assessmentResultProfile,
   assessmentSubjectPayload,
   validateAssessmentSubjectValues,
@@ -27,11 +26,10 @@ export type AssessmentBatchResult = {
   stageInstanceId: string;
   success: boolean;
   message: string;
-  draft?: boolean;
 };
 
 export type AssessmentBatchWriteIntent = {
-  action: 'attendance' | 'result' | 'resultDraft';
+  action: 'attendance' | 'result';
   attemptId: string;
   attendance?: 'present' | 'absent';
   marks?: number;
@@ -44,12 +42,11 @@ export function assessmentBatchWriteIntent(
   action: 'attendance' | 'result',
   row: AssessmentRosterItem,
   attemptId: string,
-  value: AssessmentBatchValue,
-  draft = false
+  value: AssessmentBatchValue
 ): AssessmentBatchWriteIntent {
   const profile = assessmentResultProfile(row.assessment, latestAssessmentAttempt(row.assessment));
   return {
-    action: action === 'result' && draft ? 'resultDraft' : action,
+    action,
     attemptId,
     notes: value.notes.trim(),
     ...(action === 'attendance'
@@ -79,10 +76,10 @@ export function assessmentBatchIntentApplied(
       )
     )
       return false;
-    return intent.action === 'resultDraft'
-      ? attempt.status === 'pending' && attempt.outcome === 'pending'
-      : ['completed', 'pendingReview'].includes(attempt.status) &&
-          ['passed', 'failed'].includes(attempt.outcome);
+    return (
+      ['completed', 'pendingReview'].includes(attempt.status) &&
+      ['passed', 'failed'].includes(attempt.outcome)
+    );
   }
   return intent.action === 'attendance'
     ? attempt.attendance === intent.attendance
@@ -95,8 +92,7 @@ export function assessmentBatchIntentApplied(
 export function validateAssessmentBatchValue(
   action: AssessmentBatchAction,
   row: AssessmentRosterItem,
-  value: AssessmentBatchValue,
-  draft = false
+  value: AssessmentBatchValue
 ) {
   if (!row.isActive || !row.assessment.policy) return 'This assessment is read-only.';
   if (value.notes.trim().length > 1024) return 'Notes cannot exceed 1,024 characters.';
@@ -109,9 +105,7 @@ export function validateAssessmentBatchValue(
       latestAssessmentAttempt(row.assessment)
     );
     if (profile)
-      return (
-        Object.values(validateAssessmentSubjectValues(profile, value.subjectScores, draft))[0] ?? ''
-      );
+      return Object.values(validateAssessmentSubjectValues(profile, value.subjectScores))[0] ?? '';
     if (policy.scoringMode === 'subjects')
       return 'The class assessment profile is unavailable. Refresh before recording results.';
     if (
@@ -126,27 +120,6 @@ export function validateAssessmentBatchValue(
       return 'Select Passed or Failed.';
   }
   return '';
-}
-
-export function groupAssessmentBatchRows(rows: AssessmentRosterItem[]) {
-  const groups = new Map<string, { key: string; label: string; rows: AssessmentRosterItem[] }>();
-  rows.forEach((row) => {
-    const profile = assessmentResultProfile(
-      row.assessment,
-      latestAssessmentAttempt(row.assessment)
-    );
-    const key = `${row.className ?? row.offeringName ?? ''}:${assessmentProfileKey(profile)}`;
-    const group = groups.get(key) ?? {
-      key,
-      label: [row.className ?? row.offeringName, profile?.name ?? 'Single result']
-        .filter(Boolean)
-        .join(' · '),
-      rows: [],
-    };
-    group.rows.push(row);
-    groups.set(key, group);
-  });
-  return [...groups.values()];
 }
 
 /** Each item is independently governed; failed writes stay available for an explicit retry. */

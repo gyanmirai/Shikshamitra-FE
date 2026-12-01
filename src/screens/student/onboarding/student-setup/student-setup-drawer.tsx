@@ -34,11 +34,11 @@ import {
   Button,
   Drawer,
   Divider,
+  Skeleton,
   Accordion,
   IconButton,
   Typography,
   DialogActions,
-  LinearProgress,
   AccordionDetails,
   AccordionSummary,
 } from '@mui/material';
@@ -1116,9 +1116,11 @@ export default function StudentSetupDrawer({
               Activation commits placement and identifiers and creates enrollment for{' '}
               {activeStudent.studentName}.
             </Typography>
-            {activationPreviewQuery.isFetching ? (
-              <LinearProgress aria-label="Checking activation readiness" />
-            ) : null}
+            {activationPreviewQuery.isFetching && !activationPreviewQuery.isError && (
+              <Box role="status" aria-label="Checking activation readiness" aria-busy>
+                <Skeleton variant="text" width="65%" height={24} />
+              </Box>
+            )}
             {activationPreviewQuery.isError ? (
               <StudentFeedback
                 notificationKey="STU-1051"

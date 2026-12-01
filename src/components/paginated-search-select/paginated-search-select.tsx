@@ -89,6 +89,7 @@ export function PaginatedSearchSelect<
 
   const loading = internalLoading || isLoading;
   const [open, setOpen] = React.useState(false);
+  const fieldHelp = helperText || (searchError && <span role="alert">{searchError}</span>);
 
   const getOptionText = React.useCallback(
     (option: T | string) => {
@@ -143,6 +144,7 @@ export function PaginatedSearchSelect<
       open={open}
       onOpen={() => {
         if (clearSearchOnOpen) handleInputChange('');
+        else if (searchError) retry();
         setOpen(true);
       }}
       onClose={() => {
@@ -224,7 +226,7 @@ export function PaginatedSearchSelect<
               [
                 inputAriaDescribedBy,
                 params.inputProps['aria-describedby'],
-                searchError || helperText ? `${params.id}-helper-text` : undefined,
+                fieldHelp ? `${params.id}-helper-text` : undefined,
               ]
                 .filter(Boolean)
                 .join(' ') || undefined,
@@ -233,30 +235,8 @@ export function PaginatedSearchSelect<
           name={name}
           required={required}
           placeholder={placeholder}
-          error={error || Boolean(searchError)}
-          helperText={
-            searchError ? (
-              <Box
-                component="span"
-                role="alert"
-                sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
-              >
-                <span>{searchError}</span>
-                {!open && (
-                  <Button
-                    size="small"
-                    disabled={loading}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={retry}
-                  >
-                    Retry results
-                  </Button>
-                )}
-              </Box>
-            ) : (
-              helperText
-            )
-          }
+          error={error}
+          helperText={fieldHelp}
           InputProps={{
             ...params.InputProps,
             endAdornment: (

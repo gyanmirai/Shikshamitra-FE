@@ -37,6 +37,28 @@ describe('DocumentTableActions', () => {
     expect(screen.queryByRole('button', { name: 'Download' })).not.toBeInTheDocument();
   });
 
+  it('shows action-only help and opens the overflow menu from its trigger', async () => {
+    const user = userEvent.setup();
+    renderDocumentUi(
+      <DocumentTableActions
+        requirement={{ ...documentSummary.requirements[0], evidence: [documentEvidence] }}
+        permissions={permissions}
+        onView={vi.fn()}
+        readOnly
+      />
+    );
+    const view = screen.getByRole('button', { name: 'View Document For Birth certificate' });
+    const more = screen.getByRole('button', { name: 'More Actions For Birth certificate' });
+    await user.hover(view);
+    expect(await screen.findByRole('tooltip', { name: 'View document' })).toBeVisible();
+    await user.hover(more);
+    expect(await screen.findByRole('tooltip', { name: 'More actions' })).toBeVisible();
+    await user.click(more);
+    expect(screen.getByRole('menuitem', { name: 'History' })).toBeVisible();
+    await user.keyboard('{Escape}');
+    expect(more).toHaveFocus();
+  });
+
   it('prefers right-side heading help for Student photograph history', async () => {
     renderDocumentUi(
       <DocumentTableActions
@@ -66,7 +88,7 @@ describe('DocumentTableActions', () => {
     expect(
       screen.getByRole('button', { name: 'View Document For Birth certificate' })
     ).toBeDisabled();
-    const upload = screen.getByRole('button', { name: 'Upload Document for Birth certificate' });
+    const upload = screen.getByRole('button', { name: 'Upload document for Birth certificate' });
     expect(upload).toHaveTextContent('');
     await userEvent.click(upload);
     expect(onAction).toHaveBeenCalledExactlyOnceWith('upload');
@@ -104,7 +126,7 @@ describe('DocumentTableActions', () => {
       />
     );
     expect(
-      screen.getByRole('button', { name: 'Upload Replacement for Birth certificate' })
+      screen.getByRole('button', { name: 'Upload replacement for Birth certificate' })
     ).toBeDisabled();
     await userEvent.click(
       screen.getByRole('button', { name: 'View Document For Birth certificate' })
@@ -127,7 +149,7 @@ describe('DocumentTableActions', () => {
       />
     );
     expect(
-      screen.queryByRole('button', { name: 'Upload Document for Birth certificate' })
+      screen.queryByRole('button', { name: 'Upload document for Birth certificate' })
     ).not.toBeInTheDocument();
   });
 

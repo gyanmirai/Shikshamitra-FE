@@ -6,11 +6,11 @@ import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
 import { formatStr } from 'src/utils/format-time';
 import { RouterLink } from 'src/routes/components';
+import { Box, Paper, Button } from '@mui/material';
 import { formatDateOnly } from 'src/utils/date-only';
 import { studentPaths } from 'src/constants/student-menu';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { Box, Paper, Button, LinearProgress } from '@mui/material';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { readDashboardAcademicScope } from 'src/utils/student-dashboard-drilldown';
@@ -91,7 +91,6 @@ export default function AttendanceRegisterQueue() {
         </StudentFeedback>
       )}
       <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden', position: 'relative' }}>
-        {data && query.isFetching && <LinearProgress aria-label="Refreshing pending registers" />}
         <CustomizableTable
           tableId="student-attendance-pending-registers"
           tableTitle="Pending attendance registers"
@@ -132,7 +131,8 @@ export default function AttendanceRegisterQueue() {
           ]}
           data={data?.items ?? []}
           totalCount={data?.totalCount ?? 0}
-          isLoading={Boolean(academicYearId) && (query.isLoading || (query.isFetching && !data))}
+          isLoading={Boolean(academicYearId) && query.isFetching && !data && !query.isError}
+          isRefreshing={query.isFetching && Boolean(data)}
           isSearch={false}
           isFilter={false}
           serverSidePagination

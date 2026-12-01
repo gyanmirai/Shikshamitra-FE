@@ -4,9 +4,9 @@ import * as Yup from 'yup';
 import { useFormik } from 'formik';
 import { createPortal } from 'react-dom';
 import { Iconify } from 'src/components/iconify';
-import { useId, useState, useEffect } from 'react';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
+import { useId, useRef, useState, useEffect } from 'react';
 import { EmptyContent } from 'src/components/empty-content';
 import { FormBusyRegion } from 'src/components/form-busy-region';
 import { StudentFeedback } from 'src/components/student-feedback';
@@ -14,23 +14,36 @@ import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { Box, Stack, Button, Skeleton, Typography } from '@mui/material';
 import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
+import { useGetAdmissionJoiningDateQuery } from 'src/redux/student/admissions/admission-joining-date-api';
 import {
   FeeStructureSelect,
+  FeeStructureEditor,
   FeeHeadSelectionRow,
-  FeeHeadSelectionGroup,
   FeeHeadSelectionAmount,
 } from 'src/components/fee-structure-selection';
 import {
   useSaveAdmissionFeeSelectionMutation,
   useGetAdmissionFeeSelectionCandidatesQuery,
 } from 'src/redux/student/admissions/admission-fee-selection-api';
+import {
+  AssignmentStructureFacts,
+  AssignmentStructureSection,
+  AssignmentProrationSection,
+  AssignmentFeesAndDatesSection,
+} from 'src/screens/finance/FeeStructureAssign/Components/AssignmentFeesAndDatesSection';
 
+import { useAdmissionJoiningDate } from './use-admission-joining-date';
+import { AdmissionProrationFields } from './admission-proration-fields';
+import { AdmissionPaymentActionRow } from './admission-payment-action-row';
 import { useAdmissionUnsavedChanges } from '../use-admission-unsaved-changes';
+import { useAssignmentDraft, AdmissionAssignmentEditor } from './admission-assignment-editor';
 import {
   AdmissionFeeHeads,
   AdmissionFeeSelectionSummary,
   formatAdmissionFeeHeadAmount,
 } from './admission-fee-selection-summary';
+
+import type { ConfirmedAdmissionAssignmentDraft } from './admission-assignment-editor';
 
 export type AdmissionFeeSelectionEditorState = { dirty: boolean; busy: boolean };
 type Props = {
@@ -40,6 +53,10 @@ type Props = {
   onEditorStateChange?: (state: AdmissionFeeSelectionEditorState) => void;
   compact?: boolean;
   actionsElement?: HTMLElement | null;
+  canViewFinance?: boolean;
+  canEditFinance?: boolean;
+  canOverridePolicies?: boolean;
+  onDraftConfirmed?: (draft: ConfirmedAdmissionAssignmentDraft) => void;
 };
 
 export function AdmissionFeeSelectionEditor({
@@ -49,6 +66,10 @@ export function AdmissionFeeSelectionEditor({
   onEditorStateChange,
   compact = false,
   actionsElement,
+  canViewFinance = false,
+  canEditFinance = false,
+  canOverridePolicies = false,
+  onDraftConfirmed,
 }: Props) {
   const formId = useId();
   const candidates = useGetAdmissionFeeSelectionCandidatesQuery(state.applicationId, {
@@ -56,6 +77,9 @@ export function AdmissionFeeSelectionEditor({
   });
   const [save, saving] = useSaveAdmissionFeeSelectionMutation();
   const [saveError, setSaveError] = useState<string>();
+  const submittedDraft = useRef<Pick<ConfirmedAdmissionAssignmentDraft, 'request' | 'date'> | null>(
+    null
+  );
   const formik = useFormik({
     initialValues: {
       structureId: state.selection?.structureId ?? '',
@@ -94,7 +118,16 @@ export function AdmissionFeeSelectionEditor({
         return;
       }
       try {
-        await save({ applicationId: state.applicationId, ...values }).unwrap();
+        const saved = await save({ applicationId: state.applicationId, ...values }).unwrap();
+        const draft = submittedDraft.current;
+        if (saved?.selection && draft) {
+          onDraftConfirmed?.({
+            ...draft,
+            applicationId: state.applicationId,
+            savedAt: saved.selection.savedAt,
+            date: { ...draft.date, concurrencyStamp: saved.concurrencyStamp },
+          });
+        }
         shikshaMitraToast.success({ message: 'Fee structure confirmed with the application.' });
         onClose();
       } catch (error) {
@@ -105,7 +138,6 @@ export function AdmissionFeeSelectionEditor({
       }
     },
   });
-  useAdmissionUnsavedChanges(true, formik.dirty);
   const { resetForm, dirty } = formik;
   const currentStructureId = formik.values.structureId;
   useEffect(() => {
@@ -118,16 +150,53 @@ export function AdmissionFeeSelectionEditor({
   const chosen = candidates.currentData?.find(
     (item) => item.structureId === formik.values.structureId
   );
+  const draftStructureId = compact && canViewFinance ? chosen?.structureId : undefined;
+  const draftQuery = useGetAdmissionJoiningDateQuery(
+    { applicationId: state.applicationId, draftStructureId: draftStructureId ?? '' },
+    { skip: !draftStructureId }
+  );
+  const draftState = draftStructureId ? draftQuery.currentData : undefined;
+  const loadingAssignment = Boolean(
+    draftStructureId &&
+    !draftState &&
+    (draftQuery.isLoading || draftQuery.isFetching || draftQuery.isUninitialized)
+  );
+  const assignment = useAssignmentDraft(
+    draftState?.assignmentEditor,
+    draftState && {
+      id: chosen?.academicYearId,
+      startDate: draftState.academicYearStartDate,
+      endDate: draftState.academicYearEndDate,
+    },
+    state.applicationId,
+    { expectedStructureId: draftStructureId, optionalHeadIds: formik.values.optionalHeadIds }
+  );
+  const joiningDate = useAdmissionJoiningDate(state.applicationId, {
+    enabled: Boolean(draftStructureId),
+    defaultToToday: true,
+    draftStructureId,
+    assignmentConfiguration: assignment?.configuration,
+    assignmentInputsReady: Boolean(assignment?.ready),
+    variableFeeHeads: assignment?.variableFeeHeads,
+  });
+  const draftDirty =
+    formik.dirty ||
+    Boolean(
+      assignment?.dirty ||
+      joiningDate.hasUnsavedDateEdit ||
+      joiningDate.editedPolicyVersionId !== undefined
+    );
+  useAdmissionUnsavedChanges(true, draftDirty);
   const busy = saving.isLoading || formik.isSubmitting;
-  const closeGuard = useUnsavedNavigation(formik.dirty, {
+  const closeGuard = useUnsavedNavigation(draftDirty, {
     blockNavigation: busy,
     guardContextChanges: true,
     renderConfirmation: (keepEditing, discard) =>
       renderUnsavedConfirmation(keepEditing, discard, { busy }),
   });
   useEffect(() => {
-    onEditorStateChange?.({ dirty: formik.dirty, busy });
-  }, [formik.dirty, busy, onEditorStateChange]);
+    onEditorStateChange?.({ dirty: draftDirty, busy });
+  }, [draftDirty, busy, onEditorStateChange]);
   useEffect(
     () => () => {
       onEditorStateChange?.({ dirty: false, busy: false });
@@ -158,13 +227,43 @@ export function AdmissionFeeSelectionEditor({
 
   const renderActions = (actions: React.ReactNode) =>
     actionsElement ? createPortal(actions, actionsElement) : actions;
+  const pinSelectedTotal = Boolean(assignment && actionsElement);
+
+  const structureSelect = (
+    <FeeStructureSelect
+      label={compact ? undefined : 'Fee Structure *'}
+      required={compact}
+      value={formik.values.structureId}
+      disabled={fieldsDisabled}
+      options={structureOptions}
+      onChange={changeStructure}
+      error={Boolean(structureError)}
+      helperText={
+        structureError ||
+        (compact ? undefined : 'Published structures matching the application year and class.')
+      }
+    />
+  );
 
   return (
     <Box
       component="form"
       id={formId}
       noValidate
-      onSubmit={formik.handleSubmit}
+      onSubmit={(event) => {
+        submittedDraft.current = assignment
+          ? {
+              request: assignment.request,
+              date: {
+                joiningDate: joiningDate.hasUnsavedDateEdit
+                  ? joiningDate.date || undefined
+                  : undefined,
+                prorationPolicyVersionId: joiningDate.editedPolicyVersionId,
+              },
+            }
+          : null;
+        formik.handleSubmit(event);
+      }}
       sx={{ position: 'relative', display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}
       aria-busy={busy || candidates.isFetching}
     >
@@ -245,69 +344,102 @@ export function AdmissionFeeSelectionEditor({
                 }}
               >
                 {!compact && <Typography variant="subtitle2">Select Fee Structure</Typography>}
-                <FeeStructureSelect
-                  label={compact ? undefined : 'Fee Structure *'}
-                  required={compact}
-                  value={formik.values.structureId}
-                  disabled={fieldsDisabled}
-                  options={structureOptions}
-                  onChange={changeStructure}
-                  error={Boolean(structureError)}
-                  helperText={
-                    structureError ||
-                    (compact
-                      ? undefined
-                      : 'Published structures matching the application year and class.')
-                  }
-                />
-                {compact && chosen && (
+                {compact ? (
+                  <AssignmentStructureSection>
+                    {structureSelect}
+                    {assignment && <AssignmentStructureFacts candidate={assignment.candidate} />}
+                  </AssignmentStructureSection>
+                ) : (
+                  structureSelect
+                )}
+                {loadingAssignment && (
+                  <Stack role="status" aria-label="Loading Fee Assignment" spacing={1.5}>
+                    <Skeleton variant="rounded" height={88} />
+                    <Skeleton variant="rounded" height={120} />
+                  </Stack>
+                )}
+                {draftStructureId && draftQuery.isError && (
+                  <StudentFeedback
+                    notificationKey="admission-fee-assignment-draft"
+                    presentation="persistent"
+                    severity="error"
+                  >
+                    Fee assignment settings could not be loaded.
+                    <Button size="small" onClick={() => draftQuery.refetch()}>
+                      Retry
+                    </Button>
+                  </StudentFeedback>
+                )}
+                {assignment && (
                   <>
-                    <FeeHeadSelectionGroup>
-                      {mandatoryHeads.length ? (
-                        mandatoryHeads.map((head) => (
-                          <FeeHeadSelectionRow
-                            key={head.feeHeadId}
-                            name={head.feeHeadName}
-                            amount={
-                              <FeeHeadSelectionAmount deferred={head.isVariable}>
-                                {formatAdmissionFeeHeadAmount(head, state.currency)}
-                              </FeeHeadSelectionAmount>
-                            }
-                          />
-                        ))
-                      ) : (
+                    <AssignmentProrationSection>
+                      <AdmissionProrationFields
+                        controller={joiningDate}
+                        compact
+                        sideBySide
+                        canOverridePolicies={canOverridePolicies}
+                        disabled={fieldsDisabled || !canEditFinance}
+                      />
+                    </AssignmentProrationSection>
+                    <AdmissionAssignmentEditor
+                      controller={assignment}
+                      disabled={fieldsDisabled || draftQuery.isFetching || draftQuery.isError}
+                      canCollect={canEditFinance && draftState?.canPreview === true}
+                      total={joiningDate.preview?.totalAmount}
+                      showSelectedFees={!pinSelectedTotal}
+                      lockOptionalSelection={false}
+                      optionalError={optionalError}
+                      onChange={(request) => {
+                        assignment.setRequest(request);
+                        if (request.selectedOptionalFeeHeadIds !== formik.values.optionalHeadIds)
+                          formik.setFieldValue(
+                            'optionalHeadIds',
+                            request.selectedOptionalFeeHeadIds
+                          );
+                      }}
+                    />
+                  </>
+                )}
+                {compact && chosen && !assignment && !loadingAssignment && (
+                  <AssignmentFeesAndDatesSection>
+                    <FeeStructureEditor
+                      heads={chosen.heads}
+                      optionalError={optionalError}
+                      emptyRequired={
                         <Typography variant="body2" color="text.secondary">
                           This structure has no mandatory fee heads.
                         </Typography>
+                      }
+                      renderRow={(head) => (
+                        <FeeHeadSelectionRow
+                          key={head.feeHeadId}
+                          name={head.feeHeadName}
+                          selection={
+                            head.isOptional
+                              ? {
+                                  checked: selectedOptionalIds.includes(head.feeHeadId),
+                                  disabled: fieldsDisabled,
+                                  onChange: (checked) =>
+                                    formik.setFieldValue(
+                                      'optionalHeadIds',
+                                      checked
+                                        ? [...selectedOptionalIds, head.feeHeadId]
+                                        : selectedOptionalIds.filter((id) => id !== head.feeHeadId)
+                                    ),
+                                }
+                              : undefined
+                          }
+                          amount={
+                            <FeeHeadSelectionAmount deferred={head.isVariable}>
+                              {head.isVariable
+                                ? 'Enter amount after confirming'
+                                : formatAdmissionFeeHeadAmount(head, state.currency)}
+                            </FeeHeadSelectionAmount>
+                          }
+                        />
                       )}
-                    </FeeHeadSelectionGroup>
-                    {optionalHeads.length > 0 && (
-                      <FeeHeadSelectionGroup optional error={optionalError}>
-                        {optionalHeads.map((head) => (
-                          <FeeHeadSelectionRow
-                            key={head.feeHeadId}
-                            name={head.feeHeadName}
-                            selection={{
-                              checked: selectedOptionalIds.includes(head.feeHeadId),
-                              disabled: fieldsDisabled,
-                              onChange: (checked) =>
-                                formik.setFieldValue(
-                                  'optionalHeadIds',
-                                  checked
-                                    ? [...selectedOptionalIds, head.feeHeadId]
-                                    : selectedOptionalIds.filter((id) => id !== head.feeHeadId)
-                                ),
-                            }}
-                            amount={
-                              <FeeHeadSelectionAmount deferred={head.isVariable}>
-                                {formatAdmissionFeeHeadAmount(head, state.currency)}
-                              </FeeHeadSelectionAmount>
-                            }
-                          />
-                        ))}
-                      </FeeHeadSelectionGroup>
-                    )}
-                  </>
+                    />
+                  </AssignmentFeesAndDatesSection>
                 )}
                 {!compact && chosen && (
                   <>
@@ -346,19 +478,21 @@ export function AdmissionFeeSelectionEditor({
                   </>
                 )}
               </Stack>
-              <AdmissionFeeSelectionSummary
-                selection={
-                  chosen && {
-                    structureName: chosen.structureName,
-                    revisionNumber: chosen.revisionNumber,
-                    currency: state.currency,
-                    heads: chosen.heads.filter(
-                      (head) =>
-                        !head.isOptional || formik.values.optionalHeadIds.includes(head.feeHeadId)
-                    ),
+              {!assignment && !loadingAssignment && (
+                <AdmissionFeeSelectionSummary
+                  selection={
+                    chosen && {
+                      structureName: chosen.structureName,
+                      revisionNumber: chosen.revisionNumber,
+                      currency: state.currency,
+                      heads: chosen.heads.filter(
+                        (head) =>
+                          !head.isOptional || formik.values.optionalHeadIds.includes(head.feeHeadId)
+                      ),
+                    }
                   }
-                }
-              />
+                />
+              )}
             </Box>
           )}
           {saveError && (
@@ -367,53 +501,53 @@ export function AdmissionFeeSelectionEditor({
             </StudentFeedback>
           )}
           {renderActions(
-            <Stack
-              direction="row"
-              spacing={1}
-              useFlexGap
-              flexWrap="wrap"
-              justifyContent="flex-end"
-              sx={actionsElement ? undefined : { mt: 'auto', pt: 1.5 }}
-            >
-              <Button
-                size="small"
-                color="inherit"
-                variant="outlined"
-                startIcon={<Iconify icon="mdi:close" width={16} />}
-                disabled={busy}
-                onClick={() => closeGuard.requestNavigation(onClose)}
+            <Box sx={{ width: 1, ...(!actionsElement && { mt: 'auto', pt: 1.5 }) }}>
+              <AdmissionPaymentActionRow
+                selectedTotal={
+                  pinSelectedTotal ? (joiningDate.preview?.totalAmount ?? null) : undefined
+                }
               >
-                Cancel
-              </Button>
-              {noCandidates ? (
                 <Button
                   size="small"
-                  variant="contained"
-                  disabled={busy || disabled || candidates.isFetching}
-                  onClick={() => candidates.refetch()}
-                  startIcon={<Iconify icon="mdi:refresh" width={16} />}
+                  color="inherit"
+                  variant="outlined"
+                  startIcon={<Iconify icon="mdi:close" width={16} />}
+                  disabled={busy}
+                  onClick={() => closeGuard.requestNavigation(onClose)}
                 >
-                  {candidates.isFetching ? 'Checking…' : 'Check Again'}
+                  Cancel
                 </Button>
-              ) : (
-                <Button
-                  size="small"
-                  type="submit"
-                  form={formId}
-                  variant="contained"
-                  startIcon={<Iconify icon="mdi:check" width={16} />}
-                  disabled={
-                    disabled ||
-                    busy ||
-                    candidates.isFetching ||
-                    candidates.isError ||
-                    !candidates.currentData?.length
-                  }
-                >
-                  {busy ? 'Saving…' : 'Confirm Fee Structure'}
-                </Button>
-              )}
-            </Stack>
+                {noCandidates ? (
+                  <Button
+                    size="small"
+                    variant="contained"
+                    disabled={busy || disabled || candidates.isFetching}
+                    onClick={() => candidates.refetch()}
+                    startIcon={<Iconify icon="mdi:refresh" width={16} />}
+                  >
+                    {candidates.isFetching ? 'Checking…' : 'Check Again'}
+                  </Button>
+                ) : (
+                  <Button
+                    size="small"
+                    type="submit"
+                    form={formId}
+                    variant="contained"
+                    startIcon={<Iconify icon="mdi:check" width={16} />}
+                    disabled={
+                      disabled ||
+                      busy ||
+                      candidates.isFetching ||
+                      candidates.isError ||
+                      loadingAssignment ||
+                      !candidates.currentData?.length
+                    }
+                  >
+                    {busy ? 'Saving…' : 'Confirm Fee Structure'}
+                  </Button>
+                )}
+              </AdmissionPaymentActionRow>
+            </Box>
           )}
         </Stack>
       </FormBusyRegion>

@@ -236,8 +236,8 @@ describe('single assessment workspace data scope', () => {
       admissionOfferingId: 'second',
       workflowStageDefinitionId: 'definition-second',
     });
-    expect(mocks.applicants.mock.lastCall?.[1]).toMatchObject({ skip: true });
-    expect(mocks.sessions.mock.lastCall?.[1]).toMatchObject({ skip: true });
+    expect(mocks.applicants.mock.lastCall?.[1]).toMatchObject({ skip: false });
+    expect(mocks.sessions.mock.lastCall?.[1]).toMatchObject({ skip: false });
     expect(mocks.update).not.toHaveBeenCalled();
   });
 

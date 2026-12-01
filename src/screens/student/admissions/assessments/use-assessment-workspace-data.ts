@@ -23,7 +23,6 @@ export function useAssessmentWorkspaceData(canView: boolean, pauseReads = false)
   const scopes = useGetAssessmentScopesQuery(undefined, { skip: !canView || pauseReads });
   const { scopeKey, setScope } = useAssessmentScope();
   const { state, href, update: updateWorkbench } = useAssessmentWorkbench();
-  const studentPanel = state.tab === 'applicants';
   const standardIds = useMemo(
     () => readAcademicFilterIds(academic.standardId),
     [academic.standardId]
@@ -60,7 +59,6 @@ export function useAssessmentWorkspaceData(canView: boolean, pauseReads = false)
   const selectedSession = useGetAssessmentSessionByIdQuery(state.sessionId, {
     skip:
       pauseReads ||
-      !studentPanel ||
       !canView ||
       !academic.academicYearId ||
       scopes.isError ||
@@ -100,7 +98,7 @@ export function useAssessmentWorkspaceData(canView: boolean, pauseReads = false)
   const sessions = useGetAssessmentSessionWorkbenchQuery(
     { ...queryScope, includeCancelled: true, skipCount: 0, maxResultCount: 50 },
     {
-      skip: pauseReads || !studentPanel || !ready,
+      skip: pauseReads || !ready,
       pollingInterval: 60000,
       skipPollingIfUnfocused: true,
     }
@@ -122,7 +120,7 @@ export function useAssessmentWorkspaceData(canView: boolean, pauseReads = false)
       maxResultCount: state.size,
     },
     {
-      skip: pauseReads || !studentPanel || !ready || invalidSession || sessionLookupUnavailable,
+      skip: pauseReads || !ready || invalidSession || sessionLookupUnavailable,
       refetchOnMountOrArgChange: true,
       pollingInterval: 60000,
       skipPollingIfUnfocused: true,
@@ -146,7 +144,7 @@ export function useAssessmentWorkspaceData(canView: boolean, pauseReads = false)
       ? currentCounts ?? (previousCounts?.cohortKey === cohortKey ? previousCounts.counts : undefined)
       : undefined;
   useEffect(() => {
-    if (!studentPanel || applicants.isFetching || applicants.isError || !applicants.currentData)
+    if (applicants.isFetching || applicants.isError || !applicants.currentData)
       return;
     const lastPage = Math.max(0, Math.ceil(applicants.currentData.totalCount / state.size) - 1);
     if (state.page > lastPage) updateWorkbench({ assessmentPage: lastPage }, true);
@@ -157,7 +155,6 @@ export function useAssessmentWorkspaceData(canView: boolean, pauseReads = false)
     applicants.isFetching,
     applicants.isError,
     updateWorkbench,
-    studentPanel,
   ]);
   const updateSearch = (value: string) => {
     if (value !== state.search)
@@ -173,7 +170,7 @@ export function useAssessmentWorkspaceData(canView: boolean, pauseReads = false)
       return;
     }
     if (!scopes.currentData || scopes.isError) return;
-    if (studentPanel && state.sessionId && !selectedSession.currentData && !selectedSession.isError)
+    if (state.sessionId && !selectedSession.currentData && !selectedSession.isError)
       return;
     const linkedScope = visibleScopes.find((scope) => {
       if (scopeKey) return assessmentScopeKey(scope) === scopeKey;

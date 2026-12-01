@@ -9,10 +9,13 @@ import { usePathname } from 'next/navigation';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { useRef, useMemo, useEffect, useCallback } from 'react';
+import { Box, Stack, Button } from '@mui/material';
 import { StudentFeedback } from 'src/components/student-feedback';
-import { Box, Stack, Button, LinearProgress } from '@mui/material';
 import { studentPaths, studentPermissions } from 'src/constants/student-menu';
-import { StudentSetupManagerHeader as CustomBreadcrumbs } from 'src/screens/student/setup/embedding';
+import {
+  useStudentSetupEmbedding,
+  StudentSetupManagerHeader as CustomBreadcrumbs,
+} from 'src/screens/student/setup/embedding';
 import {
   useGetStudentOnboardingSettingsQuery,
   useSaveStudentOnboardingSettingsMutation,
@@ -20,6 +23,7 @@ import {
 } from 'src/redux/student/onboarding/student-onboarding-api';
 
 import { OnboardingSettingsProvider } from './onboarding-settings-context';
+import OnboardingConfigurationSkeleton from './onboarding-configuration-skeleton';
 import { getOnboardingErrorMessage } from './student-setup/student-onboarding-messages';
 import {
   defaultOnboardingSettings,
@@ -85,6 +89,7 @@ function SettingsStateHeader({ pathname }: { pathname: string }) {
 
 export function PersistedOnboardingSettingsProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const { embedded } = useStudentSetupEmbedding();
   const currentYear = useSelector((state: RootState) => state.globalState.currentYear);
   const { permissions } = useSelector((state: RootState) => state.auth);
   const canConfigure = hasGrantedPermission(permissions, studentPermissions.onboarding.configure);
@@ -197,7 +202,10 @@ export function PersistedOnboardingSettingsProvider({ children }: { children: Re
         <SettingsStateHeader pathname={pathname} />
         <Box sx={{ minWidth: 0 }}>
           {isLoading ? (
-            <LinearProgress aria-label="Loading onboarding configuration" />
+            <OnboardingConfigurationSkeleton
+              settings={embedded || pathname.startsWith(studentPaths.onboarding.settings)}
+              embedded={embedded}
+            />
           ) : settingsQuery.isError ? (
             <StudentFeedback
               notificationKey="STU-0936"

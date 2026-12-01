@@ -16,6 +16,8 @@ const certificateTypes: { value: CertificateType; label: string }[] = [
 type Props = {
   kind: 'certificates' | 'ids';
   busy: boolean;
+  previewLoading?: boolean;
+  issueLoading?: boolean;
   canIssue: boolean;
   showCertificateTypeSelect?: boolean;
   showCertificateBatch?: boolean;
@@ -43,6 +45,8 @@ type Props = {
 export default function RecordDocumentFilters({
   kind,
   busy,
+  previewLoading,
+  issueLoading,
   onSelect,
   canIssue,
   showCertificateTypeSelect = true,
@@ -113,8 +117,23 @@ export default function RecordDocumentFilters({
               </Stack>
             )}
             <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0, minHeight: 40 }}>
-              <Button size="small" variant="outlined" disabled={previewDisabled} onClick={onPreview}>Preview</Button>
-              <Button size="small" variant="contained" disabled={issueDisabled} onClick={onIssue} sx={{ whiteSpace: 'nowrap' }}>
+              <Button
+                size="small"
+                variant="outlined"
+                loading={previewLoading}
+                disabled={previewDisabled}
+                onClick={onPreview}
+              >
+                Preview
+              </Button>
+              <Button
+                size="small"
+                variant="contained"
+                loading={issueLoading}
+                disabled={issueDisabled}
+                onClick={onIssue}
+                sx={{ whiteSpace: 'nowrap' }}
+              >
                 {certificates ? 'Generate certificate' : 'Issue cards'}
               </Button>
             </Stack>

@@ -11,7 +11,7 @@ import { Iconify } from 'src/components/iconify';
 import { studentPaths } from 'src/constants/student-menu';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { Box, Grid, Paper, Stack, Button, Skeleton, LinearProgress } from '@mui/material';
+import { Box, Grid, Paper, Stack, Button, Skeleton } from '@mui/material';
 
 import { AdminDashboardClasses } from './admin-dashboard-classes';
 import { AdminDashboardOverview } from './admin-dashboard-overview';
@@ -76,7 +76,12 @@ export default function AdminDashboardWorkspace({
   );
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, pb: 2, minWidth: 0 }}>
+    <Box
+      role="region"
+      aria-label="Student dashboard"
+      aria-busy={confirmingAccess}
+      sx={{ display: 'flex', flexDirection: 'column', gap: 1, pb: 2, minWidth: 0 }}
+    >
       <CustomBreadcrumbs
         heading="Student Dashboard"
         description="Understand student progress, resolve blockers and keep work moving."
@@ -109,7 +114,6 @@ export default function AdminDashboardWorkspace({
           </Stack>
         }
       />
-      {confirmingAccess && <LinearProgress aria-label="Confirming student dashboard access" />}
       {!context.sections.length ? (
         <StudentFeedback notificationKey="STU-0717" presentation="inline" severity="info">
           {context.scopeLabel}. No summaries are available with your current academic scope and

@@ -5,14 +5,14 @@ import { it, vi, expect } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
-import { render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
+import { render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import { addAddressFieldGroup } from './address-field-group';
 import { FormBuilderSections } from './form-builder-sections';
 import { addAcademicClassSelector } from './academic-class-selector';
-import { newField, getBlankAdmissionFormInitialValues } from './form-dialog-model';
 import { FormBuilderUnitActions } from './components/form-builder-unit-actions';
+import { newField, getBlankAdmissionFormInitialValues } from './form-dialog-model';
 
 const warning = vi.hoisted(() => vi.fn());
 vi.mock('src/components/toast', async (importOriginal) => {
@@ -53,6 +53,44 @@ function renderBuilder(
 function savedForm(): CreateUpdateAdmissionForm {
   return JSON.parse(screen.getByTestId('form-json').textContent ?? '{}');
 }
+
+it('moves an entire section into another step and keeps it selected', async () => {
+  const user = userEvent.setup({ delay: null });
+  const form = { ...getBlankAdmissionFormInitialValues(1), layoutType: 1 as const };
+  const [source] = form.sections;
+  form.sections.push({
+    ...source,
+    id: 'family-section',
+    code: 'FAMILY',
+    name: 'Family details',
+    displayOrder: 1,
+    stepId: 'family-step',
+    stepCode: 'FAMILY_STEP',
+    stepName: 'Family',
+    stepDisplayOrder: 1,
+    fields: [],
+  });
+  renderBuilder(form);
+
+  await user.click(screen.getByRole('button', { name: `More Actions For ${source.name} Section` }));
+  await user.click(screen.getByRole('button', { name: `Move ${source.name} Section` }));
+  const dialog = screen.getByRole('dialog', { name: 'Move section' });
+  expect(within(dialog).getByText(/current step will be removed/i)).toBeVisible();
+  expect(within(dialog).getByRole('button', { name: 'Move section' })).toBeDisabled();
+  await user.click(within(dialog).getByRole('combobox', { name: 'Destination step' }));
+  await user.click(screen.getByRole('option', { name: 'Step 2 · Family' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Move section' }));
+
+  expect(savedForm().sections).toMatchObject([
+    { id: 'family-section', displayOrder: 0 },
+    { id: source.id, stepId: 'family-step', stepName: 'Family', displayOrder: 1 },
+  ]);
+  expect(savedForm().sections[1].fields).toEqual(source.fields);
+  expect(screen.getByRole('button', { name: `Add Fields To ${source.name}` })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+});
 
 it.each(['step', 'field'] as const)(
   'shows concise overflow help for a builder %s',
@@ -165,6 +203,27 @@ it('moves an ordinary field to another section of a single-page form', async () 
   expect(moved.sections[0].fields.some((item) => item.id === field.id)).toBe(false);
   expect(moved.sections[1].fields).toEqual([{ ...field, displayOrder: 0, sectionId: 'contact' }]);
 }, 15000);
+
+it('labels and confirms deletion from the step actions menu', async () => {
+  const user = userEvent.setup({ delay: null });
+  const onDelete = vi.fn();
+  render(
+    <ThemeProvider theme={createTheme(defaultSettings)}>
+      <FormBuilderUnitActions name="Family" unit="step" onEdit={vi.fn()} onDelete={onDelete} />
+    </ThemeProvider>
+  );
+
+  await user.click(screen.getByRole('button', { name: 'Actions For Family step' }));
+  await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Delete step?' }));
+  const remove = dialog.getByRole('button', { name: 'Delete' });
+  expect(remove).toHaveTextContent('Delete');
+  expect(remove.querySelector('[data-icon]')).toBeInTheDocument();
+  expect(dialog.getByRole('button', { name: 'Cancel' })).toBeVisible();
+
+  await user.click(remove);
+  expect(onDelete).toHaveBeenCalledOnce();
+});
 
 it('keeps linked questions when the user tries to delete a field or its step', async () => {
   const user = userEvent.setup({ delay: null });

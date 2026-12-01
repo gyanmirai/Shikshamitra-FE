@@ -1,9 +1,11 @@
 import type { AdmissionApplicationWorkflow } from 'src/redux/student/admissions/admission-applications-api';
 
 import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { StudentFeedback } from 'src/components/student-feedback';
-import { Box, Paper, Stack, Button, Divider, Skeleton, Typography } from '@mui/material';
+import { FormSectionCard } from 'src/components/form-section-card';
+import { Box, Stack, Button, Skeleton, Typography } from '@mui/material';
 import { useGetAdmissionFeeSelectionQuery } from 'src/redux/student/admissions/admission-fee-selection-api';
 
 import { getStageStatusColor, getStageStatusLabel } from './application-progress-model';
@@ -33,30 +35,38 @@ export function ApplicationFinalizedEvidence({
   const documentCompleted = documents.length > 0 && documents.every((stage) => stage.status === 2);
   const documentSkipped = documents.some((stage) => stage.status === 3);
   return (
-    <Paper
-      component="section"
+    <FormSectionCard
+      title="Admission Evidence"
       aria-label="Admission Evidence"
-      variant="outlined"
-      sx={{ p: 1.5, minWidth: 0, boxShadow: 'none' }}
+      icon={GlobalIcons.prerequisites}
+      titleTypographyProps={{ component: 'h3' }}
+      descriptionTooltip="Review saved fee confirmation, document stage outcomes, and primary contact records."
+      sx={{ minWidth: 0, containerType: 'inline-size' }}
     >
-      <Typography variant="subtitle1" component="h3">
-        Admission Evidence
-      </Typography>
-      <Divider sx={{ my: 1.5 }} />
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(3, minmax(0, 1fr))' },
-          gap: 1.5,
+          gridTemplateColumns: 'minmax(0, 1fr)',
+          gap: 2,
+          '& > :not(:first-child)': { borderTop: 1, borderColor: 'divider', pt: 2 },
+          '@container (min-width: 680px)': {
+            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+            '& > :not(:first-child)': { borderTop: 0, borderLeft: 1, pt: 0, pl: 2 },
+          },
         }}
       >
         <Stack spacing={0.5} sx={{ minWidth: 0 }}>
           <Stack direction="row" alignItems="center" spacing={0.75}>
-            <Iconify icon="mdi:receipt-text-outline" width={20} />
-            <Typography variant="subtitle2">Fee Structure</Typography>
+            <Iconify
+              icon={GlobalIcons.paymentSummary}
+              width={20}
+              aria-hidden
+              sx={{ color: 'text.secondary' }}
+            />
+            <Typography variant="subtitle2" component="h4">Fee Structure</Typography>
           </Stack>
           {feeQuery.isLoading || (feeQuery.isFetching && !fee) ? (
-            <Skeleton height={32} />
+            <Skeleton height={32} role="status" aria-label="Loading Fee Confirmation" />
           ) : feeQuery.isError || !fee ? (
             <StudentFeedback
               notificationKey="STU-0197"
@@ -96,20 +106,15 @@ export function ApplicationFinalizedEvidence({
             </>
           )}
         </Stack>
-        <Stack
-          spacing={0.5}
-          sx={{
-            minWidth: 0,
-            borderLeft: { md: 1 },
-            borderTop: { xs: 1, md: 0 },
-            borderColor: { xs: 'divider', md: 'divider' },
-            pl: { md: 1.5 },
-            pt: { xs: 1.5, md: 0 },
-          }}
-        >
+        <Stack spacing={0.5} sx={{ minWidth: 0 }}>
           <Stack direction="row" alignItems="center" spacing={0.75}>
-            <Iconify icon="mdi:file-check-outline" width={20} />
-            <Typography variant="subtitle2">Documents</Typography>
+            <Iconify
+              icon="mdi:file-check-outline"
+              width={20}
+              aria-hidden
+              sx={{ color: 'text.secondary' }}
+            />
+            <Typography variant="subtitle2" component="h4">Documents</Typography>
           </Stack>
           <Typography variant="body2" color="text.secondary">
             {documentCompleted
@@ -138,20 +143,15 @@ export function ApplicationFinalizedEvidence({
             </Stack>
           ))}
         </Stack>
-        <Stack
-          spacing={0.5}
-          sx={{
-            minWidth: 0,
-            borderLeft: { md: 1 },
-            borderTop: { xs: 1, md: 0 },
-            borderColor: { xs: 'divider', md: 'divider' },
-            pl: { md: 1.5 },
-            pt: { xs: 1.5, md: 0 },
-          }}
-        >
+        <Stack spacing={0.5} sx={{ minWidth: 0 }}>
           <Stack direction="row" alignItems="center" spacing={0.75}>
-            <Iconify icon="mdi:account-check-outline" width={20} />
-            <Typography variant="subtitle2">Primary Contact</Typography>
+            <Iconify
+              icon="mdi:account-check-outline"
+              width={20}
+              aria-hidden
+              sx={{ color: 'text.secondary' }}
+            />
+            <Typography variant="subtitle2" component="h4">Primary Contact</Typography>
           </Stack>
           <Typography variant="body2" color="text.secondary">
             {finalizationRecorded
@@ -166,6 +166,6 @@ export function ApplicationFinalizedEvidence({
           </Label>
         </Stack>
       </Box>
-    </Paper>
+    </FormSectionCard>
   );
 }

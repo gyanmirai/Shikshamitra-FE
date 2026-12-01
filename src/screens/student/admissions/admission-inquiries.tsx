@@ -31,6 +31,7 @@ import { formatAdmissionReference } from './admission-reference';
 import { InquiryTimeline } from './inquiry-management/inquiry-timeline';
 import { inquiryDateRange } from './inquiry-management/inquiry-date-range';
 import { useInquiryHandoff } from './inquiry-management/use-inquiry-handoff';
+import { InquiryViewDialog } from './inquiry-management/inquiry-saved-details';
 import { InquiryFormSkeleton } from './inquiry-management/inquiry-form-skeleton';
 import { InquiryFollowUpDialog } from './inquiry-management/inquiry-follow-up-dialog';
 import { loadInquiryOverviewForm } from './inquiry-management/inquiry-overview-loader';
@@ -98,7 +99,10 @@ export default function AdmissionInquiriesScreen() {
     previousDateUrl.current = dateUrlKey;
   }, [dateUrlKey, restoringDateUrl]);
   const [rowsPerPage, setRowsPerPage] = useState(25);
-  const [selectedInquiry, setSelectedInquiry] = useState<AdmissionInquiry | null>(null);
+  const [selectedInquiry, setSelectedInquiry] = useState<{
+    inquiry: AdmissionInquiry;
+    mode: 'view' | 'edit';
+  } | null>(null);
   const [followUpInquiry, setFollowUpInquiry] = useState<AdmissionInquiry | null>(null);
   const [siblingInquiry, setSiblingInquiry] = useState<AdmissionInquiry | null>(null);
   const [historyInquiry, setHistoryInquiry] = useState<AdmissionInquiry | null>(null);
@@ -192,15 +196,17 @@ export default function AdmissionInquiriesScreen() {
     [data?.items]
   );
   const openInquiry = useCallback(
-    (inquiry: AdmissionInquiry) => {
+    (inquiry: AdmissionInquiry, mode: 'view' | 'edit') => {
       if (canView) {
-        preloadInquiryWorkspace(dispatch, inquiry.id);
-        loadInquiryOverviewForm().catch(() => undefined);
+        preloadInquiryWorkspace(dispatch, inquiry.id, mode === 'edit');
+        if (mode === 'edit') loadInquiryOverviewForm().catch(() => undefined);
       }
       setPendingInquiryOrigin(linkedInquiryId);
-      setSelectedInquiry(inquiry);
+      setSelectedInquiry({ inquiry, mode });
       const next = new URL(window.location.href);
       next.searchParams.set('inquiryId', inquiry.id);
+      if (mode === 'edit') next.searchParams.set('inquiryMode', 'edit');
+      else next.searchParams.delete('inquiryMode');
       // Selecting an Inquiry changes client state on this route, not its server content.
       window.history.pushState(null, '', next);
     },
@@ -215,7 +221,7 @@ export default function AdmissionInquiriesScreen() {
       isMoving: handoff.moving,
       movingInquiryId: handoff.movingInquiryId,
       ...rowOptions,
-      onManage: openInquiry,
+      onManage: (inquiry) => openInquiry(inquiry, 'edit'),
       onFollowUp: setFollowUpInquiry,
       onHistory: setHistoryInquiry,
       onCheckSiblings: canView ? setSiblingInquiry : undefined,
@@ -234,30 +240,38 @@ export default function AdmissionInquiriesScreen() {
     handoff.move,
     openInquiry,
   ]);
-  const activeInquiry =
-    (pendingInquiryOrigin === linkedInquiryId ? selectedInquiry : null) ??
-    (linkedInquiry?.id === linkedInquiryId ? linkedInquiry : null);
-  if (activeInquiry) {
+  const pendingInquiry = pendingInquiryOrigin === linkedInquiryId ? selectedInquiry : null;
+  const mode =
+    canManage && (pendingInquiry?.mode ?? searchParams.get('inquiryMode')) === 'edit'
+      ? 'edit'
+      : 'view';
+  const closeInquiry = () => {
+    setPendingInquiryOrigin(null);
+    setSelectedInquiry(null);
+    const next = new URL(window.location.href);
+    next.searchParams.delete('inquiryId');
+    next.searchParams.delete('inquiryMode');
+    window.history.pushState(null, '', next);
+  };
+  const inquiryDetail = linkedInquiry?.id === linkedInquiryId ? linkedInquiry : undefined;
+  const activeInquiry = pendingInquiry?.inquiry ?? inquiryDetail;
+  if (mode === 'edit' && activeInquiry) {
     return (
       <AdmissionInquiryManagementPage
         key={activeInquiry.id}
         inquiry={activeInquiry}
-        onClose={() => {
-          setPendingInquiryOrigin(null);
-          setSelectedInquiry(null);
-          const next = new URL(window.location.href);
-          next.searchParams.delete('inquiryId');
-          window.history.pushState(null, '', next);
-        }}
+        onClose={closeInquiry}
       />
     );
   }
-  if (linkedInquiryId)
+  if (mode === 'edit' && linkedInquiryId)
     return (
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <CustomBreadcrumbs
           heading="Edit Inquiry"
-          description="Review and update the selected inquiry."
+          description="Review the selected inquiry."
+          isBack
+          onBack={closeInquiry}
           links={[
             { name: 'Inquiries', href: studentPaths.enrollment.inquiries },
             { name: 'Edit Inquiry' },
@@ -480,7 +494,7 @@ export default function AdmissionInquiriesScreen() {
             setRowsPerPage(nextRowsPerPage);
           }}
           isPagination
-          handleRowClick={(row) => openInquiry(row as AdmissionInquiry)}
+          handleRowClick={(row) => openInquiry(row as AdmissionInquiry, 'view')}
           rowProps={(row) => {
             const inquiry = row as AdmissionInquiry;
             return {
@@ -491,7 +505,7 @@ export default function AdmissionInquiriesScreen() {
                 if (event.target !== event.currentTarget) return;
                 if (event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault();
-                  openInquiry(inquiry);
+                  openInquiry(inquiry, 'view');
                 }
               },
               sx: { cursor: 'pointer' },
@@ -512,6 +526,16 @@ export default function AdmissionInquiriesScreen() {
           }
         />
       </Box>
+      {mode === 'view' && (activeInquiry || linkedInquiryId) && (
+        <InquiryViewDialog
+          key={activeInquiry?.id ?? linkedInquiryId}
+          inquiry={inquiryDetail}
+          error={linkedInquiryError}
+          academicYearId={academic.academicYearId}
+          onRetry={refetchLinkedInquiry}
+          onClose={closeInquiry}
+        />
+      )}
       <InquiryFollowUpDialog inquiry={followUpInquiry} onClose={() => setFollowUpInquiry(null)} />
       {siblingInquiry && canView && (
         <InquiryListSiblingReview

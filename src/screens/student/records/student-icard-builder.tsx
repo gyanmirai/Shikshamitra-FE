@@ -34,10 +34,10 @@ import {
   Stack,
   Paper,
   Button,
+  Skeleton,
   Checkbox,
   TextField,
   Typography,
-  LinearProgress,
   InputAdornment,
 } from '@mui/material';
 import {
@@ -789,7 +789,6 @@ export default function StudentICardBuilder({
         I-Card template could not be loaded.
       </StudentFeedback>
     );
-  if (!template) return <LinearProgress aria-label="Loading I-Card template" />;
 
   const columns: IColumn[] = [
     {
@@ -858,6 +857,42 @@ export default function StudentICardBuilder({
       </Typography>
     </>
   );
+
+  if (!template)
+    return (
+      <Stack
+        spacing={2}
+        sx={{ p: isDesigner ? 1 : 2 }}
+        role="group"
+        aria-busy
+        aria-label="Loading I-Card template"
+      >
+        {stepHeader}
+        {directoryMode ? (
+          <Stack spacing={1}>
+            <Skeleton variant="text" width={160} />
+            <Skeleton variant="rounded" height={40} />
+            {Array.from({ length: 5 }, (_, row) => (
+              <Skeleton key={row} variant="rounded" height={36} />
+            ))}
+          </Stack>
+        ) : (
+          <Grid container spacing={2}>
+            <Grid size={{ xs: 12, md: 7 }}>
+              <Stack spacing={2}>
+                <Skeleton variant="text" width="40%" />
+                <Skeleton variant="rounded" height={40} />
+                <Skeleton variant="rounded" height={40} />
+                <Skeleton variant="rounded" height={40} />
+              </Stack>
+            </Grid>
+            <Grid size={{ xs: 12, md: 5 }}>
+              <Skeleton variant="rounded" height={280} />
+            </Grid>
+          </Grid>
+        )}
+      </Stack>
+    );
 
   return (
     <Paper

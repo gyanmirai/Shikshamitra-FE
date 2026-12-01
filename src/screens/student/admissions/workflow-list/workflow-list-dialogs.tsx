@@ -36,7 +36,7 @@ const confirmationDetails = {
     label: 'Re-open',
     icon: 'mdi:archive-arrow-up-outline',
     description: (workflow: AdmissionWorkflow) =>
-      `Re-open ${workflow.name} (version ${workflow.version}) with its published content kept read-only. It returns to Published unless it was already a previous version or another published version exists; in those cases it remains a previous version. Offerings stay unchanged.`,
+      `Re-open ${workflow.name} (v${workflow.version}) as read-only? Existing offerings keep their current workflows.`,
   },
   archive: {
     title: 'Archive Workflow?',

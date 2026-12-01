@@ -46,6 +46,11 @@ export const normalizeInquiryStatus = (value: unknown): 0 | 2 | 6 => {
 export const inquirySourceLabel = (value: unknown) =>
   INQUIRY_SOURCE_OPTIONS.find((option) => option.value === Number(value))?.label ?? 'Unknown';
 
+const inquiryStatusColors = { 0: 'warning', 2: 'success', 6: 'error' } as const;
+
+export const inquiryStatusColor = (value: unknown) =>
+  inquiryStatusColors[normalizeInquiryStatus(value)];
+
 export function buildAdmissionInquiryRowOptions(rows: AdmissionInquiry[]) {
   const counsellors = new Map<string, string>();
   const offerings = new Map<string, string>();

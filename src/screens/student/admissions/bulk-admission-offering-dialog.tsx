@@ -6,6 +6,7 @@ import type { AdmissionCycle } from 'src/redux/student/admissions/admission-cycl
 
 import { Iconify } from 'src/components/iconify';
 import { formatDateOnly } from 'src/utils/date-only';
+import { FormSlider } from 'src/components/form-slider';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { FormSectionCard } from 'src/components/form-section-card';
@@ -341,7 +342,14 @@ function BulkAdmissionOfferingStep({
   return (
     <>
       {/* Preserve remote-select labels as well as Formik values when returning from Preview. */}
-      <Box hidden={activeStep !== 0}>
+      <FormSlider
+        step={0}
+        steps={STEPS}
+        active={activeStep === 0}
+        appear={false}
+        isBackClick
+        containerProps={{ sx: { p: 0, height: 'auto', overflowX: 'clip' } }}
+      >
         <Stack spacing={2}>
           <FormSectionCard
             icon="mdi:school-outline"
@@ -536,17 +544,24 @@ function BulkAdmissionOfferingStep({
             )}
           </FormSectionCard>
         </Stack>
-      </Box>
+      </FormSlider>
       {activeStep === 1 && (
-        <BulkAdmissionOfferingPreview
-          preview={bulk.preview}
-          canCreate={bulk.canSaveInactive}
-          standardNameById={standardNameById}
-          onEdit={onEdit}
-          busy={bulk.loading}
-          track={formik.values.track}
-          entryMode={formik.values.entryMode}
-        />
+        <FormSlider
+          step={1}
+          steps={STEPS}
+          isBackClick={false}
+          containerProps={{ sx: { p: 0, height: 'auto', overflowX: 'clip' } }}
+        >
+          <Box>
+            <BulkAdmissionOfferingPreview
+              preview={bulk.preview}
+              canCreate={bulk.canSaveInactive}
+              standardNameById={standardNameById}
+              onEdit={onEdit}
+              busy={bulk.loading}
+            />
+          </Box>
+        </FormSlider>
       )}
     </>
   );

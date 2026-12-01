@@ -43,6 +43,8 @@ type Props = {
   journeyCompleted: boolean;
   compact?: boolean;
   simplified?: boolean;
+  stageStatus?: number;
+  showStageTitle?: boolean;
   disabled?: boolean;
   navigationDisabled?: boolean;
   onBusyChange?: (busy: boolean) => void;
@@ -68,6 +70,7 @@ function LegacyApplicationDecisionCard({
   application,
   journeyCompleted,
   compact = false,
+  showStageTitle = true,
   disabled = false,
   navigationDisabled = disabled,
   onBusyChange,
@@ -274,9 +277,11 @@ function LegacyApplicationDecisionCard({
         <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" gap={1}>
           <Stack spacing={0.5}>
             <Stack direction="row" alignItems="center" spacing={0.5}>
-              <Typography variant="h6" component="h2">
-                Admission Decision
-              </Typography>
+              {showStageTitle && (
+                <Typography variant="h6" component="h2">
+                  Admission Decision
+                </Typography>
+              )}
               {compact && (
                 <CustomTooltip
                   title="Review the Saved Stage Outcomes, Then Record the Admission Decision. Approval and Journey Completion Are Required Before Finalizing Admission."

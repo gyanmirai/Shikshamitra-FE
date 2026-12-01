@@ -14,15 +14,18 @@ const mocks = vi.hoisted(() => ({
   query: vi.fn(),
   refetch: vi.fn(),
   run: vi.fn(),
+  start: vi.fn(),
   error: vi.fn(),
+  success: vi.fn(),
   dismiss: vi.fn(),
   permissions: { view: true, book: true, attendance: true, results: true, waive: true },
 }));
 vi.mock('src/components/toast', () => ({
-  shikshaMitraToast: { error: mocks.error, dismiss: mocks.dismiss },
+  shikshaMitraToast: { error: mocks.error, success: mocks.success, dismiss: mocks.dismiss },
 }));
 vi.mock('src/redux/student/admissions/admission-assessments-api', () => ({
   useGetApplicationAssessmentQuery: mocks.query,
+  useBookAssessmentAttemptMutation: () => [mocks.start],
 }));
 vi.mock('./use-assessment-permissions', () => ({
   useAssessmentPermissions: () => mocks.permissions,
@@ -39,8 +42,8 @@ vi.mock('react-redux', () => ({
     select({ confirmPopup: { isChanges: false } }),
   useDispatch: () => vi.fn(),
 }));
-vi.mock('./assessment-pipeline-booking-drawer', () => ({
-  AssessmentPipelineBookingDrawer: () => <div role="dialog" aria-label="Book Assessment Slot" />,
+vi.mock('./assessment-pipeline-booking-dialog', () => ({
+  AssessmentPipelineBookingDialog: () => <div role="dialog" aria-label="Book Assessment Slot" />,
 }));
 
 const base: ApplicationAssessment = {
@@ -66,6 +69,7 @@ const stage = {
   definitionStageId: 'definition-1',
   status: 1,
 } as AdmissionApplicationStage;
+
 const query = (data = base, extra = {}) => ({
   currentData: data,
   isLoading: false,
@@ -91,6 +95,7 @@ const panel = (onComplete = vi.fn(), compact = true) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.start.mockReset();
   mocks.permissions.view = true;
   mocks.permissions.attendance = true;
   mocks.permissions.results = true;
@@ -102,12 +107,36 @@ beforeEach(() => {
 it('keeps empty requirements and start/waive actions visible in compact mode', () => {
   panel();
   expect(screen.getByText('No Assessment Attempt Yet')).toBeVisible();
+  expect(screen.queryByText('Assessment attempts and results will appear here.')).not.toBeInTheDocument();
   expect(screen.getByText('Attempts')).toBeVisible();
   expect(screen.getByText(`0 of ${DEFAULT_ASSESSMENT_POLICY.maxAttempts}`)).toBeVisible();
   expect(screen.getByRole('button', { name: 'Waive Assessment' })).toBeEnabled();
   expect(screen.queryByRole('button', { name: 'Discard Result' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Start Assessment' })).toBeEnabled();
+});
+
+it('starts an unscheduled assessment from the applicant panel and opens the result', async () => {
+  const assessment = { ...base, policy: { ...DEFAULT_ASSESSMENT_POLICY, schedulingEnabled: false } };
+  mocks.query.mockReturnValue(query(assessment));
+  mocks.start.mockReturnValue({ unwrap: async () => ({ ...assessment, canRecordResult: true }) });
+  panel();
   fireEvent.click(screen.getByRole('button', { name: 'Start Assessment' }));
-  expect(screen.getByRole('dialog')).toHaveTextContent('Action book');
+  expect(await screen.findByText('Action result')).toBeVisible();
+  expect(mocks.start).toHaveBeenCalledWith({
+    applicationId: 'application-1',
+    stageInstanceId: 'stage-1',
+    concurrencyStamp: 'stamp',
+  });
+});
+
+it('leaves Start Assessment available to retry when the request fails', async () => {
+  mocks.start.mockReturnValue({ unwrap: async () => { throw new Error('Request failed'); } });
+  panel();
+  const start = screen.getByRole('button', { name: 'Start Assessment' });
+  fireEvent.click(start);
+  await waitFor(() => expect(mocks.error).toHaveBeenCalledOnce());
+  expect(start).toBeEnabled();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
 it('removes the redundant start banner while retaining actionable stage blockers', () => {
@@ -246,15 +275,19 @@ it.each([false, true])(
   }
 );
 
-it('opens scheduled booking in the Pipeline drawer without the external scheduling warning', () => {
+it('aligns the compact summary with the actions and opens booking from Book slot', () => {
   mocks.query.mockReturnValue(
     query({ ...base, policy: { ...DEFAULT_ASSESSMENT_POLICY, schedulingEnabled: true } })
   );
   const { rerender } = panel();
   expect(screen.queryByText('Book a slot before the entrance exam')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Go to Assessments' })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Book Assessment Slot' })).toBeEnabled();
-  fireEvent.click(screen.getByRole('button', { name: 'Book Assessment Slot' }));
+  const actions = screen.getByRole('group', { name: 'Assessment Actions' });
+  expect(screen.getByText('Pass mark').closest('dl')?.parentElement).toBe(actions.parentElement);
+  expect(screen.getByText('Attempts').closest('dl')?.parentElement).toBe(actions.parentElement);
+  expect(screen.queryByRole('button', { name: 'Assessment Information' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Book slot' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Book slot' }));
   expect(screen.getByRole('dialog', { name: 'Book Assessment Slot' })).toBeVisible();
   mocks.query.mockReturnValue(
     query({

@@ -5,24 +5,24 @@ import type { AdmissionApplication } from 'src/redux/student/admissions/admissio
 
 import { useSelector } from 'react-redux';
 import { useRouter } from 'next/navigation';
-import { Label } from 'src/components/label';
+import { useTabs } from 'src/hooks/use-tabs';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
-import CustomTooltip from 'src/components/custom-tooltip';
+import { CustomTabs } from 'src/components/custom-tabs';
 import { EmptyContent } from 'src/components/empty-content';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { fDateTime, fTimestamp } from 'src/utils/format-time';
-import { useId, useState, useEffect, useCallback } from 'react';
 import { StudentFeedback } from 'src/components/student-feedback';
+import { FormSectionCard } from 'src/components/form-section-card';
+import { useId, useRef, useState, useEffect, useCallback } from 'react';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
+import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import { useStudentDrawerExit } from 'src/screens/student/components/use-student-drawer-exit';
 import { useGetAdmissionApplicant360Query } from 'src/redux/student/admissions/admission-applicants-api';
 import {
   Box,
   Tab,
-  Tabs,
-  Paper,
   Stack,
   Button,
   Drawer,
@@ -32,7 +32,6 @@ import {
   IconButton,
 } from '@mui/material';
 
-import { formatAdmissionReference } from '../admission-reference';
 import AdmissionApplicantNotes from '../admission-applicant-notes';
 import { useApplicationFollowUps } from './use-application-follow-ups';
 import { ADMISSION_DATE_TIME_FORMAT } from '../admission-date-formats';
@@ -49,6 +48,22 @@ type Props = {
   onClose: () => void;
   onBusyChange?: (busy: boolean) => void;
 };
+
+const ACTIVITY_TABS = [
+  { value: 'notes', label: 'Notes' },
+  { value: 'follow-ups', label: 'Follow-Ups' },
+] as const;
+
+const activityTimestamp = (date: string) => Number(fTimestamp(date)) || 0;
+
+function ActivityLoading({ label }: { label: string }) {
+  return (
+    <Stack role="status" aria-label={label} spacing={1}>
+      <Skeleton width="80%" />
+      <Skeleton width="40%" />
+    </Stack>
+  );
+}
 
 /** Mount queries and drafts only for an open drawer; closing discards only after the shared guard. */
 export function ApplicationActivityDrawer({ open, ...props }: Props) {
@@ -70,7 +85,13 @@ function ApplicationActivityContent({ application, onClose, onBusyChange }: Omit
     skip: !canViewNotes,
   });
   const followUps = useApplicationFollowUps(application.id, !canViewFollowUps);
-  const [mode, setMode] = useState<'note' | 'follow-up'>(canEditNotes ? 'note' : 'follow-up');
+  const tabs = useTabs(!canViewNotes && canViewFollowUps ? 'follow-ups' : 'notes');
+  const activityScroll = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (activityScroll.current) activityScroll.current.scrollTop = 0;
+  }, [tabs.value]);
+  const [noteEditorOpen, setNoteEditorOpen] = useState(false);
+  const [schedulerOpen, setSchedulerOpen] = useState(false);
   const [noteBusy, setNoteBusy] = useState(false);
   const [noteDirty, setNoteDirty] = useState(false);
   const [finishing, setFinishing] = useState<Record<string, boolean>>({});
@@ -91,6 +112,7 @@ function ApplicationActivityContent({ application, onClose, onBusyChange }: Omit
   const scheduler = useFollowUpScheduler({
     actions: followUps.actions,
     blocked: !canSchedule || loading || mutationBusy,
+    onScheduled: () => setSchedulerOpen(false),
   });
   const writeBusy = mutationBusy || scheduler.scheduling;
   const busy = loading || writeBusy;
@@ -105,84 +127,66 @@ function ApplicationActivityContent({ application, onClose, onBusyChange }: Omit
   });
   const close = () => guard.requestNavigation(() => closeAfterExit(onClose));
   const titleId = useId();
+  const tabId = (value: string) => `${titleId}-${value}-tab`;
+  const panelId = (value: string) => `${titleId}-${value}-panel`;
   useEffect(() => {
     onBusyChange?.(writeBusy);
   }, [writeBusy, onBusyChange]);
   useEffect(() => () => onBusyChange?.(false), [onBusyChange]);
-  const notes: ApplicantNote[] = canViewNotes ? (notesQuery.currentData?.notes ?? []) : [];
-  const items = canViewFollowUps ? (followUps.value?.followUps ?? []) : [];
-  const entries = [
-    ...notes.map((note) => ({ kind: 'note' as const, note, time: note.creationTime })),
-    ...items.map((followUp) => ({
-      kind: 'follow-up' as const,
-      followUp,
-      time: followUp.completedAt || followUp.scheduledAt,
-    })),
-  ].sort((a, b) => (Number(fTimestamp(b.time)) || 0) - (Number(fTimestamp(a.time)) || 0));
-  const selectedMode =
-    mode === 'note' && canEditNotes ? 'note' : canSchedule ? 'follow-up' : 'note';
-  const history = (onEdit?: (note: ApplicantNote) => void) => (
-    <Stack spacing={1.5}>
-      <Divider />
-      <Stack direction="row" justifyContent="space-between" alignItems="center">
-        <Typography variant="subtitle1">History</Typography>
-        <Label>{items.filter((item) => item.status === 0).length} Open</Label>
-      </Stack>
-      {entries.length === 0 && !loading && !notesQuery.isError && !followUps.query.isError && (
-        <EmptyContent
-          title="No Notes or Follow-Ups Yet"
-          description="Saved team notes and follow-ups will appear here."
-          filled
-          slotProps={{ img: { maxWidth: 80 } }}
-        />
-      )}
-      {entries.map((entry) =>
-        entry.kind === 'follow-up' ? (
-          <Paper key={`follow-up-${entry.followUp.id}`} variant="outlined" sx={{ p: 1.5 }}>
-            <Typography variant="caption" color="text.secondary">
-              Follow-Up
-            </Typography>
-            <FollowUpCard
-              compact
-              item={entry.followUp}
-              readOnly={!canSchedule}
-              busy={busy}
-              actions={followUps.actions}
-              onBusyChange={updateFinishBusy}
-              onDirtyChange={updateFinishDirty}
-            />
-          </Paper>
-        ) : (
-          <Paper key={`note-${entry.note.id}`} variant="outlined" sx={{ p: 1.5 }}>
-            <Stack spacing={0.75}>
-              <Stack direction="row" alignItems="center" justifyContent="space-between">
-                <Typography variant="subtitle2">Team Note</Typography>
-                {canEditNotes && onEdit && (
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    disabled={busy || noteDirty}
-                    onClick={() => onEdit(entry.note)}
-                  >
-                    Edit
-                  </Button>
-                )}
-              </Stack>
+  const notes = [...(notesQuery.currentData?.notes ?? [])].sort(
+    (a, b) => activityTimestamp(b.creationTime) - activityTimestamp(a.creationTime)
+  );
+  const items = followUps.value?.followUps ?? [];
+  const scheduled = items
+    .filter((item) => item.status === 0)
+    .sort((a, b) => activityTimestamp(a.scheduledAt) - activityTimestamp(b.scheduledAt));
+  const finished = items
+    .filter((item) => item.status !== 0)
+    .sort(
+      (a, b) =>
+        activityTimestamp(b.completedAt || b.scheduledAt) -
+        activityTimestamp(a.completedAt || a.scheduledAt)
+    );
+  const renderNotes = (onEdit: (note: ApplicantNote) => void) =>
+    notes.length ? (
+      <Stack spacing={1.5} divider={<Divider />}>
+        {notes.map((note) => (
+          <Stack
+            key={note.id}
+            direction="row"
+            alignItems="flex-start"
+            justifyContent="space-between"
+            spacing={1}
+          >
+            <Stack spacing={0.5} sx={{ minWidth: 0 }}>
+              <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                {note.text}
+              </Typography>
               <Typography variant="caption" color="text.secondary">
-                {fDateTime(entry.note.creationTime, ADMISSION_DATE_TIME_FORMAT)}
-                {entry.note.lastEditedAt
-                  ? ` · edited ${fDateTime(entry.note.lastEditedAt, ADMISSION_DATE_TIME_FORMAT)}`
+                {fDateTime(note.creationTime, ADMISSION_DATE_TIME_FORMAT)}
+                {note.lastEditedAt
+                  ? ` · edited ${fDateTime(note.lastEditedAt, ADMISSION_DATE_TIME_FORMAT)}`
                   : ''}
               </Typography>
-              <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-                {entry.note.text}
-              </Typography>
             </Stack>
-          </Paper>
-        )
-      )}
-    </Stack>
-  );
+            {canEditNotes && (
+              <Button
+                size="small"
+                variant="outlined"
+                disabled={busy || noteDirty || notesQuery.isError}
+                onClick={() => onEdit(note)}
+              >
+                Edit
+              </Button>
+            )}
+          </Stack>
+        ))}
+      </Stack>
+    ) : (
+      !notesQuery.isError && (
+        <EmptyContent title="No Notes Yet" slotProps={{ img: { maxWidth: 64 } }} />
+      )
+    );
   return (
     <>
       <Drawer
@@ -206,28 +210,45 @@ function ApplicationActivityContent({ application, onClose, onBusyChange }: Omit
           },
         }}
       >
-        <Stack spacing={0.5} sx={{ p: 2, flexShrink: 0 }}>
-          <Stack direction="row" alignItems="center" spacing={1}>
-            <Typography id={titleId} variant="h6">
-              Notes &amp; Follow-Ups
-            </Typography>
-            <CustomTooltip title="Team Notes Keep Applicant Context. Follow-Ups Record the Next Contact or Task for This Application.">
-              <IconButton size="small" aria-label="About Notes and Follow-Ups">
-                <Iconify icon="mdi:information-outline" color="info.main" />
-              </IconButton>
-            </CustomTooltip>
-            <Box sx={{ flexGrow: 1 }} />
-            <IconButton disabled={writeBusy} aria-label="Close Notes & Follow-Ups" onClick={close}>
-              <Iconify icon="mdi:close" />
-            </IconButton>
-          </Stack>
-          <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-            {application.applicantName} · {formatAdmissionReference(application.applicationNumber)}
+        <Stack direction="row" alignItems="center" sx={{ px: 2, py: 1, flexShrink: 0 }}>
+          <Typography id={titleId} variant="h6">
+            Notes &amp; Follow-Ups
           </Typography>
+          <InfoTooltipIcon
+            title="Save notes for your team and schedule the next contact with the family."
+            label="About Notes and Follow-Ups"
+          />
+          <IconButton
+            disabled={writeBusy}
+            aria-label="Close Notes & Follow-Ups"
+            onClick={close}
+            sx={{ ml: 'auto' }}
+          >
+            <Iconify icon={GlobalIcons.cancel} />
+          </IconButton>
         </Stack>
+        <CustomTabs
+          value={tabs.value}
+          onChange={tabs.onChange}
+          aria-label="Notes and follow-ups"
+          density="compact"
+          guardUnsavedChanges={false}
+          sx={{ mx: 2, bgcolor: 'transparent' }}
+        >
+          {ACTIVITY_TABS.map(({ value, label }) => (
+            <Tab
+              key={value}
+              value={value}
+              label={label}
+              id={tabId(value)}
+              aria-controls={panelId(value)}
+              disabled={writeBusy}
+            />
+          ))}
+        </CustomTabs>
         <Divider />
-        <Scrollbar sx={{ flex: '1 1 auto', minHeight: 0 }}>
-          <Stack spacing={2} sx={{ p: 2 }}>
+        <Scrollbar ref={activityScroll} sx={{ flex: '1 1 auto', minHeight: 0 }}>
+          <Stack spacing={2} useFlexGap sx={{ p: 2 }}>
             {canViewNotes && notesQuery.isError && (
               <StudentFeedback
                 notificationKey="STU-0167"
@@ -260,87 +281,173 @@ function ApplicationActivityContent({ application, onClose, onBusyChange }: Omit
                   : 'Unable to Load Application Follow-ups.'}
               </StudentFeedback>
             )}
-            {!canViewNotes && (
-              <StudentFeedback notificationKey="STU-0169" presentation="inline" severity="info">
-                Applicant notes require applicant View access.
-              </StudentFeedback>
-            )}
-            {!canViewFollowUps && (
-              <StudentFeedback notificationKey="STU-0170" presentation="inline" severity="info">
-                {application.inquiryId
-                  ? 'Application Access Is Required to View Follow-ups.'
-                  : 'No Source Inquiry Is Linked to This Application. Follow-ups Are Unavailable.'}
-              </StudentFeedback>
-            )}
-            {loading && (
-              <Stack role="status" aria-label="Loading Notes and Follow-Ups" spacing={1}>
-                <Skeleton height={48} />
-                <Skeleton variant="rounded" height={96} />
-              </Stack>
-            )}
-            {(canEditNotes || canSchedule) && (
-              <Stack spacing={1}>
-                <Typography variant="subtitle1">Add Activity</Typography>
-                <Tabs
-                  value={selectedMode}
-                  onChange={(_, value) => setMode(value)}
-                  aria-label="Activity Type"
+            {/* Keep both drafts mounted when switching tabs. The drawer owns the leave guard. */}
+            <Box
+              hidden={tabs.value !== 'notes'}
+              role="tabpanel"
+              id={panelId('notes')}
+              aria-labelledby={tabId('notes')}
+              tabIndex={0}
+            >
+              <FormSectionCard
+                title="Recent Notes"
+                icon="mdi:note-text-outline"
+                descriptionTooltip="Internal notes for staff working on this application."
+                action={
+                  canEditNotes &&
+                  notesQuery.currentData &&
+                  !noteEditorOpen && (
+                    <Button
+                      size="small"
+                      variant="contained"
+                      disabled={busy || notesQuery.isError}
+                      onClick={() => setNoteEditorOpen(true)}
+                      startIcon={<Iconify icon={GlobalIcons.addIcon} />}
+                    >
+                      Add Note
+                    </Button>
+                  )
+                }
+              >
+                {!canViewNotes ? (
+                  <StudentFeedback notificationKey="STU-0169" presentation="inline" severity="info">
+                    You need applicant view access to see notes.
+                  </StudentFeedback>
+                ) : notesQuery.currentData ? (
+                  <AdmissionApplicantNotes
+                    applicantId={application.applicantId!}
+                    notes={notes}
+                    embedded
+                    compact
+                    readOnly={!canEditNotes}
+                    disabled={busy || notesQuery.isError}
+                    showEditor={noteEditorOpen}
+                    onBusyChange={setNoteBusy}
+                    onDirtyChange={setNoteDirty}
+                    onEditStart={() => setNoteEditorOpen(true)}
+                    onEditorClose={() => setNoteEditorOpen(false)}
+                    renderHistory={renderNotes}
+                  />
+                ) : (
+                  notesQuery.isFetching && <ActivityLoading label="Loading Notes" />
+                )}
+              </FormSectionCard>
+            </Box>
+            <Box
+              hidden={tabs.value !== 'follow-ups'}
+              role="tabpanel"
+              id={panelId('follow-ups')}
+              aria-labelledby={tabId('follow-ups')}
+              tabIndex={0}
+            >
+              <Stack spacing={2}>
+                <FormSectionCard
+                  title="Scheduled"
+                  icon="mdi:calendar-clock-outline"
+                  descriptionTooltip="Upcoming calls and tasks, with the next one listed first."
+                  actionFullWidthOnMobile
+                  action={
+                    canSchedule &&
+                    !schedulerOpen && (
+                      <Button
+                        size="small"
+                        variant="contained"
+                        disabled={busy}
+                        onClick={() => setSchedulerOpen(true)}
+                        startIcon={<Iconify icon={GlobalIcons.addIcon} />}
+                        sx={{ display: 'flex', ml: 'auto' }}
+                      >
+                        Schedule Follow-Up
+                      </Button>
+                    )
+                  }
                 >
-                  <Tab value="note" label="Note" disabled={!canEditNotes || busy} />
-                  <Tab value="follow-up" label="Follow-Up" disabled={!canSchedule || busy} />
-                </Tabs>
+                  {canSchedule && schedulerOpen && (
+                    <InquiryFollowUpScheduler
+                      embedded
+                      scheduledAt={scheduler.scheduledAt}
+                      purpose={scheduler.purpose}
+                      disabled={busy}
+                      scheduling={scheduler.scheduling}
+                      dateError={scheduler.dateError}
+                      onDateChange={scheduler.setScheduledAt}
+                      onDateError={scheduler.setDateError}
+                      onPurposeChange={scheduler.setPurpose}
+                      onSchedule={scheduler.schedule}
+                      onClose={() => {
+                        scheduler.reset();
+                        setSchedulerOpen(false);
+                      }}
+                    />
+                  )}
+                  {!canViewFollowUps && (
+                    <StudentFeedback
+                      notificationKey="STU-0170"
+                      presentation="inline"
+                      severity="info"
+                    >
+                      {application.inquiryId
+                        ? 'You need application view access to see follow-ups.'
+                        : 'This application has no linked inquiry, so follow-ups are unavailable.'}
+                    </StudentFeedback>
+                  )}
+                  {canViewFollowUps && !followUps.value && followUps.query.isFetching && (
+                    <ActivityLoading label="Loading Follow-Ups" />
+                  )}
+                  {canViewFollowUps && scheduled.length > 0 && (
+                    <Stack spacing={1.5} divider={<Divider />}>
+                      {scheduled.map((item) => (
+                        <FollowUpCard
+                          key={item.id}
+                          compact
+                          showFinishActionsFirst
+                          item={item}
+                          readOnly={!canSchedule}
+                          busy={busy}
+                          actions={followUps.actions}
+                          onBusyChange={updateFinishBusy}
+                          onDirtyChange={updateFinishDirty}
+                        />
+                      ))}
+                    </Stack>
+                  )}
+                  {canViewFollowUps &&
+                    followUps.value &&
+                    !followUps.query.isError &&
+                    !scheduled.length &&
+                    !schedulerOpen && (
+                      <EmptyContent
+                        title="No Scheduled Follow-Ups"
+                        slotProps={{ img: { maxWidth: 64 } }}
+                      />
+                    )}
+                </FormSectionCard>
+                {canViewFollowUps && finished.length > 0 && (
+                  <FormSectionCard
+                    title="Follow-Up History"
+                    icon="mdi:history"
+                    descriptionTooltip="Completed and cancelled follow-ups."
+                    collapsible
+                    defaultExpanded={false}
+                  >
+                    <Stack spacing={1.5} divider={<Divider />}>
+                      {finished.map((item) => (
+                        <FollowUpCard
+                          key={item.id}
+                          compact
+                          item={item}
+                          readOnly
+                          busy={busy}
+                          actions={followUps.actions}
+                        />
+                      ))}
+                    </Stack>
+                  </FormSectionCard>
+                )}
               </Stack>
-            )}
-            {selectedMode === 'follow-up' && canSchedule && (
-              <InquiryFollowUpScheduler
-                embedded
-                scheduledAt={scheduler.scheduledAt}
-                purpose={scheduler.purpose}
-                disabled={busy}
-                scheduling={scheduler.scheduling}
-                dateError={scheduler.dateError}
-                error={scheduler.scheduleError}
-                onDateChange={scheduler.setScheduledAt}
-                onDateError={scheduler.setDateError}
-                onPurposeChange={scheduler.setPurpose}
-                onSchedule={scheduler.schedule}
-              />
-            )}
-            {canViewNotes && notesQuery.currentData ? (
-              <AdmissionApplicantNotes
-                applicantId={application.applicantId!}
-                notes={notes}
-                embedded
-                compact
-                readOnly={!canEditNotes}
-                disabled={busy || notesQuery.isError}
-                showEditor={selectedMode === 'note'}
-                onBusyChange={setNoteBusy}
-                onDirtyChange={setNoteDirty}
-                onEditStart={() => setMode('note')}
-                renderHistory={history}
-              />
-            ) : (
-              history()
-            )}
+            </Box>
           </Stack>
         </Scrollbar>
-        <Stack
-          direction="row"
-          justifyContent="flex-end"
-          sx={{ p: 2, borderTop: 1, borderColor: 'divider', flexShrink: 0 }}
-        >
-          <Button
-            size="small"
-            color="inherit"
-            variant="outlined"
-            disabled={writeBusy}
-            onClick={close}
-            startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}
-          >
-            Close
-          </Button>
-        </Stack>
       </Drawer>
       {guard.confirmation}
     </>

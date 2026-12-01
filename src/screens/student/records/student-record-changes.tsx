@@ -32,7 +32,7 @@ import {
   TextField,
   Typography,
   DialogActions,
-  LinearProgress,
+  Skeleton,
 } from '@mui/material';
 import {
   useGetStudentRecordsDirectoryQuery,
@@ -317,7 +317,11 @@ export default function StudentRecordChanges() {
                     </StudentFeedback>
                   )}
                   {studentId && snapshot.isFetching && !draftDirty && (
-                    <LinearProgress aria-label="Loading current student section" />
+                    <Stack spacing={2} role="group" aria-busy aria-label="Loading current student section">
+                      <Skeleton variant="text" width="40%" />
+                      <Skeleton variant="rounded" height={48} />
+                      <Skeleton variant="rounded" height={64} />
+                    </Stack>
                   )}
                   {studentId &&
                     !snapshot.isError &&
@@ -456,7 +460,8 @@ export default function StudentRecordChanges() {
                 ]}
                 data={list.currentData?.items ?? []}
                 totalCount={list.currentData?.totalCount ?? 0}
-                isLoading={list.isLoading}
+                isLoading={list.isFetching && !list.currentData}
+                isRefreshing={list.isFetching && !!list.currentData}
                 serverSidePagination
                 isSearch={false}
                 isFilter={false}
@@ -483,7 +488,7 @@ export default function StudentRecordChanges() {
         maxWidth="md"
       >
         <DialogScrollContent>
-          <Stack spacing={1.5}>
+          <Stack spacing={1.5} aria-busy={detail.isFetching}>
             {detail.isError && (
               <StudentFeedback
                 notificationKey="STU-0876"
@@ -499,7 +504,11 @@ export default function StudentRecordChanges() {
               </StudentFeedback>
             )}
             {!current && detail.isFetching && (
-              <LinearProgress aria-label="Loading change request" />
+              <Stack spacing={1} role="group" aria-label="Loading change request">
+                <Skeleton variant="text" width="45%" />
+                <Skeleton variant="text" width="80%" />
+                <Skeleton variant="text" width="35%" />
+              </Stack>
             )}
             {current && (
               <>

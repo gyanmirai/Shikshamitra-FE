@@ -150,15 +150,27 @@ it('shows real finalization data without the success banner, UUIDs, or an assume
 it('discloses helper guidance through the accessible handoff info icon and history on request', async () => {
   renderSummary();
   expect(screen.queryByText(/Admission is complete\. Continue/)).not.toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Admission Summary' })).toBeVisible();
+  expect(screen.getByRole('region', { name: 'Admission Evidence' })).toBeVisible();
+  const handoverHelp = screen.getByRole('button', { name: 'Onboarding Handover information' });
   await userEvent.tab();
+  await userEvent.tab();
+  expect(handoverHelp).toHaveFocus();
   await waitFor(
     () => expect(screen.getByRole('tooltip')).toHaveTextContent('Placement, GR and roll numbers'),
     { timeout: 2000 }
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Decision & Finalization History' }));
+  const historyToggle = screen.getByRole('button', { name: 'Expand Decision & Finalization History' });
+  const historyContent = document.getElementById(historyToggle.getAttribute('aria-controls')!);
+  expect(historyContent).not.toBeVisible();
+  await userEvent.click(historyToggle);
+  expect(historyToggle).toHaveAttribute('aria-expanded', 'true');
   await waitFor(() =>
     expect(screen.getByText(/Admission finalized and transferred/)).toBeVisible()
   );
+  expect(historyContent).toBeVisible();
+  await userEvent.keyboard('[Space]');
+  expect(historyToggle).toHaveAttribute('aria-expanded', 'false');
 });
 
 it('uses the persisted activation evidence and actual identifiers, including roll number zero', () => {

@@ -33,7 +33,6 @@ import {
   TextField,
   IconButton,
   Typography,
-  LinearProgress,
   FormHelperText,
   FormControlLabel,
 } from '@mui/material';
@@ -854,7 +853,7 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
     };
     if (!workspace && !credentials.isError && (credentials.isLoading || credentials.isFetching))
       return (
-        <Stack spacing={1} role="status" aria-label="Loading credentials">
+        <Stack spacing={1} role="status" aria-label="Loading credentials" aria-busy>
           <Skeleton variant="rounded" height={40} />
           <Skeleton variant="rounded" height={40} />
           <Skeleton variant="rounded" width={160} height={30} />
@@ -1507,11 +1506,10 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
             Credentials could not be refreshed. Refresh again before sending.
           </StudentFeedback>
         )}
-        {credentials.isFetching && <LinearProgress aria-label="Refreshing credentials" />}
         <Box
           component="form"
           aria-label="Send credentials"
-          aria-busy={busy}
+          aria-busy={busy || credentials.isFetching}
           noValidate
           onSubmit={(event) => {
             event.preventDefault();

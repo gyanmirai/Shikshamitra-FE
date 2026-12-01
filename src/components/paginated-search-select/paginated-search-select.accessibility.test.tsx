@@ -1,5 +1,5 @@
-import { it, vi, expect, describe } from 'vitest';
 import { useState } from 'react';
+import { it, vi, expect, describe } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { render, screen, fireEvent } from '@testing-library/react';
 
@@ -90,7 +90,34 @@ describe('PaginatedSearchSelect accessibility', () => {
     await screen.findByRole('alert');
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Teachers' }));
     expect(await screen.findByText('Results are unavailable. Retry below.')).toBeVisible();
+    expect(screen.getAllByRole('button', { name: 'Retry results' })).toHaveLength(1);
     expect(screen.queryByText('No teachers are assigned to this class.')).not.toBeInTheDocument();
+  });
+
+  it('keeps recovery actions out of field messages and retries when opened with the keyboard', async () => {
+    const user = userEvent.setup();
+    const fetchOptions = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Network unavailable'))
+      .mockResolvedValueOnce({ data: [{ id: '1', name: 'A001' }], hasMore: false });
+
+    render(
+      <PaginatedSearchSelect<Option>
+        label="Room"
+        value={null}
+        fetchOptions={fetchOptions}
+        getOptionLabel={(option) => option.name}
+      />
+    );
+    const field = screen.getByRole('combobox', { name: 'Room' });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load results');
+    expect(screen.queryByRole('button', { name: 'Retry results' })).not.toBeInTheDocument();
+    expect(field).not.toHaveAttribute('aria-invalid', 'true');
+
+    await user.tab();
+    expect(field).toHaveFocus();
+    expect(await screen.findByRole('option', { name: 'A001' })).toBeVisible();
+    expect(fetchOptions).toHaveBeenCalledTimes(2);
   });
 
   it('gives every asynchronous progress indicator a meaningful name', async () => {

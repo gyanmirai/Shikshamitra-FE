@@ -140,7 +140,7 @@ describe('configured primary contact', () => {
     )!;
     form.sections[0].fields.push(field('Father.Email', 3));
     expect(getInquiryFormConfigurationIssues(form)).toContain(
-      'Show one primary contact email question for each selected role before publishing. Keep other-parent email questions conditional.'
+      'Parent email can appear with Father email or Mother email. In Rules, hide the extra field when that parent is selected in Relationship to student, or remove it.'
     );
     form.sections[0].fields.at(-1)!.visibilityRuleJson = JSON.stringify({
       field: selector.code,

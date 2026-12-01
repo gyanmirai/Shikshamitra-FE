@@ -118,6 +118,14 @@ export interface AssignmentPolicySelection {
   family: AssignmentPolicyFamily;
   versionId: string | null;
 }
+
+export interface AssignmentTransportSource {
+  id: string;
+  label: string;
+  startDate: string;
+  endDate: string;
+}
+
 export interface OptionalServiceStopRequest {
   studentId: string;
   academicYearId: string;
@@ -590,7 +598,7 @@ export const studentFeeAssignmentApi = api.injectEndpoints({
       providesTags: [financeModuleType.feeStructure],
     }),
     assignmentTransportSources: builder.query<
-      { id: string; label: string; startDate: string; endDate: string }[],
+      AssignmentTransportSource[],
       { studentId: string; academicYearId: string }
     >({
       query: (params) => ({ url: '/student-fee-structure/transport-sources', params }),

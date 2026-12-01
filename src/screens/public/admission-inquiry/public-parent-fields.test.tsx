@@ -6,6 +6,14 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 import PublicAdmissionInquiryScreen from './index';
 
+const auth = vi.hoisted(() => ({ getSession: vi.fn(), signIn: vi.fn() }));
+vi.mock('next-auth/react', () => auth);
+vi.mock('react-redux', () => ({
+  useSelector: (selector: (state: unknown) => unknown) =>
+    selector({ confirmPopup: { isChanges: false } }),
+  useDispatch: () => vi.fn(),
+}));
+
 const lookup = vi.hoisted(() => ({
   load: vi.fn(() => ({ unwrap: async () => [] })),
   mounted: vi.fn(),
@@ -112,7 +120,162 @@ function completeForm() {
 describe('public parent inquiry with real configured fields', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+  });
+
+  it('shows verified children only after sign-in and submits the selected sibling once confirmed', async () => {
+    auth.getSession.mockResolvedValueOnce(null).mockResolvedValue({ accessToken: 'parent-token' });
+    auth.signIn.mockResolvedValue({ ok: true });
+    const requests: { url: string; options: RequestInit }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, options?: RequestInit) => {
+        if (options?.method === 'POST') {
+          requests.push({ url, options });
+          return {
+            ok: true,
+            json: async () =>
+              url.endsWith('/verified-parent-context')
+                ? {
+                    children: [
+                      { studentId: 'child-1', studentName: 'Aarav Shah', relationship: 'mother' },
+                    ],
+                  }
+                : {},
+          };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            admissionCycleName: '2026',
+            source: 0,
+            offerings: [offering],
+            form,
+          }),
+        };
+      })
+    );
+    await openForm();
+    completeForm();
+    fireEvent.click(screen.getByRole('button', { name: 'Link a sibling' }));
+    const school = await screen.findByRole('textbox', { name: 'School code' });
+    expect(requests).toHaveLength(0);
+    expect(screen.queryByText('Aarav Shah')).not.toBeInTheDocument();
+    fireEvent.change(school, { target: { value: 'school' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Email or username' }), {
+      target: { value: 'parent@example.invalid' },
+    });
+    fireEvent.change(screen.getByLabelText(/^Password/), {
+      target: { value: 'synthetic-password' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText('Aarav Shah')).toBeVisible();
+    expect(requests).toHaveLength(1);
+    expect(requests[0].url).toMatch(/public-token\/verified-parent-context$/);
+    expect(requests[0].options.headers).toMatchObject({ Authorization: 'Bearer parent-token' });
+    expect(JSON.parse(String(requests[0].options.body))).toMatchObject({
+      admissionOfferingId: 'offer-1',
+      guardianPhone: '9876543210',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add as sibling' }));
+    await screen.findByText(/Thank you. Your inquiry has been received/);
+    expect(requests).toHaveLength(2);
+    expect(requests[1].url).toMatch(/public-token\/verified-parent-submissions$/);
+    expect(JSON.parse(String(requests[1].options.body))).toMatchObject({
+      siblingStudentId: 'child-1',
+      applicantFirstName: 'Riya',
+      requestId: expect.any(String),
+    });
+  });
+
+  it.each([200, 403])(
+    'preserves the draft and public send option when verification returns %s',
+    async (status) => {
+      auth.getSession.mockResolvedValue({ accessToken: 'signed-in-token' });
+      const posts: string[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string, options?: RequestInit) => {
+          if (options?.method === 'POST') {
+            posts.push(url);
+            return url.endsWith('/verified-parent-context')
+              ? { ok: status === 200, status, json: async () => ({ children: [] }) }
+              : { ok: true, json: async () => ({}) };
+          }
+          return {
+            ok: true,
+            json: async () => ({
+              admissionCycleName: '2026',
+              source: 0,
+              offerings: [offering],
+              form,
+            }),
+          };
+        })
+      );
+      await openForm();
+      completeForm();
+      fireEvent.click(screen.getByRole('button', { name: 'Link a sibling' }));
+      if (status === 200) await screen.findByText(/No children on this account match/);
+      else await screen.findByRole('textbox', { name: 'School code' });
+      expect(screen.queryByRole('button', { name: 'Add as sibling' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Back to form' }));
+      expect(screen.getByRole('textbox', { name: 'Student name' })).toHaveValue('Riya');
+      fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }));
+      await screen.findByText(/Thank you. Your inquiry has been received/);
+      expect(posts).toHaveLength(2);
+      expect(posts[1]).toMatch(/public-token$/);
+    }
+  );
+
+  it('requires a choice between verified children and retries the same submission ID', async () => {
+    auth.getSession.mockResolvedValue({ accessToken: 'parent-token' });
+    const payloads: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, options?: RequestInit) => {
+        if (url.endsWith('/verified-parent-context'))
+          return {
+            ok: true,
+            json: async () => ({
+              children: [
+                { studentId: 'first', studentName: 'Aarav Shah', relationship: 'mother' },
+                { studentId: 'second', studentName: 'Diya Shah', relationship: 'mother' },
+              ],
+            }),
+          };
+        if (url.endsWith('/verified-parent-submissions')) {
+          payloads.push(JSON.parse(String(options?.body)));
+          return { ok: payloads.length === 2, status: 503 };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            admissionCycleName: '2026',
+            source: 0,
+            offerings: [offering],
+            form,
+          }),
+        };
+      })
+    );
+    await openForm();
+    completeForm();
+    fireEvent.click(screen.getByRole('button', { name: 'Link a sibling' }));
+    const confirm = await screen.findByRole('button', { name: 'Add as sibling' });
+    expect(confirm).toBeDisabled();
+    fireEvent.click(screen.getByRole('radio', { name: 'Diya Shah' }));
+    fireEvent.click(confirm);
+    await screen.findByText('We could not send the inquiry. Please try again.');
+    fireEvent.click(confirm);
+    await screen.findByText(/Thank you. Your inquiry has been received/);
+    expect(payloads).toHaveLength(2);
+    expect(payloads[0]).toMatchObject({
+      siblingStudentId: 'second',
+      requestId: expect.any(String),
+    });
+    expect(payloads[1]).toEqual(payloads[0]);
   });
 
   it.each(['missing', 'throwing'] as const)(

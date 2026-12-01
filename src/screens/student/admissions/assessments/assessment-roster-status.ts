@@ -29,6 +29,17 @@ export const assessmentAttendanceLabels = {
   notApplicable: '—',
 };
 
+export const assessmentStatusFilterLabels = {
+  ...assessmentStatusLabels,
+  notBooked: 'Not started / Not booked',
+};
+
+export function assessmentRosterStatusLabel(status: AssessmentDisplayStatus, row: AssessmentRosterItem) {
+  return status === 'notBooked' && row.assessment.policy?.schedulingEnabled === false
+    ? 'Not started'
+    : assessmentStatusLabels[status];
+}
+
 export function assessmentStatusColor(status: AssessmentDisplayStatus): LabelColor {
   if (status === 'passed') return 'success';
   if (status === 'failed' || status === 'absent') return 'error';

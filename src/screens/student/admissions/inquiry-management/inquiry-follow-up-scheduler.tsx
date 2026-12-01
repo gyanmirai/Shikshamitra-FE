@@ -17,7 +17,7 @@ type Props = {
   disabled: boolean;
   scheduling: boolean;
   dateError: boolean;
-  error: string;
+  error?: string;
   titleId?: string;
   onDateChange: (value: Dayjs | null) => void;
   onDateError: (invalid: boolean) => void;
@@ -45,6 +45,7 @@ export function InquiryFollowUpScheduler({
 }: Props) {
   const theme = useTheme();
   const locked = disabled || scheduling;
+  const inPopover = Boolean(onClose && !embedded);
   return (
     <Box
       component="form"
@@ -56,7 +57,7 @@ export function InquiryFollowUpScheduler({
       sx={{ minWidth: 0 }}
     >
       <FormBusyRegion busy={scheduling} label="Scheduling Follow-Up…">
-        {onClose && (
+        {inPopover && (
           <Stack direction="row" spacing={1} alignItems="center" sx={{ p: 2, pb: 0 }}>
             <Iconify icon="mdi:calendar-clock-outline" width={20} />
             <Typography id={titleId} variant="subtitle1">
@@ -66,15 +67,16 @@ export function InquiryFollowUpScheduler({
         )}
         <Box
           component={embedded ? 'div' : Scrollbar}
-          sx={{ flexGrow: 0, maxHeight: onClose ? 'calc(100dvh - 180px)' : undefined }}
+          sx={{ flexGrow: 0, maxHeight: inPopover ? 'calc(100dvh - 180px)' : undefined }}
         >
-          <Stack spacing={1.5} sx={onClose ? { p: 2 } : undefined}>
+          <Stack spacing={1.5} sx={inPopover ? { p: 2 } : undefined}>
             {error && (
               <StudentFeedback notificationKey="STU-0411" presentation="inline" severity="error">
                 {error}
               </StudentFeedback>
             )}
             <DateTimePicker
+              autoFocus={embedded}
               desktopModeMediaQuery={theme.breakpoints.up('sm')}
               label="Next follow-up"
               format={ADMISSION_DATE_TIME_FORMAT}
@@ -110,10 +112,15 @@ export function InquiryFollowUpScheduler({
           direction="row"
           justifyContent="flex-end"
           spacing={1}
-          sx={onClose ? { p: 2, pt: 1.5, borderTop: 1, borderColor: 'divider' } : { mt: 1.5 }}
+          sx={inPopover ? { p: 2, pt: 1.5, borderTop: 1, borderColor: 'divider' } : { mt: 1.5 }}
         >
           {onClose && (
-            <Button size="small" disabled={locked} onClick={onClose}>
+            <Button
+              size="small"
+              variant={embedded ? 'outlined' : undefined}
+              disabled={locked}
+              onClick={onClose}
+            >
               Cancel
             </Button>
           )}
@@ -124,7 +131,7 @@ export function InquiryFollowUpScheduler({
             loading={scheduling}
             disabled={locked || dateError || !purpose.trim() || !scheduledAt?.isValid()}
           >
-            {onClose ? 'Schedule' : 'Schedule follow-up'}
+            {inPopover ? 'Schedule' : 'Schedule follow-up'}
           </LoadingButton>
         </Stack>
       </FormBusyRegion>

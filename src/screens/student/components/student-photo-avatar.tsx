@@ -7,13 +7,14 @@ import { Avatar } from '@mui/material';
 import { useSelector } from 'react-redux';
 import { createSelector } from '@reduxjs/toolkit';
 import { useRef, useState, useEffect } from 'react';
-import { studentPermissions } from 'src/constants/student-menu';
 import { hasGrantedPermission } from 'src/utils/permissions';
+import { studentPermissions } from 'src/constants/student-menu';
 import { useGetStudentRecordPhotoQuery } from 'src/redux/student/records/student-record-photo-api';
 
 type Props = Pick<AvatarProps, 'alt' | 'children' | 'sx' | 'variant'> & {
   studentId?: string | null;
   hasPhoto?: boolean;
+  fallbackSrc?: string;
   lazy?: boolean;
 };
 
@@ -25,6 +26,7 @@ const selectCanReadPhoto = createSelector(
 export default function StudentPhotoAvatar({
   studentId,
   hasPhoto,
+  fallbackSrc,
   lazy = false,
   ...avatarProps
 }: Props) {
@@ -77,7 +79,7 @@ export default function StudentPhotoAvatar({
     <Avatar
       {...avatarProps}
       ref={avatarRef}
-      src={preview?.blob === blob ? preview?.url : undefined}
+      src={preview && preview.blob === blob ? preview.url : fallbackSrc}
     />
   );
 }

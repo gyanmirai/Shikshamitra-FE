@@ -9,6 +9,7 @@ import { hasGrantedPermission } from 'src/utils/permissions';
 import { studentPermissions } from 'src/constants/student-menu';
 import StudentSetupEntry from 'src/screens/student/setup/StudentSetupEntry';
 import { StudentFeedbackScope } from 'src/screens/student/student-feedback-scope';
+import { TableRefreshIndicatorContext } from 'src/components/customizabaleTable/refresh-indicator-context';
 import { StudentDrawerMotionProvider } from 'src/screens/student/components/student-drawer-motion-provider';
 
 const StudentLayout: React.FC<{ children: React.ReactNode }> = ({
@@ -25,7 +26,9 @@ const StudentLayout: React.FC<{ children: React.ReactNode }> = ({
   return hasPermission ? (
     <StudentDrawerMotionProvider>
       <StudentFeedbackScope>
-        <StudentSetupEntry>{children}</StudentSetupEntry>
+        <TableRefreshIndicatorContext.Provider value="none">
+          <StudentSetupEntry>{children}</StudentSetupEntry>
+        </TableRefreshIndicatorContext.Provider>
       </StudentFeedbackScope>
     </StudentDrawerMotionProvider>
   ) : (

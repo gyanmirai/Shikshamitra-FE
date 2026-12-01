@@ -6,6 +6,7 @@ import { renderWithProviders } from 'src/test/test-utils';
 import { defaultSettings } from 'src/components/settings/config-settings';
 
 import CustomizableTable from '.';
+import { TableRefreshIndicatorContext } from './refresh-indicator-context';
 
 import type { ICustomizableTableProps } from './types';
 
@@ -60,6 +61,22 @@ it('can retain busy rows without rendering a refresh loader', () => {
   expect(screen.getByText('Saved applicant')).toBeVisible();
 });
 
+it('keeps initial skeletons and prioritizes the workspace refresh policy over a linear bar', () => {
+  const scopedTable = (props: Partial<ICustomizableTableProps> = {}) => (
+    <TableRefreshIndicatorContext.Provider value="none">
+      {table({ refreshIndicator: 'linear', ...props })}
+    </TableRefreshIndicatorContext.Provider>
+  );
+  const view = renderWithProviders(scopedTable({ data: [], isLoading: true }));
+  expect(screen.getByRole('table').querySelector('tbody .MuiSkeleton-root')).toBeVisible();
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+
+  view.rerender(scopedTable());
+  expect(screen.getByText('Saved applicant')).toBeVisible();
+  expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'true');
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+});
+
 it('renders the toolbar actions without a reserved refresh slot', () => {
   renderWithProviders(table({ refreshIndicator: 'none', showToolbar: true, showColumns: true }));
   expect(screen.getByRole('button', { name: 'Columns' })).toBeVisible();
@@ -111,6 +128,11 @@ it('keeps initial table skeleton ownership and avoids an empty-state flash', () 
   expect(screen.getByRole('table').querySelector('tbody .MuiSkeleton-root')).toBeVisible();
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   expect(screen.queryByText('No admission inquiries')).not.toBeInTheDocument();
+});
+
+it('shows a skeleton while an API-backed table is still loading its columns', () => {
+  renderWithProviders(table({ isLoading: true, data: [], columns: [] }));
+  expect(screen.getByRole('table').querySelector('tbody .MuiSkeleton-root')).toBeVisible();
 });
 
 it('does not mask a blocking error with refresh feedback', () => {

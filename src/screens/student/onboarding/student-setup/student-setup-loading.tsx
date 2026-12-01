@@ -8,7 +8,7 @@ type LoadingRowsProps = {
 
 export function StudentSetupLoadingRows({ label, count = 2, withStatus = true }: LoadingRowsProps) {
   return (
-    <Stack role="status" aria-label={label} spacing={0}>
+    <Stack role="status" aria-label={label} aria-busy spacing={0}>
       {Array.from({ length: count }, (_, index) => (
         <Stack
           key={index}
@@ -34,6 +34,7 @@ export function StudentSetupLoadingFields({ label }: { label: string }) {
     <Box
       role="status"
       aria-label={label}
+      aria-busy
       sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 2 }}
     >
       {[0, 1].map((index) => (

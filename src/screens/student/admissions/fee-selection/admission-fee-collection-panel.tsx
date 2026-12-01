@@ -1,13 +1,10 @@
 'use client';
 
 import type { Dayjs } from 'dayjs';
-import type { Ref, ReactNode } from 'react';
 import type { RootState } from 'src/redux/store';
+import type { Ref, ReactNode, RefObject } from 'react';
+import type { AdmissionCollectionReceipt } from 'src/redux/student/admissions/admission-fee-collection-types';
 import type { FeeCollectionAdapter } from 'src/screens/finance/FeeCollection/FeeCollectionComponent/FeeCollectionForm';
-import type {
-  AdmissionVariableFeeHead,
-  AdmissionCollectionReceipt,
-} from 'src/redux/student/admissions/admission-fee-collection-types';
 
 import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
@@ -19,22 +16,20 @@ import { fDateTime } from 'src/utils/format-time';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { fCurrency } from 'src/utils/format-number';
 import CustomDialog from 'src/components/customDialog';
-import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
-import { EmptyContent } from 'src/components/empty-content';
-import CustomAccordion from 'src/components/custom-accordian';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
+import { Box, Stack, Button, Divider, Skeleton, Typography } from '@mui/material';
 import { DetailGrid, DetailField, DetailSection } from 'src/components/detail-view';
 import { FormSectionCard, FormSectionHeader } from 'src/components/form-section-card';
 import { useDownloadReceiptPdfMutation } from 'src/redux/feeCollection/feeCollection';
-import { useId, useRef, useState, useEffect, useCallback, useImperativeHandle } from 'react';
-import { Box, Stack, Paper, Button, Tooltip, Skeleton, Typography, IconButton } from '@mui/material';
+import { useRef, useState, useEffect, useCallback, useImperativeHandle } from 'react';
 import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 import FeeProrationResult from 'src/screens/finance/FeeCollection/FeeCollectionComponent/FeeProrationResult';
 import FeeCollectComponentForm from 'src/screens/finance/FeeCollection/FeeCollectionComponent/FeeCollectionForm';
+import { AssignmentProrationSection } from 'src/screens/finance/FeeStructureAssign/Components/AssignmentFeesAndDatesSection';
 import {
   useCollectAdmissionFeeMutation,
   useGetAdmissionFeeCollectFormQuery,
@@ -42,12 +37,21 @@ import {
   usePrepareAdmissionFeeCollectionMutation,
 } from 'src/redux/student/admissions/admission-fee-collection-api';
 
-import { AdmissionPaymentTotals } from './admission-payment-totals';
+import { useAdmissionPaymentDraft } from './admission-payment-drafts';
 import { useAdmissionJoiningDate } from './use-admission-joining-date';
 import { ADMISSION_DATE_TIME_FORMAT } from '../admission-date-formats';
-import { AdmissionJoiningDateField } from './admission-joining-date-field';
-import { AdmissionFeePreparationDialog } from './admission-fee-preparation-dialog';
+import { AdmissionProrationFields } from './admission-proration-fields';
+import { AdmissionPaymentActionRow } from './admission-payment-action-row';
+import { AdmissionPaymentDisclosure } from './admission-payment-disclosure';
+import { AdmissionFeeAmounts, useAdmissionFeeAmounts } from './admission-fee-amounts';
 import { getAdmissionFeeCollectionAccess } from './admission-fee-collection-permissions';
+import { AdmissionPaymentTotals, getAdmissionFeeBalance } from './admission-payment-totals';
+import {
+  AdmissionAssignmentEditor,
+  useAdmissionAssignmentEditor,
+} from './admission-assignment-editor';
+
+import type { ConfirmedAdmissionAssignmentDraft } from './admission-assignment-editor';
 
 type Props = {
   applicationId: string;
@@ -55,95 +59,41 @@ type Props = {
   refreshing?: boolean;
   onOpenChange?: (open: boolean) => void;
   stretch?: boolean;
+  showStageNotices?: boolean;
+  currentStageName?: string;
+  collectionNoticeShown?: RefObject<string | null>;
   defaultJoiningDateToToday?: boolean;
   autoSaveEarlyDate?: boolean;
   saveJoiningDateBeforeDeferralRef?: Ref<() => Promise<void>>;
   footerAction?: ReactNode;
   actionsElement?: HTMLElement | null;
+  feeSummaryElement?: HTMLElement | null;
+  inlineAmountsElement?: HTMLElement | null;
+  feeStructureKey?: string;
+  draftScope?: string;
+  onShowVariableAmounts?: () => void;
+  expectedStructureId?: string;
+  initialDraft?: ConfirmedAdmissionAssignmentDraft;
 };
 
-// A valid no-policy choice needs a non-empty select value; Finance still receives null.
-const NO_PRORATION_POLICY_OPTION = '__no_proration_policy__';
 const REGISTRATION_JOINING_DATE_BLOCKER =
   'Complete the actual joining date in the registration form before preparing fees.';
+const JOINING_DATE_UNAVAILABLE_AT_STAGE = 'Joining date changes are unavailable at this stage.';
 
 function PaymentCollectionSection({
   framed,
-  collapsible = false,
   title,
   icon,
   help,
   children,
 }: {
   framed: boolean;
-  collapsible?: boolean;
   title: string;
   icon: string;
   help?: string;
   children: ReactNode;
 }) {
-  const expanded = useBoolean(true);
-  const id = useId();
-
   if (!framed) return <>{children}</>;
-
-  if (collapsible) {
-    const toggleLabel = `${expanded.value ? 'Collapse' : 'Expand'} ${title}`;
-    const contentId = `${id}-content`;
-
-    return (
-      <Paper
-        component="section"
-        aria-label={title}
-        variant="outlined"
-        sx={{ minWidth: 0, borderRadius: 2, overflow: 'hidden' }}
-      >
-        <CustomAccordion
-          title={title}
-          expanded={expanded.value}
-          summary={
-            <Box
-              id={`${id}-summary`}
-              role="group"
-              aria-label={`${title} details`}
-              aria-controls={contentId}
-              sx={{ p: { xs: 1.5, sm: 2 } }}
-            >
-              <FormSectionHeader
-                title={title}
-                titleTypographyProps={{ component: 'h4', color: 'text.primary' }}
-                icon={icon}
-                iconSize={16}
-                iconContainerSize={28}
-                descriptionTooltip={help}
-                action={
-                  <Tooltip title={toggleLabel}>
-                    <IconButton
-                      size="small"
-                      aria-label={toggleLabel}
-                      aria-expanded={expanded.value}
-                      aria-controls={contentId}
-                      onClick={expanded.onToggle}
-                    >
-                      <Iconify
-                        icon={expanded.value ? 'mdi:chevron-up' : 'mdi:chevron-down'}
-                        aria-hidden
-                      />
-                    </IconButton>
-                  </Tooltip>
-                }
-              />
-            </Box>
-          }
-          content={
-            <Box sx={{ px: { xs: 0.5, sm: 1 }, pb: { xs: 0.5, sm: 1 }, color: 'text.primary' }}>
-              {children}
-            </Box>
-          }
-        />
-      </Paper>
-    );
-  }
 
   return (
     <FormSectionCard
@@ -207,11 +157,21 @@ export default function AdmissionFeeCollectionPanel({
   refreshing = false,
   onOpenChange,
   stretch = false,
+  showStageNotices = stretch,
+  currentStageName,
+  collectionNoticeShown,
   defaultJoiningDateToToday = false,
   autoSaveEarlyDate = false,
   saveJoiningDateBeforeDeferralRef,
   footerAction,
   actionsElement,
+  feeSummaryElement,
+  inlineAmountsElement,
+  feeStructureKey,
+  draftScope,
+  onShowVariableAmounts,
+  expectedStructureId,
+  initialDraft,
 }: Props) {
   const router = useRouter();
   const permissions = useSelector((state: RootState) => state.auth.permissions);
@@ -220,7 +180,6 @@ export default function AdmissionFeeCollectionPanel({
     skip: !applicationId || !access.canView,
   });
   const dialog = useBoolean();
-  const variableAmounts = useBoolean();
   const [prepare, preparing] = usePrepareAdmissionFeeCollectionMutation();
   const [collect, collecting] = useCollectAdmissionFeeMutation();
   const [downloadReceipt] = useDownloadReceiptPdfMutation();
@@ -251,56 +210,109 @@ export default function AdmissionFeeCollectionPanel({
   });
   const requestClose = () => closeGuard.requestNavigation(close);
   useEffect(() => {
-    if ((dialog.value || variableAmounts.value) && !access.canCollect) {
+    if (dialog.value && !access.canCollect) {
       dialog.onFalse();
-      variableAmounts.onFalse();
       setFormDirty(false);
       setFormBusy(false);
       onOpenChange?.(false);
     }
-  }, [access.canCollect, dialog, variableAmounts, onOpenChange]);
+  }, [access.canCollect, dialog, onOpenChange]);
   useEffect(() => () => openChange.current?.(false), []);
   const state = summary.currentData;
   const refreshingCollection = refreshing || summary.isFetching;
+  const variableHeads = state?.variableFeeHeads ?? [];
+  const requiresVariableAmounts = variableHeads.length > 0;
+  const editableDraftScope = access.canCollect ? draftScope : undefined;
+  const [, setConfirmedAssignment] = useAdmissionPaymentDraft(
+    editableDraftScope,
+    'confirmedAssignment'
+  );
+  const feeAmounts = useAdmissionFeeAmounts(
+    variableHeads,
+    feeStructureKey ??
+      JSON.stringify([applicationId, state?.structureName, state?.structureRevision]),
+    editableDraftScope
+  );
+  const assignment = useAdmissionAssignmentEditor(
+    state,
+    applicationId,
+    feeStructureKey,
+    expectedStructureId,
+    initialDraft?.request,
+    editableDraftScope
+  );
+  const assignmentReady = assignment?.ready ?? (!state?.assignmentEditor && feeAmounts.ready);
+  const variableAmountsReady = assignment?.variableAmountsReady ?? feeAmounts.ready;
+  const variableFeeHeads = assignment?.variableFeeHeads ?? feeAmounts.values;
   const joiningDate = useAdmissionJoiningDate(applicationId, {
     enabled: access.canView,
-    requiresVariableAmounts: Boolean(state?.variableFeeHeads?.length),
+    requiresVariableAmounts,
+    variableFeeHeads: assignmentReady && access.canCollect ? variableFeeHeads : undefined,
+    assignmentInputsReady: assignmentReady,
+    assignmentConfiguration: assignment?.configuration,
     defaultToToday: defaultJoiningDateToToday,
+    initialDraft: initialDraft?.date,
   });
   const [savingJoiningDate, setSavingJoiningDate] = useState(false);
   const [joiningDateSaveError, setJoiningDateSaveError] = useState<string>();
   const [lastSavedDate, setLastSavedDate] = useState<string>();
+  const [collectionNotice, setCollectionNotice] = useState<string>();
+  const localNoticeShown = useRef<string | null>(null);
+  const noticeShown = collectionNoticeShown ?? localNoticeShown;
   const earlyDateEntry =
     autoSaveEarlyDate &&
     access.canCollect &&
     joiningDate.state?.canEdit &&
     !joiningDate.state.canPreview;
-  const saveEarlyDate = async (candidate: Dayjs | null) => {
+  const saveEarlyDate = useCallback(
+    async (candidate: Dayjs | null) => {
+      if (
+        !earlyDateEntry ||
+        disabled ||
+        refreshingCollection ||
+        opening.current ||
+        !joiningDate.canSaveValue(candidate)
+      )
+        return;
+      opening.current = true;
+      setSavingJoiningDate(true);
+      setJoiningDateSaveError(undefined);
+      onOpenChange?.(true);
+      try {
+        await joiningDate.saveDate(candidate);
+        if (stretch) {
+          setCollectionNotice(undefined);
+          shikshaMitraToast.success({ message: 'Joining date saved.' });
+        } else {
+          setLastSavedDate(toDateOnly(candidate));
+        }
+      } catch (error) {
+        setJoiningDateSaveError(
+          parseApiProblemDetail(error).detail ||
+            'Could not save the actual joining date. Try again.'
+        );
+      } finally {
+        opening.current = false;
+        setSavingJoiningDate(false);
+        onOpenChange?.(false);
+      }
+    },
+    [disabled, earlyDateEntry, joiningDate, onOpenChange, refreshingCollection, stretch]
+  );
+  const savedInitialDate = useRef(false);
+  useEffect(() => {
     if (
+      savedInitialDate.current ||
+      !initialDraft?.date.joiningDate ||
       !earlyDateEntry ||
+      !joiningDate.canSaveDate ||
       disabled ||
-      refreshingCollection ||
-      opening.current ||
-      !joiningDate.canSaveValue(candidate)
+      refreshingCollection
     )
       return;
-    opening.current = true;
-    setSavingJoiningDate(true);
-    setJoiningDateSaveError(undefined);
-    onOpenChange?.(true);
-    try {
-      await joiningDate.saveDate(candidate);
-      setLastSavedDate(toDateOnly(candidate));
-    } catch (error) {
-      setJoiningDateSaveError(
-        parseApiProblemDetail(error).detail || 'Could not save the actual joining date. Try again.'
-      );
-    } finally {
-      opening.current = false;
-      setSavingJoiningDate(false);
-      onOpenChange?.(false);
-    }
-  };
+    savedInitialDate.current = true;
+    saveEarlyDate(joiningDate.value);
+  }, [disabled, earlyDateEntry, initialDraft, joiningDate, refreshingCollection, saveEarlyDate]);
   useImperativeHandle(saveJoiningDateBeforeDeferralRef, () => async () => {
     if (!joiningDate.hasUnsavedDateEdit) return;
     try {
@@ -318,8 +330,58 @@ export default function AdmissionFeeCollectionPanel({
   const earlyDateNeedsSave =
     joiningDate.state?.canEdit && !joiningDate.state.canPreview && joiningDate.canSaveDate;
   const canPrepare =
-    !earlyDateNeedsSave && Boolean(state?.canCollect || joiningDate.state?.canPreview);
+    !earlyDateNeedsSave &&
+    assignmentReady &&
+    Boolean(state?.canCollect || joiningDate.state?.canPreview);
   const showingDatePreview = Boolean(joiningDate.state?.canPreview);
+  const dateState = joiningDate.state;
+  const noticeReady =
+    showStageNotices &&
+    Boolean(state && dateState) &&
+    !refreshingCollection &&
+    !summary.isError &&
+    !joiningDate.query.isFetching &&
+    !joiningDate.query.isError &&
+    !joiningDate.stale &&
+    !disabled &&
+    !savingJoiningDate &&
+    !joiningDate.saving &&
+    !preparing.isLoading;
+  let noticeMessage: string | undefined;
+  if (
+    noticeReady &&
+    dateState &&
+    !state?.isSettled &&
+    access.canCollect &&
+    !dialog.value &&
+    (!canPrepare || joiningDate.blocked)
+  ) {
+    if (
+      dateState.canEdit &&
+      !dateState.isLocked &&
+      !joiningDate.error &&
+      (earlyDateNeedsSave ||
+        (!joiningDate.date &&
+          (showingDatePreview || state?.blocker === REGISTRATION_JOINING_DATE_BLOCKER)))
+    ) {
+      noticeMessage = 'Select the actual joining date to calculate fees.';
+    } else if (
+      currentStageName &&
+      !joiningDate.date &&
+      dateState.lockReason === JOINING_DATE_UNAVAILABLE_AT_STAGE
+    ) {
+      noticeMessage = `Complete ${currentStageName} before collecting fees.`;
+    } else if (requiresVariableAmounts && !variableAmountsReady) {
+      noticeMessage = 'Enter the required variable fee amounts.';
+    }
+  }
+  useEffect(() => {
+    if (!noticeReady) return;
+    if (collectionNotice && collectionNotice !== noticeMessage) setCollectionNotice(undefined);
+    if (!noticeMessage || noticeShown.current === applicationId) return;
+    noticeShown.current = applicationId;
+    setCollectionNotice(noticeMessage);
+  }, [applicationId, collectionNotice, noticeMessage, noticeReady, noticeShown]);
   const activePreview = showingDatePreview ? joiningDate.preview : undefined;
   const prorationResult = showingDatePreview ? activePreview?.proration : state?.proration;
   const prorationPolicy = showingDatePreview
@@ -328,17 +390,20 @@ export default function AdmissionFeeCollectionPanel({
   const feeCalculationReady = showingDatePreview
     ? Boolean(activePreview)
     : state?.totalAmount != null;
-  const prepareAndOpen = async (variableFeeHeads: AdmissionVariableFeeHead[]) => {
+  const prepareAndOpen = async () => {
     await joiningDate.confirm();
     const prepared = await prepare({
       applicationId,
       variableFeeHeads,
+      ...assignment?.configuration,
       ...(joiningDate.state?.canSelectProrationPolicy &&
         joiningDate.prorationPolicyEligible && {
           prorationPolicyVersionId: joiningDate.selectedPolicyVersionId,
         }),
     }).unwrap();
-    variableAmounts.onFalse();
+    feeAmounts.clear();
+    assignment?.clear();
+    setConfirmedAssignment(undefined);
     if (prepared.isSettled) {
       onOpenChange?.(false);
       await summary.refetch();
@@ -365,11 +430,7 @@ export default function AdmissionFeeCollectionPanel({
     setJoiningDateSaveError(undefined);
     onOpenChange?.(true);
     try {
-      if (state.variableFeeHeads?.length) {
-        variableAmounts.onTrue();
-      } else {
-        await prepareAndOpen([]);
-      }
+      await prepareAndOpen();
     } catch (error) {
       setOpeningError(
         parseApiProblemDetail(error).detail ||
@@ -451,7 +512,26 @@ export default function AdmissionFeeCollectionPanel({
   const header = (
     <FormSectionHeader
       icon={stretch ? 'mdi:receipt-text-outline' : undefined}
-      title="Fee Collection"
+      title={
+        stretch && activePreview ? (
+          <Stack
+            component="span"
+            direction="row"
+            alignItems="center"
+            spacing={1}
+            useFlexGap
+            flexWrap="wrap"
+          >
+            <span>Fee Collection</span>
+            <Divider orientation="vertical" flexItem aria-hidden />
+            <Typography component="span" variant="caption" color="text.secondary">
+              Fee preview
+            </Typography>
+          </Stack>
+        ) : (
+          'Fee Collection'
+        )
+      }
       titleTypographyProps={{ component: 'h3', variant: stretch ? 'subtitle1' : 'subtitle2' }}
       descriptionTooltip={
         <Box sx={{ maxWidth: '11rem' }}>
@@ -462,13 +542,17 @@ export default function AdmissionFeeCollectionPanel({
       descriptionTooltipLabel="Fee Collection Information"
     />
   );
-  const renderActions = (action?: ReactNode) => {
+  const renderActions = (
+    action?: ReactNode,
+    selectedTotal?: number | null,
+    totalLabel?: string
+  ) => {
     if (!footerAction && !action) return null;
     const actions = (
-      <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" justifyContent="flex-end">
+      <AdmissionPaymentActionRow selectedTotal={selectedTotal} totalLabel={totalLabel}>
         {footerAction}
         {action}
-      </Stack>
+      </AdmissionPaymentActionRow>
     );
     return actionsElement ? createPortal(actions, actionsElement) : actions;
   };
@@ -499,9 +583,127 @@ export default function AdmissionFeeCollectionPanel({
       </Stack>
     );
   const amount = (value: number) => fCurrency(value, { currency: state.currency });
-  const requiresVariableAmounts = Boolean(state.variableFeeHeads?.length);
+  const selectedTotal = showingDatePreview ? activePreview?.totalAmount : state.totalAmount;
+  const pinSelectedTotal = Boolean(stretch && actionsElement);
+  const feeBalance = getAdmissionFeeBalance(
+    state,
+    activePreview,
+    showingDatePreview,
+    variableAmountsReady
+  );
+  const receipts =
+    access.canViewReceipts && state.receipts.length > 0 ? (
+      <CustomizableTable
+        tableId="admission-fee-collection-receipts"
+        tableTitle="Receipts"
+        data={state.receipts}
+        isSearch={false}
+        isFilter={false}
+        isPagination={false}
+        isShowedDense={false}
+        showToolbar={false}
+        wrapperProps={{ sx: { minWidth: 0, minHeight: 0 } }}
+        tableContainerProps={{ sx: { minWidth: 0 }, 'aria-label': 'Fee Receipts' }}
+        columns={[
+          {
+            id: 'receiptNumber',
+            label: 'Receipt',
+            filterType: 'string' as const,
+            isFilter: true,
+            isSort: false,
+            minWidth: 140,
+          },
+          {
+            id: 'collectedAt',
+            label: 'Collected',
+            filterType: 'date' as const,
+            isFilter: true,
+            isSort: false,
+            minWidth: 160,
+            render: (value) => fDateTime(value, ADMISSION_DATE_TIME_FORMAT),
+          },
+          {
+            id: 'amount',
+            label: 'Amount',
+            filterType: 'number' as const,
+            align: 'right',
+            isFilter: true,
+            isSort: false,
+            render: (value) => amount(Number(value)),
+          },
+          {
+            id: 'status',
+            label: 'Status',
+            filterType: 'string' as const,
+            isFilter: true,
+            isSort: false,
+            render: (value) => (
+              <Label
+                color={
+                  value === 'confirmed' ? 'success' : value === 'reversed' ? 'default' : 'warning'
+                }
+              >
+                {value === 'confirmed'
+                  ? 'Confirmed'
+                  : value === 'reversed'
+                    ? 'Reversed'
+                    : 'Awaiting Verification'}
+              </Label>
+            ),
+          },
+          {
+            id: 'actions',
+            label: 'Receipt',
+            isFilter: false,
+            isSort: false,
+            excludeFromExport: true,
+            sticky: true,
+            render: (_, row) => (
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={<Iconify icon="mdi:download" width={16} />}
+                disabled={Boolean(receiptBusy)}
+                loading={receiptBusy === row.id}
+                aria-label={`Download Receipt ${row.receiptNumber}`}
+                onClick={() => download(row as AdmissionCollectionReceipt)}
+              >
+                Download
+              </Button>
+            ),
+          },
+        ]}
+      />
+    ) : null;
+  const editorDisabled =
+    disabled ||
+    refreshingCollection ||
+    preparing.isLoading ||
+    savingJoiningDate ||
+    joiningDate.saving ||
+    summary.isError ||
+    dialog.value;
+  const inlineEditor = assignment ? (
+    <AdmissionAssignmentEditor
+      controller={assignment}
+      disabled={editorDisabled}
+      canCollect={access.canCollect}
+      total={selectedTotal}
+      showSelectedFees={!pinSelectedTotal}
+    />
+  ) : (
+    !state.assignmentEditor &&
+    requiresVariableAmounts &&
+    access.canCollect && (
+      <AdmissionFeeAmounts
+        heads={variableHeads}
+        controller={feeAmounts}
+        disabled={editorDisabled}
+      />
+    )
+  );
   const collectionBlocker =
-    stretch &&
+    showStageNotices &&
     (state.blocker === 'Confirm a published fee structure before collecting fees.' ||
       state.blocker === REGISTRATION_JOINING_DATE_BLOCKER)
       ? null
@@ -523,8 +725,7 @@ export default function AdmissionFeeCollectionPanel({
         !canPrepare ||
         joiningDate.blocked ||
         summary.isError ||
-        dialog.value ||
-        variableAmounts.value
+        dialog.value
       }
       onClick={open}
       sx={{ flexShrink: 0 }}
@@ -533,6 +734,150 @@ export default function AdmissionFeeCollectionPanel({
         ? 'Confirm No Payment Due'
         : 'Collect Fees'}
     </Button>
+  );
+  const dateInputs = (
+    <>
+      <Stack spacing={1.5} useFlexGap sx={{ width: 1, maxWidth: stretch ? undefined : '15rem' }}>
+        <AdmissionProrationFields
+          controller={joiningDate}
+          compact={stretch}
+          sideBySide={stretch && Boolean(assignment)}
+          canOverridePolicies={access.canOverridePolicies}
+          onDateCommit={earlyDateEntry ? saveEarlyDate : undefined}
+          policyDisabled={disabled || preparing.isLoading || dialog.value}
+          disabled={
+            disabled ||
+            refreshingCollection ||
+            dialog.value ||
+            preparing.isLoading ||
+            savingJoiningDate
+          }
+        />
+      </Stack>
+      {(savingJoiningDate || (lastSavedDate && lastSavedDate === joiningDate.date)) &&
+        !joiningDateSaveError && (
+          <Typography variant="caption" color="text.secondary" role="status">
+            {savingJoiningDate ? 'Saving joining date…' : 'Joining date saved.'}
+          </Typography>
+        )}
+      {joiningDateSaveError && (
+        <StudentFeedback
+          notificationKey="admission-joining-date-save"
+          presentation="persistent"
+          severity="error"
+        >
+          {joiningDateSaveError}
+          {earlyDateEntry && joiningDate.canSaveDate && !disabled && (
+            <Button size="small" onClick={() => saveEarlyDate(joiningDate.value)}>
+              Retry
+            </Button>
+          )}
+        </StudentFeedback>
+      )}
+    </>
+  );
+  const dateSection = assignment ? (
+    <AssignmentProrationSection>{dateInputs}</AssignmentProrationSection>
+  ) : (
+    <PaymentCollectionSection framed={stretch} title="Payment Details" icon="mdi:calendar-range">
+      {dateInputs}
+    </PaymentCollectionSection>
+  );
+  const placeAssignmentInStructure = Boolean(assignment && inlineAmountsElement);
+  const feeBreakdown = (
+    <>
+      <Box sx={stretch ? { containerType: 'inline-size', minWidth: 0 } : { display: 'contents' }}>
+        <Box
+          sx={
+            stretch
+              ? {
+                  display: 'grid',
+                  gridTemplateColumns: 'minmax(0, 1fr)',
+                  gap: 1.5,
+                  ...(prorationResult && {
+                    '@container (min-width: 760px)': {
+                      gridTemplateColumns: 'minmax(0, 57fr) minmax(0, 43fr)',
+                    },
+                  }),
+                }
+              : { display: 'contents' }
+          }
+        >
+          <PaymentCollectionSection
+            framed={stretch}
+            title="Fee Breakdown"
+            icon="mdi:cash-multiple"
+            help="Shows the full-year fees, joining-date reduction, confirmed payments, and fee balance."
+          >
+            <AdmissionPaymentTotals
+              summary={state}
+              preview={activePreview}
+              usesDatePreview={showingDatePreview}
+              canEnterVariableAmounts={access.canCollect}
+              variableAmountsReady={variableAmountsReady}
+              feeStructureExpandable={placeAssignmentInStructure}
+              showBreakdown={stretch}
+              onShowVariableAmounts={editorDisabled ? undefined : onShowVariableAmounts}
+            />
+          </PaymentCollectionSection>
+          {stretch && prorationResult && (
+            <PaymentCollectionSection
+              framed
+              title="Proration Details"
+              icon="mdi:calendar-range"
+              help={
+                prorationResult.explanations.join(' ') ||
+                'Shows the Finance policy, joining date, and charge period used for this calculation.'
+              }
+            >
+              <FeeProrationResult result={prorationResult} detailsOnly />
+            </PaymentCollectionSection>
+          )}
+        </Box>
+      </Box>
+      {state.pendingVerificationAmount > 0 && (
+        <StudentFeedback notificationKey="STU-0334" presentation="persistent" severity="warning">
+          {amount(state.pendingVerificationAmount)} is awaiting Finance verification. It is shown
+          separately from confirmed payments.
+        </StudentFeedback>
+      )}
+    </>
+  );
+  const paymentHistory = (
+    <>
+      {!showingDatePreview && state.feeHeads.length > 0 && (
+        <DetailSection
+          title={stretch ? 'Fee Breakdown by Head' : 'Fee Breakdown'}
+          icon="mdi:format-list-bulleted"
+          helpText="Shows how the calculated fees, confirmed payments, and balances are split across each fee head."
+          collapsible
+          defaultExpanded={false}
+        >
+          <DetailGrid>
+            {state.feeHeads.map((head) => (
+              <DetailField
+                key={head.feeHeadId}
+                label={head.feeHeadName}
+                labelAppearance="standard"
+                value={amount(head.totalAmount)}
+                secondary={`Confirmed ${amount(head.paidAmount)} · Balance ${amount(head.outstandingAmount)}`}
+              />
+            ))}
+          </DetailGrid>
+        </DetailSection>
+      )}
+      {stretch && receipts ? (
+        <AdmissionPaymentDisclosure
+          title="Receipts"
+          icon="mdi:receipt-text-outline"
+          help="View or download receipts for recorded fees."
+        >
+          {receipts}
+        </AdmissionPaymentDisclosure>
+      ) : (
+        receipts
+      )}
+    </>
   );
   return (
     <Stack
@@ -543,6 +888,15 @@ export default function AdmissionFeeCollectionPanel({
       useFlexGap
       sx={panelSx}
     >
+      {collectionNotice && (
+        <StudentFeedback
+          notificationKey="admission-collection-prerequisite"
+          scopeKey={applicationId}
+          severity="warning"
+        >
+          {collectionNotice}
+        </StudentFeedback>
+      )}
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
         spacing={1}
@@ -553,6 +907,19 @@ export default function AdmissionFeeCollectionPanel({
         {!stretch && collectAction}
       </Stack>
       {refreshingCollection && <FeeCollectionSkeleton refreshing />}
+      {inlineAmountsElement
+        ? createPortal(
+            placeAssignmentInStructure ? (
+              <Stack spacing={2}>
+                {dateSection}
+                {inlineEditor}
+              </Stack>
+            ) : (
+              inlineEditor
+            ),
+            inlineAmountsElement
+          )
+        : null}
       <Stack
         spacing={1.5}
         useFlexGap
@@ -572,123 +939,30 @@ export default function AdmissionFeeCollectionPanel({
             </Button>
           </Stack>
         )}
-        <PaymentCollectionSection
-          framed={stretch}
-          collapsible
-          title="Payment Summary"
-          icon="mdi:cash-multiple"
-          help="Shows the academic year’s fees before any joining-date reduction, payments confirmed by Finance, and the remaining fee balance."
-        >
-          <AdmissionPaymentTotals
-            summary={state}
-            preview={activePreview}
-            usesDatePreview={showingDatePreview}
-            canEnterVariableAmounts={access.canCollect}
-          />
-        </PaymentCollectionSection>
-        {state.pendingVerificationAmount > 0 && (
-          <StudentFeedback notificationKey="STU-0334" presentation="persistent" severity="warning">
-            {amount(state.pendingVerificationAmount)} is awaiting Finance verification. It is shown
-            separately from confirmed payments.
-          </StudentFeedback>
-        )}
-        <PaymentCollectionSection
-          framed={stretch}
-          title="Payment Details"
-          icon="mdi:calendar-range"
-        >
-          <Stack
-            spacing={1.5}
-            useFlexGap
-            sx={{ width: 1, maxWidth: stretch ? undefined : '15rem' }}
-          >
-            {stretch && joiningDate.state?.canPreview && (
-              <Typography variant="body2" color="text.secondary">
-                Check the student’s actual joining date to preview fees before collecting payment.
-              </Typography>
-            )}
-            <AdmissionJoiningDateField
-              controller={joiningDate}
-              compact={stretch}
-              onDateCommit={earlyDateEntry ? saveEarlyDate : undefined}
-              disabled={
-                disabled ||
-                refreshingCollection ||
-                dialog.value ||
-                variableAmounts.value ||
-                preparing.isLoading ||
-                savingJoiningDate
-              }
-            />
-            {joiningDate.prorationPolicyEligible &&
-              joiningDate.state?.canSelectProrationPolicy &&
-              access.canOverridePolicies && (
-                <CustomSelect<'value' | 'label', false>
-                  label="Proration policy"
-                  fullWidth
-                  size="small"
-                  value={joiningDate.selectedPolicyVersionId ?? NO_PRORATION_POLICY_OPTION}
-                  options={[
-                    ...(!joiningDate.state.defaultProrationPolicyVersionId
-                      ? [{ value: NO_PRORATION_POLICY_OPTION, label: 'No policy · Full charge' }]
-                      : []),
-                    ...(joiningDate.state.prorationPolicies ?? []).map((policy) => ({
-                      value: policy.policyVersionId,
-                      label: `${policy.policyName} · v${policy.policyVersion}${policy.isDefault ? ' · Default' : ''}`,
-                    })),
-                  ]}
-                  disabled={
-                    disabled ||
-                    joiningDate.state.isLocked ||
-                    preparing.isLoading ||
-                    dialog.value ||
-                    variableAmounts.value
-                  }
-                  isLoading={joiningDate.query.isFetching}
-                  isSearch={(joiningDate.state.prorationPolicies?.length ?? 0) > 6}
-                  noOptionsMessage="No active proration policies are available for this academic year."
-                  onChange={(value) => {
-                    joiningDate.changePolicy(
-                      value === NO_PRORATION_POLICY_OPTION ? null : String(value) || null
-                    );
-                  }}
-                  helperText={
-                    stretch ? undefined : 'Used to calculate fees from the actual joining date.'
-                  }
-                />
-              )}
-          </Stack>
-          {(savingJoiningDate || (lastSavedDate && lastSavedDate === joiningDate.date)) &&
-            !joiningDateSaveError && (
-              <Typography variant="caption" color="text.secondary" role="status">
-                {savingJoiningDate ? 'Saving joining date…' : 'Joining date saved.'}
-              </Typography>
-            )}
-          {joiningDateSaveError && (
-            <StudentFeedback
-              notificationKey="admission-joining-date-save"
-              presentation="persistent"
-              severity="error"
-            >
-              {joiningDateSaveError}
-              {earlyDateEntry && joiningDate.canSaveDate && !disabled && (
-                <Button size="small" onClick={() => saveEarlyDate(joiningDate.value)}>
-                  Retry
-                </Button>
-              )}
-            </StudentFeedback>
-          )}
-        </PaymentCollectionSection>
-        {joiningDate.preview &&
+        {assignment && !placeAssignmentInStructure && dateSection}
+        {(inlineAmountsElement === undefined || (assignment && !placeAssignmentInStructure)) &&
+          inlineEditor}
+        {feeSummaryElement === undefined && feeBreakdown}
+        {!assignment && dateSection}
+        {!stretch &&
+          joiningDate.preview &&
           (joiningDate.preview.proration || joiningDate.preview.prorationPolicy) && (
             <Label sx={{ alignSelf: 'flex-end' }}>Preview</Label>
           )}
-        {prorationResult && <FeeProrationResult result={prorationResult} compact={stretch} />}
-        {feeCalculationReady && prorationResult && prorationPolicy?.source === 'FinanceDefault' && (
-          <Typography variant="caption" color="text.secondary">
-            Finance default for {state?.academicYear?.name ?? 'this academic year'}.
-          </Typography>
+        {!stretch && prorationResult && (
+          <FeeProrationResult
+            result={prorationResult}
+            title={assignment ? 'Proration Calculation' : undefined}
+          />
         )}
+        {!stretch &&
+          feeCalculationReady &&
+          prorationResult &&
+          prorationPolicy?.source === 'FinanceDefault' && (
+            <Typography variant="caption" color="text.secondary">
+              Finance default for {state?.academicYear?.name ?? 'this academic year'}.
+            </Typography>
+          )}
         {!prorationResult && prorationPolicy ? (
           <DetailSection
             title="Proration policy"
@@ -702,17 +976,19 @@ export default function AdmissionFeeCollectionPanel({
                 }
                 value={`${prorationPolicy.policyName} · v${prorationPolicy.policyVersion}`}
                 secondary={
-                  prorationPolicy.source === 'FinanceDefault'
+                  prorationPolicy.source === 'FinanceDefault' && !stretch
                     ? `Default for ${state?.academicYear?.name ?? 'this academic year'}`
                     : undefined
                 }
               />
             </DetailGrid>
-            <Typography variant="caption" color="text.secondary">
-              {feeCalculationReady
-                ? 'No joining-date reduction applies to this fee calculation.'
-                : 'Finance uses this default when preparing fees; its effect depends on the joining date and fee-head schedule.'}
-            </Typography>
+            {(feeCalculationReady || !stretch) && (
+              <Typography variant="caption" color="text.secondary">
+                {feeCalculationReady
+                  ? 'No joining-date reduction applies to this fee calculation.'
+                  : 'Finance uses this default when preparing fees; its effect depends on the joining date and fee-head schedule.'}
+              </Typography>
+            )}
           </DetailSection>
         ) : !prorationResult && feeCalculationReady ? (
           <StudentFeedback notificationKey="STU-0340" presentation="inline" severity="info">
@@ -756,176 +1032,31 @@ export default function AdmissionFeeCollectionPanel({
             {openingError}
           </StudentFeedback>
         )}
-        {!showingDatePreview && state.feeHeads.length > 0 && (
-          <DetailSection
-            title="Fee Breakdown"
-            icon="mdi:format-list-bulleted"
-            helpText="Shows how the calculated fees, confirmed payments, and balances are split across each fee head."
-            collapsible
-            defaultExpanded={false}
-          >
-            <DetailGrid>
-              {state.feeHeads.map((head) => (
-                <DetailField
-                  key={head.feeHeadId}
-                  label={head.feeHeadName}
-                  labelAppearance="standard"
-                  value={amount(head.totalAmount)}
-                  secondary={`Confirmed ${amount(head.paidAmount)} · Balance ${amount(head.outstandingAmount)}`}
-                />
-              ))}
-            </DetailGrid>
-          </DetailSection>
-        )}
-        {((access.canViewReceipts && Boolean(state.receipts.length)) ||
-          !state.hasPaymentEvidence) && (
-          <PaymentCollectionSection
-            framed={stretch}
-            collapsible
-            title="Payment History"
-            icon="mdi:receipt-text-outline"
-            help="Shows recorded payments and receipts available to you."
-          >
-            {access.canViewReceipts && Boolean(state.receipts.length) && (
-              <CustomizableTable
-                tableId="admission-fee-collection-receipts"
-                tableTitle="Receipts"
-                data={state.receipts}
-                isSearch={false}
-                isFilter={false}
-                isPagination={false}
-                isShowedDense={false}
-                showToolbar={false}
-                wrapperProps={{ sx: { minWidth: 0, minHeight: 0 } }}
-                tableContainerProps={{ sx: { minWidth: 0 }, 'aria-label': 'Fee Receipts' }}
-                columns={[
-                  {
-                    id: 'receiptNumber',
-                    label: 'Receipt',
-                    filterType: 'string' as const,
-                    isFilter: true,
-                    isSort: false,
-                    minWidth: 140,
-                  },
-                  {
-                    id: 'collectedAt',
-                    label: 'Collected',
-                    filterType: 'date' as const,
-                    isFilter: true,
-                    isSort: false,
-                    minWidth: 160,
-                    render: (value) => fDateTime(value, ADMISSION_DATE_TIME_FORMAT),
-                  },
-                  {
-                    id: 'amount',
-                    label: 'Amount',
-                    filterType: 'number' as const,
-                    align: 'right',
-                    isFilter: true,
-                    isSort: false,
-                    render: (value) => amount(Number(value)),
-                  },
-                  {
-                    id: 'status',
-                    label: 'Status',
-                    filterType: 'string' as const,
-                    isFilter: true,
-                    isSort: false,
-                    render: (value) => (
-                      <Label
-                        color={
-                          value === 'confirmed'
-                            ? 'success'
-                            : value === 'reversed'
-                              ? 'default'
-                              : 'warning'
-                        }
-                      >
-                        {value === 'confirmed'
-                          ? 'Confirmed'
-                          : value === 'reversed'
-                            ? 'Reversed'
-                            : 'Awaiting Verification'}
-                      </Label>
-                    ),
-                  },
-                  {
-                    id: 'actions',
-                    label: 'Receipt',
-                    isFilter: false,
-                    isSort: false,
-                    excludeFromExport: true,
-                    sticky: true,
-                    render: (_, row) => (
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        startIcon={<Iconify icon="mdi:download" width={16} />}
-                        disabled={Boolean(receiptBusy)}
-                        loading={receiptBusy === row.id}
-                        aria-label={`Download Receipt ${row.receiptNumber}`}
-                        onClick={() => download(row as AdmissionCollectionReceipt)}
-                      >
-                        Download
-                      </Button>
-                    ),
-                  },
-                ]}
-              />
-            )}
-            {!state.hasPaymentEvidence &&
-              (stretch ? (
-                <EmptyContent
-                  title={
-                    <Stack component="span" spacing={1.5} alignItems="center">
-                      <Iconify
-                        icon="mdi:receipt-text-outline"
-                        width={24}
-                        sx={{ color: 'text.disabled' }}
-                      />
-                      <Typography component="span" variant="body2" color="text.secondary">
-                        No payments recorded yet.
-                      </Typography>
-                    </Stack>
-                  }
-                  sx={{ flexGrow: 0, height: 'auto', py: 2 }}
-                  slotProps={{ img: { display: 'none' }, title: { mt: 0 } }}
-                />
-              ) : (
-                <Typography variant="caption" color="text.secondary">
-                  No payments recorded yet.
-                </Typography>
-              ))}
-          </PaymentCollectionSection>
+        {feeSummaryElement === undefined && paymentHistory}
+        {!stretch && !state.hasPaymentEvidence && (
+          <Typography variant="caption" color="text.secondary">
+            No payments recorded yet.
+          </Typography>
         )}
       </Stack>
-      {stretch && renderActions(collectAction)}
-      {variableAmounts.value && state.variableFeeHeads && (
-        <AdmissionFeePreparationDialog
-          key={applicationId}
-          applicantName={state.applicantName}
-          heads={state.variableFeeHeads}
-          busy={preparing.isLoading}
-          previewContext={
-            joiningDate.state?.canPreview
-              ? {
-                  applicationId,
-                  joiningDate: joiningDate.date,
-                  ...(joiningDate.state.canSelectProrationPolicy &&
-                    joiningDate.prorationPolicyEligible && {
-                      prorationPolicyVersionId: joiningDate.selectedPolicyVersionId,
-                    }),
-                }
-              : undefined
-          }
-          onClose={() => {
-            if (preparing.isLoading) return;
-            variableAmounts.onFalse();
-            onOpenChange?.(false);
-          }}
-          onSubmit={prepareAndOpen}
-        />
-      )}
+      {stretch &&
+        renderActions(
+          collectAction,
+          pinSelectedTotal ? (feeBalance.value ?? null) : undefined,
+          feeBalance.label
+        )}
+      {feeSummaryElement &&
+        createPortal(
+          <Stack
+            spacing={1.5}
+            useFlexGap
+            sx={{ minWidth: 0, display: refreshingCollection ? 'none' : 'flex' }}
+          >
+            {feeBreakdown}
+            {paymentHistory}
+          </Stack>,
+          feeSummaryElement
+        )}
       <CustomDialog
         open={dialog.value}
         title={`Collect Fees · ${state.applicantName}`}

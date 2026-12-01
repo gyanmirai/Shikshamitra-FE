@@ -19,10 +19,11 @@ import { getAdmissionFormStepGroups } from '../form-step-groups';
 import { isLockedInquiryField } from '../inquiry-default-fields';
 import { useFormInheritance } from '../hooks/use-form-inheritance';
 import { FormBuilderStepHeader } from './form-builder-step-header';
+import { FormBuilderMoveDialog } from './form-builder-move-dialog';
 import { getFormBuilderMoveOrderError } from '../reorder-form-builder';
 import { EffectiveFormBuilderSection } from './inherited-form-sections';
-import { FormBuilderMoveFieldDialog } from './form-builder-move-field-dialog';
 import { AdmissionFormStepNavigation } from '../../components/admission-form-step-navigation';
+import { moveBuilderSection, getSectionMoveDestinations } from '../form-builder-section-move';
 import { getFieldMoveDestinations, changeBuilderFieldLocations } from '../form-builder-field-move';
 import {
   getBuilderAddressFieldGroup,
@@ -44,7 +45,7 @@ type Props = {
   effectiveForm?: CreateUpdateAdmissionForm;
   navigationRequest?: BuilderNavigationRequest;
   projectForm?: (form: CreateUpdateAdmissionForm) => CreateUpdateAdmissionForm;
-  onMoveComplete?: (sectionId: string, fieldId: string) => void;
+  onMoveComplete?: (sectionId: string, fieldId: string | null, stepId?: string) => void;
 };
 
 export function FormBuilderCanvas({
@@ -64,8 +65,19 @@ export function FormBuilderCanvas({
 }: Props) {
   const inheritance = useFormInheritance();
   const [fieldAction, setFieldAction] = useState<{ id: string; type: 'move' | 'delete' }>();
+  const [moveSectionId, setMoveSectionId] = useState<string>();
   const isStepper = effectiveForm.layoutType === 1;
   const steps = getAdmissionFormStepGroups(effectiveForm.sections);
+  const authoredSteps = getAdmissionFormStepGroups(formik.values.sections);
+  const movingSection = effectiveForm.sections.find((section) => section.id === moveSectionId);
+  const sectionDestinations = moveSectionId
+    ? getSectionMoveDestinations(formik.values, moveSectionId)
+    : [];
+  const sourceStep = authoredSteps.find((step) =>
+    step.sections.some(({ section }) => section.id === moveSectionId)
+  );
+  const removesSourceStep = sourceStep?.sections.length === 1;
+  const hasDestinationSteps = formik.values.layoutType === 1 && authoredSteps.length > 1;
   const baseFields = formik.values.sections.flatMap((section) => section.fields);
   const effectiveFields = effectiveForm.sections.flatMap((section) => section.fields);
   const linkedFieldLocks = new Map([
@@ -122,7 +134,7 @@ export function FormBuilderCanvas({
     ? getFieldMoveDestinations(formik.values, effectiveForm, action.fields)
     : [];
   const registrationSteps = formik.values.inheritance?.useRegistrationSteps
-    ? getAdmissionFormStepGroups(formik.values.sections)
+    ? authoredSteps
     : undefined;
   const activeStepIndex = Math.max(
     0,
@@ -143,6 +155,11 @@ export function FormBuilderCanvas({
       navigationRequest={navigationRequest}
       linkedFieldLocks={linkedFieldLocks}
       onFieldAction={requestFieldAction}
+      onMoveSection={
+        hasDestinationSteps
+          ? () => setMoveSectionId(effectiveForm.sections[sectionIndex].id)
+          : undefined
+      }
     />
   );
   return (
@@ -308,11 +325,38 @@ export function FormBuilderCanvas({
         </Scrollbar>
         {footer}
       </Box>
+      {movingSection && (
+        <FormBuilderMoveDialog
+          key={movingSection.id}
+          unit="section"
+          description={`Move ${movingSection.name} and all its fields to the end of another step.${
+            removesSourceStep ? ' The current step will be removed if it has no sections left.' : ''
+          }`}
+          destinations={sectionDestinations}
+          onClose={() => setMoveSectionId(undefined)}
+          onMove={(stepId) => {
+            if (formik.isSubmitting) return 'Wait for the form to finish saving.';
+            const sections = moveBuilderSection(formik.values, movingSection.id, stepId);
+            if (!sections) return 'Choose an available destination step.';
+            const orderError = getFormBuilderMoveOrderError(
+              effectiveForm,
+              projectForm({ ...formik.values, sections })
+            );
+            if (orderError) return orderError;
+            formik.setFieldValue('sections', sections);
+            setMoveSectionId(undefined);
+            onMoveComplete(movingSection.id, null, stepId);
+            return undefined;
+          }}
+        />
+      )}
       {action && fieldAction?.type === 'move' && (
-        <FormBuilderMoveFieldDialog
+        <FormBuilderMoveDialog
           key={fieldAction.id}
-          name={action.name}
-          address={action.address}
+          unit={action.address ? 'address fields' : 'field'}
+          description={
+            action.address ? `Move ${action.name} together to another section.` : action.name
+          }
           destinations={destinations}
           onClose={() => setFieldAction(undefined)}
           onMove={(sectionId) => {

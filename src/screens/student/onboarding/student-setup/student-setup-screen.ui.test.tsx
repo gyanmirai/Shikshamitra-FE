@@ -427,6 +427,13 @@ describe('Student Setup workspace selection wiring', () => {
     expect(screen.getByTestId('worklist')).toHaveAttribute('data-refreshing', 'true');
   });
 
+  it('uses table skeletons when a refresh has no visible rows to retain', () => {
+    mocks.rows = [];
+    mocks.casesFetching = true;
+    render(element);
+    expect(screen.getByTestId('worklist')).toHaveAttribute('data-loading', 'true');
+  });
+
   it('suspends hidden worklist polling while the student workspace is open', async () => {
     setRoute('readiness');
     mocks.rows = [

@@ -11,25 +11,42 @@ vi.mock('src/components/iconify', () => ({ Iconify: () => <span aria-hidden="tru
 
 vi.mock('../../admissions/fee-selection/admission-fee-collection-panel', async () => {
   const { useState } = await import('react');
+  const { createPortal } = await import('react-dom');
   return {
     default: function MockAdmissionFeeCollectionPanel({
       applicationId,
       disabled,
+      stretch,
+      showStageNotices,
+      feeSummaryElement,
     }: {
       applicationId: string;
       disabled: boolean;
+      stretch?: boolean;
+      showStageNotices?: boolean;
+      feeSummaryElement?: HTMLElement | null;
     }) {
       const [receiptOpen, setReceiptOpen] = useState(false);
+      const feeSummary = (
+        <>
+          <h4>Fee Breakdown</h4>
+          <section aria-label="Receipts">
+            <button type="button" onClick={() => setReceiptOpen(true)}>
+              Show saved receipt
+            </button>
+            {receiptOpen && <span>Saved receipt preview</span>}
+          </section>
+        </>
+      );
       return (
         <section
           aria-label="Embedded fee collection"
           data-application={applicationId}
           data-disabled={String(disabled)}
+          data-stretch={String(stretch)}
+          data-stage-notices={String(showStageNotices)}
         >
-          <button type="button" onClick={() => setReceiptOpen(true)}>
-            Show saved receipt
-          </button>
-          {receiptOpen && <span>Saved receipt preview</span>}
+          {feeSummaryElement ? createPortal(feeSummary, feeSummaryElement) : feeSummary}
         </section>
       );
     },
@@ -236,9 +253,10 @@ it('shows the fully paid Admission choice as complete and read-only without anot
   mocks.automaticallyConfirmed = true;
   mocks.currentCandidatesAvailable = false;
   render(<StudentOnboardingFees caseId="case-1" canManage />);
-  expect(screen.getByText('Completed in Admissions')).toBeInTheDocument();
+  expect(screen.queryByText('Completed in Admissions')).not.toBeInTheDocument();
   expect(screen.getByText('CBSE English Class 1 · Revision 1')).toBeInTheDocument();
-  expect(screen.getByText('Tuition')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Expand Fee Structure' }));
+  expect(screen.getByRole('list', { name: 'Selected fee heads' })).toHaveTextContent('Tuition');
   expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Confirm fee structure' })).not.toBeInTheDocument();
   expect(screen.getByLabelText('Embedded fee collection')).toHaveAttribute('data-disabled', 'true');
@@ -249,38 +267,50 @@ it('shows the fully paid Admission choice as complete and read-only without anot
   expect(mocks.confirm).not.toHaveBeenCalled();
 });
 
-it('right-aligns the completed status and keeps compact fee heads and receipts read-only', () => {
+it('keeps fee breakdown and receipts visible below the collapsed Fee Structure', () => {
   mocks.selected = true;
   mocks.locked = true;
   mocks.automaticallyConfirmed = true;
   render(<StudentOnboardingFees caseId="case-1" canManage compact />);
-  expect(screen.getByText('Completed in Admissions')).toHaveStyle({ alignSelf: 'flex-end' });
-  const feeHeads = screen.getByLabelText('Fee heads');
-  const payments = screen.getByRole('button', { name: 'Payments & Receipts' });
-  expect(feeHeads).toBeEnabled();
-  expect(screen.queryByRole('button', { name: 'Fee Details' })).not.toBeInTheDocument();
-  expect(payments).toHaveAttribute('aria-expanded', 'false');
-  expect(document.getElementById(payments.getAttribute('aria-controls')!)).toBeInTheDocument();
-  expect(screen.getByRole('option', { name: 'Tuition' })).toBeInTheDocument();
-  fireEvent.click(payments);
-  expect(payments).toHaveAttribute('aria-expanded', 'true');
+
+  expect(screen.queryByText('Completed in Admissions')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Fee heads')).not.toBeInTheDocument();
+  const structureToggle = screen.getByRole('button', { name: 'Expand Fee Structure' });
+  expect(structureToggle).toHaveAttribute('aria-expanded', 'false');
+  expect(
+    document.getElementById(structureToggle.getAttribute('aria-controls')!)
+  ).toBeInTheDocument();
+  const collection = screen.getByLabelText('Embedded fee collection');
+  const content = document.getElementById(structureToggle.getAttribute('aria-controls')!);
+  expect(content).toContainElement(collection);
+  expect(collection).not.toBeVisible();
+  const breakdown = screen.getByRole('heading', { name: 'Fee Breakdown' });
+  const receipts = screen.getByRole('region', { name: 'Receipts' });
+  expect(breakdown).toBeVisible();
+  expect(receipts).toBeVisible();
+  expect(content).not.toContainElement(breakdown);
+  expect(content).not.toContainElement(receipts);
+
+  fireEvent.click(structureToggle);
+  expect(screen.getByRole('list', { name: 'Selected fee heads' })).toHaveTextContent('Tuition');
+
+  expect(collection).toHaveAttribute('data-stretch', 'true');
+  expect(collection).toHaveAttribute('data-stage-notices', 'false');
+  expect(collection).toHaveAttribute('data-disabled', 'true');
   fireEvent.click(screen.getByRole('button', { name: 'Show saved receipt' }));
   const receipt = screen.getByText('Saved receipt preview');
-  fireEvent.click(payments);
-  expect(payments).toHaveAttribute('aria-expanded', 'false');
-  fireEvent.click(payments);
+  expect(receipt).toBeVisible();
+  fireEvent.click(structureToggle);
+  expect(structureToggle).toHaveAttribute('aria-expanded', 'false');
   expect(screen.getByText('Saved receipt preview')).toBe(receipt);
+  expect(receipt).toBeVisible();
   expect(mocks.confirm).not.toHaveBeenCalled();
 });
 
-it('preserves compact disclosure locks while the parent is saving', () => {
+it('keeps the inline collection panel disabled while the parent is saving', () => {
   mocks.selected = true;
   render(<StudentOnboardingFees caseId="case-1" canManage compact disabled />);
-  const feeHeads = screen.getByLabelText('Fee heads');
-  const payments = screen.getByRole('button', { name: 'Payments & Receipts' });
-  fireEvent.click(payments);
-  expect(feeHeads).toBeDisabled();
-  expect(payments).toHaveAttribute('aria-expanded', 'false');
+  expect(screen.getByLabelText('Fee heads')).toBeDisabled();
   expect(screen.getByLabelText('Embedded fee collection')).toHaveAttribute('data-disabled', 'true');
   expect(mocks.confirm).not.toHaveBeenCalled();
 });
@@ -290,11 +320,12 @@ it('keeps a completed Admission snapshot read-only and its receipt mounted durin
   mocks.locked = true;
   mocks.automaticallyConfirmed = true;
   const view = render(<StudentOnboardingFees caseId="case-1" canManage />);
+  fireEvent.click(screen.getByRole('button', { name: 'Expand Fee Structure' }));
   const collection = screen.getByLabelText('Embedded fee collection');
   fireEvent.click(screen.getByRole('button', { name: 'Show saved receipt' }));
   mocks.error = true;
   view.rerender(<StudentOnboardingFees caseId="case-1" canManage />);
-  expect(screen.getByText('Completed in Admissions')).toBeInTheDocument();
+  expect(screen.queryByText('Completed in Admissions')).not.toBeInTheDocument();
   expect(screen.getByText('Saved receipt preview')).toBeInTheDocument();
   expect(screen.getByLabelText('Embedded fee collection')).toBe(collection);
   expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
@@ -323,6 +354,7 @@ it('shows the audited collect-later reason without assigning or collecting a fee
   render(<StudentOnboardingFees caseId="case-1" canManage />);
   expect(screen.getByText('Collection deferred from Admissions')).toBeInTheDocument();
   expect(screen.getByText(mocks.deferral.reason)).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Fee Structure' })).toBeVisible();
   expect(screen.queryByLabelText('Embedded fee collection')).not.toBeInTheDocument();
   expect(mocks.confirm).not.toHaveBeenCalled();
 });
@@ -347,10 +379,10 @@ it('reports failed fee reads through the standard toast and blocks confirmation'
 
 it('keeps the mounted receipt preview and saved snapshot when a post-payment context refresh fails', () => {
   mocks.selected = true;
-  mocks.locked = true;
   const view = render(<StudentOnboardingFees caseId="case-1" canManage />);
   fireEvent.click(screen.getByRole('button', { name: 'Show saved receipt' }));
   const collection = screen.getByLabelText('Embedded fee collection');
+  mocks.locked = true;
   mocks.error = true;
   view.rerender(<StudentOnboardingFees caseId="case-1" canManage />);
   expect(screen.getByText('Saved receipt preview')).toBeInTheDocument();
@@ -361,7 +393,7 @@ it('keeps the mounted receipt preview and saved snapshot when a post-payment con
       message: 'Fee structures could not be refreshed. Retry before making changes.',
     })
   );
-  expect(screen.getByLabelText('Fee structure')).toHaveValue('fee-1');
+  expect(screen.getByText('CBSE English Class 1 · Revision 1')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Confirm fee structure' })).toBeDisabled();
   fireEvent.submit(screen.getByRole('button', { name: 'Confirm fee structure' }).closest('form')!);
   expect(mocks.confirm).not.toHaveBeenCalled();
@@ -406,7 +438,7 @@ it('locks paid fee selection fields while allowing the identical snapshot to be 
   mocks.selected = true;
   mocks.locked = true;
   render(<StudentOnboardingFees caseId="case-1" canManage />);
-  expect(screen.getByLabelText('Fee structure')).toBeDisabled();
+  expect(screen.queryByRole('combobox', { name: 'Fee structure' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Confirm fee structure' })).toBeEnabled();
   fireEvent.click(screen.getByRole('button', { name: 'Confirm fee structure' }));
   await waitFor(() =>
@@ -424,9 +456,10 @@ it('confirms the historical paid snapshot when the current Finance catalog no lo
   mocks.locked = true;
   mocks.currentCandidatesAvailable = false;
   render(<StudentOnboardingFees caseId="case-1" canManage />);
-  expect(screen.getByLabelText('Fee structure')).toHaveValue('fee-1');
-  expect(screen.getByLabelText('Fee structure')).toBeDisabled();
-  expect(screen.getByText('Tuition')).toBeInTheDocument();
+  expect(screen.getByText('CBSE English Class 1 · Revision 1')).toBeVisible();
+  expect(screen.queryByRole('combobox', { name: 'Fee structure' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Expand Fee Structure' }));
+  expect(screen.getByRole('list', { name: 'Selected fee heads' })).toHaveTextContent('Tuition');
   expect(screen.queryByText(/No published fee structure/)).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Confirm fee structure' })).toBeEnabled();
   fireEvent.click(screen.getByRole('button', { name: 'Confirm fee structure' }));

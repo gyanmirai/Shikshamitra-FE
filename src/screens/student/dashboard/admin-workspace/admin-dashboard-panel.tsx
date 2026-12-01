@@ -4,16 +4,8 @@ import Link from 'next/link';
 import { Iconify } from 'src/components/iconify';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { StudentFeedback } from 'src/components/student-feedback';
+import { Box, Stack, Button, Skeleton, Typography, IconButton } from '@mui/material';
 import { DashboardSectionCard } from 'src/screens/academic/AcademicDashboard/Components/DashboardSectionCard';
-import {
-  Box,
-  Stack,
-  Button,
-  Skeleton,
-  Typography,
-  IconButton,
-  LinearProgress,
-} from '@mui/material';
 
 import type { StudentSectionQuery } from '../hooks/use-student-dashboard-sections';
 
@@ -56,27 +48,31 @@ export function AdminDashboardPanel({
       sx={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}
       contentSx={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}
     >
-      {query?.isFetching && query.currentData && (
-        <LinearProgress aria-label={`Refreshing ${title}`} sx={{ mb: 1 }} />
-      )}
-      {query?.isError ? (
-        <StudentFeedback
-          notificationKey="STU-0713"
-          presentation="toast"
-          severity="error"
-          action={
-            <Button size="small" color="inherit" onClick={query.refetch}>
-              Retry
-            </Button>
-          }
-        >
-          {title} could not be loaded. Other sections remain available.
-        </StudentFeedback>
-      ) : loading ? (
-        <Skeleton variant="rounded" height={200} aria-label={`Loading ${title}`} />
-      ) : (
-        children
-      )}
+      <Box
+        role={query ? 'region' : undefined}
+        aria-label={query ? title : undefined}
+        aria-busy={query?.isFetching}
+        sx={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}
+      >
+        {query?.isError ? (
+          <StudentFeedback
+            notificationKey="STU-0713"
+            presentation="toast"
+            severity="error"
+            action={
+              <Button size="small" color="inherit" onClick={query.refetch}>
+                Retry
+              </Button>
+            }
+          >
+            {title} could not be loaded. Other sections remain available.
+          </StudentFeedback>
+        ) : loading ? (
+          <Skeleton variant="rounded" height={200} aria-label={`Loading ${title}`} />
+        ) : (
+          children
+        )}
+      </Box>
     </DashboardSectionCard>
   );
 }

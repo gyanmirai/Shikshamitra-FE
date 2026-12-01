@@ -52,6 +52,7 @@ it.each([
 
 it('rejects an empty or whitespace-only reason', async () => {
   const { onSubmit, onClose } = renderDialog();
+  expect(screen.queryByText(/Move to the next admission step/)).not.toBeInTheDocument();
   fireEvent.change(screen.getByRole('textbox', { name: /Reason/ }), { target: { value: '   ' } });
   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
   expect(await screen.findByText('Enter a reason for collecting later.')).toBeVisible();

@@ -1275,7 +1275,7 @@ export default function StudentSetupScreen() {
                   assignmentScopeLoading ||
                   onboardingQuery.isLoading ||
                   (onboardingQuery.isFetching &&
-                    !onboardingQuery.currentData &&
+                    !displayedRows.length &&
                     !assignment.manualEditing)
                 }
                 isError={onboardingQuery.isError}

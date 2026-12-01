@@ -1,17 +1,17 @@
 import type { IParams } from 'src/components/customizabaleTable/types';
 
-import { assessmentStatusLabels, assessmentAttendanceLabels } from './assessment-roster-status';
+import { assessmentAttendanceLabels, assessmentStatusFilterLabels } from './assessment-roster-status';
 
 const labels: Record<string, string> = {
   applicationNumber: 'Application Number',
   className: 'Class',
-  sessionName: 'Session',
+  sessionName: 'Slot Name',
   attendance: 'Attendance',
   status: 'Status',
 };
 const attendance: Record<string, string> = assessmentAttendanceLabels;
 const statuses: Record<string, string> = Object.fromEntries(
-  Object.entries(assessmentStatusLabels).filter(([key]) => key !== 'unavailable')
+  Object.entries(assessmentStatusFilterLabels).filter(([key]) => key !== 'unavailable')
 );
 
 export function readAssessmentColumnFilters(raw: string): IParams['filters'] {

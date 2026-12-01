@@ -4,6 +4,8 @@ import type { Ref } from 'react';
 import type { RootState } from 'src/redux/store';
 
 import { api } from 'src/redux/service';
+import { createPortal } from 'react-dom';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { fDateTime } from 'src/utils/format-time';
 import { Scrollbar } from 'src/components/scrollbar';
@@ -24,15 +26,18 @@ import {
 } from 'src/redux/student/admissions/admission-fee-selection-api';
 
 import { AdmissionDialogTitle } from '../admission-dialog-title';
+import { useAdmissionPaymentDraft } from './admission-payment-drafts';
 import { AdmissionFeeHeads } from './admission-fee-selection-summary';
 import { ADMISSION_DATE_TIME_FORMAT } from '../admission-date-formats';
 import AdmissionFeeCollectionPanel from './admission-fee-collection-panel';
 import { AdmissionFeeSelectionEditor } from './admission-fee-selection-editor';
+import { AdmissionFormToolbarIcon } from '../form-print/admission-form-toolbar-icon';
 import { AdmissionConfirmedFeeStructure } from './admission-confirmed-fee-structure';
 import { getAdmissionFeeCollectionAccess } from './admission-fee-collection-permissions';
 import { ADMISSION_APPLICATION_PERMISSIONS } from '../admission-application-permissions';
 import { useApplicationStageReadiness } from '../application-detail/application-stage-readiness';
 
+import type { ConfirmedAdmissionAssignmentDraft } from './admission-assignment-editor';
 import type { AdmissionFeeSelectionEditorState } from './admission-fee-selection-editor';
 import type { ApplicationStageReadinessHandler } from '../application-detail/application-stage-readiness';
 
@@ -43,6 +48,7 @@ type Props = {
   outlined?: boolean;
   canContinue?: boolean;
   completionStageId?: string;
+  currentStageName?: string;
   continuing?: boolean;
   onContinue?: () => void;
   onCollectLater?: () => void;
@@ -51,6 +57,8 @@ type Props = {
   editorBlocked?: boolean;
   onEditorStateChange?: (state: AdmissionFeeSelectionEditorState) => void;
   compact?: boolean;
+  showStageTitle?: boolean;
+  headerActions?: HTMLElement | null;
   readOnly?: boolean;
   onReadinessChange?: ApplicationStageReadinessHandler;
 };
@@ -90,6 +98,7 @@ export default function AdmissionFeeSelectionPanel({
   outlined = false,
   canContinue = false,
   completionStageId,
+  currentStageName,
   continuing = false,
   onContinue,
   onCollectLater,
@@ -98,6 +107,8 @@ export default function AdmissionFeeSelectionPanel({
   editorBlocked = false,
   onEditorStateChange,
   compact = false,
+  showStageTitle = true,
+  headerActions,
   readOnly = false,
   onReadinessChange,
 }: Props) {
@@ -105,18 +116,30 @@ export default function AdmissionFeeSelectionPanel({
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const workspaceLayout = compact && mode === 'admissions';
   const paymentStage = workspaceLayout || Boolean(completionStageId);
+  const draftScope = completionStageId
+    ? JSON.stringify([applicationId, completionStageId])
+    : undefined;
   const scrollElement = useRef<HTMLDivElement>(null);
+  const collectionNoticeShown = useRef<string | null>(null);
+  const structureToggle = useRef<HTMLButtonElement>(null);
+  const [expandedStructure, setExpandedStructure] = useState<string>();
   const [structureActionsElement, setStructureActionsElement] = useState<HTMLDivElement | null>(
     null
   );
   const [collectionActionsElement, setCollectionActionsElement] = useState<HTMLDivElement | null>(
     null
   );
+  const [inlineAmountsElement, setInlineAmountsElement] = useState<HTMLDivElement | null>(null);
   const canRead = hasGrantedPermission(permissions, readPermissions);
   const query = useGetAdmissionFeeSelectionQuery(applicationId, {
     skip: !applicationId || !canRead,
   });
   const [editing, setEditing] = useState(false);
+  const [confirmedDraft, setConfirmedDraft] = useState<ConfirmedAdmissionAssignmentDraft>();
+  const [confirmedAssignment, setConfirmedAssignment] = useAdmissionPaymentDraft(
+    draftScope,
+    'confirmedAssignment'
+  );
   const [collectionOpen, setCollectionOpen] = useState(false);
   const collectionOpenChanged = useCallback(
     (open: boolean) => {
@@ -156,7 +179,7 @@ export default function AdmissionFeeSelectionPanel({
       </Stack>
     ) : workspaceLayout ? (
       <Stack role="status" aria-label="Loading Fee Structure" spacing={1.5} sx={{ flex: 1 }}>
-        <Typography variant="subtitle1">Payment</Typography>
+        {showStageTitle && <Typography variant="subtitle1">Payment</Typography>}
         <Stack
           spacing={1.5}
           sx={{ p: 2, flex: 1, border: 1, borderColor: 'divider', borderRadius: 1.5 }}
@@ -173,7 +196,7 @@ export default function AdmissionFeeSelectionPanel({
   if (!state)
     return (
       <Stack spacing={1.5} sx={{ flex: workspaceLayout ? 1 : undefined }}>
-        {workspaceLayout && <Typography variant="subtitle1">Payment</Typography>}
+        {workspaceLayout && showStageTitle && <Typography variant="subtitle1">Payment</Typography>}
         <StudentFeedback
           notificationKey="STU-0349"
           presentation="toast"
@@ -203,6 +226,26 @@ export default function AdmissionFeeSelectionPanel({
     state.canConfirmOnboarding &&
     hasGrantedPermission(permissions, 'Students.Onboarding.Add');
   const { selection } = state;
+  const structureKey = selection
+    ? JSON.stringify([
+        applicationId,
+        selection.structureId,
+        selection.revisionNumber,
+        selection.savedAt,
+      ])
+    : undefined;
+  const initialDraft =
+    confirmedDraft?.applicationId === applicationId && confirmedDraft.savedAt === selection?.savedAt
+      ? confirmedDraft
+      : confirmedAssignment && confirmedAssignment.savedAt === selection?.savedAt
+        ? { ...confirmedAssignment, applicationId, date: {} }
+        : undefined;
+  const showVariableAmounts = () => {
+    setExpandedStructure(structureKey);
+    if (scrollElement.current) scrollElement.current.scrollTop = 0;
+    structureToggle.current?.focus({ preventScroll: true });
+  };
+  const financeAccess = getAdmissionFeeCollectionAccess(permissions);
   const showEditor = canEdit && editing;
   const hideCollection = paymentStage && showEditor;
   const changeEditing = (next: boolean) => {
@@ -213,7 +256,18 @@ export default function AdmissionFeeSelectionPanel({
     mode === 'admissions' &&
     !readOnly &&
     (!paymentStage || Boolean(selection)) &&
-    getAdmissionFeeCollectionAccess(permissions).canView;
+    financeAccess.canView;
+  const refreshInHeader =
+    workspaceLayout && readOnly && !showStageTitle && headerActions !== undefined;
+  const refreshDisabled = query.isFetching || continuing || editing || collectionOpen;
+  const refreshPayment = () => {
+    query.refetch();
+    if (showCollection) {
+      dispatch(
+        api.util.invalidateTags([{ type: financeModuleType.feeCollection, id: applicationId }])
+      );
+    }
+  };
   const selectionAction = canEdit && !showEditor && (
     <Button
       size="small"
@@ -244,6 +298,9 @@ export default function AdmissionFeeSelectionPanel({
     );
   const completionBlocker =
     mode === 'admissions' && !readOnly && !editing ? state.paymentCompletion?.blocker : null;
+  const showCompletionBlocker =
+    completionBlocker &&
+    completionBlocker !== 'Record a confirmed fee payment in Finance before continuing.';
   const paymentOutcome = (
     <>
       {state.feeCollectionDeferral && (
@@ -278,59 +335,66 @@ export default function AdmissionFeeSelectionPanel({
           !compact && { p: 2.5, mb: 2, border: 1, borderColor: 'divider', borderRadius: 2 }),
       }}
     >
+      {refreshInHeader &&
+        headerActions &&
+        createPortal(
+          <AdmissionFormToolbarIcon
+            label="Refresh payment"
+            icon={GlobalIcons.refresh}
+            disabled={refreshDisabled}
+            loading={query.isFetching}
+            onClick={refreshPayment}
+          />,
+          headerActions
+        )}
       <Stack
         spacing={compact ? 1 : 1.5}
         useFlexGap
         sx={{ flex: workspaceLayout ? 1 : undefined, minHeight: 0 }}
       >
-        <Stack
-          direction={workspaceLayout ? 'row' : { xs: 'column', sm: 'row' }}
-          alignItems={workspaceLayout ? 'center' : undefined}
-          justifyContent="space-between"
-          spacing={1}
-          sx={workspaceLayout ? { flexShrink: 0 } : undefined}
-        >
-          <Stack direction="row" spacing={0.5} alignItems="center">
-            <Typography variant="subtitle1">
-              {compact && mode === 'admissions' ? 'Payment' : 'Fee Structure'}
-            </Typography>
-            {mode === 'admissions' && (
-              <CustomTooltip title="You can continue after a confirmed payment or when Finance verifies there is no amount due. If available, you can defer collection to Onboarding by providing a reason.">
-                <IconButton
+        {!refreshInHeader && (
+          <Stack
+            direction={workspaceLayout ? 'row' : { xs: 'column', sm: 'row' }}
+            alignItems={workspaceLayout ? 'center' : undefined}
+            justifyContent={showStageTitle ? 'space-between' : 'flex-end'}
+            spacing={1}
+            sx={workspaceLayout ? { flexShrink: 0 } : undefined}
+          >
+            <Stack direction="row" spacing={0.5} alignItems="center">
+              {showStageTitle && (
+                <Typography variant="subtitle1">
+                  {workspaceLayout ? 'Payment' : 'Fee Structure'}
+                </Typography>
+              )}
+              {mode === 'admissions' && (
+                <CustomTooltip title="You can continue after a confirmed payment or when Finance verifies there is no amount due. If available, you can defer collection to Onboarding by providing a reason.">
+                  <IconButton
+                    size="small"
+                    color="info"
+                    aria-label="Fee Structure Information"
+                    sx={{ width: { xs: 44, sm: 30 }, height: { xs: 44, sm: 30 } }}
+                  >
+                    <Iconify icon="mdi:information-outline" width={16} />
+                  </IconButton>
+                </CustomTooltip>
+              )}
+            </Stack>
+            <Stack direction="row" spacing={1}>
+              {mode === 'admissions' && (
+                <Button
                   size="small"
-                  color="info"
-                  aria-label="Fee Structure Information"
-                  sx={{ width: { xs: 44, sm: 30 }, height: { xs: 44, sm: 30 } }}
+                  variant="outlined"
+                  startIcon={<Iconify icon="mdi:refresh" width={16} />}
+                  disabled={refreshDisabled}
+                  onClick={refreshPayment}
                 >
-                  <Iconify icon="mdi:information-outline" width={16} />
-                </IconButton>
-              </CustomTooltip>
-            )}
+                  Refresh
+                </Button>
+              )}
+              {!workspaceLayout && selectionAction}
+            </Stack>
           </Stack>
-          <Stack direction="row" spacing={1}>
-            {mode === 'admissions' && (
-              <Button
-                size="small"
-                variant="outlined"
-                startIcon={<Iconify icon="mdi:refresh" width={16} />}
-                disabled={query.isFetching || continuing || editing || collectionOpen}
-                onClick={() => {
-                  query.refetch();
-                  if (showCollection) {
-                    dispatch(
-                      api.util.invalidateTags([
-                        { type: financeModuleType.feeCollection, id: applicationId },
-                      ])
-                    );
-                  }
-                }}
-              >
-                Refresh
-              </Button>
-            )}
-            {!workspaceLayout && selectionAction}
-          </Stack>
-        </Stack>
+        )}
         {query.isError && (
           <StudentFeedback
             notificationKey="STU-0350"
@@ -352,18 +416,22 @@ export default function AdmissionFeeSelectionPanel({
           {...(workspaceLayout && { ariaLabel: 'Scroll Payment', ref: scrollElement })}
           sx={
             workspaceLayout
-              ? paymentScrollProps.sx
+              ? { ...paymentScrollProps.sx, ...(showEditor && { border: 0 }) }
               : { display: 'flex', flexDirection: 'column', gap: 1.5 }
           }
         >
           <Stack
             component={workspaceLayout ? 'section' : 'div'}
-            aria-label={workspaceLayout ? 'Fee Structure' : undefined}
+            aria-label={workspaceLayout && (!selection || showEditor) ? 'Fee Structure' : undefined}
             spacing={1.5}
             useFlexGap
-            sx={workspaceLayout ? { p: 2, minWidth: 0 } : undefined}
+            sx={
+              workspaceLayout
+                ? { p: 2, minWidth: 0, ...(!selection && !showEditor && { flex: 1 }) }
+                : undefined
+            }
           >
-            {workspaceLayout && (showEditor || !selection) && (
+            {workspaceLayout && !showEditor && !selection && (
               <FormSectionHeader
                 icon="mdi:file-document-outline"
                 title="Fee Structure"
@@ -373,23 +441,24 @@ export default function AdmissionFeeSelectionPanel({
               />
             )}
             {showEditor ? (
-              <>
-                {workspaceLayout && (
-                  <Typography variant="body2" color="text.secondary">
-                    Review the required fees and select any optional fees that apply. Confirm the
-                    structure to move to collection.
-                  </Typography>
-                )}
-                <AdmissionFeeSelectionEditor
-                  key={applicationId}
-                  state={state}
-                  disabled={query.isError || query.isFetching || continuing}
-                  onClose={() => changeEditing(false)}
-                  onEditorStateChange={onEditorStateChange}
-                  compact={compact}
-                  actionsElement={structureActionsElement}
-                />
-              </>
+              <AdmissionFeeSelectionEditor
+                key={applicationId}
+                state={state}
+                disabled={query.isError || query.isFetching || continuing}
+                onClose={() => changeEditing(false)}
+                onEditorStateChange={onEditorStateChange}
+                compact={compact}
+                actionsElement={structureActionsElement}
+                canViewFinance={workspaceLayout && financeAccess.canView}
+                canEditFinance={financeAccess.canCollect}
+                canOverridePolicies={financeAccess.canOverridePolicies}
+                onDraftConfirmed={(draft) => {
+                  setConfirmedDraft(draft);
+                  if (draftScope && financeAccess.canCollect) {
+                    setConfirmedAssignment({ savedAt: draft.savedAt, request: draft.request });
+                  }
+                }}
+              />
             ) : query.isFetching ? (
               <Stack role="status" aria-label="Refreshing Fee Structure" aria-busy spacing={1.5}>
                 <Skeleton variant="text" width="60%" height={24} />
@@ -424,11 +493,21 @@ export default function AdmissionFeeSelectionPanel({
             ) : selection ? (
               workspaceLayout ? (
                 <AdmissionConfirmedFeeStructure
+                  key={`${applicationId}:${selection.savedAt}`}
                   selection={selection}
                   ownerStageName={state.ownerStageName}
                   isLocked={state.isLocked}
                   action={selectionAction}
-                />
+                  expanded={expandedStructure === structureKey}
+                  onExpandedChange={(expanded) =>
+                    setExpandedStructure(expanded ? structureKey : undefined)
+                  }
+                  toggleRef={structureToggle}
+                >
+                  {showCollection && (
+                    <Box ref={setInlineAmountsElement} sx={{ '&:empty': { display: 'none' } }} />
+                  )}
+                </AdmissionConfirmedFeeStructure>
               ) : (
                 <>
                   <Typography variant="body2" fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>
@@ -443,18 +522,7 @@ export default function AdmissionFeeSelectionPanel({
               )
             ) : workspaceLayout ? (
               <EmptyContent
-                title={
-                  <Stack component="span" spacing={1.5} alignItems="center">
-                    <Iconify
-                      icon="mdi:file-document-outline"
-                      width={32}
-                      sx={{ color: 'text.disabled' }}
-                    />
-                    <Typography component="span" variant="subtitle2" color="text.primary">
-                      No Fee Structure Selected
-                    </Typography>
-                  </Stack>
-                }
+                title="No Fee Structure Selected"
                 description={
                   readOnly
                     ? 'No fee structure was selected in this step.'
@@ -465,7 +533,8 @@ export default function AdmissionFeeSelectionPanel({
                 }
                 sx={{ flex: 1, height: 'auto', py: 3, minWidth: 0 }}
                 slotProps={{
-                  img: { display: 'none' },
+                  img: { maxWidth: { xs: 88, sm: 192 } },
+                  title: { color: 'text.primary' },
                   description: { typography: 'body2', color: 'text.secondary' },
                 }}
               />
@@ -476,7 +545,7 @@ export default function AdmissionFeeSelectionPanel({
                   : 'Select a Fee Structure to Collect Fees Now, or Continue with a Reason to Collect Later in Onboarding.'}
               </Typography>
             )}
-            {workspaceLayout && selection && completionBlocker && !query.isFetching && (
+            {workspaceLayout && selection && showCompletionBlocker && !query.isFetching && (
               <Typography variant="body2" color="text.secondary">
                 {completionBlocker}
               </Typography>
@@ -489,7 +558,7 @@ export default function AdmissionFeeSelectionPanel({
               sx={workspaceLayout ? { borderTop: 1, borderColor: 'divider' } : undefined}
             >
               <AdmissionFeeCollectionPanel
-                key={applicationId}
+                key={`${applicationId}:${selection?.savedAt ?? ''}`}
                 applicationId={applicationId}
                 refreshing={query.isFetching}
                 disabled={
@@ -497,11 +566,19 @@ export default function AdmissionFeeSelectionPanel({
                 }
                 onOpenChange={collectionOpenChanged}
                 stretch={workspaceLayout}
+                currentStageName={currentStageName}
+                collectionNoticeShown={collectionNoticeShown}
                 defaultJoiningDateToToday
                 autoSaveEarlyDate
                 saveJoiningDateBeforeDeferralRef={saveJoiningDateBeforeDeferralRef}
                 footerAction={workspaceLayout ? deferralAction : undefined}
                 actionsElement={collectionActionsElement}
+                inlineAmountsElement={workspaceLayout ? inlineAmountsElement : undefined}
+                expectedStructureId={selection?.structureId}
+                draftScope={draftScope}
+                onShowVariableAmounts={workspaceLayout ? showVariableAmounts : undefined}
+                initialDraft={financeAccess.canCollect ? initialDraft : undefined}
+                feeStructureKey={structureKey}
               />
             </Box>
           )}
@@ -551,7 +628,7 @@ export default function AdmissionFeeSelectionPanel({
             {deferralAction}
           </Stack>
         )}
-        {!workspaceLayout && completionBlocker && (
+        {!workspaceLayout && showCompletionBlocker && (
           <StudentFeedback notificationKey="STU-0353" presentation="inline" severity="info">
             {completionBlocker}
           </StudentFeedback>

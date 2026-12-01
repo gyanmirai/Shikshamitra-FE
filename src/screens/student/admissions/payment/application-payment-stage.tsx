@@ -13,12 +13,15 @@ import type { ApplicationStageReadinessHandler } from '../application-detail/app
 type Props = {
   applicationId: string;
   stage: AdmissionApplicationStage;
+  currentStageName?: string;
   canAdvance: boolean;
   advancing: boolean;
   onComplete: () => void;
   onDeferCollection?: (reason: string) => Promise<boolean>;
   onFeeSelectionStateChange?: (state: AdmissionFeeSelectionEditorState) => void;
   compact?: boolean;
+  showStageTitle?: boolean;
+  headerActions?: HTMLElement | null;
   readOnly?: boolean;
   showCompletionAction?: boolean;
   onReadinessChange?: ApplicationStageReadinessHandler;
@@ -27,12 +30,15 @@ type Props = {
 export function ApplicationPaymentStage({
   applicationId,
   stage,
+  currentStageName,
   canAdvance,
   advancing,
   onComplete,
   onDeferCollection,
   onFeeSelectionStateChange,
   compact = false,
+  showStageTitle = true,
+  headerActions,
   readOnly = false,
   showCompletionAction = true,
   onReadinessChange,
@@ -61,9 +67,12 @@ export function ApplicationPaymentStage({
         applicationId={applicationId}
         outlined
         compact={compact}
+        showStageTitle={showStageTitle}
+        headerActions={headerActions}
         readOnly={readOnly}
         canContinue={canAdvance && !feeEditor.blocked}
         completionStageId={stage.id}
+        currentStageName={currentStageName}
         continuing={advancing}
         onContinue={showCompletionAction ? onComplete : undefined}
         onCollectLater={

@@ -153,7 +153,7 @@ it('groups attempt details into labelled fields without losing session or review
   drawer();
   const history = within(screen.getByRole('region', { name: 'Attempt History' }));
   [
-    'Session',
+    'Slot Name',
     'Attendance',
     'Created',
     'Scheduled for',

@@ -52,6 +52,42 @@ describe('applicant document checklist interactions', { timeout: 15000 }, () => 
     expect(screen.queryByRole('status', { name: 'Loading Document Checklist' })).not.toBeInTheDocument();
   });
 
+  it('refreshes completed documents from the applicant header without a second toolbar', async () => {
+    let reads = 0;
+    mswServer.use(
+      http.get(documentStagePath, () => {
+        reads += 1;
+        return HttpResponse.json(documentSummary);
+      })
+    );
+    const header = document.body.appendChild(document.createElement('div'));
+    try {
+      renderDocumentUi(
+        <ApplicationDocumentsPanel
+          applicationId="application-1"
+          stage={{ ...documentStage, status: 2 }}
+          historical
+          layout="table"
+          showStageTitle={false}
+          headerActions={header}
+        />
+      );
+
+      const row = await screen.findByRole('row', { name: /Birth certificate/ });
+      const refresh = within(header).getByRole('button', { name: 'Refresh documents' });
+      expect(screen.queryByRole('button', { name: 'Refresh' })).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Document verification help')).not.toBeInTheDocument();
+      await userEvent.click(refresh);
+      await waitFor(() => expect(reads).toBe(2));
+      await waitFor(() =>
+        expect(within(header).getByRole('button', { name: 'Refresh documents' })).toBeEnabled()
+      );
+      expect(screen.getByRole('row', { name: /Birth certificate/ })).toBe(row);
+    } finally {
+      header.remove();
+    }
+  });
+
   it.each([false, true])('scopes manual refresh feedback to its button (request failed: %s)', async (fails) => {
     let finish!: () => void;
     const pending = new Promise<void>((resolve) => {
@@ -90,7 +126,7 @@ describe('applicant document checklist interactions', { timeout: 15000 }, () => 
     else expect(screen.getByRole('row', { name: /Birth certificate/ })).toBe(row);
   });
 
-  it.each(['Upload Document', 'Upload Replacement'])(
+  it.each(['Upload document', 'Upload replacement'])(
     'keeps loading on the %s submit and retains the row on the resulting checklist refresh',
     async (label) => {
       let finishUpload!: () => void;
@@ -101,7 +137,7 @@ describe('applicant document checklist interactions', { timeout: 15000 }, () => 
       const pendingRefresh = new Promise<void>((resolve) => {
         finishRefresh = resolve;
       });
-      const summary = label === 'Upload Replacement'
+      const summary = label === 'Upload replacement'
         ? { ...documentSummary, requirements: [{ ...documentSummary.requirements[0], evidence: [documentEvidence] }] }
         : documentSummary;
       let reads = 0;
@@ -184,7 +220,7 @@ describe('applicant document checklist interactions', { timeout: 15000 }, () => 
         />
       );
       await screen.findByText('Accepted');
-      const button = screen.getByRole('button', { name: 'Continue Admission' });
+      const button = screen.getByRole('button', { name: 'Continue' });
       if (ready) {
         expect(button).toBeEnabled();
         await userEvent.click(button);
@@ -328,7 +364,7 @@ describe('applicant document checklist interactions', { timeout: 15000 }, () => 
       />
     );
     expect(await screen.findByText('Birth certificate is required.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Continue Admission' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Upload Document' }));
     const dialog = within(screen.getByRole('dialog'));
     fireEvent.change(dialog.getByRole('group', { name: 'Document' }).querySelector('input')!, {
@@ -339,9 +375,9 @@ describe('applicant document checklist interactions', { timeout: 15000 }, () => 
     expect(uploadName).toBe('birth.pdf');
     expect(uploadStamp).toBe('application-stamp');
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Continue Admission' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Continue Admission' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(complete).toHaveBeenCalledOnce();
   });
 

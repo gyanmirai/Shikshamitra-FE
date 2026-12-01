@@ -41,3 +41,10 @@ export function removeParams(url: string): string {
 export function isExternalLink(url: string): boolean {
   return url.startsWith('http');
 }
+
+export function isStudentRoute(pathname: string): boolean {
+  const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
+  const path =
+    basePath && pathname.startsWith(`${basePath}/`) ? pathname.slice(basePath.length) : pathname;
+  return path === '/student' || path.startsWith('/student/');
+}

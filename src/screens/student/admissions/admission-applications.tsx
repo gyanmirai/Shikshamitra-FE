@@ -22,13 +22,13 @@ import { ADMISSION_PAGE_SIZES } from './admission-page-sizes';
 import { AdmissionQueryError } from './admission-query-error';
 import { formatAdmissionReference } from './admission-reference';
 import { getAdmissionApplicationStatusLabel } from './application-status';
+import AdmissionApplicationDetailScreen from './admission-application-detail';
 import { serializeQueueColumnFilters } from './admission-queue-column-filters';
 import AdmissionDirectRegistrationDialog from './admission-direct-registration-dialog';
 import { ADMISSION_APPLICATION_PERMISSIONS } from './admission-application-permissions';
 import { getApplicationWorkspaceUrl } from './application-detail/application-return-url';
 import { preloadAdmissionApplication } from './application-detail/preload-admission-application';
 import { buildAdmissionApplicationsColumns } from './applications/admission-applications-columns';
-import { ApplicationWorkspaceRedirect } from './application-detail/application-workspace-redirect';
 import {
   AdmissionAcademicFilters,
   useAdmissionAcademicFilters,
@@ -48,11 +48,16 @@ export default function AdmissionApplicationsScreen() {
   const activeApplications = params.get('dashboard') === 'active-applications';
   const pendingDecisions = params.get('dashboard') === 'admission-decisions';
   const applicationId = params.get('application');
+  const [retainedApplicationId, setRetainedApplicationId] = useState(applicationId);
+  const drawerApplicationId = applicationId ?? retainedApplicationId;
   const state = readAdmissionApplicationsState(params);
   const permissions = useSelector((value: RootState) => value.auth.permissions);
   const canView = hasGrantedPermission(permissions, ADMISSION_APPLICATION_PERMISSIONS.view);
   // The backend Start capability aliases Applications.Add; keep that exact permission boundary.
   const canStart = hasGrantedPermission(permissions, ADMISSION_APPLICATION_PERMISSIONS.manage);
+  useEffect(() => {
+    if (!canView || applicationId) setRetainedApplicationId(canView ? applicationId : null);
+  }, [applicationId, canView]);
   const registration = useBoolean();
   const queryString = params.toString();
   const returnTo = admissionApplicationsUrl(
@@ -81,7 +86,6 @@ export default function AdmissionApplicationsScreen() {
   const skip =
     scopeLoading ||
     yearChanging ||
-    Boolean(applicationId) ||
     !canView ||
     !academic.academicYearId ||
     (!academic.dashboardScope && (!academic.boardId || !academic.mediumId));
@@ -150,10 +154,6 @@ export default function AdmissionApplicationsScreen() {
     state.rowsPerPage,
     update,
   ]);
-
-  if (canView && applicationId) {
-    return <ApplicationWorkspaceRedirect applicationId={applicationId} returnTo={returnTo} />;
-  }
 
   const emptyState = !academic.academicYearId
     ? 'Select an Academic Year to View Applications'
@@ -266,7 +266,7 @@ export default function AdmissionApplicationsScreen() {
                   (listQuery.isLoading || (listQuery.isFetching && !data)))
               }
               refreshIndicator="none"
-              isRefreshing={!skip && listQuery.isFetching && Boolean(data)}
+              isRefreshing={!applicationId && !skip && listQuery.isFetching && Boolean(data)}
               onClearCriteria={() =>
                 update({ search: undefined, filters: undefined, status: undefined })
               }
@@ -354,6 +354,22 @@ export default function AdmissionApplicationsScreen() {
           academicYearId={academic.academicYearId}
           open={registration.value}
           onClose={registration.onFalse}
+        />
+      )}
+      {canView && drawerApplicationId && (
+        <AdmissionApplicationDetailScreen
+          key={drawerApplicationId}
+          applicationId={drawerApplicationId}
+          presentation="drawer"
+          drawerOpen={Boolean(applicationId)}
+          returnTo={returnTo}
+          onDrawerExited={() => {
+            if (!applicationId) setRetainedApplicationId(null);
+          }}
+          onClose={() => {
+            setRetainedApplicationId(null);
+            router.replace(returnTo, { scroll: false });
+          }}
         />
       )}
     </Box>

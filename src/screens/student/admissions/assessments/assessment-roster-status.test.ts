@@ -4,7 +4,7 @@ import type { AssessmentRosterItem } from 'src/redux/student/admissions/admissio
 import { it, expect } from 'vitest';
 import { assessmentResponse } from 'src/redux/student/admissions/assessment-test-fixture';
 
-import { getAssessmentRosterDisplay } from './assessment-roster-status';
+import { getAssessmentRosterDisplay, assessmentRosterStatusLabel } from './assessment-roster-status';
 
 const row = {
   assessment: {
@@ -81,4 +81,12 @@ it('uses the server state as the authority for selected-session history and filt
       attempt
     )
   ).toEqual({ status: 'failed', attendance: 'present' });
+});
+
+it('labels a missing attempt according to whether its stage requires a slot', () => {
+  expect(assessmentRosterStatusLabel('notBooked', row)).toBe('Not started');
+  expect(assessmentRosterStatusLabel('notBooked', {
+    ...row,
+    assessment: { ...row.assessment, policy: { ...row.assessment.policy!, schedulingEnabled: true } },
+  })).toBe('Not Booked');
 });

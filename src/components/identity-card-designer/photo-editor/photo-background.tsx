@@ -15,13 +15,28 @@ export function PhotoBackground({ editor, disabled }: { editor: PhotoEditorState
     <FormSectionCard title="Background & Mask" icon={GlobalIcons.image} descriptionTooltip="Remove portrait backgrounds on this device, then refine the mask. Restore brings back original pixels.">
       <Typography variant="body2" color="text.secondary">The first removal downloads a portrait model. Your photo stays on this device. Best suited to people; inspect hair and edges before applying.</Typography>
       <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
-        <Button type="button" size="small" color="inherit" variant="outlined" disabled={disabled || !source} onClick={() => source && removal.remove(source)} startIcon={<Iconify icon={GlobalIcons.image} width={18} />}>
+        <Button
+          type="button"
+          size="small"
+          color="inherit"
+          variant="outlined"
+          loading={removal.busy && removal.percent === undefined}
+          disabled={disabled || !source}
+          onClick={() => source && removal.remove(source)}
+          startIcon={<Iconify icon={GlobalIcons.image} width={18} />}
+        >
           {removal.error ? 'Retry background removal' : 'Remove background'}
         </Button>
         {removal.busy && <Button size="small" color="inherit" onClick={removal.cancel} startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}>Cancel removal</Button>}
       </Stack>
       {removal.progress && <Typography variant="caption" role="status">{removal.progress}</Typography>}
-      {removal.busy && <LinearProgress aria-label="Background model progress" variant={removal.percent === undefined ? 'indeterminate' : 'determinate'} value={removal.percent} />}
+      {removal.busy && removal.percent !== undefined && (
+        <LinearProgress
+          aria-label="Background model progress"
+          variant="determinate"
+          value={removal.percent}
+        />
+      )}
       {removal.error && <Alert severity="error">{removal.error}</Alert>}
       <DesignerSelect label="Background" value={settings.background === 'transparent' ? 'transparent' : 'solid'} disabled={disabled} onChange={(value) => update({ background: value === 'transparent' ? value : '#ffffff' })} options={[{ value: 'transparent', label: 'Transparent' }, { value: 'solid', label: 'Solid colour' }]} />
       {settings.background !== 'transparent' && <TextField label="Background colour" type="color" size="small" fullWidth value={settings.background} disabled={disabled} onChange={(event) => update({ background: event.target.value })} />}

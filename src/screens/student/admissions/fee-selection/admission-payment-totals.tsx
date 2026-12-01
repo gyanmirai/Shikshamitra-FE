@@ -2,18 +2,44 @@ import type { AdmissionJoiningDatePreview } from 'src/redux/student/admissions/a
 import type { AdmissionFeeCollectionSummary } from 'src/redux/student/admissions/admission-fee-collection-types';
 
 import { fCurrency } from 'src/utils/format-number';
-import { Box, Stack, Typography } from '@mui/material';
+import { Box, Stack, Button, Typography } from '@mui/material';
+
+export function getAdmissionFeeBalance(
+  summary: AdmissionFeeCollectionSummary,
+  preview: AdmissionJoiningDatePreview | undefined,
+  usesDatePreview: boolean,
+  variableAmountsReady?: boolean
+) {
+  const needsVariableAmounts = Boolean(summary.variableFeeHeads?.length) && !variableAmountsReady;
+  return {
+    needsVariableAmounts,
+    value: needsVariableAmounts
+      ? null
+      : usesDatePreview
+        ? preview?.totalAmount
+        : summary.outstandingAmount,
+    label: usesDatePreview ? 'Estimated fee balance' : 'Fee balance',
+  };
+}
 
 export function AdmissionPaymentTotals({
   summary,
   preview,
   usesDatePreview,
   canEnterVariableAmounts,
+  variableAmountsReady,
+  feeStructureExpandable = false,
+  showBreakdown = false,
+  onShowVariableAmounts,
 }: {
   summary: AdmissionFeeCollectionSummary;
   preview?: AdmissionJoiningDatePreview;
   usesDatePreview: boolean;
   canEnterVariableAmounts: boolean;
+  variableAmountsReady?: boolean;
+  feeStructureExpandable?: boolean;
+  showBreakdown?: boolean;
+  onShowVariableAmounts?: () => void;
 }) {
   const fullYear = usesDatePreview
     ? preview?.scheduledAmount
@@ -22,60 +48,121 @@ export function AdmissionPaymentTotals({
     ? preview?.reductionAmount
     : summary.proration?.admissionReduction;
   const adjusted = usesDatePreview ? preview?.totalAmount : summary.totalAmount;
-  const balance = usesDatePreview ? preview?.totalAmount : summary.outstandingAmount;
-  const needsVariableAmounts = Boolean(summary.variableFeeHeads?.length);
-  const amounts = [
+  const {
+    needsVariableAmounts,
+    value: balance,
+    label: balanceLabel,
+  } = getAdmissionFeeBalance(summary, preview, usesDatePreview, variableAmountsReady);
+  const amounts: { label: string; value: number | null | undefined; deduction?: boolean }[] = [
     { label: 'Full-year fees', value: needsVariableAmounts ? null : fullYear },
     ...(!needsVariableAmounts && reduction && reduction > 0
       ? [
-          { label: 'Joining date reduction', value: reduction },
-          { label: 'Fees after adjustment', value: adjusted },
+          {
+            label: showBreakdown ? 'Joining-date reduction' : 'Joining date reduction',
+            value: reduction,
+            deduction: showBreakdown,
+          },
+          {
+            label: showBreakdown ? 'Fees after proration' : 'Fees after adjustment',
+            value: adjusted,
+          },
         ]
       : []),
-    { label: 'Confirmed payments', value: summary.confirmedPaidAmount },
-    { label: 'Fee balance', value: needsVariableAmounts ? null : balance },
+    {
+      label: 'Confirmed payments',
+      value: summary.confirmedPaidAmount,
+      deduction: showBreakdown && summary.confirmedPaidAmount > 0,
+    },
+    { label: showBreakdown ? balanceLabel : 'Fee balance', value: balance },
   ];
 
   return (
     <Stack spacing={1}>
-      <Typography variant="body2" color="text.secondary">
-        {summary.academicYear.name}
-        {usesDatePreview && preview && ' · Joining date preview'}
-      </Typography>
+      {!showBreakdown && (
+        <Typography variant="body2" color="text.secondary">
+          {summary.academicYear.name}
+          {usesDatePreview && preview && ' · Joining date preview'}
+        </Typography>
+      )}
       <Box
         component="dl"
         sx={{
           m: 0,
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 126px), 1fr))',
-          gap: 1.5,
+          gridTemplateColumns: showBreakdown
+            ? 'minmax(0, 1fr)'
+            : 'repeat(auto-fit, minmax(min(100%, 126px), 1fr))',
+          gap: showBreakdown ? 0 : 1.5,
         }}
       >
-        {amounts.map(({ label, value }) => (
-          <Box key={label} sx={{ minWidth: 0 }}>
-            <Typography component="dt" variant="caption" color="text.secondary">
+        {amounts.map(({ label, value, deduction }) => (
+          <Box
+            key={label}
+            sx={{
+              minWidth: 0,
+              ...(showBreakdown && {
+                display: 'grid',
+                gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 42%)',
+                columnGap: 1.5,
+                alignItems: 'baseline',
+                px: 1.25,
+                py: 1,
+                ...(label === balanceLabel
+                  ? { mt: 1, bgcolor: 'background.neutral', borderRadius: 1 }
+                  : { borderBottom: 1, borderColor: 'divider' }),
+              }),
+            }}
+          >
+            <Typography
+              component="dt"
+              variant={showBreakdown ? (label === balanceLabel ? 'subtitle1' : 'body2') : 'caption'}
+              color={showBreakdown && label === balanceLabel ? 'text.primary' : 'text.secondary'}
+            >
               {label}
             </Typography>
-            <Typography component="dd" variant="subtitle1" sx={{ m: 0, overflowWrap: 'anywhere' }}>
+            <Typography
+              component="dd"
+              variant={showBreakdown && label === balanceLabel ? 'h6' : 'subtitle1'}
+              sx={{
+                m: 0,
+                overflowWrap: 'anywhere',
+                fontVariantNumeric: 'tabular-nums',
+                ...(showBreakdown && { textAlign: 'right' }),
+              }}
+            >
               {value == null ? (
                 <Typography component="span" variant="body2" color="text.secondary">
                   {needsVariableAmounts ? 'Amounts needed' : 'Not calculated'}
                 </Typography>
               ) : (
-                fCurrency(value, { currency: summary.currency })
+                `${deduction ? '−' : ''}${fCurrency(value, { currency: summary.currency })}`
               )}
             </Typography>
           </Box>
         ))}
       </Box>
-      {needsVariableAmounts && (
-        <Typography variant="body2" color="text.secondary">
-          {canEnterVariableAmounts
-            ? 'Select Collect Fees to enter the variable fee amounts and see the total.'
-            : 'Finance needs the variable fee amounts before the total can be calculated.'}
-        </Typography>
+      {needsVariableAmounts && canEnterVariableAmounts && onShowVariableAmounts ? (
+        <Button
+          type="button"
+          size="small"
+          variant="outlined"
+          onClick={onShowVariableAmounts}
+          sx={{ alignSelf: 'flex-start' }}
+        >
+          Enter variable amounts
+        </Button>
+      ) : (
+        needsVariableAmounts && (
+          <Typography variant="body2" color="text.secondary">
+            {canEnterVariableAmounts
+              ? feeStructureExpandable
+                ? 'Enter the variable fee amounts in Fee Structure.'
+                : 'Enter the variable fee amounts in the fee rows to calculate the total.'
+              : 'Finance needs the variable fee amounts before the total can be calculated.'}
+          </Typography>
+        )
       )}
-      {!summary.isSettled && (
+      {!showBreakdown && !summary.isSettled && (
         <Typography variant="caption" color="text.secondary">
           Charges and late fees are shown separately in the collection form.
         </Typography>

@@ -33,6 +33,7 @@ type Props = {
   navigationRequest?: BuilderNavigationRequest;
   linkedFieldLocks?: ReadonlyMap<string, string>;
   onFieldAction?: (fieldId: string, type: 'move' | 'delete') => void;
+  onMoveSection?: () => void;
   onSelectSection: (sectionId: string) => void;
   onSelectField: (fieldId: string) => void;
 };
@@ -48,6 +49,7 @@ export function FormBuilderSection({
   navigationRequest,
   linkedFieldLocks,
   onFieldAction,
+  onMoveSection,
   onSelectSection,
   onSelectField,
 }: Props) {
@@ -94,7 +96,7 @@ export function FormBuilderSection({
   const contentId = `section-content-${section.id}`;
   const sortable = useSortable({
     id: `section:${section.id}`,
-    disabled: readOnly || !sectionReorderEnabled,
+    disabled: readOnly || !sectionReorderEnabled || formik.isSubmitting,
   });
   const deleteDisabled = isSectionDeletionLocked(
     formik.values.purpose,
@@ -159,7 +161,7 @@ export function FormBuilderSection({
                 if (settingsOpen) settings.onFalse();
                 expansion.setValue(!expanded);
               }}
-              reorderEnabled={!readOnly && sectionReorderEnabled}
+              reorderEnabled={!readOnly && sectionReorderEnabled && !formik.isSubmitting}
               sortable={sortable}
               onSelect={() => {
                 expand();
@@ -176,6 +178,7 @@ export function FormBuilderSection({
                 formik.setFieldValue(`${path}.name`, value);
               }}
               onDelete={removeSection}
+              onMove={readOnly || formik.isSubmitting ? undefined : onMoveSection}
             />
           </Box>
         }

@@ -52,12 +52,20 @@ const context = vi.hoisted(() => ({
   table: {} as Record<string, any>,
 }));
 vi.mock('../admission-application-detail', () => ({
-  default: ({ applicationId, presentation, onClose, drawerOpen, onDrawerExited }: any) => (
+  default: ({
+    applicationId,
+    presentation,
+    onClose,
+    drawerOpen,
+    onDrawerExited,
+    initialView,
+  }: any) => (
     <div
       role="dialog"
       aria-label="Applicant workspace"
       data-presentation={presentation}
       data-open={drawerOpen}
+      data-view={initialView}
       onTransitionEnd={onDrawerExited}
     >
       <span>{applicationId}</span>
@@ -177,7 +185,11 @@ vi.mock('src/redux/student/admissions/admission-pipeline-api', () => ({
   useGetAdmissionPipelineOptionsQuery: (input: unknown, options: unknown) => {
     context.options(input, options);
     return {
-      currentData: { defaultMyCases: false, counsellors: [], stages: [] },
+      currentData: {
+        defaultMyCases: false,
+        counsellors: [],
+        stages: [{ code: 'payment', name: 'Payment' }],
+      },
       isFetching: false,
       isError: context.optionsError,
       refetch: vi.fn(),
@@ -234,22 +246,15 @@ describe('Pipeline worklist', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open row' }));
     expect(context.push).toHaveBeenCalledTimes(1);
     expect(preloadAdmissionApplication).toHaveBeenCalledTimes(1);
-    expect(context.table.getRowAction(context.data.items[0])).toMatchObject({
-      disabled: true,
-    });
-    expect(context.table.getRowAction(context.data.items[0]).pending).toBeFalsy();
     expect(context.table.rowProps(context.data.items[0])['aria-busy']).toBe(true);
     await act(async () => finish());
   });
 
-  it('puts Open Applications after Filters in the same filter row', () => {
+  it('keeps operational filters in the academic row without an Applications shortcut', () => {
     render(<AdmissionInquiryPipelineScreen />);
     const filterRow = within(screen.getByTestId('academic-filter-row'));
-    const applications = filterRow.getByRole('link', { name: 'Open Applications' });
-    expect(filterRow.getAllByText(/Apply operational filters|Open Applications/)).toEqual([
-      filterRow.getByRole('button', { name: 'Apply operational filters' }),
-      applications,
-    ]);
+    expect(filterRow.getByRole('button', { name: 'Apply operational filters' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Open Applications' })).not.toBeInTheDocument();
   });
 
   it('keeps the scoped worklist mounted below the drawer and closes without losing list filters', async () => {
@@ -277,15 +282,20 @@ describe('Pipeline worklist', () => {
   });
 
   it('retains the outgoing record after URL traversal until the drawer exits', async () => {
-    context.params = new URLSearchParams('board=board-1&medium=medium-1&application=app-1');
+    context.params = new URLSearchParams(
+      'board=board-1&medium=medium-1&application=app-1&panel=history'
+    );
     const view = render(<AdmissionInquiryPipelineScreen />);
     const drawer = screen.getByRole('dialog', { name: 'Applicant workspace' });
     expect(drawer).toHaveAttribute('data-open', 'true');
 
     context.params.delete('application');
+    context.params.delete('panel');
     view.rerender(<AdmissionInquiryPipelineScreen />);
     expect(drawer).toHaveAttribute('data-open', 'false');
     expect(drawer).toHaveTextContent('app-1');
+    expect(drawer).toHaveAttribute('data-view', 'history');
+    expect(screen.getByRole('dialog', { name: 'Applicant workspace' })).toBe(drawer);
     expect(screen.getByRole('button', { name: 'Open row' })).not.toHaveFocus();
 
     fireEvent.transitionEnd(drawer);
@@ -488,5 +498,93 @@ it('keeps a successful empty list available when only operational options fail',
   expect(context.table.data).toEqual([]);
   expect(context.table.errorContent).toBeUndefined();
   expect(context.table.isLoading).toBe(false);
+  expect(context.table.noDataText).toBe('No Active Admissions in the Selected Scope');
+  expect(context.table.filters).toEqual([]);
   expect(screen.getByText('Query failed')).toBeInTheDocument();
+});
+
+it('keeps native rows and supplies a real student link to the guarded drawer', async () => {
+  render(<AdmissionInquiryPipelineScreen />);
+  expect(context.table.rowProps(context.data.items[0])).not.toHaveProperty('role');
+  expect(context.table.rowProps(context.data.items[0])).not.toHaveProperty('tabIndex');
+  const identity = context.table.columns.find(
+    (column: { id: string }) => column.id === 'applicantName'
+  );
+  expect(identity.rowHeader).toBe(true);
+  render(identity.render('QA Applicant', context.data.items[0]));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('link', { name: 'Open QA Applicant (APP-1)' }));
+  });
+  expect(context.push).toHaveBeenCalledWith('/student/admissions/pipeline?application=app-1', {
+    scroll: false,
+  });
+});
+
+it('opens Application History in the existing drawer without losing worklist context', async () => {
+  context.params = new URLSearchParams('search=Jay&page=2');
+  render(<AdmissionInquiryPipelineScreen />);
+  const actions = context.table.columns.find((column: { id: string }) => column.id === 'actions');
+  render(actions.render('', context.data.items[0]));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Application History for APP-1' }));
+  });
+  expect(context.push).toHaveBeenCalledWith(
+    '/student/admissions/pipeline?search=Jay&page=2&application=app-1&panel=history',
+    { scroll: false }
+  );
+  context.params = new URLSearchParams('search=Jay&page=2&application=app-1&panel=history');
+  render(<AdmissionInquiryPipelineScreen />);
+  expect(screen.getByRole('dialog', { name: 'Applicant workspace' })).toHaveAttribute(
+    'data-view',
+    'history'
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Close applicant' }));
+  expect(context.replace).toHaveBeenCalledWith('/student/admissions/pipeline?search=Jay&page=2', {
+    scroll: false,
+  });
+});
+
+it('shows the step criterion and clears it independently of search and status', () => {
+  context.params = new URLSearchParams(
+    'board=board-1&medium=medium-1&stage=payment&status=1&search=Jay&page=2'
+  );
+  render(<AdmissionInquiryPipelineScreen />);
+  expect(context.table.filters).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        column: 'currentStageCode',
+        label: 'Current Step',
+        displayValue: 'Payment',
+      }),
+    ])
+  );
+  const criteria = context.table.filters.filter(
+    (filter: { column: string }) => filter.column !== 'currentStageCode'
+  );
+  act(() => context.table.onServerFilter(criteria));
+  const [href] = context.replace.mock.lastCall!;
+  const params = new URL(href, 'http://localhost').searchParams;
+  expect(Object.fromEntries(params)).toEqual({
+    board: 'board-1',
+    medium: 'medium-1',
+    status: '1',
+    search: 'Jay',
+  });
+});
+
+it('treats a stage-only empty result as filtered and clears operational criteria in one update', () => {
+  context.data = { items: [], totalCount: 0 };
+  context.params = new URLSearchParams(
+    'board=board-1&medium=medium-1&class=class-1&stage=payment&size=10'
+  );
+  const view = render(<AdmissionInquiryPipelineScreen />);
+  expect(context.table.isLoading).toBe(false);
+  expect(context.table.filters).toHaveLength(1);
+  context.params.set('search', 'Jay');
+  view.rerender(<AdmissionInquiryPipelineScreen />);
+  act(() => context.table.onClearCriteria());
+  expect(context.replace).toHaveBeenCalledWith(
+    '/student/admissions/pipeline?board=board-1&medium=medium-1&class=class-1&size=10',
+    { scroll: false }
+  );
 });

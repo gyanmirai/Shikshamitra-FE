@@ -39,6 +39,7 @@ type Props = {
   onNameChange: (value: string) => void;
   onNameBlur: () => void;
   onDelete: () => void;
+  onMove?: () => void;
   readOnly?: boolean;
   deleteDisabled?: boolean;
   deleteBlockedReason?: string;
@@ -60,6 +61,7 @@ export function FormBuilderSectionHeader({
   onNameChange,
   onNameBlur,
   onDelete,
+  onMove,
   readOnly = false,
   deleteDisabled = false,
   deleteBlockedReason,
@@ -212,6 +214,21 @@ export function FormBuilderSectionHeader({
               <Iconify icon={GlobalIcons.edit} width={16} />
             </IconButton>
           </CustomTooltip>
+          {onMove && (
+            <CustomTooltip title="Move section">
+              <IconButton
+                size="small"
+                aria-label={`Move ${name} Section`}
+                sx={sectionActionButtonSx}
+                onClick={() => {
+                  actions.onClose();
+                  onMove();
+                }}
+              >
+                <Iconify icon="mdi:transfer" width={16} />
+              </IconButton>
+            </CustomTooltip>
+          )}
           <CustomTooltip
             title={
               deleteBlockedReason ||

@@ -41,7 +41,7 @@ describe('document history and access', { timeout: 15000 }, () => {
       />
     );
     expect(await screen.findByRole('button', { name: 'Upload Document' })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: 'Continue Admission' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Upload Document' }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
@@ -89,6 +89,6 @@ describe('document history and access', { timeout: 15000 }, () => {
     expect(requests).toBe(1);
     expect(screen.queryByRole('button', { name: 'Upload Replacement' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Waive Requirement' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Continue Admission' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument();
   });
 });

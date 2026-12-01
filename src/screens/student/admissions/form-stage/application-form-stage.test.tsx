@@ -105,7 +105,7 @@ describe('Form stage after section verification removal', () => {
       ).not.toBeInTheDocument();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(screen.queryByText('Student details')).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Continue Admission' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
       if (!compact) expect(screen.getByText('Submit the application form.')).toBeVisible();
     }
   );
@@ -127,7 +127,7 @@ describe('Form stage after section verification removal', () => {
     state.canReopen = false;
     const complete = renderStage();
     expect(screen.queryByRole('button', { name: 'Request Correction' })).not.toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Continue Admission' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Continue' }));
     expect(complete).toHaveBeenCalledOnce();
   });
 
@@ -137,7 +137,7 @@ describe('Form stage after section verification removal', () => {
     await expectStudentErrorToast('Unable to load this enrollment data.');
     expect(screen.queryByRole('button', { name: /Retry/i })).not.toBeInTheDocument();
     expect(state.retry).not.toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: 'Continue Admission' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument();
   });
 
   it.each([true, false])('uses skeletons instead of linear progress in compact=%s', (compact) => {
@@ -146,7 +146,7 @@ describe('Form stage after section verification removal', () => {
     renderStage(compact);
     expect(screen.getByRole('status', { name: 'Loading Form Stage' })).toBeVisible();
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Continue Admission' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument();
   });
 
   it('does not expose a correction action when the server disallows correction', () => {

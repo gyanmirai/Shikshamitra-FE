@@ -14,6 +14,8 @@ import type { InquiryHandoffIssue } from './inquiry-management/inquiry-handoff-i
 const state = vi.hoisted(() => ({
   params: '',
   canView: false,
+  canManage: false,
+  openEditor: vi.fn(),
   linked: undefined as { id: string; applicantName: string } | undefined,
   linkedFetching: false,
   board: '',
@@ -45,7 +47,10 @@ vi.mock('react-redux', () => ({
   useSelector: (select: (value: unknown) => unknown) =>
     select({
       auth: {
-        permissions: [{ name: 'Students.Admissions.Inquiries.View', isGranted: state.canView }],
+        permissions: [
+          { name: 'Students.Admissions.Inquiries.View', isGranted: state.canView },
+          { name: 'Students.Admissions.Inquiries.Add', isGranted: state.canManage },
+        ],
         user: {},
       },
     }),
@@ -136,8 +141,31 @@ vi.mock('./inquiry-management/admission-inquiry-management-page', () => ({
     </div>
   ),
 }));
+vi.mock('./inquiry-management/inquiry-saved-details', () => ({
+  InquiryViewDialog: ({
+    inquiry,
+    onClose,
+  }: {
+    inquiry?: { applicantName: string };
+    onClose: () => void;
+  }) => (
+    <section role="dialog" aria-label="View Inquiry">
+      {inquiry ? (
+        <div>Viewing {inquiry.applicantName}</div>
+      ) : (
+        <div role="status" aria-label="Loading Inquiry" />
+      )}
+      <button type="button" onClick={onClose}>
+        Back to inquiries
+      </button>
+    </section>
+  ),
+}));
 vi.mock('./inquiry-management/admission-inquiry-columns', () => ({
-  buildAdmissionInquiryColumns: () => [],
+  buildAdmissionInquiryColumns: ({ onManage }: { onManage: (inquiry: unknown) => void }) => {
+    state.openEditor.mockImplementation(onManage);
+    return [];
+  },
 }));
 vi.mock('./admission-query-error', () => ({
   AdmissionQueryError: () => <div role="alert">Could not load inquiries</div>,
@@ -184,6 +212,7 @@ beforeEach(() => {
     params: '',
     academicYearId: 'year',
     canView: false,
+    canManage: false,
     linked: undefined,
     linkedFetching: false,
     board: '',
@@ -321,7 +350,7 @@ it('does not clear the linked inquiry scope when the initial academic year is re
   const view = render(<AdmissionInquiriesScreen />);
   state.academicYearId = 'year';
   view.rerender(<AdmissionInquiriesScreen />);
-  expect(screen.getByText('Editing A')).toBeInTheDocument();
+  expect(screen.getByText('Viewing A')).toBeInTheDocument();
   expect(state.updateAcademic).not.toHaveBeenCalled();
 });
 
@@ -378,7 +407,7 @@ it.each(['', '/school'])(
     expect(state.push).not.toHaveBeenCalled();
     state.params = filters;
     view.rerender(<AdmissionInquiriesScreen />);
-    expect(screen.queryByText('Editing A')).not.toBeInTheDocument();
+    expect(screen.queryByText('Viewing A')).not.toBeInTheDocument();
   }
 );
 
@@ -500,14 +529,14 @@ it('preserves same-scope rows and the table when a refresh fails', () => {
 it('follows URL record changes and never displays a stale response for another inquiry', () => {
   Object.assign(state, { params: 'inquiryId=a', linked: { id: 'a', applicantName: 'A' } });
   const view = render(<AdmissionInquiriesScreen />);
-  expect(screen.getByText('Editing A')).toBeInTheDocument();
+  expect(screen.getByText('Viewing A')).toBeInTheDocument();
   Object.assign(state, { params: 'inquiryId=b', linkedFetching: true });
   view.rerender(<AdmissionInquiriesScreen />);
-  expect(screen.queryByText('Editing A')).not.toBeInTheDocument();
+  expect(screen.queryByText('Viewing A')).not.toBeInTheDocument();
   expect(screen.getByLabelText('Loading Inquiry')).toBeInTheDocument();
   state.linked = { id: 'b', applicantName: 'B' };
   view.rerender(<AdmissionInquiriesScreen />);
-  expect(screen.getByText('Editing B')).toBeInTheDocument();
+  expect(screen.getByText('Viewing B')).toBeInTheDocument();
 });
 
 it('opens a row immediately then lets Back and Forward own the displayed record', () => {
@@ -521,15 +550,72 @@ it('opens a row immediately then lets Back and Forward own the displayed record'
   act(() =>
     (state.table.handleRowClick as (row: unknown) => void)({ id: 'a', applicantName: 'A' })
   );
-  expect(screen.getByText('Editing A')).toBeInTheDocument();
+  expect(screen.getByRole('dialog', { name: 'View Inquiry' })).toContainElement(
+    screen.getByRole('status', { name: 'Loading Inquiry' })
+  );
+  expect(screen.getByText('Admission inquiries')).toBeInTheDocument();
+  expect(screen.getByText('A', { exact: true })).toBeInTheDocument();
   Object.assign(state, { params: 'inquiryId=a', linked: { id: 'a', applicantName: 'A' } });
   view.rerender(<AdmissionInquiriesScreen />);
   state.params = '';
   view.rerender(<AdmissionInquiriesScreen />);
-  expect(screen.queryByText('Editing A')).not.toBeInTheDocument();
+  expect(screen.queryByText('Viewing A')).not.toBeInTheDocument();
   state.params = 'inquiryId=a';
   view.rerender(<AdmissionInquiriesScreen />);
-  expect(screen.getByText('Editing A')).toBeInTheDocument();
+  expect(screen.getByText('Viewing A')).toBeInTheDocument();
+});
+
+it('opens with Edit only from the edit action and restores it from the URL', () => {
+  const filters = 'board=board&medium=medium&search=QA';
+  window.history.replaceState(null, '', `/student/admissions/inquiries?${  filters}`);
+  Object.assign(state, { params: filters, canView: true, canManage: true });
+  const view = render(<AdmissionInquiriesScreen />);
+
+  act(() => state.openEditor({ id: 'a', applicantName: 'A' }));
+  expect(screen.getByText('Editing A')).toBeVisible();
+  expect(window.location.search).toBe(`?${  filters  }&inquiryId=a&inquiryMode=edit`);
+  expect(loadInquiryOverviewForm).toHaveBeenCalledOnce();
+  expect(preloadInquiryWorkspace).toHaveBeenCalledWith(expect.any(Function), 'a', true);
+
+  Object.assign(state, {
+    params: `${filters  }&inquiryId=a&inquiryMode=edit`,
+    linked: { id: 'a', applicantName: 'A' },
+  });
+  view.rerender(<AdmissionInquiriesScreen />);
+  expect(screen.getByText('Editing A')).toBeVisible();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Back to inquiries' }));
+  expect(window.location.search).toBe(`?${  filters}`);
+});
+
+it('opens a view-only workspace even if the URL requests edit mode without permission', () => {
+  Object.assign(state, {
+    canView: true,
+    params: 'inquiryId=a&inquiryMode=edit',
+    linked: { id: 'a', applicantName: 'A' },
+  });
+  render(<AdmissionInquiriesScreen />);
+  expect(screen.getByText('Viewing A')).toBeVisible();
+  expect(screen.queryByText('Editing A')).not.toBeInTheDocument();
+});
+
+it('opens a read-only view from the keyboard for staff with manage permission', () => {
+  Object.assign(state, {
+    canView: true,
+    canManage: true,
+    board: 'board',
+    medium: 'medium',
+    scopeLoading: false,
+    data: { items: [{ id: 'a', applicantName: 'A' }], totalCount: 1 },
+  });
+  render(<AdmissionInquiriesScreen />);
+  const { onKeyDown } = (state.table.rowProps as (row: unknown) => {
+    onKeyDown: (event: unknown) => void;
+  })({ id: 'a', applicantName: 'A', inquiryNumber: 'INQ-001' });
+  const row = document.createElement('tr');
+  act(() => onKeyDown({ target: row, currentTarget: row, key: 'Enter', preventDefault: vi.fn() }));
+  expect(screen.getByRole('dialog', { name: 'View Inquiry' })).toBeVisible();
+  expect(preloadInquiryWorkspace).toHaveBeenCalledWith(expect.any(Function), 'a', false);
 });
 
 it.each([true, false])(
@@ -546,8 +632,8 @@ it.each([true, false])(
     act(() =>
       (state.table.handleRowClick as (row: unknown) => void)({ id: 'a', applicantName: 'A' })
     );
-    expect(screen.getByText('Editing A')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'View Inquiry' })).toBeInTheDocument();
     expect(preloadInquiryWorkspace).toHaveBeenCalledTimes(canView ? 1 : 0);
-    expect(loadInquiryOverviewForm).toHaveBeenCalledTimes(canView ? 1 : 0);
+    expect(loadInquiryOverviewForm).not.toHaveBeenCalled();
   }
 );

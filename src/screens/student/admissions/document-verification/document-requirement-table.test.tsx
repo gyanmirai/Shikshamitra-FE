@@ -120,7 +120,7 @@ describe('admission document table', { timeout: 15000 }, () => {
       screen.queryByRole('progressbar', { name: 'Required Document Progress' })
     ).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Document verification help' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Continue Admission' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
     expect(screen.queryByText(/Document Requirements are Complete/)).not.toBeInTheDocument();
   });
 
@@ -148,7 +148,7 @@ describe('admission document table', { timeout: 15000 }, () => {
     expect(within(table).getByText('Missing')).toBeInTheDocument();
     expect(view).toBeDisabled();
     expect(view).toHaveTextContent('');
-    const upload = screen.getByRole('button', { name: 'Upload Document for Birth certificate' });
+    const upload = screen.getByRole('button', { name: 'Upload document for Birth certificate' });
     expect(upload).toBeEnabled();
     expect(upload).toHaveTextContent('');
     const row = within(table).getAllByRole('row')[1];
@@ -159,7 +159,7 @@ describe('admission document table', { timeout: 15000 }, () => {
     ]);
     await userEvent.hover(upload);
     expect(
-      await screen.findByRole('tooltip', { name: 'Upload Document for Birth certificate' })
+      await screen.findByRole('tooltip', { name: 'Upload document' })
     ).toBeVisible();
     await userEvent.click(upload);
     const dialog = await screen.findByRole('dialog', {
@@ -196,7 +196,7 @@ describe('admission document table', { timeout: 15000 }, () => {
     });
     expect(within(dialog).getByText('birth-certificate.pdf')).toBeVisible();
     expect(within(dialog).queryByRole('button', { name: /History/ })).not.toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /^close$/i }));
     await openHistory();
     const history = within(screen.getByRole('dialog', { name: 'Birth certificate · History' }));
     expect(history.getByText('Version 2 · Latest')).toBeInTheDocument();
@@ -221,7 +221,9 @@ describe('admission document table', { timeout: 15000 }, () => {
       await screen.findByRole('img', { name: 'Birth certificate Document Preview' })
     ).toHaveAttribute('src', 'blob:uploaded-copy');
     expect(screen.getByText('birth-certificate.pdf')).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: /^close$/i })
+    );
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(view).toHaveFocus();
   });
@@ -234,7 +236,7 @@ describe('admission document table', { timeout: 15000 }, () => {
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Reject' })).toBeEnabled();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /^close$/i }));
     await userEvent.click(
       screen.getByRole('button', { name: 'More Actions For Birth certificate' })
     );
@@ -266,7 +268,9 @@ describe('admission document table', { timeout: 15000 }, () => {
     );
     await screen.findByTitle('Birth certificate Document Preview');
     expect(evidenceRequests).toBe(1);
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: /^close$/i })
+    );
     await userEvent.click(
       screen.getByRole('button', { name: 'More Actions For Birth certificate' })
     );
@@ -286,7 +290,7 @@ describe('admission document table', { timeout: 15000 }, () => {
         name: /Upload Replacement|Reject|Approve|Waive Requirement|Record Physical Original/,
       })
     ).not.toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /^close$/i }));
     await openHistory();
     expect(screen.getByText('Version 2 · Latest')).toBeVisible();
   });
@@ -316,7 +320,7 @@ describe('admission document table', { timeout: 15000 }, () => {
         name: /Upload|Approve|Reject|Waive Requirement|Record Physical Original|Download/,
       })
     ).not.toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /^close$/i }));
     await openHistory();
     expect(screen.getByText('Version 2 · Latest')).toBeVisible();
     expect(downloads).toBe(0);
@@ -377,7 +381,7 @@ describe('admission document table', { timeout: 15000 }, () => {
     ['Approve', 'Reject'].forEach((name) => {
       expect(within(dialog).getByRole('button', { name })).toBeDisabled();
     });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /^close$/i }));
     await openHistory();
     expect(screen.getByText('Version 2 · Latest')).toBeVisible();
   });
@@ -461,7 +465,7 @@ describe('admission document table', { timeout: 15000 }, () => {
     expect(
       within(screen.getByRole('dialog')).queryByRole('button', { name: 'Upload Replacement' })
     ).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Continue Admission' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument();
     expect(currentCalls).toBe(0);
   });
 
