@@ -8,6 +8,7 @@ import { useState, useCallback } from 'react';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { financeModuleType } from 'src/redux/tagTypes';
+import { formatNumber } from 'src/utils/formate_number';
 import { defaultSettings } from 'src/components/settings';
 import { vi, it, expect, describe, beforeEach } from 'vitest';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
@@ -253,9 +254,18 @@ describe('AdmissionFeeSelectionPanel', () => {
             id: candidate.structureId,
             academicYearId: candidate.academicYearId,
             revisionNumber: 2,
-            heads: [head],
+            heads: [
+              head,
+              {
+                ...head,
+                ...candidate.heads[1],
+                effectiveAmount: 3000,
+                included: false,
+                isVariable: false,
+              },
+            ],
             policies: [],
-            total: 0,
+            total: 26000,
           },
           canOverrideDates: true,
           canOverridePolicies: true,
@@ -266,7 +276,16 @@ describe('AdmissionFeeSelectionPanel', () => {
       refetch: mocks.refetch,
     });
     mocks.draftPreview.mockImplementation(({ joiningDate }, { skip }) => ({
-      currentData: skip ? undefined : { joiningDate, totalAmount: 8250 },
+      currentData: skip
+        ? undefined
+        : {
+            joiningDate,
+            totalAmount: 8250,
+            warnings: [
+              'Some configured due dates are in the past. Assignment preserves those dates; it does not assess a late fee.',
+              'Review the configured installment dates for this applicant.',
+            ],
+          },
       refetch: mocks.refetch,
     }));
     mocks.unwrap.mockImplementation(async () => {
@@ -291,6 +310,9 @@ describe('AdmissionFeeSelectionPanel', () => {
     const view = render(tree());
     fireEvent.click(screen.getByRole('button', { name: 'Select Fee Structure' }));
     expect(await screen.findByRole('heading', { name: 'Fees & Dates' })).toBeVisible();
+    expect(screen.getByText(formatNumber(26000, 'INR'))).toBeVisible();
+    expect(screen.queryByText('1 required')).not.toBeInTheDocument();
+    expect(screen.queryByText('1 optional')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Policies' })).toBeVisible();
     const proration = screen.getByRole('group', { name: 'Proration fields' });
     expect(within(proration).getByRole('group', { name: /actual joining date/i })).toBeVisible();
@@ -313,6 +335,12 @@ describe('AdmissionFeeSelectionPanel', () => {
       )
     );
     expect(await footer.findByText(/8,250/)).toBeVisible();
+    expect(
+      within(proration).queryByText(/Some configured due dates are in the past/)
+    ).not.toBeInTheDocument();
+    expect(
+      within(proration).getByText('Review the configured installment dates for this applicant.')
+    ).toBeVisible();
     expect(mocks.save).not.toHaveBeenCalled();
     expect(mocks.saveDate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm Fee Structure' }));

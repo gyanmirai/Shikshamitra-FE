@@ -430,7 +430,6 @@ export default function AdmissionAssessmentsScreen() {
         <AssessmentApplicantDrawer
           row={details}
           canViewApplication={canViewApplication}
-          canAdvance={canAdvance}
           onAction={openAction}
           onOpenApplication={(id) => {
             setDetails(null);

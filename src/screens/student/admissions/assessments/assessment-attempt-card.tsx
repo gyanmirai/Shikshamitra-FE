@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type {
   AssessmentAttempt,
   ApplicationAssessment,
@@ -6,10 +7,13 @@ import type {
 
 import { useRef, useState } from 'react';
 import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { fDateTime } from 'src/utils/format-time';
 import ThreeDotsActions from 'src/components/three-dots-actions';
-import { Box, Stack, Button, Divider, MenuItem, Typography } from '@mui/material';
+import { FormSectionCard } from 'src/components/form-section-card';
+import { DetailGrid, DetailField } from 'src/components/detail-view';
+import { Box, Stack, Button, MenuItem, Typography } from '@mui/material';
 
 import { AssessmentResultEntry } from './assessment-result-entry';
 import { formatAssessmentSchedule } from './assessment-date-time';
@@ -71,7 +75,12 @@ export function AssessmentAttemptCard({
     if (assessment.canRetake && permissions.book) actions.push('retake');
     if (assessment.canCancel && permissions.book) actions.push('cancel');
   }
-  if (!readOnly && attempt.attemptNumber === lastNumber && permissions.waive && canWaiveAssessment(assessment))
+  if (
+    !readOnly &&
+    attempt.attemptNumber === lastNumber &&
+    permissions.waive &&
+    canWaiveAssessment(assessment)
+  )
     actions.push('waive');
   const status =
     attempt.status === 'cancelled'
@@ -85,222 +94,258 @@ export function AssessmentAttemptCard({
   );
   const resultFormId = `assessment-result-${assessment.applicationId}-${assessment.stageInstanceId}`;
   return (
-    <Box
+    <Stack
       component="article"
       aria-label={`Assessment Attempt ${attempt.attemptNumber}`}
+      spacing={2}
       sx={{
-        border: 1,
-        borderColor: 'divider',
-        borderRadius: 1.5,
-        p: { xs: 1.5, sm: 2 },
         minWidth: 0,
+        containerType: 'inline-size',
         overflowWrap: 'anywhere',
       }}
     >
-      <Stack spacing={2}>
-        <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1}>
-          <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
-            <Iconify icon="mdi:calendar-outline" width={22} color="text.secondary" />
-            <Typography variant="subtitle1">Attempt {attempt.attemptNumber}</Typography>
-            <Label
-              color={
-                attempt.status === 'cancelled'
-                  ? 'default'
-                  : attempt.status === 'pendingReview' || attempt.outcome === 'pending'
-                    ? 'warning'
-                    : attempt.outcome === 'passed'
-                      ? 'success'
-                      : attempt.outcome === 'failed' || attempt.outcome === 'absent'
-                        ? 'error'
-                        : 'default'
-              }
-            >
-              {status}
-            </Label>
-          </Stack>
-          {actions.length > 0 && (
-            <ThreeDotsActions
-              moreLabel={`More Actions for Attempt ${attempt.attemptNumber}`}
-              placement={opensAbove ? 'bottom-right' : 'top-right'}
-              onClickThreeDots={(event) => {
-                menuAnchor.current = event.currentTarget;
-                setOpensAbove(false);
-              }}
-              popoverSlotProps={{
-                paper: { sx: { mt: opensAbove ? -1 : 1 } },
-                transition: {
-                  onEntering: (paper: HTMLElement) => {
-                    const trigger = menuAnchor.current;
-                    const viewport = trigger?.ownerDocument.defaultView;
-                    if (!trigger || !viewport) return;
-                    const anchor = trigger.getBoundingClientRect();
-                    const drawer = trigger.closest('[role="dialog"]')?.getBoundingClientRect();
-                    const below = Math.min(viewport.innerHeight, drawer?.bottom ?? Infinity) - anchor.bottom;
-                    const above = anchor.top - Math.max(0, drawer?.top ?? 0);
-                    const gap = Math.abs(Number.parseFloat(viewport.getComputedStyle(paper).marginTop)) || 0;
-                    setOpensAbove(below < paper.offsetHeight + gap + 16 && above > below);
-                  },
-                },
-              }}
-              actions={({ popover }) =>
-                actions.map((action) => (
-                  <MenuItem
-                    key={action}
-                    disabled={disabled || quick?.formik.dirty}
-                    onClick={() => {
-                      popover.onClose();
-                      onAction?.(action);
-                    }}
-                  >
-                    {action === 'attendance'
-                      ? 'Record Attendance with Notes'
-                      : action === 'result'
-                        ? 'Record Result with Notes'
-                        : assessmentActionLabels[action]}
-                  </MenuItem>
-                ))
-              }
-            />
-          )}
+      <Stack
+        direction="row"
+        alignItems="center"
+        justifyContent="space-between"
+        gap={1}
+      >
+        <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
+          <Iconify icon={GlobalIcons.admissionDetails} width={20} color="text.secondary" aria-hidden />
+          <Typography component="h3" variant="subtitle1">
+            Attempt {attempt.attemptNumber}
+          </Typography>
+          <Label
+            color={
+              attempt.status === 'cancelled'
+                ? 'default'
+                : attempt.status === 'pendingReview' || attempt.outcome === 'pending'
+                  ? 'warning'
+                  : attempt.outcome === 'passed'
+                    ? 'success'
+                    : attempt.outcome === 'failed' || attempt.outcome === 'absent'
+                      ? 'error'
+                      : 'default'
+            }
+          >
+            {status}
+          </Label>
         </Stack>
-        <Stack
-          direction="row"
-          spacing={2}
-          flexWrap="wrap"
-          justifyContent="space-between"
-          alignItems="flex-start"
-          useFlexGap
+        {actions.length > 0 && (
+          <ThreeDotsActions
+            moreLabel={`More Actions for Attempt ${attempt.attemptNumber}`}
+            placement={opensAbove ? 'bottom-right' : 'top-right'}
+            onClickThreeDots={(event) => {
+              menuAnchor.current = event.currentTarget;
+              setOpensAbove(false);
+            }}
+            popoverSlotProps={{
+              paper: { sx: { mt: opensAbove ? -1 : 1 } },
+              transition: {
+                onEntering: (paper: HTMLElement) => {
+                  const trigger = menuAnchor.current;
+                  const viewport = trigger?.ownerDocument.defaultView;
+                  if (!trigger || !viewport) return;
+                  const anchor = trigger.getBoundingClientRect();
+                  const drawer = trigger.closest('[role="dialog"]')?.getBoundingClientRect();
+                  const below =
+                    Math.min(viewport.innerHeight, drawer?.bottom ?? Infinity) - anchor.bottom;
+                  const above = anchor.top - Math.max(0, drawer?.top ?? 0);
+                  const gap =
+                    Math.abs(Number.parseFloat(viewport.getComputedStyle(paper).marginTop)) || 0;
+                  setOpensAbove(below < paper.offsetHeight + gap + 16 && above > below);
+                },
+              },
+            }}
+            actions={({ popover }) =>
+              actions.map((action) => (
+                <MenuItem
+                  key={action}
+                  disabled={disabled || quick?.formik.dirty}
+                  onClick={() => {
+                    popover.onClose();
+                    onAction?.(action);
+                  }}
+                >
+                  {action === 'attendance'
+                    ? 'Record Attendance with Notes'
+                    : action === 'result'
+                      ? 'Record Result with Notes'
+                      : assessmentActionLabels[action]}
+                </MenuItem>
+              ))
+            }
+          />
+        )}
+      </Stack>
+      <Box
+        sx={{
+          display: 'grid',
+          gap: 2,
+          gridTemplateColumns: 'minmax(0, 1fr)',
+          '@container (min-width: 760px)': {
+            gridTemplateColumns: 'minmax(0, 1.2fr) minmax(0, 1fr)',
+          },
+        }}
+      >
+        <FormSectionCard
+          aria-label="Exam Details"
+          title="Exam Details"
+          titleTypographyProps={{ component: 'h4', fontWeight: 600 }}
+          icon={GlobalIcons.calendar}
+          descriptionTooltip="See the scheduled slot, room, and attendance for this attempt."
+          sx={{ minWidth: 0, containerType: 'inline-size' }}
         >
-        <Stack spacing={1} sx={{ flex: '1 1 220px', minWidth: 0 }}>
-          <Typography variant="subtitle1">
+          <Typography variant="body2" fontWeight={600}>
             {attempt.sessionName ||
               (attempt.sessionId ? 'Scheduled Session' : 'No Session Required')}
           </Typography>
-          <Stack direction="row" gap={2} flexWrap="wrap" useFlexGap>
+          <DetailGrid desktopColumns={2} desktopMinWidth={360}>
             {schedule && (
               <>
-                <Stack direction="row" spacing={0.75} alignItems="center">
-                  <Iconify icon="mdi:calendar-outline" width={18} color="text.secondary" />
-                  <Typography variant="body2">{schedule.date}</Typography>
-                </Stack>
-                <Stack direction="row" spacing={0.75} alignItems="center">
-                  <Iconify icon="mdi:clock-outline" width={18} color="text.secondary" />
-                  <Typography variant="body2">{schedule.time}</Typography>
-                </Stack>
+                <AttemptFact label="Date" icon="mdi:calendar-outline" value={schedule.date} />
+                <AttemptFact label="Time" icon="mdi:clock-outline" value={schedule.time} />
               </>
             )}
             {attempt.sessionLocation && (
-              <Stack direction="row" spacing={0.75} alignItems="center" sx={{ minWidth: 0 }}>
-                <Iconify icon="mdi:map-marker-outline" width={18} color="text.secondary" />
-                <Typography variant="body2">{attempt.sessionLocation}</Typography>
-              </Stack>
+              <AttemptFact
+                label="Room"
+                icon="mdi:map-marker-outline"
+                value={attempt.sessionLocation}
+              />
             )}
-          </Stack>
-        </Stack>
-          <Stack spacing={1} sx={{ minWidth: 0, maxWidth: '100%' }}>
-            <Typography variant="subtitle2">Attendance</Typography>
-            <Stack
-              direction="row"
-              spacing={1}
-              alignItems="center"
-              flexWrap="wrap"
-              useFlexGap
-            >
-              {canAttend && attempt.attendance === 'pending' ? (
-                <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap alignItems="center">
-                  <Label color="warning">Pending</Label>
-                  {(['present', 'absent'] as const).map((value) => (
+            <AttemptFact
+              label="Attendance"
+              icon="mdi:account-group-outline"
+              value={
+                <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+                  {canAttend && attempt.attendance === 'pending' ? (
+                    <Stack
+                      direction="row"
+                      spacing={0.5}
+                      flexWrap="wrap"
+                      useFlexGap
+                      alignItems="center"
+                    >
+                      <Label color="warning">Pending</Label>
+                      {(['present', 'absent'] as const).map((value) => (
+                        <Button
+                          key={value}
+                          size="small"
+                          variant="outlined"
+                          aria-label={`Mark Attempt ${attempt.attemptNumber} ${attendanceLabels[value]}`}
+                          disabled={disabled || quick?.formik.dirty}
+                          onClick={() => quick?.recordAttendance(value)}
+                        >
+                          {attendanceLabels[value]}
+                        </Button>
+                      ))}
+                    </Stack>
+                  ) : (
+                    <Label
+                      color={
+                        attempt.attendance === 'present'
+                          ? 'success'
+                          : attempt.attendance === 'absent'
+                            ? 'error'
+                            : 'warning'
+                      }
+                    >
+                      {assessment.policy?.attendanceRequired === false &&
+                      attempt.attendance === 'pending'
+                        ? 'Not Required'
+                        : attendanceLabels[attempt.attendance]}
+                    </Label>
+                  )}
+                  {canAttend && attempt.attendance !== 'pending' && (
                     <Button
-                      key={value}
                       size="small"
                       variant="outlined"
-                      aria-label={`Mark Attempt ${attempt.attemptNumber} ${attendanceLabels[value]}`}
+                      aria-label={`Change Attendance for Attempt ${attempt.attemptNumber}`}
                       disabled={disabled || quick?.formik.dirty}
-                      onClick={() => quick?.recordAttendance(value)}
+                      onClick={() => onAction?.('attendance')}
                     >
-                      {attendanceLabels[value]}
+                      Change
                     </Button>
-                  ))}
+                  )}
                 </Stack>
-              ) : (
-                <Label
-                  color={
-                    attempt.attendance === 'present'
-                      ? 'success'
-                      : attempt.attendance === 'absent'
-                        ? 'error'
-                        : 'warning'
-                  }
-                >
-                  {assessment.policy?.attendanceRequired === false &&
-                  attempt.attendance === 'pending'
-                    ? 'Not Required'
-                    : attendanceLabels[attempt.attendance]}
-                </Label>
-              )}
-              {canAttend && attempt.attendance !== 'pending' && (
-                <Button
-                  size="small"
-                  variant="outlined"
-                  aria-label={`Change Attendance for Attempt ${attempt.attemptNumber}`}
-                  disabled={disabled || quick?.formik.dirty}
-                  onClick={() => onAction?.('attendance')}
-                >
-                  Change
-                </Button>
-              )}
+              }
+            />
+          </DetailGrid>
+        </FormSectionCard>
+        <FormSectionCard
+          aria-label="Result"
+          title="Result"
+          titleTypographyProps={{ component: 'h4', fontWeight: 600 }}
+          icon={GlobalIcons.prerequisites}
+          descriptionTooltip="See the pass mark and the saved result for this attempt when available."
+          sx={{ minWidth: 0 }}
+        >
+          {!attempt.effectiveProfile && assessment.policy?.scoringEnabled && (
+            <Stack component="dl" direction="row" gap={0.75} alignItems="baseline" sx={{ m: 0 }}>
+              <Typography component="dt" variant="body2" color="text.secondary">
+                Pass mark
+              </Typography>
+              <Typography component="dd" variant="body2" fontWeight={600} sx={{ m: 0 }}>
+                {assessment.policy.passingMarks} / {assessment.policy.totalMarks}
+              </Typography>
             </Stack>
-          </Stack>
-        </Stack>
-        <Divider />
-          <Stack spacing={1} sx={{ minWidth: 0 }}>
-            <Typography variant="subtitle2">Result</Typography>
-            {pendingResult && quick && assessment.policy ? (
-              <AssessmentResultEntry
-                assessment={{ ...assessment, policy: assessment.policy }}
-                quick={quick}
-                disabled={disabled}
-                formId={resultFormId}
-                inlineSave
-              />
-            ) : attempt.effectiveProfile ? (
-              <AssessmentSubjectScoreHistory attempt={attempt} />
-            ) : (
-              <Typography variant="body2">
-                {(assessment.policy?.scoringEnabled ?? attempt.marks != null) &&
-                attempt.marks != null
-                  ? assessment.policy?.totalMarks != null
-                    ? `${attempt.marks} / ${assessment.policy.totalMarks}`
-                    : attempt.marks
-                  : outcomeLabels[attempt.outcome]}
-              </Typography>
-            )}
-            {!attempt.effectiveProfile && assessment.policy?.scoringEnabled && (
-              <Typography variant="caption" color="text.secondary">
-                Pass Mark: {assessment.policy.passingMarks} / {assessment.policy.totalMarks}
-              </Typography>
-            )}
-          </Stack>
-        {(attempt.notes || attempt.reviewNotes || attempt.reviewedAt) && (
-          <Stack spacing={0.5}>
-            {attempt.notes && (
-              <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
-                {attempt.notes}
-              </Typography>
-            )}
-            {attempt.reviewNotes && (
-              <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
-                Review: {attempt.reviewNotes}
-              </Typography>
-            )}
-            {attempt.reviewedAt && (
-              <Typography variant="caption" color="text.secondary">
-                Reviewed {fDateTime(attempt.reviewedAt, ADMISSION_DATE_TIME_FORMAT)}
-              </Typography>
-            )}
-          </Stack>
-        )}
-      </Stack>
-    </Box>
+          )}
+          {pendingResult && quick && assessment.policy ? (
+            <AssessmentResultEntry
+              assessment={{ ...assessment, policy: assessment.policy }}
+              quick={quick}
+              disabled={disabled}
+              formId={resultFormId}
+              inlineSave
+            />
+          ) : attempt.effectiveProfile ? (
+            <AssessmentSubjectScoreHistory attempt={attempt} />
+          ) : (
+            <Typography variant="body2">
+              {(assessment.policy?.scoringEnabled ?? attempt.marks != null) && attempt.marks != null
+                ? assessment.policy?.totalMarks != null
+                  ? `${attempt.marks} / ${assessment.policy.totalMarks}`
+                  : attempt.marks
+                : outcomeLabels[attempt.outcome]}
+            </Typography>
+          )}
+        </FormSectionCard>
+      </Box>
+      {(attempt.notes || attempt.reviewNotes || attempt.reviewedAt) && (
+        <FormSectionCard
+          title="Notes"
+          titleTypographyProps={{ component: 'h4', fontWeight: 600 }}
+          icon={GlobalIcons.feedback}
+          descriptionTooltip="See any notes and review history for this attempt."
+          sx={{ minWidth: 0 }}
+        >
+          {attempt.notes && (
+            <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
+              {attempt.notes}
+            </Typography>
+          )}
+          {attempt.reviewNotes && (
+            <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
+              Review: {attempt.reviewNotes}
+            </Typography>
+          )}
+          {attempt.reviewedAt && (
+            <Typography variant="caption" color="text.secondary">
+              Reviewed {fDateTime(attempt.reviewedAt, ADMISSION_DATE_TIME_FORMAT)}
+            </Typography>
+          )}
+        </FormSectionCard>
+      )}
+    </Stack>
+  );
+}
+
+function AttemptFact({ label, icon, value }: { label: string; icon: string; value: ReactNode }) {
+  return (
+    <Stack direction="row" gap={1} alignItems="flex-start" sx={{ minWidth: 0 }}>
+      <Iconify icon={icon} width={18} sx={{ flexShrink: 0, color: 'text.secondary' }} />
+      <DetailField label={label} labelAppearance="standard" value={value} />
+    </Stack>
   );
 }

@@ -3,7 +3,7 @@ import type {
   ApplicationDocumentVerification,
 } from 'src/redux/student/admissions/admission-document-types';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { EmptyContent } from 'src/components/empty-content';
 import { StudentFeedback } from 'src/components/student-feedback';
@@ -34,6 +34,7 @@ export function DocumentReviewDialog({
   readOnly: boolean;
   onClose: () => void;
 }) {
+  const approvalHintId = useId();
   const [action, setAction] = useState<Exclude<DocumentAction, 'accept'> | null>(null);
   const [snapshot] = useState({ summary, requirement });
   const current = snapshot.requirement;
@@ -54,6 +55,22 @@ export function DocumentReviewDialog({
   });
   const file = getDocumentTableFile(current);
   const latest = current.evidence.at(-1);
+  const latestReview = latest?.reviews.at(-1);
+  const rejectionReason =
+    current.status === 'rejected' && latestReview?.decision === 'rejected'
+      ? latestReview.reason
+      : undefined;
+  const independentReviewRequired =
+    !readOnly &&
+    permissions.view &&
+    permissions.review &&
+    snapshot.summary.policy?.requireIndependentReview === true &&
+    current.status === 'pendingReview' &&
+    current.conditionStatus !== 'undetermined' &&
+    current.conditionStatus !== 'notMatched' &&
+    Boolean(latest) &&
+    !current.canReview &&
+    !showApprove;
   const canPreview = Boolean(file?.canDownload && permissions.view && permissions.download);
   const locked = disabled || formik.isSubmitting || Boolean(action);
   const chooseAction = (next: Exclude<DocumentAction, 'accept'>) => {
@@ -100,6 +117,14 @@ export function DocumentReviewDialog({
                 {file.fileName}
               </Typography>
             )}
+            {rejectionReason && (
+              <Box>
+                <Typography variant="subtitle2">Rejection reason</Typography>
+                <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                  {rejectionReason}
+                </Typography>
+              </Box>
+            )}
             {error && (
               <StudentFeedback
                 notificationKey="STU-0320"
@@ -142,8 +167,13 @@ export function DocumentReviewDialog({
             </Box>
           </DialogScrollContent>
         </Box>
-        {(showReject || showApprove) && (
-          <DialogActions sx={{ px: 2, py: 1, flexWrap: 'wrap' }}>
+        {(showReject || showApprove || independentReviewRequired) && (
+          <DialogActions disableSpacing sx={{ px: 2, py: 1, gap: 1, flexWrap: 'wrap' }}>
+            {independentReviewRequired && (
+              <Typography id={approvalHintId} variant="body2" color="text.secondary">
+                A different authorized reviewer must approve this document.
+              </Typography>
+            )}
             {showReject && (
               <Button
                 size="small"
@@ -156,11 +186,12 @@ export function DocumentReviewDialog({
                 Reject
               </Button>
             )}
-            {showApprove && (
+            {(showApprove || independentReviewRequired) && (
               <Button
                 size="small"
                 variant="contained"
                 disabled={!canApprove || formik.isSubmitting}
+                aria-describedby={independentReviewRequired ? approvalHintId : undefined}
                 loading={formik.isSubmitting}
                 loadingPosition="start"
                 startIcon={<Iconify icon={documentReviewActionIcons.accept} />}

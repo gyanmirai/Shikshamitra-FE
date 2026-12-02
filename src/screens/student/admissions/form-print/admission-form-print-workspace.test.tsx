@@ -261,17 +261,23 @@ describe('Registration print workspace controls', () => {
       <AdmissionFormPrintWorkspace form={form} readOnly onSettingsChange={onSettingsChange} />
     );
 
-    expect(screen.getByText('A4 · Portrait')).toBeVisible();
+    const paperSize = screen.getByRole('combobox', { name: 'Paper size' });
+    expect(paperSize).toHaveValue('A4');
+    expect(screen.queryByText('A4 · Portrait')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Print settings help' })).not.toBeInTheDocument();
     expect(screen.getByTestId('pdf-preview')).toHaveTextContent('blob:A4');
     fireEvent.click(screen.getByRole('button', { name: 'Print' }));
     expect(mocks.print).toHaveBeenLastCalledWith('blob:A4');
-    fireEvent.change(screen.getByRole('combobox', { name: 'Paper size' }), {
+    fireEvent.change(paperSize, {
       target: { value: 'LETTER' },
     });
-    expect(screen.getByText('Letter · Portrait')).toBeVisible();
+    expect(paperSize).toHaveValue('LETTER');
+    expect(screen.queryByText('Letter · Portrait')).not.toBeInTheDocument();
     expect(screen.getByTestId('pdf-preview')).toHaveTextContent('blob:LETTER');
     fireEvent.click(screen.getByRole('button', { name: 'Print' }));
     expect(mocks.print).toHaveBeenLastCalledWith('blob:LETTER');
+    fireEvent.click(screen.getByRole('button', { name: 'Download PDF' }));
+    expect(mocks.download).toHaveBeenLastCalledWith('blob:LETTER', expect.any(String));
     expect(onSettingsChange).not.toHaveBeenCalled();
   });
 

@@ -40,8 +40,6 @@ import {
   admissionPipelineApplicationUrl,
 } from './pipeline/admission-pipeline-state';
 
-import type { PipelineWorkspaceEntry } from './pipeline/admission-pipeline-state';
-
 export default function AdmissionInquiryPipelineScreen() {
   const academic = useAdmissionAcademicFilters();
   const router = useRouter();
@@ -56,7 +54,10 @@ export default function AdmissionInquiryPipelineScreen() {
   } | null>(applicationId ? { id: applicationId, view: initialView } : null);
   const drawerApplicationId = applicationId ?? retainedApplication?.id;
   const drawerInitialView = applicationId ? initialView : (retainedApplication?.view ?? 'journey');
-  const openAssessmentBooking = params.get('assessment') === 'book';
+  const [bookingApplicationId, setBookingApplicationId] = useState<string | null>(null);
+  const openAssessmentBooking = Boolean(
+    applicationId && applicationId === bookingApplicationId && initialView === 'journey'
+  );
   const [printApplicationId, setPrintApplicationId] = useState<string | null>(null);
   const worklistRef = useRef<HTMLDivElement>(null);
   const previousApplication = useRef(applicationId);
@@ -67,6 +68,11 @@ export default function AdmissionInquiryPipelineScreen() {
   const tenantId = useSelector((value: RootState) => value.auth.sessionContext?.tenantId);
   const userId = useSelector((value: RootState) => value.auth.user?.sub);
   const canView = hasGrantedPermission(permissions, ADMISSION_APPLICATION_PERMISSIONS.view);
+  useEffect(() => {
+    if (bookingApplicationId && (!canView || (!isPending && !openAssessmentBooking))) {
+      setBookingApplicationId(null);
+    }
+  }, [bookingApplicationId, canView, isPending, openAssessmentBooking]);
   useEffect(() => {
     if (!canView || applicationId) {
       setRetainedApplication(
@@ -192,12 +198,12 @@ export default function AdmissionInquiryPipelineScreen() {
     [changeAcademic]
   );
   const applicationUrl = useCallback(
-    (id: string, entry?: PipelineWorkspaceEntry) =>
-      admissionPipelineApplicationUrl(id, new URLSearchParams(params.toString()), entry),
+    (id: string, panel?: 'history') =>
+      admissionPipelineApplicationUrl(id, new URLSearchParams(params.toString()), panel),
     [params]
   );
   const openWorkspace = useCallback(
-    (id: string, entry?: PipelineWorkspaceEntry) => {
+    (id: string, entry?: 'book' | 'history') => {
       if (canView && !interactionLocked.current) {
         const active = document.activeElement;
         applicationTrigger.current =
@@ -209,7 +215,10 @@ export default function AdmissionInquiryPipelineScreen() {
         // The list is only a code-loading hint; the server workflow still owns routing/access.
         if (entry !== 'history' && displayData?.items.find((row) => row.id === id)?.stageType === 1)
           loadApplicationRuntimeForm().catch(() => undefined);
-        navigate(id, applicationUrl(id, entry), { scroll: false });
+        const destination = applicationUrl(id, entry === 'history' ? entry : undefined);
+        if (navigate(id, destination, { scroll: false })) {
+          setBookingApplicationId(entry === 'book' ? id : null);
+        }
       }
     },
     [canView, applicationUrl, displayData, dispatch, navigate]
@@ -480,8 +489,9 @@ export default function AdmissionInquiryPipelineScreen() {
             if (!applicationId) setRetainedApplication(null);
           }}
           openAssessmentBooking={openAssessmentBooking}
-          onAssessmentBookingOpened={() => update({ assessment: undefined }, false)}
+          onAssessmentBookingOpened={() => setBookingApplicationId(null)}
           onClose={() => {
+            setBookingApplicationId(null);
             setRetainedApplication(null);
             update({ application: undefined, assessment: undefined, panel: undefined }, false);
           }}

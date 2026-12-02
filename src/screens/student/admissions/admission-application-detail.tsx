@@ -42,6 +42,7 @@ import { ApplicationManagedStages } from './application-detail/application-manag
 import { ApplicationResumeJourney } from './application-detail/application-resume-journey';
 import { ApplicationJourneySidebar } from './application-detail/application-journey-sidebar';
 import { ApplicationActivityDrawer } from './application-detail/application-activity-drawer';
+import { documentOnboardingReminder } from './document-verification/document-stage-guidance';
 import { ApplicationWorkspaceActions } from './application-detail/application-workspace-actions';
 import { ApplicationFinalizedActions } from './application-detail/application-finalized-summary';
 import { requiresStageCompletionDetails } from './application-detail/admission-stage-completion';
@@ -173,6 +174,7 @@ export default function AdmissionApplicationDetailScreen({
       previous.canComplete === readiness.canComplete &&
       previous.busy === readiness.busy &&
       previous.dirty === readiness.dirty &&
+      previous.documentsDeferred === readiness.documentsDeferred &&
       previous.concurrencyStamp === readiness.concurrencyStamp
         ? previous
         : readiness
@@ -323,12 +325,11 @@ export default function AdmissionApplicationDetailScreen({
   const assessmentWorkspace =
     !showDecisionReview && !requiresForm && !historical && selectedStage?.assessmentEnabled;
   const completedFormStage = registrationWorkspace && selectedStage?.status === 2;
-  const completedDocumentStage =
+  const documentStageWorkspace =
     workspace.view === 'journey' &&
     !showDecisionReview &&
     !requiresForm &&
-    selectedStage?.documentVerificationEnabled &&
-    selectedStage.status === 2;
+    selectedStage?.documentVerificationEnabled;
   const boundedStageWorkspace = paymentWorkspace || registrationWorkspace;
   const parentRegistrationQuery =
     admissionParentRegistrationApi.endpoints.getParentRegistration.useQueryState(
@@ -745,6 +746,10 @@ export default function AdmissionApplicationDetailScreen({
     stageReadiness?.stageId === selectedStage?.id &&
     stageReadiness?.canComplete
   );
+  const showDocumentHandover = Boolean(
+    documentStageWorkspace && active && managedCanComplete && stageReadiness?.documentsDeferred
+  );
+  const documentHandoverId = `${titleId}-document-handover`;
   const continueAdmission = async () => {
     if (
       !canLeaveFeeEditor ||
@@ -779,7 +784,7 @@ export default function AdmissionApplicationDetailScreen({
         application={application}
         workflow={workflow}
         selectedStage={selectedStage}
-        documentHeaderActions={completedDocumentStage ? stageHeaderActions : undefined}
+        documentHeaderActions={documentStageWorkspace ? stageHeaderActions : undefined}
         paymentHeaderActions={completedPaymentStage ? stageHeaderActions : undefined}
         showStageTitle={false}
         canAdvance={detail.canAdvance && canLeaveFeeEditor && !historical && selectedCurrentStage}
@@ -843,17 +848,9 @@ export default function AdmissionApplicationDetailScreen({
                 endIcon={<Iconify icon="mdi:arrow-right" />}
                 disabled={navigationLocked}
                 onClick={() => requestNavigation({ view: 'journey' })}
-                sx={{
-                  flexShrink: 0,
-                  width: 'max-content',
-                  maxWidth: 'min(160px, 40vw)',
-                  height: 'auto',
-                  minHeight: 30,
-                  overflowWrap: 'anywhere',
-                  borderColor: 'currentColor',
-                }}
+                sx={{ flexShrink: 0, whiteSpace: 'nowrap', borderColor: 'currentColor' }}
               >
-                Go to {stepName}
+                Redirect
               </Button>
             }
           >
@@ -1214,7 +1211,7 @@ export default function AdmissionApplicationDetailScreen({
               )}
               historySelected={workspace.view === 'history'}
               leadingActions={
-                (completedFormStage || completedDocumentStage || completedPaymentStage) && (
+                (completedFormStage || documentStageWorkspace || completedPaymentStage) && (
                   <Stack
                     component="fieldset"
                     ref={setStageHeaderActions}
@@ -1452,6 +1449,16 @@ export default function AdmissionApplicationDetailScreen({
                 />
               ) : (
                 <>
+                  {showDocumentHandover && (
+                    <Typography
+                      id={documentHandoverId}
+                      variant="body2"
+                      color="text.secondary"
+                      sx={{ flex: '1 1 auto', minWidth: { xs: '100%', sm: 0 } }}
+                    >
+                      {documentOnboardingReminder}
+                    </Typography>
+                  )}
                   {detail.canEndJourney && (
                     <Button
                       size="small"
@@ -1507,6 +1514,7 @@ export default function AdmissionApplicationDetailScreen({
                       endIcon={<Iconify icon="mdi:arrow-right" />}
                       loading={detail.advanceState.isLoading || retryingFormHandoff}
                       loadingPosition="end"
+                      aria-describedby={showDocumentHandover ? documentHandoverId : undefined}
                       disabled={
                         workspaceBusy ||
                         decisionDraftDirty ||

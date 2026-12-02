@@ -166,7 +166,7 @@ export function BulkAdmissionOfferingPreview({
             startIcon={<Iconify icon={GlobalIcons.edit} width={18} />}
             onClick={onEdit}
           >
-            Edit Selection
+            Edit
           </Button>
         ) : undefined
       }

@@ -99,6 +99,7 @@ export type StudentOnboardingCase = {
   credentialsPending?: boolean;
   rollNumberLocked?: boolean;
   rollChangeReasonRequired?: boolean;
+  rollNumberRuleName?: string | null;
   firstPaymentConfirmed?: boolean | null;
   financeReadinessDetail?: string | null;
   studentAccountRequired?: boolean;
@@ -169,6 +170,8 @@ export type StudentOnboardingCasePage = {
 export type StudentOnboardingPlacementOption = {
   id: string;
   name: string;
+  grNumberSeriesName?: string | null;
+  rollNumberRuleName?: string | null;
   capacity: number;
   activeEnrollments: number;
   liveReservations: number;
@@ -249,11 +252,13 @@ export type StudentOnboardingSettingsRecord = {
   academicYearId?: string | null;
   schemaVersion: number;
   configurationJson: string;
+  deletableGrNumberRuleIds?: string[] | null;
+  grNumberRuleDeleteBlockReasons?: Record<string, 'InUse' | 'DependentVersion'> | null;
 };
 
-export type SaveStudentOnboardingSettings = Omit<
+export type SaveStudentOnboardingSettings = Pick<
   StudentOnboardingSettingsRecord,
-  'id' | 'concurrencyStamp'
+  'academicYearId' | 'schemaVersion' | 'configurationJson'
 > & {
   concurrencyStamp?: string | null;
 };

@@ -1,5 +1,6 @@
 import Webcam from 'react-webcam';
 import Box from '@mui/material/Box';
+import { flushSync } from 'react-dom';
 import { varAlpha } from 'src/theme/styles';
 import { useDropzone } from 'react-dropzone';
 import base64ToFile from 'src/utils/base64ToFile';
@@ -24,6 +25,7 @@ import {
 
 import { Image } from '../image';
 import { Iconify } from '../iconify';
+import { AvatarCameraDialog } from './avatar-camera-dialog';
 
 import type { UploadProps } from './types';
 
@@ -38,8 +40,9 @@ export function UploadAvatar({
   onDelete,
   helperText,
   avatarRootProps,
+  enableNativeCameraCapture = false,
   ...other
-}: UploadProps) {
+}: UploadProps & { enableNativeCameraCapture?: boolean }) {
   const { getRootProps, getInputProps, isDragActive, isDragReject, open } = useDropzone({
     multiple: false,
     disabled,
@@ -59,14 +62,30 @@ export function UploadAvatar({
   const [webcamError, setWebcamError] = useState('');
   const [viewOpen, setViewOpen] = useState(false);
   const webcamRef = useRef<Webcam>(null);
+  const deviceCameraInput = useRef<HTMLInputElement>(null);
+  const galleryInputProps = getInputProps();
 
-  const handleOpenOptions = (event: React.MouseEvent<HTMLElement>) => {
+  const handleOpenOptions = (event: React.SyntheticEvent<HTMLElement>) => {
     if (disabled) return;
     setAnchorEl(event.currentTarget);
   };
 
   const handleCloseOptions = () => {
     setAnchorEl(null);
+  };
+
+  const handleOptionsKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.target !== event.currentTarget || !['Enter', ' '].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    handleOpenOptions(event);
+  };
+
+  const openDeviceCamera = () => {
+    const input = deviceCameraInput.current;
+    if (disabled || !input) return;
+    input.value = '';
+    input.click();
   };
 
   useEffect(() => {
@@ -82,6 +101,12 @@ export function UploadAvatar({
     setPreview('');
     return undefined;
   }, [value]);
+
+  const handleCameraPhoto = (image: string, event: Event) => {
+    const file = base64ToFile(image, `webcam-photo-${Date.now()}`);
+    other.onDrop?.([file], [], event);
+    setWebcamOpen(false);
+  };
 
   const handleCapture = () => {
     try {
@@ -181,7 +206,16 @@ export function UploadAvatar({
             </Tooltip>
           )}
           <Box
-            {...getRootProps(avatarRootProps)}
+            {...getRootProps(
+              enableNativeCameraCapture
+                ? {
+                    ...avatarRootProps,
+                    'aria-haspopup': 'menu',
+                    'aria-expanded': Boolean(anchorEl),
+                    onKeyDown: handleOptionsKeyDown,
+                  }
+                : avatarRootProps
+            )}
             onClick={handleOpenOptions}
             sx={{
               p: 1,
@@ -196,6 +230,9 @@ export function UploadAvatar({
               ...(isDragActive && { opacity: 0.72 }),
               ...(disabled && { pointerEvents: 'none' }),
               ...(hasError && { borderColor: 'error.main' }),
+              ...(enableNativeCameraCapture && {
+                '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' },
+              }),
               ...(hasFile && {
                 ...(hasError && {
                   bgcolor: (theme) => varAlpha(theme.vars.palette.error.mainChannel, 0.08),
@@ -205,12 +242,24 @@ export function UploadAvatar({
               ...sx,
             }}
           >
-            <input {...getInputProps()} />
+            <input {...galleryInputProps} />
 
             {renderContent}
           </Box>
         </Box>
       </Stack>
+
+      {enableNativeCameraCapture && (
+        <input
+          ref={deviceCameraInput}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={galleryInputProps.onChange}
+          disabled={disabled}
+          hidden
+        />
+      )}
 
       {helperText && (
         <Typography
@@ -256,6 +305,19 @@ export function UploadAvatar({
           </ListItemIcon>
           <ListItemText primary="Take Photo" />
         </MenuItem>
+        {enableNativeCameraCapture && (
+          <MenuItem
+            onClick={() => {
+              handleCloseOptions();
+              openDeviceCamera();
+            }}
+          >
+            <ListItemIcon>
+              <Iconify icon="mdi:camera-outline" width={24} />
+            </ListItemIcon>
+            <ListItemText primary="Use device camera" />
+          </MenuItem>
+        )}
         <MenuItem
           onClick={() => {
             handleCloseOptions();
@@ -269,9 +331,25 @@ export function UploadAvatar({
         </MenuItem>
       </Menu>
 
-      {/* Webcam capture dialog */}
+      {enableNativeCameraCapture && webcamOpen && (
+        <AvatarCameraDialog
+          onClose={() => setWebcamOpen(false)}
+          onCapture={handleCameraPhoto}
+          onDeviceCamera={() => {
+            // Release the live stream before launching the native camera in this user gesture.
+            flushSync(() => setWebcamOpen(false));
+            openDeviceCamera();
+          }}
+          onGallery={() => {
+            setWebcamOpen(false);
+            open();
+          }}
+        />
+      )}
+
+      {/* Webcam capture dialog for existing avatar workflows */}
       <Dialog
-        open={webcamOpen}
+        open={webcamOpen && !enableNativeCameraCapture}
         onClose={() => setWebcamOpen(false)}
         maxWidth="sm"
         fullWidth

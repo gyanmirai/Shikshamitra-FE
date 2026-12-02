@@ -43,8 +43,8 @@ it('shows exactly four progress choices using server counts and resets paging wh
   expect([...group.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
     'All30',
     'Pending20',
-    'Complete6',
     'Ongoing4',
+    'Complete6',
   ]);
   expect(screen.getByRole('button', { name: 'Pending 20' })).toHaveAttribute(
     'aria-pressed',
@@ -69,6 +69,9 @@ it('reserves each count badge before the first response without displaying zero'
   );
   const group = screen.getByRole('group', { name: 'Assessment Status Filter' });
   expect([...group.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
-    'All—', 'Pending—', 'Complete—', 'Ongoing—',
+    'All—',
+    'Pending—',
+    'Ongoing—',
+    'Complete—',
   ]);
 });

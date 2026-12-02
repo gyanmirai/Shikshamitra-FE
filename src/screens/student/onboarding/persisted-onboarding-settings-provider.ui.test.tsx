@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   permissions: [] as Array<{ name: string; isGranted: boolean }>,
   save: vi.fn(),
   remove: vi.fn(),
+  removeGr: vi.fn(),
   error: vi.fn(),
 }));
 
@@ -58,6 +59,7 @@ vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
   useGetStudentOnboardingSettingsQuery: () => mocks.query,
   useSaveStudentOnboardingSettingsMutation: () => [mocks.save],
   useDeleteStudentOnboardingSettingsMutation: () => [mocks.remove],
+  useDeleteStudentGrNumberRuleMutation: () => [mocks.removeGr],
 }));
 
 const record = (year: string | null, documents: boolean) => ({
@@ -107,10 +109,32 @@ describe('Persisted onboarding settings year isolation', () => {
     mocks.permissions = [{ name: 'Students.Onboarding.View', isGranted: true }];
     mocks.save.mockReset().mockReturnValue({ unwrap: async () => record('year-a', false) });
     mocks.remove.mockReset().mockReturnValue({ unwrap: async () => undefined });
+    mocks.removeGr.mockReset();
     mocks.year = { id: 'year-a', name: '2026-2027' };
     mocks.pathname = '/student/onboarding/setup';
     const rows = [record('year-a', true)];
     mocks.query = { data: rows, currentData: rows, isLoading: false, isError: false };
+  });
+
+  it('deletes within the selected settings record and commits the server configuration', async () => {
+    mocks.permissions = [{ name: 'Students.Onboarding.Delete', isGranted: true }];
+    const yearRecord = { ...record('year-a', true), deletableGrNumberRuleIds: ['default-gr-series'] };
+    mocks.query = { ...mocks.query, currentData: [record(null, true), yearRecord] };
+    const next = structuredClone(defaultOnboardingSettings);
+    next.grNumber.configurations = [];
+    mocks.removeGr.mockReturnValue({ unwrap: async () => ({
+      ...record('year-a', true), concurrencyStamp: 'updated', configurationJson: JSON.stringify(next),
+    }) });
+    const { result } = renderHook(() => useOnboardingSettings(), {
+      wrapper: PersistedOnboardingSettingsProvider,
+    });
+
+    expect(result.current.deletableGrNumberRuleIds).toEqual(['default-gr-series']);
+    await act(async () => { await result.current.deleteGrNumberRule?.('default-gr-series'); });
+    expect(mocks.removeGr).toHaveBeenCalledExactlyOnceWith({
+      ruleId: 'default-gr-series', academicYearId: 'year-a', concurrencyStamp: 'stamp',
+    });
+    expect(result.current.settings.grNumber.configurations).toEqual([]);
   });
 
   it('enforces independent Add/Update and Delete grants at the persistence boundary', async () => {
@@ -195,6 +219,17 @@ describe('Persisted onboarding settings year isolation', () => {
     ).toBeVisible();
   });
 
+  it('shows malformed numbering settings as a toast and keeps editing blocked', () => {
+    mocks.pathname = '/student/onboarding/settings';
+    const rows = [{ ...record('year-a', true), configurationJson: '{invalid' }];
+    mocks.query = { ...mocks.query, currentData: rows };
+    render(view());
+    const message = 'Saved onboarding settings cannot be used. Ask your administrator to review them.';
+    expect(screen.queryByTestId('saved-settings')).not.toBeInTheDocument();
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+    expect(mocks.error).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message }));
+  });
+
   it.each([
     ['/student/onboarding/settings/readiness-access', 'Onboarding Settings'],
     ['/student/onboarding/settings/numbering-placement', 'Onboarding Settings'],
@@ -215,6 +250,7 @@ describe('Persisted onboarding settings year isolation', () => {
         '/student/onboarding/setup'
       );
       expect(screen.queryByTestId('saved-settings')).not.toBeInTheDocument();
+      expect(screen.getByRole('status', { name: 'Loading onboarding configuration' })).toBeVisible();
       const refetch = vi.fn();
       mocks.query = { ...mocks.query, isLoading: false, isError: true, refetch };
       rerender(view());

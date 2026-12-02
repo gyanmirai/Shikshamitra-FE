@@ -69,6 +69,7 @@ export type AdmissionRuntimeFieldProps = {
   academicYearId?: string;
   academicMediumId?: string;
   optionsResolved?: boolean;
+  enableNativeCameraCapture?: boolean;
   preview?: boolean;
 };
 type ChoiceOption = { value: string; label: string };

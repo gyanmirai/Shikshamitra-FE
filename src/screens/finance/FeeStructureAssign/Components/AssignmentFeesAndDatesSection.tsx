@@ -30,14 +30,22 @@ export function AssignmentProrationSection({ children }: { children: ReactNode }
   );
 }
 
-export function AssignmentStructureFacts({ candidate }: { candidate: AssignmentCandidate }) {
+export function AssignmentStructureFacts({
+  candidate,
+  showHeadCounts = true,
+}: {
+  candidate: AssignmentCandidate;
+  showHeadCounts?: boolean;
+}) {
   const optionalCount = candidate.heads.filter((head) => head.isOptional).length;
   return (
     <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
-      <Stack direction="row" spacing={1}>
-        <Label>{candidate.heads.length - optionalCount} required</Label>
-        {optionalCount > 0 && <Label>{optionalCount} optional</Label>}
-      </Stack>
+      {showHeadCounts && (
+        <Stack direction="row" spacing={1}>
+          <Label>{candidate.heads.length - optionalCount} required</Label>
+          {optionalCount > 0 && <Label>{optionalCount} optional</Label>}
+        </Stack>
+      )}
       <Typography variant="subtitle2" sx={{ fontVariantNumeric: 'tabular-nums' }}>
         {candidate.total == null ? '—' : formatNumber(candidate.total, 'INR')}
       </Typography>

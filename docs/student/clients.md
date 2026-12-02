@@ -136,6 +136,8 @@ Student Setup prepares case and fee-selection reads only for known onboarding-ca
 
 Onboarding Settings contains GR Number and Roll Number only. Retired App Login bookmarks fall back to GR Number. The shared configuration client/provider remains because numbering uses the same schema-version-1 JSON document; legacy login fields are retained as compatibility data.
 
+The numbering table reads saved settings without requesting next-GR previews. The numbering screen owns save and publish toasts, including the outcome of saving and publishing an inherited draft.
+
 Student Setup uses the existing credentials workspace and send/link commands. Recipient checkboxes start unselected. Save & Activate captures the reviewed selection, commits activation, then requests only selected login emails. A selected verified existing sibling Parent is linked through the existing command without another email or password. With nobody selected, activation does not prepare accounts or send emails. Pending delivery refreshes independently of setup completion; active unfinished cases expose Check completion through the existing readiness mutation. See [the backend contract](../../../Shikshamitra-BE/docs/modules/student/api.md#app-login-settings).
 
 ## Payment collection and deferral
@@ -245,6 +247,10 @@ The Applications special-registration drawer uses the existing paginated cycle a
 The offering lookup sends `forSpecialRegistration=true` so eligible entry modes are filtered before server counts and paging. RTE retains its Direct-only request; Management/Staff include retained Both routing. Refresh choices remounts the cycle/offering selectors and requests fresh data while preserving entered applicant/guardian details and selection. The drawer reuses `FormSectionCard` and `Scrollbar`, with a fixed header/footer, cycle prerequisite guidance, contextual empty results and recoverable lookup errors.
 Deploy the backend query contract before the frontend lookup change; an older host cannot provide the eligibility-before-paging guarantee.
 Validation focuses the first invalid field; failed registration/family requests use Student toast feedback without discarding the draft.
+
+## Public Inquiry photo capture
+
+Public Inquiry photo fields offer a live camera preview, the device camera picker, and gallery selection. The live preview requires a secure browser context. It prefers a rear-facing camera and retries with any camera when the browser reports a camera selection or startup failure. Permission denial, camera availability, and page restrictions produce actionable feedback. Photos from all three sources go through the existing JPG/PNG validation and framing before updating the form.
 
 ## Confirmed parent and sibling clients
 
@@ -445,6 +451,8 @@ The main `/student/student-i-card` route mounts the I-Card Assignment roster, wi
 `student-onboarding-types.ts` mirrors the backend numeric lifecycle enums and DTOs. Do not reuse the generic Student Records lookup as the onboarding source of truth: admission finalization returns `onboardingCaseId`, while the onboarding case owns preparation until activation creates the operational enrollment.
 
 `persisted-onboarding-settings-provider.tsx` loads and saves versioned configuration through `/api/student/onboarding/settings/configurations`, preserving school/year scope and concurrency stamps. Load or schema failures block editing with Retry; they do not silently substitute defaults. Portal Access saves only the two account-requirement flags while retaining saved delivery preferences and archived profile metadata. The backend derives pending-case requirements from admission evidence and resolves published academic numbering rules independently of archived readiness profiles. Successful settings writes invalidate settings, case list/detail and analytics subscriptions.
+
+GR series Delete uses the capability returned with the current settings record and submits the record's scope and concurrency stamp to `/api/student/onboarding/settings/gr-number-rules/{ruleId}`. A successful response replaces that scope's configuration and invalidates numbering lookups.
 
 The provider keeps a route-specific shared breadcrumb/header visible during initial load, a year change, request failure or invalid saved configuration, while keeping editable child settings unmounted.
 Identifier Unlock visibility additionally requires the filter-options response's server-derived `canUnlockIdentifiers` capability; absent/false capability or a failed scope lookup hides Unlock.

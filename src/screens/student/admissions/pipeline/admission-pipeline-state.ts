@@ -19,7 +19,6 @@ export const PIPELINE_SORT_COLUMNS = [
   'creationTime',
 ];
 type Params = Pick<URLSearchParams, 'get'>;
-export type PipelineWorkspaceEntry = 'book' | 'history';
 
 export function readAdmissionPipelineState(params: Params) {
   const page = Number(params.get('page'));
@@ -70,14 +69,14 @@ export function admissionPipelineUrl(
 export function admissionPipelineApplicationUrl(
   id: string,
   params: URLSearchParams,
-  entry?: PipelineWorkspaceEntry
+  panel?: 'history'
 ) {
   return admissionPipelineUrl(
     params,
     {
       application: id,
-      assessment: entry === 'book' ? 'book' : undefined,
-      panel: entry === 'history' ? 'history' : undefined,
+      assessment: undefined,
+      panel,
     },
     false
   );
