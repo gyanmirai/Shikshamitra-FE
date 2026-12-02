@@ -798,7 +798,8 @@ it('treats a failed availability check as an error, then retries without clearin
   await waitFor(() => expect(reads).toBe(3));
   await waitFor(() => expect(result.current.offeringsError).toBe(false));
   expect(result.current.formik.values.standardId).toBe('class-a');
-  expect(result.current.noOfferingReason).toMatch(/no inquiry offering/i);
+  expect(result.current.offerings).toHaveLength(0);
+  expect(result.current.noOfferingReason).toMatch(/no inquiry offering is configured/i);
 });
 
 it('recovers from a failed class check when offering cache invalidation refreshes the data', async () => {
@@ -819,7 +820,9 @@ it('recovers from a failed class check when offering cache invalidation refreshe
     store.dispatch(api.util.invalidateTags([studentAdmissionsCrmType.admissionOffering]));
   });
   await waitFor(() => expect(result.current.offeringsError).toBe(false));
-  await waitFor(() => expect(result.current.noOfferingReason).toMatch(/no inquiry offering/i));
+  await waitFor(() => expect(result.current.offeringsLoading).toBe(false));
+  expect(result.current.offerings).toHaveLength(0);
+  expect(result.current.noOfferingReason).toMatch(/no inquiry offering is configured/i);
 });
 
 it('selects a newly opened offering after a fresh class check and preserves the capacity blocker', async () => {

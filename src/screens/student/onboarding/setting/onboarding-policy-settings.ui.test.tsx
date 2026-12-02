@@ -1,5 +1,5 @@
-import { it, vi, expect, describe, beforeEach } from 'vitest';
 import { GlobalIcons } from 'src/utils/icons';
+import { it, vi, expect, describe, beforeEach } from 'vitest';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { act, render, screen, within, waitFor, fireEvent } from '@testing-library/react';
@@ -10,29 +10,15 @@ import { OnboardingSettingsProvider } from '../onboarding-settings-context';
 import { GrNumberSettingsScreen, RollNumberSettingsScreen } from './onboarding-number-settings';
 
 const auth = vi.hoisted(() => ({ canConfigure: true }));
-const grPreviews = vi.hoisted(() => ({
-  currentData: [] as Array<{
-    ruleId: string;
-    nextSequence: number;
-    maximumNumber: number | null;
-    limitReached: boolean;
-    isEffective: boolean;
-    nextPreview: string | null;
-  }>,
-  isError: false,
-  isFetching: false,
-  refetch: vi.fn(),
-}));
-vi.mock('src/redux/student/onboarding/student-onboarding-api', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('src/redux/student/onboarding/student-onboarding-api')>()),
-  useGetStudentGrNumberPreviewsQuery: () => grPreviews,
+const alerts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock('src/components/toast', () => ({
+  shikshaMitraToast: alerts,
 }));
 beforeEach(() => {
-  grPreviews.currentData = [];
-  grPreviews.isError = false;
-  grPreviews.isFetching = false;
+  auth.canConfigure = true;
+  alerts.success.mockClear();
+  alerts.error.mockClear();
 });
-beforeEach(() => { auth.canConfigure = true; });
 vi.mock('react-redux', () => ({
   useSelector: (select: any) => select({ globalState: { currentYear: { id: 'year' } }, auth: { permissions: [
     { name: 'Students.Onboarding.View', isGranted: true },
@@ -223,6 +209,9 @@ const selectAcademicPath = () => {
   choose('Medium', 'English');
   choose('Class', 'Grade 6', true);
 };
+const confirmPublish = () => fireEvent.click(
+  within(screen.getByRole('dialog', { name: /^Publish/ })).getByRole('button', { name: 'Publish' })
+);
 const renderSettings = (children: React.ReactNode, onPersist?: any, initialSettings = defaultOnboardingSettings) => render(
   <LocalizationProvider dateAdapter={AdapterDayjs}>
     <OnboardingSettingsProvider onPersist={onPersist} initialSettings={initialSettings}>{children}</OnboardingSettingsProvider>
@@ -234,42 +223,22 @@ describe('Onboarding numbering settings', () => {
     { Screen: GrNumberSettingsScreen, action: 'Add series', title: 'Add GR Number Series' },
     {
       Screen: RollNumberSettingsScreen,
-      action: 'Add roll number rule',
-      title: 'Add Roll Number Rule',
+      action: 'Roll number rule',
+      title: 'Roll Number Rule',
     },
   ])('uses the standard drawer heading and close icon for $title', ({ Screen, action, title }) => {
     renderSettings(<Screen />);
     fireEvent.click(screen.getByRole('button', { name: action }));
     const drawer = screen.getByRole('dialog', { name: title });
+    expect(within(drawer).getByRole('button', { name: 'Cancel' })).toBeVisible();
+    expect(within(drawer).getByRole('button', { name: 'Draft' })).toBeVisible();
+    expect(within(drawer).getByRole('button', { name: 'Publish' })).toBeVisible();
     expect(within(drawer).getByRole('heading', { name: title, level: 2 })).toHaveClass(
       'MuiTypography-h6'
     );
     const close = within(drawer).getByRole('button', { name: `Close ${title}` });
     expect(close.querySelector(`[data-icon="${GlobalIcons.cancel}"]`)).toBeInTheDocument();
   });
-
-  it.each([false, true])(
-    'shows the saved next number or exhausted limit instead of the starting sample (exhausted=%s)',
-    (exhausted) => {
-      const initial = structuredClone(defaultOnboardingSettings);
-      const rule = initial.grNumber.configurations[0];
-      rule.status = 'published';
-      rule.isActive = true;
-      grPreviews.currentData = [
-        {
-          ruleId: rule.id,
-          nextSequence: 8,
-          maximumNumber: exhausted ? 5 : null,
-          limitReached: exhausted,
-          isEffective: true,
-          nextPreview: exhausted ? null : 'GR-000008AD',
-        },
-      ];
-      renderSettings(<GrNumberSettingsScreen />, undefined, initial);
-      expect(screen.getByText(exhausted ? 'Limit reached (5)' : 'GR-000008AD')).toBeInTheDocument();
-      expect(screen.getByText('Next number')).toBeInTheDocument();
-    }
-  );
 
   it.each(['create', 'edit'] as const)('saves a cleared optional GR maximum as null on %s', async (mode) => {
     const persist = vi.fn().mockResolvedValue(undefined);
@@ -283,13 +252,13 @@ describe('Onboarding numbering settings', () => {
     expect(maximum).not.toBeRequired();
     fireEvent.change(maximum, { target: { value: '500' } });
     fireEvent.change(maximum, { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
     await waitFor(() => expect(persist).toHaveBeenCalledOnce());
     const { configurations } = JSON.parse(JSON.stringify(persist.mock.calls[0][1])).grNumber;
     expect(configurations[mode === 'create' ? configurations.length - 1 : 0].maximumNumber).toBeNull();
   });
 
-  it('shows a maximum-number server rejection at the field and keeps the entered draft', async () => {
+  it('shows a maximum-number server rejection in a toast and keeps the entered draft', async () => {
     const persist = vi.fn().mockRejectedValue({ status: 400, data: {
       errorCode: 'Students.Onboarding.PolicyScopeInvalid',
       detail: 'One or more business rules were violated.',
@@ -301,12 +270,12 @@ describe('Onboarding numbering settings', () => {
     selectAcademicPath();
     const maximum = screen.getByRole('spinbutton', { name: 'Maximum number' });
     fireEvent.change(maximum, { target: { value: '100' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
-    expect(await screen.findByText('Enter a whole maximum number, or leave it blank for no limit.')).toBeInTheDocument();
-    expect(maximum).toHaveAttribute('aria-invalid', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
+    const message = 'Enter a whole maximum number, or leave it blank for no limit.';
+    await waitFor(() => expect(alerts.error).toHaveBeenCalledExactlyOnceWith({ message }));
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
     expect(maximum).toHaveValue(100);
     expect(screen.getByRole('textbox', { name: /Series name/ })).toHaveValue('Retry maximum');
-    expect(screen.queryByText('The draft could not be saved. Review the values and try again.')).toBeNull();
   });
 
   it.each(['0', '-1', '1.5', '9007199254740992', '9'])('blocks invalid GR maximum %s before saving', async (maximum) => {
@@ -318,7 +287,7 @@ describe('Onboarding numbering settings', () => {
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Starting number' }), { target: { value: '10' } });
     const maximumInput = screen.getByRole('spinbutton', { name: 'Maximum number' });
     fireEvent.change(maximumInput, { target: { value: maximum } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
     await waitFor(() => expect(maximumInput).toHaveAttribute('aria-invalid', 'true'));
     expect(persist).not.toHaveBeenCalled();
   });
@@ -330,7 +299,9 @@ describe('Onboarding numbering settings', () => {
     fireEvent.click(screen.getByRole('button', {
       name: kind === 'gr' ? 'Publish Default GR series' : 'Publish All classes',
     }));
+    confirmPublish();
     await waitFor(() => expect(persist).toHaveBeenCalledTimes(2));
+    expect(persist.mock.calls.map((call) => call[2])).toEqual(['caller', 'caller']);
     expect(persist.mock.calls[0][1][section].configurations[0])
       .toMatchObject({ status: 'draft', isActive: false });
     expect(persist.mock.calls[1][1][section].configurations[0])
@@ -351,8 +322,10 @@ describe('Onboarding numbering settings', () => {
     renderSettings(<GrNumberSettingsScreen />, persist);
     const publish = screen.getByRole('button', { name: 'Publish Default GR series' });
     fireEvent.click(publish);
+    confirmPublish();
     expect(publish).toHaveAttribute('aria-busy', 'true');
     expect(publish).toBeDisabled();
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' })).toBeDisabled();
     await act(async () => {
       finish();
     });
@@ -364,11 +337,14 @@ describe('Onboarding numbering settings', () => {
     });
     renderSettings(<GrNumberSettingsScreen />, persist);
     fireEvent.click(screen.getByRole('button', { name: 'Publish Default GR series' }));
-    expect(await screen.findByText('Refresh the configuration before publishing.')).toBeInTheDocument();
+    confirmPublish();
+    await waitFor(() => expect(alerts.error).toHaveBeenCalledExactlyOnceWith({
+      message: 'Refresh the configuration before publishing.',
+    }));
     expect(persist).toHaveBeenCalledTimes(1);
     expect(persist.mock.calls[0][1].grNumber.configurations[0])
       .toMatchObject({ status: 'draft', isActive: false });
-    expect(screen.getByRole('button', { name: 'Publish Default GR series' })).toBeEnabled();
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish' })).toBeEnabled();
   });
 
   it('retains the saved draft after a publish failure and retries without another draft save', async () => {
@@ -378,9 +354,13 @@ describe('Onboarding numbering settings', () => {
       .mockResolvedValueOnce(undefined);
     renderSettings(<GrNumberSettingsScreen />, persist);
     fireEvent.click(screen.getByRole('button', { name: 'Publish Default GR series' }));
-    expect(await screen.findByText('Refresh and retry publication.')).toBeInTheDocument();
+    confirmPublish();
+    await waitFor(() => expect(alerts.error).toHaveBeenCalledExactlyOnceWith({
+      message: 'Refresh and retry publication.',
+    }));
+    expect(alerts.success).not.toHaveBeenCalled();
     expect(persist).toHaveBeenCalledTimes(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Publish Default GR series' }));
+    confirmPublish();
     await waitFor(() => expect(persist).toHaveBeenCalledTimes(3));
     expect(persist.mock.calls[2][1].grNumber.configurations[0])
       .toMatchObject({ status: 'published', isActive: true });
@@ -399,8 +379,10 @@ describe('Onboarding numbering settings', () => {
   it('splits academic columns and exposes the draft/published lifecycle', () => {
     renderSettings(<GrNumberSettingsScreen />);
     const table = within(screen.getByTestId('customizable-table'));
-    ['Board', 'Medium', 'School level', 'Class', 'Version'].forEach((name) =>
+    ['Board', 'Medium', 'School level', 'Class'].forEach((name) =>
       expect(table.getByRole('columnheader', { name })).toBeInTheDocument());
+    expect(table.queryByRole('columnheader', { name: 'Version' })).not.toBeInTheDocument();
+    expect(table.queryByRole('columnheader', { name: 'Next number' })).not.toBeInTheDocument();
     expect(table.getByRole('columnheader', { name: 'Status' }))
       .toHaveAttribute('data-filter-options', 'draft|published|superseded');
     expect(table.queryByRole('columnheader', { name: 'Sequence scope' })).not.toBeInTheDocument();
@@ -414,14 +396,17 @@ describe('Onboarding numbering settings', () => {
     selectAcademicPath();
     ['School levels', 'Divisions', 'Sequence scope', 'Reset policy', 'Format pattern', 'Effective from'].forEach((name) =>
       expect(screen.queryByLabelText(name, { exact: false })).not.toBeInTheDocument());
-    expect(screen.getAllByRole('switch')).toHaveLength(1);
-    expect(screen.getByRole('switch', { name: 'Allow manual GR entry' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    const drawer = within(screen.getByRole('dialog'));
+    expect(drawer.queryByRole('switch', { name: 'Allow manual GR entry' })).not.toBeInTheDocument();
+    expect(drawer.queryByText('Leave blank for no limit.')).not.toBeInTheDocument();
+    expect(drawer.getAllByText('Draft')).toHaveLength(1);
+    fireEvent.click(drawer.getByRole('button', { name: 'Draft' }));
     await waitFor(() => expect(persist).toHaveBeenCalledTimes(1));
     const saved = persist.mock.calls[0][1].grNumber.configurations.at(-1);
-    expect(saved).toMatchObject({ status: 'draft', version: 1, isActive: false, stageMode: 'all', divisionMode: 'all', requireManualApproval: false });
+    expect(saved).toMatchObject({ status: 'draft', version: 1, isActive: false, stageMode: 'all', divisionMode: 'all', requireManualApproval: false, manualEntryAllowed: true });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), { timeout: 10000 });
     fireEvent.click(await screen.findByRole('button', { name: 'Publish CBSE Class 6' }));
+    confirmPublish();
     await waitFor(() => expect(persist).toHaveBeenCalledTimes(2));
     expect(persist.mock.calls[1][1].grNumber.configurations.at(-1)).toMatchObject({ status: 'published', isActive: true });
   });
@@ -438,7 +423,7 @@ describe('Onboarding numbering settings', () => {
   it('saves Roll ordering with fixed class/division sequencing and separate change control', async () => {
     const persist = vi.fn().mockResolvedValue(undefined);
     renderSettings(<RollNumberSettingsScreen />, persist);
-    fireEvent.click(screen.getByRole('button', { name: 'Add roll number rule' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Roll number rule' }));
     selectAcademicPath();
     expect(screen.queryByRole('combobox', { name: 'School levels' })).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Divisions' })).not.toBeInTheDocument();
@@ -449,7 +434,7 @@ describe('Onboarding numbering settings', () => {
     choose('Grouping', 'Boys First'); choose('Name format', 'Surname First');
     choose('Sort direction', 'Z–A');
     expect(screen.getByRole('switch', { name: /Require reason for roll number changes/i })).toBeChecked();
-    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
     await waitFor(() => expect(persist).toHaveBeenCalledTimes(1));
     expect(persist.mock.calls[0][1].rollNumber.configurations.at(-1)).toMatchObject({ grouping: 'boys-first', nameFormat: 'surname-first', arrangeType: 'descending', orderingRules: [{ field: 'studentName', direction: 'descending' }], startingNumber: 1, numberingScope: 'class-division', requireChangeReason: true, status: 'draft', isActive: false });
   });
@@ -459,19 +444,40 @@ describe('Onboarding numbering settings', () => {
     const publishedSettings = structuredClone(defaultOnboardingSettings);
     publishedSettings.grNumber.configurations[0] = { ...publishedSettings.grNumber.configurations[0], status: 'published', isActive: true };
     renderSettings(<GrNumberSettingsScreen />, persist, publishedSettings);
-    fireEvent.click(screen.getByRole('button', { name: 'Create draft version of Default GR series' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Default GR series' }));
     fireEvent.change(screen.getByRole('textbox', { name: /Series name/ }), { target: { value: 'Updated series' } });
     selectAcademicPath();
-    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
-    await waitFor(() => expect(persist).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+    const confirmation = await screen.findByRole('dialog', { name: 'Update GR Number Series?' });
+    expect(persist).not.toHaveBeenCalled();
+    fireEvent.click(within(confirmation).getByRole('button', { name: 'Update' }));
+    await waitFor(() => expect(persist).toHaveBeenCalledTimes(2));
     const configs = persist.mock.calls[0][1].grNumber.configurations;
     expect(configs[0].isActive).toBe(true);
     expect(configs.at(-1)).toMatchObject({ version: 2, previousVersionId: 'default-gr-series', status: 'draft' });
     expect(configs.at(-1).id).not.toBe('default-gr-series');
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), { timeout: 10000 });
-    fireEvent.click(screen.getByRole('button', { name: 'Publish Updated series' }));
-    await waitFor(() => expect(persist).toHaveBeenCalledTimes(2));
     expect(persist.mock.calls[1][1].grNumber.configurations[0]).toMatchObject({ status: 'superseded', isActive: false });
+    expect(persist.mock.calls[1][1].grNumber.configurations.at(-1)).toMatchObject({
+      id: configs.at(-1).id, status: 'published', isActive: true,
+    });
+  });
+
+  it('publishes a new Roll Number rule directly from the drawer after confirmation', async () => {
+    const persist = vi.fn().mockResolvedValue(undefined);
+    renderSettings(<RollNumberSettingsScreen />, persist);
+    fireEvent.click(screen.getByRole('button', { name: 'Roll number rule' }));
+    selectAcademicPath();
+    const drawer = screen.getByRole('dialog', { name: 'Roll Number Rule' });
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Publish' }));
+    const confirmation = await screen.findByRole('dialog', { name: 'Publish Roll Number Rule?' });
+    expect(persist).not.toHaveBeenCalled();
+    fireEvent.click(within(confirmation).getByRole('button', { name: 'Publish' }));
+    await waitFor(() => expect(persist).toHaveBeenCalledTimes(2));
+    const draft = persist.mock.calls[0][1].rollNumber.configurations.at(-1);
+    expect(draft).toMatchObject({ status: 'draft', isActive: false });
+    expect(persist.mock.calls[1][1].rollNumber.configurations.at(-1)).toMatchObject({
+      id: draft.id, status: 'published', isActive: true,
+    });
   });
 
   it('preserves a failed draft and shows an error without reporting success', async () => {
@@ -479,8 +485,11 @@ describe('Onboarding numbering settings', () => {
     renderSettings(<GrNumberSettingsScreen />, persist);
     fireEvent.click(screen.getByRole('button', { name: 'Add series' }));
     fireEvent.change(screen.getByRole('textbox', { name: /Series name/ }), { target: { value: 'Retry series' } });
-    selectAcademicPath(); fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
-    expect(await screen.findByText('The draft could not be saved. Review the values and try again.')).toBeInTheDocument();
+    selectAcademicPath(); fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
+    await waitFor(() => expect(alerts.error).toHaveBeenCalledExactlyOnceWith({
+      message: 'Could not save the draft. Try again.',
+    }));
+    expect(alerts.success).not.toHaveBeenCalled();
     expect(screen.getByRole('textbox', { name: /Series name/ })).toHaveValue('Retry series');
   });
 

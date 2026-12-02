@@ -7,6 +7,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
+import { getExportableColumns } from 'src/components/customizabaleTable/utils';
 
 import { AdmissionOfferingTable } from './admission-offering-table';
 import { AdmissionOfferingRowActions } from './admission-offering-row-actions';
@@ -146,6 +147,30 @@ describe('Offering table selection', () => {
   it('limits pagination to the four supported page sizes', () => {
     render(<AdmissionOfferingTable {...props()} />);
     expect(tableProps.current.rowsPerPageOptions).toEqual([10, 25, 50, 100]);
+  });
+
+  it('places Applications next to the pinned Offering in the table and export', async () => {
+    const { buildAdmissionOfferingColumns } = await vi.importActual<
+      typeof import('./admission-offering-columns')
+    >('./admission-offering-columns');
+    const columns = buildAdmissionOfferingColumns(props());
+    expect(columns.slice(0, 2)).toMatchObject([
+      { id: 'name', sticky: true },
+      { id: 'applicationCount', label: 'Applications', filterType: 'number', isFilter: true },
+    ]);
+
+    expect(columns.find(({ id }) => id === 'actions')).toMatchObject({
+      sticky: true,
+      stickyPosition: 'right',
+      stickyOnMobile: false,
+    });
+
+    const visibleColumns = Object.fromEntries(columns.map(({ id }) => [id, true]));
+    expect(
+      getExportableColumns(columns, visibleColumns)
+        .slice(0, 2)
+        .map(({ label }) => label)
+    ).toEqual(['Offering', 'Applications']);
   });
 
   it('aligns the opening date, applications and actions with their left-aligned headings', async () => {

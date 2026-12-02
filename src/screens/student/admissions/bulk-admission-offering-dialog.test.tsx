@@ -625,7 +625,7 @@ describe('Bulk offering step navigation', () => {
     await screen.findByRole('heading', { name: 'Preview Offerings' });
     expect(screen.queryByText(/Published Inquiry Form is required/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create 1 Offering' })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Edit Selection' }));
+    await user.click(screen.getByRole('button', { name: /^Edit$/ }));
     const inquiry = screen.getByRole('combobox', { name: 'Inquiry Form' });
     expect(screen.queryByText(/Published Inquiry Form is required/)).not.toBeInTheDocument();
     expect(inquiry).toBeRequired();

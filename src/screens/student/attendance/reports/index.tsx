@@ -2,8 +2,7 @@
 
 import dayjs from 'dayjs';
 import { Label } from 'src/components/label';
-import { DatePicker } from '@mui/x-date-pickers';
-import { Box, Paper, Stack } from '@mui/material';
+import { Box, Typography, LinearProgress } from '@mui/material';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
@@ -14,23 +13,42 @@ import {
   attendancePercentage,
 } from 'src/redux/student/attendance-management/types';
 
+import { useAttendanceReportYear } from './use-attendance-report-year';
 import { useAttendanceReportRange } from './use-attendance-report-range';
+import { AttendanceReportFilters } from './components/AttendanceReportFilters';
 import { AttendanceAiReportButton } from './components/AttendanceAiReportButton';
 import { useAttendanceContext, AttendanceClassFilters } from '../setting/attendance-context';
 
 export default function AttendanceReportScreen() {
-  const context = useAttendanceContext();
+  const reportYear = useAttendanceReportYear();
+  const context = useAttendanceContext(reportYear.override, {
+    completeYearHierarchy: reportYear.isLinked,
+  });
   const range = useAttendanceReportRange(
     context.params.get('from') || dayjs().startOf('month').format('YYYY-MM-DD'),
     context.params.get('to') || dayjs().format('YYYY-MM-DD'),
     context.update
   );
   const { startDate, endDate } = range;
+  const belowTargetOnly = context.params.get('belowTarget') === '1';
   const page = Math.max(0, Number(context.params.get('page')) || 0);
   const valid = isAttendanceRange(startDate, endDate);
-  const hasScope = Boolean(
-    context.currentYear?.id && context.currentBoard?.id && context.currentMedium?.id
+  const hasLinkedYear = reportYear.isLinked;
+  const invalidLinkedPlacement = Boolean(
+    hasLinkedYear && context.currentMedium?.id &&
+    ((context.params.get('class') && !context.standardId) ||
+      (context.params.get('division') && !context.divisionId))
   );
+  const hasScope = Boolean(
+    context.currentYear?.id && context.currentBoard?.id && context.currentMedium?.id &&
+    !invalidLinkedPlacement
+  );
+  const loadingScope = reportYear.isLoading || context.isScopeLoading;
+  const linkedAiScope = hasLinkedYear && hasScope ? {
+    currentYear: context.currentYear,
+    currentBoard: context.currentBoard,
+    currentMedium: context.currentMedium,
+  } : undefined;
   const query = useGetAttendanceRegisterQuery(
     {
       academicYearId: context.currentYear?.id ?? '',
@@ -40,6 +58,7 @@ export default function AttendanceReportScreen() {
       divisionId: context.divisionId || undefined,
       startDate,
       endDate,
+      belowTargetOnly,
       skipCount: page * 50,
       maxResultCount: 50,
     },
@@ -71,39 +90,39 @@ export default function AttendanceReportScreen() {
           { name: 'Attendance', href: '/student/attendance/take-attendance' },
           { name: 'Reports' },
         ]}
-        action={<AttendanceAiReportButton />}
+        action={(!hasLinkedYear || linkedAiScope) && (
+          <AttendanceAiReportButton
+            key={linkedAiScope && [context.currentYear?.id, context.currentBoard?.id, context.currentMedium?.id].join('/')}
+            academicContext={linkedAiScope}
+          />
+        )}
       />
+      {reportYear.override && context.currentYear && (
+        <Typography variant="body2">Academic year {context.currentYear.name}</Typography>
+      )}
       <AttendanceClassFilters context={context} />
-      <Paper variant="outlined" sx={{ p: 1 }}>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-          <DatePicker
-            label="From"
-            format="DD/MM/YYYY"
-            slotProps={{ textField: { size: 'small', fullWidth: true } }}
-            value={range.fromValue}
-            onChange={range.changeFrom}
-          />
-          <DatePicker
-            label="To"
-            format="DD/MM/YYYY"
-            slotProps={{ textField: { size: 'small', fullWidth: true } }}
-            value={range.toValue}
-            onChange={range.changeTo}
-          />
-        </Stack>
-      </Paper>
-      {!context.currentYear?.id && (
+      <AttendanceReportFilters
+        range={range}
+        belowTargetOnly={belowTargetOnly}
+        onBelowTargetChange={(checked) => context.update({ belowTarget: checked ? '1' : undefined, page: undefined })}
+      />
+      {loadingScope && <LinearProgress aria-label="Loading attendance report scope" />}
+      {!loadingScope && !context.currentYear?.id && (
         <StudentFeedback notificationKey="STU-0630" presentation="inline" severity="info">
-          Select an academic year to view attendance.
+          {hasLinkedYear
+            ? 'The academic year in this link is unavailable.'
+            : 'Select an academic year to view attendance.'}
         </StudentFeedback>
       )}
-      {context.currentYear?.id && !hasScope && (
+      {!loadingScope && context.currentYear?.id && !hasScope && (
         <StudentFeedback
           notificationKey="attendance-report-scope"
           presentation="inline"
           severity="info"
         >
-          Select a board and medium to view attendance.
+          {invalidLinkedPlacement
+            ? 'The class or division in this link is unavailable.'
+            : 'Select a board and medium to view attendance.'}
         </StudentFeedback>
       )}
       {!valid && (
@@ -131,7 +150,9 @@ export default function AttendanceReportScreen() {
               <Box role="region" aria-label="Attendance report unavailable" />
             ) : undefined
           }
-          noDataText="No eligible students match this date range and class scope."
+          noDataText={belowTargetOnly
+            ? 'No students below the school target match this date range and class scope.'
+            : 'No eligible students match this date range and class scope.'}
           serverSidePagination
           isSearch={false}
           isFilter={false}

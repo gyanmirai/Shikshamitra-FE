@@ -53,6 +53,7 @@ export function AdmissionProrationFields({
   controller,
   compact,
   sideBySide = false,
+  hidePastDueDateNotice,
   canOverridePolicies,
   disabled,
   policyDisabled = disabled,
@@ -61,6 +62,7 @@ export function AdmissionProrationFields({
   controller: ReturnType<typeof useAdmissionJoiningDate>;
   compact: boolean;
   sideBySide?: boolean;
+  hidePastDueDateNotice?: boolean;
   canOverridePolicies: boolean;
   disabled: boolean;
   policyDisabled?: boolean;
@@ -83,6 +85,7 @@ export function AdmissionProrationFields({
         controller={controller}
         compact={compact}
         floatingLabel={sideBySide}
+        hidePastDueDateNotice={hidePastDueDateNotice}
         disabled={disabled}
         onDateCommit={onDateCommit}
       />

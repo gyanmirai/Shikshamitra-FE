@@ -85,7 +85,6 @@ const drawer = (overrides = {}) => {
   const props = {
     row,
     canViewApplication: true,
-    canAdvance: true,
     onAction: vi.fn(),
     onOpenApplication: vi.fn(),
     onClose: vi.fn(),
@@ -107,14 +106,14 @@ it('uses the existing drawer section anatomy and dismisses through the header', 
   const { props } = drawer();
   const dialog = screen.getByRole('dialog', { name: 'Assessment Details' });
   expect(dialog).toBeVisible();
-  expect(dialog).toHaveAccessibleDescription('QA Student');
+  expect(dialog).not.toHaveAccessibleDescription('QA Student');
   expect(screen.getByRole('button', { name: 'Assessment Details information' })).toBeVisible();
   ['Student Details', 'Assessment Actions', 'Attempt History'].forEach((title) => {
     expect(screen.getByRole('region', { name: title })).toBeVisible();
     expect(screen.getByRole('button', { name: `${title} information` })).toBeVisible();
   });
   const identity = within(screen.getByRole('region', { name: 'Student Details' }));
-  ['APP-2026-000001', 'Entrance assessment'].forEach((text) =>
+  ['QA Student', 'APP-2026-000001', 'Entrance assessment'].forEach((text) =>
     expect(identity.getByText(text)).toBeVisible()
   );
   expect(identity.getByRole('button', { name: 'Open application' })).toBeVisible();
@@ -153,10 +152,16 @@ it('groups attempt details into labelled fields without losing session or review
   drawer();
   const history = within(screen.getByRole('region', { name: 'Attempt History' }));
   [
-    'Slot Name',
+    'Slot name',
     'Attendance',
     'Created',
-    'Scheduled for',
+    'Date',
+    'Starts at',
+    'Ends at',
+    '18/11/2026',
+    '3:30 PM IST',
+    '4:30 PM IST',
+    'Room A',
     'Entrance exam',
     'Checked by staff',
   ].forEach((text) => expect(history.getByText(text)).toBeVisible());
@@ -182,13 +187,17 @@ it('shows a waived historical attempt with its booked slot and no pending score 
   expect(screen.queryByRole('region', { name: 'Assessment Actions' })).not.toBeInTheDocument();
   const history = within(screen.getByRole('region', { name: 'Attempt History' }));
   const attempt = within(history.getByRole('article', { name: 'Attempt 1' }));
-  expect(history.getAllByText('Assessment history is read-only for this stage.')).toHaveLength(1);
+  expect(history.queryByText('Assessment history is read-only for this stage.')).not.toBeInTheDocument();
   expect(history.getByText('Other saved restriction.')).toBeVisible();
   expect(attempt.getByText('Waived')).toBeVisible();
   expect(attempt.getByText('Not Required')).toBeVisible();
   expect(attempt.queryByText('Pending')).not.toBeInTheDocument();
-  expect(attempt.getByText('Booked slot')).toBeVisible();
-  expect(attempt.getByText('18/11/2026 · 3:50 PM–4:00 PM IST · Room A')).toBeVisible();
+  expect(attempt.getByText('18/11/2026')).toBeVisible();
+  expect(attempt.getByText('3:50 PM IST')).toBeVisible();
+  expect(attempt.getByText('4:00 PM IST')).toBeVisible();
+  expect(attempt.getByText('Room A')).toBeVisible();
+  expect(attempt.queryByText('3:30 PM IST')).not.toBeInTheDocument();
+  expect(attempt.queryByText('4:30 PM IST')).not.toBeInTheDocument();
 });
 
 it('shows one short session instruction in its owning section without opening a toast', () => {
@@ -207,7 +216,9 @@ it('keeps unknown backend blockers visible and passes the freshest assessment to
   );
   const { props } = drawer();
   expect(screen.getByText('A required document is unavailable.')).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Complete Assessment Step' })).toBeDisabled();
+  expect(
+    screen.queryByRole('button', { name: 'Complete Assessment Step' })
+  ).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Cancel Attempt' }));
   expect(props.onAction).not.toHaveBeenCalled();
   await waitFor(() =>
@@ -228,7 +239,7 @@ it('keeps current permissions and background-refresh locks on existing actions',
   mocks.permissions.book = false;
   mocks.permissions.waive = false;
   mocks.query.mockReturnValue(query({ ...assessment, blockers: [] }));
-  const { rerender, props } = drawer({ canViewApplication: false, canAdvance: false });
+  const { rerender, props } = drawer({ canViewApplication: false });
   expect(screen.queryByRole('button', { name: 'Open application' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Cancel Attempt' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Waive Assessment' })).not.toBeInTheDocument();
@@ -239,7 +250,7 @@ it('keeps current permissions and background-refresh locks on existing actions',
   mocks.permissions.book = true;
   mocks.permissions.waive = true;
   mocks.query.mockReturnValue(query(assessment, { isFetching: true }));
-  rerender(<AssessmentApplicantDrawer {...props} canAdvance />);
+  rerender(<AssessmentApplicantDrawer {...props} />);
   expect(screen.getByRole('button', { name: 'Cancel Attempt' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Waive Assessment' })).toBeDisabled();
   expect(
@@ -268,21 +279,17 @@ it('keeps request failure feedback with the existing retry owner and displays no
   expect(screen.getByRole('button', { name: 'Close Assessment Details' })).toBeEnabled();
 });
 
-it('shows a clear empty attempt history and preserves the authorized completion callback', async () => {
+it('shows an empty attempt history without a completion control even when completion is allowed', () => {
   mocks.query.mockReturnValue(
     query({ ...assessment, attempts: [], blockers: [], canComplete: true })
   );
-  const { props } = drawer();
+  drawer();
   expect(
     within(screen.getByRole('region', { name: 'Attempt History' })).getByText(
       'No attempts recorded yet.'
     )
   ).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Complete Assessment Step' }));
-  await waitFor(() =>
-    expect(props.onAction).toHaveBeenCalledWith(
-      expect.objectContaining({ applicationId: row.applicationId }),
-      'continue'
-    )
-  );
+  expect(
+    screen.queryByRole('button', { name: 'Complete Assessment Step' })
+  ).not.toBeInTheDocument();
 });

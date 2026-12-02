@@ -19,16 +19,28 @@ import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import { parseFieldConfiguration } from 'src/screens/student/admissions/form-dialog/form-field-presets';
-import { Box, Stack, Paper, Button, Divider, Skeleton, Typography, LinearProgress } from '@mui/material';
 import { getVisibleAdmissionFormSteps } from 'src/screens/student/admissions/form-dialog/form-step-groups';
 import { getAdmissionSubmissionValidationErrors } from 'src/screens/student/admissions/admission-form-validation';
 import { ApplicationRuntimeFormCore } from 'src/screens/student/admissions/application-detail/application-runtime-form';
+import {
+  Box,
+  Stack,
+  Paper,
+  Button,
+  Divider,
+  Skeleton,
+  Typography,
+  LinearProgress,
+} from '@mui/material';
 import { getCorrectionSections } from 'src/screens/student/admissions/application-detail/application-form-correction-visibility';
 
 import { ParentRegistrationReview } from './parent-registration-review';
 import { ParentRegistrationDocuments } from './parent-registration-documents';
 import { ParentRegistrationInstructions } from './parent-registration-instructions';
-import { ParentRegistrationLogo, ParentRegistrationExpiry } from './parent-registration-start-details';
+import {
+  ParentRegistrationLogo,
+  ParentRegistrationExpiry,
+} from './parent-registration-start-details';
 import {
   parentRegistrationForm,
   parentRegistrationValues,
@@ -237,7 +249,7 @@ function ParentRegistration({ token }: { token: string }) {
           fields: section.fields.filter((field) => !field.readOnly),
         })),
     };
-    const next = getAdmissionSubmissionValidationErrors(definition, values.current);
+    const next = getAdmissionSubmissionValidationErrors(definition, values.current, form);
     setFieldErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -345,6 +357,13 @@ function ParentRegistration({ token }: { token: string }) {
       );
     } catch (failure) {
       handleFailure(failure);
+      if (
+        failure instanceof ParentRegistrationError &&
+        Object.keys(failure.fieldErrors ?? {}).length
+      ) {
+        setError('');
+        setStage('form');
+      }
     } finally {
       busyRef.current = false;
       setBusy(null);
@@ -419,7 +438,12 @@ function ParentRegistration({ token }: { token: string }) {
       }
     >
       {mobile ? (
-        <Stack ref={pageStart} component="header" spacing={showInstructionsGate ? 1.5 : 1} sx={{ minWidth: 0 }}>
+        <Stack
+          ref={pageStart}
+          component="header"
+          spacing={showInstructionsGate ? 1.5 : 1}
+          sx={{ minWidth: 0 }}
+        >
           {showInstructionsGate || mobileDocuments ? (
             <ParentRegistrationLogo schoolName={context.schoolName} loadLogo={transport.logo} />
           ) : (
@@ -465,7 +489,11 @@ function ParentRegistration({ token }: { token: string }) {
                   >
                     {context.applicantName || 'Student'}
                   </Typography>
-                  <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ overflowWrap: 'anywhere' }}
+                  >
                     {context.applicationNumber}
                   </Typography>
                 </Stack>

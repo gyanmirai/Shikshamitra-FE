@@ -22,11 +22,29 @@ export type ConfirmAssessmentSlotAssignment = AssessmentSlotAssignmentInput & {
   idempotencyKey: string;
 };
 
+type AssessmentSlotAssignmentSelection = AssessmentSlotAssignmentInput & {
+  stageInstanceIds: string[];
+};
+
+type AssessmentSlotOccupancy = { bookedCount: number };
+
 export const admissionAssessmentSlotAssignmentsApi = api.injectEndpoints({
   endpoints: (builder) => ({
+    getAssessmentSlotOccupancy: builder.query<
+      AssessmentSlotOccupancy,
+      AssessmentSlotAssignmentSelection
+    >({
+      query: (body) => ({
+        url: `${ASSESSMENTS_URL}/slots/assignments/occupancy`,
+        method: 'POST',
+        body,
+      }),
+      transformResponse: unwrapAssessment<AssessmentSlotOccupancy>,
+      providesTags: [tags.exam],
+    }),
     previewAssessmentSlotAssignment: builder.mutation<
       AssessmentBookingPreview,
-      AssessmentSlotAssignmentInput & { stageInstanceIds: string[] }
+      AssessmentSlotAssignmentSelection
     >({
       query: (body) => ({
         url: `${ASSESSMENTS_URL}/slots/assignments/preview`,
@@ -52,6 +70,7 @@ export const admissionAssessmentSlotAssignmentsApi = api.injectEndpoints({
 });
 
 export const {
+  useGetAssessmentSlotOccupancyQuery,
   usePreviewAssessmentSlotAssignmentMutation,
   useConfirmAssessmentSlotAssignmentMutation,
 } = admissionAssessmentSlotAssignmentsApi;

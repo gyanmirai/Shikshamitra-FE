@@ -44,24 +44,37 @@ describe('Bulk activation controls', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Activate' }));
     expect(activation.confirmActivation).toHaveBeenCalledOnce();
   });
-  it('locks competing actions and shows progress while activating', () => {
+  it('shows batch progress on the confirmation button and locks competing actions', () => {
     const activation = {
       ...state(),
       busy: true,
       confirmationOpen: true,
-      progress: { completed: 1, total: 2 },
+      progress: { completed: 0, total: 2 },
     };
-    render(<BulkAdmissionOfferingActivation activation={activation} disabled={false} />);
-    expect(screen.getByText('Clear').closest('button')).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Activate' })).toBeDisabled();
+    const { rerender } = render(
+      <BulkAdmissionOfferingActivation activation={activation} disabled={false} />
+    );
     const dialog = screen.getByRole('dialog', { name: 'Activate Admission Offerings?' });
-    expect(
-      within(dialog).getByRole('status', { name: 'Activating 1 of 2 offerings…' })
-    ).toBeVisible();
-    expect(
-      within(screen.getByRole('button', { name: 'Activate' })).queryByRole('progressbar')
-    ).not.toBeInTheDocument();
+    expect(screen.getByText('Clear').closest('button')).toBeDisabled();
+    expect(screen.getByText('Activate Selected').closest('button')).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(within(dialog).getByText('2 selected offerings will become active.')).toBeVisible();
+    const action = within(dialog).getByRole('button', { name: 'Activating (0/2)…' });
+    expect(action).toBeDisabled();
+    expect(within(action).getByRole('progressbar')).toBeVisible();
+    expect(within(dialog).queryByRole('status')).not.toBeInTheDocument();
+
+    rerender(
+      <BulkAdmissionOfferingActivation
+        activation={{ ...activation, progress: { completed: 1, total: 2 } }}
+        disabled={false}
+      />
+    );
+    expect(action).toHaveAccessibleName('Activating (1/2)…');
+    expect(screen.getAllByText('Activating (1/2)…')).toHaveLength(1);
+    expect(screen.queryByText(/activating 1 of 2 offerings/i)).not.toBeInTheDocument();
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(activation.cancelActivation).not.toHaveBeenCalled();
   });
   it('keeps per-offering recovery inside the confirmation instead of a raw red page paragraph', () => {
     const activation = {

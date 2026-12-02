@@ -1,4 +1,7 @@
-import type { StudentOnboardingCase } from 'src/redux/student/onboarding/student-onboarding-types';
+import type {
+  StudentOnboardingCase,
+  StudentOnboardingPlacementOption,
+} from 'src/redux/student/onboarding/student-onboarding-types';
 
 import '@testing-library/jest-dom/vitest';
 import { vi, it, expect, beforeEach } from 'vitest';
@@ -54,7 +57,7 @@ const mocks = vi.hoisted(() => ({
         availableSeats: 19,
         isFull: false,
       },
-    ],
+    ] as StudentOnboardingPlacementOption[],
     isLoading: false,
     isFetching: false,
     isError: false,
@@ -106,9 +109,12 @@ vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
   useGetStudentOnboardingSettingsQuery: () => mocks.settingsQuery,
   useGetStudentOnboardingPlacementOptionsQuery: (_id: string, options: { skip: boolean }) => {
     mocks.optionsQuery(options);
-    return mocks.placementQuery;
+    return { ...mocks.placementQuery, currentData: mocks.placementQuery.data };
   },
-  useGetAvailableStudentIdentifierSeriesQuery: () => mocks.seriesQuery,
+  useGetAvailableStudentIdentifierSeriesQuery: () => ({
+    ...mocks.seriesQuery,
+    currentData: mocks.seriesQuery.data,
+  }),
   useLazyGetStudentOnboardingCaseQuery: () => [mocks.getCase],
   useLazyGetAvailableStudentIdentifierSeriesQuery: () => [mocks.getSeries],
   useSetStudentOnboardingPlacementMutation: () => [mocks.place],
@@ -229,6 +235,64 @@ function Harness({
     </ThemeProvider>
   );
 }
+
+it('shows the matched GR series and the backend roll rule before assigning numbers', async () => {
+  mocks.caseQuery.currentData = makeCase({ rollNumberRuleName: 'Class 1 roll rule' });
+  mocks.preview.mockImplementation((input) => ({
+    unwrap: async () => ({
+      divisionId: input.divisionId,
+      schoolAssignmentMode: 'both',
+      rollAssignmentMode: 'automatic',
+      proposedRollNumber: 7,
+      concurrencyStamp: 'v1',
+      rollNumberRuleName: 'CBSE · English · Class 1',
+    }),
+  }));
+  render(<Harness />);
+  const gr = screen.getByRole('group', { name: 'GR number assignment method' });
+  const roll = screen.getByRole('group', { name: 'Roll number assignment method' });
+  fireEvent.click(within(gr).getByRole('button', { name: 'Auto' }));
+  fireEvent.click(within(roll).getByRole('button', { name: 'Auto' }));
+  expect(screen.getByText('Series: GR')).toBeVisible();
+  expect(await screen.findByText('Rule: CBSE · English · Class 1')).toBeVisible();
+  expect(mocks.gr).not.toHaveBeenCalled();
+  expect(mocks.roll).not.toHaveBeenCalled();
+});
+
+it('uses rules for an unsaved division without reusing an old GR preview or requesting a manual roll preview', async () => {
+  const original = mocks.placementQuery.data;
+  mocks.placementQuery.data = [
+    ...original,
+    {
+      ...original[0],
+      id: 'B',
+      name: 'B',
+      grNumberSeriesName: 'Division B GR',
+      rollNumberRuleName: 'Division B roll rule',
+    },
+  ];
+  try {
+    mocks.caseQuery.currentData = makeCase({ rollAssignmentMode: 'manual', rollNumberRuleName: 'Division A roll rule' });
+    const { result } = renderHook(() =>
+      useStudentQuickSetupAcademic({ caseId: 'case', canManage: true })
+    );
+    await act(async () => result.current.changeDivision('B'));
+    await act(async () => result.current.form.setFieldValue('grMode', 'automatic'));
+    render(
+      <ThemeProvider theme={createTheme(defaultSettings)}>
+        <StudentQuickSetupAcademic editor={result.current} />
+      </ThemeProvider>
+    );
+    expect(screen.getByText('Series: Division B GR')).toBeVisible();
+    expect(screen.getByText('Rule: Division B roll rule')).toBeVisible();
+    expect(screen.queryByText('Rule: Division A roll rule')).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'GR number' })).toHaveValue('Next available on save');
+    expect(mocks.preview).not.toHaveBeenCalled();
+    expect(mocks.place).not.toHaveBeenCalled();
+  } finally {
+    mocks.placementQuery.data = original;
+  }
+});
 
 it('shows one actionable GR limit message without a generic load toast or an available-number placeholder', async () => {
   mocks.seriesQuery.isError = true;

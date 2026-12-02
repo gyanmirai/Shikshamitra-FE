@@ -1,8 +1,6 @@
 import { useState } from 'react';
-import { GlobalIcons } from 'src/utils/icons';
-import { Iconify } from 'src/components/iconify';
 import CustomDialog from 'src/components/customDialog';
-import { Stack, Button, Typography, CircularProgress } from '@mui/material';
+import { Stack, Skeleton, Typography } from '@mui/material';
 import { useGetAdmissionApplicationFormQuery } from 'src/redux/student/admissions/admission-applications-api';
 
 import { AdmissionQueryError } from '../admission-query-error';
@@ -41,9 +39,25 @@ export function AdmissionApplicationPrintDialog({
       paperProps={{ sx: { borderRadius: 0, m: 0, height: '100dvh', backgroundImage: 'none' } }}
     >
       {query.isFetching || awaitingFreshResult ? (
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ p: 3 }} role="status">
-          <CircularProgress size={22} />
-          <Typography>Loading saved Registration form…</Typography>
+        <Stack
+          role="status"
+          aria-label="Loading saved Registration form"
+          aria-busy
+          alignItems="center"
+          sx={{
+            flex: 1,
+            minHeight: 0,
+            m: { xs: 1, sm: 2 },
+            p: { xs: 1, sm: 2 },
+            bgcolor: 'background.neutral',
+            borderRadius: 1.5,
+          }}
+        >
+          <Skeleton
+            aria-hidden
+            variant="rounded"
+            sx={{ width: 1, maxWidth: 510, aspectRatio: '210 / 297', height: 'auto', minHeight: 0 }}
+          />
         </Stack>
       ) : query.isError ? (
         <Stack sx={{ p: 2 }}>
@@ -70,26 +84,6 @@ export function AdmissionApplicationPrintDialog({
           No saved Registration form is available for this application.
         </Typography>
       )}
-      <Stack
-        direction="row"
-        sx={{
-          px: 2,
-          py: 1.5,
-          borderTop: 1,
-          borderColor: 'divider',
-          flexShrink: 0,
-          justifyContent: 'flex-end',
-        }}
-      >
-        <Button
-          size="small"
-          variant="outlined"
-          onClick={onClose}
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-        >
-          Close
-        </Button>
-      </Stack>
     </CustomDialog>
   );
 }

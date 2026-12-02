@@ -730,6 +730,46 @@ describe('application answer validation timing', () => {
     expect(requests.update).not.toHaveBeenCalled();
   });
 
+  it('blocks Next and submission for a student below the class minimum age', async () => {
+    context.formOverride = {
+      academicYearStartDate: '2026-06-01',
+      minimumAgeYears: 13,
+      values: [{ fieldCode: 'BIRTH', valueJson: '"2022-01-02T00:00:00+05:30"' }],
+      definition: {
+        sections: [
+          {
+            id: 'student',
+            fields: [
+              {
+                code: 'BIRTH',
+                label: 'Date of birth',
+                fieldType: 5,
+                bindingType: 0,
+                bindingKey: 'Applicant.DateOfBirth',
+                required: true,
+              },
+            ],
+          },
+        ],
+      },
+    };
+    const { result } = renderHook(() => useApplicationDetail('application'));
+
+    act(() => expect(result.current.validateStep('student')).toBe(false));
+    expect(result.current.fieldErrors.BIRTH).toBe(
+      'The student must be at least 13 years old on 01/06/2026.'
+    );
+    await act(async () => result.current.submitApplication());
+    expect(requests.update).not.toHaveBeenCalled();
+    expect(requests.submit).not.toHaveBeenCalled();
+
+    await act(async () => result.current.setFieldValue('BIRTH', '2013-06-02T00:00:00+05:30'));
+    expect(result.current.fieldErrors.BIRTH).toBeTruthy();
+    await act(async () => result.current.setFieldValue('BIRTH', '2013-06-01T00:00:00+05:30'));
+    expect(result.current.fieldErrors.BIRTH).toBeUndefined();
+    act(() => expect(result.current.validateStep('student')).toBe(true));
+  });
+
   it('uses the selected value when change and blur run before another render', async () => {
     const { result } = renderHook(() => useApplicationDetail('application'));
     const { setFieldValue, setFieldTouched } = result.current;
@@ -750,6 +790,7 @@ describe('application answer validation timing', () => {
     await act(async () => result.current.submitApplication());
 
     expect(result.current.fieldErrors).toEqual({ City: 'City is required.' });
+    expect(result.current.errors).toEqual([]);
     expect(requests.update).not.toHaveBeenCalled();
     expect(requests.submit).not.toHaveBeenCalled();
   });

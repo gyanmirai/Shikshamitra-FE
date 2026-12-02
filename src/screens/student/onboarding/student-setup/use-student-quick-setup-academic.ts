@@ -322,7 +322,7 @@ export function useStudentQuickSetupAcademic({
     placements,
     seriesQuery,
     settingsQuery,
-    series: item ? quickAcademicSeries(seriesQuery.data ?? [], item) : [],
+    series: item ? quickAcademicSeries(seriesQuery.currentData ?? [], item) : [],
     editingGr,
     editingRoll,
     rollPreview,

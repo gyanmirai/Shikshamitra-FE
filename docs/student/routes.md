@@ -34,6 +34,16 @@ The shared screen is `src/screens/student/house-management/index.tsx`. House Man
 The page is excluded from indexing and uses no-referrer metadata.
 The owner must click Confirm email change before the API validates the protected request.
 
+## Student notifications
+
+The **Student → Notification** workspace at `/student/attendance/notification` covers Attendance, Admissions, and Onboarding. The **Rules**, **Templates**, and **Delivery History** views share the route. The workspace requires `Students.Notification.AttendanceManagement.View`. The server checks access to the source record for delivery history.
+
+| Web inbox action | Destination |
+| ---------------- | ----------- |
+| Review Registration | `/student/admissions/applications/<application-id>` opens the exact application in the admissions workspace. |
+| Open Student Setup | `/student/onboarding/setup?case=<case-id>` opens the exact case. |
+| Review Login Delivery | `/student/onboarding/setup?case=<case-id>&view=credentials` opens the exact case with App Login expanded. |
+
 ## Attendance settings route
 
 | Area                  | Route                         | Screen                                             | Frontend permission                                                             |

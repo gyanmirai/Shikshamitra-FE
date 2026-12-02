@@ -29,6 +29,7 @@ import {
 } from 'src/components/form-section-card';
 
 import AdmissionRuntimeField from '../admission-runtime-field';
+import { getAdmissionInquiryAge } from '../admission-inquiry-age';
 import { useAdmissionPhotoReads } from '../use-admission-photo-reads';
 import { isAdmissionSiblingField } from '../admission-sibling-runtime-field';
 import { mergeInquiryContextSections } from '../inquiry-context-presentation';
@@ -41,6 +42,10 @@ import { isAdmissionRuleVisible, readAdmissionFormValue } from '../admission-vis
 import { academicOptionsJson, isInstituteAcademicSource } from '../admission-academic-options';
 import { useAdmissionAddressSync, isAdmissionCopiedAddressField } from '../admission-address-sync';
 import { localizeAdmissionSection, getAdmissionLanguageLabel } from '../form-dialog/form-languages';
+import {
+  getRegistrationAgeError,
+  isRegistrationBirthDateField,
+} from '../admission-form-validation';
 import {
   parseRuntimeOptionsSource,
   resolveRuntimeOptionsJson,
@@ -266,7 +271,8 @@ export function ApplicationRuntimeFormCore({
           )
         : configuredSteps
             .filter(
-              (step) => correctionMode || isAdmissionRuleVisible(step.visibilityRuleJson, displayValues)
+              (step) =>
+                correctionMode || isAdmissionRuleVisible(step.visibilityRuleJson, displayValues)
             )
             .map((step) => ({
               ...step,
@@ -646,10 +652,23 @@ export function ApplicationRuntimeFormCore({
             [' ', '['].includes(fieldError[field.code.length])
               ? `${field.label}${fieldError.slice(field.code.length)}`
               : fieldError;
+          const age =
+            !context &&
+            !correctionMode &&
+            entryIndex === undefined &&
+            isRegistrationBirthDateField(field)
+              ? getAdmissionInquiryAge(value, form.academicYearStartDate, form.minimumAgeYears)
+              : null;
+          const ageError =
+            age && canEditForm ? getRegistrationAgeError(field, value, form) : undefined;
           return (
             <AdmissionRuntimeField
               field={{
                 ...field,
+                ...(age && {
+                  helpText: age.compactHelpText,
+                  helpTextDetails: [field.helpText, age.ageHelpText].filter(Boolean).join(' '),
+                }),
                 optionsJson:
                   publicMode || isInstituteAcademicSource(academicOptionsJson(field))
                     ? field.optionsJson
@@ -673,9 +692,10 @@ export function ApplicationRuntimeFormCore({
                 isAdmissionCopiedAddressField(field, localizedSections, rowValues)
               }
               error={
-                fieldError
+                ageError ??
+                (fieldError
                   ? field.translations?.[language]?.validationMessage || inheritedError
-                  : undefined
+                  : undefined)
               }
               onBlur={() => {
                 if (!context) onBlur(field.code);
@@ -1171,10 +1191,7 @@ export function ApplicationRuntimeFormCore({
               .filter(
                 (error) =>
                   !Object.keys(fieldErrors).length ||
-                  ![
-                    'Complete the highlighted fields before continuing.',
-                    'Complete the highlighted fields before submitting.',
-                  ].includes(error)
+                  error !== 'Complete the highlighted fields before continuing.'
               )
               .map((error) => (
                 <StudentFeedback

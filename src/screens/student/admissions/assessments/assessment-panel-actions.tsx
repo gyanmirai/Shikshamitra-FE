@@ -15,9 +15,8 @@ import type { AssessmentAction } from './assessment-action-model';
 type Props = {
   assessment: ManagedApplicationAssessment;
   disabled: boolean;
-  canAdvance: boolean;
   onAction: (action: AssessmentAction) => void;
-  onComplete: () => void;
+  onComplete?: () => void;
   compact?: boolean;
   emptyContent?: ReactNode;
 };
@@ -25,7 +24,6 @@ type Props = {
 export function AssessmentPanelActions({
   assessment,
   disabled,
-  canAdvance,
   onAction,
   onComplete,
   compact = false,
@@ -78,7 +76,7 @@ export function AssessmentPanelActions({
                 : assessmentActionLabels[action]}
         </Button>
       ))}
-      {canAdvance && (
+      {onComplete && (
         <Button
           size="small"
           variant="contained"
@@ -88,7 +86,7 @@ export function AssessmentPanelActions({
           Complete Assessment Step
         </Button>
       )}
-      {!availableActions.length && !canAdvance && emptyContent}
+      {!availableActions.length && !onComplete && emptyContent}
     </Stack>
   );
 }

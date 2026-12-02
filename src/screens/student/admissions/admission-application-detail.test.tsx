@@ -285,6 +285,7 @@ vi.mock('./application-detail/application-managed-stages', () => ({
     onFeeSelectionStateChange,
     onReadinessChange,
     workflow,
+    documentHeaderActions,
   }: {
     onFeeSelectionStateChange?: (state: { dirty: boolean; busy: boolean }) => void;
     onReadinessChange?: (state: {
@@ -292,10 +293,29 @@ vi.mock('./application-detail/application-managed-stages', () => ({
       canComplete: boolean;
       busy: boolean;
       dirty?: boolean;
+      documentsDeferred?: boolean;
     }) => void;
     workflow?: { stages: { paymentStageEnabled?: boolean }[] };
+    documentHeaderActions?: HTMLElement | null;
   }) =>
-    workflow?.stages.some((stage) => stage.paymentStageEnabled) ? (
+    documentHeaderActions ? (
+      createPortal(
+        <button
+          type="button"
+          onClick={() =>
+            onReadinessChange?.({
+              stageId: 'documents',
+              canComplete: true,
+              busy: false,
+              documentsDeferred: true,
+            })
+          }
+        >
+          Refresh documents
+        </button>,
+        documentHeaderActions
+      )
+    ) : workflow?.stages.some((stage) => stage.paymentStageEnabled) ? (
       <div>
         Fee selection editor
         <button
@@ -970,6 +990,33 @@ describe('AdmissionApplicationDetailScreen', () => {
     } else {
       expect(screen.getByTestId('applicant-avatar')).not.toHaveAttribute('data-photo');
     }
+  });
+
+  it('shows document refresh and deferral guidance only while the document stage is selected', () => {
+    loadPaymentDetail();
+    const workflow = detailState.workflowQuery.data;
+    workflow.stages.unshift({
+      id: 'documents',
+      name: 'Document verification',
+      stageType: 5,
+      documentVerificationEnabled: true,
+      displayOrder: 0,
+      status: 1,
+    });
+    workflow.currentStageInstanceId = 'documents';
+    render(<AdmissionApplicationDetailScreen />);
+    const applicantHeader = screen.getByTestId('applicant-avatar').closest('header')!;
+    const refresh = within(applicantHeader).getByRole('button', { name: 'Refresh documents' });
+    expect(refresh).toBeVisible();
+    fireEvent.click(refresh);
+    const continueButton = screen.getByRole('button', { name: 'Continue' });
+    const reminder = 'Complete pending documents in Student Onboarding before activation.';
+    expect(continueButton).toBeEnabled();
+    expect(continueButton).toHaveAccessibleDescription(reminder);
+    expect(within(continueButton.closest('footer')!).getByText(reminder)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Fee structure confirmation' }));
+    expect(screen.queryByRole('button', { name: 'Refresh documents' })).not.toBeInTheDocument();
+    expect(screen.queryByText(reminder)).not.toBeInTheDocument();
   });
 
   it('groups the completed document stage handler and status above its content', () => {
@@ -1766,7 +1813,10 @@ describe('Applicant 360 full-page workspace', () => {
     expect(screen.getByRole('region', { name: 'Admission Decision' })).toBeVisible();
 
     const toast = within(await screen.findByRole('alert'));
-    fireEvent.click(toast.getByRole('button', { name: 'Go to Form' }));
+    expect(
+      toast.getByText('Complete the Form step before making an admission decision.')
+    ).toBeVisible();
+    fireEvent.click(toast.getByRole('button', { name: 'Redirect' }));
 
     expect(formStep).toHaveAttribute('aria-current', 'step');
     expect(screen.getByRole('region', { name: 'Form' })).toBeVisible();
@@ -1819,9 +1869,9 @@ describe('Applicant 360 full-page workspace', () => {
     expect(drawer.getByRole('button', { name: 'Payment' })).not.toHaveAttribute('aria-current');
     expect(decisionCardProps.current).toBeNull();
     expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument();
-    const goToPayment = toast.getByRole('button', { name: 'Go to Payment' });
-    expect(drawer.getAllByRole('button', { name: 'Go to Payment' })).toEqual([goToPayment]);
-    fireEvent.click(goToPayment);
+    const redirect = toast.getByRole('button', { name: 'Redirect' });
+    expect(drawer.getAllByRole('button', { name: 'Redirect' })).toEqual([redirect]);
+    fireEvent.click(redirect);
     expect(screen.getByRole('region', { name: 'Payment' })).toBeVisible();
     expect(drawer.getByRole('button', { name: 'Payment' })).toHaveAttribute('aria-current', 'step');
     expect(detailState.advance).not.toHaveBeenCalled();
@@ -1831,7 +1881,7 @@ describe('Applicant 360 full-page workspace', () => {
     workflow.currentStageInstanceId = decision.id;
     view.rerender(layout());
     expect(screen.getByRole('region', { name: 'Admission Decision' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Go to Payment' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Redirect' })).not.toBeInTheDocument();
     expect(decisionCardProps.current).toMatchObject({ simplified: true, disabled: false });
     expect(drawer.queryByRole('alert')).not.toBeInTheDocument();
   });

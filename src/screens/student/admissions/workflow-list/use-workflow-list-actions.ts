@@ -90,12 +90,10 @@ export function useWorkflowListActions(returnTo?: string) {
   const confirmingRef = useRef(false);
   const [deleteWorkflow] = useDeleteAdmissionWorkflowMutation();
   const [getLatestWorkflow] = useLazyGetAdmissionWorkflowQuery();
-  const navigate = (workflow: AdmissionWorkflow, panel?: 'preview') =>
+  const navigate = (workflow: AdmissionWorkflow) =>
     navigation.navigate(
       workflow.id,
-      withReturn(
-        `${studentPaths.enrollment.settings.workflows}/${workflow.id}${panel ? `?panel=${panel}` : ''}`
-      )
+      withReturn(`${studentPaths.enrollment.settings.workflows}/${workflow.id}`)
     );
   const create = async ({
     starterJourney,

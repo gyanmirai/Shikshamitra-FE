@@ -60,6 +60,7 @@ type Props = {
   onOpenChange?: (open: boolean) => void;
   stretch?: boolean;
   showStageNotices?: boolean;
+  hidePastDueDateNotice?: boolean;
   currentStageName?: string;
   collectionNoticeShown?: RefObject<string | null>;
   defaultJoiningDateToToday?: boolean;
@@ -158,6 +159,7 @@ export default function AdmissionFeeCollectionPanel({
   onOpenChange,
   stretch = false,
   showStageNotices = stretch,
+  hidePastDueDateNotice,
   currentStageName,
   collectionNoticeShown,
   defaultJoiningDateToToday = false,
@@ -742,6 +744,7 @@ export default function AdmissionFeeCollectionPanel({
           controller={joiningDate}
           compact={stretch}
           sideBySide={stretch && Boolean(assignment)}
+          hidePastDueDateNotice={hidePastDueDateNotice}
           canOverridePolicies={access.canOverridePolicies}
           onDateCommit={earlyDateEntry ? saveEarlyDate : undefined}
           policyDisabled={disabled || preparing.isLoading || dialog.value}

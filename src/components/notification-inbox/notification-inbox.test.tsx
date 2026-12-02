@@ -7,7 +7,7 @@ import { createTheme } from 'src/theme/create-theme';
 import { ThemeProvider } from '@mui/material/styles';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
 import { clearCachedAuthSession } from 'src/redux/session-cache';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, within, waitFor } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
 import { notificationSelfApi } from 'src/redux/communication/notification-self-api';
 
@@ -132,8 +132,9 @@ describe('signed-in notification inbox', () => {
     expect(getComputedStyle(screen.getByRole('list', { name: 'Yesterday' })).maxHeight).toBe('none');
   });
 
-  it('clears the previous owner’s visible rows and blocks a stale mutation before it reaches the API', async () => {
+  it('clears the previous owner’s visible rows and blocks stale reads and writes before they reach the API', async () => {
     const writes: string[] = [];
+    const recordReads: string[] = [];
     mswServer.use(
       http.get('*/api/communication/notifications/me/inbox', ({ request }) => HttpResponse.json(
         request.headers.get('authorization') === 'Bearer user-a' ? { totalCount: 1, items: [notice] } : { totalCount: 0, items: [] }
@@ -141,6 +142,10 @@ describe('signed-in notification inbox', () => {
       http.post('*/api/communication/notifications/me/inbox/item-a/read', () => {
         writes.push('read');
         return HttpResponse.json(notice);
+      }),
+      http.get('*/api/communication/notifications/me/inbox/item-a/student-record', () => {
+        recordReads.push('student-record');
+        return HttpResponse.json({});
       })
     );
     const store = createStore();
@@ -154,7 +159,11 @@ describe('signed-in notification inbox', () => {
     await expect(store.dispatch(notificationSelfApi.endpoints.changePersonalNotificationItem.initiate({
       owner: originalOwner, id: notice.id, action: 'read',
     })).unwrap()).rejects.toMatchObject({ status: 'CUSTOM_ERROR' });
+    await expect(store.dispatch(notificationSelfApi.endpoints.personalNotificationStudentRecord.initiate({
+      owner: originalOwner, id: notice.id,
+    }, { subscribe: false })).unwrap()).rejects.toMatchObject({ status: 'CUSTOM_ERROR' });
     expect(writes).toEqual([]);
+    expect(recordReads).toEqual([]);
   });
 
   it('offers a native download for an authenticated academic report link', async () => {
@@ -170,6 +179,162 @@ describe('signed-in notification inbox', () => {
     const download = await screen.findByRole('link', { name: 'Download report' });
     expect(download).toHaveAttribute('href', relativeLink);
     expect(download).not.toHaveAttribute('download');
+    expect(screen.queryByRole('link', { name: 'Open record' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['AbsenceRecorded', 'View absence', 'Student.Attendance', 'Absent'],
+    ['AbsenceUpdated', 'View corrected attendance', 'Student.Attendance', 'Present'],
+    ['LeaveApproved', 'View approved request', 'Student.Leave', 'Approved'],
+    ['LeaveRejected', 'View decision', 'Student.Leave', 'Rejected'],
+  ])('loads the exact record for %s from the inbox', async (event, label, sourceType, status) => {
+    const item = {
+      ...notice, title: 'Attendance update', eventKey: `Student.Attendance.${event}`,
+      relativeLink: '/dashboard?openNotifications=1',
+    };
+    const requests: string[] = [];
+    const response = Promise.withResolvers<void>();
+    const leave = sourceType === 'Student.Leave';
+    mswServer.use(
+      http.get('*/api/communication/notifications/me/inbox', () =>
+        HttpResponse.json({ totalCount: 1, items: [item] })
+      ),
+      http.get('*/api/communication/notifications/me/inbox/item-a/student-record', async ({ request }) => {
+        requests.push(request.headers.get('authorization') ?? '');
+        await response.promise;
+        return HttpResponse.json({
+          sourceType, status, studentName: 'Anika Patel', date: '2026-11-18',
+          ...(leave && { endDate: '2026-11-19', decisionReason: 'School event' }),
+        });
+      })
+    );
+
+    const user = userEvent.setup();
+    render(inbox(createStore(), originalOwner));
+    const action = await screen.findByRole('button', { name: label });
+    expect(action).toHaveAttribute('aria-expanded', 'false');
+    expect(requests).toEqual([]);
+    await user.click(action);
+    expect(action).toHaveAttribute('aria-expanded', 'true');
+    const details = within(screen.getByRole('region', { name: label }));
+    try {
+      expect(await details.findByRole('status', { name: 'Loading student record' })).toBeVisible();
+    } finally {
+      response.resolve();
+    }
+    expect(await details.findByText('Anika Patel')).toBeVisible();
+    expect(details.getByText('18 Nov 2026')).toBeVisible();
+    expect(details.getByText(status, { exact: true })).toBeVisible();
+    if (leave) {
+      expect(details.getByText('19 Nov 2026')).toBeVisible();
+      expect(details.getByText('School event')).toBeVisible();
+    }
+    expect(requests).toEqual(['Bearer user-a']);
+    await user.click(screen.getByRole('button', { name: item.title }));
+    expect(screen.queryByRole('link', { name: 'Open record' })).not.toBeInTheDocument();
+    await user.click(action);
+    expect(screen.queryByText('Anika Patel')).not.toBeInTheDocument();
+  });
+
+  it('retries a failed record read and clears the details when access is revoked', async () => {
+    const item = { ...notice, eventKey: 'Student.Attendance.AbsenceRecorded' };
+    let status = 500;
+    mswServer.use(
+      http.get('*/api/communication/notifications/me/inbox', () =>
+        HttpResponse.json({ totalCount: 1, items: [item] })
+      ),
+      http.get('*/api/communication/notifications/me/inbox/item-a/student-record', () => status === 200
+        ? HttpResponse.json({ sourceType: 'Student.Attendance', studentName: 'Anika Patel', date: '2026-11-18', status: 'Absent' })
+        : new HttpResponse(null, { status })
+      )
+    );
+
+    const user = userEvent.setup();
+    render(inbox(createStore(), originalOwner));
+    const action = await screen.findByRole('button', { name: 'View absence' });
+    await user.click(action);
+    expect(await screen.findByText('The student record could not be loaded.')).toBeVisible();
+    status = 200;
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Anika Patel')).toBeVisible();
+    await user.click(action);
+    status = 404;
+    await user.click(action);
+    expect(await screen.findByText('This student record is no longer available.')).toBeVisible();
+    expect(screen.queryByText('Anika Patel')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  });
+
+  it('links a low attendance digest to the same report scope with the below-target filter', async () => {
+    const relativeLink = '/student/attendance/reports?year=year&class=class&division=division&from=2026-11-16&to=2026-11-22';
+    mswServer.use(http.get('*/api/communication/notifications/me/inbox', () => HttpResponse.json({
+      totalCount: 1,
+      items: [{ ...notice, eventKey: 'Student.Attendance.LowAttendanceDigest', relativeLink }],
+    })));
+
+    render(inbox(createStore(), originalOwner));
+    const action = await screen.findByRole('link', { name: 'Review below-target students' });
+    expect(action).toHaveAttribute('href', `${relativeLink}&belowTarget=1`);
+  });
+
+  const applicationId = 'd180f28f-8155-4abc-8709-7f70bb4cfbce';
+  const caseId = 'c4707293-806a-46a2-9292-5b7c06c443d2';
+  const setupLink = `/student/onboarding/setup?case=${caseId}`;
+  const lifecycleActions = [
+    {
+      eventKey: 'Student.Admissions.ParentRegistrationReadyForReview',
+      sourceType: 'Student.Admissions.ParentRegistration',
+      label: 'Review Registration',
+      relativeLink: `/student/admissions/applications/${applicationId}`,
+    },
+    { eventKey: 'Student.Onboarding.CaseReady', sourceType: null, label: 'Open Student Setup', relativeLink: setupLink },
+    {
+      eventKey: 'Student.Onboarding.LoginDeliveryFailed',
+      sourceType: 'Student.Onboarding.LoginDelivery',
+      label: 'Review Login Delivery',
+      relativeLink: `${setupLink}&view=credentials`,
+    },
+  ];
+
+  it.each(lifecycleActions)('opens the exact record from $label', async ({ eventKey, sourceType, label, relativeLink }) => {
+    mswServer.use(http.get('*/api/communication/notifications/me/inbox', () => HttpResponse.json({
+      totalCount: 1,
+      items: [{ ...notice, eventKey, sourceType, relativeLink }],
+    })));
+
+    render(inbox(createStore(), originalOwner));
+    expect(await screen.findByRole('link', { name: label })).toHaveAttribute('href', relativeLink);
+  });
+
+  it.each([
+    { ...lifecycleActions[0], relativeLink: '/student/admissions/applications' },
+    { ...lifecycleActions[0], relativeLink: `//example.test/student/admissions/applications/${applicationId}` },
+    { ...lifecycleActions[1], relativeLink: '/student/onboarding/setup?case=invalid' },
+    { ...lifecycleActions[1], relativeLink: `${setupLink}&case=${applicationId}` },
+    { ...lifecycleActions[2], relativeLink: setupLink },
+    { ...lifecycleActions[2], relativeLink: `${setupLink}&view=credentials&returnTo=/student/dashboard` },
+    { ...lifecycleActions[2], sourceType: 'Student.Onboarding.Case' },
+  ])('withholds $label and the generic record action for $relativeLink', async ({ eventKey, sourceType, label, relativeLink }) => {
+    mswServer.use(http.get('*/api/communication/notifications/me/inbox', () => HttpResponse.json({
+      totalCount: 1,
+      items: [{ ...notice, eventKey, sourceType, relativeLink }],
+    })));
+
+    render(inbox(createStore(), originalOwner));
+    await userEvent.click(await screen.findByRole('button', { name: notice.title }));
+    expect(screen.queryByRole('link', { name: label })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open record' })).not.toBeInTheDocument();
+  });
+
+  it('withholds the digest action when the link points to a different route', async () => {
+    mswServer.use(http.get('*/api/communication/notifications/me/inbox', () => HttpResponse.json({
+      totalCount: 1,
+      items: [{ ...notice, eventKey: 'Student.Attendance.LowAttendanceDigest', relativeLink: '/student/dashboard' }],
+    })));
+
+    render(inbox(createStore(), originalOwner));
+    await userEvent.click(await screen.findByRole('button', { name: notice.title }));
+    expect(screen.queryByRole('link', { name: 'Review below-target students' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Open record' })).not.toBeInTheDocument();
   });
 });

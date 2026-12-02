@@ -13,6 +13,10 @@ export const requiresParentLoginReview = (reason?: string | null) =>
 // Keep staff wording local to Onboarding. The shared parser serves other modules too.
 const messages: Record<string, string> = {
   ...parentLoginReviewReasons,
+  'studentAccount must match whether its app login is required.':
+    'Student app login settings conflict. Ask your administrator to review them.',
+  'guardianAccount must match whether its app login is required.':
+    'Parent or guardian app login settings conflict. Ask your administrator to review them.',
   'Invalid maximumNumber in onboarding settings.':
     'Enter a whole maximum number, or leave it blank for no limit.',
   'Maximum number must not be below the starting number.':

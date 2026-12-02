@@ -122,8 +122,7 @@ export function AdmissionOfferingTable(props: Props) {
         />
       ),
     };
-    // Keep selection, offering identity, and row actions readable on narrow screens.
-    // Statuses remain available in the table's horizontal scroll region on mobile.
+    // Keep the selection and offering identity compact so the count can fit beside them.
     columns.forEach((column) => {
       if (column.id === 'name') {
         column.headerSx = { width: { xs: 140, sm: 210 }, minWidth: { xs: 140, sm: 210 } };

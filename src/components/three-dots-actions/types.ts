@@ -42,7 +42,11 @@ export interface ThreeDotsActionsOptions {
   /** Use native link semantics for a profile/detail destination. */
   viewHref?: string;
   editLabel?: string;
+  /** Short visible help when the accessible name includes record context. */
+  editTooltip?: string;
   deleteLabel?: string;
+  /** Short visible help when the accessible name includes record context. */
+  deleteTooltip?: string;
   moreLabel?: string;
   /** Short visible help when the accessible name includes record context. */
   moreTooltip?: string;

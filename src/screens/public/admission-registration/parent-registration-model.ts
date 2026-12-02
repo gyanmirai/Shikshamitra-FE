@@ -13,7 +13,7 @@ import {
 } from 'src/screens/student/admissions/application-detail/application-form-correction-visibility';
 
 const safeRuntimeBindings =
-  /^(Applicant\.(Name|FirstName|MiddleName|LastName|Gender|ProfilePhoto)|Address\.(AddressLine1|AddressLine2|Country|State|City|PostalCode)|PermanentAddress\.(Line1|Line2|Country|State|City|PostalCode|SameAsCurrent))$/i;
+  /^(Applicant\.(Name|FirstName|MiddleName|LastName|DateOfBirth|Gender|ProfilePhoto)|Address\.(AddressLine1|AddressLine2|Country|State|City|PostalCode)|PermanentAddress\.(Line1|Line2|Country|State|City|PostalCode|SameAsCurrent))$/i;
 
 export const parentRegistrationValues = (context: PublicParentRegistrationContext) =>
   Object.fromEntries(
@@ -64,6 +64,8 @@ export function parentRegistrationForm(
   return {
     status: 0,
     formVersion: 1,
+    academicYearStartDate: context.academicYearStartDate,
+    minimumAgeYears: context.minimumAgeYears,
     definition: { ...context.definition, sections },
   } as AdmissionApplicationForm;
 }

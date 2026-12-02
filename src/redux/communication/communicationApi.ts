@@ -10,6 +10,34 @@ import type {
 
 export const communicationApi = api.injectEndpoints({
   endpoints: (builder) => ({
+    requestCommunicationCampaignApproval: builder.mutation<unknown, string>({
+      query: (id) => ({
+        url: `/communication/campaigns/${encodeURIComponent(id)}/submit-for-approval`,
+        method: 'PUT',
+      }),
+      invalidatesTags: (_result, error) => (error ? [] : [communicationType.communicationDashboard]),
+    }),
+    approveCommunicationCampaign: builder.mutation<unknown, string>({
+      query: (id) => ({
+        url: `/communication/campaigns/${encodeURIComponent(id)}/approve`,
+        method: 'PUT',
+        body: {},
+      }),
+      invalidatesTags: (_result, error) => (error ? [] : [communicationType.communicationDashboard]),
+    }),
+    publishCommunicationCampaign: builder.mutation<unknown, string>({
+      query: (id) => ({
+        url: `/communication/campaigns/${encodeURIComponent(id)}/publish`,
+        method: 'PUT',
+      }),
+      invalidatesTags: (_result, error) =>
+        error
+          ? []
+          : [
+              communicationType.communicationDashboard,
+              communicationType.communicationDeliveryAttempts,
+            ],
+    }),
     getCommunicationDashboard: builder.query<CommunicationDashboardDto, void>({
       query: () => ({
         url: '/communication/dashboard',
@@ -64,6 +92,9 @@ export const communicationApi = api.injectEndpoints({
 });
 
 export const {
+  useRequestCommunicationCampaignApprovalMutation,
+  useApproveCommunicationCampaignMutation,
+  usePublishCommunicationCampaignMutation,
   useGetCommunicationDashboardQuery,
   useGetCommunicationRepliesQuery,
   useAssignCommunicationReplyMutation,

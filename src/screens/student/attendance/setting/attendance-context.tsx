@@ -1,4 +1,4 @@
-import type { Standards, Organization } from 'src/types/school';
+import type { Standards, AcademicYear, Organization } from 'src/types/school';
 
 import { Box, Paper } from '@mui/material';
 import CustomSelect from 'src/components/custom-select';
@@ -7,11 +7,14 @@ import { useStudentAcademicScope } from 'src/hooks/use-student-academic-scope';
 
 import { studentAcademicFilterRowSx } from '../../student-academic-filter-layout';
 
-export function useAttendanceContext() {
+export function useAttendanceContext(
+  academicYearOverride?: AcademicYear | null,
+  options?: Parameters<typeof useStudentAcademicScope>[1]
+) {
   const params = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
-  const scope = useStudentAcademicScope();
+  const scope = useStudentAcademicScope(academicYearOverride, options);
   const { currentYear, currentMedium } = scope;
   const standards: Standards[] =
     currentMedium?.educationMediumStages?.flatMap((stage: Organization) => stage.standards) ?? [];
@@ -34,6 +37,7 @@ export function useAttendanceContext() {
     boards: scope.boards,
     mediums: scope.mediums,
     currentBoard: scope.currentBoard,
+    isScopeLoading: scope.isLoading,
     isScopeError: scope.isError,
     standards,
     divisions,

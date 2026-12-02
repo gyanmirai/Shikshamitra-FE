@@ -667,6 +667,27 @@ describe('student onboarding API', () => {
     query.unsubscribe();
   });
 
+  it('deletes a GR rule in the selected settings scope and returns the updated record', async () => {
+    const updated = {
+      id: 'settings-1', academicYearId: 'year-1', schemaVersion: 1,
+      concurrencyStamp: 'next-stamp', configurationJson: '{}', deletableGrNumberRuleIds: [],
+    };
+    let received: URL | undefined;
+    mswServer.use(
+      http.delete('*/api/student/onboarding/settings/gr-number-rules/gr-1', ({ request }) => {
+        received = new URL(request.url);
+        return HttpResponse.json({ data: updated });
+      })
+    );
+    const deleted = await store.dispatch(studentOnboardingApi.endpoints.deleteStudentGrNumberRule.initiate({
+      ruleId: 'gr-1', academicYearId: 'year-1', concurrencyStamp: 'original-stamp',
+    })).unwrap();
+
+    expect(received?.searchParams.get('academicYearId')).toBe('year-1');
+    expect(received?.searchParams.get('concurrencyStamp')).toBe('original-stamp');
+    expect(deleted).toEqual(updated);
+  });
+
   it('uploads onboarding documents as multipart form data with the case concurrency stamp', async () => {
     let uploaded: Record<string, FormDataEntryValue | null> = {};
 

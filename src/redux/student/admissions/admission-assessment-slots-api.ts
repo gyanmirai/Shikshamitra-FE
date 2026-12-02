@@ -16,6 +16,7 @@ export type AssessmentSlotInput = {
 export type AssessmentSlot = AssessmentSlotInput & {
   id: string;
   concurrencyStamp: string;
+  canDelete?: boolean;
 };
 
 export type AssessmentSlotListQuery = {
@@ -49,6 +50,14 @@ export const admissionAssessmentSlotsApi = api.injectEndpoints({
       transformResponse: unwrapAssessment<AssessmentSlot>,
       invalidatesTags: (_, error) => (error ? [] : [tags.assessmentSlot]),
     }),
+    deleteAssessmentSlot: builder.mutation<void, { id: string; concurrencyStamp: string }>({
+      query: ({ id, concurrencyStamp }) => ({
+        url: `${slotsUrl}/${id}`,
+        method: 'DELETE',
+        params: { concurrencyStamp },
+      }),
+      invalidatesTags: (_, error) => (error ? [] : [tags.assessmentSlot]),
+    }),
   }),
 });
 
@@ -57,4 +66,5 @@ export const {
   useLazyGetAssessmentSlotsQuery,
   useCreateAssessmentSlotMutation,
   useUpdateAssessmentSlotMutation,
+  useDeleteAssessmentSlotMutation,
 } = admissionAssessmentSlotsApi;

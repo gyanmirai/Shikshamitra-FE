@@ -1,0 +1,32 @@
+export const studentLifecycleNotifications = {
+  'Student.Admissions.ParentRegistrationReadyForReview': {
+    label: 'Parent registration ready for review',
+    category: 'Admissions',
+    sourceType: 'Student.Admissions.ParentRegistration',
+    recipient: 'Admissions staff',
+    templateRecipientKind: 'AdmissionsStaff',
+    recipientDetails: 'Admissions staff with access to the application receive an in-app notice when a parent submits registration or a correction.',
+    actionLabel: 'Review Registration',
+    destination: 'application',
+  },
+  'Student.Onboarding.CaseReady': {
+    label: 'Student setup ready',
+    category: 'Onboarding',
+    sourceType: 'Student.Onboarding.Case',
+    recipient: 'Onboarding staff',
+    templateRecipientKind: 'OnboardingStaff',
+    recipientDetails: 'Onboarding staff with access to the case receive an in-app notice when admission is finalized and the setup case is created.',
+    actionLabel: 'Open Student Setup',
+    destination: 'setup',
+  },
+  'Student.Onboarding.LoginDeliveryFailed': {
+    label: 'Login delivery failed',
+    category: 'Onboarding',
+    sourceType: 'Student.Onboarding.LoginDelivery',
+    recipient: 'Onboarding staff',
+    templateRecipientKind: 'OnboardingStaff',
+    recipientDetails: 'Onboarding staff with access to the case receive an in-app notice when a requested login email has a confirmed permanent failure.',
+    actionLabel: 'Review Login Delivery',
+    destination: 'credentials',
+  },
+} as const;

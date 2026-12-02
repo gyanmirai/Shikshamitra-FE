@@ -52,6 +52,12 @@ export function DocumentRequirementTable({
           format:
             format.actual || (requirement.collectionMode === 'original' ? format.fallback : '—'),
           status: documentStatusLabels[requirement.status],
+          blockers: requirement.blockers.map((blocker) => {
+            const prefix = `${requirement.name}: `;
+            if (!blocker.startsWith(prefix)) return blocker;
+            const message = blocker.slice(prefix.length);
+            return message.charAt(0).toUpperCase() + message.slice(1);
+          }),
           requirement,
           file: getDocumentTableFile(requirement),
         };
@@ -80,6 +86,16 @@ export function DocumentRequirementTable({
               {row.file ? ` · Copy version ${row.file.versionNumber}` : ''}
             </Typography>
             {compact && <DocumentStatusLabel status={row.requirement.status} />}
+            {row.blockers.map((blocker: string) => (
+              <Typography
+                key={blocker}
+                variant="caption"
+                color="text.secondary"
+                sx={{ overflowWrap: 'anywhere' }}
+              >
+                {blocker}
+              </Typography>
+            ))}
           </Stack>
         ),
       },

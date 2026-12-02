@@ -6,12 +6,14 @@ import type {
   AssessmentSlotInput,
 } from 'src/redux/student/admissions/admission-assessment-slots-api';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Box, Button } from '@mui/material';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { shikshaMitraToast } from 'src/components/toast';
 import { studentPaths } from 'src/constants/student-menu';
+import { ConfirmDialog } from 'src/components/confirm-dialog';
+import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { TableOverflowText } from 'src/components/customizabaleTable/components/TableOverflowText';
@@ -19,12 +21,18 @@ import {
   useGetAssessmentSlotsQuery,
   useCreateAssessmentSlotMutation,
   useUpdateAssessmentSlotMutation,
+  useDeleteAssessmentSlotMutation,
 } from 'src/redux/student/admissions/admission-assessment-slots-api';
 
+import { assessmentErrorMessage } from './assessment-utils';
 import { ADMISSION_PAGE_SIZES } from '../admission-page-sizes';
+import { AssessmentSlotEditorDialog } from './assessment-slot-dialog';
 import { useAssessmentPermissions } from './use-assessment-permissions';
-import { formatAssessmentSlotTime, assessmentSlotTypeLabels } from './assessment-slot-format';
-import { AssessmentSlotEditorDialog, AssessmentSlotDetailsDialog } from './assessment-slot-dialog';
+import {
+  formatAssessmentSlotTime,
+  assessmentSlotTypeLabels,
+  formatAssessmentSlotDuration,
+} from './assessment-slot-format';
 
 const defaultPageSize = 25;
 const columns: IColumn[] = [
@@ -43,6 +51,12 @@ const columns: IColumn[] = [
     render: (value: AssessmentSlot['assessmentType']) => assessmentSlotTypeLabels[value],
     exportValue: (value) => assessmentSlotTypeLabels[value as AssessmentSlot['assessmentType']] ?? null,
   },
+  {
+    id: 'duration',
+    label: 'Duration',
+    minWidth: 110,
+    isSort: false,
+  },
   ...[
     { id: 'startsAt', label: 'Starts at' },
     { id: 'endsAt', label: 'Ends at' },
@@ -56,11 +70,12 @@ const columns: IColumn[] = [
   })),
 ];
 
-type SlotDialog = { mode: 'create' } | { mode: 'details' | 'edit'; slot: AssessmentSlot };
+type SlotDialog = { mode: 'create' } | { mode: 'edit' | 'delete'; slot: AssessmentSlot };
 
 export default function AdmissionAssessmentSlotsScreen() {
-  const { manageSessions: canManage } = useAssessmentPermissions();
+  const { manageSessions: canManage, deleteSlots: canDelete } = useAssessmentPermissions();
   const [dialog, setDialog] = useState<SlotDialog | null>(null);
+  const [isRefreshingAfterCreate, setIsRefreshingAfterCreate] = useState(false);
   const [query, setQuery] = useState({ search: '', page: 0, pageSize: defaultPageSize });
   const slots = useGetAssessmentSlotsQuery({
     search: query.search.trim() || undefined,
@@ -69,6 +84,8 @@ export default function AdmissionAssessmentSlotsScreen() {
   });
   const [createSlot] = useCreateAssessmentSlotMutation();
   const [updateSlot] = useUpdateAssessmentSlotMutation();
+  const [deleteSlot, deleting] = useDeleteAssessmentSlotMutation();
+  const deletePending = useRef(false);
   const closeDialog = () => setDialog(null);
   const updateSearch = (search: string) => setQuery((current) => ({ ...current, search, page: 0 }));
 
@@ -76,6 +93,8 @@ export default function AdmissionAssessmentSlotsScreen() {
     if (!canManage || !dialog) return;
     if (dialog.mode === 'create') {
       await createSlot(input).unwrap();
+      setIsRefreshingAfterCreate(true);
+      slots.refetch().finally(() => setIsRefreshingAfterCreate(false));
       shikshaMitraToast.success({ message: 'Assessment slot created.' });
     } else if (dialog.mode === 'edit') {
       await updateSlot({
@@ -84,6 +103,73 @@ export default function AdmissionAssessmentSlotsScreen() {
       }).unwrap();
       shikshaMitraToast.success({ message: 'Assessment slot updated.' });
     }
+  };
+
+  const removeSlot = async () => {
+    if (!canDelete || dialog?.mode !== 'delete' || dialog.slot.canDelete !== true || deletePending.current)
+      return;
+    deletePending.current = true;
+    try {
+      await deleteSlot({
+        id: dialog.slot.id,
+        concurrencyStamp: dialog.slot.concurrencyStamp,
+      }).unwrap();
+      if (slots.currentData?.items.length === 1 && query.page > 0) {
+        setQuery((current) => ({ ...current, page: current.page - 1 }));
+      }
+      shikshaMitraToast.success({ message: 'Assessment slot deleted.' });
+      closeDialog();
+    } catch (error) {
+      shikshaMitraToast.error({
+        message: assessmentErrorMessage(error, 'Could not delete the assessment slot. Try again.'),
+      });
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'status' in error &&
+        (error.status === 404 || error.status === 409)
+      ) {
+        closeDialog();
+        await slots.refetch();
+      }
+    } finally {
+      deletePending.current = false;
+    }
+  };
+
+  const actionColumn: IColumn = {
+    id: 'actions',
+    label: 'Actions',
+    align: 'left',
+    sticky: true,
+    stickyPosition: 'right',
+    width: 112,
+    minWidth: 112,
+    isSort: false,
+    isFilter: false,
+    excludeFromExport: true,
+    render: (_, value) => {
+      const slot = value as AssessmentSlot;
+      return (
+        <ThreeDotsActions
+          showThreeDots={false}
+          showEditIcon={canManage}
+          showDeleteIcon={canDelete}
+          editLabel={`Edit slot ${slot.name}`}
+          editTooltip="Edit slot"
+          deleteLabel={`Delete slot ${slot.name}`}
+          deleteTooltip="Delete slot"
+          disableDeleteIcon={slot.canDelete !== true}
+          deleteDisabledReason={
+            slot.canDelete === false
+              ? 'This slot is linked to an assessment and can’t be deleted.'
+              : 'Could not check whether this slot can be deleted. Refresh and try again.'
+          }
+          handleEditClick={() => setDialog({ mode: 'edit', slot })}
+          handleDeleteClick={() => setDialog({ mode: 'delete', slot })}
+        />
+      );
+    },
   };
 
   return (
@@ -99,6 +185,7 @@ export default function AdmissionAssessmentSlotsScreen() {
     >
       <CustomBreadcrumbs
         heading="Assessment Slots"
+        description="Manage reusable assessment times for future bookings."
         links={[
           { name: 'Student', href: studentPaths.dashboard },
           { name: 'Admissions', href: studentPaths.enrollment.root },
@@ -111,6 +198,7 @@ export default function AdmissionAssessmentSlotsScreen() {
               size="small"
               variant="contained"
               startIcon={<Iconify icon={GlobalIcons.addIcon} />}
+              disabled={isRefreshingAfterCreate}
               onClick={() => setDialog({ mode: 'create' })}
             >
               Create Slot
@@ -131,15 +219,14 @@ export default function AdmissionAssessmentSlotsScreen() {
         <CustomizableTable
           tableId="admissions-assessment-slots"
           tableTitle="Assessment Slots"
-          columns={columns}
-          data={slots.currentData?.items ?? []}
-          getRowAction={(row) => ({
-            label: `View Slot ${row.name}`,
-            onClick: () => setDialog({ mode: 'details', slot: row as AssessmentSlot }),
-          })}
+          columns={canManage || canDelete ? [...columns, actionColumn] : columns}
+          data={(slots.currentData?.items ?? []).map((slot) => ({
+            ...slot,
+            duration: formatAssessmentSlotDuration(slot.startsAt, slot.endsAt),
+          }))}
           tableContainerProps={{ sx: { height: 1 } }}
           wrapperProps={{ sx: { flex: 1, minHeight: 0, minWidth: 0 } }}
-          isLoading={slots.isFetching && !slots.currentData}
+          isLoading={isRefreshingAfterCreate || (slots.isFetching && !slots.currentData)}
           isRefreshing={slots.isFetching && Boolean(slots.currentData)}
           error={slots.isError ? 'Unable to load assessment slots.' : undefined}
           onRetry={slots.refetch}
@@ -172,19 +259,37 @@ export default function AdmissionAssessmentSlotsScreen() {
           }
         />
       </Box>
-      {dialog?.mode === 'details' && (
-        <AssessmentSlotDetailsDialog
-          slot={dialog.slot}
-          onClose={closeDialog}
-          onEdit={canManage ? () => setDialog({ mode: 'edit', slot: dialog.slot }) : undefined}
-        />
-      )}
       {canManage && (dialog?.mode === 'create' || dialog?.mode === 'edit') && (
         <AssessmentSlotEditorDialog
           key={dialog.mode === 'edit' ? dialog.slot.id : 'create'}
           slot={dialog.mode === 'edit' ? dialog.slot : undefined}
           onClose={closeDialog}
           onSave={saveSlot}
+        />
+      )}
+      {canDelete && dialog?.mode === 'delete' && (
+        <ConfirmDialog
+          open
+          title="Delete Assessment Slot?"
+          icon="error"
+          disableCancel={deleting.isLoading}
+          onClose={() => {
+            if (!deletePending.current) closeDialog();
+          }}
+          content={<>Delete <strong>{dialog.slot.name}</strong> from Assessment Slots?</>}
+          action={
+            <Button
+              type="button"
+              size="small"
+              variant="contained"
+              color="error"
+              loading={deleting.isLoading}
+              startIcon={<Iconify icon={GlobalIcons.delete} />}
+              onClick={removeSlot}
+            >
+              Delete slot
+            </Button>
+          }
         />
       )}
     </Box>
