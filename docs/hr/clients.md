@@ -256,6 +256,13 @@ The server resolves fixed rules and source permissions.
 Client sorting/filtering is disabled on captured result pages to avoid applying conditions to only one page.
 Staff choices use scoped server search and preserve selected labels.
 
+## School CPD and staff self-service clients
+
+The personal routes use `src/redux/hr/staff-self-service-api.ts` for capability, attendance, and current issued payslip reads and download.
+The training workspace uses `src/redux/hr/school-cpd-api.ts` and its `SchoolCpd` invalidation tag for periods, population, records and progress.
+Both clients key query data by the authenticated session owner and discard unused cached results.
+Documents download directly through the authenticated transport, with no PDF or workbook binary cached in Redux.
+
 ## Employee salary summary client
 
 compensation-revision-api.ts exposes getSalarySummary for GET /payroll/employees/{employeeId}/salary-summary with month=YYYY-MM.

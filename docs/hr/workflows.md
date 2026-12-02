@@ -182,6 +182,14 @@ Changing a layout palette color immediately updates preset-bound styles without 
 The live preview supports one-card navigation and a searchable, scrollable view of all selected employees.
 The one-card preview clamps its position whenever the selected employee set shrinks.
 
+## School CPD and personal staff records
+
+The account menu can open a read-only personal attendance calendar and the current issued payslip for a selected month.
+My Training displays the employee's records and any available outside claim or correction action.
+In School CPD, a coordinator can paste staff codes from a signed roster, resolve unmatched codes and preview the rows before saving.
+The period setup supports adding staff by code and correcting their eligible dates.
+Use Staff totals to see reviewed minutes and open items before downloading the inspection workbook.
+
 ## Employee profile dashboard behavior
 
 The profile dashboard loads attendance, leave balance, pending leave requests, and work-calendar holidays from `/api/employees/{employeeId}/dashboard`.
