@@ -795,6 +795,7 @@ export const allTagTypes = {
   ...transportType,
   ...yearType,
   ...permissionType,
+  schoolCpd: 'SchoolCpd',
 } as const;
 
 export const tagTypes = Object.values(allTagTypes);
