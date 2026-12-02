@@ -8,6 +8,7 @@ import { getEvaluationStatusColumns } from './evaluationStatusColumns';
 type Options = {
   assignment?: boolean;
   requiresMarks?: boolean;
+  hasRubric?: boolean;
   canAdd: boolean;
   taskSubmissionType?: number | string | null;
   onView: (row: IData) => void;

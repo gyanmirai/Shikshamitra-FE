@@ -8,6 +8,7 @@ import { isRowEvaluationDisabled } from './evaluationWorkspaceUi';
 type Props = {
   row: IData;
   canAdd: boolean;
+  hasRubric?: boolean;
   taskSubmissionType?: number | string | null;
   onView: (row: IData) => void;
   onEdit: (row: IData) => void;
@@ -16,6 +17,7 @@ type Props = {
 export default function EvaluationFeedbackCell({
   row,
   canAdd,
+  hasRubric,
   taskSubmissionType,
   onView,
   onEdit,
@@ -29,7 +31,11 @@ export default function EvaluationFeedbackCell({
       </Typography>
     );
   }
-  const action = canAdd ? (text ? 'Edit feedback' : 'Add feedback') : 'View feedback';
+  const action = !canAdd
+    ? 'View feedback'
+    : hasRubric && Number(row.status) === 4
+      ? 'Review feedback'
+      : text ? 'Edit feedback' : 'Add feedback';
 
   return (
     <CustomTooltip title={text || `${action} for ${name}`}>
@@ -42,7 +48,7 @@ export default function EvaluationFeedbackCell({
         sx={{ maxWidth: 1, minWidth: 0, justifyContent: 'flex-start', textAlign: 'left' }}
       >
         <Typography component="span" variant="body2" noWrap>
-          {text || (canAdd ? 'Add feedback' : 'View feedback')}
+          {text || action}
         </Typography>
       </Button>
     </CustomTooltip>

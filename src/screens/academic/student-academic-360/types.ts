@@ -123,11 +123,16 @@ export type Academic360ExamResult = {
   resultStatus?: string;
   rank?: number | null;
   totalMarks?: number;
-  obtainedMarks?: number;
-  percentage?: number;
+  obtainedMarks?: number | null;
+  percentage?: number | null;
   grade?: string;
   subjects?: Academic360Record[];
 };
+
+export function getRecordedExamPercentage(exam: Academic360ExamResult): number | null {
+  return exam.resultAvailable === false || exam.resultStatus?.toLowerCase() === 'absent'
+    ? null : exam.percentage ?? null;
+}
 
 export type Academic360SubjectPerformance = {
   subjectId?: string;

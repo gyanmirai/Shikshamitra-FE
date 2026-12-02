@@ -38,7 +38,6 @@ vi.mock('src/components/timetable-settings-summary-cards/TimetableSettingsSummar
 }));
 vi.mock('src/components/customDialog', () => ({ default: () => null, DialogScrollContent: () => null }));
 vi.mock('src/redux/tenant/tenantApi', () => ({ useGetTenantByIdQuery: 'tenant' }));
-vi.mock('src/redux/academicAPI/AcademicReportApi', () => ({ usePreviewAcademicReportMutation: 'preview' }));
 vi.mock('src/redux/academicAPI/ExaminationApi/ScheduleExamApi/schedule-examApi', () => ({
   useGetExamsQuery: 'exams',
 }));
@@ -46,12 +45,13 @@ vi.mock('src/redux/academicAPI/ExaminationApi/ResultApi/resultApi', () => ({
   useGetResultHeaderQuery: 'header', useGetResultReadinessQuery: 'readiness',
   useFreezeResultMutation: 'freeze', usePublishResultMutation: 'publish',
   useGenerateResultMutation: 'generate', useGetStudentResultDetailsQuery: 'student',
+  useGetStudentResultsQuery: () => ({ currentData: [] }),
 }));
 vi.mock('src/redux/customQueryAndMutation', () => ({
   default: ({ type, currentQueryAndMutation: key }: { type: string; currentQueryAndMutation: string }) => {
     if (type === 'mutation') return [fixture.mutation, { isLoading: false }];
-    if (key === 'header') return { data: fixture.header };
-    if (key === 'readiness') return { data: { isReady: true, checks: [] } };
+    if (key === 'header') return { currentData: fixture.header };
+    if (key === 'readiness') return { currentData: { isReady: true, checks: [] } };
     if (key === 'exams') return { data: { items: [{ examId: 'exam', examName: 'Term Exam' }] } };
     return { data: null };
   },
