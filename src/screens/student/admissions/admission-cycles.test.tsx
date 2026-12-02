@@ -491,20 +491,25 @@ describe('Admission periods table states', () => {
     expect(screen.queryByRole('button', { name: 'Filter Actions' })).not.toBeInTheDocument();
   });
 
-  it('shows an ended application window in Status and omits the redundant Open label', () => {
+  it('shows one status for each published or closed application window', () => {
     mocks.result.currentData = {
       items: [
         { ...cycle, status: 1, windowStatus: 1, name: 'Accepting applications' },
         { ...cycle, id: 'cycle-2', status: 1, windowStatus: 2, name: 'Applications ended' },
+        { ...cycle, id: 'cycle-3', status: 1, windowStatus: 3, name: 'Applications closed' },
       ],
-      totalCount: 2,
+      totalCount: 3,
     };
     renderScreen();
 
     const table = within(screen.getByRole('table'));
     expect(table.queryByText('Window', { exact: true })).not.toBeInTheDocument();
     expect(table.queryByText('Open', { exact: true })).not.toBeInTheDocument();
-    expect(within(table.getByRole('row', { name: /Applications ended/ })).getByText('Closed')).toBeVisible();
+    [/Applications ended/, /Applications closed/].forEach((name) => {
+      const row = within(table.getByRole('row', { name }));
+      expect(row.getByText('Closed')).toBeVisible();
+      expect(row.queryByText('Published')).not.toBeInTheDocument();
+    });
     expect(within(table.getByRole('row', { name: /Accepting applications/ })).getByText('Published')).toBeVisible();
   });
 

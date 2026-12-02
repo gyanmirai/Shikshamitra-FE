@@ -27,6 +27,8 @@ import type { useAdmissionJoiningDate } from './use-admission-joining-date';
 
 const joiningDateTip =
   'Use the date the student started attending school. Finance uses it to calculate fees and any proration.';
+const PAST_DUE_DATE_NOTICE =
+  'Some configured due dates are in the past. Assignment preserves those dates; it does not assess a late fee.';
 
 function JoiningDateAdornment({ children, ...props }: InputAdornmentProps) {
   return (
@@ -42,12 +44,14 @@ export function AdmissionJoiningDateField({
   disabled,
   compact = false,
   floatingLabel = false,
+  hidePastDueDateNotice = false,
   onDateCommit,
 }: {
   controller: ReturnType<typeof useAdmissionJoiningDate>;
   disabled: boolean;
   compact?: boolean;
   floatingLabel?: boolean;
+  hidePastDueDateNotice?: boolean;
   onDateCommit?: (value: Dayjs | null) => void;
 }) {
   const fieldId = useId();
@@ -233,11 +237,13 @@ export function AdmissionJoiningDateField({
           </Button>
         </Stack>
       )}
-      {controller.preview?.warnings?.map((warning) => (
-        <Typography key={warning} variant="body2" color="text.secondary">
-          {warning}
-        </Typography>
-      ))}
+      {controller.preview?.warnings
+        ?.filter((warning) => !hidePastDueDateNotice || warning !== PAST_DUE_DATE_NOTICE)
+        .map((warning) => (
+          <Typography key={warning} variant="body2" color="text.secondary">
+            {warning}
+          </Typography>
+        ))}
     </Stack>
   );
 }

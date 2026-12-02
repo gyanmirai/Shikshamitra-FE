@@ -144,6 +144,12 @@ export function ApplicationAssessmentPanel({
     concurrencyStamp: assessment?.concurrencyStamp,
   });
   const policy = assessment?.policy;
+  const showPassMarkInAttempt = Boolean(
+    compact &&
+      policy?.scoringEnabled &&
+      !assessment?.effectiveProfile &&
+      assessment?.attempts.some((attempt) => !attempt.effectiveProfile)
+  );
   const summary = permissions.view && !initialLoading && assessment?.assessmentEnabled && policy && (
     <Box
       component="dl"
@@ -172,14 +178,18 @@ export function ApplicationAssessmentPanel({
               ['Session booking', policy.schedulingEnabled ? 'Required' : 'Not required'],
               ['Attendance', policy.attendanceRequired ? 'Required' : 'Not required'],
             ]),
-        [
-          policy.scoringEnabled ? 'Pass mark' : 'Result',
-          assessment.effectiveProfile
-            ? assessmentPassRuleLabels[assessment.effectiveProfile.passRule]
-            : policy.scoringEnabled
-              ? `${policy.passingMarks} / ${policy.totalMarks}`
-              : 'Pass or fail',
-        ],
+        ...(showPassMarkInAttempt
+          ? []
+          : [
+              [
+                policy.scoringEnabled ? 'Pass mark' : 'Result',
+                assessment.effectiveProfile
+                  ? assessmentPassRuleLabels[assessment.effectiveProfile.passRule]
+                  : policy.scoringEnabled
+                    ? `${policy.passingMarks} / ${policy.totalMarks}`
+                    : 'Pass or fail',
+              ],
+            ]),
         ['Attempts', `${assessment.attempts.length} of ${policy.maxAttempts}`],
       ].map(([label, value]) => (
         <Box
@@ -369,9 +379,8 @@ export function ApplicationAssessmentPanel({
                   <AssessmentPanelActions
                     assessment={{ ...assessment, policy: assessment.policy }}
                     disabled={query.isError || query.isFetching || advancing || !!startingStageId}
-                    canAdvance={canAdvance && showCompletionAction}
                     onAction={openAction}
-                    onComplete={onComplete}
+                    onComplete={canAdvance && showCompletionAction ? onComplete : undefined}
                     compact={compact}
                   />
                   {canWaive && (

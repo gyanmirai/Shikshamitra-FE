@@ -15,6 +15,7 @@ const resultFor = (divisionId = 'A', proposedRollNumber = 7): StudentOnboardingR
   rollAssignmentMode: 'automatic',
   proposedRollNumber,
   concurrencyStamp: 'v1',
+  rollNumberRuleName: `Rule for ${divisionId}`,
 });
 const preview = vi.fn();
 const defaults = () => ({
@@ -33,6 +34,7 @@ beforeEach(() => {
 it('reads a server preview for the selected division without allocating a number', async () => {
   const { result } = renderHook(() => useStudentRollAutoPreview(defaults()));
   await waitFor(() => expect(result.current.number).toBe(7));
+  expect(result.current.ruleName).toBe('Rule for A');
   expect(preview).toHaveBeenCalledExactlyOnceWith({
     id: 'case-1',
     divisionId: 'A',
@@ -76,9 +78,11 @@ it('clears a previous number immediately and ignores a late response for another
   preview.mockResolvedValueOnce(resultFor('B', 11));
   rerender({ divisionId: 'B' });
   expect(result.current.number).toBeUndefined();
+  expect(result.current.ruleName).toBeUndefined();
   await waitFor(() => expect(result.current.number).toBe(11));
   await act(async () => resolveOld(resultFor('A', 7)));
   expect(result.current.number).toBe(11);
+  expect(result.current.ruleName).toBe('Rule for B');
   expect(feedback.error).not.toHaveBeenCalled();
 });
 

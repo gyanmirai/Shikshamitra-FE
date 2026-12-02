@@ -568,6 +568,7 @@ export default function AdmissionFeeSelectionPanel({
                 stretch={workspaceLayout}
                 currentStageName={currentStageName}
                 collectionNoticeShown={collectionNoticeShown}
+                hidePastDueDateNotice={workspaceLayout}
                 defaultJoiningDateToToday
                 autoSaveEarlyDate
                 saveJoiningDateBeforeDeferralRef={saveJoiningDateBeforeDeferralRef}

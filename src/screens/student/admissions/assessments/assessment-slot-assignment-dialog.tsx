@@ -11,24 +11,28 @@ import type {
 
 import dayjs from 'dayjs';
 import { useFormik } from 'formik';
-import { useRef, useState } from 'react';
 import { mixed, object, string } from 'yup';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { DatePicker } from '@mui/x-date-pickers';
+import { useRef, useMemo, useState } from 'react';
+import { skipToken } from '@reduxjs/toolkit/query';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
 import { LoadingButton } from 'src/components/loading-button';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { StudentFeedback } from 'src/components/student-feedback';
-import { Box, Stack, Button, DialogActions } from '@mui/material';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { PaginatedSearchSelect } from 'src/components/paginated-search-select';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+import { GroupedRoomSelector } from 'src/components/room-selection/GroupedRoomSelector';
+import { sortRoomOptions, createRoomOption } from 'src/components/room-selection/roomOptions';
+import { Box, Stack, Button, Divider, Skeleton, Typography, DialogActions } from '@mui/material';
 import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 import { useLazyGetAssessmentSlotsQuery } from 'src/redux/student/admissions/admission-assessment-slots-api';
 import { useGetAssessmentSessionResourcesQuery } from 'src/redux/student/admissions/admission-assessment-planning-api';
 import {
+  useGetAssessmentSlotOccupancyQuery,
   useConfirmAssessmentSlotAssignmentMutation,
   usePreviewAssessmentSlotAssignmentMutation,
 } from 'src/redux/student/admissions/admission-assessment-slot-assignments-api';
@@ -104,6 +108,7 @@ export function AssessmentSlotAssignmentDialog({ rows, initialSlot, onClose, onS
   const [confirmation, setConfirmation] = useState<ConfirmAssessmentSlotAssignment | null>(null);
   const [discard, setDiscard] = useState(false);
   const confirming = useRef(false);
+  const stageInstanceIds = rows.map((row) => row.stageInstanceId);
 
   const submitConfirmation = async (command: ConfirmAssessmentSlotAssignment) => {
     if (confirming.current) return;
@@ -153,7 +158,7 @@ export function AssessmentSlotAssignmentDialog({ rows, initialSlot, onClose, onS
       try {
         const result = await previewAssignment({
           ...input,
-          stageInstanceIds: rows.map((row) => row.stageInstanceId),
+          stageInstanceIds,
         }).unwrap();
         const resultReview = reviewSlotAssignment(rows, result, slot.assessmentType);
         if (resultReview.error) {
@@ -173,12 +178,26 @@ export function AssessmentSlotAssignmentDialog({ rows, initialSlot, onClose, onS
   const review = slot && preview ? reviewSlotAssignment(rows, preview, slot.assessmentType) : null;
   const busy = formik.isSubmitting || confirmState.isLoading;
   const locked = busy || Boolean(confirmation);
-  const rooms = (resources.currentData?.rooms ?? [])
-    .filter((room) => room.capacity > 0)
-    .map((room) => ({
-      value: room.id,
-      label: [room.roomName, room.buildingName, room.floorName].filter(Boolean).join(' · '),
-    }));
+  const resourceRooms = resources.currentData?.rooms;
+  const rooms = useMemo(
+    () =>
+      sortRoomOptions((resourceRooms ?? []).filter((room) => room.capacity > 0).map(createRoomOption)),
+    [resourceRooms]
+  );
+  const selectedRoom = rooms.find((room) => room.id === roomId) ?? null;
+  const slotDate = date?.isValid() ? date.format('YYYY-MM-DD') : '';
+  const occupancyInput =
+    slot &&
+    selectedRoom &&
+    !resources.isError &&
+    slotDate >= schoolDateFormatter.format(new Date()) &&
+    stageInstanceIds.length
+      ? { slotId: slot.id, date: slotDate, roomId, stageInstanceIds }
+      : skipToken;
+  const occupancy = useGetAssessmentSlotOccupancyQuery(occupancyInput, {
+    refetchOnMountOrArgChange: true,
+  });
+  const assignedCount = occupancy.isError ? 'Unavailable' : (occupancy.currentData?.bookedCount ?? '—');
   const interviewers = (resources.currentData?.interviewers ?? []).map(staffOption);
   const feedback = (field: keyof AssignmentForm) => {
     const message = formik.touched[field] && formik.errors[field];
@@ -300,19 +319,18 @@ export function AssessmentSlotAssignmentDialog({ rows, initialSlot, onClose, onS
                   />
                 </ShakingTextField>
                 <ShakingTextField error={feedback('roomId').error}>
-                  <CustomSelect
+                  <GroupedRoomSelector
                     required
-                    isSearch
+                    showRoomNameOnly
                     label="Institute room"
                     name="roomId"
-                    size="small"
-                    value={roomId}
+                    value={selectedRoom}
                     options={rooms}
-                    onChange={(id) => update('roomId', String(id))}
+                    onChange={(room) => update('roomId', Array.isArray(room) ? '' : (room?.id ?? ''))}
                     onBlur={formik.handleBlur}
-                    isLoading={resources.isLoading}
+                    loading={resources.isLoading}
                     disabled={locked || resources.isError}
-                    noOptionsMessage="No rooms with usable capacity"
+                    noOptionsText="No rooms with usable capacity"
                     {...feedback('roomId')}
                   />
                 </ShakingTextField>
@@ -335,6 +353,36 @@ export function AssessmentSlotAssignmentDialog({ rows, initialSlot, onClose, onS
                     />
                   </ShakingTextField>
                 )}
+                <Stack spacing={1}>
+                  <Divider />
+                  <Stack
+                    direction="row"
+                    spacing={2}
+                    divider={<Divider orientation="vertical" flexItem />}
+                  >
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography variant="caption" color="text.secondary">
+                        Room capacity
+                      </Typography>
+                      <Typography variant="subtitle2">{selectedRoom?.capacity ?? '—'}</Typography>
+                    </Box>
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography variant="caption" color="text.secondary">
+                        Students already assigned
+                      </Typography>
+                      <Typography
+                        component="div"
+                        variant="subtitle2"
+                        aria-live="polite"
+                        aria-busy={occupancy.isFetching}
+                      >
+                        {occupancy.isFetching && !occupancy.currentData ? (
+                          <Skeleton width={24} aria-label="Loading assigned student count" />
+                        ) : assignedCount}
+                      </Typography>
+                    </Box>
+                  </Stack>
+                </Stack>
               </Stack>
             </FormSectionCard>
             {preview && (
@@ -390,15 +438,13 @@ export function AssessmentSlotAssignmentDialog({ rows, initialSlot, onClose, onS
             onClick={confirmation ? () => submitConfirmation(confirmation) : undefined}
             loading={busy}
             disabled={!confirmation && (!rows.length || resources.isLoading || resources.isError)}
-            startIcon={
-              <Iconify icon={review?.bookings.length ? GlobalIcons.submit : GlobalIcons.search} />
-            }
+            startIcon={<Iconify icon={GlobalIcons.submit} />}
           >
             {confirmation
               ? 'Retry confirmation'
               : review?.bookings.length
                 ? 'Assign slot'
-                : 'Check availability'}
+                : 'Submit'}
           </LoadingButton>
         </DialogActions>
       </CustomDialog>

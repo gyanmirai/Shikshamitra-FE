@@ -287,6 +287,7 @@ it('aligns the compact summary with the actions and opens booking from Book slot
   expect(screen.getByText('Attempts').closest('dl')?.parentElement).toBe(actions.parentElement);
   expect(screen.queryByRole('button', { name: 'Assessment Information' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Book slot' })).toBeEnabled();
+  expect(screen.queryByRole('dialog', { name: 'Book Assessment Slot' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Book slot' }));
   expect(screen.getByRole('dialog', { name: 'Book Assessment Slot' })).toBeVisible();
   mocks.query.mockReturnValue(
@@ -450,16 +451,26 @@ it('shows the booked session, school-local date/time and room in the attempt car
   expect(within(card).getByText('3:10 PM–3:15 PM IST')).toBeVisible();
   expect(within(card).getByText('A001')).toBeVisible();
   expect(within(card).getByText('Result Pending')).toHaveClass('mnl__label__root');
+  const details = within(card).getByRole('region', { name: 'Exam Details' });
+  expect(within(details).getByRole('heading', { name: 'Exam Details' })).toBeVisible();
+  expect(within(details).getByText('Date')).toBeVisible();
+  expect(within(details).getByText('Time')).toBeVisible();
+  expect(within(details).getByText('Room')).toBeVisible();
+  expect(within(details).getByText('Attendance')).toBeVisible();
+  expect(within(details).getByRole('button', { name: 'Mark Attempt 1 Present' })).toBeEnabled();
 });
 
-it('keeps a small Save Result action beside marks and submits the same result form', async () => {
+it('keeps one pass mark beside a small Save Result action and submits the same result form', async () => {
   mocks.query.mockReturnValue(query(editable({ canRecordResult: true })));
   panel();
-  const marks = screen.getByRole('textbox', { name: 'Marks / 100' });
-  const save = screen.getByRole('button', {
+  const result = screen.getByRole('region', { name: 'Result' });
+  const marks = within(result).getByRole('textbox', { name: 'Marks / 100' });
+  const save = within(result).getByRole('button', {
     name: 'Save Result for Attempt 1',
   }) as HTMLButtonElement;
   const form = marks.closest('form');
+  expect(within(result).getByText('Pass mark')).toBeVisible();
+  expect(screen.getAllByText(/^Pass mark:?/i)).toHaveLength(1);
   expect(save).toHaveClass('MuiButton-sizeSmall');
   expect(save).toHaveTextContent('Save Result');
   expect(save.form).toBe(form);

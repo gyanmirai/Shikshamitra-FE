@@ -140,6 +140,31 @@ export default function StudentQuickSetupAcademic({
   const grSeries =
     series.find((entry) => entry.id === values.numberSeriesId) ??
     (series.length === 1 ? series[0] : undefined);
+  const selectedPlacement =
+    values.divisionId && !editor.placements.isError
+      ? editor.placements.currentData?.find((option) => option.id === values.divisionId)
+      : undefined;
+  const grPlacementChanged = Boolean(values.divisionId && values.divisionId !== item.divisionId);
+  const grSeriesName = grPlacementChanged ? selectedPlacement?.grNumberSeriesName : grSeries?.name;
+  const hasSelectedGrMetadata =
+    grPlacementChanged && selectedPlacement?.grNumberSeriesName !== undefined;
+  const grDisplayError = hasSelectedGrMetadata ? undefined : grLoadError;
+  const grSeriesMissing = hasSelectedGrMetadata
+    ? !grSeriesName
+    : !editor.seriesQuery.isFetching && !series.length;
+  const grAutomaticValue =
+    grDisplayError || grSeriesMissing
+      ? ''
+      : (!grPlacementChanged && grSeries?.nextPreview) || 'Next available on save';
+  const placementRule = selectedPlacement?.rollNumberRuleName;
+  const rollRuleName =
+    editor.rollPreview.ruleName !== undefined
+      ? editor.rollPreview.ruleName
+      : placementRule !== undefined
+        ? placementRule
+        : values.divisionId && values.divisionId === item.divisionId
+          ? item.rollNumberRuleName
+          : undefined;
   const grid = { display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1 };
   const summary = compact && grAssigned && rollAssigned;
   const hasVisibleErrors = Object.keys(form.errors).some(
@@ -343,7 +368,7 @@ export default function StudentQuickSetupAcademic({
                     )}
                   </Stack>
                 )}
-                {!grAssigned && series.length > 1 && !closed && (
+                {!grAssigned && series.length > 1 && !closed && !hasSelectedGrMetadata && (
                   <CustomSelect
                     label="GR series"
                     size="small"
@@ -364,9 +389,7 @@ export default function StudentQuickSetupAcademic({
                       grAssigned
                         ? item.grNumber
                         : values.grMode === 'automatic'
-                          ? grLoadError || (!editor.seriesQuery.isFetching && !series.length)
-                            ? ''
-                            : grSeries?.nextPreview || 'Next available on save'
+                          ? grAutomaticValue
                           : values.grValue
                     }
                     slotProps={{
@@ -383,7 +406,20 @@ export default function StudentQuickSetupAcademic({
                 </ShakingTextField>
                 {!grAssigned &&
                   !closed &&
-                  !grLoadError &&
+                  !grDisplayError &&
+                  (hasSelectedGrMetadata || !editor.seriesQuery.isFetching) &&
+                  grSeriesName && (
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      sx={{ overflowWrap: 'anywhere' }}
+                    >
+                      Series: {grSeriesName}
+                    </Typography>
+                  )}
+                {!grAssigned &&
+                  !closed &&
+                  !grDisplayError &&
                   !editor.settingsQuery.isFetching &&
                   !grPolicy && (
                     <Typography variant="caption" color="text.secondary">
@@ -392,10 +428,8 @@ export default function StudentQuickSetupAcademic({
                   )}
                 {!grAssigned &&
                   !closed &&
-                  !grLoadError &&
-                  !editor.seriesQuery.isFetching &&
-                  !editor.seriesQuery.isError &&
-                  !series.length && (
+                  !grDisplayError &&
+                  grSeriesMissing && (
                     <Typography variant="caption" color="text.secondary">
                       No published GR series covers this student. Ask your administrator to check
                       the academic path in Onboarding Settings.
@@ -403,14 +437,15 @@ export default function StudentQuickSetupAcademic({
                   )}
                 {!grAssigned &&
                   !closed &&
-                  !grLoadError &&
+                  !grDisplayError &&
+                  !grPlacementChanged &&
                   values.grMode === 'automatic' &&
                   grSeries && (
                     <Typography variant="caption" color="text.secondary">
                       Preview only · confirmed when saved.
                     </Typography>
                   )}
-                {grLoadError && !closed && (
+                {grDisplayError && !closed && (
                   <StudentFeedback
                     notificationKey="STU-1032"
                     presentation="inline"
@@ -429,7 +464,7 @@ export default function StudentQuickSetupAcademic({
                       </Stack>
                     }
                   >
-                    {grLoadError}
+                    {grDisplayError}
                   </StudentFeedback>
                 )}
                 {editor.editingGr && values.grValue !== item.grNumber && (
@@ -535,6 +570,15 @@ export default function StudentQuickSetupAcademic({
                   <Typography variant="caption" color="text.secondary">
                     Roll number settings are unavailable. Ask an administrator to check the
                     settings.
+                  </Typography>
+                )}
+                {!rollAssigned && !closed && values.divisionId && rollRuleName && (
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ overflowWrap: 'anywhere' }}
+                  >
+                    Rule: {rollRuleName}
                   </Typography>
                 )}
                 {editor.editingRoll &&

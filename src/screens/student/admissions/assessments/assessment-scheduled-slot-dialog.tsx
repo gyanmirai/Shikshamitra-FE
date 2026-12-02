@@ -6,6 +6,7 @@ import dayjs from 'dayjs';
 import { useState } from 'react';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
@@ -22,6 +23,7 @@ import {
 
 import { assessmentErrorMessage } from './assessment-utils';
 import { ADMISSION_DATE_FORMAT } from '../admission-date-formats';
+import { formatAssessmentSlotName } from './assessment-slot-name';
 import { useAdmissionCloseGuard } from '../use-admission-close-guard';
 import { useAssessmentPermissions } from './use-assessment-permissions';
 import { sessionBookingInput } from './assessment-student-booking-model';
@@ -73,6 +75,7 @@ export function AssessmentScheduledSlotDialog({
     assessmentDateTimeTimestamp(detail.startsAt) > Date.now();
   const canReschedule =
     canManage && (detail?.sessionType !== 'individualInterview' || detail.bookedCount === 0);
+  const canCancel = canManage && permissions.book;
   const schedule = formatAssessmentSchedule(detail?.startsAt, detail?.endsAt);
   const slotDate =
     detail && schedule ? schoolDate.format(assessmentDateTimeTimestamp(detail.startsAt)) : '';
@@ -151,6 +154,12 @@ export function AssessmentScheduledSlotDialog({
         fullWidth
         maxWidth="sm"
         title={edit ? 'Reschedule Slot' : 'Scheduled Slot'}
+        titleInfo={
+          edit
+            ? 'The new date or room applies to every booking in this slot.'
+            : 'This schedule is shared by the students booked into this slot.'
+        }
+        titleInfoPlacement="right"
         handleClose={close}
         hasForm={!!edit}
         guardUnsavedChanges={false}
@@ -182,18 +191,33 @@ export function AssessmentScheduledSlotDialog({
             ) : !detail ? (
               <Skeleton variant="rounded" height={110} aria-label="Loading scheduled slot" />
             ) : (
-              <DetailSection title="Schedule" icon={GlobalIcons.calendar}>
+              <DetailSection
+                title="Schedule"
+                icon={GlobalIcons.calendar}
+                helpText="Times use the school time zone. Capacity is the maximum number of bookings."
+              >
                 <DetailGrid>
-                  <DetailField label="Slot Name" value={detail.name} />
-                  <DetailField label="Date" value={schedule?.date ?? '—'} />
-                  <DetailField label="Time" value={schedule?.time ?? '—'} />
-                  <DetailField label="Room" value={detail.location || '—'} />
                   <DetailField
-                    label="Booked / Capacity"
+                    label="Slot name"
+                    labelAppearance="standard"
+                    value={
+                      detail.slotTemplateId ? detail.name : formatAssessmentSlotName(detail.name)
+                    }
+                  />
+                  <DetailField label="Date" labelAppearance="standard" value={schedule?.date} />
+                  <DetailField label="Time" labelAppearance="standard" value={schedule?.time} />
+                  <DetailField label="Room" labelAppearance="standard" value={detail.location} />
+                  <DetailField
+                    label="Booked / capacity"
+                    labelAppearance="standard"
                     value={`${detail.bookedCount} / ${detail.capacity}`}
                   />
                   {detail.interviewerName && (
-                    <DetailField label="Interviewer" value={detail.interviewerName} />
+                    <DetailField
+                      label="Interviewer"
+                      labelAppearance="standard"
+                      value={detail.interviewerName}
+                    />
                   )}
                 </DetailGrid>
               </DetailSection>
@@ -240,56 +264,70 @@ export function AssessmentScheduledSlotDialog({
             {!cancellation && error && <Alert severity="error">{error}</Alert>}
           </Stack>
         </DialogScrollContent>
-        <DialogActions>
-          <Button size="small" variant="outlined" color="inherit" onClick={close} disabled={busy}>
-            {edit ? 'Back' : 'Close'}
-          </Button>
-          {edit ? (
-            <Button
-              size="small"
-              type="submit"
-              variant="contained"
-              color="inherit"
-              disabled={busy || !canReschedule || !room || !edit.date?.isValid()}
-            >
-              Save
-            </Button>
-          ) : (
-            <>
-              {canManage && permissions.book && detail && (
+        {(edit || canCancel || canReschedule) && (
+          <DialogActions>
+            {edit ? (
+              <>
                 <Button
                   size="small"
-                  color="error"
-                  onClick={() =>
-                    setCancellation({
-                      reason: '',
-                      stamp: detail.concurrencyStamp,
-                      bookedCount: detail.bookedCount,
-                    })
-                  }
+                  variant="outlined"
+                  color="inherit"
+                  onClick={close}
+                  disabled={busy}
+                  startIcon={<Iconify icon="mdi:arrow-left" />}
                 >
-                  Cancel Slot
+                  Back
                 </Button>
-              )}
-              {canReschedule && detail && (
                 <Button
                   size="small"
+                  type="submit"
                   variant="contained"
                   color="inherit"
-                  onClick={() =>
-                    setEdit({
-                      date: dayjs(slotDate),
-                      roomId: detail.roomId ?? '',
-                      stamp: detail.concurrencyStamp,
-                    })
-                  }
+                  disabled={busy || !canReschedule || !room || !edit.date?.isValid()}
+                  startIcon={<Iconify icon={GlobalIcons.submit} />}
                 >
-                  Reschedule
+                  Save
                 </Button>
-              )}
-            </>
-          )}
-        </DialogActions>
+              </>
+            ) : (
+              <>
+                {canCancel && detail && (
+                  <Button
+                    size="small"
+                    color="error"
+                    startIcon={<Iconify icon="mdi:calendar-remove-outline" />}
+                    onClick={() =>
+                      setCancellation({
+                        reason: '',
+                        stamp: detail.concurrencyStamp,
+                        bookedCount: detail.bookedCount,
+                      })
+                    }
+                  >
+                    Cancel slot
+                  </Button>
+                )}
+                {canReschedule && detail && (
+                  <Button
+                    size="small"
+                    variant="contained"
+                    color="inherit"
+                    startIcon={<Iconify icon="mdi:calendar-edit-outline" />}
+                    onClick={() =>
+                      setEdit({
+                        date: dayjs(slotDate),
+                        roomId: detail.roomId ?? '',
+                        stamp: detail.concurrencyStamp,
+                      })
+                    }
+                  >
+                    Reschedule
+                  </Button>
+                )}
+              </>
+            )}
+          </DialogActions>
+        )}
       </CustomDialog>
       {cancellation && (
         <ConfirmDialog

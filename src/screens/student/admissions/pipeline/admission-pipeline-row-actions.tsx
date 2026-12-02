@@ -13,7 +13,7 @@ import { pipelineActionLabel } from './admission-pipeline-row-content';
 
 type Props = {
   row: AdmissionPipelineItem;
-  applicationUrl: (id: string, assessmentAction?: 'book') => string;
+  applicationUrl: (id: string) => string;
   onOpen?: (id: string, assessmentAction?: 'book') => void;
   onPrint?: (id: string) => void;
   onOpenHistory?: (id: string) => void;
@@ -79,7 +79,7 @@ export function AdmissionPipelineRowActions({
         <IconButton
           size="small"
           component={Link}
-          href={applicationUrl(row.id, bookAssessment ? 'book' : undefined)}
+          href={applicationUrl(row.id)}
           aria-label={`${label} ${reference}`}
           onClick={(event) =>
             followPipelineLink(

@@ -105,8 +105,12 @@ export function useApplicationDetail(
     [formQuery.data?.values]
   );
   const validationSchema = useMemo(
-    () => buildDynamicAdmissionYupSchema(formQuery.data?.definition ?? { sections: [] }),
-    [formQuery.data?.definition]
+    () =>
+      buildDynamicAdmissionYupSchema(
+        formQuery.data?.definition ?? { sections: [] },
+        formQuery.data
+      ),
+    [formQuery.data]
   );
   const formik = useFormik<Record<string, string>>({
     initialValues,
@@ -412,7 +416,8 @@ export function useApplicationDetail(
       if (formQuery.data) {
         const normalizedErrors = getAdmissionSubmissionValidationErrors(
           formQuery.data.definition,
-          latestValues.current
+          latestValues.current,
+          formQuery.data
         );
         await formik.setTouched(
           Object.fromEntries(
@@ -422,15 +427,17 @@ export function useApplicationDetail(
         );
         if (Object.keys(normalizedErrors).length) {
           setFieldErrors(normalizedErrors);
-          setErrors(['Complete the highlighted fields before submitting.']);
+          setErrors([]);
           return;
         }
       }
       const saved = await persistChanges(false);
       if (!saved) return;
       const result = await submit(id).unwrap();
-      setErrors(result.validationErrors ?? []);
-      setFieldErrors(result.fieldErrors ?? {});
+      const nextFieldErrors = result.fieldErrors ?? {};
+      const fieldMessages = new Set(Object.values(nextFieldErrors));
+      setErrors((result.validationErrors ?? []).filter((message) => !fieldMessages.has(message)));
+      setFieldErrors(nextFieldErrors);
       if (!result.validationErrors?.length) {
         await Promise.allSettled([
           applicationQuery.refetch().unwrap(),
@@ -459,7 +466,8 @@ export function useApplicationDetail(
     if (!section) return true;
     const validationErrors = getDynamicAdmissionValidationErrors(
       { sections: [{ fields: section.fields }] },
-      latestValues.current
+      latestValues.current,
+      section.isRepeatable ? undefined : form
     );
     setFieldErrors(validationErrors);
     setErrors(

@@ -5,6 +5,7 @@ export type ApplicationStageReadiness = {
   canComplete: boolean;
   busy: boolean;
   dirty?: boolean;
+  documentsDeferred?: boolean;
   concurrencyStamp?: string;
 };
 
@@ -12,9 +13,16 @@ export type ApplicationStageReadinessHandler = (state: ApplicationStageReadiness
 
 export function useApplicationStageReadiness(
   onChange: ApplicationStageReadinessHandler | undefined,
-  { stageId, canComplete, busy, concurrencyStamp, dirty }: ApplicationStageReadiness
+  { stageId, canComplete, busy, concurrencyStamp, dirty, documentsDeferred }: ApplicationStageReadiness
 ) {
   useEffect(() => {
-    onChange?.({ stageId, canComplete, busy, concurrencyStamp, ...(dirty ? { dirty: true } : {}) });
-  }, [onChange, stageId, canComplete, busy, concurrencyStamp, dirty]);
+    onChange?.({
+      stageId,
+      canComplete,
+      busy,
+      concurrencyStamp,
+      ...(dirty ? { dirty: true } : {}),
+      ...(documentsDeferred ? { documentsDeferred: true } : {}),
+    });
+  }, [onChange, stageId, canComplete, busy, concurrencyStamp, dirty, documentsDeferred]);
 }

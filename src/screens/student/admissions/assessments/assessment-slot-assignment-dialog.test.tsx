@@ -3,11 +3,12 @@ import type { AssessmentSlot } from 'src/redux/student/admissions/admission-asse
 import type { AssessmentRosterItem } from 'src/redux/student/admissions/admission-assessment-roster-api';
 
 import dayjs from 'dayjs';
+import { skipToken } from '@reduxjs/toolkit/query';
 import { it, vi, expect, beforeEach } from 'vitest';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { renderWithProviders } from 'src/test/test-utils';
-import { screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, screen, waitFor, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
 import {
   sessionResponse,
@@ -18,6 +19,7 @@ import { AssessmentSlotAssignmentDialog } from './assessment-slot-assignment-dia
 
 const mocks = vi.hoisted(() => ({
   slotType: 'exam',
+  occupancy: vi.fn(),
   preview: vi.fn(),
   confirm: vi.fn(),
   saved: vi.fn(),
@@ -56,12 +58,13 @@ vi.mock('src/redux/student/admissions/admission-assessment-slots-api', () => ({
 vi.mock('src/redux/student/admissions/admission-assessment-planning-api', () => ({
   useGetAssessmentSessionResourcesQuery: () => ({
     currentData: {
-      rooms: [{ id: 'room-1', roomName: 'Library', capacity: 10 }],
+      rooms: [{ id: 'room-1', roomName: 'Library', buildingName: 'Main Hall', floorName: 'Ground floor', capacity: 10 }],
       interviewers: [{ id: 'staff-1', name: 'Teacher' }],
     },
   }),
 }));
 vi.mock('src/redux/student/admissions/admission-assessment-slot-assignments-api', () => ({
+  useGetAssessmentSlotOccupancyQuery: mocks.occupancy,
   usePreviewAssessmentSlotAssignmentMutation: () => [
     (input: unknown) => ({ unwrap: () => mocks.preview(input) }),
   ],
@@ -87,6 +90,10 @@ const row: AssessmentRosterItem = {
 
 beforeEach(() => {
   mocks.slotType = 'exam';
+  mocks.occupancy.mockReset();
+  mocks.occupancy.mockImplementation((input: unknown) =>
+    input === skipToken ? {} : { currentData: { bookedCount: 3 } }
+  );
   mocks.preview.mockReset();
   mocks.confirm.mockReset();
   mocks.saved.mockReset();
@@ -103,10 +110,13 @@ async function fillAssignment() {
   fireEvent.click(await screen.findByRole('option', { name: /Morning assessment/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Pick a date' }));
   fireEvent.mouseDown(screen.getByRole('combobox', { name: /Institute room/ }));
-  fireEvent.click(screen.getByRole('option', { name: 'Library' }));
+  expect(await screen.findByText('Main Hall › Ground floor')).toBeVisible();
+  await act(async () => {
+    fireEvent.click(screen.getByRole('option', { name: 'Library' }));
+  });
 }
 
-it('preselects a saved slot without previewing or booking before the date and room are entered', () => {
+it('shows the summary with placeholders before the date and room are entered', () => {
   const slot: AssessmentSlot = {
     id: 'new-slot',
     name: 'New morning assessment',
@@ -129,6 +139,25 @@ it('preselects a saved slot without previewing or booking before the date and ro
   expect(screen.getByRole('combobox', { name: /slot/i })).toHaveValue(
     'New morning assessment · 09:00 AM–10:00 AM'
   );
+  expect(screen.getByText('Room capacity')).toBeVisible();
+  expect(screen.getByText('Students already assigned')).toBeVisible();
+  expect(screen.getAllByText('—')).toHaveLength(2);
+  expect(mocks.occupancy).toHaveBeenLastCalledWith(skipToken, expect.any(Object));
+  expect(mocks.preview).not.toHaveBeenCalled();
+  expect(mocks.confirm).not.toHaveBeenCalled();
+});
+
+it('shows selection-specific room capacity and bookings before Submit validates availability', async () => {
+  await fillAssignment();
+
+  expect(screen.getByRole('combobox', { name: /Institute room/ })).toHaveValue('Library');
+  expect(screen.getByText('Room capacity')).toBeVisible();
+  expect(screen.getByText('10')).toBeVisible();
+  expect(screen.getByText('Students already assigned')).toBeVisible();
+  expect(screen.getByText('3')).toBeVisible();
+  expect(mocks.occupancy).toHaveBeenLastCalledWith({
+    slotId: 'slot-1', date: '2999-12-01', roomId: 'room-1', stageInstanceIds: ['stage-1'],
+  }, expect.any(Object));
   expect(mocks.preview).not.toHaveBeenCalled();
   expect(mocks.confirm).not.toHaveBeenCalled();
 });
@@ -139,7 +168,7 @@ it('shows a simple toast for the rejected slot time and hides the selection coun
     data: { error: { data: { Reason: 'Choose a name and future assessment time.' } } },
   });
   await fillAssignment();
-  fireEvent.click(screen.getByRole('button', { name: 'Check availability' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
 
   await waitFor(() =>
     expect(mocks.errorToast).toHaveBeenCalledExactlyOnceWith({
@@ -152,12 +181,14 @@ it('shows a simple toast for the rejected slot time and hides the selection coun
 });
 
 it('shows a room conflict as a toast and keeps the assignment form ready to retry', async () => {
+  mocks.occupancy.mockReturnValue({ isError: true });
   mocks.preview.mockRejectedValue({
     status: 409,
     data: { error: { data: { Reason: 'The room is already booked at this time.' } } },
   });
   await fillAssignment();
-  fireEvent.click(screen.getByRole('button', { name: 'Check availability' }));
+  expect(screen.getByText('Unavailable')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
 
   await waitFor(() =>
     expect(mocks.errorToast).toHaveBeenCalledExactlyOnceWith({
@@ -168,7 +199,7 @@ it('shows a room conflict as a toast and keeps the assignment form ready to retr
   expect(screen.getByRole('combobox', { name: /slot/i })).toHaveValue(
     'Morning assessment · 09:00 AM–10:00 AM'
   );
-  expect(screen.getByRole('button', { name: 'Check availability' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled();
   expect(mocks.confirm).not.toHaveBeenCalled();
 });
 
@@ -188,11 +219,12 @@ it('retries the same selected booking and confirmation key after an uncertain re
   mocks.confirm.mockRejectedValueOnce({ status: 'FETCH_ERROR' });
   mocks.confirm.mockResolvedValueOnce({ bookedCount: 1, session: sessionResponse });
   await fillAssignment();
-  fireEvent.click(screen.getByRole('button', { name: 'Check availability' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Assign slot' }));
 
   const retry = await screen.findByRole('button', { name: 'Retry confirmation' });
   expect(screen.getByRole('combobox', { name: /slot/i })).toBeDisabled();
+  expect(screen.getByRole('combobox', { name: /Institute room/ })).toBeDisabled();
   fireEvent.click(retry);
 
   await waitFor(() => expect(mocks.saved).toHaveBeenCalledOnce());
@@ -220,7 +252,7 @@ it('retries the same selected booking and confirmation key after an uncertain re
 it('requires an interviewer before previewing an interview slot', async () => {
   mocks.slotType = 'individualInterview';
   await fillAssignment();
-  fireEvent.click(screen.getByRole('button', { name: 'Check availability' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
 
   expect(await screen.findByText('Select an interviewer')).toBeVisible();
   expect(mocks.preview).not.toHaveBeenCalled();

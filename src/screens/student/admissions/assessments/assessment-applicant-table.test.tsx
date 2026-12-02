@@ -1,6 +1,7 @@
 import type { AssessmentRosterItem } from 'src/redux/student/admissions/admission-assessment-roster-api';
 
 import { it, vi, expect } from 'vitest';
+import { GlobalIcons } from 'src/utils/icons';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { renderWithProviders } from 'src/test/test-utils';
@@ -19,7 +20,9 @@ vi.mock('./use-assessment-permissions', () => ({
     waive: true,
   }),
 }));
-vi.mock('src/components/iconify', () => ({ Iconify: () => <span /> }));
+vi.mock('src/components/iconify', () => ({
+  Iconify: ({ icon }: { icon: string }) => <span data-icon={icon} />,
+}));
 
 const row = (id: string, overrides: Partial<AssessmentRosterItem> = {}): AssessmentRosterItem => ({
   applicationId: `application-${id}`,
@@ -99,8 +102,60 @@ it('places Status before the final Actions column and opens read-only details fr
   const headers = screen.getAllByRole('columnheader').map((header) => header.textContent?.trim());
   expect(headers.slice(-2)).toEqual(['Status', 'Actions']);
   expect(screen.queryByRole('columnheader', { name: /^Next Action\b/ })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'View details for History action' }));
+  const viewDetails = screen.getByRole('button', { name: 'View details for History action' });
+  expect(viewDetails.querySelector('[data-icon]')).toHaveAttribute('data-icon', GlobalIcons.eye);
+  fireEvent.click(viewDetails);
   expect(onDetails).toHaveBeenCalledOnce();
+});
+
+it.each([
+  { slotName: undefined, label: 'Entrance Exam for admission' },
+  {
+    slotName: 'School exam · Entrance Exam for admission · 02 Nov 2026',
+    label: 'School exam · Entrance Exam for admission · 02 Nov 2026',
+  },
+])('opens the selected historical session with its display label $label', ({ slotName, label }) => {
+  const onOpenSlot = vi.fn();
+  const onDetails = vi.fn();
+  const attempt = {
+    id: 'attempt-1',
+    createdAt: '2026-11-01T09:00:00Z',
+    attemptNumber: 1,
+    attendance: 'present' as const,
+    status: 'completed' as const,
+    outcome: 'passed' as const,
+    concurrencyStamp: 'stamp',
+    sessionName: 'School exam · Entrance Exam for admission · 02 Nov 2026',
+    slotName,
+    sessionId: 'old-session',
+  };
+  renderWithProviders(
+    <ThemeProvider theme={createTheme(defaultSettings)}>
+      <AssessmentApplicantTable
+        items={[
+          row('Historical student', {
+            isActive: false,
+            assessment: {
+              ...assessmentResponse,
+              attempts: [
+                attempt,
+                { ...attempt, id: 'attempt-2', attemptNumber: 2, sessionId: 'new-session', sessionName: 'Later slot' },
+              ],
+            },
+          }),
+        ]}
+        selectedSessionId="old-session"
+        canAdvance
+        onAction={vi.fn()}
+        onDetails={onDetails}
+        onOpenSlot={onOpenSlot}
+      />
+    </ThemeProvider>
+  );
+  const slot = screen.getByRole('button', { name: label });
+  fireEvent.click(slot);
+  expect(onOpenSlot).toHaveBeenCalledExactlyOnceWith('old-session');
+  expect(onDetails).not.toHaveBeenCalled();
 });
 
 it('names the column visibility toggle without duplicating the select-all checkbox', () => {

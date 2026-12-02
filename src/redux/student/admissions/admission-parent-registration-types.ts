@@ -58,6 +58,8 @@ export type PublicParentRegistrationContext = {
   snapshotToken: string;
   canEdit: boolean;
   canHandIn: boolean;
+  academicYearStartDate?: string | null;
+  minimumAgeYears?: number | null;
   notes: string | null;
   definition: ParentRegistrationDefinition;
   values: ParentRegistrationValue[];

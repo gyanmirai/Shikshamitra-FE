@@ -2,13 +2,15 @@ import type { IColumn, ICustomizableTableProps } from 'src/components/customizab
 import type { AssessmentRosterItem } from 'src/redux/student/admissions/admission-assessment-roster-api';
 
 import { Label } from 'src/components/label';
-import { Iconify } from 'src/components/iconify';
+import { GlobalIcons } from 'src/utils/icons';
 import { useResponsive } from 'src/hooks/use-responsive';
 import CustomTooltip from 'src/components/custom-tooltip';
+import { Box, Link, Checkbox, Typography } from '@mui/material';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { Box, Link, Checkbox, Typography, IconButton } from '@mui/material';
+import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 
 import { ADMISSION_PAGE_SIZES } from '../admission-page-sizes';
+import { formatAssessmentSlotName } from './assessment-slot-name';
 import { useAssessmentPermissions } from './use-assessment-permissions';
 import { getPrimaryAssessmentAction } from './assessment-workbench-model';
 import {
@@ -185,11 +187,10 @@ export function AssessmentApplicantTable({
       isFilter: true,
       filterType: 'string',
       minWidth: 150,
-      render: (_, data) => {
-        const attempt = displayAttempt(data as AssessmentRosterItem);
-        const name = attempt?.sessionName;
-        const id = attempt?.sessionId;
-        if (!id || !name || !onOpenSlot) return name ?? '—';
+      render: (value, data) => {
+        const name = typeof value === 'string' ? value : '';
+        const id = displayAttempt(data as AssessmentRosterItem)?.sessionId;
+        if (!id || !name || !onOpenSlot) return name || '—';
         return (
           <Link
             component="button"
@@ -261,8 +262,8 @@ export function AssessmentApplicantTable({
     {
       id: 'actions',
       label: 'Actions',
-      align: 'right',
-      headerAlign: 'right',
+      headerAlign: 'left',
+      align: 'left',
       isSort: false,
       isFilter: false,
       excludeFromExport: true,
@@ -295,29 +296,26 @@ export function AssessmentApplicantTable({
           cancel: 'mdi:calendar-remove-outline',
           waive: 'mdi:calendar-minus-outline',
           continue: 'mdi:arrow-right-circle-outline',
-          details: 'mdi:eye-outline',
+          details: GlobalIcons.eye,
         };
         const label = action ? labels[action] : 'View details';
         return (
-          <CustomTooltip title={label} arrow>
-            <span>
-              <IconButton
-                size="small"
-                color="inherit"
-                sx={{ color: 'text.secondary', width: { xs: 44, sm: 30 }, height: { xs: 44, sm: 30 } }}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  if (action) onAction(row, action);
-                  else onDetails(row);
-                }}
-                aria-label={`${label} for ${row.applicantName}`}
-                disabled={!!startingStageId}
-                loading={startingStageId === row.stageInstanceId}
-              >
-                <Iconify icon={icons[action ?? 'details']} width={20} aria-hidden />
-              </IconButton>
-            </span>
-          </CustomTooltip>
+          <AdaptiveThreeDotsActions
+            actions={[
+              {
+                id: action ?? 'details',
+                label,
+                ariaLabel: `${label} for ${row.applicantName}`,
+                icon: icons[action ?? 'details'],
+                disabled: !!startingStageId,
+                loading: startingStageId === row.stageInstanceId,
+                onClick: () => (action ? onAction(row, action) : onDetails(row)),
+              },
+            ]}
+            sx={{
+              '& .MuiIconButton-root': { width: { xs: 44, sm: 30 }, height: { xs: 44, sm: 30 } },
+            }}
+          />
         );
       },
     },
@@ -327,7 +325,7 @@ export function AssessmentApplicantTable({
     return {
       ...row,
       id: row.stageInstanceId,
-      sessionName: attempt?.sessionName ?? '',
+      sessionName: attempt?.slotName ?? formatAssessmentSlotName(attempt?.sessionName),
       attendance: assessmentAttendanceLabels[getAssessmentRosterDisplay(row, attempt).attendance],
     };
   });

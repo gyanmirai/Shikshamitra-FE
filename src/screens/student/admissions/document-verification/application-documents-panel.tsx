@@ -5,7 +5,7 @@ import type {
   ApplicationDocumentVerification,
 } from 'src/redux/student/admissions/admission-document-types';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
@@ -13,8 +13,7 @@ import { Iconify } from 'src/components/iconify';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { skeletonReducedMotionSx } from 'src/theme/styles/skeleton';
-import { Box, Card, Stack, Button, Skeleton, Typography } from '@mui/material';
-import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
+import { Box, Card, Alert, Stack, Button, Skeleton, Typography } from '@mui/material';
 import { useGetApplicationDocumentsQuery } from 'src/redux/student/admissions/admission-document-verification-api';
 
 import { AdmissionQueryError } from '../admission-query-error';
@@ -28,6 +27,11 @@ import { AdmissionFormToolbarIcon } from '../form-print/admission-form-toolbar-i
 import { useApplicationStageReadiness } from '../application-detail/application-stage-readiness';
 import { ParentRegistrationPanel } from '../application-detail/parent-registration/parent-registration-panel';
 import { AdmissionFamilyNotificationAction } from '../application-detail/admission-family-notification-action';
+import {
+  getDocumentStageBlockers,
+  documentOnboardingReminder,
+  hasDeferredRequiredDocuments,
+} from './document-stage-guidance';
 
 import type { DocumentAction } from './document-action-model';
 import type { ApplicationStageReadinessHandler } from '../application-detail/application-stage-readiness';
@@ -60,6 +64,7 @@ export function ApplicationDocumentsPanel({
   onReadinessChange?: ApplicationStageReadinessHandler;
 }) {
   const permissions = useDocumentPermissions();
+  const reminderId = useId();
   const [parentMutationBusy, setParentMutationBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const grants = useSelector((state: RootState) => state.auth.permissions);
@@ -78,7 +83,8 @@ export function ApplicationDocumentsPanel({
   } | null>(null);
   const summary = query.currentData;
   const initialLoading = !summary && (query.isLoading || query.isFetching);
-  const refreshInHeader = historical && stage.status === 2 && headerActions !== undefined;
+  const refreshInHeader = headerActions !== undefined;
+  const showLocalRefresh = !refreshInHeader && permissions.view;
   const refreshChecklist = async () => {
     if (refreshing || query.isFetching || advancing) return;
     setRefreshing(true);
@@ -101,11 +107,17 @@ export function ApplicationDocumentsPanel({
           requirement.canWaive
       )
     );
+  const stageBlockers =
+    summary && !readOnly && !summary.canComplete ? getDocumentStageBlockers(summary) : [];
+  const documentsDeferred = Boolean(
+    summary && !readOnly && !query.isError && hasDeferredRequiredDocuments(summary)
+  );
   useApplicationStageReadiness(onReadinessChange, {
     stageId: stage.id,
     canComplete: Boolean(!historical && permissions.view && summary?.canComplete && !query.isError),
     busy: disabled || query.isFetching || advancing || Boolean(selected) || parentMutationBusy,
     concurrencyStamp: summary?.concurrencyStamp,
+    documentsDeferred,
   });
   return (
     <Card
@@ -140,49 +152,19 @@ export function ApplicationDocumentsPanel({
         spacing={2}
         sx={layout === 'table' ? { flex: 1, minWidth: 0, minHeight: 0 } : undefined}
       >
-        {!refreshInHeader && (
+        {(showStageTitle || showLocalRefresh) && (
           <Stack
             direction="row"
             justifyContent={showStageTitle ? 'space-between' : 'flex-end'}
             alignItems="center"
             gap={1}
           >
-            <Stack direction="row" alignItems="center" sx={{ minWidth: 0 }}>
-              {showStageTitle && (
-                <Typography variant="h6" sx={{ overflowWrap: 'anywhere' }}>
-                  {stage.name}
-                </Typography>
-              )}
-              <InfoTooltipIcon
-                label="Document verification help"
-                title={
-                  <Stack spacing={1}>
-                    <Typography variant="body2">
-                      {layout === 'table'
-                        ? 'Upload documents from the table, then open a preview to approve or reject. Rejection requires a reason. History and Download are in More.'
-                        : 'Collect and review the required documents. Rejection requires a reason. Open document history to review previous versions and decisions.'}
-                    </Typography>
-                    {summary?.policy?.requireIndependentReview && (
-                      <Typography variant="body2">
-                        A different authorized reviewer must check collected evidence.
-                      </Typography>
-                    )}
-                    {summary?.blockers.map((blocker) => (
-                      <Typography key={blocker} variant="body2">
-                        {blocker}
-                      </Typography>
-                    ))}
-                    {summary?.canComplete && summary.blockers.length > 0 && (
-                      <Typography variant="body2">
-                        Your workflow allows continuation. Complete pending documents in Student
-                        Onboarding before activation.
-                      </Typography>
-                    )}
-                  </Stack>
-                }
-              />
-            </Stack>
-            {permissions.view && (
+            {showStageTitle && (
+              <Typography variant="h6" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                {stage.name}
+              </Typography>
+            )}
+            {showLocalRefresh && (
               <Button
                 size="small"
                 disabled={query.isFetching || advancing}
@@ -264,8 +246,18 @@ export function ApplicationDocumentsPanel({
                 }
               />
             )}
+            {stageBlockers.length > 0 && (
+              <Alert severity="warning" variant="outlined">
+                {stageBlockers.map((blocker) => (
+                  <Typography key={blocker} variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                    {blocker}
+                  </Typography>
+                ))}
+              </Alert>
+            )}
             <DocumentChecklistContent
               layout={layout}
+              showStageGuidance={false}
               summary={summary}
               permissions={permissions}
               disabled={disabled || query.isFetching || advancing || parentMutationBusy}
@@ -276,10 +268,16 @@ export function ApplicationDocumentsPanel({
               }
             />
             {showCompletionAction && !historical && summary.isActive && canAdvance && (
-              <Stack direction="row">
+              <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap">
+                {documentsDeferred && (
+                  <Typography id={reminderId} variant="body2" color="text.secondary">
+                    {documentOnboardingReminder}
+                  </Typography>
+                )}
                 <Button
                   size="small"
                   variant="contained"
+                  aria-describedby={documentsDeferred ? reminderId : undefined}
                   disabled={
                     !summary.canComplete ||
                     query.isFetching ||

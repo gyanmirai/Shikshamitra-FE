@@ -1,4 +1,4 @@
-import { Chip, TextField, Autocomplete } from '@mui/material';
+import { Chip, TextField, Autocomplete, createFilterOptions } from '@mui/material';
 
 import { renderRoomGroup, renderRoomOption } from './room-option-renderers';
 
@@ -12,10 +12,16 @@ interface GroupedRoomSelectorProps {
   value: RoomOption | RoomOption[] | null;
   multiple?: boolean;
   loading?: boolean;
+  disabled?: boolean;
+  showRoomNameOnly?: boolean;
+  noOptionsText?: string;
   error?: boolean;
   helperText?: string;
+  onBlur?: React.FocusEventHandler<HTMLInputElement | HTMLTextAreaElement>;
   onChange: (value: RoomOption | RoomOption[] | null) => void;
 }
+
+const filterRooms = createFilterOptions<RoomOption>({ stringify: (option) => option.label });
 
 export function GroupedRoomSelector({
   name,
@@ -25,8 +31,12 @@ export function GroupedRoomSelector({
   value,
   multiple = false,
   loading = false,
+  disabled = false,
+  showRoomNameOnly = false,
+  noOptionsText,
   error = false,
   helperText = '',
+  onBlur,
   onChange,
 }: GroupedRoomSelectorProps) {
   return (
@@ -36,10 +46,14 @@ export function GroupedRoomSelector({
       disableCloseOnSelect={multiple}
       size="small"
       loading={loading}
+      disabled={disabled}
+      noOptionsText={noOptionsText}
       options={options}
       value={value}
       groupBy={(option) => option.group}
-      getOptionLabel={(option) => option.label}
+      getOptionKey={(option) => option.id}
+      getOptionLabel={(option) => (showRoomNameOnly ? option.roomName : option.label)}
+      filterOptions={filterRooms}
       isOptionEqualToValue={(option, selected) => option.id === selected.id}
       onChange={(_event, nextValue) => onChange(nextValue)}
       slotProps={{
@@ -60,6 +74,7 @@ export function GroupedRoomSelector({
           {...params}
           name={name}
           label={label}
+          onBlur={onBlur}
           inputProps={{ ...params.inputProps, 'aria-required': required }}
           InputLabelProps={{ required }}
           error={error}

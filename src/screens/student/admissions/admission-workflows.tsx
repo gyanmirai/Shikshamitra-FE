@@ -170,8 +170,8 @@ export default function AdmissionWorkflowsScreen() {
               ) : undefined
             }
             getRowAction={(row) => ({
-              label: `Preview ${(row as AdmissionWorkflow).name}`,
-              onClick: () => actions.navigate(row as AdmissionWorkflow, 'preview'),
+              label: `View ${(row as AdmissionWorkflow).name}`,
+              onClick: () => actions.navigate(row as AdmissionWorkflow),
               disabled: Boolean(actions.pendingNavigationId),
             })}
             rowProps={(row) => ({

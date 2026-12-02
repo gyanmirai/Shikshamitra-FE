@@ -287,6 +287,8 @@ export type AdmissionApplicationForm = {
   status: 0 | 1 | 2;
   submittedAt?: string | null;
   academicYearId: string;
+  academicYearStartDate?: string | null;
+  minimumAgeYears?: number | null;
   definition: {
     printSettings?: AdmissionFormPrintSettings | null;
     inheritance?: AdmissionFormInheritance | null;

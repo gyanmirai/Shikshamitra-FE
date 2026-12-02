@@ -11,6 +11,7 @@ import * as Yup from 'yup';
 import { useFormik } from 'formik';
 import { GlobalIcons } from 'src/utils/icons';
 import { useRef, useState, useEffect } from 'react';
+import { Iconify } from 'src/components/iconify';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { FormSectionCard, FormFieldSpacing } from 'src/components/form-section-card';
 import AdmissionRuntimeField from 'src/screens/student/admissions/admission-runtime-field';
@@ -238,14 +239,16 @@ export default function PublicAdmissionInquiryScreen({ token }: { token: string 
               sx={{ width: 64, height: 64, objectFit: 'contain' }}
             />
           )}
-          <Box>
-            <Typography variant="h4" component="h1">
-              Admission inquiry
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Choose a class to check admission availability, then share your details.
-            </Typography>
-          </Box>
+          {!submitted && (
+            <Box>
+              <Typography variant="h4" component="h1">
+                Admission inquiry
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Choose a class to check admission availability, then share your details.
+              </Typography>
+            </Box>
+          )}
           {loading && <CircularProgress size={28} aria-label="Loading inquiry form" />}
           {error && (
             <StudentFeedback
@@ -401,13 +404,26 @@ export default function PublicAdmissionInquiryScreen({ token }: { token: string 
             </>
           )}
           {submitted && (
-            <StudentFeedback
-              notificationKey="STU-0680"
-              presentation="persistent"
-              severity="success"
+            <Stack
+              role="status"
+              spacing={2}
+              alignItems="center"
+              textAlign="center"
+              sx={{ py: { xs: 3, sm: 4 } }}
             >
-              Thank you. Your inquiry has been received. The school will contact you.
-            </StudentFeedback>
+              <Iconify
+                icon="mdi:check-circle-outline"
+                width={54}
+                color="success.main"
+                aria-hidden
+              />
+              <Typography variant="h5" component="h1">
+                Thank you!
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Your inquiry has been received. The school will contact you soon.
+              </Typography>
+            </Stack>
           )}
         </Stack>
       </Card>
@@ -699,6 +715,7 @@ function InquiryForm({
                               fields={fields}
                               offering={offering}
                               optionsResolved
+                              enableNativeCameraCapture
                               key={field.code}
                               onBusyChange={(busy) => onPhotoReading(field.code, busy)}
                               field={field}

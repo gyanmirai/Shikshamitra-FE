@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import dayjs from 'dayjs';
 import { useEffect } from 'react';
 import { it, vi, expect, beforeEach } from 'vitest';
-import { act, render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, within, fireEvent } from '@testing-library/react';
 
 import AdmissionInquiriesScreen from './admission-inquiries';
 import { loadInquiryOverviewForm } from './inquiry-management/inquiry-overview-loader';
@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
   canView: false,
   canManage: false,
   openEditor: vi.fn(),
+  openHistory: vi.fn(),
   linked: undefined as { id: string; applicantName: string } | undefined,
   linkedFetching: false,
   board: '',
@@ -46,6 +47,7 @@ vi.mock('react-redux', () => ({
   useDispatch: () => vi.fn(),
   useSelector: (select: (value: unknown) => unknown) =>
     select({
+      confirmPopup: { isChanges: false },
       auth: {
         permissions: [
           { name: 'Students.Admissions.Inquiries.View', isGranted: state.canView },
@@ -162,10 +164,20 @@ vi.mock('./inquiry-management/inquiry-saved-details', () => ({
   ),
 }));
 vi.mock('./inquiry-management/admission-inquiry-columns', () => ({
-  buildAdmissionInquiryColumns: ({ onManage }: { onManage: (inquiry: unknown) => void }) => {
+  buildAdmissionInquiryColumns: ({
+    onManage,
+    onHistory,
+  }: {
+    onManage: (inquiry: unknown) => void;
+    onHistory: (inquiry: unknown) => void;
+  }) => {
     state.openEditor.mockImplementation(onManage);
+    state.openHistory.mockImplementation(onHistory);
     return [];
   },
+}));
+vi.mock('./inquiry-management/inquiry-timeline', () => ({
+  InquiryTimeline: () => <div>Timeline and Communications</div>,
 }));
 vi.mock('./admission-query-error', () => ({
   AdmissionQueryError: () => <div role="alert">Could not load inquiries</div>,
@@ -245,6 +257,31 @@ it('keeps the worklist mounted while presenting the handoff recovery dialog', ()
   expect(state.dismissIssue).toHaveBeenCalledOnce();
   expect(state.push).not.toHaveBeenCalled();
 });
+
+it.each(['header', 'Escape', 'backdrop'] as const)(
+  'dismisses footerless Handling History through %s',
+  (method) => {
+    const inquiry = { id: 'inquiry-1', applicantName: 'Example applicant' };
+    Object.assign(state, {
+      board: 'board',
+      medium: 'medium',
+      scopeLoading: false,
+      data: { items: [inquiry], totalCount: 1 },
+    });
+    render(<AdmissionInquiriesScreen />);
+    act(() => state.openHistory(inquiry));
+    const dialog = screen.getByRole('dialog', { name: 'Handling History: Example applicant' });
+    expect(within(dialog).getByText('Timeline and Communications')).toBeVisible();
+    const close = within(dialog).getByRole('button', { name: /^close$/i });
+    if (method === 'header') fireEvent.click(close);
+    if (method === 'Escape') fireEvent.keyDown(close, { key: 'Escape' });
+    if (method === 'backdrop') {
+      fireEvent.mouseDown(dialog.parentElement!);
+      fireEvent.click(dialog.parentElement!);
+    }
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  }
+);
 
 it('applies and clears a server date interval without dropping academic or table filters', () => {
   Object.assign(state, {
