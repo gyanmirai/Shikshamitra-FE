@@ -1,5 +1,5 @@
-import type { ReactElement } from 'react';
 import type { Dayjs } from 'dayjs';
+import type { ReactElement } from 'react';
 
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
@@ -17,6 +17,8 @@ const render = (ui: ReactElement) =>
 
 const state = vi.hoisted(() => ({
   preview: vi.fn(),
+  layouts: {} as any,
+  saveLayout: vi.fn(),
   exportHook: vi.fn(),
   export: vi.fn(),
   download: vi.fn(),
@@ -35,7 +37,11 @@ vi.mock('src/screens/hr/hooks/use-hr-table-export', () => ({
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 vi.mock('src/components/toast', () => ({ shikshaMitraToast: { success: state.successToast } }));
 vi.mock('react-redux', () => ({ useSelector: () => [] }));
-vi.mock('src/redux/hr/payslip-api', () => ({ useGetPayslipSettingsQuery: () => ({}) }));
+vi.mock('src/redux/hr/payslip-api', () => ({
+  useGetPayslipSettingsQuery: () => ({}),
+  useGetPayrollRegisterLayoutsQuery: () => state.layouts,
+  useSavePayrollRegisterLayoutMutation: () => [state.saveLayout],
+}));
 vi.mock('src/redux/hr/employeeApi', () => ({ useLazyGetEmployeeOptionsQuery: () => [vi.fn()] }));
 vi.mock('src/components/paginated-search-select', () => ({ PaginatedSearchSelect: () => null }));
 vi.mock('@mui/x-date-pickers', async () => {
@@ -62,6 +68,7 @@ vi.mock('../../reports/components/HrReportPreviewTable', () => ({
   HrReportPreviewTable: ({ preview, operationalProps, headerAction, onExport }: any) => (
     <div>
       {operationalProps.headerContent}
+      {operationalProps.columnsControl}
       {preview?.reportType}
       {headerAction}
       {operationalProps.error && (
@@ -124,6 +131,8 @@ describe('salary document previews', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     state.preview.mockReset();
+    state.layouts = {};
+    state.saveLayout.mockReset();
     state.export.mockReset();
     state.exportHook.mockClear();
     state.download.mockReset();
@@ -136,6 +145,39 @@ describe('salary document previews', () => {
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
+  });
+
+  it('applies the saved layout, reorders optional columns and saves the same order', async () => {
+    state.layouts = {
+      currentData: {
+        school: { columns: ['designation', 'grossSalary'], concurrencyStamp: 'school-revision' },
+        personal: { columns: ['grossSalary', 'designation'], concurrencyStamp: 'personal-revision' },
+        canManageSchool: false,
+      },
+      refetch: () => ({ unwrap: async () => undefined }),
+    };
+    state.saveLayout.mockReturnValue({ unwrap: async () => undefined });
+    state.preview.mockReturnValue({
+      abort: vi.fn(),
+      unwrap: async () => ({ reportType: 'Saved payroll' }),
+    });
+    render(<SalaryDocumentsWorkspace kind="register" />);
+    await settlePreview();
+    expect(state.preview.mock.calls[0][0].columns.slice(-2)).toEqual(['grossSalary', 'designation']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Columns' }));
+    expect(screen.queryByRole('button', { name: 'Save school layout' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Move Designation up' }));
+    await settlePreview();
+    const displayedColumns = state.preview.mock.calls.at(-1)?.[0].columns;
+    expect(displayedColumns.slice(-2)).toEqual(['designation', 'grossSalary']);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save personal layout' }));
+    });
+    expect(state.saveLayout).toHaveBeenCalledWith({
+      target: 'personal',
+      layout: { columns: displayedColumns, concurrencyStamp: 'personal-revision' },
+    });
   });
 
   it('sends register sorting to the server rather than sorting only the visible page', async () => {

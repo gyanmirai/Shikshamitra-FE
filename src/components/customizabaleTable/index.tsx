@@ -84,6 +84,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
   onServerSearch,
   columnVisibility: controlledColumnVisibility,
   onColumnVisibilityChange,
+  columnsControl,
   onVisibleColumnsChange,
   onServerFilter,
   onSortChange,
@@ -555,6 +556,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
               exportLabel={exportLabel}
               isSearch={isSearch}
               showColumns={showColumns ?? isFilter}
+              columnsControl={columnsControl}
               showExport={showExport ?? isFilter}
               showFullScreen={showFullScreen ?? isFilter}
               exportFormats={exportFormats}
@@ -1036,6 +1038,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
       exportError,
       externalFiltersActive,
       showColumns,
+      columnsControl,
       showExport,
       showFullScreen,
       variant,

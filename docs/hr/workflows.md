@@ -3,7 +3,7 @@ module: hr
 domain: workflows
 content_type: Reference
 status: canonical
-updated_on: 2026-11-19
+updated_on: 2026-12-02
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -770,9 +770,13 @@ Monthly issuance retains its existing immutable PDF workflow.
 Employee Statements places staff, pay-period filters, range shortcuts, and document options in the shared table header.
 Table search and column filters apply to the statement results, while the shared Columns and Export controls manage the preview.
 The table header shows period totals or displayed row totals when table criteria are active.
-School Payroll Register uses the shared full-height table with a single payroll month, document column options, and refresh in the header.
-Search staff or payroll details in the table toolbar, and use Columns and Export alongside the search.
-The header shows totals for the selected month or the displayed rows when table criteria are active.
+School Payroll Register uses the shared full-height table with a single payroll month and refresh in the header.
+Use Columns in the table toolbar to apply the school or personal layout, select optional columns and reorder them.
+An authorized school-wide payslip settings manager can save the shared layout.
+Any authorized register reader can save a personal copy for the same school and reuse it across devices.
+Search staff or payroll details in the toolbar and use the existing Export action for Excel or PDF.
+The register shows finalized coverage within the operator's staff scope and totals for all matching finalized rows across pages.
+The generated file describes included payroll amounts for review and manual handoff.
 Sidebar links carry the selected payroll month to the destination, and leaving a report page stops its preview requests and export polling.
 Report previews start when the selection is valid, cancel obsolete requests and reject stale responses.
 Typed search keeps its debounce.
