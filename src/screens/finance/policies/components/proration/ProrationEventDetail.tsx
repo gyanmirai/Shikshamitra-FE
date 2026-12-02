@@ -43,17 +43,15 @@ export function ProrationEventDetail({
   return (
     <Stack spacing={0.5} alignItems="flex-start">
       <Label
-        color={
-          !enabled
-            ? 'default'
-            : daily
-              ? 'primary'
-              : monthly
-                ? 'info'
-                : fullMonth
-                  ? 'warning'
-                  : 'default'
-        }
+        color={enabled && daily ? 'primary' : enabled && monthly ? 'info' : 'default'}
+        sx={{
+          maxWidth: 1,
+          height: 'auto',
+          minHeight: 24,
+          py: 0.25,
+          lineHeight: 1.2,
+          whiteSpace: 'normal',
+        }}
       >
         {label}
       </Label>

@@ -77,7 +77,18 @@ describe('refund approval and rejection', () => {
 
   it('allows rejection with a reason without requiring a payment method', async () => {
     const onClose = vi.fn();
-    render(<FeeRefundReasonApprovalForm mode="Reject" onClose={onClose} />);
+    render(
+      <FeeRefundReasonApprovalForm
+        mode="Reject"
+        student={{ name: 'Sample Student', grNo: '001026', rollNo: '07', class: 'Class 8', division: 'A' }}
+        onClose={onClose}
+      />
+    );
+    expect(screen.getByText('Student Details')).toBeVisible();
+    expect(screen.getByText('Sample Student')).toBeVisible();
+    expect(screen.getByText('001026')).toBeVisible();
+    expect(screen.getByText('07')).toBeVisible();
+    expect(screen.getByText('Class 8 / A')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
     await screen.findByText('Reason is required');
     expect(onClose).not.toHaveBeenCalled();

@@ -20,13 +20,23 @@ const columns: IColumn[] = [
     render: (value) => formatNumber(value, 'INR', { fractionDigits: 2 }),
   })),
 ];
-export default function AdjustmentPreview({ lines }: { lines: AdjustmentApplicationLineInput[] }) {
+const installmentReductionColumns = columns.map((column) =>
+  column.id === 'appliedAmount' ? { ...column, label: 'Adjusted amount' } : column
+);
+
+export default function AdjustmentPreview({
+  lines,
+  isInstallmentReduction = false,
+}: {
+  lines: AdjustmentApplicationLineInput[];
+  isInstallmentReduction?: boolean;
+}) {
   return (
     <CustomizableTable
       tableId="adjustment-allocation-preview"
-      tableTitle="Adjustment allocation preview"
+      tableTitle={isInstallmentReduction ? 'Adjusted installments' : 'Adjustment allocation preview'}
       variant="embedded"
-      columns={columns}
+      columns={isInstallmentReduction ? installmentReductionColumns : columns}
       data={lines}
       showToolbar={false}
       isPagination={false}

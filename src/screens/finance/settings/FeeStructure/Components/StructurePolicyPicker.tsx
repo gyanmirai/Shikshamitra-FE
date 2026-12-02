@@ -3,13 +3,17 @@ import type {
   StructureCandidate,
 } from 'src/redux/finance/feeStructureWorkspace';
 
-import { useRef, useState, useEffect, useCallback } from 'react';
 import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
-import { DefaultIndicator } from 'src/screens/finance/components/DefaultIndicator';
 import { shikshaMitraToast } from 'src/components/toast';
-import FinanceFormSkeleton from 'src/screens/finance/components/FinanceFormSkeleton';
+import { EmptyContent } from 'src/components/empty-content';
+import { useRef, useState, useEffect, useCallback } from 'react';
+import { SearchNotFound } from 'src/components/search-not-found';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+import { DefaultIndicator } from 'src/screens/finance/components/DefaultIndicator';
+import FinanceFormSkeleton from 'src/screens/finance/components/FinanceFormSkeleton';
 import {
   Box,
   List,
@@ -21,6 +25,7 @@ import {
   ListItem,
   TextField,
   Typography,
+  DialogActions,
   ListItemButton,
   CircularProgress,
 } from '@mui/material';
@@ -64,6 +69,7 @@ export default function StructurePolicyPicker({
   const { key, label, description } = family;
   const [search, setSearch] = useState('');
   const [previewVersionId, setPreviewVersionId] = useState<string>();
+  const searchInput = useRef<HTMLInputElement>(null);
   const refreshOnClose = useRef(false);
   const previewPane = useRef<HTMLDivElement>(null);
   const markCatalogForRefresh = useCallback(() => {
@@ -72,8 +78,9 @@ export default function StructurePolicyPicker({
   const query = search.trim().toLowerCase();
   const attachedVersionId = candidate[`${key}PolicyVersionId`]?.trim().toLowerCase();
   const attachedPolicyId = candidate[`${key}PolicyId`]?.trim().toLowerCase();
-  const options = settings.policies
-    .filter((policy) => policy.family === key && policy.name.toLowerCase().includes(query))
+  const familyPolicies = settings.policies.filter((policy) => policy.family === key);
+  const options = familyPolicies
+    .filter((policy) => policy.name.toLowerCase().includes(query))
     .map((policy) => {
       const selected = attachedVersionId
         ? policy.versionId.trim().toLowerCase() === attachedVersionId
@@ -107,6 +114,7 @@ export default function StructurePolicyPicker({
           : undefined;
       return { policy, selected, eligible, refundHeads, coverage };
     });
+  const filteredEmpty = Boolean(query && familyPolicies.length && !options.length);
   const preview =
     options.find(({ policy }) => policy.versionId === previewVersionId) ??
     options.find(({ selected }) => selected) ??
@@ -124,6 +132,7 @@ export default function StructurePolicyPicker({
   };
 
   const select = (versionId: string) => {
+    if (busy || !canSelect) return;
     onChange(key, versionId);
     if (versionId) shikshaMitraToast.success({ message: `${label} added to this draft.` });
     close();
@@ -140,13 +149,14 @@ export default function StructurePolicyPicker({
       guardUnsavedChanges={false}
       disableClose={busy}
       handleClose={close}
+      paperProps={{ sx: { mx: 2, width: (theme) => `calc(100% - ${theme.spacing(4)})` } }}
     >
-      <DialogScrollContent>
+      <DialogScrollContent sx={{ overflow: 'visible' }}>
         <Box
           sx={{
             display: 'grid',
             gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(280px, 2fr) minmax(0, 3fr)' },
-            height: { md: 'min(620px, calc(100dvh - 160px))' },
+            height: { md: 'clamp(240px, calc(100dvh - 224px), 620px)' },
             gap: 2,
           }}
         >
@@ -154,8 +164,12 @@ export default function StructurePolicyPicker({
             variant="outlined"
             sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}
           >
-            <Stack spacing={1} sx={{ p: 1.5, borderBottom: 1, borderColor: 'divider' }}>
+            <Stack
+              spacing={1}
+              sx={{ flexShrink: 0, p: 1.5, borderBottom: 1, borderColor: 'divider' }}
+            >
               <TextField
+                inputRef={searchInput}
                 size="small"
                 label="Search policies"
                 value={search}
@@ -166,7 +180,12 @@ export default function StructurePolicyPicker({
                 <Alert
                   severity="error"
                   action={
-                    <Button size="small" onClick={catalog.retry} disabled={busy}>
+                    <Button
+                      size="small"
+                      onClick={catalog.retry}
+                      disabled={busy}
+                      startIcon={<Iconify icon={GlobalIcons.refresh} />}
+                    >
                       Retry
                     </Button>
                   }
@@ -175,9 +194,13 @@ export default function StructurePolicyPicker({
                 </Alert>
               )}
             </Stack>
-            <Box sx={{ minHeight: 0, maxHeight: { xs: '32dvh', md: 'none' }, overflowY: 'auto' }}>
+            <Scrollbar
+              ariaLabel={`${label} choices scroll area`}
+              autoHide={false}
+              sx={{ flex: 1, maxHeight: { xs: '32dvh', md: 'none' } }}
+            >
               {options.length > 0 ? (
-                <List disablePadding aria-label={`${label} choices`}>
+                <List disablePadding aria-label={`${label} choices`} sx={{ maxHeight: 'none' }}>
                   {options.map(({ policy, selected, eligible, refundHeads, coverage }) => {
                     const identity = `${policy.name} version ${policy.versionNumber}`;
                     const isPreviewed = shownVersionId === policy.versionId;
@@ -197,6 +220,9 @@ export default function StructurePolicyPicker({
                         sx={{
                           gap: 1,
                           pr: 1.5,
+                          borderInlineStart: '3px solid',
+                          borderInlineStartColor: (theme) =>
+                            isPreviewed ? (theme.vars ?? theme).palette.primary.main : 'transparent',
                           bgcolor: isPreviewed ? 'action.selected' : undefined,
                           '&:hover, &:focus-within': {
                             bgcolor: isPreviewed ? 'action.selected' : 'action.hover',
@@ -207,6 +233,9 @@ export default function StructurePolicyPicker({
                           component="button"
                           type="button"
                           aria-label={`Preview ${identity}`}
+                          aria-description={
+                            key !== 'collection' && policy.isDefault ? 'Default policy' : undefined
+                          }
                           aria-pressed={isPreviewed}
                           onClick={() => setPreviewVersionId(policy.versionId)}
                           sx={{
@@ -236,7 +265,7 @@ export default function StructurePolicyPicker({
                                 {policy.name}
                               </Typography>
                               {key !== 'collection' && policy.isDefault && (
-                                <DefaultIndicator label="Default policy" />
+                                <DefaultIndicator label="Default policy" decorative />
                               )}
                             </Stack>
                             {key === 'collection' && (
@@ -268,11 +297,11 @@ export default function StructurePolicyPicker({
                           <Button
                             type="button"
                             size="small"
-                            variant="contained"
+                            variant="outlined"
                             color="inherit"
                             sx={{ flexShrink: 0 }}
                             aria-label={`Select ${identity}`}
-                            disabled={!canSelect || !!refundRestriction}
+                            disabled={busy || !canSelect || !!refundRestriction}
                             onClick={() => select(policy.versionId)}
                           >
                             Select
@@ -282,7 +311,7 @@ export default function StructurePolicyPicker({
                     );
                   })}
                 </List>
-              ) : catalog.loading ? (
+              ) : catalog.loading && !filteredEmpty ? (
                 <FinanceFormSkeleton label={`Loading ${label.toLowerCase()} choices`}>
                   <Stack aria-hidden="true">
                     {[0, 1, 2, 3].map((row) => (
@@ -314,18 +343,39 @@ export default function StructurePolicyPicker({
                     ))}
                   </Stack>
                 </FinanceFormSkeleton>
+              ) : filteredEmpty ? (
+                <Stack alignItems="center" spacing={1.5} sx={{ p: 2 }}>
+                  <SearchNotFound
+                    query={search.trim()}
+                    role="status"
+                    sx={{ overflowWrap: 'anywhere' }}
+                  />
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="inherit"
+                    startIcon={<Iconify icon={GlobalIcons.resetFilter} />}
+                    onClick={() => {
+                      setSearch('');
+                      searchInput.current?.focus();
+                    }}
+                  >
+                    Clear search
+                  </Button>
+                </Stack>
               ) : (
                 !catalog.error && (
-                  <Typography variant="body2" color="text.secondary" sx={{ p: 2 }}>
-                    {query
-                      ? 'No policies match your search.'
-                      : `No published ${label.toLowerCase()} is available for this academic year.`}
-                  </Typography>
+                  <EmptyContent
+                    role="status"
+                    title={`No published ${label.toLowerCase()} is available for this academic year.`}
+                    slotProps={{ img: { maxWidth: 72 } }}
+                    sx={{ py: 2 }}
+                  />
                 )
               )}
-            </Box>
-            {catalog.loading && options.length > 0 && (
-              <Box sx={{ display: 'grid', placeItems: 'center', p: 1.5 }}>
+            </Scrollbar>
+            {catalog.loading && familyPolicies.length > 0 && (
+              <Box sx={{ flexShrink: 0, display: 'grid', placeItems: 'center', p: 1.5 }}>
                 <CircularProgress size={20} aria-label="Loading more policies" />
               </Box>
             )}
@@ -348,6 +398,19 @@ export default function StructurePolicyPicker({
           )}
         </Box>
       </DialogScrollContent>
+      <DialogActions>
+        <Button
+          type="button"
+          size="small"
+          variant="outlined"
+          color="inherit"
+          startIcon={<Iconify icon={GlobalIcons.cancel} />}
+          disabled={busy}
+          onClick={close}
+        >
+          Close
+        </Button>
+      </DialogActions>
     </CustomDialog>
   );
 }

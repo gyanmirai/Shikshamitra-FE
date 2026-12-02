@@ -52,6 +52,8 @@ export interface DateRangePickerProps extends DateRangeValidationProps {
   defaultValue?: DateRange;
   onChange?: (date: DateRange) => void;
   onAccept?: (date: DateRange) => void;
+  /** Offer an All dates action in place of Reset for an optional date filter. */
+  onClear?: () => void;
   onClose?: () => void;
   onOpen?: () => void;
 

@@ -40,8 +40,14 @@ const FinanceClassDivisionFilter: React.FC<FinanceClassDivisionFilterProps> = ({
       onChange={(val) => onClassChange(val as string)}
       labelKey="name"
       valueKey="id"
+      isLoading={classesLoading}
       disabled={classesLoading}
-      formControlProps={{ sx: selectSx }}
+      formControlProps={{
+        sx: selectSx,
+        role: classesLoading ? 'status' : undefined,
+        'aria-label': classesLoading ? 'Loading classes' : undefined,
+        'aria-busy': classesLoading || undefined,
+      }}
     />
     <CustomSelect
       options={divisionOptions}
@@ -50,8 +56,14 @@ const FinanceClassDivisionFilter: React.FC<FinanceClassDivisionFilterProps> = ({
       onChange={(val) => onDivisionChange(val as string)}
       labelKey="name"
       valueKey="id"
-      disabled={isDivisionDisabled}
-      formControlProps={{ sx: selectSx }}
+      isLoading={classesLoading}
+      disabled={isDivisionDisabled || classesLoading}
+      formControlProps={{
+        sx: selectSx,
+        role: classesLoading ? 'status' : undefined,
+        'aria-label': classesLoading ? 'Loading divisions' : undefined,
+        'aria-busy': classesLoading || undefined,
+      }}
     />
   </>
 );

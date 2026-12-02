@@ -338,6 +338,11 @@ export const fixtureBaseQuery = async (args: string | FetchArgs) => {
     const { url, method = 'GET', body } = request;
     requests.push({ url, method, body });
     try {
+      if (url === '/fee-collections/receipt-preview' && method === 'POST') {
+        const chargeTotal = body.chargePayments.reduce((sum: number, line: { amount: number }) => sum + line.amount, 0);
+        const pdf = await chargeReceiptPdf('Preview only', 'Charge Receipt', chargeTotal).text();
+        return { data: [{ scope: 'Charge', pdf: btoa(pdf) }] };
+      }
       if (url === '/fee-collections' && method === 'POST') return { data: structuredClone(collect(body)) };
       if (url === '/fee-collections/waivers' || url === '/fee-collections/waivers/with-amount') {
         const charge = charges.find((item) => item.sourceId === body.sourceId);

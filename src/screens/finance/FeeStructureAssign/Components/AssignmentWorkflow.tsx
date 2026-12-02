@@ -617,7 +617,10 @@ function AssignmentEditor({
     );
   };
 
-  const runPreview = async (values: AssignmentValues): Promise<AssignmentBulkPreview | undefined> => {
+  const runPreview = async (
+    values: AssignmentValues,
+    openDialog = true
+  ): Promise<AssignmentBulkPreview | undefined> => {
     if (missingStructure) return undefined;
     generation.current += 1;
     const ticket = generation.current;
@@ -718,7 +721,7 @@ function AssignmentEditor({
         reviewedValues.current = JSON.stringify(values);
         setStructureValidated(true);
         setPreview(result);
-        if (!isBulk) setPreviewDialogOpen(true);
+        if (openDialog && !isBulk) setPreviewDialogOpen(true);
         setReachedStep(2);
         setActiveStep(2);
         return result;
@@ -742,6 +745,7 @@ function AssignmentEditor({
     // identical retry even after expiry; never block retrieval of saved evidence.
     if (!retryingConfirmation && expiryOf(reviewedItems) <= Date.now()) {
       setPreviewClock(Date.now());
+      if (!isBulk && !previewDialogOpen) setError('This preview has expired. Try saving again.');
       return;
     }
     const items = reviewedItems.map((r) => ({
@@ -860,10 +864,13 @@ function AssignmentEditor({
       if (phase === 'preview') {
         await runPreview(values);
       } else if (direct && !retryingConfirmation) {
-        const reviewed = await runPreview(values);
-        if (reviewed) await runCommit(values, reviewed.results.filter((item) => item.preview));
+        const reviewed = await runPreview(values, false);
+        if (reviewed)
+          await runCommit(
+            values,
+            reviewed.results.filter((item) => item.preview)
+          );
       } else {
-        if (direct) setPreviewDialogOpen(true);
         await runCommit(values);
       }
     } finally {
@@ -1767,6 +1774,19 @@ function AssignmentEditor({
             (!retryingConfirmation && previewExpired);
           const singlePreview = selectedPreviewItems[0]?.preview;
           const singleOutcome = outcomes?.results[0];
+          const singleResult = singleOutcome?.result ? (
+            <>
+              {singleOutcome.outcome === 'AlreadyAssigned' && (
+                <Box>
+                  <Label color="success">Already assigned</Label>
+                </Box>
+              )}
+              <AssignmentReview data={singleOutcome.result.assignment} committed />
+            </>
+          ) : (
+            <Alert severity="info">{singleOutcome?.errorMessage}</Alert>
+          );
+          const showResultInDrawer = !isBulk && showResults && !previewDialogOpen;
           const confirmLabel = editAssignedStructure ? 'Save fee changes' : 'Assign fees';
           return (
             <>
@@ -1799,12 +1819,12 @@ function AssignmentEditor({
                       : confirmLabel
                 }
                 resultAction={
-                  isBulk && showResults
+                  showResults && (isBulk || showResultInDrawer)
                     ? {
-                        label: complete ? 'Close' : 'Review remaining students',
-                        icon: complete ? 'mdi:close' : 'mdi:refresh',
+                        label: complete || !isBulk ? 'Close' : 'Review remaining students',
+                        icon: complete || !isBulk ? 'mdi:close' : 'mdi:refresh',
                         onClick: () => {
-                          if (complete) onClose();
+                          if (complete || !isBulk) onClose();
                           else {
                             const pendingStudent = students.find(
                               (item) => !committedIds.has(item.studentId)
@@ -1817,7 +1837,16 @@ function AssignmentEditor({
                     : undefined
                 }
               >
-                {renderContent(formik, true)}
+                {showResultInDrawer ? (
+                  <Stack spacing={2}>
+                    <Typography variant="subtitle1" component="h2">
+                      Assignment Results
+                    </Typography>
+                    {singleResult}
+                  </Stack>
+                ) : (
+                  renderContent(formik, true)
+                )}
               </AssignmentForm>
               {!isBulk && (previewDialogOpen || operationPhase === 'preview') && (
                 <AssignmentPreviewDialog
@@ -1863,20 +1892,9 @@ function AssignmentEditor({
                       value={formik.values.requests[0]?.editReason}
                     />
                   )}
-                  {singleOutcome?.result && showResults ? (
-                    <>
-                      {singleOutcome.outcome === 'AlreadyAssigned' && (
-                        <Box>
-                          <Label color="success">Already assigned</Label>
-                        </Box>
-                      )}
-                      <AssignmentReview data={singleOutcome.result.assignment} committed />
-                    </>
-                  ) : showResults ? (
-                    <Alert severity="info">{singleOutcome?.errorMessage}</Alert>
-                  ) : (
-                    singlePreview && <AssignmentReview data={singlePreview} />
-                  )}
+                  {showResults
+                    ? singleResult
+                    : singlePreview && <AssignmentReview data={singlePreview} />}
                 </AssignmentPreviewDialog>
               )}
             </>

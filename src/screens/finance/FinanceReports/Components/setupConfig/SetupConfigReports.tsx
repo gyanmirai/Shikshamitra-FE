@@ -13,6 +13,7 @@ import { useGetYearQuery } from 'src/redux/year/yearApi';
 import React, { useMemo, useState, useEffect } from 'react';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { useLazyGetFilterStudentsQuery } from 'src/redux/student';
+import { renderFinanceStudentOptionLabel } from 'src/screens/finance/components/FinanceStudentOption';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { SetupConfigReportTitle } from 'src/enums/setup-config-reports';
 import { ResponsiveMultiSelect } from 'src/components/responsiveMultiSelect';
@@ -285,6 +286,8 @@ const SetupConfigReports = ({ report }: { report: SetupConfigReportTitle }) => {
       StudentsData?.items?.map((item: any) => ({
         ...item,
         name: `${item.firstName} ${item.lastName} ${item.middleName}`,
+        grNo: item.grNo ?? item.grNumber,
+        rollNo: item.rollNo,
       })) || [],
     [StudentsData?.items]
   );
@@ -583,6 +586,7 @@ const SetupConfigReports = ({ report }: { report: SetupConfigReportTitle }) => {
                     <ResponsiveMultiSelect
                       label="Students *"
                       options={[{ id: 'all', name: 'All' }, ...(tableData || [])]}
+                      renderOptionLabel={renderFinanceStudentOptionLabel}
                       value={formik.values.students}
                       getOptionLabel={(opt) => opt?.name}
                       getOptionValue={(opt) => opt?.id}

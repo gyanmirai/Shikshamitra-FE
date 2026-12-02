@@ -121,6 +121,7 @@ export interface IChargeLineListResponse {
 }
 
 export interface IGetChargesParams {
+  awaitingMyReview?: boolean;
   academicYearId: string;
   page?: number;
   pageSize?: number;

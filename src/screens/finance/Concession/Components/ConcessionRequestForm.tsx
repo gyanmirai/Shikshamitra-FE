@@ -5,6 +5,7 @@ import type { RootState } from 'src/redux/store';
 import type { StudentLookupItem } from 'src/redux/student';
 import type {
   ConcessionDraftCommand,
+  ConcessionRequestDetail,
   ConcessionRequestContext,
   ConcessionRequestPreview,
 } from 'src/redux/finance/ConcessionManagement/types';
@@ -16,14 +17,14 @@ import { useSelector } from 'react-redux';
 import { useSession } from 'next-auth/react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { Scrollbar } from 'src/components/scrollbar';
 import CustomSelect from 'src/components/custom-select';
 import { formatNumber } from 'src/utils/formate_number';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { useLazyGetStudentsByScopeQuery } from 'src/redux/student';
 import { financePermissions } from 'src/constants/finance-menu';
-import { FormBusyRegion } from 'src/components/form-busy-region';
+import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { CustomStepperWithFormik } from 'src/components/custom-stepper';
 import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { FormSectionCard } from 'src/components/form-section-card';
@@ -35,10 +36,11 @@ import React, { useRef, useMemo, useState, useEffect, useCallback } from 'react'
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 import { isFinanceAdministratorSession } from 'src/utils/finance-admin-auto-approval';
 import { concessionBenefitBlockerMessage } from 'src/utils/concession-benefit-blocker';
+import { ConcessionRequestStatusEnum } from 'src/redux/finance/ConcessionManagement/types';
 import FinanceFormSkeleton, {
   FinanceSkeletonRows,
-  FinanceFieldSkeleton,
 } from 'src/screens/finance/components/FinanceFormSkeleton';
+import FinanceDialogStudentDetails from 'src/screens/finance/components/FinanceDialogStudentDetails';
 import {
   Box,
   Grid,
@@ -64,9 +66,12 @@ import {
 import ConcessionDocumentList from './ConcessionDocumentList';
 import ConcessionPolicyFields from './ConcessionPolicyFields';
 import ValueEntryStep from './ConcessionSteps/ValueEntryStep';
-import RequestEnteredInstallments from './ConcessionSteps/RequestEnteredInstallments';
+import RequestEnteredInstallments, {
+  RequestEnteredAllowance,
+} from './ConcessionSteps/RequestEnteredInstallments';
 import ConcessionRequestWorkspace from './ConcessionRequestWorkspace';
 import FinancePrerequisiteState from '../../components/FinancePrerequisiteState';
+import { renderFinanceStudentOption } from '../../components/FinanceStudentOption';
 import { useRefreshFinancePrerequisites } from '../../hooks/useRefreshFinancePrerequisites';
 import {
   concessionErrorMessage,
@@ -88,6 +93,27 @@ type StudentOption = StudentLookupItem & { name: string };
 const STUDENT_PAGE_SIZE = 10;
 
 const FEE_STRUCTURE_ASSIGNMENT_REQUIRED = 'Finance:Concession:010029';
+const DETAIL_CONFLICTS = new Set([
+  'Finance:Concession:010020',
+  'Finance:Concession:010010',
+  'Finance:Concession:010034',
+  'Finance:Concession:020006',
+  'Finance:Concession:020007',
+]);
+const DOCUMENT_ERRORS = new Set([
+  'Finance:Concession:010004',
+  'Finance:Concession:010017',
+  'Finance:Concession:010024',
+  'Finance:Concession:010028',
+]);
+const CONCESSION_STEPS = ['Student Information', 'Concession Details', 'Supporting Documents'];
+const STUDENT_FIELDS = ['boardId', 'mediumId', 'standardId', 'divisionId', 'studentId'] as const;
+const DETAILS_FIELDS = [
+  'concessionPolicyId',
+  'concessionPolicyVersionId',
+  'concessionTypeId',
+  'dueFeeEntries',
+];
 type FormValues = {
   boardId: string;
   boardName: string;
@@ -216,6 +242,28 @@ const validationSchema = Yup.object({
   concessionTypeId: Yup.string().required('Concession type is required'),
 });
 
+const buildDocumentCommand = (values: FormValues, context?: ConcessionRequestContext) => {
+  const requirements = context?.concessionTypes.find(
+    (type) => type.concessionTypeId === values.concessionTypeId
+  )?.documents;
+  const saved =
+    values.concessionTypeDocuments.find(
+      (block) => block.concessionTypeId === values.concessionTypeId
+    )?.documents || [];
+
+  return saved
+    .filter(
+      (doc: { documentId: string; url: string }) =>
+        doc.url &&
+        (!requirements || requirements.some((item) => item.documentId === doc.documentId))
+    )
+    .map((doc: { documentId: string; url: string }) => ({
+      documentId: doc.documentId,
+      url: doc.url,
+      status: 1 as const,
+    }));
+};
+
 const buildFeeHeadConcessions = (
   values: Pick<FormValues, 'concessionTypeId' | 'selectedFeeHeads' | 'valueEntries'>
 ) => {
@@ -268,6 +316,19 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
     policyName: string;
   } | null>(null);
   const confirmedAdminSnapshotRef = useRef<string | null>(null);
+  const submitInFlight = useRef(false);
+  const [contextChange, setContextChange] = useState<{ apply: () => void; message: string } | null>(
+    null
+  );
+  const [isUploadingDocuments, setIsUploadingDocuments] = useState(false);
+  const [documentErrors, setDocumentErrors] = useState<Record<string, string>>({});
+  const [uploadErrors, setUploadErrors] = useState<Record<string, string>>({});
+  const [stepState, setStepState] = useState<{
+    scope: string;
+    active: number;
+    reached: number;
+  } | null>(null);
+  const stepRegion = useRef<HTMLDivElement>(null);
   const isEditMode = !!editData?.id;
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const permissions = useSelector((state: RootState) => state.auth.permissions);
@@ -325,9 +386,15 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
   // Keep the reviewed values and stamp together. A background refresh must not
   // replace edits or authorize overwriting a version the user has never seen.
   const [editSnapshot, setEditSnapshot] = useState<{ id: string; detail: any } | null>(null);
-  const canSubmit = hasSubmitAccess && (!isEditMode || (
-    actorId && editSnapshot?.detail.requesterId?.toLowerCase() === actorId.toLowerCase()
-  ));
+  const isPendingEdit = editSnapshot?.detail.status === ConcessionRequestStatusEnum.PENDING;
+  const canSave =
+    canSaveDraft &&
+    (!isPendingEdit || editSnapshot?.detail.availableActions?.includes('edit') === true);
+  const canSubmit =
+    hasSubmitAccess &&
+    !isPendingEdit &&
+    (!isEditMode ||
+      (actorId && editSnapshot?.detail.requesterId?.toLowerCase() === actorId.toLowerCase()));
   useEffect(() => {
     if (!editData?.id) {
       setEditSnapshot(null);
@@ -359,9 +426,11 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
     useSubmitConcessionRequestMutation();
   const [previewConcessionRequest] = usePreviewConcessionRequestMutation();
   const previewSequence = useRef(0);
-  const [authoritativePreview, setAuthoritativePreview] = useState<ConcessionRequestPreview | null>(
-    null
-  );
+  const [previewSnapshot, setPreviewSnapshot] = useState<{
+    input: object;
+    result: ConcessionRequestPreview;
+  } | null>(null);
+  const [previewRetry, setPreviewRetry] = useState(0);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState<unknown>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -369,11 +438,14 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
 
   // -- Derived lists ---------------------------------------------------------
 
-  const commandKeys = useRef<Record<string, string>>({});
+  const commandKeys = useRef<Record<string, { key: string; payload?: string }>>({});
   const draftSaveInFlight = useRef(false);
-  const getCommandKey = useCallback((action: string) => {
-    commandKeys.current[action] ||= window.crypto.randomUUID();
-    return commandKeys.current[action];
+  const getCommandKey = useCallback((action: string, payload?: string) => {
+    const previous = commandKeys.current[action];
+    if (previous && previous.payload === payload) return previous.key;
+    const key = window.crypto.randomUUID();
+    commandKeys.current[action] = { key, payload };
+    return key;
   }, []);
   const clearCommandKey = useCallback((action: string) => {
     delete commandKeys.current[action];
@@ -454,6 +526,15 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
           dueFeeConcessions,
         }).unwrap();
 
+        if (latestPreview.previewFingerprint !== authoritativePreview?.previewFingerprint) {
+          setPreviewSnapshot({ input: previewRequest, result: latestPreview });
+          setSubmitError('Eligible fees changed. Review the updated concession before submitting.');
+          setAdminConfirmation(null);
+          setStepState({ scope: stepScope, active: 1, reached: 1 });
+          refetchRequestContext();
+          return;
+        }
+
         const { concurrencyStamp, ...reviewedValues } = values;
         const adminSnapshot = JSON.stringify({
           values: reviewedValues,
@@ -475,14 +556,6 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
         }
 
         const isEditing = !!(editData?.id && values.concessionRequestId);
-        const docBlock = values.concessionTypeDocuments?.find(
-          (d: any) => d.concessionTypeId === typeId
-        );
-        const documents =
-          docBlock?.documents
-            ?.filter((d: any) => d.url)
-            .map((d: any) => ({ documentId: d.documentId, url: d.url, status: 1 })) || [];
-
         const baseCommand: ConcessionDraftCommand = {
           academicYearId: currentYear?.id || '',
           studentId: values.studentId,
@@ -494,7 +567,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
           remarks: values.remarks,
           feeHeadConcessions,
           dueFeeConcessions,
-          documents,
+          documents: buildDocumentCommand(values, requestContext),
         };
 
         let savedStatus: number;
@@ -547,13 +620,22 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
         );
         setSubmitError(message);
         shikshaMitraToast.error({ message });
-        if (
-          [
-            'Finance:Concession:010020',
-            'Finance:Concession:010010',
-            'Finance:Concession:010034',
-          ].includes(parseApiProblemDetail(err).errorCode || '')
-        ) {
+        const errorCode = parseApiProblemDetail(err).errorCode || '';
+        if (DETAIL_CONFLICTS.has(errorCode)) {
+          setAdminConfirmation(null);
+          setStepState({ scope: stepScope, active: 1, reached: 1 });
+          refetchRequestContext();
+        } else if (DOCUMENT_ERRORS.has(errorCode)) {
+          const data = err?.data?.error?.data ?? err?.data?.data;
+          const ids: unknown[] = Array.isArray(data?.DocumentIds)
+            ? data.DocumentIds
+            : [data?.DocumentId];
+          setDocumentErrors(
+            Object.fromEntries(
+              ids.filter((id) => typeof id === 'string').map((id) => [id, message])
+            )
+          );
+          setAdminConfirmation(null);
           refetchRequestContext();
         }
       }
@@ -589,9 +671,9 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
   const isSaving =
     formik.isSubmitting || createLoading || createDraftLoading || updateLoading || submitLoading;
   useEffect(() => {
-    onBusyChange?.(isSaving);
+    onBusyChange?.(isSaving || isUploadingDocuments);
     return () => onBusyChange?.(false);
-  }, [isSaving, onBusyChange]);
+  }, [isSaving, isUploadingDocuments, onBusyChange]);
   const [loadStudents] = useLazyGetStudentsByScopeQuery();
   const studentSearchScope = JSON.stringify([
     currentYear?.id,
@@ -825,10 +907,27 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
         selectedPolicy
       )
     ).length > 0;
+  const selectedDetailsFeeHeads = values.selectedFeeHeads[values.concessionTypeId] || [];
+  const unavailableFeeHeads = hasResolvedAssignment
+    ? selectedDetailsFeeHeads.filter((id) => !feeHeads.some((head) => head.feeHeadId === id))
+    : [];
+  const unavailableInstallments =
+    hasResolvedAssignment && selectedPolicy?.valueSource === 'RequestEnteredWithinLimits'
+      ? Object.keys(values.dueFeeEntries).filter(
+          (id) =>
+            values.dueFeeEntries[id] !== '' &&
+            !requestContext?.eligibleDueFees.some(
+              (line) => line.dueFeeId === id && line.eligibleConcessionAmount > 0
+            )
+        )
+      : [];
+  const hasUnavailableAllocations =
+    unavailableFeeHeads.length > 0 || unavailableInstallments.length > 0;
   const previewReady =
     hasResolvedAssignment &&
     !selectedTypeBenefitBlocker &&
     !hasInvalidInstallmentValues &&
+    !hasUnavailableAllocations &&
     Boolean(
       previewRequest.academicYearId &&
       previewRequest.studentId &&
@@ -840,10 +939,12 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
       ? previewRequest.feeHeadConcessions.length > 0
       : previewRequest.dueFeeConcessions.length > 0);
 
+  const authoritativePreview =
+    previewReady && previewSnapshot?.input === previewRequest ? previewSnapshot.result : null;
   useEffect(() => {
     const requestSequence = previewSequence.current + 1;
     previewSequence.current = requestSequence;
-    setAuthoritativePreview(null);
+    setPreviewSnapshot(null);
     setPreviewError(null);
     if (!previewReady) {
       setPreviewLoading(false);
@@ -856,7 +957,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
         .unwrap()
         .then((response) => {
           if (requestSequence === previewSequence.current) {
-            setAuthoritativePreview(response);
+            setPreviewSnapshot({ input: previewRequest, result: response });
           }
         })
         .catch((error: unknown) => {
@@ -870,7 +971,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
       window.clearTimeout(timer);
       previewSequence.current += 1;
     };
-  }, [previewConcessionRequest, previewReady, previewRequest]);
+  }, [previewConcessionRequest, previewReady, previewRequest, previewRetry]);
 
   // -- Derived state for selected type / preview ----------------------------
 
@@ -889,10 +990,24 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
     const block = values.concessionTypeDocuments?.find(
       (item: any) => item.concessionTypeId === values.concessionTypeId
     );
-    return new Set(
+    const ids = new Set<string>(
       (block?.documents || []).filter((item: any) => item.url).map((item: any) => item.documentId)
     );
-  }, [values.concessionTypeDocuments, values.concessionTypeId]);
+    if (isPendingEdit && !canViewDocuments) {
+      const requirements: ConcessionRequestDetail['requiredDocuments'] =
+        editSnapshot?.detail.requiredDocuments ?? [];
+      requirements.forEach((item) => {
+        if (item.isUploaded) ids.add(item.documentId);
+      });
+    }
+    return ids;
+  }, [
+    canViewDocuments,
+    editSnapshot,
+    isPendingEdit,
+    values.concessionTypeDocuments,
+    values.concessionTypeId,
+  ]);
   const missingRequiredDocuments = selectedTypeRequirements.filter(
     (requirement) => requirement.isRequired && !submittedDocumentIds.has(requirement.documentId)
   );
@@ -902,17 +1017,71 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
   const hasSelectedFeeHeads = selectedFeeHeadCount > 0;
   // -- Handlers --------------------------------------------------------------
 
-  const handleSubmit = useCallback(() => {
-    if (!isSaving && !adminConfirmation) formik.handleSubmit();
-  }, [adminConfirmation, formik, isSaving]);
+  const stepScope = JSON.stringify([currentYear?.id, editData?.id, student?.studentId]);
+  const hasStudentDetails = STUDENT_FIELDS.every((field) => Boolean(values[field]));
+  const canReviewDocuments =
+    previewReady && Boolean(authoritativePreview) && !previewLoading && !previewIsError;
+  const isCurrentStepState = stepState?.scope === stepScope;
+  const initialStep = isEditMode && hasStudentDetails ? 1 : 0;
+  const activeStep = isCurrentStepState ? stepState.active : initialStep;
+  const reachedStep = isCurrentStepState ? stepState.reached : initialStep;
+  const navigationBusy =
+    isSaving || isUploadingDocuments || Boolean(adminConfirmation || contextChange);
+  const hasDocumentErrors = selectedTypeRequirements.some((item) =>
+    Boolean(documentErrors[item.documentId] || uploadErrors[item.documentId])
+  );
+  const canFinalize =
+    canReviewDocuments && !hasMissingRequiredDocuments && !hasDocumentErrors && canSubmit;
+  const pendingPreviewFingerprint =
+    canReviewDocuments && !hasMissingRequiredDocuments && !hasDocumentErrors
+      ? authoritativePreview?.previewFingerprint
+      : undefined;
+
+  useEffect(() => {
+    if (
+      !isPendingEdit &&
+      !isCurrentStepState &&
+      initialStep === 1 &&
+      canReviewDocuments &&
+      !formik.dirty
+    ) {
+      setStepState({ scope: stepScope, active: 2, reached: 2 });
+    }
+  }, [canReviewDocuments, formik.dirty, initialStep, isCurrentStepState, isPendingEdit, stepScope]);
+
+  useEffect(() => {
+    stepRegion.current?.focus();
+  }, [activeStep]);
+
+  const holdCurrentDraftStep = () => {
+    if (!isCurrentStepState && initialStep === 1) {
+      setStepState({ scope: stepScope, active: 1, reached: 1 });
+    }
+  };
+
+  const goToStep = (step: number) => {
+    setSubmitError(null);
+    setStepState({ scope: stepScope, active: step, reached: Math.max(reachedStep, step) });
+  };
+
+  const submitFinal = async () => {
+    if (!canFinalize || isSaving || isUploadingDocuments || submitInFlight.current) return;
+    submitInFlight.current = true;
+    try {
+      await formik.submitForm();
+    } finally {
+      submitInFlight.current = false;
+    }
+  };
 
   const dismissAdminConfirmation = () => {
     if (!isSaving && confirmedAdminSnapshotRef.current === null) setAdminConfirmation(null);
   };
 
-  const handleSaveDraft = useCallback(async () => {
-    if (hasMissingPrerequisites) return;
-    if (isSaving || draftSaveInFlight.current) return;
+  const handleSave = useCallback(async () => {
+    if (hasMissingPrerequisites || hasUnavailableAllocations) return;
+    if (isSaving || isUploadingDocuments || draftSaveInFlight.current) return;
+    if (!canSave || (isPendingEdit && !pendingPreviewFingerprint)) return;
     if (selectedTypeBenefitBlocker) {
       setSubmitError(selectedTypeBenefitBlockerMessage || '');
       return;
@@ -935,19 +1104,13 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
         });
         shikshaMitraToast.error({
           message: validationErrors.dueFeeEntries
-            ? 'Correct the invalid installment concession values before saving the draft.'
+            ? 'Correct the invalid installment concession values before saving.'
             : 'Select the student, concession policy, and concession type before saving.',
         });
         return;
       }
 
       const typeId = values.concessionTypeId;
-      const docBlock = values.concessionTypeDocuments?.find(
-        (item: any) => item.concessionTypeId === typeId
-      );
-      const documents = (docBlock?.documents || [])
-        .filter((item: any) => item.url)
-        .map((item: any) => ({ documentId: item.documentId, url: item.url, status: 1 as const }));
       const command: ConcessionDraftCommand = {
         academicYearId: currentYear?.id || '',
         studentId: values.studentId,
@@ -963,18 +1126,26 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
           selectedPolicy?.valueSource === 'RequestEnteredWithinLimits'
             ? buildDueFeeConcessions(values, requestContext)
             : [],
-        documents,
+        documents: buildDocumentCommand(values, requestContext),
       };
 
       try {
         if (values.concessionRequestId) {
-          await updateConcessionRequest({
+          const update = {
             ...command,
             concessionRequestId: values.concessionRequestId,
             concurrencyStamp: values.concurrencyStamp,
-            idempotencyKey: getCommandKey('update-draft'),
+            ...(isPendingEdit && { previewFingerprint: pendingPreviewFingerprint }),
+          };
+          const action = isPendingEdit ? 'update-pending' : 'update-draft';
+          await updateConcessionRequest({
+            ...update,
+            idempotencyKey: getCommandKey(
+              action,
+              isPendingEdit ? JSON.stringify(update) : undefined
+            ),
           }).unwrap();
-          clearCommandKey('update-draft');
+          clearCommandKey(action);
         } else {
           await createConcessionDraft({
             ...command,
@@ -982,18 +1153,23 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
           }).unwrap();
           clearCommandKey('create-draft');
         }
-        shikshaMitraToast.success({ message: 'Concession request saved as a draft.' });
+        shikshaMitraToast.success({
+          message: isPendingEdit
+            ? 'Concession changes saved.'
+            : 'Concession request saved as a draft.',
+        });
         onClose(null, true);
       } catch (error: any) {
-        const message = concessionErrorMessage(error, 'Could not save the concession draft.');
+        const message = concessionErrorMessage(error, 'Could not save the concession request.');
         setSubmitError(message);
         shikshaMitraToast.error({ message });
-        if (
-          ['Finance:Concession:010010', 'Finance:Concession:010034'].includes(
-            parseApiProblemDetail(error).errorCode || ''
-          )
-        ) {
+        const { errorCode } = parseApiProblemDetail(error);
+        if (['Finance:Concession:010010', 'Finance:Concession:010034'].includes(errorCode || '')) {
           refetchRequestContext();
+        }
+        if (isPendingEdit && errorCode === 'Finance:Concession:010020') {
+          refetchRequestContext();
+          setPreviewRetry((count) => count + 1);
         }
       }
     } finally {
@@ -1001,6 +1177,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
       formik.setSubmitting(false);
     }
   }, [
+    canSave,
     clearCommandKey,
     createConcessionDraft,
     currentYear?.id,
@@ -1008,8 +1185,12 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
     getCommandKey,
     hasResolvedAssignment,
     hasMissingPrerequisites,
+    hasUnavailableAllocations,
+    isPendingEdit,
     isSaving,
+    isUploadingDocuments,
     onClose,
+    pendingPreviewFingerprint,
     requestContext,
     refetchRequestContext,
     selectedPolicy?.valueSource,
@@ -1019,6 +1200,55 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
     updateConcessionRequest,
     values,
   ]);
+
+  const clearUnavailableAllocations = () => {
+    setSubmitError(null);
+    void formik.setValues({
+      ...values,
+      selectedFeeHeads: {
+        ...values.selectedFeeHeads,
+        [values.concessionTypeId]: selectedDetailsFeeHeads.filter(
+          (id) => !unavailableFeeHeads.includes(id)
+        ),
+      },
+      dueFeeEntries: Object.fromEntries(
+        Object.entries(values.dueFeeEntries).filter(([id]) => !unavailableInstallments.includes(id))
+      ),
+    });
+  };
+
+  const confirmContextChange = (
+    apply: () => void,
+    message: string,
+    hasAffectedData = hasSelectedFeeHeads || submittedDocumentIds.size > 0
+  ) => {
+    if (hasAffectedData) setContextChange({ apply, message });
+    else apply();
+  };
+
+  const changeStudentContext = (changes: Partial<FormValues>) => {
+    confirmContextChange(() => {
+      setSelectedAssignmentId('');
+      setSubmitError(null);
+      setDocumentErrors({});
+      setUploadErrors({});
+      setStepState({ scope: stepScope, active: 0, reached: 0 });
+      void formik.setValues({
+        ...values,
+        studentId: '',
+        studentName: '',
+        selectedStudent: null,
+        concessionPolicyId: '',
+        concessionPolicyVersionId: '',
+        concessionTypeId: '',
+        selectedFeeHeads: {},
+        valueEntries: {},
+        dueFeeEntries: {},
+        concessionTypeDocuments: [],
+        ...changes,
+      });
+    }, 'Changing the student selection clears the fee selections, amounts, and documents for the previous student.');
+  };
 
   const handleFeeHeadToggle = useCallback(
     (concessionTypeId: string, feeHeadId: string) => {
@@ -1044,6 +1274,18 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
         status: d.status,
         fileName: d.fileName,
       }));
+      const previous = idx < 0 ? [] : payload[idx].documents;
+      setDocumentErrors((current) =>
+        Object.fromEntries(
+          Object.entries(current).filter(
+            ([id]) =>
+              docs.find((doc) => doc.documentId === id)?.url ===
+              previous.find((doc: { documentId: string; url: string }) => doc.documentId === id)
+                ?.url
+          )
+        )
+      );
+      setSubmitError(null);
       if (idx === -1) payload.push({ concessionTypeId: concessionId, documents: docs });
       else payload[idx] = { ...payload[idx], documents: docs };
       setFieldValue('concessionTypeDocuments', payload);
@@ -1220,258 +1462,306 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
 
   return (
     <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!isSaving && !adminConfirmation) formik.handleSubmit(event);
+      <CustomStepperWithFormik
+        steps={CONCESSION_STEPS}
+        activeStep={activeStep}
+        initialValues={initialValues}
+        validationSchema={validationSchema}
+        formikInstance={formik}
+        stepValidationFields={activeStep === 0 ? STUDENT_FIELDS : DETAILS_FIELDS}
+        completedSteps={[
+          ...(reachedStep >= 1 && hasStudentDetails ? [0] : []),
+          ...(reachedStep >= 2 && canReviewDocuments ? [1] : []),
+        ]}
+        isStepClickable={(step) =>
+          !navigationBusy &&
+          (step === activeStep ||
+            (step <= reachedStep &&
+              (step === 0 || hasStudentDetails) &&
+              (step !== 2 || canReviewDocuments)))
+        }
+        validateForwardStepClick
+        onStepClick={(step) => goToStep(step)}
+        handleBack={() => goToStep(activeStep - 1)}
+        handleNext={(isLastStep) => {
+          if (navigationBusy) return;
+          if (isLastStep) {
+            void submitFinal();
+          } else if (activeStep === 0 || canReviewDocuments) {
+            goToStep(activeStep + 1);
+          } else if (
+            hasResolvedAssignment &&
+            !previewReady &&
+            !hasInvalidInstallmentValues &&
+            !hasUnavailableAllocations
+          ) {
+            setSubmitError(
+              hasSelectedFeeHeads
+                ? 'Enter a concession amount for an eligible installment to continue.'
+                : 'Select an eligible fee to continue.'
+            );
+          }
         }}
-        style={{ height: '100%' }}
-      >
-        <Box display="flex" flexDirection="column" height="100%" minHeight={0}>
-          <FormBusyRegion
-            fillContent
-            flattenFieldset
-            busy={isSaving}
-            showOverlay={!adminConfirmation}
-            label="Saving concession request…"
+        showSaveButton={canSave}
+        onSave={handleSave}
+        onSaveValidationError={() => {
+          if (!hasStudentDetails) goToStep(0);
+          else if (activeStep === 2) goToStep(1);
+        }}
+        saveButtonLabel={isPendingEdit ? 'Save changes' : 'Save draft'}
+        nextButtonLabel={activeStep === 1 ? 'Supporting documents' : 'Next'}
+        finalButtonLabel={isAdminCreator ? 'Submit and approve' : 'Submit'}
+        showFinalButton={Boolean(canSubmit)}
+        disableSubmit={!canFinalize}
+        saveButtonProps={{
+          startIcon: <Iconify icon="solar:diskette-bold" />,
+          loading: !adminConfirmation && (createDraftLoading || updateLoading),
+          disabled:
+            navigationBusy ||
+            hasMissingPrerequisites ||
+            !hasResolvedAssignment ||
+            !hasStudentDetails ||
+            hasUnavailableAllocations ||
+            !values.concessionPolicyVersionId ||
+            !values.concessionTypeId ||
+            (isPendingEdit && !pendingPreviewFingerprint) ||
+            Boolean(selectedTypeBenefitBlocker),
+        }}
+        saveAndNextButtonProps={{
+          loading: !adminConfirmation && isSaving,
+          disabled:
+            navigationBusy ||
+            (activeStep === 1 &&
+              (Boolean(feeStructureFetching || feeStructureIsError || hasMissingPrerequisites) ||
+                (previewReady && !canReviewDocuments))),
+        }}
+        backButtonProps={{
+          disabled: navigationBusy,
+          sx: activeStep === 0 ? { visibility: 'hidden' } : undefined,
+        }}
+        loadingLabel="Saving concession request…"
+        renderItem={() => (
+          <Box
+            ref={stepRegion}
+            tabIndex={-1}
+            onPointerDownCapture={holdCurrentDraftStep}
+            onKeyDownCapture={holdCurrentDraftStep}
+            role="region"
+            aria-label={`${CONCESSION_STEPS[activeStep]} step`}
+            sx={{ p: 1.5, outline: 'none', '& .MuiCard-root': { boxShadow: 'none' } }}
           >
-            <Scrollbar fillContent ariaLabel="Concession request form fields" sx={{ flex: 1 }}>
-              <Box
-                sx={{
-                  p: 1.5,
-                  containerType: 'inline-size',
-                  flex: 1,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  '& .MuiCard-root': { boxShadow: 'none' },
-                }}
-              >
-                <Grid
-                  container
-                  spacing={1.5}
-                  sx={
-                    hasMissingPrerequisites
-                      ? { flex: 1, flexDirection: 'column', flexWrap: 'nowrap' }
-                      : undefined
-                  }
-                >
-                  {/* 1. Student Information */}
-                  <Grid size={{ xs: 12 }}>
-                    <FormSectionCard
-                      descriptionTooltip={
-                        isEditMode
-                          ? 'Student information cannot be changed when updating a concession request.'
-                          : 'Select the board, medium, class, division, and student for this request.'
-                      }
-                      icon="solar:users-group-rounded-bold-duotone"
-                      title="Student Information"
-                      titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
-                      iconContainerSize={28}
-                      contentSpacing={1.25}
-                      sx={{ p: 1.5 }}
-                    >
-                      <Grid container spacing={1.5}>
-                        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                          <ShakingTextField error={!!(touched.boardId && errors.boardId)}>
-                            <CustomSelect
-                              size="small"
-                              label="Board"
-                              name="boardId"
-                              required
-                              onBlur={() => setFieldTouched('boardId', true)}
-                              options={boards}
-                              labelKey="name"
-                              valueKey="id"
-                              value={values.boardId}
-                              disabled={isEditMode}
-                              formControlProps={{ disabled: isEditMode }}
-                              onChange={(val) => {
-                                const board = boards.find((b) => b.id === val);
-                                setFieldValue('boardId', val);
-                                setFieldTouched('boardId', false);
-                                setFieldValue('boardName', board?.name || '');
-                                setFieldValue('mediumId', '');
-                                setFieldValue('mediumName', '');
-                                setFieldValue('standardId', '');
-                                setFieldValue('standardName', '');
-                                setFieldValue('divisionId', '');
-                                setFieldValue('divisionName', '');
-                                setFieldValue('studentId', '');
-                                setFieldValue('studentName', '');
-                                setFieldValue('selectedStudent', null);
-                              }}
-                              error={!!errors.boardId && touched.boardId}
-                              helperText={
-                                ((touched.boardId && errors.boardId) as string) || undefined
-                              }
-                            />
-                          </ShakingTextField>
-                        </Grid>
-                        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                          <ShakingTextField error={!!(touched.mediumId && errors.mediumId)}>
-                            <CustomSelect
-                              size="small"
-                              label="Medium"
-                              name="mediumId"
-                              required
-                              onBlur={() => setFieldTouched('mediumId', true)}
-                              disabled={isEditMode || !values.boardId}
-                              formControlProps={{ disabled: isEditMode || !values.boardId }}
-                              options={mediums}
-                              labelKey="name"
-                              valueKey="id"
-                              value={values.mediumId}
-                              onChange={(val) => {
-                                const medium = mediums.find((m) => m.id === val);
-                                setFieldValue('mediumId', val);
-                                setFieldTouched('mediumId', false);
-                                setFieldValue('mediumName', medium?.name || '');
-                                setFieldValue('standardId', '');
-                                setFieldValue('standardName', '');
-                                setFieldValue('divisionId', '');
-                                setFieldValue('divisionName', '');
-                                setFieldValue('studentId', '');
-                                setFieldValue('studentName', '');
-                                setFieldValue('selectedStudent', null);
-                              }}
-                              error={!!errors.mediumId && touched.mediumId}
-                              helperText={
-                                ((touched.mediumId && errors.mediumId) as string) || undefined
-                              }
-                            />
-                          </ShakingTextField>
-                        </Grid>
-                        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                          <ShakingTextField error={!!(touched.standardId && errors.standardId)}>
-                            <CustomSelect
-                              size="small"
-                              label="Class"
-                              name="standardId"
-                              required
-                              onBlur={() => setFieldTouched('standardId', true)}
-                              disabled={isEditMode || !values.mediumId}
-                              formControlProps={{ disabled: isEditMode || !values.mediumId }}
-                              options={scopedClasses}
-                              isLoading={classLoading}
-                              labelKey="name"
-                              valueKey="id"
-                              value={values.standardId}
-                              onChange={(val) => {
-                                const standard = scopedClasses.find((c: any) => c.id === val);
-                                setFieldValue('standardId', val);
-                                setFieldTouched('standardId', false);
-                                setFieldValue('standardName', standard?.name || '');
-                                setFieldValue('divisionId', '');
-                                setFieldValue('divisionName', '');
-                                setFieldValue('studentId', '');
-                                setFieldValue('studentName', '');
-                                setFieldValue('selectedStudent', null);
-                              }}
-                              error={!!errors.standardId && touched.standardId}
-                              helperText={
-                                ((touched.standardId && errors.standardId) as string) || undefined
-                              }
-                            />
-                          </ShakingTextField>
-                        </Grid>
-                        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                          <ShakingTextField error={!!(touched.divisionId && errors.divisionId)}>
-                            <CustomSelect
-                              size="small"
-                              label="Division"
-                              name="divisionId"
-                              required
-                              onBlur={() => setFieldTouched('divisionId', true)}
-                              disabled={isEditMode || !values.standardId}
-                              formControlProps={{ disabled: isEditMode || !values.standardId }}
-                              options={allDivisions}
-                              labelKey="name"
-                              valueKey="id"
-                              value={values.divisionId}
-                              onChange={(val) => {
-                                const division = allDivisions.find((d) => d.id === val);
-                                setFieldValue('divisionId', val);
-                                setFieldTouched('divisionId', false);
-                                setFieldValue('divisionName', division?.name || '');
-                                setFieldValue('studentId', '');
-                                setFieldValue('studentName', '');
-                                setFieldValue('selectedStudent', null);
-                              }}
-                              error={!!errors.divisionId && touched.divisionId}
-                              helperText={
-                                ((touched.divisionId && errors.divisionId) as string) || undefined
-                              }
-                            />
-                          </ShakingTextField>
-                        </Grid>
-                        <Grid size={{ xs: 12 }}>
-                          <ShakingTextField error={!!(touched.studentId && errors.studentId)}>
-                            <PaginatedSearchSelect<StudentOption>
-                              key={`${studentSearchScope}:${isEditMode}`}
-                              label="Student"
-                              name="studentId"
-                              required
-                              size="small"
-                              minChars={1}
-                              debounceMs={350}
-                              fetchOptions={fetchStudentOptions}
-                              placeholder="Search students"
-                              noOptionsText="No students found"
-                              fullWidth
-                              disabled={isEditMode || !values.divisionId}
-                              filterOptions={(options) => options}
-                              value={
-                                values.selectedStudent ||
-                                (values.studentId
-                                  ? { studentId: values.studentId, name: values.studentName }
-                                  : null)
-                              }
-                              isOptionEqualToValue={(option, value) =>
-                                option.studentId === value.studentId
-                              }
-                              onChange={(_e, value) => {
-                                setSelectedAssignmentId('');
-                                setFieldValue('studentId', value?.studentId || '');
-                                setFieldTouched('studentId', false);
-                                setFieldValue('studentName', value?.name || '');
-                                setFieldValue('selectedStudent', value || null);
-                                setFieldValue('concessionPolicyId', '');
-                                setFieldValue('concessionPolicyVersionId', '');
-                                setFieldValue('dueFeeEntries', {});
-                              }}
-                              getOptionLabel={(option) => option.name || ''}
-                              getOptionKey={(option) => option.studentId}
-                              renderOption={({ key, ...optionProps }, option) => (
-                                <li key={key} {...optionProps}>
-                                  <Stack sx={{ minWidth: 0 }}>
-                                    <Typography variant="body2">{option.name}</Typography>
-                                    {(option.grNo != null || option.rollNo != null) && (
-                                      <Typography variant="caption" color="text.secondary">
-                                        {[
-                                          option.grNo != null ? `GR: ${option.grNo}` : null,
-                                          option.rollNo != null
-                                            ? `Roll no.: ${option.rollNo}`
-                                            : null,
-                                        ]
-                                          .filter(Boolean)
-                                          .join(' · ')}
-                                      </Typography>
-                                    )}
-                                  </Stack>
-                                </li>
-                              )}
-                              onBlur={formik.handleBlur}
-                              error={!!errors.studentId && touched.studentId}
-                              helperText={
-                                ((touched.studentId && errors.studentId) as string) || undefined
-                              }
-                            />
-                          </ShakingTextField>
-                        </Grid>
+            {isAdminCreator && !adminCanApprove && activeStep === 2 && (
+              <Alert severity="error" sx={{ mb: 1 }}>
+                Approve permission is required to submit an automatically approved concession.
+              </Alert>
+            )}
+            {submitError && !adminConfirmation && (
+              <Alert severity="error" sx={{ mb: 1 }}>
+                {submitError}
+              </Alert>
+            )}
+            {activeStep === 1 && (
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                Student: {values.studentName}
+              </Typography>
+            )}
+            <Grid container spacing={1.5}>
+              {activeStep === 0 && (
+                <Grid size={{ xs: 12 }}>
+                  <FormSectionCard
+                    descriptionTooltip={
+                      isEditMode
+                        ? 'Student information cannot be changed when updating a concession request.'
+                        : 'Select the board, medium, class, division, and student for this request.'
+                    }
+                    icon="solar:users-group-rounded-bold-duotone"
+                    title="Student Information"
+                    titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
+                    iconContainerSize={28}
+                    contentSpacing={1.25}
+                    sx={{ p: 1.5 }}
+                  >
+                    <Grid container spacing={1.5}>
+                      <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+                        <ShakingTextField error={!!(touched.boardId && errors.boardId)}>
+                          <CustomSelect
+                            size="small"
+                            label="Board"
+                            name="boardId"
+                            required
+                            onBlur={() => setFieldTouched('boardId', true)}
+                            options={boards}
+                            labelKey="name"
+                            valueKey="id"
+                            value={values.boardId}
+                            disabled={isEditMode}
+                            formControlProps={{ disabled: isEditMode }}
+                            onChange={(val) => {
+                              if (typeof val !== 'string' || val === values.boardId) return;
+                              const board = boards.find((b) => b.id === val);
+                              changeStudentContext({
+                                boardId: val,
+                                boardName: board?.name || '',
+                                mediumId: '',
+                                mediumName: '',
+                                standardId: '',
+                                standardName: '',
+                                divisionId: '',
+                                divisionName: '',
+                              });
+                            }}
+                            error={!!errors.boardId && touched.boardId}
+                            helperText={
+                              ((touched.boardId && errors.boardId) as string) || undefined
+                            }
+                          />
+                        </ShakingTextField>
                       </Grid>
-                    </FormSectionCard>
-                  </Grid>
+                      <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+                        <ShakingTextField error={!!(touched.mediumId && errors.mediumId)}>
+                          <CustomSelect
+                            size="small"
+                            label="Medium"
+                            name="mediumId"
+                            required
+                            onBlur={() => setFieldTouched('mediumId', true)}
+                            disabled={isEditMode || !values.boardId}
+                            formControlProps={{ disabled: isEditMode || !values.boardId }}
+                            options={mediums}
+                            labelKey="name"
+                            valueKey="id"
+                            value={values.mediumId}
+                            onChange={(val) => {
+                              if (typeof val !== 'string' || val === values.mediumId) return;
+                              const medium = mediums.find((m) => m.id === val);
+                              changeStudentContext({
+                                mediumId: val,
+                                mediumName: medium?.name || '',
+                                standardId: '',
+                                standardName: '',
+                                divisionId: '',
+                                divisionName: '',
+                              });
+                            }}
+                            error={!!errors.mediumId && touched.mediumId}
+                            helperText={
+                              ((touched.mediumId && errors.mediumId) as string) || undefined
+                            }
+                          />
+                        </ShakingTextField>
+                      </Grid>
+                      <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+                        <ShakingTextField error={!!(touched.standardId && errors.standardId)}>
+                          <CustomSelect
+                            size="small"
+                            label="Class"
+                            name="standardId"
+                            required
+                            onBlur={() => setFieldTouched('standardId', true)}
+                            disabled={isEditMode || !values.mediumId}
+                            formControlProps={{ disabled: isEditMode || !values.mediumId }}
+                            options={scopedClasses}
+                            isLoading={classLoading}
+                            labelKey="name"
+                            valueKey="id"
+                            value={values.standardId}
+                            onChange={(val) => {
+                              if (typeof val !== 'string' || val === values.standardId) return;
+                              const standard = scopedClasses.find((c: any) => c.id === val);
+                              changeStudentContext({
+                                standardId: val,
+                                standardName: standard?.name || '',
+                                divisionId: '',
+                                divisionName: '',
+                              });
+                            }}
+                            error={!!errors.standardId && touched.standardId}
+                            helperText={
+                              ((touched.standardId && errors.standardId) as string) || undefined
+                            }
+                          />
+                        </ShakingTextField>
+                      </Grid>
+                      <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+                        <ShakingTextField error={!!(touched.divisionId && errors.divisionId)}>
+                          <CustomSelect
+                            size="small"
+                            label="Division"
+                            name="divisionId"
+                            isLoading={classLoading}
+                            required
+                            onBlur={() => setFieldTouched('divisionId', true)}
+                            disabled={isEditMode || !values.standardId}
+                            formControlProps={{ disabled: isEditMode || !values.standardId }}
+                            options={allDivisions}
+                            labelKey="name"
+                            valueKey="id"
+                            value={values.divisionId}
+                            onChange={(val) => {
+                              if (typeof val !== 'string' || val === values.divisionId) return;
+                              const division = allDivisions.find((d) => d.id === val);
+                              changeStudentContext({
+                                divisionId: val,
+                                divisionName: division?.name || '',
+                              });
+                            }}
+                            error={!!errors.divisionId && touched.divisionId}
+                            helperText={
+                              ((touched.divisionId && errors.divisionId) as string) || undefined
+                            }
+                          />
+                        </ShakingTextField>
+                      </Grid>
+                      <Grid size={{ xs: 12 }}>
+                        <ShakingTextField error={!!(touched.studentId && errors.studentId)}>
+                          <PaginatedSearchSelect<StudentOption>
+                            key={`${studentSearchScope}:${isEditMode}`}
+                            label="Student"
+                            name="studentId"
+                            required
+                            size="small"
+                            minChars={1}
+                            debounceMs={350}
+                            fetchOptions={fetchStudentOptions}
+                            placeholder="Search students"
+                            noOptionsText="No students found"
+                            fullWidth
+                            disabled={isEditMode || !values.divisionId}
+                            filterOptions={(options) => options}
+                            value={
+                              values.selectedStudent ||
+                              (values.studentId
+                                ? { studentId: values.studentId, name: values.studentName }
+                                : null)
+                            }
+                            isOptionEqualToValue={(option, value) =>
+                              option.studentId === value.studentId
+                            }
+                            onChange={(_e, value) => {
+                              if ((value?.studentId || '') === values.studentId) return;
+                              changeStudentContext({
+                                studentId: value?.studentId || '',
+                                studentName: value?.name || '',
+                                selectedStudent: value || null,
+                              });
+                            }}
+                            getOptionLabel={(option) => option.name || ''}
+                            getOptionKey={(option) => option.studentId}
+                            renderOption={renderFinanceStudentOption}
+                            onBlur={formik.handleBlur}
+                            error={!!errors.studentId && touched.studentId}
+                            helperText={
+                              ((touched.studentId && errors.studentId) as string) || undefined
+                            }
+                          />
+                        </ShakingTextField>
+                      </Grid>
+                    </Grid>
+                  </FormSectionCard>
+                </Grid>
+              )}
+              {activeStep === 1 && (
+                <>
                   {requestContext?.assignmentSelectionRequired && (
                     <Grid size={{ xs: 12 }}>
                       <FormSectionCard
@@ -1494,14 +1784,23 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                           valueKey="studentFeeStructureId"
                           value={selectedAssignmentId}
                           onChange={(value) => {
-                            setSelectedAssignmentId(String(value));
-                            setFieldValue('concessionPolicyId', '');
-                            setFieldValue('concessionPolicyVersionId', '');
-                            setFieldValue('concessionTypeId', '');
-                            setFieldValue('selectedFeeHeads', {});
-                            setFieldValue('valueEntries', {});
-                            setFieldValue('dueFeeEntries', {});
-                            setFieldValue('concessionTypeDocuments', []);
+                            if (String(value) === selectedAssignmentId) return;
+                            confirmContextChange(() => {
+                              setSelectedAssignmentId(String(value));
+                              setSubmitError(null);
+                              setDocumentErrors({});
+                              setUploadErrors({});
+                              void formik.setValues({
+                                ...values,
+                                concessionPolicyId: '',
+                                concessionPolicyVersionId: '',
+                                concessionTypeId: '',
+                                selectedFeeHeads: {},
+                                valueEntries: {},
+                                dueFeeEntries: {},
+                                concessionTypeDocuments: [],
+                              });
+                            }, 'Changing the fee assignment clears the concession details and documents for the previous assignment.');
                           }}
                         />
                       </FormSectionCard>
@@ -1539,9 +1838,36 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                     </Grid>
                   )}
 
+                  {hasUnavailableAllocations && (
+                    <Grid size={{ xs: 12 }}>
+                      <Alert
+                        severity="error"
+                        action={
+                          <Button type="button" size="small" onClick={clearUnavailableAllocations}>
+                            Clear ineligible selections
+                          </Button>
+                        }
+                      >
+                        Some selected fees or installments are no longer eligible. Clear those
+                        selections and review the remaining amounts.
+                      </Alert>
+                    </Grid>
+                  )}
+
                   {previewIsError && previewReady && (
                     <Grid size={{ xs: 12 }}>
-                      <Alert severity="error">
+                      <Alert
+                        severity="error"
+                        action={
+                          <Button
+                            type="button"
+                            size="small"
+                            onClick={() => setPreviewRetry((count) => count + 1)}
+                          >
+                            Retry
+                          </Button>
+                        }
+                      >
                         {concessionErrorMessage(
                           previewError,
                           'The server could not calculate this concession. Review the selected heads and values.'
@@ -1583,6 +1909,8 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                           <Stack spacing={1}>
                             <ConcessionPolicyFields
                               policies={concessionPoliciesList}
+                              academicYearId={currentYear?.id}
+                              academicYearName={currentYear?.name}
                               types={
                                 isEditMode &&
                                 values.concessionTypeId &&
@@ -1601,32 +1929,69 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                               policyVersionId={values.concessionPolicyVersionId}
                               typeId={values.concessionTypeId}
                               onPolicyChange={(policy) => {
-                                setFieldValue(
-                                  'concessionPolicyId',
-                                  policy?.concessionPolicyId || ''
+                                if (
+                                  (policy?.concessionPolicyVersionId || '') ===
+                                  values.concessionPolicyVersionId
+                                )
+                                  return;
+                                const retainAllocations = Boolean(
+                                  policy &&
+                                  selectedPolicy &&
+                                  policy.valueSource === selectedPolicy.valueSource &&
+                                  policy.calculationMethod === selectedPolicy.calculationMethod
                                 );
-                                setFieldValue(
-                                  'concessionPolicyVersionId',
-                                  policy?.concessionPolicyVersionId || ''
+                                confirmContextChange(
+                                  () => {
+                                    setSubmitError(null);
+                                    void formik.setValues({
+                                      ...values,
+                                      concessionPolicyId: policy?.concessionPolicyId || '',
+                                      concessionPolicyVersionId:
+                                        policy?.concessionPolicyVersionId || '',
+                                      ...(retainAllocations
+                                        ? {}
+                                        : {
+                                            selectedFeeHeads: {},
+                                            valueEntries: {},
+                                            dueFeeEntries: {},
+                                          }),
+                                    });
+                                  },
+                                  'The new policy uses a different calculation. Changing it clears the selected fees and amounts.',
+                                  !retainAllocations && hasSelectedFeeHeads
                                 );
-                                setFieldValue('selectedFeeHeads', {});
-                                setFieldValue('valueEntries', {});
-                                setFieldValue('dueFeeEntries', {});
                               }}
                               onTypeChange={(id) => {
-                                setFieldValue('concessionTypeId', id);
-                                setFieldValue('concessionTypeDocuments', []);
-                                setFieldValue('selectedFeeHeads', {});
-                                setFieldValue('valueEntries', {});
-                                setFieldValue('dueFeeEntries', {});
+                                if (id === values.concessionTypeId) return;
+                                confirmContextChange(
+                                  () => {
+                                    setSubmitError(null);
+                                    setDocumentErrors({});
+                                    setUploadErrors({});
+                                    void formik.setValues({
+                                      ...values,
+                                      concessionTypeId: id,
+                                      concessionTypeDocuments: [],
+                                      selectedFeeHeads: { [id]: selectedDetailsFeeHeads },
+                                      valueEntries: {
+                                        [id]: values.valueEntries[values.concessionTypeId] || {},
+                                      },
+                                    });
+                                  },
+                                  'Changing the concession type clears the documents for the previous type. Check the fee selections after the new eligibility loads.',
+                                  submittedDocumentIds.size > 0 ||
+                                    Object.values(uploadErrors).some(Boolean)
+                                );
                               }}
                               onPolicyBlur={() => setFieldTouched('concessionPolicyId', true)}
                               onTypeBlur={() => setFieldTouched('concessionTypeId', true)}
-                              policyDisabled={isSaving || feeStructureFetching || !displayContext}
+                              policyLoading={feeStructureFetching}
+                              policyDisabled={isSaving || !displayContext}
                               typeDisabled={isSaving || isEditMode || feeStructureFetching}
                               policyError={Boolean(
-                                (touched.concessionPolicyId || formik.submitCount > 0) &&
-                                errors.concessionPolicyId
+                                !feeStructureFetching &&
+                                  (touched.concessionPolicyId || formik.submitCount > 0) &&
+                                  errors.concessionPolicyId
                               )}
                               typeError={Boolean(
                                 selectedTypeBenefitBlocker ||
@@ -1634,15 +1999,17 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                                   errors.concessionTypeId)
                               )}
                               policyHelperText={
-                                feeStructureIsError
-                                  ? 'Could not load concession policies. Retry or check the student fee assignment.'
-                                  : !displayContext
-                                    ? 'Select the student fee assignment to continue.'
-                                    : concessionPoliciesList.length === 0
-                                      ? 'No active concession policy for this academic year.'
-                                      : touched.concessionPolicyId || formik.submitCount > 0
-                                        ? errors.concessionPolicyId
-                                        : undefined
+                                feeStructureFetching
+                                  ? undefined
+                                  : feeStructureIsError
+                                    ? 'Could not load concession policies. Retry or check the student fee assignment.'
+                                    : !displayContext
+                                      ? 'Select the student fee assignment to continue.'
+                                      : concessionPoliciesList.length === 0
+                                        ? 'No active concession policy for this academic year.'
+                                        : touched.concessionPolicyId || formik.submitCount > 0
+                                          ? errors.concessionPolicyId
+                                          : undefined
                               }
                               typeHelperText={
                                 selectedTypeBenefitBlockerMessage ||
@@ -1669,12 +2036,8 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                         installments={requestContext?.eligibleDueFees || []}
                         selectedIds={values.selectedFeeHeads[values.concessionTypeId] || []}
                         onToggle={(id) => handleFeeHeadToggle(values.concessionTypeId, id)}
-                        policy={selectedPolicy}
                         preview={authoritativePreview}
                         loading={previewLoading}
-                        missingDocumentNames={missingRequiredDocuments.map(
-                          (document) => document.documentName
-                        )}
                         feeSelectionMessage={
                           !values.concessionPolicyId ? (
                             <Typography color="text.secondary" variant="body2">
@@ -1719,243 +2082,235 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                             </Box>
                           ) : undefined
                         }
+                        allowance={
+                          selectedPolicy?.valueSource === 'RequestEnteredWithinLimits' && (
+                            <RequestEnteredAllowance
+                              formik={formik}
+                              requestContext={requestContext}
+                              policy={selectedPolicy}
+                            />
+                          )
+                        }
                         renderFeeValueFields={
                           selectedPolicy?.valueSource === 'RequestEnteredWithinLimits'
-                            ? (feeHeadId) => (
+                            ? (feeHeadId, breakdownFooter) => (
                                 <RequestEnteredInstallments
                                   formik={formik}
                                   requestContext={requestContext}
                                   policy={selectedPolicy}
                                   feeHeadId={feeHeadId}
+                                  guided
+                                  breakdownFooter={breakdownFooter}
                                 />
                               )
                             : undefined
                         }
-                        documents={
-                          values.concessionTypeId ? (
-                            <ConcessionDocumentList
-                              concessionId={values.concessionTypeId}
-                              concessionName={selectedConcessionType?.name || ''}
-                              submittedDocuments={getSubmittedDocs(values.concessionTypeId)}
-                              onSave={(newDocs) => handleSaveDocs(values.concessionTypeId, newDocs)}
-                              requirements={selectedTypeRequirements}
-                              canUpload={canUploadDocuments}
-                              canView={canViewDocuments}
-                            />
-                          ) : undefined
-                        }
                       />
                     </Grid>
                   )}
+                </>
+              )}
+              {activeStep === 2 && (
+                <Grid size={{ xs: 12 }}>
+                  <FormSectionCard
+                    title="Supporting Documents"
+                    icon={GlobalIcons.doc}
+                    descriptionTooltip="Upload the documents required for the selected concession type."
+                  >
+                    <ConcessionDocumentList
+                      concessionId={values.concessionTypeId}
+                      concessionName={selectedConcessionType?.name || ''}
+                      submittedDocuments={getSubmittedDocs(values.concessionTypeId)}
+                      onSave={(newDocs) => handleSaveDocs(values.concessionTypeId, newDocs)}
+                      onUploadingChange={setIsUploadingDocuments}
+                      submissionErrors={documentErrors}
+                      uploadErrors={uploadErrors}
+                      onUploadErrorChange={(id, message = '') =>
+                        setUploadErrors((current) => ({ ...current, [id]: message }))
+                      }
+                      requirements={selectedTypeRequirements}
+                      canUpload={canUploadDocuments}
+                      canView={canViewDocuments}
+                    />
+                  </FormSectionCard>
+                  <FormSectionCard title="Request Summary" icon={GlobalIcons.info} sx={{ mt: 1.5 }}>
+                    <Grid component="dl" container spacing={1.5} sx={{ m: 0 }}>
+                      {[
+                        ['Student', values.studentName],
+                        ['Concession policy', selectedPolicy?.policyName],
+                        [
+                          'Concession type',
+                          selectedConcessionType?.name || concessionData?.data?.concessionTypeName,
+                        ],
+                        [
+                          'Concession amount',
+                          authoritativePreview &&
+                            formatNumber(authoritativePreview.totalConcessionAmount, 'INR'),
+                        ],
+                      ].map(([label, value]) => (
+                        <Grid key={label} size={{ xs: 6, md: 3 }}>
+                          <Typography component="dt" color="text.secondary" variant="caption">
+                            {label}
+                          </Typography>
+                          <Typography
+                            component="dd"
+                            variant="body2"
+                            sx={{ m: 0, overflowWrap: 'anywhere' }}
+                          >
+                            {value || '—'}
+                          </Typography>
+                        </Grid>
+                      ))}
+                    </Grid>
+                  </FormSectionCard>
                 </Grid>
-              </Box>
-            </Scrollbar>
-          </FormBusyRegion>
-
-          {/* ── Sticky Action Bar ── */}
-          <Box
-            sx={{
-              flexShrink: 0,
-              bgcolor: 'background.paper',
-              borderTop: '1px solid',
-              borderColor: 'divider',
-              backdropFilter: 'blur(12px)',
-              px: { xs: 2, md: 3 },
-              py: 1.5,
+              )}
+            </Grid>
+          </Box>
+        )}
+      />
+      <ConfirmDialog
+        open={Boolean(contextChange)}
+        onClose={() => setContextChange(null)}
+        title="Change concession selection?"
+        content={contextChange?.message}
+        cancelText="Keep editing"
+        compactBody
+        action={
+          <Button
+            type="button"
+            variant="contained"
+            onClick={() => {
+              contextChange?.apply();
+              setContextChange(null);
             }}
           >
-            {isAdminCreator && !adminCanApprove && (
-              <Alert severity="error" sx={{ mb: 1 }}>
-                Approve permission is required to submit an automatically approved concession.
-              </Alert>
-            )}
-            {submitError && !adminConfirmation && (
-              <Alert severity="error" sx={{ mb: 1 }}>
-                {submitError}
-              </Alert>
+            Change selection
+          </Button>
+        }
+      />
+      <CustomDialog
+        open={adminConfirmation !== null}
+        title={
+          <Stack component="span" direction="row" alignItems="center" spacing={1}>
+            <Iconify icon="mdi:alert-outline" color="warning.main" sx={{ flexShrink: 0 }} />
+            <Box component="span">Submit and Approve Concession?</Box>
+          </Stack>
+        }
+        maxWidth="sm"
+        paperProps={{
+          sx: { '& > #dialog-form': { height: 'auto !important', flex: '0 1 auto' } },
+        }}
+        hasForm={false}
+        guardUnsavedChanges={false}
+        disableClose={isSaving}
+        handleClose={dismissAdminConfirmation}
+      >
+        <DialogScrollContent scrollBarProps={{ sx: { flexGrow: 0 } }}>
+          <Stack spacing={2.5}>
+            {adminConfirmation && (
+              <FinanceDialogStudentDetails
+                student={{
+                  studentName: adminConfirmation.studentName,
+                  grNumber: values.selectedStudent?.grNo ?? student?.grNumber ?? student?.grNo,
+                  rollNumber: values.selectedStudent?.rollNo ?? student?.rollNo,
+                  standardName: values.selectedStudent?.standardName ?? student?.standardName,
+                  divisionName: values.selectedStudent?.divisionName ?? student?.divisionName,
+                }}
+              />
             )}
             <Box
-              display="flex"
-              alignItems="center"
-              justifyContent="flex-end"
-              flexWrap="wrap"
-              gap={1}
-            >
-              <Stack
-                direction="row"
-                spacing={1.5}
-                useFlexGap
-                flexWrap="wrap"
-                justifyContent="flex-end"
-              >
-                {canSaveDraft && (
-                  <LoadingButton
-                    type="button"
-                    variant="outlined"
-                    size="small"
-                    loading={!adminConfirmation && (createDraftLoading || updateLoading)}
-                    disabled={
-                      hasMissingPrerequisites ||
-                      !hasResolvedAssignment ||
-                      Boolean(selectedTypeBenefitBlocker) ||
-                      formik.isSubmitting ||
-                      createLoading ||
-                      submitLoading ||
-                      createDraftLoading ||
-                      updateLoading
-                    }
-                    startIcon={<Iconify icon="solar:diskette-bold" />}
-                    onClick={handleSaveDraft}
-                  >
-                    Save draft
-                  </LoadingButton>
-                )}
-                {canSubmit && (
-                  <LoadingButton
-                    type="button"
-                    variant="contained"
-                    size="small"
-                    disabled={
-                      createLoading ||
-                      createDraftLoading ||
-                      formik.isSubmitting ||
-                      submitLoading ||
-                      updateLoading ||
-                      previewLoading ||
-                      !previewReady ||
-                      !authoritativePreview ||
-                      previewIsError ||
-                      hasInvalidInstallmentValues ||
-                      hasMissingRequiredDocuments ||
-                      hasMissingPrerequisites ||
-                      !hasResolvedAssignment
-                    }
-                    startIcon={<Iconify icon={GlobalIcons.submit} />}
-                    loading={
-                      !adminConfirmation &&
-                      (formik.isSubmitting ||
-                        createLoading ||
-                        submitLoading ||
-                        updateLoading ||
-                        previewLoading)
-                    }
-                    onClick={handleSubmit}
-                  >
-                    {isAdminCreator ? 'Submit and approve' : 'Submit for approval'}
-                  </LoadingButton>
-                )}
-              </Stack>
-            </Box>
-          </Box>
-        </Box>
-        <CustomDialog
-          open={adminConfirmation !== null}
-          title={
-            <Stack component="span" direction="row" alignItems="center" spacing={1}>
-              <Iconify icon="mdi:alert-outline" color="warning.main" sx={{ flexShrink: 0 }} />
-              <Box component="span">Submit and Approve Concession?</Box>
-            </Stack>
-          }
-          maxWidth="sm"
-          paperProps={{
-            sx: { '& > #dialog-form': { height: 'auto !important', flex: '0 1 auto' } },
-          }}
-          hasForm={false}
-          guardUnsavedChanges={false}
-          disableClose={isSaving}
-          handleClose={dismissAdminConfirmation}
-        >
-          <DialogScrollContent scrollBarProps={{ sx: { flexGrow: 0 } }}>
-            <Stack spacing={2.5}>
-              <Box
-                component="dl"
-                sx={{
-                  m: 0,
-                  display: 'grid',
-                  gridTemplateColumns: { xs: '1fr', sm: '140px minmax(0, 1fr)' },
-                  columnGap: 2,
-                  rowGap: { xs: 0.5, sm: 1.5 },
-                }}
-              >
-                {[
-                  ['Student', adminConfirmation?.studentName || 'Selected student'],
-                  ['Academic year', currentYear?.name || '—'],
-                  ['Concession type', adminConfirmation?.concessionType || '—'],
-                  ['Policy', adminConfirmation?.policyName || '—'],
-                  ['Concession amount', formatNumber(adminConfirmation?.amount ?? 0, 'INR')],
-                ].map(([label, value]) => (
-                  <React.Fragment key={label}>
-                    <Typography component="dt" variant="body2" color="text.secondary">
-                      {label}
-                    </Typography>
-                    <Typography
-                      component="dd"
-                      variant="body2"
-                      sx={{
-                        m: 0,
-                        mb: { xs: 1, sm: 0 },
-                        fontWeight: label === 'Concession amount' ? 700 : 500,
-                        overflowWrap: 'anywhere',
-                      }}
-                    >
-                      {value}
-                    </Typography>
-                  </React.Fragment>
-                ))}
-              </Box>
-              <Stack spacing={1}>
-                <Typography variant="body2">
-                  Confirming will automatically approve this request and update the student’s dues
-                  immediately.
-                </Typography>
-                {adminConfirmation?.autoCreateRefund && (
-                  <Typography variant="body2" color="text.secondary">
-                    Any refund generated by this approval will be approved automatically. Staff
-                    record the payout in Refunds.
-                  </Typography>
-                )}
-              </Stack>
-              {submitError && <Alert severity="error">{submitError}</Alert>}
-            </Stack>
-          </DialogScrollContent>
-          <DialogActions
-            sx={{ p: 2, borderTop: 1, borderColor: 'divider', flexWrap: 'wrap', rowGap: 1 }}
-          >
-            <Button
-              type="button"
-              size="small"
-              variant="outlined"
-              color="inherit"
-              autoFocus
-              startIcon={<Iconify icon={GlobalIcons.cancel} />}
-              disabled={isSaving}
-              onClick={dismissAdminConfirmation}
-            >
-              Keep editing
-            </Button>
-            <LoadingButton
-              size="small"
-              startIcon={<Iconify icon={GlobalIcons.submit} />}
-              type="button"
-              variant="contained"
-              loading={isSaving}
-              loadingPosition="start"
-              onClick={async () => {
-                if (!adminConfirmation || isSaving || confirmedAdminSnapshotRef.current !== null)
-                  return;
-                confirmedAdminSnapshotRef.current = adminConfirmation.snapshot;
-                try {
-                  await formik.submitForm();
-                } finally {
-                  confirmedAdminSnapshotRef.current = null;
-                }
+              component="dl"
+              sx={{
+                m: 0,
+                display: 'grid',
+                gridTemplateColumns: { xs: '1fr', sm: '140px minmax(0, 1fr)' },
+                columnGap: 2,
+                rowGap: { xs: 0.5, sm: 1.5 },
               }}
             >
-              Submit and approve
-            </LoadingButton>
-          </DialogActions>
-        </CustomDialog>
-      </form>
+              {[
+                ['Academic year', currentYear?.name || '—'],
+                ['Concession type', adminConfirmation?.concessionType || '—'],
+                ['Policy', adminConfirmation?.policyName || '—'],
+                ['Concession amount', formatNumber(adminConfirmation?.amount ?? 0, 'INR')],
+              ].map(([label, value]) => (
+                <React.Fragment key={label}>
+                  <Typography component="dt" variant="body2" color="text.secondary">
+                    {label}
+                  </Typography>
+                  <Typography
+                    component="dd"
+                    variant="body2"
+                    sx={{
+                      m: 0,
+                      mb: { xs: 1, sm: 0 },
+                      fontWeight: label === 'Concession amount' ? 700 : 500,
+                      overflowWrap: 'anywhere',
+                    }}
+                  >
+                    {value}
+                  </Typography>
+                </React.Fragment>
+              ))}
+            </Box>
+            <Stack spacing={1}>
+              <Typography variant="body2">
+                Confirming will automatically approve this request and update the student’s dues
+                immediately.
+              </Typography>
+              {adminConfirmation?.autoCreateRefund && (
+                <Typography variant="body2" color="text.secondary">
+                  Any refund generated by this approval will be approved automatically. Staff record
+                  the payout in Refunds.
+                </Typography>
+              )}
+            </Stack>
+            {submitError && <Alert severity="error">{submitError}</Alert>}
+          </Stack>
+        </DialogScrollContent>
+        <DialogActions
+          sx={{ p: 2, borderTop: 1, borderColor: 'divider', flexWrap: 'wrap', rowGap: 1 }}
+        >
+          <Button
+            type="button"
+            size="small"
+            variant="outlined"
+            color="inherit"
+            autoFocus
+            startIcon={<Iconify icon={GlobalIcons.cancel} />}
+            disabled={isSaving}
+            onClick={dismissAdminConfirmation}
+          >
+            Keep editing
+          </Button>
+          <LoadingButton
+            size="small"
+            startIcon={<Iconify icon={GlobalIcons.submit} />}
+            type="button"
+            variant="contained"
+            loading={isSaving}
+            loadingPosition="start"
+            onClick={async () => {
+              if (
+                !adminConfirmation ||
+                !canFinalize ||
+                isSaving ||
+                confirmedAdminSnapshotRef.current !== null
+              )
+                return;
+              confirmedAdminSnapshotRef.current = adminConfirmation.snapshot;
+              try {
+                await submitFinal();
+              } finally {
+                confirmedAdminSnapshotRef.current = null;
+              }
+            }}
+          >
+            Submit and approve
+          </LoadingButton>
+        </DialogActions>
+      </CustomDialog>
     </BackPopUpChecked>
   );
 };

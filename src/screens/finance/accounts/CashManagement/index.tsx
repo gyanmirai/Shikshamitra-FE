@@ -14,12 +14,13 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { fDateTime } from 'src/utils/format-time';
 import { useBoolean } from 'src/hooks/use-boolean';
-import { useRef, useState, useEffect } from 'react';
 import { formatNumber } from 'src/utils/formate_number';
+import { useId, useRef, useState, useEffect } from 'react';
 import CustomSelect from 'src/components/custom-select';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { usePopover, CustomPopover } from 'src/components/custom-popover';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { financePaths, financePermissions } from 'src/constants/finance-menu';
 import { useGetCashManagementQuery } from 'src/redux/finance/cashManagementApi';
@@ -49,7 +50,6 @@ const columns: IColumn[] = [
   { id: 'payerName', label: 'Payer', minWidth: 180, isFilter: true, filterType: 'string' },
   ...[
     ['amount', 'Collected'],
-    ['depositedAmount', 'Deposited'],
     ['remainingAmount', 'Remaining cash'],
     ['inTransitAmount', 'In transit'],
   ].map(([id, label]) => ({
@@ -82,19 +82,20 @@ const columns: IColumn[] = [
   },
 ];
 
+const filterableColumns = new Set(columns.filter((column) => column.isFilter).map(({ id }) => id));
+
 function readFilters(raw: string | null): IParams['filters'] {
   try {
     const value = JSON.parse(raw || '[]');
     return Array.isArray(value)
       ? value.filter(
-          (item) =>
-            item &&
-            typeof item.column === 'string' &&
-            item.column !== 'status' &&
-            item.column !== 'spentAmount' &&
-            typeof item.type === 'string' &&
-            'value' in item
-        )
+        (item) =>
+          item &&
+          typeof item.column === 'string' &&
+          filterableColumns.has(item.column) &&
+          typeof item.type === 'string' &&
+          'value' in item
+      )
       : [];
   } catch {
     return [];
@@ -161,7 +162,7 @@ export function CashContent({ academicYearId }: { academicYearId: string }) {
   const requestedMonth = params.get('month');
   const month =
     requestedMonth === 'all' ||
-    (requestedMonth && months.some((item) => item.value === requestedMonth))
+      (requestedMonth && months.some((item) => item.value === requestedMonth))
       ? requestedMonth
       : defaultAcademicMonth(months);
   const requestedStart = params.get('startDate');
@@ -181,9 +182,9 @@ export function CashContent({ academicYearId }: { academicYearId: string }) {
   const range: DateRange = hasDateRange
     ? [start, end]
     : [
-        monthStart?.isBefore(academicStart, 'day') ? academicStart : monthStart,
-        monthEnd?.isAfter(academicEnd, 'day') ? academicEnd : monthEnd,
-      ];
+      monthStart?.isBefore(academicStart, 'day') ? academicStart : monthStart,
+      monthEnd?.isAfter(academicEnd, 'day') ? academicEnd : monthEnd,
+    ];
   const boards: Board[] = currentYear?.boards ?? [];
   const boardId = boards.some((item) => item.id === params.get('boardId'))
     ? params.get('boardId')!
@@ -226,6 +227,29 @@ export function CashContent({ academicYearId }: { academicYearId: string }) {
       page: 1,
     });
   const [selected, setSelected] = useState<string | null>(null);
+  const filterPopover = usePopover();
+  const filterPopoverId = useId();
+  const [filterDraft, setFilterDraft] = useState<{
+    boardId: string;
+    mediumId: string;
+    dateRange?: DateRange;
+  }>({ boardId, mediumId });
+  const draftMediums =
+    boards.find((item) => item.id === filterDraft.boardId)?.educationMediums ?? [];
+  const applyFilters = () => {
+    const [from, to] = filterDraft.dateRange ?? [];
+    update({
+      boardId: filterDraft.boardId,
+      mediumId: filterDraft.mediumId,
+      ...(filterDraft.dateRange && {
+        month: from && to ? undefined : 'all',
+        startDate: from?.format('YYYY-MM-DD'),
+        endDate: to?.format('YYYY-MM-DD'),
+      }),
+      page: 1,
+    });
+    filterPopover.onClose();
+  };
   const deposit = useBoolean();
   const expenses = useBoolean();
   const openBankDeposit = deposit.onTrue;
@@ -320,75 +344,16 @@ export function CashContent({ academicYearId }: { academicYearId: string }) {
             flexWrap: 'wrap',
             alignItems: 'center',
             gap: 1,
+            px: 1
           }}
         >
-          <CustomSelect
-            label="Board"
-            size="small"
-            fullWidth
-            formControlProps={{ sx: { width: { xs: '100%', sm: 160 } } }}
-            value={boardId}
-            options={[{ id: 'all', name: 'All boards' }, ...boards]}
-            valueKey="id"
-            labelKey="name"
-            onChange={(value) => update({ boardId: String(value), mediumId: undefined, page: 1 })}
-          />
-          <CustomSelect
-            label="Medium"
-            size="small"
-            fullWidth
-            formControlProps={{ sx: { width: { xs: '100%', sm: 150 } } }}
-            value={mediumId}
-            options={[{ id: 'all', name: 'All mediums' }, ...mediums]}
-            valueKey="id"
-            labelKey="name"
-            disabled={boardId === 'all'}
-            onChange={(value) => update({ mediumId: String(value), page: 1 })}
-          />
-          <Stack
-            direction="row"
-            spacing={0.5}
-            alignItems="center"
-            sx={{ width: { xs: '100%', sm: 270 } }}
-          >
-            <CustomDateRangePicker
-              label="Date range"
-              title="Select cash activity dates"
-              placeholder="All dates"
-              dateFormat="DD/MM/YYYY"
-              value={range}
-              showShortcuts={false}
-              onChange={([from, to]) => {
-                if (from && to && from.isValid() && to.isValid() && !from.isAfter(to, 'day'))
-                  update({
-                    month: undefined,
-                    startDate: from.format('YYYY-MM-DD'),
-                    endDate: to.format('YYYY-MM-DD'),
-                    page: 1,
-                  });
-              }}
-            />
-            {range[0] && (
-              <Tooltip title="Clear date range">
-                <IconButton
-                  size="small"
-                  aria-label="Clear date range"
-                  onClick={() =>
-                    update({ month: 'all', startDate: undefined, endDate: undefined, page: 1 })
-                  }
-                >
-                  <Iconify icon={GlobalIcons.cancel} />
-                </IconButton>
-              </Tooltip>
-            )}
-          </Stack>
           <Stack
             direction="row"
             useFlexGap
             flexWrap="wrap"
-            spacing={2}
+            spacing={{ xs: 1, sm: 1.5 }}
             alignItems="center"
-            sx={{ ml: { sm: 'auto' }, minWidth: 0 }}
+            sx={{ minWidth: 0 }}
           >
             {(
               [
@@ -401,7 +366,7 @@ export function CashContent({ academicYearId }: { academicYearId: string }) {
                 key={key}
                 spacing={0.5}
                 alignItems="flex-start"
-                sx={{ pr: 2, borderRight: 1, borderColor: 'divider' }}
+                sx={{ pr: { xs: 1, sm: 1.5 }, borderRight: 1, borderColor: 'divider' }}
               >
                 <Typography variant="caption" color="text.secondary">
                   {label}
@@ -419,6 +384,16 @@ export function CashContent({ academicYearId }: { academicYearId: string }) {
                 {availableCash !== undefined ? formatNumber(availableCash, 'INR') : '—'}
               </Typography>
             </Stack>
+          </Stack>
+          <Stack
+            direction="row"
+            useFlexGap
+            flexWrap="wrap"
+            spacing={1}
+            alignItems="center"
+            justifyContent="flex-end"
+            sx={{ ml: 'auto', minWidth: 0 }}
+          >
             <Button
               size="small"
               variant="outlined"
@@ -447,9 +422,99 @@ export function CashContent({ academicYearId }: { academicYearId: string }) {
                 Deposit cash
               </Button>
             )}
+            <Tooltip title="Filter cash activity">
+              <IconButton
+                aria-label="Filter cash activity"
+                aria-haspopup="dialog"
+                aria-expanded={filterPopover.open}
+                aria-controls={filterPopover.open ? filterPopoverId : undefined}
+                onClick={(event) => {
+                  setFilterDraft({ boardId, mediumId });
+                  filterPopover.onOpen(event);
+                }}
+                sx={{ width: 44, height: 44, flexShrink: 0 }}
+              >
+                <Iconify icon={GlobalIcons.applyFilter} />
+              </IconButton>
+            </Tooltip>
           </Stack>
         </Box>
       </Card>
+      <CustomPopover
+        open={filterPopover.open}
+        anchorEl={filterPopover.anchorEl}
+        onClose={filterPopover.onClose}
+        slotProps={{
+          paper: {
+            id: filterPopoverId,
+            role: 'dialog',
+            'aria-label': 'Cash filters',
+            sx: { width: 280 },
+          },
+        }}
+      >
+        <Stack spacing={1.5} sx={{ p: 1.5 }}>
+          <CustomSelect
+            label="Board"
+            size="small"
+            fullWidth
+            value={filterDraft.boardId}
+            options={[{ id: 'all', name: 'All boards' }, ...boards]}
+            valueKey="id"
+            labelKey="name"
+            onChange={(value) =>
+              setFilterDraft((draft) => ({ ...draft, boardId: String(value), mediumId: 'all' }))
+            }
+          />
+          <CustomSelect
+            label="Medium"
+            size="small"
+            fullWidth
+            value={filterDraft.mediumId}
+            options={[{ id: 'all', name: 'All mediums' }, ...draftMediums]}
+            valueKey="id"
+            labelKey="name"
+            disabled={filterDraft.boardId === 'all'}
+            onChange={(value) => setFilterDraft((draft) => ({ ...draft, mediumId: String(value) }))}
+          />
+          <CustomDateRangePicker
+            label="Date range"
+            title="Select cash activity dates"
+            placeholder="All dates"
+            dateFormat="DD/MM/YYYY"
+            value={filterDraft.dateRange ?? range}
+            showShortcuts={false}
+            onClear={() => setFilterDraft((draft) => ({ ...draft, dateRange: [null, null] }))}
+            onChange={(dateRange) => {
+              const [from, to] = dateRange;
+              if (from && to && from.isValid() && to.isValid() && !from.isAfter(to, 'day'))
+                setFilterDraft((draft) => ({ ...draft, dateRange }));
+            }}
+          />
+          <Stack direction="row" spacing={1} justifyContent="flex-end">
+            <Button
+              size="small"
+              variant="outlined"
+              color="inherit"
+              startIcon={<Iconify icon={GlobalIcons.clearFilters} width={18} />}
+              onClick={() =>
+                setFilterDraft({ boardId: 'all', mediumId: 'all', dateRange: [null, null] })
+              }
+            >
+              Clear
+            </Button>
+            <Button
+              size="small"
+              variant="contained"
+              color="inherit"
+              startIcon={<Iconify icon={GlobalIcons.tick} width={18} />}
+              onClick={applyFilters}
+            >
+              Apply
+            </Button>
+          </Stack>
+        </Stack>
+      </CustomPopover>
       <Box sx={{ flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' }}>
         <CustomizableTable
           tableId="cash-management"
@@ -481,9 +546,7 @@ export function CashContent({ academicYearId }: { academicYearId: string }) {
           onServerPagination={(next, size) => update({ page: next, pageSize: size })}
           onServerFilter={(next) =>
             update({
-              filters: JSON.stringify(
-                next.filter((item) => item.column !== 'status' && item.column !== 'spentAmount')
-              ),
+              filters: JSON.stringify(next.filter((item) => filterableColumns.has(item.column))),
               page: 1,
             })
           }

@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useFinanceAcademicFilters } from './useFinanceAcademicFilters';
 
 const testState = vi.hoisted(() => ({
-  tenantWide: false,
+  tenantWide: false, contextLoading: false, contextFetching: false, classesFetching: false,
+  yearsLoading: false,
+  boardsLoading: false,
   contextYearId: null as string | null,
   extraScope: [] as { boardId: string; mediumId: string; standardId: string; divisionId: string }[],
   currentYear: {
@@ -27,12 +29,22 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
         { id: 'class-1', divisions: [{ id: 'division-1' }, { id: 'division-2' }] },
         { id: 'class-2', divisions: [] },
       ],
-      isFetching: false,
+      isFetching: testState.classesFetching,
     };
   },
 }));
 
 vi.mock('src/redux/class/classApi', () => ({ useGetClassByMediumQuery: vi.fn() }));
+vi.mock('src/redux/year/yearApi', () => ({
+  yearApi: {
+    endpoints: { getYear: { select: () => () => ({ isLoading: testState.yearsLoading }) } },
+  },
+}));
+vi.mock('src/redux/board/boardApi', () => ({
+  boardApi: {
+    endpoints: { getBoards: { select: () => () => ({ isLoading: testState.boardsLoading }) } },
+  },
+}));
 vi.mock('src/redux/finance/financeWorkContextApi', () => ({
   useGetFinanceWorkContextQuery: vi.fn((_params, _options) => ({
     currentData: {
@@ -51,7 +63,8 @@ vi.mock('src/redux/finance/financeWorkContextApi', () => ({
       ],
       requestCapabilities: { adjustment: { submit: false } },
     },
-    isLoading: false,
+    isLoading: testState.contextLoading,
+    isFetching: testState.contextFetching,
     isError: false,
   })),
 }));
@@ -59,6 +72,9 @@ vi.mock('src/redux/finance/financeWorkContextApi', () => ({
 describe('finance academic filters', () => {
   beforeEach(() => {
     testState.tenantWide = false;
+    testState.contextLoading = false; testState.contextFetching = false; testState.classesFetching = false;
+    testState.yearsLoading = false;
+    testState.boardsLoading = false;
     testState.contextYearId = null;
     testState.extraScope = [];
     classQueryCalls.length = 0;
@@ -201,5 +217,46 @@ describe('finance academic filters', () => {
       },
     ]);
     expect(result.current.requestCapabilities?.adjustment.submit).toBe(false);
+  });
+  it.each(['context bootstrap', 'context refresh', 'class reference refresh'])(
+    'exposes reference loading during %s', (phase) => {
+      testState.contextLoading = phase === 'context bootstrap';
+      testState.contextFetching = phase === 'context refresh';
+      testState.classesFetching = phase === 'class reference refresh';
+      const { result } = renderHook(() => useFinanceAcademicFilters());
+      expect(result.current.classesLoading).toBe(true);
+      expect(result.current.academicOptionsLoading).toBe(phase !== 'class reference refresh');
+    }
+  );
+
+  it('keeps the academic filters loading while the global year and boards are pending', () => {
+    testState.currentYear = { id: '', boards: [] };
+    testState.yearsLoading = true;
+    const { result, rerender } = renderHook(() => useFinanceAcademicFilters());
+    expect(result.current.academicOptionsLoading).toBe(true);
+    expect(result.current.classesLoading).toBe(true);
+
+    testState.yearsLoading = false;
+    testState.boardsLoading = true;
+    rerender();
+    expect(result.current.academicOptionsLoading).toBe(true);
+    expect(result.current.classesLoading).toBe(true);
+
+    testState.boardsLoading = false;
+    rerender();
+    expect(result.current.academicOptionsLoading).toBe(false);
+    expect(result.current.classesLoading).toBe(false);
+  });
+
+  it('keeps the dependent filters loading until the initial medium is selected', () => {
+    const snapshots: { isReady: boolean; classesLoading: boolean }[] = [];
+    const { result } = renderHook(() => {
+      const filters = useFinanceAcademicFilters();
+      snapshots.push({ isReady: filters.isReady, classesLoading: filters.classesLoading });
+      return filters;
+    });
+    expect(snapshots[0]).toEqual({ isReady: false, classesLoading: true });
+    expect(result.current.selectedMedium).toBe('medium-1');
+    expect(result.current.classesLoading).toBe(false);
   });
 });

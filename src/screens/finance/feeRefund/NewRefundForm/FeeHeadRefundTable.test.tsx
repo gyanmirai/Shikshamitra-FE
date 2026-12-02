@@ -113,6 +113,38 @@ describe('refund allocation policy limits', () => {
     };
   });
 
+  it.each([
+    FeeCollectionStatusType.Partial,
+    FeeCollectionStatusType.Paid,
+    FeeCollectionStatusType.Overdue,
+    FeeCollectionStatusType.InReconciliation,
+    FeeCollectionStatusType.Cancelled,
+  ])('uses collection status %s instead of inferring from a receipt allocation', (status) => {
+    const month = mocks.eligibility.currentData.feeHeads[0].months[0];
+    Object.assign(month, { total: 320, paid: 220, refundable: 220, status });
+    render(<FeeHeadRefundTable formik={formik()} compact />);
+    const item = mocks.group.mock.lastCall?.[0].items[0];
+    expect(item.status).toBe(status);
+    expect([item.total, item.paid, item.refundable]).toEqual([320, 220, 220]);
+  });
+
+  it.each([
+    ['Paid', FeeCollectionStatusType.Paid],
+    ['2', FeeCollectionStatusType.Overdue],
+    ['Partial Pending', FeeCollectionStatusType.Partial],
+    ['0', FeeCollectionStatusType.Pending],
+  ])('accepts the same serialized status %s as Fee Collection', (status, expected) => {
+    mocks.eligibility.currentData.feeHeads[0].months[0].status = status;
+    render(<FeeHeadRefundTable formik={formik()} compact />);
+    expect(mocks.group.mock.lastCall?.[0].items[0].status).toBe(expected);
+  });
+
+  it.each([undefined, null, '', 99])('leaves unavailable collection status %s blank', (status) => {
+    mocks.eligibility.currentData.feeHeads[0].months[0].status = status;
+    render(<FeeHeadRefundTable formik={formik()} compact />);
+    expect(mocks.group.mock.lastCall?.[0].items[0].status).toBeUndefined();
+  });
+
   it('preserves all full-refund sources for the canonical server policy calculation', () => {
     const values = formik();
     values.values.feeHeadRefunds[0].months.forEach((month: any) => {
@@ -260,7 +292,7 @@ it('does not restart eligibility on window focus when adjustment sources are alr
   expect(screen.getByRole('textbox', { name: 'Total adjustment amount' })).toBeInTheDocument();
 });
 
-it('auto-distributes a total into an unchecked eligible fee head', () => {
+it('auto-distributes a total across checked and unchecked eligible fee heads', () => {
   mocks.setFieldValue.mockClear();
   mocks.adjustment = {
     currentData: {
@@ -274,8 +306,8 @@ it('auto-distributes a total into an unchecked eligible fee head', () => {
           { dueFeeId: 'school-due', month: FeeMonth.December, year: 2026,
             total: 20000, paid: 0, adjusted: 0, adjustable: 20000, kind: 1 },
         ] },
-        { feeHeadId: 'destination', feeHeadName: 'Destination Fee', months: [
-          { dueFeeId: 'destination-due', month: FeeMonth.December, year: 2026,
+        { feeHeadId: 'activity', feeHeadName: 'Activity Fee', months: [
+          { dueFeeId: 'activity-due', month: FeeMonth.December, year: 2026,
             total: 200, paid: 0, adjusted: 0, adjustable: 200, kind: 1 },
         ] },
       ],
@@ -293,11 +325,12 @@ it('auto-distributes a total into an unchecked eligible fee head', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Auto-distribute equal' }));
   expect(mocks.setFieldValue).toHaveBeenLastCalledWith('feeHeadRefunds', [
     { feeHeadId: 'project', months: [expect.objectContaining({ dueFeeId: 'project-due', amount: '250' })] },
-    { feeHeadId: 'school', months: [expect.objectContaining({ dueFeeId: 'school-due', amount: '9750' })] },
+    { feeHeadId: 'school', months: [expect.objectContaining({ dueFeeId: 'school-due', amount: '9550' })] },
+    { feeHeadId: 'activity', months: [expect.objectContaining({ dueFeeId: 'activity-due', amount: '200' })] },
   ]);
 });
 
-it('enables per-installment apply without checkboxes and selects valid unpaid sources', () => {
+it('applies an amount to every eligible unpaid installment when none are checked', () => {
   mocks.setFieldValue.mockClear();
   mocks.adjustment = {
     currentData: {
@@ -307,7 +340,7 @@ it('enables per-installment apply without checkboxes and selects valid unpaid so
           total: 333, paid: 0, adjusted: 0, adjustable: 333, kind: 1 },
         { dueFeeId: 'july', month: FeeMonth.July, year: 2026,
           total: 333, paid: 0, adjusted: 0, adjustable: 333, kind: 1 },
-        { dueFeeId: 'destination', month: FeeMonth.August, year: 2026,
+        { dueFeeId: 'august', month: FeeMonth.August, year: 2026,
           total: 333, paid: 0, adjusted: 0, adjustable: 333, kind: 1 },
       ] }],
     },
@@ -327,6 +360,7 @@ it('enables per-installment apply without checkboxes and selects valid unpaid so
     { feeHeadId: 'transport', months: [
       expect.objectContaining({ dueFeeId: 'june', amount: '100' }),
       expect.objectContaining({ dueFeeId: 'july', amount: '100' }),
+      expect.objectContaining({ dueFeeId: 'august', amount: '100' }),
     ] },
   ]);
 });

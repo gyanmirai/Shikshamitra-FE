@@ -1,9 +1,9 @@
 import { useFormik } from 'formik';
 import { it, vi, expect, describe } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { FormBusyRegion } from 'src/components/form-busy-region';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
 
 import RequestEnteredInstallments from './RequestEnteredInstallments';
@@ -55,8 +55,8 @@ function Editor({
 }
 
 const entries = () => JSON.parse(screen.getByLabelText('Raw entries').textContent || '{}');
-const apply = () => screen.getByRole('button', { name: /^Apply to all installments$/ });
-const distribute = () => screen.getByRole('button', { name: /^Auto-distribute equal$/ });
+const apply = () => screen.getByRole('button', { name: 'Apply per installment' });
+const distribute = () => screen.getByRole('button', { name: 'Apply split total' });
 
 describe('concession bulk installment entry', () => {
   it('starts with eligible rows checked and shows mixed/select-all states without changing amounts', () => {
@@ -156,6 +156,6 @@ describe('concession bulk installment entry', () => {
       screen.getByRole('checkbox', { name: 'Select all installments for bulk actions' })
     ).toBeDisabled();
     view.rerender(<Editor zeroEligible />);
-    expect(screen.queryByRole('button', { name: 'Apply to all installments' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Apply per installment' })).toBeNull();
   });
 });

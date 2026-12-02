@@ -345,6 +345,13 @@ export interface CollectFeeInput {
   payments: FeePayment[];
 }
 
+export type FeeReceiptPreviewInput = Omit<CollectFeeInput, 'idempotencyKey'>;
+
+export interface FeeReceiptPreview {
+  scope: 'Fee' | 'Charge' | 'Combined';
+  pdf: string;
+}
+
 export interface FinanceAuditAllocationLine {
   dueFeeId: string;
   feeHeadId: string;
@@ -533,10 +540,14 @@ export const feeCollectionApi = financeModuleApi.injectEndpoints({
       providesTags: [financeModuleType.feeDetails],
     }),
 
-    /**
-     * POST /v2/fee-collections
-     * Records a fee payment with support for multiple payment methods and DueFee allocations.
-     */
+    previewFeeReceipt: builder.mutation<FeeReceiptPreview[], FeeReceiptPreviewInput>({
+      query: (body) => ({
+        url: `${FEE_COLLECTION_V2_BASE_URL}/receipt-preview`,
+        method: 'POST',
+        body,
+      }),
+    }),
+    /** Records a payment against the reviewed fee and charge allocations. */
     collectFee: builder.mutation<CollectFeeOutput, CollectFeeInput>({
       query: (body) => ({
         url: FEE_COLLECTION_V2_BASE_URL,
@@ -609,6 +620,7 @@ export const {
   useGetCollectFormQuery,
   useGetStudentFeeDetailsQuery,
   useCollectFeeMutation,
+  usePreviewFeeReceiptMutation,
   useApplyFeeWaiverMutation,
   useDownloadReceiptPdfMutation,
 } = feeCollectionApi;

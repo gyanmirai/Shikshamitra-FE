@@ -1,8 +1,8 @@
 import type { ConcessionRequestPreview } from 'src/redux/finance/ConcessionManagement/types';
 
 import { GlobalIcons } from 'src/utils/icons';
-import { Box, Stack, Divider } from '@mui/material';
 import { formatNumber } from 'src/utils/formate_number';
+import { Box, Stack, Divider, Typography } from '@mui/material';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { DetailField } from 'src/screens/finance/components/detail-view';
 
@@ -17,19 +17,21 @@ export default function ConcessionImpactSummary({
   selectedFeeHeadCount: number;
   loading?: boolean;
 }) {
+  const awaitingSelection = !loading && !preview && selectedFeeHeadCount === 0;
+
   return (
     <FormSectionCard
-      title="Concession Impact"
+      title="Fee Summary"
       titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
       icon={GlobalIcons.usage}
       iconContainerSize={28}
       contentSpacing={1}
-      sx={{ p: 1.5, bgcolor: 'background.paper', minWidth: 0 }}
+      sx={{ p: { xs: 1.25, sm: 1.25 }, bgcolor: 'background.paper', minWidth: 0 }}
       descriptionTooltip={`Server-calculated totals for ${selectedFeeHeadCount} selected fee head${selectedFeeHeadCount === 1 ? '' : 's'}${concessionName ? ` under ${concessionName}` : ''}. Net payable is the eligible fee amount after concession.`}
     >
-      <Stack spacing={1} aria-busy={loading} aria-live="polite" aria-atomic="true">
+      <Stack spacing={0.75} aria-busy={loading} aria-live="polite" aria-atomic="true">
         {[
-          { label: 'Before concession', amount: preview?.totalEligibleBase },
+          { label: 'Selected fees', amount: preview?.totalEligibleBase },
           { label: 'Concession', amount: preview?.totalConcessionAmount },
         ].map(({ label, amount }) => (
           <DetailField
@@ -46,10 +48,23 @@ export default function ConcessionImpactSummary({
         <Divider />
         <DetailField
           layout="inline"
-          label="After concession"
-          value={preview ? formatNumber(preview.netPayable, 'INR') : '—'}
+          label="Amount due"
+          value={
+            preview ? (
+              <Typography component="span" variant="subtitle2">
+                {formatNumber(preview.netPayable, 'INR')}
+              </Typography>
+            ) : (
+              '—'
+            )
+          }
         />
-        {(loading || !preview) && (
+        {awaitingSelection && (
+          <Typography variant="caption" color="text.secondary">
+            Select a fee to see its impact here.
+          </Typography>
+        )}
+        {!awaitingSelection && (loading || !preview) && (
           <Box
             component="span"
             role="status"

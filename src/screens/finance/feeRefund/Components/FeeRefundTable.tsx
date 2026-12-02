@@ -109,6 +109,7 @@ const StudentFeeRefundTable: React.FC<StudentFeeRefundTableProps> = ({
     setSelectedMedium,
     setSelectedStandardId,
     setSelectedDivisionId,
+    academicOptionsLoading,
     classesLoading,
   } = filters;
 
@@ -157,7 +158,7 @@ const StudentFeeRefundTable: React.FC<StudentFeeRefundTableProps> = ({
             selectedMedium={selectedMedium}
             onBoardChange={setSelectedBoard}
             onMediumChange={setSelectedMedium}
-            selectSx={{ maxWidth: '248px', width: '100%' }}
+            isLoading={academicOptionsLoading}
           />
           <FinanceClassDivisionFilter
             classOptions={classOptions}
@@ -168,7 +169,6 @@ const StudentFeeRefundTable: React.FC<StudentFeeRefundTableProps> = ({
             onClassChange={setSelectedStandardId}
             onDivisionChange={setSelectedDivisionId}
             classesLoading={classesLoading}
-            selectSx={{ maxWidth: '248px', width: '100%' }}
           />
         </Box>
       </Card>

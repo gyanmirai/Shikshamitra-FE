@@ -1,3 +1,4 @@
+import type { IColumn } from 'src/components/customizabaleTable/types';
 import type {
   AssignmentHead,
   AssignmentLine,
@@ -6,25 +7,14 @@ import type {
 
 import { useId } from 'react';
 import { Label } from 'src/components/label';
-import { fDate } from 'src/utils/format-time';
+import { fDate, fDateRangeShortLabel } from 'src/utils/format-time';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { formatNumber } from 'src/utils/formate_number';
+import CustomizableTable from 'src/components/customizabaleTable';
 import { DetailField, DetailSection } from 'src/screens/finance/components/detail-view';
 import { selectableAssignmentPolicyFamilies } from 'src/redux/finance/studentFeeAssignment';
-import {
-  Box,
-  Stack,
-  Table,
-  Divider,
-  TableRow,
-  TableBody,
-  TableCell,
-  TableHead,
-  Typography,
-  ButtonBase,
-  TableContainer,
-} from '@mui/material';
+import { Box, Stack, Divider, Typography, ButtonBase } from '@mui/material';
 
 import { optionalServiceStatus } from './optionalServiceStatus';
 import AssignmentProrationDetails from './AssignmentProrationDetails';
@@ -53,6 +43,48 @@ const headColumnHeading = {
   display: 'none',
   '@container (min-width: 560px)': { display: 'block' },
 };
+
+const nowrapCell = { whiteSpace: 'nowrap' } as const;
+const installmentColumns: IColumn[] = (
+  [
+    { id: 'installmentLabel', label: 'Installment', rowHeader: true, minWidth: 92 },
+    { id: 'serviceDates', label: 'Service dates', minWidth: 124 },
+    {
+      id: 'demandDate',
+      label: (
+        <span title="When this installment becomes available for collection">Available from</span>
+      ),
+      minWidth: 103,
+      cellSx: nowrapCell,
+    },
+    { id: 'dueDate', label: 'Due date', minWidth: 94, cellSx: nowrapCell },
+    {
+      id: 'proratedAmount',
+      label: 'Amount',
+      align: 'right',
+      headerAlign: 'right',
+      minWidth: 75,
+      cellSx: nowrapCell,
+    },
+    {
+      id: 'paidAmount',
+      label: 'Paid',
+      align: 'right',
+      headerAlign: 'right',
+      minWidth: 62,
+      cellSx: nowrapCell,
+    },
+    {
+      id: 'outstandingAmount',
+      label: 'Outstanding',
+      align: 'right',
+      headerAlign: 'right',
+      minWidth: 96,
+      cellSx: nowrapCell,
+    },
+  ] satisfies IColumn[]
+).map((column) => ({ ...column, isFilter: false, isSort: false }));
+const previewInstallmentColumns = installmentColumns.slice(0, 5);
 
 export default function AssignmentReview({
   data,
@@ -329,6 +361,7 @@ function FeeHeadInstallments({
   committed: boolean;
   legacy: boolean;
 }) {
+  const tableId = useId();
   const { servicePeriod } = head;
   const { latestPeriod, stopped } = optionalServiceStatus(
     head,
@@ -380,62 +413,39 @@ function FeeHeadInstallments({
       )}
       <AssignmentProrationDetails head={head} calculation={calculation} currency={currency} />
       {lines.length ? (
-        <TableContainer sx={{ border: 1, borderColor: 'divider', borderRadius: 1 }}>
-          <Table
-            size="small"
-            aria-label={`${head.feeHeadName} installments`}
-            sx={{
-              tableLayout: 'fixed',
-              minWidth: committed ? 740 : 580,
-              whiteSpace: 'nowrap',
-              '& td, & th': { px: 1.25 },
-              '& td': { fontVariantNumeric: 'tabular-nums' },
-              '& tbody th': { whiteSpace: 'normal', overflowWrap: 'anywhere' },
-            }}
-          >
-            <colgroup>
-              {(committed ? [14, 25, 14, 12, 11, 10, 14] : [24, 32, 17, 15, 12]).map(
-                (width, index) => (
-                  <col key={index} style={{ width: `${width}%` }} />
-                )
-              )}
-            </colgroup>
-            <TableHead>
-              <TableRow>
-                <TableCell>Installment</TableCell>
-                <TableCell>Service dates</TableCell>
-                <TableCell title="When this installment becomes available for collection">
-                  Available from
-                </TableCell>
-                <TableCell>Due date</TableCell>
-                <TableCell align="right">Amount</TableCell>
-                {committed && <TableCell align="right">Paid</TableCell>}
-                {committed && <TableCell align="right">Outstanding</TableCell>}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {lines.map((line, index) => (
-                <TableRow key={line.dueFeeId ?? index}>
-                  <TableCell component="th" scope="row">
-                    {line.installmentLabel}
-                  </TableCell>
-                  <TableCell>
-                    {line.coverageStartDate && line.coverageEndDate
-                      ? `${date(line.coverageStartDate)} – ${date(line.coverageEndDate)}`
-                      : '—'}
-                  </TableCell>
-                  <TableCell>{date(line.demandDate)}</TableCell>
-                  <TableCell>{date(line.dueDate)}</TableCell>
-                  <TableCell align="right">{money(line.proratedAmount)}</TableCell>
-                  {committed && <TableCell align="right">{money(line.paidAmount)}</TableCell>}
-                  {committed && (
-                    <TableCell align="right">{money(line.outstandingAmount)}</TableCell>
-                  )}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+        <CustomizableTable
+          variant="embedded"
+          tableId={`assignment-installments-${tableId}`}
+          tableTitle={`${head.feeHeadName} installments`}
+          columns={committed ? installmentColumns : previewInstallmentColumns}
+          data={lines.map((line) => ({
+            id: line.dueFeeId,
+            installmentLabel: line.installmentLabel,
+            serviceDates:
+              line.coverageStartDate && line.coverageEndDate
+                ? fDateRangeShortLabel(line.coverageStartDate, line.coverageEndDate)
+                : '—',
+            demandDate: date(line.demandDate),
+            dueDate: date(line.dueDate),
+            proratedAmount: money(line.proratedAmount),
+            paidAmount: money(line.paidAmount),
+            outstandingAmount: money(line.outstandingAmount),
+          }))}
+          showToolbar={false}
+          isSearch={false}
+          isFilter={false}
+          isPagination={false}
+          isShowedDense={false}
+          wrapperProps={{ sx: { flex: 'unset', minWidth: 0 } }}
+          tableContainerProps={{
+            sx: {
+              height: 'auto',
+              '& .MuiTableCell-root': { px: 1.25, py: 0.75 },
+              '& tbody td': { fontVariantNumeric: 'tabular-nums' },
+              '& tbody th': { overflowWrap: 'anywhere' },
+            },
+          }}
+        />
       ) : (
         <Typography variant="body2" color="text.secondary">
           No installments recorded.

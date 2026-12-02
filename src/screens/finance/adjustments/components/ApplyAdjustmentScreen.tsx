@@ -25,6 +25,7 @@ import { shikshaMitraToast } from 'src/components/toast';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 import { financePermissions } from 'src/constants/finance-menu';
 import { formatNumber } from 'src/utils/formate_number';
+import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useGetFeeAdjustmentQuery } from 'src/redux/finance/adjustments/adjustmentApi';
 import type { ApplyAdjustmentDialogSubmitResult } from '../types/adjustmentApply.types';
 import type { AdjustmentRequest } from '../types/adjustment.types';
@@ -32,6 +33,7 @@ import type { AdjustmentRequest } from '../types/adjustment.types';
 import AdjustmentPreview from './AdjustmentPreview';
 import AdjustmentStudentCard from './AdjustmentStudentCard';
 import AdjustmentSummaryCards from './AdjustmentSummaryCards';
+import AdjustmentSourceFeeLines from './AdjustmentSourceFeeLines';
 import { useApplyAdjustment } from '../hooks/useApplyAdjustment';
 import { useFinancePermissions } from '../../hooks/useFinancePermissions';
 import { mapDetailToAdjustmentRequest } from '../utils/mapAdjustmentDetail';
@@ -70,6 +72,7 @@ export default function ApplyAdjustmentScreen({
     isLoadingPendingFees,
     isSubmitting,
     isContextError,
+    isInstallmentReduction,
     hasInvalidAmounts,
     retryLoad,
     submit,
@@ -78,7 +81,8 @@ export default function ApplyAdjustmentScreen({
   const loading = isLoadingPendingFees || detailQuery.isLoading || detailQuery.isFetching;
   const mayApply = Boolean(
     detail &&
-    access.canAdd &&
+    access.canApprove &&
+    detail.availableActions?.includes('Approve') &&
     actorId &&
     detail.requestedByUserId !== actorId &&
     [AdjustmentStatusEnum.Pending, AdjustmentStatusEnum.PartiallyApplied].includes(detail.status)
@@ -102,7 +106,7 @@ export default function ApplyAdjustmentScreen({
       await onApplied(result);
     } catch (error) {
       shikshaMitraToast.error({
-        message: error instanceof Error ? error.message : 'Unable to apply the adjustment.',
+        message: parseApiProblemDetail(error).detail,
       });
     }
   };
@@ -112,6 +116,9 @@ export default function ApplyAdjustmentScreen({
       id: item.installmentId,
       amount: item.amountDraft ?? String(item.appliedAmount),
     }));
+  const installmentCount = selectedLines.length;
+  const effect = isInstallmentReduction ? 'be deducted from' : 'be applied to';
+  const installmentLabel = isInstallmentReduction ? 'selected installment' : 'destination installment';
 
   return (
     <Card
@@ -154,7 +161,12 @@ export default function ApplyAdjustmentScreen({
                 ) : (
                   <>
                     <AdjustmentStudentCard adjustment={request} />
-                    <AdjustmentSummaryCards summary={summary} adjustment={request} />
+                    <AdjustmentSummaryCards
+                      summary={summary}
+                      adjustment={request}
+                      isInstallmentReduction={isInstallmentReduction}
+                    />
+                    {!isInstallmentReduction && <AdjustmentSourceFeeLines lines={detail.sourceLines} />}
                     {!mayApply ? (
                       <Alert severity="info">
                         {detail.requestedByUserId === actorId
@@ -165,11 +177,18 @@ export default function ApplyAdjustmentScreen({
                       <>
                         {errorText && <Alert severity="error">{errorText}</Alert>}
                         <FormSectionCard
-                          title="Applicable Adjustment"
+                          title={isInstallmentReduction ? 'Adjusted Installments' : 'Destination Fee Lines'}
                           icon={GlobalIcons.receiptIcon}
-                          descriptionTooltip="The adjustment is automatically applied to eligible outstanding installments in due order, up to each fee's available balance. This allocation is fixed at approval."
+                          descriptionTooltip={
+                            isInstallmentReduction
+                              ? 'The adjustment reduces the balance on each listed installment. An installment becomes Paid when its pending balance reaches zero.'
+                              : 'Approval applies the credit to eligible destination installments in due order, reducing their pending balances.'
+                          }
                         >
-                          <AdjustmentPreview lines={selectedLines} />
+                          <AdjustmentPreview
+                            lines={selectedLines}
+                            isInstallmentReduction={isInstallmentReduction}
+                          />
                         </FormSectionCard>
                         <FormSectionCard
                           title="Approval Notes"
@@ -209,30 +228,32 @@ export default function ApplyAdjustmentScreen({
         }}
       >
         <Typography variant="body2" color="text.secondary" sx={{ mr: 'auto' }}>
-          {selectedLines.length
-            ? `${formatNumber(summary.totalAppliedAmount, 'INR', { fractionDigits: 2 })} will be applied across ${selectedLines.length} installment${selectedLines.length === 1 ? '' : 's'}`
+          {installmentCount
+            ? `${formatNumber(summary.totalAppliedAmount, 'INR', { fractionDigits: 2 })} will ${effect} ${installmentCount} ${installmentLabel}${installmentCount === 1 ? '' : 's'}`
             : 'No eligible fee balance to apply'}
         </Typography>
-        <Button
-          variant="outlined"
-          color="inherit"
-          size="small"
-          disabled={isSubmitting}
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-          onClick={onBack}
-        >
-          {fromView ? 'Back to view' : 'Cancel'}
-        </Button>
-        <LoadingButton
-          variant="contained"
-          size="small"
-          loading={isSubmitting}
-          disabled={!canApprove}
-          startIcon={<Iconify icon={GlobalIcons.tick} />}
-          onClick={apply}
-        >
-          Approve adjustment
-        </LoadingButton>
+        <Stack direction="row" sx={{ gap: '1px' }}>
+          <Button
+            variant="outlined"
+            color="inherit"
+            size="small"
+            disabled={isSubmitting}
+            startIcon={<Iconify icon={GlobalIcons.cancel} />}
+            onClick={onBack}
+          >
+            {fromView ? 'Back to view' : 'Cancel'}
+          </Button>
+          <LoadingButton
+            variant="contained"
+            size="small"
+            loading={isSubmitting}
+            disabled={!canApprove}
+            startIcon={<Iconify icon={GlobalIcons.tick} />}
+            onClick={apply}
+          >
+            Approve adjustment
+          </LoadingButton>
+        </Stack>
       </DialogActions>
     </Card>
   );

@@ -10,6 +10,7 @@ interface FinanceAcademicContextFilterProps {
   selectedMedium: string;
   onBoardChange: (boardId: string) => void;
   onMediumChange: (mediumId: string) => void;
+  isLoading?: boolean;
   selectSx?: SxProps<Theme>;
 }
 
@@ -22,6 +23,7 @@ const FinanceAcademicContextFilter: React.FC<FinanceAcademicContextFilterProps> 
   selectedMedium,
   onBoardChange,
   onMediumChange,
+  isLoading = false,
   selectSx = defaultSelectSx,
 }) => (
   <>
@@ -33,7 +35,13 @@ const FinanceAcademicContextFilter: React.FC<FinanceAcademicContextFilterProps> 
       labelKey="name"
       valueKey="id"
       disabled={!boards.length}
-      formControlProps={{ sx: selectSx }}
+      isLoading={isLoading}
+      formControlProps={{
+        sx: selectSx,
+        role: isLoading ? 'status' : undefined,
+        'aria-label': isLoading ? 'Loading boards' : undefined,
+        'aria-busy': isLoading || undefined,
+      }}
     />
     <CustomSelect
       options={mediums}
@@ -43,7 +51,13 @@ const FinanceAcademicContextFilter: React.FC<FinanceAcademicContextFilterProps> 
       labelKey="name"
       valueKey="id"
       disabled={!selectedBoard}
-      formControlProps={{ sx: selectSx }}
+      isLoading={isLoading}
+      formControlProps={{
+        sx: selectSx,
+        role: isLoading ? 'status' : undefined,
+        'aria-label': isLoading ? 'Loading mediums' : undefined,
+        'aria-busy': isLoading || undefined,
+      }}
     />
   </>
 );

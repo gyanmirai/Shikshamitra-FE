@@ -2,9 +2,14 @@ import React from 'react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { vi, it, expect, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
+import { createTheme } from 'src/theme/create-theme';
+import { defaultSettings } from 'src/components/settings/config-settings';
+import { render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import CashManagement from './index';
+
+const theme = createTheme(defaultSettings);
 
 const state = vi.hoisted(() => ({
   canView: true,
@@ -39,14 +44,21 @@ vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 vi.mock('src/components/custom-date-range-picker', async () => {
   const { default: dayjs } = await import('dayjs');
   return {
-    CustomDateRangePicker: ({ label, value, onChange }: any) => (
-      <button
-        type="button"
-        aria-label={label}
-        onClick={() => onChange([dayjs('2026-06-15'), dayjs('2026-06-25')])}
-      >
-        {value[0]?.format('DD/MM/YYYY') ?? 'All dates'}
-      </button>
+    CustomDateRangePicker: ({ label, value, onChange, onClear }: any) => (
+      <>
+        <button
+          type="button"
+          aria-label={label}
+          onClick={() => onChange([dayjs('2026-06-15'), dayjs('2026-06-25')])}
+        >
+          {value[0]?.format('DD/MM/YYYY') ?? 'All dates'}
+        </button>
+        {onClear && (
+          <button type="button" onClick={onClear}>
+            All dates
+          </button>
+        )}
+      </>
     ),
   };
 });
@@ -181,7 +193,9 @@ function setup() {
   });
   return render(
     <Provider store={store}>
-      <CashManagement />
+      <ThemeProvider theme={theme}>
+        <CashManagement />
+      </ThemeProvider>
     </Provider>
   );
 }
@@ -213,15 +227,31 @@ it('opens a linked cash source only in the matching academic year', () => {
   setup();
   expect(screen.getByRole('dialog')).toHaveTextContent('Cash details cash');
 });
-it('shows the date range without the spent or status column and opens receipt details', () => {
+it('opens the cash filters from the summary and keeps receipt details accessible after closing', async () => {
   setup();
   expect(screen.getByRole('heading', { name: 'Cash Management' })).toBeInTheDocument();
-  expect(screen.getByRole('combobox', { name: 'Board' })).toBeInTheDocument();
-  expect(screen.getByRole('combobox', { name: 'Medium' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Date range' })).toBeInTheDocument();
+  expect(screen.queryByRole('combobox', { name: 'Board' })).not.toBeInTheDocument();
+  const filterButton = screen.getByRole('button', { name: 'Filter cash activity' });
+  expect(filterButton).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(filterButton);
+  expect(filterButton).toHaveAttribute('aria-expanded', 'true');
+  const popover = within(screen.getByRole('dialog', { name: 'Cash filters' }));
+  const board = popover.getByRole('combobox', { name: 'Board' });
+  fireEvent.change(board, { target: { value: 'board' } });
+  expect(board).toHaveValue('board');
+  expect(state.url).toBe('');
+  expect(popover.getByRole('combobox', { name: 'Medium' })).toBeInTheDocument();
+  const dateRangeButton = popover.getByRole('button', { name: 'Date range' });
+  expect(dateRangeButton).toBeInTheDocument();
+  expect(popover.queryByRole('button', { name: 'Clear date range' })).not.toBeInTheDocument();
+  fireEvent.keyDown(dateRangeButton, { key: 'Escape' });
+  expect(filterButton).toHaveAttribute('aria-expanded', 'false');
   expect(
-    state.table.columns.some((c: any) => ['status', 'actions', 'spentAmount'].includes(c.id))
+    state.table.columns.some((c: any) =>
+      ['status', 'actions', 'spentAmount', 'depositedAmount'].includes(c.id)
+    )
   ).toBe(false);
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Cash filters' })).toBeNull());
   fireEvent.click(screen.getByRole('button', { name: 'CASH-001' }));
   expect(screen.getByRole('dialog')).toHaveTextContent('cash');
   fireEvent.click(screen.getByRole('button', { name: 'Close details' }));
@@ -249,7 +279,7 @@ it('deposits the academic year balance independently of display filters', () => 
   expect(screen.queryByText('Cash details cash')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /reject/i })).not.toBeInTheDocument();
 });
-it('updates activity metrics for the date range while keeping available cash cumulative', () => {
+it('applies the date range on confirmation while keeping available cash cumulative', async () => {
   state.url = 'month=2026-10';
   setup();
   const metric = (label: string) => screen.getByText(label).parentElement!;
@@ -258,7 +288,12 @@ it('updates activity metrics for the date range while keeping available cash cum
   expect(metric('Deposited')).toHaveTextContent('100');
   expect(metric('Academic-year cash available')).toHaveTextContent('5,329');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Date range' }));
+  const filterButton = screen.getByRole('button', { name: 'Filter cash activity' });
+  fireEvent.click(filterButton);
+  const popover = within(screen.getByRole('dialog', { name: 'Cash filters' }));
+  fireEvent.click(popover.getByRole('button', { name: 'Date range' }));
+  expect(metric('Collected')).toHaveTextContent('1,234');
+  fireEvent.click(popover.getByRole('button', { name: 'Apply' }));
   expect(state.query.mock.lastCall?.[0]).toMatchObject({
     startDate: '2026-06-15',
     endDate: '2026-06-25',
@@ -271,11 +306,41 @@ it('updates activity metrics for the date range while keeping available cash cum
   expect(metric('Deposited')).toHaveTextContent('20');
   expect(metric('Academic-year cash available')).toHaveTextContent('5,329');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Clear date range' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Cash filters' })).toBeNull());
+  fireEvent.click(filterButton);
+  const reopened = within(screen.getByRole('dialog', { name: 'Cash filters' }));
+  fireEvent.click(reopened.getByRole('button', { name: 'All dates' }));
+  expect(metric('Collected')).toHaveTextContent('50');
+  fireEvent.click(reopened.getByRole('button', { name: 'Apply' }));
   expect(metric('Collected')).toHaveTextContent('8,429');
   expect(metric('Spent')).toHaveTextContent('3,100');
   expect(metric('Deposited')).toHaveTextContent('0');
   expect(metric('Academic-year cash available')).toHaveTextContent('5,329');
+});
+it('clears only the popover filters and commits the reset with Apply', () => {
+  const original =
+    'boardId=board&mediumId=medium&month=2026-10&search=receipt&sortBy=amount&page=3';
+  state.url = original;
+  setup();
+  fireEvent.click(screen.getByRole('button', { name: 'Filter cash activity' }));
+  const popover = within(screen.getByRole('dialog', { name: 'Cash filters' }));
+  fireEvent.click(popover.getByRole('button', { name: 'Clear' }));
+  expect(popover.getByRole('combobox', { name: 'Board' })).toHaveValue('all');
+  expect(popover.getByRole('combobox', { name: 'Medium' })).toHaveValue('all');
+  expect(popover.getByRole('button', { name: 'Date range' })).toHaveTextContent('All dates');
+  expect(state.url).toBe(original);
+  fireEvent.click(popover.getByRole('button', { name: 'Apply' }));
+  expect(state.query.mock.lastCall?.[0]).toMatchObject({
+    boardId: undefined,
+    mediumId: undefined,
+    month: undefined,
+    year: undefined,
+    startDate: undefined,
+    endDate: undefined,
+    search: 'receipt',
+    sortBy: 'amount',
+    page: 1,
+  });
 });
 it('opens the cash expenses drawer with the current activity filters', () => {
   state.url =
@@ -300,10 +365,18 @@ it('preserves a linked page when the table hydrates the same search term', () =>
     expect.objectContaining({ page: 3, search: 'receipt' })
   );
 });
-it('ignores retired approval criteria in old saved links', () => {
-  state.url = 'status=0';
+it('ignores retired approval and deposited criteria in old saved links', () => {
+  state.url = new URLSearchParams({
+    status: '0',
+    sortBy: 'depositedAmount',
+    filters: JSON.stringify([{ column: 'depositedAmount', type: 'greaterThan', value: 100 }]),
+  }).toString();
   setup();
   React.act(() => state.table.onServerFilter([...state.table.filters, ...state.table.filters]));
+  expect(state.query.mock.lastCall?.[0]).toMatchObject({
+    filters: undefined,
+    sortBy: undefined,
+  });
   expect(state.query.mock.lastCall?.[0].status).toBeUndefined();
 });
 it('sends column filters and stable server sorting with a page reset', () => {

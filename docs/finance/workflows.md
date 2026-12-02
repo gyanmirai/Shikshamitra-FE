@@ -3,7 +3,7 @@ module: finance
 domain: workflows
 content_type: How-to
 status: canonical
-updated_on: 2026-11-26
+updated_on: 2026-12-01
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -41,6 +41,12 @@ assignment/Admission/dues cache tags. It does not run another new-assignment wiz
 [backend workflow](../../../Shikshamitra-BE/docs/modules/finance/workflows.md#admission-to-finance-assignment)
 owns source verification, calculations, uniqueness and history preservation.
 
+## Loading Finance lists and academic filters
+
+Refunds, Adjustments, Concessions and Charges show '-' until the current scope's status counts arrive; a returned zero stays zero. Status/page requests retain the last loaded counts through `hooks/useFinanceStatusCounts.ts`. Changing academic year, board, medium, class, division, search or header criteria clears those retained counts before the new response. Counts are display state, not independently calculated totals.
+
+The table stays mounted and shows its shared body skeleton during initial loads and status fetches. It shows a successful empty result only after the current query resolves. `components/FinanceClassDivisionFilter.tsx` forwards the reference query's loading state to both shared CustomSelect controls, including labeled busy regions. Class and Division share the same medium lookup; the assignment list also loads its Division control from that query. Refund, Adjustment, Concession and Add Charge forms pass the same reference-fetch state to their direct Class and Division controls, including lazy-query refetches. Other fields and navigation stay usable.
+
 ## Loading create and edit forms
 
 Use field-shaped skeletons while fetching form records or dependent options. Finance's
@@ -50,6 +56,9 @@ grid, presets and collapsed fee-head rows. Payment terms preserve their informat
 installment rows. Category, charge, account-entry, fee-structure and assignment forms have
 their own layouts. Shared `CustomSelect` already skeletons its loading control; native student
 and income-category autocompletes use `FinanceFieldSkeleton`.
+
+Finance student dropdown options display the student's name and any available GR and roll
+numbers on one line. Long labels can be truncated to fit the dropdown.
 
 Keep titles and footers mounted. Show skeletons before evaluating a completed-empty or missing
 prerequisite result, and retain existing error/retry handling. Scope changes must not display
@@ -103,6 +112,8 @@ response stays attached to the name field while the user makes whitespace/case-o
 a genuinely different name clears that conflict without losing the installment schedule.
 
 ## Refund request form presentation
+
+The Add/Edit Refund installment table displays the eligibility response's collection `status`, using the same labels as Collections (including Partial Pending). It does not infer status from a receipt allocation's paid amount or use the refund workflow status. Missing collection status displays an em dash.
 
 Paid charges and paid late fees follow the refund policy version explicitly assigned to the
 student. Editing the policy creates a new version; existing assignments require an explicit
@@ -236,7 +247,7 @@ student facts show an unavailable marker rather than sample student data.
 ## Concession request presentation
 
 An empty concession table uses the shared table `emptyAction` slot for the contained
-Concession Request button below its message, matching Charges and Fee Category. The Add grant
+Request button below its message, matching Charges and Fee Category. The Add grant
 controls its visibility; filtered-empty results retain the table's clear-criteria action.
 
 For a server-confirmed tenant-wide administrator, the creation Class dropdown shows the full
@@ -259,20 +270,26 @@ submission action when the server permits it. Decisions still require server eli
 independent-checker identity and the existing mandatory-document approval checks.
 Final requests do not offer Approve or Reject.
 
-Approve checks a fresh server approval context before opening the student approval screen or
-the management-table confirmation. A benefit blocker or context error keeps the current view
-open and shows the shared readable error toast. Approve controls are disabled during this check;
-only the selected request shows progress. Successful checks populate the existing context cache
-for the review screen. Preview, confirmation and backend eligibility enforcement still run.
+Approve loads fresh eligibility and a server-calculated fee impact before opening the same
+confirmation dialog from the worklist or the student view. A blocker or preview error keeps
+the current view open and shows the shared error toast. Approve controls are disabled during
+preparation, and the selected request shows progress.
 
 View Concession shows six student facts in one row at desktop container widths: student name,
 GR number, roll number, class, division, and combined Board / Medium. Board and medium names
 come from the saved student record. Student Information uses the same DetailSection, DetailGrid
 and DetailField components and saved-label styling as the Concession Policy view. Narrow layouts
-wrap these facts. Segmented request cards use two columns when their container has room, and
-one column on smaller screens. Each card separates the request header/status, requested amount,
-documents, latest activity and icon-only action footer. Shared ThreeDotsActions renders all
-applicable icons with tooltips and accessible names; card icons retain 44 px touch targets.
+wrap these facts. The view fills the available workspace height with an independently scrolling
+body and a reachable Close footer. The status tabs use the Finance worklist row and stay
+available while requests load. The first load shows card-shaped skeletons. A same-scope refresh
+keeps the cards visible and uses skeletons for the status counts. A failed read offers Retry.
+The request grid uses three columns in wide containers, two in mid-width containers, and one in
+narrow containers. Each request occupies one column, with 8 px gaps. Card bodies group request
+amounts, request date, and refund facts. Approval messages are hidden on summary cards, and up to
+three documents are shown when the full list is available through All documents or Manage documents
+for editable drafts. Status tabs and card badges use semantic colors and document counts use
+neutral labels. Shared ThreeDotsActions renders green Approve and red Reject icons with tooltips
+and accessible names. Card icons retain 44 px touch targets.
 View details opens the read-only right drawer for the selected request. It loads saved request
 details and the existing read-authorized allocation context for pending and approved requests.
 Fee Breakdown groups instalments under each fee head with original fees, requested input values
@@ -281,7 +298,9 @@ allocations, including zero remaining concession. Pending INR values come from t
 raw percentage inputs are never displayed as currency. Pending proposals have separate subtotals
 and retain the saved requested total. Rejected/cancelled requests explicitly show no applied benefit.
 Document status uses upload metadata even when preview URLs are redacted by permissions.
-The drawer uses the Student Information reference typography, combines the GR number with the student name, includes roll number, and keeps two fields per row in Student Information and Concession Details (stacked on mobile). Each fee head uses the shared accordion with a visible subtotal. Remarks and activity are omitted. The drawer includes section help, one body scroll, and a header close button. Changing student or
+Concession Details displays the policy name and version. The drawer omits the internal policy code
+and the Approved badge for approved and reversed requests.
+The drawer uses the Student Information reference typography, combines the GR number with the student name, includes roll number, and keeps two fields per row in Student Information and Concession Details (stacked on mobile). Each fee head uses the shared accordion with a visible subtotal. Remarks and activity are omitted. The drawer includes section help, one body scroll, and Close controls in the header and footer. Changing student or
 academic year closes it. Linked refunds appear when present. Review/submit, Edit, Approve, Reject, Reverse, Delete and refund creation
 retain their existing permission, state, reason and confirmation workflows.
 
@@ -480,12 +499,13 @@ Group by and all four selection presets. Grouping by month uses the same cards a
 selection, payment drafts and allocation order; additional charges retain a separate group.
 Fully paid fee-head titles are struck through based on the full schedule. Typing a collection
 amount updates ledger checks without expanding ledger groups and collapses both payment summary groups.
-View opens the row's full breakdown, including proration, concessions, refunds, reconciliation
+View opens the row's full breakdown, including adjustments, proration, concessions, refunds, reconciliation
 and the existing waiver controls. The compact read-only dialog groups due period, installment
 and status in Fee Details (Charge Details for charges), followed by Amount Breakdown with a
 prominent outstanding amount. Its shared section grid uses two columns when space allows and
 stacks on narrow screens; the scrollable body keeps the outlined Close action reachable.
-Amounts retain the ledger's existing values and shared INR display formatting.
+Adjusted amount shows the recorded installment adjustment to two decimal places. An overdue installment
+with an adjustment and principal still due also shows its Partial Pending settlement status.
 Charge Details shows applied waiver dates, amounts and reasons in Waiver history when the server
 returns the authorized records.
 The record header and each section expose a keyboard-accessible information control, following
@@ -541,7 +561,9 @@ Charge changes start at `/finance/charge-management`. The workspace has Pending,
 
 ## Concession decisions
 
-The Pending concession table offers View, Approve, and Reject through the shared two-icon/overflow action pattern when the exact action permission and server available action allow them. The immutable requester ID must be present, and the signed-in requester or submitter cannot decide the request. Approval stays on the list: it loads the current approval context, previews the server-calculated impact, and requires confirmation before submitting the preview fingerprint and request stamp. Rejection requires a reason. Both decisions invalidate the concession query so the row and Pending/Approved/Rejected counts refresh. The View Concession controls apply the same identity restriction. The backend enforces the decision rule independently of these UI guards.
+Student-specific Refund, Adjustment, and Concession dialogs show the student's name, roll number, GR number, class, and division in a **Student Details** section in the dialog body. Refunds for staff or applicants display **Payer Details** instead.
+
+The Pending concession table offers View, Edit, Approve and Reject according to staff permissions and the server's available actions. The immutable requester ID must be present, and the signed-in requester or submitter cannot decide the request unless they are an administrator. Both decision dialogs show the student's name, GR number, roll number, and class and division. The approval dialog provides an optional note field. The rejection dialog requires a reason. Both dialogs open over the current view, and confirming a decision refreshes the rows and status counts. The View Concession controls apply the same identity restriction. The backend enforces the decision rule independently of these UI guards.
 
 ### Concessions and Collections table controls
 
@@ -646,17 +668,17 @@ The adjustment workspace follows Refund Management's shared finance presentation
 | Surface              | Frontend behavior                                                                                                                                                                                                                                                                                     |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Worklist             | Shared full-height table, academic context controls, status groups, server search and supported text/number/date header criteria. Status, page, page size, search and header criteria are URL-backed; changing academic context resets the page. Counts come from the visible query's academic scope. |
-| Create               | Student Information, Adjustment Information and Source Fee Lines sections; the existing source selector supports amount per installment and total adjustment amount across checked installments. Cancel/Submit footer; successful saves close the form, failed saves retain entered values. |
+| Create               | Student Information, Adjustment Information and Fee Installments sections. Enter a reduction for each selected outstanding installment or apply a bulk amount to the checked installments. Bulk actions select eligible installments when nothing is checked. Cancel/Submit footer; successful saves close the form, failed saves retain entered values. |
 | View                 | Contextual right drawer above the mounted worklist, with student/request information, source fee lines, allocation history and review notes. Fetch failures expose Retry and retain Close.                                                                                                            |
-| Approval             | Full-page allocation workspace with student/request context, editable outstanding-fee table, auto allocation, approval notes and a separate allocation preview before applying. Partially applied requests retain their distinct status and can expose Apply remaining. |
+| Approval             | Full-page review previews the original pending balance, adjusted amount and final pending balance for each selected installment. An installment becomes Paid at zero pending and stays Partial Pending if principal remains. Legacy transfers and family paid credits use their recorded allocation workflow. |
 | Permissions          | Add gates creation only. Approve and Reject are distinct grants; list and detail actions also require the matching server `availableActions` entry and an independent checker. A server `unavailableReason` is shown in the detail drawer when credit transfer is unavailable.                        |
 | Amounts and recovery | Decimal drafts remain strings until validated. Adjustment money displays opt into two decimals through the shared formatter. Saving locks conflicting controls; confirmed navigation discards the owned form. Retrying an unchanged allocation payload reuses its idempotency key.                    |
 
-The Create form loads eligibility for the selected student and academic year. Returning to the form refreshes unmet prerequisites. Once eligible sources are loaded, returning focus keeps the draft ready to submit. Submit sends `POST /api/fee-adjustments`, which revalidates the selected sources and amounts.
+The Create form loads eligibility for the selected student and academic year. Returning to the form refreshes unmet prerequisites. Once eligible installments are loaded, returning focus keeps the draft ready to submit. Submit sends `POST /api/fee-adjustments`, which revalidates the selected installments and amounts. If a later payment or credit makes a saved adjustment amount exceed the balance, the request needs editing before approval.
 
 The Approved worklist group includes partially applied and fully applied requests. Its row labels show the actual application state. A successful administrator submission returns an applied status and refreshes the worklist and fee details. [Backend administrator approval contract](../../../Shikshamitra-BE/docs/modules/finance/references/admin-request-auto-approval-contract.md).
 
-Across charge, concession, adjustment and refund workspaces, list totals come from the existing server-scoped queries. Decision controls require the exact action grant and the record's server `availableActions`; a missing or empty action list grants nothing. Class-teacher charge requests enter Pending review even when their category does not ordinarily require approval. Until the charge audience preview contract exists, the confirmed All selection submits explicit IDs from the scoped lookup. Refund approval remains separate from recording a payout. Dedicated My requests and Awaiting my review server filters are not yet exposed by these module list APIs, so the existing scoped status worklists remain the navigation surface.
+Across charge, concession, adjustment and refund workspaces, list totals come from server-scoped queries. The Finance dashboard shows review counts for the selected academic year and links to worklists filtered before counting and pagination. The Finance sidebar opens the standard worklists. An HOD can review a teacher's request, and the Principal can review requests from the HOD and the teacher when the server confirms their access. Decision controls require the exact action grant and the record's server `availableActions`. Class-teacher charge requests enter Pending review even when their category does not ordinarily require approval. Until the charge audience preview contract exists, the confirmed All selection submits explicit IDs from the scoped lookup. Refund approval and payout remain separately permissioned.
 
 Concession and adjustment workflows should preserve approval and audit behavior.
 
@@ -681,21 +703,41 @@ Concession and adjustment workflows should preserve approval and audit behavior.
 The policy field includes an eye action on its right edge. It opens a read-only dialog for the
 selected immutable version, with General Information, Calculation Rules and Application Scope.
 The dialog uses the request context's policy values and preserves the draft when closed.
-Request-entered percentage and amount fields appear inside their selected fee's Fee Breakdown;
-selected breakdowns start expanded and can be opened independently. Percentage inputs show the
+Request-entered percentage and amount fields appear inside each eligible fee accordion. Opening
+an editable fee starts its draft. Only installments with a positive concession enter the request.
+The accordions show one editor at a time and preserve installment values, checked rows, and bulk
+drafts when collapsed. The request-wide allowance beside the editor heading shows the maximum,
+entered and remaining concession, including when the remainder reaches zero.
+Partial concession offers Split a total, Same per installment, and Enter by installment.
+The two bulk methods use Apply on checked installments. Total concession proposes the full
+eligible amount for the open fee and uses Apply to populate its installments. Its breakdown hides
+the editable concession column. Apply is available when the policy and request allowance accept
+the entire amount.
+Enter by installment shows the table directly. Percentage inputs show the
 per-installment maximum. Fixed-amount breakdowns show the request-wide maximum, entered total,
 remaining allowance and the amount available for each installment. Filtering the displayed rows
 does not divide the policy limit: every selected fee continues to share the same request cap.
 
-The concession request form follows the charge form's shared `FormSectionCard` layout: neutral section icons, heading help tooltips, responsive two-column academic fields, a scrollable body, and a stable action footer. Student information, fee assignment (when needed), concession details, fee heads, values, preview, and documents retain their existing conditional visibility and validation.
+The concession request uses the shared stepper and section cards. Student Information contains the academic filters and student selection. Concession Details contains the fee assignment when needed, the policy and type, eligible fees, installment inputs, and the impact preview. Supporting Documents contains uploads, the request summary, and the permitted submission action.
+
+Concession Details keeps policy and type across the top, followed by Choose Eligible Fees. Fee
+Summary sits beside the fee accordions on wide panels and below them on narrow panels. Grouped
+installment rows omit repeated fee names. Fees with policy-set amounts can be reviewed before
+using Include fee. Remove fee excludes the fee from the draft.
+
+Back and forward navigation preserve form values. Supporting documents advances from Step 2.
+Save draft uses the existing requirements for a resolved student, assignment, policy, and type,
+and returns to the register after saving. Reopening a draft with a valid fee preview opens
+Supporting Documents. If the fees need attention, it opens Concession Details. A changed server
+preview sends the user back to Concession Details to review the amount before submitting.
 
 The request form loads active policies for the selected academic year and fee assignment, defaults the designated policy when present, and requires the user to select one policy before calculation. Preview and save commands include the selected policy and immutable version. Concession management presents three operational buckets: Pending includes Draft and Pending, Approved includes Approved/Partially Reversed/Reversed, and Rejected includes Rejected/Cancelled; cards retain the exact audit status.
 
 1. The request form selects academic context and student, then loads the assignment-derived context. When the server reports more than one current assignment, the form uses the shared select component to require one explicit assignment before showing its policy and types. The policy name, code, version, calculation method, limits, installment scope, eligible heads, and due rows are read-only server values; there is no policy selector.
 2. Policy-fixed modes render server preview values without editable money fields. Request-entered percentage and fixed-total inputs are validated for usability, while the rendered concession and net payable always come from the matching latest preview.
 3. Save Draft remains available after student, year, type, and assignment context resolve even when fee selections or mandatory evidence are incomplete. Submit requires the current authoritative preview and all mandatory evidence. Removing all evidence sends an empty replacement list.
-4. Draft, Pending, Approved, Rejected, Cancelled, Partially Reversed, and Reversed are distinct tabs and labels. Edit/delete appear only for Draft; an owner with Cancel can withdraw Draft or Pending with a reason.
-5. **Review impact** checks the current fee balances and policy. When the check finishes, the footer shows the reviewed concession amount and any refund outcome beside **Confirm approval**. Editing the optional approval note or refreshing to a different request stamp or preview fingerprint requires another review. Confirmation sends the reviewed fingerprint and request stamp. The screen keeps the note and approval controls locked while the action is in progress and shows the result after the server responds. Reversal follows its own preview and confirmation flow and sends allocation due-row stamps.
+4. The register and student request cards offer Edit for Draft and for the requester's own Pending requests when the server returns the `edit` action. Pending requests use **Save changes** and stay Pending for review. Delete is available only for Draft.
+5. The approval dialog shows any automatic refund outcome from the server preview. **Approve** sends the optional note, preview fingerprint and request stamp. If the request or balances change, **Refresh amount** loads a new preview and requires fresh confirmation. The note stays available while recovering from a failure. Reversal follows its own preview and confirmation flow and sends allocation due-row stamps.
 6. Buttons require both the matching `Finance.Fees.Concession` permission and the server-provided available action. Administrators can approve or reject their own concession requests; ordinary creators and submitters remain blocked. Apply the same decision eligibility in the request cards, review dialogs and register. The backend verifies current configured administrator membership, exact action permission and record scope. Detail views render the stored lifecycle timeline. Opening a View-only detail does not call an approval mutation.
 
 ## Trace settings changes
@@ -955,6 +997,9 @@ unique within the academic year; changing Board alone does not resolve a code co
 
 The cashier confirms directly in Review Payment for every payment method. For non-cash methods,
 Review Payment shows the reference details and records the payment for Finance verification.
+In Collections, **Preview receipt** opens the draft PDF for the reviewed allocation. If the
+policy issues separate fee and charge receipts, the viewer can switch between them. Closing the
+preview returns to Review Payment. The receipt number is assigned on collection.
 After collection succeeds, a toast confirms receipt generation and checkout closes automatically.
 Collections refreshes the student balances, and authorized staff can download the PDF from **Receipts**.
 When the collection form is embedded in Admissions, its existing receipt download and retry controls
@@ -1018,6 +1063,10 @@ Cash Management uses `activitySummary` for Collected, Spent and Deposited. Selec
 ## Concession request policy names and installment headers
 
 Policy options and the selected field show only the policy name. Preview/save retain immutable policy/version identities, and explicit policy details retain version information. Bounded installment-entry headers use an opaque theme surface above floating input labels so labels scroll underneath the headings.
+
+The policy field's view icon opens the same read-only `FinancePolicyDetailsDrawer` used in Policies. It displays the selected request-context version and academic year without fetching a newer policy version or refreshing eligible fees. Escape and the header close button return focus to the view icon and preserve the request draft. The request context does not include the policy description, so this view displays `—` for that field.
+
+Fixed-amount installment entry omits the redundant Reduction column because the entered amount is already the rupee reduction. Percentage entry retains Reduction to show the calculated rupee amount; the Concession Impact summary remains available for both methods.
 
 ## Bulk concession installment entry
 

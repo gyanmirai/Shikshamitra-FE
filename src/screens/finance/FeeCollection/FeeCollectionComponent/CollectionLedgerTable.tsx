@@ -697,6 +697,15 @@ export default function CollectionLedgerTable({
                           value={formatDateOnly(detail.dueDate, 'D MMMM YYYY')}
                         />
                       )}
+                      {!detail.charge &&
+                        detail.status === FeeCollectionStatusType.Overdue &&
+                        detail.due > 0 &&
+                        (detail.adjustmentCreditAmount ?? 0) > 0 && (
+                          <DetailField
+                            label="Settlement status"
+                            value={feeInstallmentStatusLabel(FeeCollectionStatusType.Partial)}
+                          />
+                        )}
                     </>
                   )}
                   {daysOverdue != null && (
@@ -705,7 +714,7 @@ export default function CollectionLedgerTable({
                 </DetailGrid>
               </DetailSection>
               <DetailSection
-                helpText="Recorded fee or charge amounts, payments, outstanding balance, and applicable concessions, waivers, refunds, or proration. All amounts are in INR."
+                helpText="Recorded fee or charge amounts, payments, adjustments, outstanding balance, and applicable concessions, waivers, refunds, or proration. All amounts are in INR."
                 title="Amount Breakdown"
                 icon={GlobalIcons.receiptIcon}
                 sx={{ fontVariantNumeric: 'tabular-nums' }}
@@ -718,8 +727,8 @@ export default function CollectionLedgerTable({
                   <DetailField label="Total" value={formatNumber(detail.total, 'INR')} />
                   <DetailField label="Paid" value={formatNumber(detail.paid, 'INR')} />
                   <DetailField
-                    label="Adjustment credit"
-                    value={formatNumber(detail.adjustmentCreditAmount ?? 0, 'INR')}
+                    label="Adjusted amount"
+                    value={formatNumber(detail.adjustmentCreditAmount ?? 0, 'INR', { fractionDigits: 2 })}
                   />
                   <DetailField
                     label="Outstanding principal"

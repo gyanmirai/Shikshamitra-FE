@@ -23,7 +23,7 @@ function Fixture() {
     <Typography variant="h4">Classic receipt validation</Typography>
     <Typography sx={{ mb: 2 }}>Synthetic data with production preview components. No financial writes.</Typography>
     <Stack direction="row" gap={1} flexWrap="wrap">
-      {['Fee', 'Provisional fee', 'Charge', 'Combined', 'Refund', 'Provisional refund'].map((name) =>
+      {['Fee', 'Provisional fee', 'Charge', 'Combined', 'Multi-page fee', 'Refund', 'Provisional refund'].map((name) =>
         <Button key={name} variant="outlined" onClick={() => setSelected(name)}>{name}</Button>)}
     </Stack>
     {selected?.toLowerCase().includes('refund') ?

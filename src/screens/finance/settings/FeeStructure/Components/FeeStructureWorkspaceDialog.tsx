@@ -66,7 +66,6 @@ export default function FeeStructureWorkspaceDialog({
                 display: 'block',
                 typography: 'caption',
                 color: 'text.secondary',
-                mt: 0.5,
                 overflowWrap: 'anywhere',
               }}
             >
@@ -83,6 +82,7 @@ export default function FeeStructureWorkspaceDialog({
         guardUnsavedChanges={false}
         disableClose={busy}
         handleClose={requestClose}
+        headerSx={{ py: 1 }}
         paperProps={{ sx: { borderRadius: 0, backgroundImage: 'none' } }}
       >
         <FeeStructureEditForm

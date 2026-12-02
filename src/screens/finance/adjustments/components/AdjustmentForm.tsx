@@ -89,16 +89,11 @@ export default function AdjustmentForm({
       .map((month) => month.kind ?? 0)
   );
   const mixedSources = selectedKinds.size > 1;
-  const unpaidLines = (eligibility.currentData?.feeHeads ?? []).flatMap((head) => head.months)
-    .filter((month) => month.kind === 1 && month.adjustable > 0);
-  const noUnpaidDestination = selectedKinds.has(1) &&
-    unpaidLines.every((month) => selectedDueIds.has(month.dueFeeId));
   const canSubmitAdjustment = Boolean(
     eligibility.currentData &&
     !eligibility.isFetching &&
     !eligibility.isError &&
     !mixedSources &&
-    !noUnpaidDestination &&
     eligibility.currentData.totalAdjustable > 0 &&
     eligibility.currentData.feeHeads.some((head) =>
       head.months.some((month) => month.adjustable > 0)
@@ -148,7 +143,7 @@ export default function AdjustmentForm({
                 <FormSectionCard
                   title="Adjustment Information"
                   icon={GlobalIcons.notebook}
-                  descriptionTooltip="Record the reason for moving the selected fee balance to other eligible outstanding fees. This request does not make a cash payout."
+                  descriptionTooltip="Record the reason for reducing the balance on the selected fee installments."
                 >
                   <ShakingTextField error={showRemarksError}>
                     <TextField
@@ -168,18 +163,13 @@ export default function AdjustmentForm({
                   </ShakingTextField>
                 </FormSectionCard>
                 <FormSectionCard
-                  title="Source Fee Lines"
+                  title="Fee Installments"
                   icon={GlobalIcons.receiptIcon}
-                  descriptionTooltip="Select eligible fee installments and enter the amount requested from each source. Availability is checked for the selected student and academic year."
+                  descriptionTooltip="Select the installments to adjust and enter the amount to deduct from each pending balance."
                 >
                   {mixedSources && (
                     <Alert severity="info" sx={{ mb: 1.5 }}>
                       Select either pending and overdue installments or paid-credit installments for one adjustment.
-                    </Alert>
-                  )}
-                  {noUnpaidDestination && !mixedSources && (
-                    <Alert severity="info" sx={{ mb: 1.5 }}>
-                      Leave one pending or overdue installment unchecked to receive the transferred amount.
                     </Alert>
                   )}
                   {/* The shared selector supports adjustment mode using this common form-value subset. */}
@@ -212,7 +202,7 @@ export default function AdjustmentForm({
           borderColor: 'divider',
           flexShrink: 0,
           flexWrap: 'wrap',
-          gap: 1,
+          rowGap: 1,
         }}
       >
         <Typography variant="body2" color="text.secondary" sx={{ mr: 'auto' }}>

@@ -19,6 +19,7 @@ import { useGetFeeAdjustmentQuery } from 'src/redux/finance/adjustments/adjustme
 import { Box, Alert, Stack, Drawer, Button, Skeleton, DialogActions } from '@mui/material';
 
 import { AdjustmentStatusEnum } from '../enums/adjustment.enum';
+import AdjustmentSourceFeeLines from './AdjustmentSourceFeeLines';
 import { useFinancePermissions } from '../../hooks/useFinancePermissions';
 import FinancePolicyDrawerHeader from '../../policies/components/FinancePolicyDrawerHeader';
 import {
@@ -38,13 +39,6 @@ const moneyColumn = (id: string, label: string): IColumn => ({
   isFilter: false,
   render: (value) => (value == null ? '—' : formatNumber(value, 'INR', { fractionDigits: 2 })),
 });
-const sourceColumns: IColumn[] = [
-  { id: 'installmentLabel', label: 'Installment', minWidth: 150, isSort: false, isFilter: false },
-  { id: 'feeHeadName', label: 'Fee head', minWidth: 140, isSort: false, isFilter: false },
-  moneyColumn('paidAmount', 'Paid'),
-  moneyColumn('adjustableAmount', 'Adjustable'),
-  moneyColumn('requestedAmount', 'Requested'),
-];
 const allocationColumns: IColumn[] = [
   { id: 'installmentLabel', label: 'Installment', minWidth: 150, isSort: false, isFilter: false },
   { id: 'feeHeadName', label: 'Fee head', minWidth: 140, isSort: false, isFilter: false },
@@ -210,25 +204,7 @@ export default function AdjustmentView({
                   ))}
                 </DetailGrid>
               </FormSectionCard>
-              <FormSectionCard
-                title="Source Fee Lines"
-                icon={GlobalIcons.receiptIcon}
-                descriptionTooltip="Fee installments included in the request, with their paid, adjustable and requested amounts."
-              >
-                <CustomizableTable
-                  tableId="adjustment-source-lines-table"
-                  tableTitle="Adjustment source fee lines"
-                  variant="embedded"
-                  columns={sourceColumns}
-                  data={detail.sourceLines ?? []}
-                  showToolbar={false}
-                  isPagination={false}
-                  isSearch={false}
-                  isFilter={false}
-                  isShowedDense={false}
-                  noDataText="No source fee lines recorded."
-                />
-              </FormSectionCard>
+              <AdjustmentSourceFeeLines lines={detail.sourceLines ?? []} />
               {Boolean(detail.targetAllocations?.length) && (
                 <FormSectionCard
                   title="Applied Allocations"

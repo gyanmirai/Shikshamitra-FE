@@ -1,3 +1,5 @@
+import { AdjustmentKind } from '../enums/adjustment.enum';
+
 export type AdjustmentBulkMode = 'perInstallment' | 'equalTotal';
 export type AdjustmentLineCapacity = { dueFeeId: string; capacity: number; kind?: number };
 
@@ -42,18 +44,11 @@ export function allocateAdjustmentBulk(
   const kinds = new Set((ids.size ? checked : lines).map((line) => line.kind ?? 0));
   if (kinds.size !== 1)
     return { error: 'Select one pending/overdue or paid-credit installment before applying an amount.' };
-  const eligible = lines.filter((line) => (line.kind ?? 0) === [...kinds][0]);
-  const unpaidTransfer = [...kinds][0] === 1;
-  if (unpaidTransfer && eligible.length < 2)
-    return { error: 'At least two pending or overdue installments are needed to move an unpaid amount.' };
-  const destination = unpaidTransfer
-    ? [...eligible].reverse().find((line) => !ids.has(line.dueFeeId)) ?? eligible[eligible.length - 1]
-    : undefined;
-  const selected = mode === 'equalTotal' || !ids.size
-    ? eligible.filter((line) => line.dueFeeId !== destination?.dueFeeId)
-    : checked.filter((line) => line.dueFeeId !== destination?.dueFeeId);
-  if (!selected.length)
-    return { error: 'No eligible installments are available.' };
+  const [kind] = kinds;
+  const eligible = lines.filter((line) => (line.kind ?? 0) === kind);
+  const isInstallmentReduction = kind === AdjustmentKind.InstallmentReduction;
+  const distributesAcrossEligible = mode === 'equalTotal' && !isInstallmentReduction;
+  const selected = !ids.size || distributesAcrossEligible ? eligible : checked;
   const parsed = selected.map((line) => capacityPaise(line.capacity));
   if (parsed.some((capacity) => capacity === null || capacity === 0))
     return { error: 'A selected installment has no available balance.' };
@@ -90,10 +85,8 @@ export function allocateAdjustmentBulk(
       }
     }
   }
-  const amounts = mode === 'equalTotal' || !ids.size
-    ? {} as Record<string, string>
-    : { ...existing };
-  if (destination) delete amounts[destination.dueFeeId];
+  const amounts: Record<string, string> =
+    mode === 'equalTotal' || !ids.size || isInstallmentReduction ? {} : { ...existing };
   selected.forEach((line, index) => {
     if (allocated[index] > 0) amounts[line.dueFeeId] = formatPaise(allocated[index]);
   });

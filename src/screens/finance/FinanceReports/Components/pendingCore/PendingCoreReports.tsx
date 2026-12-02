@@ -14,6 +14,7 @@ import { Box, Grid, Card, Button } from '@mui/material';
 import React, { useMemo, useState, useEffect } from 'react';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { useLazyGetFilterStudentsQuery } from 'src/redux/student';
+import { renderFinanceStudentOptionLabel } from 'src/screens/finance/components/FinanceStudentOption';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { PendingCoreReportsTitle } from 'src/enums/pending-core-reports';
 import { ResponsiveMultiSelect } from 'src/components/responsiveMultiSelect';
@@ -365,6 +366,8 @@ const PendingCoreReports = ({ report }: { report: any }) => {
       ...(StudentsData?.items || []).map((s: any) => ({
         id: s.id,
         name: `${s.firstName} ${s.lastName}`,
+        grNo: s.grNo ?? s.grNumber,
+        rollNo: s.rollNo,
       })),
     ],
     [StudentsData]
@@ -661,6 +664,7 @@ const PendingCoreReports = ({ report }: { report: any }) => {
                     <ResponsiveMultiSelect
                       label="Students"
                       options={studentList}
+                      renderOptionLabel={renderFinanceStudentOptionLabel}
                       getOptionLabel={(o) => o.name}
                       getOptionValue={(o) => o.id}
                       disabled={!formik.values.divisions.length}

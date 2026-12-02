@@ -1,10 +1,19 @@
 import { it, vi, expect, describe, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
 import { financePermissions } from 'src/constants/finance-menu';
+import { render, screen, within, fireEvent } from '@testing-library/react';
 
 import RefundWorklist from './RefundWorklist';
 
-const mocks = vi.hoisted(() => ({ actions: ['edit'], grants: true, edit: vi.fn(), view: vi.fn(), list: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  actions: ['edit'],
+  grants: true,
+  unknown: false,
+  loading: false,
+  fetching: false,
+  edit: vi.fn(),
+  view: vi.fn(),
+  list: vi.fn(),
+}));
 vi.mock('react-redux', () => ({
   useSelector: (select: any) =>
     select({
@@ -19,25 +28,22 @@ vi.mock('react-redux', () => ({
 }));
 vi.mock('src/components/label', () => ({ Label: ({ children }: any) => <span>{children}</span> }));
 vi.mock('src/screens/finance/components/FinanceAcademicContextFilter', () => ({
-  default: () => null,
+  default: () => <span>Board</span>,
 }));
 vi.mock('src/screens/finance/components/FinanceClassDivisionFilter', () => ({
   default: () => null,
 }));
-vi.mock('src/screens/finance/components/FinanceListActionRow', () => ({
-  default: ({ children }: any) => <div>{children}</div>,
-}));
 vi.mock('src/components/adaptive-three-dots-actions', () => ({
   default: ({ actions }: any) =>
     actions.map((action: any) => (
-      <button type="button" key={action.id} onClick={action.onClick}>
+      <button type="button" key={action.id} onClick={action.onClick} data-color={action.color}>
         {action.label}
       </button>
     )),
 }));
 vi.mock('src/components/customizabaleTable', () => ({
-  default: ({ columns, data, getRowAction }: any) => (
-    <table>
+  default: ({ columns, data, getRowAction, isLoading }: any) => (
+    <table aria-busy={isLoading}>
       <thead>
         <tr>
           {columns.map((column: any) => (
@@ -87,14 +93,26 @@ vi.mock('src/redux/finance/RefundManagement/feeRefundManage', () => ({
         },
       ],
     };
-    return { data: result, currentData: result };
+    return {
+      data: mocks.unknown ? undefined : result,
+      currentData: mocks.unknown ? undefined : result,
+      isLoading: mocks.loading,
+      isFetching: mocks.fetching,
+    };
   },
 }));
 
-function Worklist() {
+function Worklist({ board = 'board', onAdd }: { board?: string; onAdd?: () => void }) {
   return (
     <RefundWorklist
-      filters={{ isReady: true } as any}
+      filters={{ isReady: true, filterPayload: { boardId: board } } as any}
+      primaryAction={
+        onAdd && (
+          <button type="button" onClick={onAdd}>
+            Add Refund
+          </button>
+        )
+      }
       onEdit={mocks.edit}
       onView={mocks.view}
       onApprove={vi.fn()}
@@ -111,6 +129,32 @@ describe('refund worklist editing', () => {
     vi.clearAllMocks();
     mocks.actions = ['edit'];
     mocks.grants = true;
+    mocks.unknown = false;
+    mocks.loading = false;
+    mocks.fetching = false;
+  });
+
+  it('keeps the add refund action with the academic filters', () => {
+    const add = vi.fn();
+    render(<Worklist onAdd={add} />);
+
+    const filters = within(screen.getByRole('region', { name: 'Fee filters' }));
+    expect(filters.getByText('Board')).toBeVisible();
+    fireEvent.click(filters.getByRole('button', { name: 'Add Refund' }));
+    expect(add).toHaveBeenCalledOnce();
+  });
+
+  it('uses the Fees approval and rejection colors for pending refunds', () => {
+    mocks.actions = ['approve', 'reject'];
+    render(<Worklist />);
+    expect(screen.getByRole('button', { name: 'Approve for Synthetic student' })).toHaveAttribute(
+      'data-color',
+      'success.main'
+    );
+    expect(screen.getByRole('button', { name: 'Reject for Synthetic student' })).toHaveAttribute(
+      'data-color',
+      'error.main'
+    );
   });
 
   it('shows status totals from the current page response', () => {
@@ -122,7 +166,12 @@ describe('refund worklist editing', () => {
   it('scopes the worklist to the selected academic board', () => {
     render(
       <RefundWorklist
-        filters={{ isReady: true, filterPayload: { boardId: 'board-1', educationMediumId: 'medium-1' } } as any}
+        filters={
+          {
+            isReady: true,
+            filterPayload: { boardId: 'board-1', educationMediumId: 'medium-1' },
+          } as any
+        }
         onEdit={mocks.edit}
         onView={mocks.view}
         onApprove={vi.fn()}
@@ -185,5 +234,29 @@ describe('refund worklist editing', () => {
     expect(
       screen.getByRole('button', { name: 'Record payment for Synthetic student' })
     ).toBeEnabled();
+  });
+
+  it('uses unknown counts and table skeletons until the current refund tab resolves', () => {
+    mocks.unknown = true;
+    mocks.loading = true;
+    mocks.fetching = true;
+    render(<Worklist />);
+    expect(screen.getByRole('tab', { name: 'Pending -' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Completed -' })).toBeInTheDocument();
+    expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('retains refund counts across tabs but clears them for a different board', () => {
+    const view = render(<Worklist />);
+    expect(screen.getByRole('tab', { name: 'Pending 2' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Failed 0' })).toBeInTheDocument();
+    mocks.unknown = true;
+    mocks.fetching = true;
+    fireEvent.click(screen.getByRole('tab', { name: 'Completed 12' }));
+    expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('tab', { name: 'Pending 2' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Completed 12' })).toBeInTheDocument();
+    view.rerender(<Worklist board="other-board" />);
+    expect(screen.getByRole('tab', { name: 'Pending -' })).toBeInTheDocument();
   });
 });

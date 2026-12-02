@@ -47,13 +47,13 @@ describe('concession creation class scope', () => {
   });
   it('uses the complete class catalogue when the server confirms tenant-wide access', () => {
     render(<Concession />);
-    fireEvent.click(screen.getByRole('button', { name: 'Concession Request' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Request' }));
     expect(state.formProps.scopeOptions).toBeNull();
   });
   it('retains the exact server creation scope for a restricted user', () => {
     state.tenantWide = false;
     render(<Concession />);
-    fireEvent.click(screen.getByRole('button', { name: 'Concession Request' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Request' }));
     expect(state.formProps.scopeOptions).toEqual(restrictedScope);
   });
 });

@@ -11,11 +11,15 @@ import { formatNumber } from 'src/utils/formate_number';
 import React, { useMemo, useState, useEffect } from 'react';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { financePermissions } from 'src/constants/finance-menu';
-import { Box, Tab, Card, Tabs, Typography } from '@mui/material';
+import { Box, Tab, Tabs, Typography } from '@mui/material';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { FeeRefundStatusType } from 'src/enums/feeRefund-status-type';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import FinanceListActionRow from 'src/screens/finance/components/FinanceListActionRow';
+import FinanceListFilterRow from 'src/screens/finance/components/FinanceListFilterRow';
+import { feeReviewActionStyles } from 'src/screens/finance/components/feeReviewActionStyles';
+import { useFinanceReviewFilter } from 'src/screens/finance/hooks/useFinanceReviewFilter';
+import { useFinanceStatusCounts } from 'src/screens/finance/hooks/useFinanceStatusCounts';
 import { useGetFeeRefundsQuery } from 'src/redux/finance/RefundManagement/feeRefundManage';
 import { useFinanceAcademicFilters } from 'src/screens/finance/hooks/useFinanceAcademicFilters';
 import FinanceClassDivisionFilter from 'src/screens/finance/components/FinanceClassDivisionFilter';
@@ -124,10 +128,13 @@ export default function RefundWorklist({
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const { refundActions } = financePermissions.fees;
   const can = (permission: string) => hasGrantedPermission(permissions, permission);
+  const canReview = can(refundActions.approve) || can(refundActions.reject);
+  const awaitingMyReview = useFinanceReviewFilter(canReview);
   useEffect(() => {
     setPage(0);
   }, [
     currentYear?.id,
+    awaitingMyReview,
     filters.filterPayload?.educationMediumId,
     filters.filterPayload?.standardId,
     filters.filterPayload?.divisionId,
@@ -135,6 +142,7 @@ export default function RefundWorklist({
   const {
     currentData: data,
     isLoading,
+    isFetching,
     isError,
   } = useGetFeeRefundsQuery(
     {
@@ -144,6 +152,7 @@ export default function RefundWorklist({
       standardId: filters.filterPayload?.standardId,
       divisionId: filters.filterPayload?.divisionId,
       status,
+      awaitingMyReview: awaitingMyReview || undefined,
       legacyHistory: false,
       workflowVersion: 1,
       search,
@@ -153,18 +162,24 @@ export default function RefundWorklist({
     },
     { skip: !filters.isReady || !currentYear?.id }
   );
-  const tabCounts = STATUSES.map((entry) => data?.statusCounts?.[entry.value] ?? 0);
+  const statusCounts = useFinanceStatusCounts(
+    JSON.stringify([currentYear?.id, filters.filterPayload, search, serializedFilters, awaitingMyReview]),
+    data?.statusCounts
+  );
+  const tabCounts = STATUSES.map((entry) =>
+    statusCounts ? (statusCounts[entry.value] ?? 0) : undefined
+  );
   const rows = useMemo(() => (data?.items ?? []).map(toRow), [data?.items]);
   const action = (
     row: IStudentFeeData,
     name: string,
-    icon: string,
+    style: { icon: string; color?: string },
     handler: (row: IStudentFeeData) => void
-  ) => ({ id: name, label: `${name} for ${row.name}`, icon, onClick: () => handler(row) });
+  ) => ({ id: name, label: `${name} for ${row.name}`, ...style, onClick: () => handler(row) });
 
   return (
     <Box sx={{ display: 'flex', flex: 1, minHeight: 0, flexDirection: 'column', gap: 1 }}>
-      <Card sx={{ p: 1, display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+      <FinanceListFilterRow action={primaryAction} sx={{ mb: 0 }}>
         <FinanceAcademicContextFilter
           boards={filters.boards}
           mediums={filters.mediums}
@@ -172,7 +187,7 @@ export default function RefundWorklist({
           selectedMedium={filters.selectedMedium}
           onBoardChange={filters.setSelectedBoard}
           onMediumChange={filters.setSelectedMedium}
-          selectSx={{ maxWidth: '248px', width: '100%' }}
+          isLoading={filters.academicOptionsLoading}
         />
         <FinanceClassDivisionFilter
           classOptions={filters.classOptions}
@@ -183,10 +198,9 @@ export default function RefundWorklist({
           onClassChange={filters.setSelectedStandardId}
           onDivisionChange={filters.setSelectedDivisionId}
           classesLoading={filters.classesLoading}
-          selectSx={{ maxWidth: '248px', width: '100%' }}
         />
-      </Card>
-      <FinanceListActionRow action={primaryAction}>
+      </FinanceListFilterRow>
+      <FinanceListActionRow>
         <Tabs
           value={status}
           onChange={(_, value) => {
@@ -208,7 +222,7 @@ export default function RefundWorklist({
               label={
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                   {entry.label}
-                  <Label color={entry.color}>{tabCounts[index] ?? 0}</Label>
+                  <Label color={entry.color}>{tabCounts[index] ?? '-'}</Label>
                 </Box>
               }
             />
@@ -342,29 +356,29 @@ export default function RefundWorklist({
                       placement="right-top"
                       actions={[
                         ...(can(refundActions.edit) && actions.includes('edit')
-                          ? [action(refund, 'Edit', 'solar:pen-bold', onEdit)]
+                          ? [action(refund, 'Edit', { icon: 'solar:pen-bold' }, onEdit)]
                           : []),
                         ...(can(refundActions.approve) && actions.includes('approve')
-                          ? [action(refund, 'Approve', 'mdi:approve', onApprove)]
+                          ? [action(refund, 'Approve', feeReviewActionStyles.approve, onApprove)]
                           : []),
                         ...(can(refundActions.reject) &&
                         actions.includes('reject') &&
                         (refund.status === FeeRefundStatusType.Pending ||
                           refund.status === FeeRefundStatusType.UnderReview)
-                          ? [action(refund, 'Reject', 'mdi:close', onReject)]
+                          ? [action(refund, 'Reject', feeReviewActionStyles.reject, onReject)]
                           : []),
                         ...(can(refundActions.process) && actions.includes('recordPayout')
-                          ? [action(refund, 'Record payment', 'mdi:bank-transfer-out', onRecord)]
+                          ? [action(refund, 'Record payment', { icon: 'mdi:bank-transfer-out' }, onRecord)]
                           : []),
                         ...(can(refundActions.add) && actions.includes('createReplacement')
-                          ? [action(refund, 'Create linked request', 'mdi:content-copy', onReplace)]
+                          ? [action(refund, 'Create linked request', { icon: 'mdi:content-copy' }, onReplace)]
                           : []),
                         ...(can(refundActions.reverse) && actions.includes('returnPayout')
                           ? [
                               action(
                                 refund,
                                 'Record returned payment',
-                                'mdi:undo-variant',
+                                { icon: 'mdi:undo-variant' },
                                 onReturn
                               ),
                             ]
@@ -383,8 +397,12 @@ export default function RefundWorklist({
                 FeeRefundStatusType.Failed,
               ].includes(status) || column.id !== 'actions'
           )}
-          isLoading={isLoading}
-          noDataText={isError ? 'Could not load refunds. Retry the page.' : 'No refunds found.'}
+          isLoading={isLoading || isFetching || filters.contextLoading}
+          noDataText={
+            isError
+              ? 'Could not load refunds. Retry the page.'
+              : awaitingMyReview ? 'No refunds awaiting your review.' : 'No refunds found.'
+          }
           serverSide
           serverSidePagination
           serverSideSearch

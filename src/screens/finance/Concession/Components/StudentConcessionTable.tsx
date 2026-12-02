@@ -3,10 +3,12 @@
 import type { RootState } from 'src/redux/store';
 import type { LabelColor } from 'src/components/label';
 import type { IColumn, IParams } from 'src/components/customizabaleTable/types';
-import type { ConcessionApplication } from 'src/redux/finance/ConcessionManagement/types';
+import type {
+  ConcessionApplication,
+  ConcessionApprovalPreview,
+} from 'src/redux/finance/ConcessionManagement/types';
 
 import dayjs from 'dayjs';
-import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
 import { useTabs } from 'src/hooks/use-tabs';
 import { Label } from 'src/components/label';
@@ -14,35 +16,26 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { formatNumber } from 'src/utils/formate_number';
-import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { financePermissions } from 'src/constants/finance-menu';
 import { useConfirmWithUndo } from 'src/hooks/useConfirmWithUndo';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { useConcessionApprovalPreflight } from 'src/screens/finance/hooks/useConcessionApprovalPreflight';
 import React, { useRef, useMemo, useState, useEffect } from 'react';
-import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { ConcessionStatusType } from 'src/enums/concession-status-type';
-import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { isFinanceAdministratorSession } from 'src/utils/finance-admin-auto-approval';
 import FinanceListActionRow from 'src/screens/finance/components/FinanceListActionRow';
+import FinanceListFilterRow from 'src/screens/finance/components/FinanceListFilterRow';
+import { useFinanceReviewFilter } from 'src/screens/finance/hooks/useFinanceReviewFilter';
+import { useFinanceStatusCounts } from 'src/screens/finance/hooks/useFinanceStatusCounts';
+import { feeReviewActionStyles } from 'src/screens/finance/components/feeReviewActionStyles';
 import { serializeFinanceTableFilters } from 'src/screens/finance/components/financeTableQuery';
 import FinanceClassDivisionFilter from 'src/screens/finance/components/FinanceClassDivisionFilter';
 import FinanceAcademicContextFilter from 'src/screens/finance/components/FinanceAcademicContextFilter';
-import {
-  Box,
-  Tab,
-  Card,
-  Tabs,
-  Alert,
-  Button,
-  TextField,
-  Typography,
-  DialogActions,
-} from '@mui/material';
+import { useConcessionApprovalPreflight } from 'src/screens/finance/hooks/useConcessionApprovalPreflight';
+import { Box, Tab, Tabs, Alert, Stack, Button, Typography } from '@mui/material';
 import {
   useFinanceAcademicFilters,
   type UseFinanceAcademicFiltersResult,
@@ -50,13 +43,11 @@ import {
 import {
   concessionManagementApi,
   useGetConcessionApplicationsQuery,
-  useCancelConcessionRequestMutation,
-  useApproveConcessionRequestMutation,
-  usePreviewConcessionApprovalMutation,
-  useGetConcessionApprovalContextQuery,
   useDeleteConcessionApplicationMutation,
 } from 'src/redux/finance/ConcessionManagement/concessionManagementApi';
 
+import ConcessionApprovalDialog from './ConcessionApprovalDialog';
+import ConcessionDialogStudentDetails from './ConcessionDialogStudentDetails';
 import { canDecideConcession } from '../concessionDecisionEligibility';
 import {
   concessionStatusTab,
@@ -71,7 +62,7 @@ import type { IStudentInfo } from '../type';
 
 interface ICombinedProps {
   onRequestConcession?: (student: IStudentInfo) => void;
-  onReject: (data: IStudentInfo) => void;
+  onReject: (request: ConcessionApplication) => void;
   onAddConcession: () => void;
   onViewConcession?: (student: IStudentInfo) => void;
   onEditConcession?: (student: IStudentInfo) => void;
@@ -111,10 +102,17 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
     setSelectedMedium,
     setSelectedStandardId,
     setSelectedDivisionId,
+    academicOptionsLoading,
     classesLoading,
   } = filters;
   const tabs = useTabs('pending');
-  const scopeKey = JSON.stringify([filterPayload, tabs.value]);
+  const permissions = useSelector((state: RootState) => state.auth.permissions);
+  const actions = financePermissions.fees.concessionActions;
+  const canApprove = hasGrantedPermission(permissions, actions.approve);
+  const canReject = hasGrantedPermission(permissions, actions.reject);
+  const canReview = canApprove || canReject;
+  const awaitingMyReview = useFinanceReviewFilter(canReview);
+  const scopeKey = JSON.stringify([filterPayload, tabs.value, awaitingMyReview]);
   const [tableQuery, setTableQuery] = useState<{
     page: number;
     rowsPerPage: number;
@@ -129,153 +127,37 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
       previous.scopeKey === scopeKey ? previous : { ...previous, page: 0, scopeKey }
     );
   }, [scopeKey]);
-  const permissions = useSelector((state: RootState) => state.auth.permissions);
   const currentUser = useSelector((state: RootState) => state.auth.user);
   const currentUserId = currentUser?.sub as string | undefined;
   const isAdministrator = isFinanceAdministratorSession({ profile: currentUser });
-  const actions = financePermissions.fees.concessionActions;
-  const canApprove = hasGrantedPermission(permissions, actions.approve);
-  const canReject = hasGrantedPermission(permissions, actions.reject);
   const canAdd = hasGrantedPermission(permissions, actions.add);
   const canEdit = hasGrantedPermission(permissions, actions.edit);
   const canDelete = hasGrantedPermission(permissions, actions.delete);
-  const canCancel = hasGrantedPermission(permissions, actions.cancel);
   const [selectedConcession, setSelectedConcession] = useState<ConcessionApplication | null>(null);
-  const [approvalRequest, setApprovalRequest] = useState<ConcessionApplication | null>(null);
-  const { checkApprovalEligibility, isCheckingApproval, checkingRequestId } =
-    useConcessionApprovalPreflight();
-  const [approvalPreview, setApprovalPreview] = useState<{
-    total: number;
-    requestConcurrencyStamp: string;
-    previewFingerprint: string;
+  const [approvalRequest, setApprovalRequest] = useState<{
+    request: ConcessionApplication;
+    preview: ConcessionApprovalPreview;
   } | null>(null);
-  const approvalCommandKey = useRef('');
-  const approvalContext = useGetConcessionApprovalContextQuery(approvalRequest?.id ?? '', {
-    skip: !approvalRequest?.id,
-  });
-  const [previewApproval, { isLoading: isPreviewingApproval }] =
-    usePreviewConcessionApprovalMutation();
-  const [approveRequest, { isLoading: isApproving }] = useApproveConcessionRequestMutation();
-  const [cancelReason, setCancelReason] = useState('');
-  const [cancelReasonError, setCancelReasonError] = useState('');
-  const cancelCommandKey = useRef('');
+  const canConfirmApproval =
+    approvalRequest &&
+    canApprove &&
+    canDecideConcession(
+      currentUserId,
+      approvalRequest.request.requesterId,
+      approvalRequest.request.submittedById,
+      isAdministrator
+    );
+  const { prepareApproval, isCheckingApproval } = useConcessionApprovalPreflight();
   const deleteCommandKey = useRef('');
   const removeConcessionDialog = useBoolean();
-  const cancelConcessionDialog = useBoolean();
   const { confirmWithUndo } = useConfirmWithUndo();
   const [deleteConcessionRequest] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useDeleteConcessionApplicationMutation,
   });
-  const [cancelConcessionRequest, { isLoading: isCancelling }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useCancelConcessionRequestMutation,
-  });
-
-  const closeApproval = () => {
-    if (isApproving) return;
-    setApprovalRequest(null);
-    setApprovalPreview(null);
-    approvalCommandKey.current = '';
-  };
-
-  const reviewApproval = async () => {
-    if (!approvalRequest || !approvalContext.data) return;
-    if (
-      !canDecideConcession(
-        currentUserId,
-        approvalRequest.requesterId,
-        approvalRequest.submittedById,
-        isAdministrator
-      )
-    ) {
-      closeApproval();
-      return;
-    }
-    try {
-      const preview = await previewApproval({
-        concessionRequestId: approvalRequest.id,
-        body: {
-          requestConcurrencyStamp: approvalContext.data.requestConcurrencyStamp,
-          previewFingerprint: approvalContext.data.previewFingerprint,
-        },
-      }).unwrap();
-      setApprovalPreview({
-        total: preview.totalApprovedAmount,
-        requestConcurrencyStamp: preview.requestConcurrencyStamp,
-        previewFingerprint: preview.previewFingerprint,
-      });
-    } catch (error) {
-      shikshaMitraToast.error({ message: parseApiProblemDetail(error).detail });
-      setApprovalPreview(null);
-    }
-  };
-
-  const confirmApproval = async () => {
-    if (!approvalRequest || !approvalPreview) return;
-    if (
-      !canDecideConcession(
-        currentUserId,
-        approvalRequest.requesterId,
-        approvalRequest.submittedById,
-        isAdministrator
-      )
-    ) {
-      closeApproval();
-      return;
-    }
-    try {
-      await approveRequest({
-        studentConcessionTypeRequestId: approvalRequest.id,
-        body: {
-          requestConcurrencyStamp: approvalPreview.requestConcurrencyStamp,
-          previewFingerprint: approvalPreview.previewFingerprint,
-          idempotencyKey: (approvalCommandKey.current ||= window.crypto.randomUUID()),
-        },
-      }).unwrap();
-      shikshaMitraToast.success({ message: 'Concession request approved successfully' });
-      closeApproval();
-    } catch (error) {
-      shikshaMitraToast.error({ message: parseApiProblemDetail(error).detail });
-      setApprovalPreview(null);
-      approvalContext.refetch();
-    }
-  };
-
-  const closeCancelDialog = () => {
-    cancelConcessionDialog.onFalse();
-    setSelectedConcession(null);
-    setCancelReason('');
-    setCancelReasonError('');
-    cancelCommandKey.current = '';
-  };
-
-  const handleCancelRequest = async () => {
-    const reason = cancelReason.trim();
-    if (reason.length < 10) {
-      setCancelReasonError('Reason must be at least 10 characters');
-      return;
-    }
-    if (!selectedConcession) return;
-    cancelCommandKey.current ||= window.crypto.randomUUID();
-    try {
-      await cancelConcessionRequest({
-        studentConcessionTypeRequestId: selectedConcession.id,
-        reason,
-        requestConcurrencyStamp: selectedConcession.concurrencyStamp,
-        idempotencyKey: cancelCommandKey.current,
-      }).unwrap();
-      shikshaMitraToast.success({ message: 'Concession request cancelled successfully' });
-      closeCancelDialog();
-    } catch (error) {
-      shikshaMitraToast.error({
-        message: 'Unable to cancel the concession request. Refresh and try again.',
-      });
-    }
-  };
 
   const {
-    data: allConcessionData,
+    currentData: allConcessionData,
     isLoading: isLoadingConcessionData,
     isFetching: isFetchingConcessionData,
     isError: concessionError,
@@ -292,6 +174,7 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
       divisionId:
         filterPayload?.divisionId === 'All Divisions' ? undefined : filterPayload?.divisionId,
       tab: tabs.value,
+      awaitingMyReview: awaitingMyReview || undefined,
       page: page + 1,
       pageSize: tableQuery.rowsPerPage,
       search: tableQuery.search || undefined,
@@ -309,16 +192,30 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
     [allConcessionData?.items]
   );
 
-  const concessionCounts = useMemo(
-    () => ({
-      pending: (allConcessionData?.pendingCount ?? 0) + (allConcessionData?.draftCount ?? 0),
-      approved:
-        (allConcessionData?.approvedCount ?? 0) +
-        (allConcessionData?.partiallyReversedCount ?? 0) +
-        (allConcessionData?.reversedCount ?? 0),
-      rejected: (allConcessionData?.rejectedCount ?? 0) + (allConcessionData?.cancelledCount ?? 0),
-    }),
+  const responseCounts = useMemo(
+    () =>
+      allConcessionData
+        ? {
+            pending: (allConcessionData?.pendingCount ?? 0) + (allConcessionData?.draftCount ?? 0),
+            approved:
+              (allConcessionData?.approvedCount ?? 0) +
+              (allConcessionData?.partiallyReversedCount ?? 0) +
+              (allConcessionData?.reversedCount ?? 0),
+            rejected:
+              (allConcessionData?.rejectedCount ?? 0) + (allConcessionData?.cancelledCount ?? 0),
+          }
+        : undefined,
     [allConcessionData]
+  );
+
+  const concessionCounts = useFinanceStatusCounts(
+    JSON.stringify([
+      filterPayload,
+      awaitingMyReview,
+      tableQuery.search,
+      serializeFinanceTableFilters(expandConcessionStatusFilters(tableQuery.filters)),
+    ]),
+    responseCounts
   );
 
   const TABS = useMemo(
@@ -326,19 +223,19 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
       {
         label: 'Pending',
         value: 'pending',
-        count: concessionCounts.pending,
+        count: concessionCounts?.pending,
         color: 'warning',
       },
       {
         label: 'Approved',
         value: 'approved',
-        count: concessionCounts.approved,
+        count: concessionCounts?.approved,
         color: 'success',
       },
       {
         label: 'Rejected',
         value: 'rejected',
-        count: concessionCounts.rejected,
+        count: concessionCounts?.rejected,
         color: 'error',
       },
     ],
@@ -347,31 +244,28 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
 
   return (
     <>
-      <Card sx={{ boxShadow: 'var(--shadows-4)', p: 1, mb: 1 }}>
-        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
-          <FinanceAcademicContextFilter
-            boards={boards}
-            mediums={mediums}
-            selectedBoard={selectedBoard}
-            selectedMedium={selectedMedium}
-            onBoardChange={setSelectedBoard}
-            onMediumChange={setSelectedMedium}
-            selectSx={{ maxWidth: '248px', width: '100%' }}
-          />
-          <FinanceClassDivisionFilter
-            classOptions={classOptions}
-            divisionOptions={divisionOptions}
-            selectedStandardId={selectedStandardId}
-            selectedDivisionId={selectedDivisionId}
-            isDivisionDisabled={isDivisionDisabled}
-            onClassChange={setSelectedStandardId}
-            onDivisionChange={setSelectedDivisionId}
-            classesLoading={classesLoading}
-            selectSx={{ maxWidth: '248px', width: '100%' }}
-          />
-        </Box>
-      </Card>
-      <FinanceListActionRow action={primaryAction}>
+      <FinanceListFilterRow action={primaryAction}>
+        <FinanceAcademicContextFilter
+          boards={boards}
+          mediums={mediums}
+          selectedBoard={selectedBoard}
+          selectedMedium={selectedMedium}
+          onBoardChange={setSelectedBoard}
+          onMediumChange={setSelectedMedium}
+          isLoading={academicOptionsLoading}
+        />
+        <FinanceClassDivisionFilter
+          classOptions={classOptions}
+          divisionOptions={divisionOptions}
+          selectedStandardId={selectedStandardId}
+          selectedDivisionId={selectedDivisionId}
+          isDivisionDisabled={isDivisionDisabled}
+          onClassChange={setSelectedStandardId}
+          onDivisionChange={setSelectedDivisionId}
+          classesLoading={classesLoading}
+        />
+      </FinanceListFilterRow>
+      <FinanceListActionRow>
         <Tabs
           variant="scrollable"
           value={tabs.value}
@@ -397,7 +291,7 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
               label={
                 <Box display="flex" justifyContent="center" gap={1} alignItems="center">
                   {tab.label}
-                  <Label color={tab.color as LabelColor}>{tab.count}</Label>
+                  <Label color={tab.color as LabelColor}>{tab.count ?? '-'}</Label>
                 </Box>
               }
             />
@@ -419,7 +313,7 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
         tableTitle="Concessions"
         wrapperProps={{ sx: { flex: 1, minHeight: 0 } }}
         tableContainerProps={{ sx: { height: 1 } }}
-        isLoading={isLoadingConcessionData || isFetchingConcessionData}
+        isLoading={isLoadingConcessionData || isFetchingConcessionData || filters.contextLoading}
         serverSidePagination
         maxServerRowsPerPage={100}
         serverSideSearch
@@ -573,6 +467,7 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
               sticky: true,
               stickyPosition: 'right',
               render: (value, row) => {
+                const request = row as ConcessionApplication;
                 const isDraft = row.status === ConcessionStatusType.Draft;
                 const isPending = row.status === ConcessionStatusType.Pending;
                 const isOwnRequest = Boolean(
@@ -592,11 +487,6 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
                     : 'You cannot approve or reject your own request';
                 const serverAllows = (action: string) =>
                   row.availableActions?.includes(action) === true;
-                const canCancelRow =
-                  canCancel &&
-                  serverAllows('cancel') &&
-                  (row.status === ConcessionStatusType.Draft ||
-                    row.status === ConcessionStatusType.Pending);
                 const canReplaceRow =
                   canAdd &&
                   serverAllows('create-replacement') &&
@@ -609,59 +499,54 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
                     moreLabel={`More actions for ${row.studentIdentity}`}
                     sx={{ justifyContent: 'flex-start' }}
                     actions={[
-                      ...(isPending &&
+                      ...((isPending || isDraft) &&
                       canApprove &&
-                      (row.availableActions?.includes('approve') || isOwnRequest)
+                      (serverAllows('approve') || isOwnRequest)
                         ? [
                             {
                               id: 'approve',
                               label: `Approve ${row.studentIdentity}`,
-                              icon: 'solar:check-circle-bold',
-                              color: 'success.main',
+                              ...feeReviewActionStyles.approve,
                               disabled:
                                 isCheckingApproval ||
                                 !canDecide ||
-                                row.availableActions?.includes('approve') === false,
-                              loading: checkingRequestId === row.id,
+                                !serverAllows('approve'),
                               tooltip: !canDecide
                                 ? decisionTooltip
-                                : row.availableActions?.includes('approve') === false
+                                : !serverAllows('approve')
                                   ? 'Approval is unavailable for this request. Refresh to check its current state.'
                                   : undefined,
                               onClick: async () => {
-                                if (
-                                  !canDecide ||
-                                  row.availableActions?.includes('approve') === false
-                                )
-                                  return;
-                                if (!(await checkApprovalEligibility(row.id))) return;
-                                setApprovalPreview(null);
-                                setApprovalRequest(row as ConcessionApplication);
+                                if (!canDecide || !serverAllows('approve')) return;
+                                const preview = await prepareApproval(row.id);
+                                if (preview) {
+                                  setApprovalRequest({ request, preview });
+                                }
                               },
                             },
                           ]
                         : []),
-                      ...(isPending &&
+                      ...((isPending || isDraft) &&
                       canReject &&
-                      (row.availableActions?.includes('reject') || isOwnRequest)
+                      (serverAllows('reject') || isOwnRequest)
                         ? [
                             {
                               id: 'reject',
                               label: `Reject ${row.studentIdentity}`,
-                              icon: 'solar:close-circle-bold',
-                              color: 'error.main',
-                              disabled:
-                                !canDecide || row.availableActions?.includes('reject') === false,
+                              ...feeReviewActionStyles.reject,
+                              disabled: !canDecide || !serverAllows('reject'),
                               tooltip: !canDecide
                                 ? decisionTooltip
-                                : row.availableActions?.includes('reject') === false
+                                : !serverAllows('reject')
                                   ? 'Rejection is unavailable for this request. Refresh to check its current state.'
                                   : undefined,
-                              onClick: () => onReject(row as IStudentInfo),
+                              onClick: () => {
+                                if (canDecide && serverAllows('reject')) onReject(request);
+                              },
                             },
                           ]
                         : []),
-                      ...(isDraft && canEdit && serverAllows('edit')
+                      ...((isDraft || isPending) && canEdit && serverAllows('edit')
                         ? [
                             {
                               id: 'edit',
@@ -675,26 +560,14 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
                         ? [
                             {
                               id: 'delete',
-                              label: `Delete ${row.studentIdentity}`,
+                              label: 'Delete',
+                              ariaLabel: `Delete ${row.studentIdentity}`,
                               icon: GlobalIcons.delete,
                               color: 'error.main',
                               onClick: () => {
                                 setSelectedConcession(row as ConcessionApplication);
                                 deleteCommandKey.current = window.crypto.randomUUID();
                                 removeConcessionDialog.onTrue();
-                              },
-                            },
-                          ]
-                        : []),
-                      ...(canCancelRow
-                        ? [
-                            {
-                              id: 'cancel',
-                              label: `Cancel request for ${row.studentIdentity}`,
-                              icon: 'solar:close-circle-bold',
-                              onClick: () => {
-                                setSelectedConcession(row as ConcessionApplication);
-                                cancelConcessionDialog.onTrue();
                               },
                             },
                           ]
@@ -724,7 +597,7 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
           ] satisfies IColumn[]
         ).filter((column) => column.id !== 'actions' || tabs.value === 'pending')}
         data={tableData}
-        noDataText="No concessions in this tab."
+        noDataText={awaitingMyReview ? 'No concessions awaiting your review in this tab.' : 'No concessions in this tab.'}
         emptyAction={
           canAdd ? (
             <Button
@@ -734,64 +607,23 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
               aria-label="Add concession request"
               onClick={onAddConcession}
             >
-              Concession Request
+              Request
             </Button>
           ) : undefined
         }
         searchFieldProps={{ placeholder: 'Search' }}
       />
 
-      <ConfirmDialog
-        open={Boolean(approvalRequest)}
-        onClose={closeApproval}
-        title="Approve concession request?"
-        content={
-          <Box>
-            <Typography variant="body2">
-              {approvalRequest?.studentName} · {approvalRequest?.concessionTypeName}
-            </Typography>
-            {approvalContext.isFetching ? (
-              <Typography variant="body2">Checking current concession impact…</Typography>
-            ) : approvalContext.isError ? (
-              <Typography variant="body2" color="error.main">
-                Unable to load the current impact. Close this dialog and try again.
-              </Typography>
-            ) : approvalPreview === null ? (
-              <Typography variant="body2">
-                Review the current fee impact before approving this request.
-              </Typography>
-            ) : (
-              <Typography variant="body2">
-                Approve {formatNumber(approvalPreview.total, 'INR')} in concessions? This updates
-                the student’s fees.
-              </Typography>
-            )}
-          </Box>
-        }
-        action={
-          <LoadingButton
-            startIcon={
-              <Iconify
-                icon={
-                  approvalPreview === null
-                    ? 'mdi:clipboard-text-search-outline'
-                    : 'mdi:check-circle-outline'
-                }
-              />
-            }
-            variant="contained"
-            color="success"
-            size="small"
-            loading={isPreviewingApproval || isApproving}
-            disabled={
-              !approvalContext.data || approvalContext.isFetching || approvalContext.isError
-            }
-            onClick={approvalPreview === null ? reviewApproval : confirmApproval}
-          >
-            {approvalPreview === null ? 'Review impact' : 'Confirm approve'}
-          </LoadingButton>
-        }
-      />
+      {canConfirmApproval && (
+        <ConcessionApprovalDialog
+          requestId={approvalRequest.request.id}
+          student={approvalRequest.request}
+          concessionName={approvalRequest.request.concessionTypeName}
+          initialPreview={approvalRequest.preview}
+          refreshPreview={() => prepareApproval(approvalRequest.request.id)}
+          onClose={() => setApprovalRequest(null)}
+        />
+      )}
 
       <ConfirmDialog
         open={removeConcessionDialog.value}
@@ -802,10 +634,10 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
         title="Delete Concession Draft?"
         disableBackdropClick
         content={
-          <>
-            Delete the concession draft for <strong>{selectedConcession?.studentName}</strong>? This
-            removes the draft request.
-          </>
+          <Stack spacing={2}>
+            <ConcessionDialogStudentDetails student={selectedConcession} />
+            <Typography variant="body2">Delete this concession draft?</Typography>
+          </Stack>
         }
         action={
           <Button
@@ -860,50 +692,6 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
           </Button>
         }
       />
-      <CustomDialog
-        open={cancelConcessionDialog.value}
-        handleClose={closeCancelDialog}
-        title="Cancel concession request"
-        maxWidth="xs"
-      >
-        <DialogScrollContent>
-          <TextField
-            fullWidth
-            multiline
-            rows={3}
-            label="Cancellation reason *"
-            value={cancelReason}
-            error={Boolean(cancelReasonError)}
-            helperText={cancelReasonError}
-            slotProps={{ htmlInput: { maxLength: 2000 } }}
-            onChange={(event) => {
-              setCancelReason(event.target.value);
-              if (event.target.value.trim().length >= 10) setCancelReasonError('');
-            }}
-          />
-        </DialogScrollContent>
-        <DialogActions>
-          <Button
-            startIcon={<Iconify icon="mdi:close" />}
-            variant="outlined"
-            color="inherit"
-            size="small"
-            onClick={closeCancelDialog}
-          >
-            Close
-          </Button>
-          <LoadingButton
-            startIcon={<Iconify icon="mdi:cancel" />}
-            loading={isCancelling}
-            variant="contained"
-            color="error"
-            size="small"
-            onClick={handleCancelRequest}
-          >
-            Cancel request
-          </LoadingButton>
-        </DialogActions>
-      </CustomDialog>
     </>
   );
 };

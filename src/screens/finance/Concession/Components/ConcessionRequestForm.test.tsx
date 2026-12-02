@@ -1,9 +1,25 @@
 import React from 'react';
 import userEvent from '@testing-library/user-event';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
-import { act, render, screen, within, waitFor, fireEvent } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
+import { createTheme } from 'src/theme/create-theme';
+import { defaultSettings } from 'src/components/settings/config-settings';
+import {
+  act,
+  render as renderUi,
+  screen,
+  within,
+  waitFor,
+  fireEvent,
+} from '@testing-library/react';
 
 import ConcessionRequestForm from './ConcessionRequestForm';
+
+const theme = createTheme(defaultSettings);
+const render = (ui: React.ReactElement) =>
+  renderUi(ui, {
+    wrapper: ({ children }) => <ThemeProvider theme={theme}>{children}</ThemeProvider>,
+  });
 
 const state = vi.hoisted(() => ({
   detail: {} as any,
@@ -48,25 +64,20 @@ vi.mock('../../components/FinancePrerequisiteState', () => ({
 vi.mock('src/utils/icons', () => ({ GlobalIcons: {} }));
 // Keep this suite focused on the real Formik workflow and API command chain.
 // The browser fixture separately mounts all production MUI presentation components.
-vi.mock('@mui/material', () => {
+vi.mock('@mui/material', async (importOriginal) => {
+  const material = await importOriginal<typeof import('@mui/material')>();
   const Container = ({ children, component: Tag = 'div', onSubmit, role, ...props }: any) => (
     <Tag onSubmit={onSubmit} role={role} aria-label={props['aria-label']}>
       {children}
     </Tag>
   );
-  const Button = ({ children, onClick, disabled, 'aria-label': ariaLabel }: any) => (
-    <button type="button" onClick={onClick} disabled={disabled} aria-label={ariaLabel}>
-      {children}
-    </button>
-  );
   return {
-    Box: Container,
+    ...material,
     Grid: Container,
     Paper: Container,
     Stack: Container,
     Typography: Container,
     DialogActions: Container,
-    Button,
     Alert: ({ children, action }: any) => (
       <div role="alert">
         {children}
@@ -90,9 +101,7 @@ vi.mock('src/components/form-section-card', () => ({
   FormSectionCard: ({ title, children }: any) => <section aria-label={title}>{children}</section>,
 }));
 vi.mock('src/components/shaking-text-field', () => ({ default: ({ children }: any) => children }));
-vi.mock('src/components/form-busy-region', () => ({
-  FormBusyRegion: ({ children, busy }: any) => <fieldset disabled={busy}>{children}</fieldset>,
-}));
+vi.mock('src/components/confirm-dialog', () => ({ ConfirmDialog: () => null }));
 vi.mock('src/components/toast', () => ({
   shikshaMitraToast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
 }));
@@ -146,19 +155,36 @@ vi.mock('src/redux/class/classApi', () => ({
   useGetClassByMediumQuery: () => ({ currentData: state.classes, isFetching: false }),
 }));
 vi.mock('./ConcessionDocumentList', () => ({
-  default: ({ onSave }: any) => (
-    <button
-      type="button"
-      onClick={() =>
-        onSave([{ documentId: 'proof', url: '/staged/proof', fileName: 'proof.pdf', status: 1 }])
-      }
-    >
-      Upload proof
-    </button>
+  default: ({ onSave, onUploadErrorChange }: any) => (
+    <>
+      <button
+        type="button"
+        onClick={() =>
+          onSave([{ documentId: 'proof', url: '/staged/proof', fileName: 'proof.pdf', status: 1 }])
+        }
+      >
+        Upload proof
+      </button>
+      <button type="button" onClick={() => onUploadErrorChange?.('proof', 'Upload failed')}>
+        Fail replacement
+      </button>
+      <button type="button" onClick={() => onUploadErrorChange?.('proof')}>
+        Keep previous document
+      </button>
+    </>
   ),
 }));
 vi.mock('./ConcessionPolicyFields', () => ({
-  default: ({ typeHelperText, policies, types, policyVersionId, typeId, onPolicyChange }: any) => (
+  default: ({
+    policyLoading,
+    policyHelperText,
+    typeHelperText,
+    policies,
+    types,
+    policyVersionId,
+    typeId,
+    onPolicyChange,
+  }: any) => (
     <>
       <div>
         Selected policy:{' '}
@@ -168,6 +194,8 @@ vi.mock('./ConcessionPolicyFields', () => ({
         }
       </div>
       <div>Selected type: {types.find((type: any) => type.id === typeId)?.name}</div>
+      {policyLoading && <div role="status" aria-label="Loading concession policies" />}
+      {policyHelperText && <div>{policyHelperText}</div>}
       {typeHelperText && <div>{typeHelperText}</div>}
       {policies.length > 1 && (
         <button type="button" onClick={() => onPolicyChange(policies[1])}>
@@ -284,7 +312,9 @@ beforeEach(() => {
   state.update.mockImplementation(() => ({
     unwrap: async () => ({ data: { concurrencyStamp: 'saved-stamp', status: 6 } }),
   }));
-  state.submit.mockImplementation(() => ({ unwrap: async () => ({ data: { status: 0 } }) }));
+  state.submit
+    .mockReset()
+    .mockImplementation(() => ({ unwrap: async () => ({ data: { status: 0 } }) }));
   state.refetch.mockReturnValue({
     unwrap: async () => ({ data: { ...state.detail, concurrencyStamp: 'latest-stamp' } }),
   });
@@ -292,6 +322,10 @@ beforeEach(() => {
 
 const formProps = {
   open: true,
+  defaultBoardId: 'board',
+  defaultMediumId: 'medium',
+  defaultStandardId: 'class',
+  defaultDivisionId: 'division',
   student: {
     studentId: 'student',
     studentName: 'Synthetic student',
@@ -401,6 +435,17 @@ describe('concession creation selectors', () => {
       expect.objectContaining({ search: 'Student', skipCount: 10, maxResultCount: 10 })
     );
   });
+  it('renders the student name and both numbers in a single-line option', async () => {
+    renderCreateForm();
+    const { data } = await state.studentPicker.fetchOptions('', 1);
+    const { container } = render(
+      <ul>{state.studentPicker.renderOption({ key: data[0].studentId, role: 'option' }, data[0])}</ul>
+    );
+
+    const option = container.querySelector('[role="option"]');
+    expect(option).toHaveTextContent('Student 1 · GR: 1000 · Roll no.: 1');
+    expect(option?.firstElementChild).toHaveStyle({ whiteSpace: 'nowrap' });
+  });
   it('does not fetch students until class and division are selected', async () => {
     renderCreateForm({ defaultDivisionId: '' });
     expect(state.studentPicker).not.toBeNull();
@@ -417,12 +462,117 @@ describe('concession creation selectors', () => {
   });
 });
 
+describe('concession request steps', () => {
+  it('opens student information first and keeps fee selections when revisiting the details', async () => {
+    render(<ConcessionRequestForm {...formProps} />);
+    const user = userEvent.setup();
+
+    expect(screen.getByRole('button', { name: 'Step 1: Student Information' })).toHaveAttribute(
+      'aria-current',
+      'step'
+    );
+    expect(screen.getByRole('button', { name: 'Step 3: Supporting Documents' })).toBeDisabled();
+    expect(screen.queryByText('Selected type: Test concession')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('Selected type: Test concession')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Upload proof' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Selected fees:' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Supporting documents' })).toBeEnabled()
+    );
+    await user.click(screen.getByRole('button', { name: 'Supporting documents' }));
+    expect(await screen.findByRole('button', { name: 'Upload proof' })).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Step 2: Concession Details' }));
+    expect(screen.getByRole('button', { name: 'Selected fees: small' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument();
+    expect(state.update).not.toHaveBeenCalled();
+  });
+
+  it('keeps earlier steps valid when a required document is missing from a reopened draft', async () => {
+    state.context.concessionTypes[0].documents = [
+      { documentId: 'proof', documentName: 'Proof', isRequired: true },
+    ];
+    renderForm();
+    const submit = await screen.findByRole(
+      'button',
+      { name: 'Submit' },
+      { timeout: 5000 }
+    );
+    expect(submit).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Upload proof' }));
+    await waitFor(() => expect(submit).toBeEnabled());
+  });
+
+  it('blocks submission after a failed replacement until the user keeps the previous file', async () => {
+    state.context.concessionTypes[0].documents = [
+      { documentId: 'proof', documentName: 'Proof', isRequired: true },
+    ];
+    state.detail.submittedDocuments = [{ documentId: 'proof', url: '/draft/proof.pdf', status: 1 }];
+    renderForm();
+    const user = userEvent.setup();
+    const submit = await screen.findByRole(
+      'button',
+      { name: 'Submit' },
+      { timeout: 5000 }
+    );
+    expect(submit).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Fail replacement' }));
+    expect(submit).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: 'Supporting documents' }));
+    const resumedSubmit = await screen.findByRole(
+      'button',
+      { name: 'Submit' },
+      { timeout: 5000 }
+    );
+    expect(resumedSubmit).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Keep previous document' }));
+    expect(resumedSubmit).toBeEnabled();
+  }, 15000);
+
+  it('returns to concession details if the server changes the preview before submission', async () => {
+    renderForm();
+    const submit = await screen.findByRole(
+      'button',
+      { name: 'Submit' },
+      { timeout: 5000 }
+    );
+    state.preview = { ...state.preview, previewFingerprint: 'changed-preview' };
+    fireEvent.click(submit);
+    expect(await screen.findByText(/Eligible fees changed/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Step 2: Concession Details' })).toHaveAttribute(
+      'aria-current',
+      'step'
+    );
+    expect(state.update).not.toHaveBeenCalled();
+    expect(state.submit).not.toHaveBeenCalled();
+  });
+});
+
 describe('concession request update concurrency', () => {
+  it('shows policy loading instead of fee assignment guidance while opening an existing request', () => {
+    const readyContext = state.context;
+    state.context = undefined;
+    state.contextFetching = true;
+    const view = renderForm();
+    expect(screen.getByRole('status', { name: 'Loading concession policies' })).toBeVisible();
+    expect(screen.queryByText('Select the student fee assignment to continue.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+
+    state.context = readyContext;
+    state.contextFetching = false;
+    view.rerender(<ConcessionRequestForm {...formProps} editData={{ id: 'request' } as any} />);
+    expect(screen.queryByRole('status', { name: 'Loading concession policies' })).toBeNull();
+  });
+
   it('keeps the financial preview when only supporting documents change', async () => {
     renderForm();
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Submit for approval' })).toBeEnabled()
-    );
+    expect(
+      await screen.findByRole('button', { name: 'Submit' }, { timeout: 5000 })
+    ).toBeEnabled();
     const previews = state.previewRequest.mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: 'Upload proof' }));
     await act(async () => {
@@ -430,7 +580,7 @@ describe('concession request update concurrency', () => {
     });
     expect(state.contextRefetch).not.toHaveBeenCalled();
     expect(state.previewRequest).toHaveBeenCalledTimes(previews);
-    expect(screen.getByRole('button', { name: 'Submit for approval' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Submit' })).toBeEnabled();
   });
 
   it('keeps selected policy and type visible while policy eligibility reloads, then uses the new response', async () => {
@@ -441,7 +591,10 @@ describe('concession request update concurrency', () => {
       policyName: 'Alternative policy',
     });
     const view = renderForm();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Switch policy' }));
+    const user = userEvent.setup();
+    await screen.findByRole('button', { name: 'Submit' }, { timeout: 5000 });
+    await user.click(screen.getByRole('button', { name: 'Step 2: Concession Details' }));
+    await user.click(screen.getByRole('button', { name: 'Switch policy' }));
     const refreshed = { ...state.context };
     state.context = undefined;
     state.contextFetching = true;
@@ -452,7 +605,7 @@ describe('concession request update concurrency', () => {
       screen.queryByText('Select the student fee assignment to continue.')
     ).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Submit for approval' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument();
 
     state.context = refreshed;
     state.contextFetching = false;
@@ -487,7 +640,7 @@ describe('concession request update concurrency', () => {
     fireEvent.click(retry);
     expect(state.contextRefetch).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Submit for approval' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument();
   });
 
   it('does not carry displayed eligibility into another student scope', () => {
@@ -504,12 +657,13 @@ describe('concession request update concurrency', () => {
     expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
   });
 
-  it('shows resolved missing types and policies for a new request without hiding student selection', () => {
+  it('shows missing types and policies on the details step', async () => {
     state.context = { ...state.context, concessionTypes: [], concessionPolicies: [] };
     render(<ConcessionRequestForm {...formProps} />);
-    expect(screen.getByText('concession-type,concession-policy')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Student Information' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Submit for approval' })).toBeDisabled();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('concession-type,concession-policy')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument();
   });
 
   it('retains an existing request when currently active setup lists are empty', () => {
@@ -525,7 +679,7 @@ describe('concession request update concurrency', () => {
     renderForm();
     expect(screen.getByText('fee-assignment')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Submit for approval' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument();
   });
   it('releases a resolved server blocker without losing fee selections or the reviewed stamp', async () => {
     const message = 'Another request is pending for this concession type in this academic year.';
@@ -617,7 +771,7 @@ describe('concession request update concurrency', () => {
       renderForm();
       expect(screen.getByText(message)).toBeVisible();
       expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
-      expect(screen.getByRole('button', { name: 'Submit for approval' })).toBeDisabled();
+      expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument();
       await act(async () => {
         fireEvent.submit(document.querySelector('form')!);
       });
@@ -629,9 +783,9 @@ describe('concession request update concurrency', () => {
 
   it('passes the edited request ID to eligibility and preview so the server can exclude that request', async () => {
     renderForm();
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Submit for approval' })).toBeEnabled()
-    );
+    expect(
+      await screen.findByRole('button', { name: 'Submit' }, { timeout: 5000 })
+    ).toBeEnabled();
     expect(state.contextArgs).toHaveBeenLastCalledWith(
       expect.objectContaining({ requestId: 'request' })
     );
@@ -701,7 +855,11 @@ describe('concession request update concurrency', () => {
 
   it('updates a valid fixed-policy request with the reviewed stamp and submits the saved stamp', async () => {
     renderForm();
-    const submit = screen.getByRole('button', { name: 'Submit for approval' });
+    const submit = await screen.findByRole(
+      'button',
+      { name: 'Submit' },
+      { timeout: 5000 }
+    );
     await waitFor(() => expect(submit).toBeEnabled());
     fireEvent.click(submit);
     await waitFor(() => expect(state.submit).toHaveBeenCalled());
@@ -730,7 +888,11 @@ describe('concession request update concurrency', () => {
     state.update.mockReturnValue({ unwrap: () => update });
     state.submit.mockReturnValue({ unwrap: () => approval });
     const view = renderForm();
-    const submit = screen.getByRole('button', { name: 'Submit and approve' });
+    const submit = await screen.findByRole(
+      'button',
+      { name: 'Submit and approve' },
+      { timeout: 5000 }
+    );
     await waitFor(() => expect(submit).toBeEnabled());
     fireEvent.click(submit);
     const dialog = await screen.findByRole('dialog', { name: 'Submit and Approve Concession?' });
@@ -772,7 +934,11 @@ describe('concession request update concurrency', () => {
     });
     state.submit.mockReturnValue({ unwrap: async () => ({ data: { status: 1 } }) });
     renderForm();
-    const submit = screen.getByRole('button', { name: 'Submit and approve' });
+    const submit = await screen.findByRole(
+      'button',
+      { name: 'Submit and approve' },
+      { timeout: 5000 }
+    );
     await waitFor(() => expect(submit).toBeEnabled());
     fireEvent.click(submit);
     const dialog = await screen.findByRole('dialog', { name: 'Submit and Approve Concession?' });
@@ -795,7 +961,26 @@ describe('concession request update concurrency', () => {
     state.detail = { ...state.detail, requesterId: 'other-staff-user' };
     renderForm();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled());
-    expect(screen.queryByRole('button', { name: 'Submit for approval' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument();
+  });
+
+  it('saves a pending request against its reviewed preview without submitting again', async () => {
+    state.detail = { ...state.detail, status: 0, availableActions: ['edit'] };
+    renderForm();
+    const save = await screen.findByRole('button', { name: 'Save changes' });
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save draft' })).not.toBeInTheDocument();
+    fireEvent.click(save);
+    await waitFor(() => expect(state.close).toHaveBeenCalledWith(null, true));
+    expect(state.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        concessionRequestId: 'request',
+        concurrencyStamp: 'opened-stamp',
+        previewFingerprint: 'preview',
+      })
+    );
+    expect(state.submit).not.toHaveBeenCalled();
   });
 
   it('retains edited fee choices and their original stamp after a background query refresh', async () => {
@@ -852,18 +1037,22 @@ describe('concession request update concurrency', () => {
       },
     }));
     renderForm();
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Submit for approval' })).toBeEnabled()
-    );
-    await user.click(screen.getByRole('button', { name: 'Submit for approval' }));
+    expect(
+      await screen.findByRole('button', { name: 'Submit' }, { timeout: 5000 })
+    ).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent('installments or balances changed')
     );
     expect(state.close).not.toHaveBeenCalled();
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Submit for approval' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Step 2: Concession Details' })).toHaveAttribute(
+      'aria-current',
+      'step'
     );
-    await user.click(screen.getByRole('button', { name: 'Submit for approval' }));
+    await user.click(screen.getByRole('button', { name: 'Supporting documents' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Submit' }, { timeout: 5000 })
+    );
     await waitFor(() => expect(state.update).toHaveBeenCalledTimes(2));
     expect(state.update.mock.calls[1][0].concurrencyStamp).toBe('saved-stamp');
     await waitFor(() => expect(state.close).toHaveBeenCalledWith(null, true));

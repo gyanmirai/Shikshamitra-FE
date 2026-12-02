@@ -1,8 +1,23 @@
 import { GlobalIcons } from 'src/utils/icons';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { DetailGrid, DetailField } from 'src/screens/finance/components/detail-view';
+import FinanceDialogStudentDetails from 'src/screens/finance/components/FinanceDialogStudentDetails';
 
 import type { AdjustmentRequest } from '../types/adjustment.types';
+
+export function AdjustmentDialogStudentDetails({ adjustment }: { adjustment: AdjustmentRequest }) {
+  return (
+    <FinanceDialogStudentDetails
+      student={{
+        studentName: adjustment.studentName,
+        grNumber: adjustment.studentGrNo,
+        rollNumber: adjustment.rollNumber,
+        standardName: adjustment.className,
+        divisionName: adjustment.divisionName,
+      }}
+    />
+  );
+}
 
 export default function AdjustmentStudentCard({ adjustment }: { adjustment: AdjustmentRequest }) {
   const fields = [

@@ -2,7 +2,7 @@ import { tagTypes } from 'src/redux/tagTypes';
 import { createApi } from '@reduxjs/toolkit/query/react';
 
 const files: Record<string, string> = { Fee: 'classic-Fee-official.pdf', 'Provisional fee': 'classic-Fee-provisional.pdf',
-  Charge: 'classic-Charge-official.pdf', Combined: 'classic-Combined-official.pdf',
+  Charge: 'classic-Charge-official.pdf', Combined: 'classic-Combined-official.pdf', 'Multi-page fee': 'classic-multipage.pdf',
   Refund: 'classic-refund-official.pdf', 'Provisional refund': 'classic-refund-provisional.pdf' };
 
 export const api = createApi({ reducerPath: 'api', tagTypes,

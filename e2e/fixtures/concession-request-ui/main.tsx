@@ -12,7 +12,9 @@ import { ThemeProvider, useColorScheme } from '@mui/material/styles';
 import { defaultSettings } from 'src/components/settings/config-settings';
 import { Box, Stack, Button, Typography, CssBaseline } from '@mui/material';
 import ValueEntryStep from 'src/screens/finance/Concession/Components/ConcessionSteps/ValueEntryStep';
-import RequestEnteredInstallments from 'src/screens/finance/Concession/Components/ConcessionSteps/RequestEnteredInstallments';
+import RequestEnteredInstallments, {
+  RequestEnteredAllowance,
+} from 'src/screens/finance/Concession/Components/ConcessionSteps/RequestEnteredInstallments';
 import ConcessionPolicyFields from 'src/screens/finance/Concession/Components/ConcessionPolicyFields';
 import ConcessionDocumentList from 'src/screens/finance/Concession/Components/ConcessionDocumentList';
 import ConcessionRequestWorkspace from 'src/screens/finance/Concession/Components/ConcessionRequestWorkspace';
@@ -247,15 +249,7 @@ function Fixture() {
                         : [...formik.values.selectedFeeHeads.sibling, id]
                     )
                   }
-                  policy={currentPolicy}
                   preview={hasInvalidValues ? null : result}
-                  missingDocumentNames={['Income proof', 'Identity proof'].filter(
-                    (name, index) =>
-                      !documents.some(
-                        (document) =>
-                          document.documentId === (index ? 'identity-proof' : 'income-proof')
-                      )
-                  )}
                   valueFields={
                     selected.length > 0 && currentPolicy.valueSource === 'PolicyFixed' ? (
                       <ValueEntryStep
@@ -269,14 +263,25 @@ function Fixture() {
                       />
                     ) : undefined
                   }
+                  allowance={
+                    currentPolicy.valueSource === 'RequestEnteredWithinLimits' && (
+                      <RequestEnteredAllowance
+                        formik={formik}
+                        requestContext={uiContext}
+                        policy={currentPolicy}
+                      />
+                    )
+                  }
                   renderFeeValueFields={
                     currentPolicy.valueSource === 'RequestEnteredWithinLimits'
-                      ? (feeHeadId) => (
+                      ? (feeHeadId, breakdownFooter) => (
                           <RequestEnteredInstallments
                             formik={formik}
                             requestContext={uiContext}
                             policy={currentPolicy}
                             feeHeadId={feeHeadId}
+                            guided
+                            breakdownFooter={breakdownFooter}
                           />
                         )
                       : undefined

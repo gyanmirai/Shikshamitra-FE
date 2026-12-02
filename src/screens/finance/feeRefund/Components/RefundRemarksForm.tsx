@@ -70,7 +70,8 @@ const RemarksFormSkeleton = () => (
 
 const mapDtoToStudentFeeData = (dto: FeeRefundRequestDto): IStudentFeeData => ({
   id: 0,
-  name: dto.studentName ?? '',
+  name: dto.studentName || dto.payerName || '',
+  _payerKind: dto.employeeId ? 'Staff' : dto.studentId ? 'Student' : 'Applicant',
   board: dto.boardName ?? '',
   medium: dto.educationMediumName ?? '',
   class: dto.standardName ?? '',
@@ -489,6 +490,7 @@ const RefundRemarksForm: React.FC<IRefundFormProps> = ({
           <RefundReceiptDialog
             refundId={refundId}
             provisional={status === FeeRefundStatusType.Processing}
+            student={displayStudent}
             onClose={receiptPreview.onFalse}
           />
         </React.Suspense>

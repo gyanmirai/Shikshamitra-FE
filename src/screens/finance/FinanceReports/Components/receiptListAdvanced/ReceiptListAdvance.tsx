@@ -14,6 +14,7 @@ import CustomTooltip from 'src/components/custom-tooltip';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { useLazyGetFilterStudentsQuery } from 'src/redux/student';
+import { renderFinanceStudentOptionLabel } from 'src/screens/finance/components/FinanceStudentOption';
 import { ResponsiveMultiSelect } from 'src/components/responsiveMultiSelect';
 import { Box, Grid, Card, Button, TextField, Autocomplete } from '@mui/material';
 import {
@@ -406,6 +407,8 @@ const ReceiptListAdvance = () => {
       ...(students || []).map((s: any) => ({
         id: s.id,
         name: `${s.firstName} ${s.lastName}`,
+        grNo: s.grNo ?? s.grNumber,
+        rollNo: s.rollNo,
       })),
     ],
     [students]
@@ -827,6 +830,7 @@ const ReceiptListAdvance = () => {
                     <ResponsiveMultiSelect
                       label="Students *"
                       options={studentList}
+                      renderOptionLabel={renderFinanceStudentOptionLabel}
                       getOptionLabel={(o) => o.name}
                       getOptionValue={(o) => o.id}
                       disabled={!formik.values.divisions.length}
