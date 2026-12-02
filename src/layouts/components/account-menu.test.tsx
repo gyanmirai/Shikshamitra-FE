@@ -14,6 +14,8 @@ import { getAccountIdentity } from './account-identity';
 import { AccountMenuContent } from './account-menu-content';
 import { AccountMenuSurface } from './account-menu-surface';
 
+vi.mock('next-auth/react', () => ({ useSession: () => ({ data: null }), signOut: vi.fn() }));
+
 const theme = createTheme(defaultSettings);
 const identity = getAccountIdentity({
   preferred_username: 'admin-ddvs',
@@ -23,6 +25,9 @@ const identity = getAccountIdentity({
 const onPassword = vi.fn();
 const onProfile = vi.fn();
 const onLeaveCenter = vi.fn();
+const onAttendance = vi.fn();
+const onPayslips = vi.fn();
+const onTraining = vi.fn();
 const iconFetch = _api.getFetch();
 
 beforeAll(() => {
@@ -67,6 +72,9 @@ function Harness({ staff = false }: { staff?: boolean }) {
           onPassword={onPassword}
           onProfile={onProfile}
           onLeaveCenter={onLeaveCenter}
+          onMyAttendance={staff ? onAttendance : undefined}
+          onMyPayslips={staff ? onPayslips : undefined}
+          onMyTraining={staff ? onTraining : undefined}
         />
       </AccountMenuSurface>
     </>
@@ -120,6 +128,7 @@ it('opens an anchored desktop popover and restores focus after Escape', async ()
   expect(screen.getByRole('menuitem', { name: 'Change Password' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Logout' })).toBeVisible();
   expect(screen.queryByRole('menuitem', { name: 'Profile' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('menuitem', { name: 'My payslips' })).not.toBeInTheDocument();
   fireEvent.keyDown(dialog, { key: 'Escape' });
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(trigger).toHaveFocus();
@@ -143,7 +152,13 @@ it('preserves staff profile and leave actions along with password changes', asyn
   fireEvent.click(screen.getByRole('menuitem', { name: 'Profile' }));
   fireEvent.click(screen.getByRole('menuitem', { name: 'Leave Center' }));
   fireEvent.click(screen.getByRole('menuitem', { name: 'Change Password' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'My attendance' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'My payslips' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'My training' }));
   expect(onProfile).toHaveBeenCalledOnce();
   expect(onLeaveCenter).toHaveBeenCalledOnce();
   expect(onPassword).toHaveBeenCalledOnce();
+  expect(onAttendance).toHaveBeenCalledOnce();
+  expect(onPayslips).toHaveBeenCalledOnce();
+  expect(onTraining).toHaveBeenCalledOnce();
 });
