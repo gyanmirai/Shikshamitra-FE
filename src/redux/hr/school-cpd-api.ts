@@ -1,4 +1,5 @@
 import { api } from 'src/redux/service';
+import { isAuthSessionOwnerCurrent, getAuthSessionCacheRevision } from 'src/redux/session-cache';
 
 import type { ClaimKind, ClaimStatus, CreditDomain, DeliveryMode, CreditChannel } from './teacher-performance-pilot-api';
 
@@ -72,6 +73,7 @@ export const schoolCpdApi = api.injectEndpoints({
     }),
     downloadSchoolCpdWorkbook: builder.mutation<void, OwnerRequest & { periodId: string }>({
       async queryFn({ owner, periodId }, _api, _options, baseQuery) {
+        const sessionRevision = getAuthSessionCacheRevision();
         const request = {
           url: `${root}/periods/${periodId}/inspection.xlsx`,
           expectedSessionOwner: owner,
@@ -79,6 +81,9 @@ export const schoolCpdApi = api.injectEndpoints({
         };
         const result = await baseQuery(request);
         if (result.error) return { error: result.error };
+        if (!isAuthSessionOwnerCurrent(sessionRevision, owner)) {
+          return { error: { status: 'CUSTOM_ERROR', error: 'The authentication session changed. Please retry the request.' } };
+        }
         if (!(result.data instanceof Blob) || !result.data.type.includes('spreadsheetml.sheet')) {
           return { error: { status: 'CUSTOM_ERROR', error: 'The inspection workbook was unavailable.' } };
         }

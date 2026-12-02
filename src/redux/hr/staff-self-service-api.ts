@@ -1,4 +1,5 @@
 import { api } from 'src/redux/service';
+import { isAuthSessionOwnerCurrent, getAuthSessionCacheRevision } from 'src/redux/session-cache';
 
 import type { EmployeeDashboardData } from './employeeApi';
 
@@ -37,6 +38,7 @@ export const staffSelfServiceApi = api.injectEndpoints({
     }),
     downloadMyIssuedPayslip: builder.mutation<void, { owner: string; monthYear: string }>({
       async queryFn({ owner, monthYear }, _api, _options, baseQuery) {
+        const sessionRevision = getAuthSessionCacheRevision();
         const request = {
           url: `${root}/payslips/${encodeURIComponent(monthYear)}/pdf`,
           expectedSessionOwner: owner,
@@ -44,6 +46,9 @@ export const staffSelfServiceApi = api.injectEndpoints({
         };
         const result = await baseQuery(request);
         if (result.error) return { error: result.error };
+        if (!isAuthSessionOwnerCurrent(sessionRevision, owner)) {
+          return { error: { status: 'CUSTOM_ERROR', error: 'The authentication session changed. Please retry the request.' } };
+        }
         if (!(result.data instanceof Blob) || result.data.type !== 'application/pdf') {
           return { error: { status: 'CUSTOM_ERROR', error: 'The payslip PDF was unavailable.' } };
         }

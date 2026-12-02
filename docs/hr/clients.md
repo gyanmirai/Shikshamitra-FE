@@ -262,6 +262,7 @@ The personal routes use `src/redux/hr/staff-self-service-api.ts` for capability,
 The training workspace uses `src/redux/hr/school-cpd-api.ts` and its `SchoolCpd` invalidation tag for periods, population, records and progress.
 Both clients key query data by the authenticated session owner and discard unused cached results.
 Documents download directly through the authenticated transport, with no PDF or workbook binary cached in Redux.
+The client discards a pending download response if the authenticated session ends or the account changes before the file opens.
 
 ## Employee salary summary client
 

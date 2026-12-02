@@ -57,10 +57,19 @@ export function CpdRoster({ owner, periods }: { owner: string; periods: CpdPerio
   const updateField = (name: string, value: string) => setFields((current) => ({ ...current, [name]: value }));
   const updateAttendee = (id: string, values: Partial<Attendee>) => setAttendees((current) =>
     current.map((row) => row.participant.employeeId === id ? { ...row, ...values } : row));
+  const nominationReference = fields.nominationReference?.trim() || null;
+  const updateNominationReference = (value: string) => {
+    if (value.trim()) {
+      updateField('nominationReference', value);
+      return;
+    }
+    setFields((current) => ({ ...current, nominationReference: value, dutyStartsAt: '', dutyEndsAt: '' }));
+    setAttendees((current) => current.map((row) => row.dutyNominee ? { ...row, dutyNominee: false } : row));
+  };
   const body = {
     ...activityBody(fields),
     schoolRun,
-    nominationReference: fields.nominationReference || null,
+    nominationReference,
     dutyStartsAt: dutyDate(fields.dutyStartsAt),
     dutyEndsAt: dutyDate(fields.dutyEndsAt),
     attendees: attendees.map(({ participant, ...options }) => ({ employeeId: participant.employeeId, ...options })),
@@ -145,8 +154,8 @@ export function CpdRoster({ owner, periods }: { owner: string; periods: CpdPerio
             </TextField>
           ))}
           <TextField label="Official-duty nomination reference" value={fields.nominationReference ?? ''}
-            onChange={(event) => updateField('nominationReference', event.target.value)} />
-          {fields.nominationReference && (['dutyStartsAt', 'dutyEndsAt'] as const).map((field, index) => (
+            onChange={(event) => updateNominationReference(event.target.value)} />
+          {nominationReference && (['dutyStartsAt', 'dutyEndsAt'] as const).map((field, index) => (
             <TextField key={field} label={index ? 'Duty ends (India time)' : 'Duty starts (India time)'} type="datetime-local"
               value={fields[field] ?? ''} required onChange={(event) => updateField(field, event.target.value)}
               slotProps={{ inputLabel: { shrink: true } }} />
@@ -230,7 +239,7 @@ export function CpdRoster({ owner, periods }: { owner: string; periods: CpdPerio
                   slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: 1, max: Number(fields.minutes) || undefined } }}
                   onChange={(event) => updateAttendee(id, { actualMinutes: event.target.value ? Number(event.target.value) : undefined })} />
               )}
-              {period?.isCbse && fields.nominationReference && (
+              {period?.isCbse && nominationReference && (
                 <FormControlLabel label="Nominated for duty" control={<Checkbox checked={attendee.dutyNominee}
                   onChange={(event) => updateAttendee(id, { dutyNominee: event.target.checked })} />} />
               )}
