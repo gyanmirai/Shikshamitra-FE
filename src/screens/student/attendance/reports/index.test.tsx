@@ -70,6 +70,9 @@ vi.mock('src/components/custom-breadcrumbs', () => ({
 vi.mock('./components/AttendanceAiReportButton', () => ({
   AttendanceAiReportButton: () => <button type="button">Generate with AI</button>,
 }));
+vi.mock('./use-attendance-report-year', () => ({
+  useAttendanceReportYear: () => ({ override: undefined, isLoading: false }),
+}));
 vi.mock('src/components/customizabaleTable', () => ({
   default: (props: {
     data: Record<string, unknown>[];

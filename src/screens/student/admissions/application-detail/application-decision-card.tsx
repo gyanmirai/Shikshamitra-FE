@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import type {
   AdmissionApplication,
   AdmissionFinalizationResult,
@@ -28,6 +29,7 @@ import { ApplicationFinalizedSummary } from './application-finalized-summary';
 import { ApplicationFinalizationDialog } from './application-finalization-dialog';
 import { ApplicationFinalizationCallout } from './application-finalization-callout';
 import { ApplicationDecisionReviewSummary } from './application-decision-review-summary';
+import { AdmissionFamilyNotificationAction } from './admission-family-notification-action';
 import {
   getAdmissionApplicationStatusColor,
   getAdmissionApplicationStatusLabel,
@@ -61,9 +63,26 @@ type Props = {
 const ACTIONS: AdmissionDecisionAction[] = ['approve', 'waitlist', 'reject'];
 
 export function ApplicationDecisionCard(props: Props) {
-  const { compact, simplified = true, application } = props;
-  if (compact && simplified) return <ApplicationAdmissionReview key={application.id} {...props} />;
-  return <LegacyApplicationDecisionCard {...props} />;
+  const { compact, simplified = true, application, disabled, navigationDisabled } = props;
+  const familyEmailAction =
+    application.concurrencyStamp && [3, 5, 6, 11].includes(application.status) ? (
+      <AdmissionFamilyNotificationAction
+        key={application.id}
+        applicationId={application.id}
+        concurrencyStamp={application.concurrencyStamp}
+        kind="decision"
+        disabled={disabled || navigationDisabled}
+      />
+    ) : undefined;
+  if (compact && simplified)
+    return (
+      <ApplicationAdmissionReview
+        key={application.id}
+        {...props}
+        familyEmailAction={familyEmailAction}
+      />
+    );
+  return <LegacyApplicationDecisionCard {...props} familyEmailAction={familyEmailAction} />;
 }
 
 function LegacyApplicationDecisionCard({
@@ -81,7 +100,8 @@ function LegacyApplicationDecisionCard({
   hideFinalizedActions = false,
   onPrepareFinalization,
   onFinalized,
-}: Props) {
+  familyEmailAction,
+}: Props & { familyEmailAction?: ReactNode }) {
   const decisions = useAdmissionApplicationDecisions(
     application.id,
     application.status,
@@ -190,6 +210,7 @@ function LegacyApplicationDecisionCard({
         onRetryHistory={() => decisions.historyQuery.refetch()}
         navigationDisabled={navigationDisabled || decisions.isBusy}
         hideActions={hideFinalizedActions}
+        familyEmailAction={familyEmailAction}
       />
     );
 
@@ -380,6 +401,7 @@ function LegacyApplicationDecisionCard({
               </Stack>
             )}
             <ApplicationDecisionStatus application={application} compact={compact} />
+            {familyEmailAction}
             {inlineDecision && (visibleActions.length > 0 || inlineDraftDirty) && (
               <ApplicationDecisionForm
                 key={application.id}

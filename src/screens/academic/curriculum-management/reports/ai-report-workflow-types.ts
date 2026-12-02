@@ -15,6 +15,14 @@ export type AiReportStage =
   | 'ready'
   | 'failed';
 
+type AcademicSelection = { id?: string; name?: string };
+
+export interface AiReportAcademicContext {
+  currentYear?: AcademicSelection;
+  currentBoard?: AcademicSelection;
+  currentMedium?: AcademicSelection;
+}
+
 export interface AiReportReview {
   plan: AcademicDynamicReportSpec;
   preview: AcademicReportPreview;

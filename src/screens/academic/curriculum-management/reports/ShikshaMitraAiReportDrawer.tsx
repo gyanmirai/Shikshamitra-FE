@@ -4,8 +4,8 @@ import type { RootState } from 'src/redux/store';
 import type { AcademicAiReportModule } from 'src/redux/academicAPI/AcademicReportApi';
 
 import * as Yup from 'yup';
-import { useFormik } from 'formik';
 import { useRef } from 'react';
+import { useFormik } from 'formik';
 import { useSelector } from 'react-redux';
 import { Box, Alert, Stack, Drawer, Divider } from '@mui/material';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
@@ -22,6 +22,8 @@ import { AiReportDrawerActions } from './AiReportDrawerActions';
 import { isAiReportBusyStage } from './ai-report-activity-config';
 import { useAiCurriculumReport } from './hooks/useAiCurriculumReport';
 
+import type { AiReportAcademicContext } from './ai-report-workflow-types';
+
 const promptSchema = Yup.object({
   prompt: Yup.string()
     .trim()
@@ -35,6 +37,7 @@ interface Props {
   onClose: () => void;
   module?: AcademicAiReportModule;
   protectUnsavedChanges?: boolean;
+  academicContext?: AiReportAcademicContext;
 }
 
 const MODULE_COPY: Record<AcademicAiReportModule, { description: string; placeholder: string }> = {
@@ -71,13 +74,14 @@ export default function ShikshaMitraAiReportDrawer({
   onClose,
   module = 'Curriculum',
   protectUnsavedChanges = false,
+  academicContext,
 }: Props) {
   const studentReport = module === 'Student Records' || module === 'Student Attendance';
   const resetPending = useRef(false);
-  const { currentYear, currentBoard, currentMedium } = useSelector(
-    (state: RootState) => state.globalState
-  );
-  const workflow = useAiCurriculumReport(module);
+  const headerContext = useSelector((state: RootState) => state.globalState);
+  const context = academicContext ?? headerContext;
+  const { currentYear, currentBoard, currentMedium } = context;
+  const workflow = useAiCurriculumReport(module, context);
   const copy = MODULE_COPY[module];
   const hasAcademicContext = Boolean(currentYear?.id && currentBoard?.id && currentMedium?.id);
   const isWorking = isAiReportBusyStage(workflow.stage);

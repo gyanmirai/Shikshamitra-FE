@@ -180,6 +180,17 @@ The take-attendance client reads `/students/attendance/context` for scoped acade
 The class-register request explicitly sends `IncludeCumulativeSummary: false` because this screen consumes daily facts rather than annual metric fields.
 Reports and profile summaries retain their owning reads; [backend contracts](../../../Shikshamitra-BE/docs/modules/student/api.md#student-attendance-api-families) define the compatible cumulative default and unchanged authorization.
 
+Attendance Reports resolves a digest link's `year`, `board`, `medium`, `class`, `division`, `from`, and `to` before requesting the register report.
+Linked reports use the complete hierarchy for the selected year and the signed-in user's academic scope.
+It maps `belowTarget=1` to `belowTargetOnly` on the server-paged register request and resets `page` when staff toggle the filter.
+An explicitly linked year stays local to the report.
+The AI report action uses that linked year, board, and medium for its planning request.
+If the linked class or division is unavailable, the report waits for a valid selection.
+
+The shared bell uses `src/redux/communication/notification-self-api.ts` to load guardian attendance and leave details by signed-in owner and inbox item ID when a recipient expands the record action.
+The detail cache is released when the record closes, and the action revalidates the record when it reopens.
+The Admissions and Onboarding actions use the inbox event key and a validated record route. The destination then loads through its owning Admissions or Onboarding client.
+
 Broad paging, search and sorting run on the server. Full-class display paging/search is local to its loaded register; Save/Submit always retain the complete eligible roster. Date and academic selection plus `search`, `sort`, `page` and `pageSize` are URL-backed. Existing mark requests use `submit: false/true`; locking is a separate request. Mutations invalidate the affected register, workspace and reporting caches. Loading/error context disables marking and preserves unsaved work.
 
 The leave screen subscribes to one active `/students/attendance/leaves` page and one `/students/attendance/leaves/status-counts` result, rather than three extra rich pages for tab totals.
@@ -702,6 +713,9 @@ Builder selection keeps inherited source version, section code and field code as
 
 The shared Registration presentation accepts resolved safe options and explicit parent capabilities without mounting its staff lookup adapter. Frozen sections, steps, repeated entries, visibility/required rules, translations, address copying and photo validation remain shared behavior. Public Form, Documents and Review progression separates parent hand-in from staff submission. Parent document lists come only from the server context. Backend ownership is documented in [Parent Registration APIs](../../../Shikshamitra-BE/docs/modules/student/api.md#parent-registration-link-apis).
 
+### Admissions family email client
+
+The decision and document verification panels use `admission-family-notifications-api.ts` to load server capabilities, saved recipient names and the linked campaign status and preview. A transient read failure gives staff a Retry action in the owning panel. Preparation sends the reviewed application stamp and retains the same request key for an uncertain response. Preparing a retry also sends the reviewed failed campaign ID. Review actions use the shared Communication request-approval, approval and publish endpoints and refresh the Admissions context after each command.
 
 ## Student compliance report clients
 

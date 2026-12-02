@@ -50,7 +50,8 @@ beforeEach(() => {
       accessToken: 'user-a', profile: { sub: 'user-a', tenantid: 'school-a' },
     })),
     http.get(`${root}/options`, () => HttpResponse.json({
-      categories: [{ category, channels: [0, 2, 3, 4] }], students: [child],
+      categories: [{ category, channels: [0, 2, 3, 4] }, { category: 'Student.Attendance', channels: [3] }],
+      students: [child],
     })),
     http.get(root, () => HttpResponse.json([saved]))
   );
@@ -64,6 +65,7 @@ it('loads authorized child choices and saves only the selected category and curr
   }));
   const { close, user } = setup();
   await user.selectOptions(await screen.findByLabelText('Apply to'), child.studentId);
+  expect(screen.getByRole('option', { name: 'Student Attendance' })).toHaveValue('Student.Attendance');
   expect(screen.getByRole('checkbox', { name: 'WhatsApp' })).not.toBeChecked();
   await user.click(screen.getByRole('checkbox', { name: 'Email' }));
   await user.click(screen.getByRole('button', { name: 'Submit' }));

@@ -1,169 +1,83 @@
 'use client';
 
-import type { RootState } from 'src/redux/store';
-
-import { Box, Tab } from '@mui/material';
-import { useSelector } from 'react-redux';
-import { useBoolean } from 'src/hooks/use-boolean';
+import { useId } from 'react';
+import { GlobalIcons } from 'src/utils/icons';
+import { Box, Tab, Alert } from '@mui/material';
+import { Iconify } from 'src/components/iconify';
 import { CustomTabs } from 'src/components/custom-tabs';
-import { FormSlider } from 'src/components/form-slider';
-import { Iconify } from 'src/components/iconify/iconify';
-import { hasGrantedPermission } from 'src/utils/permissions';
-import React, { useMemo, useState, useCallback } from 'react';
-import { StudentFeedback } from 'src/components/student-feedback';
+import { studentPaths } from 'src/constants/student-menu';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { useRouter, usePathname, useSearchParams } from 'next/navigation';
-import AttendanceNotificationManagement from 'src/screens/student/studentNotification/Components/AttendanceNotification';
-import EnrollmentNotificationManagement from 'src/screens/student/studentNotification/Components/EnrollmentNotification';
+import { useStudentNotificationCatalogueQuery } from 'src/redux/student/notifications/api';
 
-// Stable component references defined OUTSIDE the component to prevent
-// new function identities on every render (which cases remount + re-fetch loops)
-const AttendanceNotificationTab = (props: any) => <AttendanceNotificationManagement {...props} />;
-const EnrollmentNotificationTab = (props: any) => <EnrollmentNotificationManagement {...props} />;
+import { StudentNotificationRules } from './notification-rules';
+import { studentNotificationHref } from './notification-events';
+import { useNotificationAccess } from './use-notification-access';
+import { StudentNotificationHistory } from './notification-history';
+import { StudentNotificationTemplates } from './notification-templates';
 
-const TABS = [
-  {
-    value: 'attendance',
-    label: 'Attendance',
-    icon: <Iconify icon="mdi:calendar-check-outline" width={20} />,
-    component: AttendanceNotificationTab,
-    permissions: ['Students.Notification.AttendanceManagement.View'],
-  },
-  {
-    value: 'enrollment',
-    label: 'Enrollment',
-    icon: <Iconify icon="mdi:account-school-outline" width={20} />,
-    component: EnrollmentNotificationTab,
-    permissions: [
-      'Students.Notification.InquiryManagement.View',
-      'Students.Notification.RegistrationManagement.View',
-      'Students.Notification.AdmissionManagement.View',
-    ],
-  },
-];
+const views = [
+  { value: 'rules', label: 'Rules', icon: GlobalIcons.academicFieldSettings },
+  { value: 'templates', label: 'Templates', icon: GlobalIcons.admissionDetails },
+  { value: 'history', label: 'Delivery History', icon: GlobalIcons.history },
+] as const;
 
-const StudentNotificationScreen = () => {
-  const permissions = useSelector((state: RootState) => state.auth.permissions);
-  const visibleTabs = useMemo(
-    () => TABS.filter((tab) => hasGrantedPermission(permissions, tab.permissions)),
-    [permissions]
-  );
-  // Read tab directly from the URL to prevent useSearchParam custom hook loop
-  const nativeSearchParams = useSearchParams();
+type View = (typeof views)[number]['value'];
+
+export default function StudentNotificationScreen() {
+  const params = useSearchParams();
   const router = useRouter();
-  const pathname = usePathname();
-  const requestedTab = nativeSearchParams.get('tab');
-  const activeTab = visibleTabs.some((tab) => tab.value === requestedTab)
-    ? requestedTab!
-    : (visibleTabs[0]?.value ?? '');
-
-  const setActiveTab = useCallback(
-    (tab: string) => {
-      const params = new URLSearchParams(nativeSearchParams.toString());
-      params.set('tab', tab);
-      router.push(`${pathname}?${params.toString()}`);
-    },
-    [nativeSearchParams, router, pathname]
-  );
-
-  const dialog = useBoolean(false);
-
-  const currentActiveComponent = useMemo(
-    () => visibleTabs.find((tab) => tab.value === activeTab),
-    [activeTab, visibleTabs]
-  );
-  const currentIndex = visibleTabs.findIndex((tab) => tab.value === activeTab);
-
-  const [isViewMode, setIsViewMode] = useState(false);
-  const [isBackClick, setIsBackClick] = useState(false);
-
-  // Must be capitalized so React treats it as a component (not a DOM element)
-  const ActiveComponent = currentActiveComponent?.component as React.ComponentType<any> | undefined;
+  const tabId = useId();
+  const access = useNotificationAccess();
+  const requested = params.get('view');
+  const view = views.find(({ value }) => value === requested)?.value ?? 'rules';
+  const catalogue = useStudentNotificationCatalogueQuery(access.identity, {
+    skip: !access.canView,
+    refetchOnMountOrArgChange: true,
+    refetchOnFocus: true,
+  });
+  const ownerKey = `${access.identity.tenantCacheKey}:${access.identity.userCacheKey}`;
 
   return (
-    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      {dialog.value ? (
-        <CustomBreadcrumbs
-          heading={isViewMode ? 'View Notification' : 'Edit Notification'}
-          description="Configure notifications for student attendance and enrollment."
-          links={[
-            { name: 'Student', href: '/student/dashboard' },
-            {
-              name: 'Notification',
-              href: '/student/attendance/notification',
-              onClick(e) {
-                dialog.onFalse();
-              },
-            },
-            isViewMode ? { name: 'View Notification' } : { name: 'Edit Notification' },
-          ]}
-          isBack
-          onBack={() => {
-            dialog.onFalse();
-          }}
-          sx={{ px: 1 }}
-        />
-      ) : (
-        <CustomBreadcrumbs
-          heading="Notification"
-          description="Configure notifications for student attendance and enrollment."
-          links={[
-            { name: 'Student', href: '/student/dashboard' },
-            { name: 'Notification', href: '/student/attendance/notification' },
-          ]}
-          sx={{ px: 1 }}
-        />
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: { xs: 'auto', md: 1 }, minHeight: 0, minWidth: 0, gap: 1 }}>
+      <CustomBreadcrumbs
+        heading="Student Notifications"
+        description="Manage in-app alerts for Student Attendance, Admissions, and Onboarding."
+        links={[{ name: 'Student', href: studentPaths.dashboard }, { name: 'Notifications' }]}
+        sx={{ px: 1 }}
+      />
+      {!access.canView && access.permissionsInitialized && (
+        <Alert severity="warning" sx={{ mx: 1 }}>You do not have access to Student Notifications.</Alert>
       )}
-
-      {!dialog.value && visibleTabs.length > 0 && (
-        <CustomTabs
-          value={activeTab}
-          onChange={(e, value) => {
-            const newIndex = visibleTabs.findIndex((tab) => tab.value === value);
-            setIsBackClick(currentIndex > newIndex);
-            setActiveTab(value);
-          }}
-          sx={{
-            '& .MuiTabs-flexContainer': { gap: 1.5 },
-            mb: 1,
-            p: 0,
-            borderRadius: 2,
-          }}
-          role="tablist"
-        >
-          {visibleTabs.map((tab) => (
-            <Tab key={tab.value} value={tab.value} label={tab.label} icon={tab.icon} />
+      {access.canView && (
+        <>
+          <CustomTabs
+            value={view}
+            aria-label="Student notification workspace"
+            variant="scrollable"
+            scrollButtons="auto"
+            allowScrollButtonsMobile
+            slotProps={{ flexContainer: { gap: { xs: 0, sm: 1 } } }}
+            sx={{ flexShrink: 0 }}
+            onChange={(_, nextView: View) => router.push(studentNotificationHref(nextView), { scroll: false })}
+          >
+            {views.map(({ value, label, icon }) => (
+              <Tab key={value} id={`${tabId}-${value}-tab`} aria-controls={`${tabId}-${value}-panel`}
+                value={value} label={label} icon={<Iconify icon={icon} width={20} aria-hidden />} iconPosition="start" />
+            ))}
+          </CustomTabs>
+          {views.map(({ value }) => (
+            <Box key={value} role="tabpanel" id={`${tabId}-${value}-panel`} aria-labelledby={`${tabId}-${value}-tab`}
+              hidden={view !== value}
+              sx={{ display: view === value ? 'flex' : 'none', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0, gap: 1 }}
+            >
+              {value === view && value === 'rules' && <StudentNotificationRules key={ownerKey} access={access} catalogue={catalogue} />}
+              {value === view && value === 'templates' && <StudentNotificationTemplates key={ownerKey} access={access} catalogue={catalogue} />}
+              {value === view && value === 'history' && <StudentNotificationHistory key={ownerKey} identity={access.identity} catalogue={catalogue} />}
+            </Box>
           ))}
-        </CustomTabs>
-      )}
-
-      {visibleTabs.length === 0 && (
-        <StudentFeedback notificationKey="STU-0629" presentation="inline" severity="info">
-          No notification workspace is available for your current access.
-        </StudentFeedback>
-      )}
-      {currentIndex >= 0 && (
-        <FormSlider
-          steps={visibleTabs}
-          isBackClick={isBackClick}
-          step={currentIndex}
-          containerProps={{
-            sx: {
-              p: 0,
-              minHeight: 0,
-              flex: 1,
-              display: 'flex',
-              flexDirection: 'column',
-            },
-          }}
-        >
-          <Box sx={{ height: '100%', flex: 1 }}>
-            {ActiveComponent && <ActiveComponent dialog={dialog} setIsViewMode={setIsViewMode} />}
-          </Box>
-        </FormSlider>
+        </>
       )}
     </Box>
   );
-};
-
-export default StudentNotificationScreen;
+}

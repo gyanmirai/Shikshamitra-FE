@@ -106,6 +106,14 @@ Continue uses server document readiness, including when Documents precedes the u
 
 View opens a protected, auto-fitted preview with the displayed filename, a header Close button, and a footer for available Reject and Approve actions. Images have no separate zoom toolbar; PDFs retain their native viewer. History opens separately from More and identifies uploads, newer physical originals, collection notes, attestations, waiver reasons and decisions. Approve saves the latest evidence decision directly without a notes form. Reject opens a compact dialog with a required rejection reason; cancelling returns to the same mounted preview. Upload and Reject keep their dialog bodies stable while the submit button shows progress. Failed writes retain the selected file and notes. Save locks, independent review and server capabilities remain authoritative.
 
+## Prepare an admissions family email
+
+In **Admission Decision**, choose **Prepare Decision Email** for an eligible saved decision. On an active **Document Verification** checklist, choose **Prepare Document Reminder** when the saved registration and outstanding documents are eligible. Confirm the saved recipient to prepare the message for staff review.
+
+The same panel shows the campaign status and changes the action to **Review Decision Email** or **Review Document Reminder**. Review the saved subject and message. Use **Request Approval** if the draft now needs approval, then **Approve Email** when approval is pending and you have approval access. Use **Send Email** as a separate action when delivery is available. Communication applies the school's approval, consent and delivery settings.
+
+For a confirmed failed delivery, the review panel offers **Prepare Retry** when the server allows it. This creates a new draft for review. The new email follows the same approval and sending steps.
+
 ## Admission form preview and section actions
 
 Use **Form Type** on the left of the filter row to choose All Types, Inquiry or Registration. The **+ Form** action is on the right for staff with Forms Add access.
@@ -188,6 +196,30 @@ reveal their owning section. Save & Activate, permissions and all backend checks
 Save & Activate permits untouched blank fees. Quick Setup does not automatically select a sole available fee structure; staff explicitly choose one when needed. Optional fee reads do not hold the activation button disabled. A deliberate fee edit still validates and saves before activation, preserving its error and draft if confirmation fails. Fees pending remains in the Fees section and queue, separately from mandatory setup progress; manual login delivery still requires active enrollment and the existing owner/account checks. Backend rules are owned by [Student product documentation](../../../Shikshamitra-BE/docs/modules/student/product.md#onboarding-credential-emails-and-portal-access).
 
 Quick Setup keeps field validation beside its owning field or Fees configuration state, without repeating it beneath the student header. A missing matching published fee structure shows the configuration requirement and a Refresh fee structures action; it does not show an unusable empty selector. GR/Roll assignment controls require a selected Division, and the save coordinator rejects number allocation without it before any write. Incomplete manual drafts still retain their existing Save for Later behavior. When recipients are selected, the primary action becomes **Save, Activate & Send Login Details**: setup is saved, backend activation checks run, and only after activation succeeds does App Login refresh recipient eligibility and submit separate sends using the existing guarded command. If sending fails, the active enrollment remains active and App Login shows the recipient outcome for retry/review; activation is never rolled back. With no recipients selected, **Save & Activate** behaves as before. Already-active students use the page footer to send selected unsent details. Finance configuration, publishing, activation rules and payment behavior remain unchanged.
+
+## Configure attendance notifications
+
+Open **Student → Notification → Templates**, select the event, and publish an in-app template. The absence and leave events use guardian templates. **Register unsubmitted** and **Low attendance digest** use class-teacher templates. In **Rules**, select the school or academic scope, choose a published template, and enable the event. Enable **Absence updated** before **Absence recorded** at the intended scope.
+
+Open **Delivery History** to review queued work, delivery attempts, and exclusions for records you can access.
+Recipients read delivered messages in the shared notification bell or their Flutter inbox.
+In the web bell, guardians can expand **View absence**, **View corrected attendance**, **View approved request**, or **View decision** to see the linked record's current details.
+The register reminder opens the dated attendance register.
+The low attendance digest rule shows the fixed Monday 9:00 AM schedule in school time.
+The digest's **Review below-target students** action opens **Attendance Reports** for the division and the previous Monday through Sunday with **Below school target only** selected.
+Staff can clear the filter within the report. [Backend notification behavior](../../../Shikshamitra-BE/docs/modules/student/product.md#attendance-and-leave-notifications)
+
+### Admissions and onboarding staff alerts
+
+In **Student → Notification → Templates**, choose the event under **Admissions** or **Onboarding**. Use **Add starter drafts** or create a template for the listed staff audience, then publish the template. In **Rules**, select the school or academic scope, choose the published template, and enable the event.
+
+| Event | Staff audience | Web inbox action |
+| ----- | -------------- | ---------------- |
+| Parent registration ready for review | Admissions staff | **Review Registration** opens the exact application. |
+| Student setup ready | Onboarding staff | **Open Student Setup** opens the case created by finalization. |
+| Login delivery failed | Onboarding staff | **Review Login Delivery** opens the case with App Login expanded. |
+
+Use **Delivery History** to review attempts for the selected event and records you can access. [Student backend behavior](../../../Shikshamitra-BE/docs/modules/student/product.md)
 
 Student operational notices use `shikshaMitraToast` through `StudentFeedback`, with matching severity and one announcement per unchanged active message in the current workspace. Equivalent rerenders, StrictMode effect replay and duplicate nested notices do not create additional notifications. Clearing a condition and encountering a later failure starts a new notification episode. Leaving the owning context dismisses its old notification.
 

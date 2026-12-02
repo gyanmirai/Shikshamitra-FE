@@ -24,6 +24,33 @@ const application: AdmissionApplication = {
 };
 const path = '*/api/student/enrollment/admissions/applications/application-1';
 
+it.each([3, 5, 11] as const)(
+  'shows the saved family action in the compact decision workspace for status %i',
+  async (status) => {
+    mswServer.use(
+      http.get(`${path}/decision-history`, () => HttpResponse.json([])),
+      http.get(`${path}/family-notifications`, () =>
+        HttpResponse.json({
+          data: {
+            canPrepareDecision: true,
+            canPrepareDocumentReminder: false,
+            decisionRecipient: 'Robin Parent',
+          },
+        })
+      )
+    );
+    renderReviewUi(
+      <ApplicationDecisionCard
+        compact
+        application={{ ...application, status }}
+        journeyCompleted={status === 11}
+      />,
+      ['Students.Admissions.Applications.View']
+    );
+    expect(await screen.findByRole('button', { name: 'Prepare Decision Email' })).toBeEnabled();
+  }
+);
+
 it('records a reasoned rejection with the application concurrency token and no Review/Offer actions', async () => {
   let body: unknown;
   mswServer.use(
