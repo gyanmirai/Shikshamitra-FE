@@ -10,6 +10,8 @@ import { Box, Alert, Stack, Button, ListItem, Typography } from '@mui/material';
 import { useChangePersonalNotificationItemMutation } from 'src/redux/communication/notification-self-api';
 
 import { presentNotification } from './notification-presentation';
+import { studentNotificationAction } from './student-notification-action';
+import { NotificationStudentRecordAction } from './notification-student-record-action';
 
 const academicReportDownload = /^\/api\/academic-reports\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/download$/i;
 
@@ -30,7 +32,8 @@ export function NotificationInboxRow({ item, owner, attention, onOpen }: {
   const acknowledgedAt = item.acknowledgedAt ?? updated?.acknowledgedAt;
   const mustAcknowledge = item.requiresAcknowledgement && !acknowledgedAt;
   const { title, message, isLessonPlan, link } = presentNotification(item);
-  const isReportDownload = link !== null && academicReportDownload.test(link);
+  const studentAction = studentNotificationAction(item, link);
+  const isReportDownload = !studentAction && link !== null && academicReportDownload.test(link);
   const hasSummaryActions = item.requiresReview || mustAcknowledge || isReportDownload || acknowledgedAt;
 
   async function changeItem(action: 'read' | 'acknowledge') {
@@ -103,11 +106,19 @@ export function NotificationInboxRow({ item, owner, attention, onOpen }: {
             {acknowledgedAt && <Label color="success" sx={{ alignSelf: 'center' }}>Acknowledged</Label>}
           </Stack>
         )}
+        {studentAction?.kind === 'record' && (
+          <NotificationStudentRecordAction key={owner} owner={owner} id={item.id} label={studentAction.label} />
+        )}
+        {studentAction?.kind === 'link' && studentAction.href && (
+          <Button size="small" color="primary" LinkComponent={Link} href={studentAction.href} onClick={onOpen} sx={{ mt: 0.5, px: 0 }}>
+            {studentAction.label}
+          </Button>
+        )}
         {error && <Alert severity="error" sx={{ mt: 0.5 }}>{error}</Alert>}
         <Box id={contentId} hidden={!expanded} sx={expanded ? { pb: 0.25 } : undefined}>
           {message && <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{message}</Typography>}
           <Stack direction="row" flexWrap="wrap" gap={0.75} sx={{ mt: 0.5 }}>
-            {link && !isReportDownload && (
+            {link && !isReportDownload && !studentAction && (
               <Button size="small" LinkComponent={Link} href={link} onClick={onOpen}>Open record</Button>
             )}
             {!readAt && <Button size="small" disabled={mutation.isLoading} onClick={() => changeItem('read')}>Mark as read</Button>}

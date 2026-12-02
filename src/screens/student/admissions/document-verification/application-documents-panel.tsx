@@ -27,6 +27,7 @@ import { DocumentRequirementTable } from './document-requirement-table';
 import { AdmissionFormToolbarIcon } from '../form-print/admission-form-toolbar-icon';
 import { useApplicationStageReadiness } from '../application-detail/application-stage-readiness';
 import { ParentRegistrationPanel } from '../application-detail/parent-registration/parent-registration-panel';
+import { AdmissionFamilyNotificationAction } from '../application-detail/admission-family-notification-action';
 
 import type { DocumentAction } from './document-action-model';
 import type { ApplicationStageReadinessHandler } from '../application-detail/application-stage-readiness';
@@ -62,9 +63,9 @@ export function ApplicationDocumentsPanel({
   const [parentMutationBusy, setParentMutationBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const grants = useSelector((state: RootState) => state.auth.permissions);
+  const canViewApplication = hasGrantedPermission(grants, 'Students.Admissions.Applications.View');
   const canManageParentRegistration =
-    hasGrantedPermission(grants, 'Students.Admissions.Applications.View') &&
-    hasGrantedPermission(grants, 'Students.Admissions.Applications.Edit');
+    canViewApplication && hasGrantedPermission(grants, 'Students.Admissions.Applications.Edit');
   const query = useGetApplicationDocumentsQuery(
     { applicationId, stageInstanceId: stage.id },
     { skip: !permissions.view }
@@ -250,6 +251,17 @@ export function ApplicationDocumentsPanel({
                 disabled={disabled || query.isFetching || advancing || Boolean(selected)}
                 currentValues={{}}
                 onBusyChange={setParentMutationBusy}
+              />
+            )}
+            {canViewApplication && !readOnly && summary.concurrencyStamp && (
+              <AdmissionFamilyNotificationAction
+                key={applicationId}
+                applicationId={applicationId}
+                concurrencyStamp={summary.concurrencyStamp}
+                kind="document-reminder"
+                disabled={
+                  disabled || query.isFetching || advancing || parentMutationBusy || Boolean(selected)
+                }
               />
             )}
             <DocumentChecklistContent

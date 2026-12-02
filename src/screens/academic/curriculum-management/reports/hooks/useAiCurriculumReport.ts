@@ -13,10 +13,12 @@ import { useAiReportPlanning } from './useAiReportPlanning';
 import { useAiReportExportPolling } from './useAiReportExportPolling';
 import { startAcademicReportDownload, getAcademicReportErrorMessage } from '../ai-report-utils';
 
+import type { AiReportAcademicContext } from '../ai-report-workflow-types';
+
 export type { AiReportStage } from '../ai-report-workflow-types';
 
-export function useAiCurriculumReport(module: AcademicAiReportModule = 'Curriculum') {
-  const planning = useAiReportPlanning(module);
+export function useAiCurriculumReport(module: AcademicAiReportModule, context: AiReportAcademicContext) {
+  const planning = useAiReportPlanning(module, context);
   const { stage, setStage, setErrorMessage } = planning;
   const [result, setResult] = useState<AcademicAiReportExportResponse | null>(null);
   const [createAiExport, { isLoading: isGenerating }] = useCreateAcademicReportAiExportMutation();
