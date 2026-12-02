@@ -11,8 +11,8 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { EmptyContent } from 'src/components/empty-content';
 import { Tab, Box, Tabs, Paper, Avatar, Skeleton, Typography } from '@mui/material';
 
-import EmployeeViewSkeleton from './employee-view-skeleton';
 import EmployeeWorkSchedule from './work-schedule';
+import EmployeeViewSkeleton from './employee-view-skeleton';
 import EmployeeProfileDashboard from './employee-dashboard';
 import { convertBase64Format } from '../../../utils/base64Formate';
 import { getEmployeeStatusDisplayValue } from './employee-status-display';
@@ -51,6 +51,9 @@ const EmployeeAttendanceHistory = dynamic(() => import('./employee-attendance-hi
   loading: ProfilePanelSkeleton,
 });
 const QualificationAndCertification = dynamic(() => import('./qualification-certification'), {
+  loading: ProfilePanelSkeleton,
+});
+const StaffServiceBook = dynamic(() => import('./staff-service-book'), {
   loading: ProfilePanelSkeleton,
 });
 
@@ -109,6 +112,14 @@ export const TABS = [
     icon: <Icon icon="solar:square-academic-cap-2-broken" width={18} height={18} />,
     component: (props: { tabs: UseTabsReturn; employee: any }) => (
       <EmployeeAcademic employee={props.employee} />
+    ),
+  },
+  {
+    value: 'serviceBook',
+    label: 'Service Book',
+    icon: <Icon icon="lucide:book-open" width={18} height={18} />,
+    component: (props: { tabs: UseTabsReturn; employee: any }) => (
+      <StaffServiceBook key={props.employee?.id} employeeId={props.employee?.id} />
     ),
   },
   {
