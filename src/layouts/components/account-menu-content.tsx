@@ -24,6 +24,9 @@ type Props = {
   onPassword: () => void;
   onProfile: () => void;
   onLeaveCenter: () => void;
+  onMyAttendance?: () => void;
+  onMyPayslips?: () => void;
+  onMyTraining?: () => void;
   onLibraryInbox?: () => void;
   onMyLibrary?: () => void;
 };
@@ -38,6 +41,9 @@ export function AccountMenuContent({
   onPassword,
   onProfile,
   onLeaveCenter,
+  onMyAttendance,
+  onMyPayslips,
+  onMyTraining,
   onLibraryInbox,
   onMyLibrary,
 }: Props) {
@@ -89,6 +95,24 @@ export function AccountMenuContent({
               {action.label}
             </MenuItem>
           ))}
+        {onMyAttendance && (
+          <MenuItem onClick={onMyAttendance}>
+            <Iconify icon="mdi:calendar-check-outline" width={20} />
+            My attendance
+          </MenuItem>
+        )}
+        {onMyPayslips && (
+          <MenuItem onClick={onMyPayslips}>
+            <Iconify icon="mdi:file-document-outline" width={20} />
+            My payslips
+          </MenuItem>
+        )}
+        {onMyTraining && (
+          <MenuItem onClick={onMyTraining}>
+            <Iconify icon="mdi:certificate-outline" width={20} />
+            My training
+          </MenuItem>
+        )}
         <MenuItem onClick={onPassword}>
           <Iconify icon="solar:key-minimalistic-outline" width={20} />
           Change Password
