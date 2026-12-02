@@ -1,0 +1,102 @@
+import { expect, test } from '@playwright/test';
+
+const url = '**/api/employees/synthetic-staff/service-book';
+const entry = {
+  id: 'recorded-exit',
+  type: 8,
+  effectiveDate: '2026-12-02',
+  authority: 'School administrator',
+  summary: 'Synthetic exit decision',
+  recordedAt: '2026-12-02T09:10:00Z',
+  superseded: false,
+  historical: false,
+  paperReference: 'Paper book p. 10',
+};
+const book = {
+  employeeName: 'Synthetic Staff',
+  staffCode: 'SB-104',
+  staffStatus: 'Active',
+  statusEffectiveDate: null,
+  probationDueDate: null,
+  lastWorkingDay: '2026-12-02',
+  today: '2026-12-02',
+  entries: [entry],
+  hasMore: false,
+};
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/auth/session', (route) =>
+    route.fulfill({ json: { accessToken: 'synthetic' } })
+  );
+  await page.route(url + '/clearance', (route) =>
+    route.fulfill({
+      json: { loanStatus: 'Limited', outstandingLoans: 0, outstandingCustody: null },
+    })
+  );
+  await page.route(url + '/documents', (route) => route.fulfill({ json: [] }));
+});
+
+test('keeps a recorded exit visible while ops status and clearance differ', async ({ page }) => {
+  await page.route(url + '?*', (route) => route.fulfill({ json: book }));
+  await page.route(url + '/inspection?*', (route) =>
+    route.fulfill({ contentType: 'application/pdf', body: '%PDF-synthetic' })
+  );
+  await page.goto('/');
+  await expect(page.getByText('Synthetic exit decision')).toBeVisible();
+  await expect(page.getByText('Saved staff status · Active')).toBeVisible();
+  await expect(page.getByText('Limited (0 outstanding)', { exact: false })).toBeVisible();
+  await expect(page.getByText('Custody · Unavailable', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Inspection summary' }).click();
+  await expect(page.getByText('Synthetic Staff · SB-104')).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download PDF' }).click();
+  expect((await download).suggestedFilename()).toBe('staff-service-summary.pdf');
+});
+
+test('records a paper-backed milestone and reloads the chronology on success', async ({ page }) => {
+  let saved = false;
+  await page.route(url + '?*', (route) =>
+    route.fulfill({
+      json: { ...book, entries: saved ? [entry] : [] },
+    })
+  );
+  await page.route(url + '/milestones', async (route) => {
+    const body = route.request().postDataJSON();
+    expect(body.authority).toBe('School administrator');
+    expect(body.paperReference).toBe('Paper book p. 10');
+    saved = true;
+    await route.fulfill({ json: entry });
+  });
+  await page.goto('/');
+  await expect(page.getByText('No service milestones have been recorded yet.')).toBeVisible();
+  await page.getByRole('button', { name: 'Record milestone' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Effective date').fill('2026-12-02');
+  await dialog.getByLabel('School authority').fill('School administrator');
+  await dialog.getByLabel('Summary').fill('Synthetic exit decision');
+  await dialog.getByLabel('Paper reference').fill('Paper book p. 10');
+  await dialog.getByRole('button', { name: 'Record milestone' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('Paper reference · Paper book p. 10')).toBeVisible();
+});
+
+test('keeps an unsaved appointment visible after a rejected request on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route(url + '?*', (route) =>
+    route.fulfill({ json: { ...book, lastWorkingDay: null, entries: [] } })
+  );
+  await page.route(url + '/milestones', (route) =>
+    route.fulfill({ status: 400, json: { detail: 'Recording is paused.' } })
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Record milestone' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Effective date').fill('2026-12-02');
+  await dialog.getByLabel('Employment basis').fill('Fixed term');
+  await dialog.getByLabel('School authority').fill('School administrator');
+  await dialog.getByLabel('Summary').fill('Synthetic appointment');
+  await dialog.getByRole('button', { name: 'Record milestone' }).click();
+  await expect(dialog.getByText('Recording is paused.')).toBeVisible();
+  await expect(dialog.getByLabel('Employment basis')).toHaveValue('Fixed term');
+  await expect(dialog.getByLabel('Summary')).toHaveValue('Synthetic appointment');
+});

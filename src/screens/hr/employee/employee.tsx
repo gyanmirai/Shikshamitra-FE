@@ -60,6 +60,7 @@ import {
 
 import EmployeeProfile from './employee-profile';
 import ChangeStatusForm from './chnage-status-form';
+import StaffProbationDialog from './staff-probation-dialog';
 import { getEmployeeStatusDisplayValue } from './employee-status-display';
 import { salaryEditorHref } from '../payroll/structure/salary-editor-navigation';
 import { withStaffDirectoryCapabilities } from './staff-directory-column-capabilities';
@@ -83,6 +84,7 @@ const HrEmployee = () => {
     useAcademicOrganizationOptions(currentYear?.id);
   const dispatch = useDispatch();
   const statusDialog = useBoolean();
+  const probationDialog = useBoolean();
 
   const {
     getAllParams,
@@ -545,7 +547,13 @@ const HrEmployee = () => {
               { name: 'Staff Directory' },
             ]}
             action={
-              <Button
+              <Stack direction="row" spacing={1}>
+                {hasGrantedPermission(permissions, `${hrPermissions.employee.list}.View`) && (
+                  <Button size="small" variant="outlined" onClick={probationDialog.onTrue}>
+                    Probation decisions
+                  </Button>
+                )}
+                <Button
                 data-testid="hr-employee-add-button"
                 variant="contained"
                 size="small"
@@ -553,10 +561,17 @@ const HrEmployee = () => {
                 onClick={() => setOpen(true)}
               >
                 Add Staff
-              </Button>
+                </Button>
+              </Stack>
             }
             description="This section displays the staff list. Click 'View' to see their detailed profile information."
           />
+          {probationDialog.value && (
+            <StaffProbationDialog onClose={probationDialog.onFalse} onOpenBook={(employeeId) => {
+              probationDialog.onFalse();
+              router.push(`${hrPaths.employee.list}?${new URLSearchParams({ employee: employeeId, tab: 'serviceBook' })}`);
+            }} />
+          )}
           <Card
             data-testid="hr-employee-list-filters"
             sx={{

@@ -930,3 +930,20 @@ Payroll Settings opens `/hr/payroll/setting` with permission-filtered tasks for 
 The component library links to the existing earning and deduction screens; statutory settings links to the existing PF, ESIC, and Professional Tax destinations.
 Template editing stays on one continuous page, with the default Monthly salary or Monthly cost to school (CTC) choice in Basic Information.
 The sample preview identifies its basis and does not assign an amount to staff.
+
+## Staff service book
+
+Open **Service Book** from Staff Profile to record the school's appointment, probation, posting, terms, exit, handover and issued-document milestones.
+The signed paper book is the official record.
+Historical entries support partial backfill and an optional earlier employment start date.
+Use **Correct** on the latest entry to record a reasoned correction and preserve the earlier entry.
+**Probation decisions** in Staff Directory lists recorded due dates for staff within the operator's scope.
+
+Upload eligible signed scans in Staff Documents first, then select the file and its version in the milestone.
+Use a paper reference for a missing scan or for confidential material held elsewhere.
+An issued letter can be downloaded by authorized school staff for manual delivery to the former employee.
+The inspection summary contains one employee and one part of the timeline; originals are downloaded separately.
+
+Record the final exit on or after the agreed last working day and open **Staff Status** to apply the separate operational change.
+The Library indicators show the current loan and custody information available to the caller.
+Later Library returns and HR handover entries leave the recorded exit intact.

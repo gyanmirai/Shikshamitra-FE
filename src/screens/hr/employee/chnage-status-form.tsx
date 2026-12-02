@@ -54,14 +54,16 @@ const ChangeStatusForm = ({
   employeeId,
   status,
   employeeName,
+  lastWorkingDay,
 }: {
   handleClose: () => void;
   employeeId: string;
   status: EmployeeStatusType;
   employeeName: string;
+  lastWorkingDay?: string;
 }) => {
   const options = getEmployeeStatusOptions(status);
-  const defaultEffectiveDate = dayjs().endOf('month');
+  const defaultEffectiveDate = lastWorkingDay ? dayjs(lastWorkingDay) : dayjs().endOf('month');
   const [warningOpen, setWarningOpen] = useState(false);
   const [activationError, setActivationError] = useState('');
   const [rejectedBlockers, setRejectedBlockers] = useState<string[]>([]);
