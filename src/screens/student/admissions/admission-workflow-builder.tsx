@@ -367,7 +367,7 @@ export default function AdmissionWorkflowBuilder({ workflowId }: Props) {
         onDeleteStage={draft.deleteStage}
       />
       <WorkflowSidePanel
-        panel={draft.sidePanel}
+        panel={readOnly && draft.sidePanel === 'preview' ? null : draft.sidePanel}
         workflow={workflow}
         stages={draft.stages}
         transitions={draft.transitions}

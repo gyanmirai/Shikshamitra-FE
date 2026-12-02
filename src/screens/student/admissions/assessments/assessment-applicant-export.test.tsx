@@ -71,8 +71,44 @@ it('exports exactly the displayed merged Status/Attendance, excludes Result/Acti
       id: 'actions',
       sticky: true,
       stickyPosition: 'right',
-      align: 'right',
-      headerAlign: 'right',
+      headerAlign: 'left',
     }),
   ]);
+});
+
+it.each([
+  ['School exam · Entrance assessment · 02 Nov 2026', 'Entrance assessment'],
+  ['Group interview · Upper Primary · 02/11/2026', 'Upper Primary'],
+  ['Individual interview · Lower / Upper Primary · 02-11-2026', 'Lower / Upper Primary'],
+  ['School exam · Main hall', 'School exam · Main hall'],
+  ['Primary · Room 5 · 02 Nov 2026', 'Primary · Room 5 · 02 Nov 2026'],
+])('exports the same Slot Name shown for %s', (sessionName, expectedName) => {
+  const row = {
+    stageInstanceId: 'stage',
+    applicantName: 'Applicant',
+    isActive: false,
+    assessment: {
+      ...assessmentResponse,
+      attempts: [
+        {
+          id: 'attempt',
+          attemptNumber: 1,
+          createdAt: '2026-11-01T09:00:00Z',
+          attendance: 'present',
+          status: 'completed',
+          outcome: 'passed',
+          concurrencyStamp: 'stamp',
+          sessionId: 'session',
+          sessionName,
+        },
+      ],
+    },
+  } as AssessmentRosterItem;
+  render(
+    <AssessmentApplicantTable items={[row]} canAdvance={false} onAction={vi.fn()} onDetails={vi.fn()} />
+  );
+  const { columns, data } = capture.props!;
+  const column = columns.find((item) => item.id === 'sessionName')!;
+  expect(getColumnDisplayText(data[0], column)).toBe(expectedName);
+  expect(data[0].sessionName).toBe(expectedName);
 });

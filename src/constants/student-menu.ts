@@ -5,6 +5,12 @@ import menuIconView from './icon-view';
 const defaultStudentPermissionName = 'Students.';
 export const defaultModulePermissionName = 'ShikshaMitra.Module.';
 
+export const studentAttendanceNotificationPermissions = {
+  view: `${defaultStudentPermissionName}Notification.AttendanceManagement.View`,
+  manage: `${defaultStudentPermissionName}Notification.AttendanceManagement.Add`,
+  remove: `${defaultStudentPermissionName}Notification.AttendanceManagement.Delete`,
+};
+
 export const studentVisibilityPermissions = {
   dashboard: `${defaultModulePermissionName}Students.Dashboard`,
   records: `${defaultModulePermissionName}Students.Records`,
@@ -186,7 +192,7 @@ export const studentPermissions = {
     `${defaultStudentPermissionName}Notification.RegistrationManagement.View`,
     `${defaultStudentPermissionName}Notification.AdmissionManagement.View`,
     `${defaultStudentPermissionName}Notification.StudentRecordManagement.View`,
-    `${defaultStudentPermissionName}Notification.AttendanceManagement.View`,
+    studentAttendanceNotificationPermissions.view,
   ],
 };
 
@@ -532,7 +538,7 @@ const studentModule = () => ({
           shortcutKey: 'Alt+S+N',
           shortcutKeyName: 'Alt+S+N',
 
-          permissionName: studentPermissions.notification,
+          permissionName: studentAttendanceNotificationPermissions.view,
           visibilityPermissionName: studentVisibilityPermissions.notification,
           permissionChildren: [
             {

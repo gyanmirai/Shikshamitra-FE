@@ -3,26 +3,40 @@
 import type { Board } from 'src/types/school';
 import type { RootState } from 'src/redux/store';
 import type { IData, IColumn } from 'src/components/customizabaleTable/types';
+import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots-actions';
 
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
 import { useSelector } from 'react-redux';
 import { uuidv4 } from 'src/utils/uuidv4';
+import { isEqual } from 'src/utils/helper';
 import { Label } from 'src/components/label';
 import { useRouter } from 'src/routes/hooks';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { useRef, useState, useEffect } from 'react';
+import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import ThreeDotsActions from 'src/components/three-dots-actions';
-import { StudentFeedback } from 'src/components/student-feedback';
+import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { LoadingButton } from 'src/components/loading-button';
+import { useRef, useState, useEffect, useCallback } from 'react';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { studentPaths, studentPermissions } from 'src/constants/student-menu';
-import { Box, Stack, Button, Switch, TextField, Typography, FormControlLabel } from '@mui/material';
-import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
-import { useGetStudentGrNumberPreviewsQuery } from 'src/redux/student/onboarding/student-onboarding-api';
+import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { useStudentDrawerExit } from 'src/screens/student/components/use-student-drawer-exit';
+import { TableOverflowText } from 'src/components/customizabaleTable/components/TableOverflowText';
+import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
+import {
+  Box,
+  Stack,
+  Button,
+  Switch,
+  TextField,
+  IconButton,
+  Typography,
+  FormControlLabel,
+} from '@mui/material';
 import {
   useStudentSetupFormState,
   useStudentSetupEmbedding,
@@ -31,6 +45,7 @@ import {
 
 import RollOrderingFields from './roll-ordering-fields';
 import { useOnboardingSettings } from '../onboarding-settings-context';
+import { getNumberingPublishBlockMessage } from './numbering-publish-block';
 import { SettingsDrawer, SettingsSectionCard } from './onboarding-settings-drawer';
 import { useOnboardingAcademicStructure } from './use-onboarding-academic-structure';
 import { getOnboardingErrorMessage } from '../student-setup/student-onboarding-messages';
@@ -48,7 +63,11 @@ import {
   buildOnboardingAcademicStructureOptions,
 } from './onboarding-academic-applicability';
 
-import type { GrNumberConfiguration, RollNumberConfiguration } from '../onboarding-settings-model';
+import type {
+  GrNumberConfiguration,
+  AcademicApplicableRule,
+  RollNumberConfiguration,
+} from '../onboarding-settings-model';
 
 type ScreenProps = {
   embedded?: boolean;
@@ -56,6 +75,23 @@ type ScreenProps = {
   createActionRef?: { current: (() => void) | null };
 };
 type Configuration = GrNumberConfiguration | RollNumberConfiguration;
+type PendingPublication = {
+  configuration: Configuration;
+  action: 'publish' | 'update';
+  fromEditor?: boolean;
+  draftSaved?: boolean;
+};
+
+const academicPath = (rule: AcademicApplicableRule) => ({
+  boardMode: rule.boardMode,
+  boardIds: rule.boardIds,
+  mediumMode: rule.mediumMode,
+  academicMediumIds: rule.academicMediumIds,
+  stageMode: rule.stageMode,
+  academicMediumStageIds: rule.academicMediumStageIds,
+  classMode: rule.classMode,
+  standardIds: rule.standardIds,
+});
 
 const academicSchema = {
   boardIds: Yup.array().of(Yup.string().required()).length(1, 'Select one Board'),
@@ -129,7 +165,6 @@ function academicTableValues(configuration: Configuration, boards: Board[]) {
         ? 'All classes'
         : names(configuration.standardIds, options.standards),
     status: getNumberingRuleStatus(configuration),
-    version: configuration.version ?? 1,
   };
 }
 
@@ -139,7 +174,18 @@ const academicColumns = (includeLevel: boolean): IColumn[] => [
   ...(includeLevel
     ? [{ id: 'schoolLevel', label: 'School level', minWidth: 150, filterType: 'string' as const }]
     : []),
-  { id: 'class', label: 'Class', minWidth: 150, filterType: 'string' },
+  {
+    id: 'class',
+    label: 'Class',
+    minWidth: 150,
+    maxWidth: 220,
+    filterType: 'string',
+    render: (value: string) => (
+      <TableOverflowText variant="body2" sx={{ maxWidth: 220 }}>
+        {value}
+      </TableOverflowText>
+    ),
+  },
 ];
 
 function NumberingRulesScreen({
@@ -152,29 +198,49 @@ function NumberingRulesScreen({
   const { embedded: guideEmbedded } = useStudentSetupEmbedding();
   const { permissions } = useSelector((state: RootState) => state.auth);
   const canConfigure = hasGrantedPermission(permissions, studentPermissions.onboarding.configure);
+  const canDelete = isGr && hasGrantedPermission(permissions, studentPermissions.onboarding.delete);
   const router = useRouter();
   const filters = useOnboardingAcademicStructure({ includeCampuses: false });
-  const { settings, scope, isInherited, saveGrNumberConfiguration, saveRollNumberConfiguration } =
-    useOnboardingSettings();
-  const currentYear = useSelector((state: RootState) => state.globalState?.currentYear);
-  const previewYearId = scope.academicYearId ?? currentYear?.id;
-  const previews = useGetStudentGrNumberPreviewsQuery(previewYearId ?? '', {
-    skip: !isGr || !previewYearId,
-    refetchOnMountOrArgChange: true,
-    refetchOnFocus: true,
-  });
+  const {
+    settings,
+    scope,
+    isInherited,
+    saveGrNumberConfiguration,
+    saveRollNumberConfiguration,
+    deleteGrNumberRule,
+    deletableGrNumberRuleIds,
+    grNumberRuleDeleteBlockReasons,
+  } = useOnboardingSettings();
+  const showDelete = canDelete && !isInherited && Boolean(deleteGrNumberRule);
   const configurations = isGr
     ? settings.grNumber.configurations
     : settings.rollNumber.configurations;
   const save = (configuration: Configuration) =>
     isGr
-      ? saveGrNumberConfiguration(configuration as GrNumberConfiguration)
+      ? saveGrNumberConfiguration({
+          ...(configuration as GrNumberConfiguration),
+          manualEntryAllowed: true,
+        })
       : saveRollNumberConfiguration(configuration as RollNumberConfiguration);
   const [editorOpen, setEditorOpen] = useState(false);
   const drawerExit = useStudentDrawerExit();
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingRule, setEditingRule] = useState<Configuration | null>(null);
+  const editingPublished = editingRule !== null && getNumberingRuleStatus(editingRule) === 'published';
+  const schoolLevels = isGr ? 'gseb' : 'none';
+  const [pendingPublish, setPendingPublish] = useState<PendingPublication | null>(null);
   const [publishingId, setPublishingId] = useState<string | null>(null);
-  const [error, setError] = useState('');
+  const publicationRequest = useRef(false);
+  const submitIntent = useRef<'draft' | 'publish'>('draft');
+  const [pendingDelete, setPendingDelete] = useState<Configuration | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const deleteRequest = useRef(false);
+  const publishWarning = useRef<string | number | undefined>(undefined);
+  const dismissPublishWarning = useCallback(() => {
+    if (publishWarning.current === undefined) return;
+    shikshaMitraToast.dismiss(publishWarning.current);
+    publishWarning.current = undefined;
+  }, []);
+  useEffect(() => dismissPublishWarning, [scope.key, dismissPublishWarning]);
   const formRef = useRef<HTMLFormElement>(null);
   const focusedSubmit = useRef(0);
   const initialValues = (): Configuration => ({
@@ -197,45 +263,41 @@ function NumberingRulesScreen({
       const applicability = normalizeSingleAcademicApplicability(
         values,
         filters.allBoards,
-        isGr ? 'gseb' : 'none'
+        schoolLevels
       );
+      const preservedPath =
+        editingRule &&
+        isEqual(
+          academicPath(applicability),
+          academicPath(normalizeSingleAcademicApplicability(editingRule, filters.allBoards, schoolLevels))
+        )
+          ? editingRule
+          : undefined;
       const options = buildOnboardingAcademicStructureOptions(filters.allBoards);
       const common = {
         ...values,
-        ...applicability,
-        campusMode: 'all' as const,
-        campusIds: [],
-        divisionMode: 'all' as const,
-        divisionIds: [],
-        id: values.id || `${kind}-${Date.now()}`,
+        ...academicPath(preservedPath ?? applicability),
+        campusMode: editingRule?.campusMode ?? ('all' as const),
+        campusIds: editingRule?.campusIds ?? [],
+        divisionMode: preservedPath?.divisionMode ?? ('all' as const),
+        divisionIds: preservedPath?.divisionIds ?? [],
+        includeFutureStructures: preservedPath?.includeFutureStructures ?? false,
         status: 'draft' as const,
         isActive: false,
-        effectiveFrom: '',
       };
       const configuration: Configuration = isGr
         ? {
             ...(common as GrNumberConfiguration),
             name: (values as GrNumberConfiguration).name.trim(),
             maximumNumber: grSchema.cast(values).maximumNumber ?? null,
-            formatPattern: '{PREFIX}{SEQUENCE}{SUFFIX}',
-            sequenceScope: 'school',
-            resetPolicy: 'continuous',
-            requireManualReason: true,
-            requireManualApproval: false,
           }
         : {
             ...(common as RollNumberConfiguration),
-            classId: applicability.standardIds.length === 1 ? applicability.standardIds[0] : '*',
+            classId: common.standardIds.length === 1 ? common.standardIds[0] : '*',
             className: options.standards
-              .filter((item) => applicability.standardIds.includes(item.id))
+              .filter((item) => common.standardIds.includes(item.id))
               .map((item) => item.name)
               .join(', '),
-            startingNumber: 1,
-            numberingScope: 'class-division',
-            requireApproval: false,
-            preserveExisting: true,
-            assignmentTiming: 'after-division',
-            midYearHandling: 'next-available',
             arrangeBy:
               (values as RollNumberConfiguration).orderingRules?.[0]?.field ??
               (values as RollNumberConfiguration).arrangeBy,
@@ -252,49 +314,49 @@ function NumberingRulesScreen({
                   (values as RollNumberConfiguration).arrangeType,
               },
             ],
-            allowIndividualLocks: true,
           };
+      if (submitIntent.current === 'publish') {
+        dismissPublishWarning();
+        setPendingPublish({
+          configuration,
+          action: editingPublished ? 'update' : 'publish',
+          fromEditor: true,
+        });
+        return;
+      }
       try {
         await save(configuration);
+        shikshaMitraToast.success({ message: 'Draft saved.' });
         drawerExit.closeAfterExit(() => {
           helpers.resetForm();
           setEditorOpen(false);
         });
       } catch (saveError) {
-        const fallback = 'The draft could not be saved. Review the values and try again.';
-        const problem = parseApiProblemDetail(saveError);
-        const message =
-          saveError instanceof Error ? fallback : getOnboardingErrorMessage(saveError, fallback);
-        if (
-          isGr &&
-          [
-            'Invalid maximumNumber in onboarding settings.',
-            'Maximum number must not be below the starting number.',
-          ].includes(problem.detail)
-        ) {
-          await helpers.setFieldTouched('maximumNumber', true, false);
-          helpers.setFieldError('maximumNumber', message);
-        } else {
-          helpers.setStatus(message);
-        }
+        const fallback = 'Could not save the draft. Try again.';
+        shikshaMitraToast.error({
+          message:
+            saveError instanceof Error ? fallback : getOnboardingErrorMessage(saveError, fallback),
+        });
       }
     },
   });
+  const busy = formik.isSubmitting || Boolean(publishingId) || deleting;
   useStudentSetupFormState({
     dirty: editorOpen,
-    busy: formik.isSubmitting || Boolean(publishingId),
+    busy,
   });
   const navigationGuard = useUnsavedNavigation(editorOpen && formik.dirty, {
     guardContextChanges: true,
     renderConfirmation: renderUnsavedConfirmation,
     push: router.push,
-    blockNavigation: formik.isSubmitting || Boolean(publishingId),
+    blockNavigation: busy,
   });
   const openNew = () => {
     if (!canConfigure) return;
-    setEditingId(null);
+    dismissPublishWarning();
+    setEditingRule(null);
     focusedSubmit.current = 0;
-    formik.resetForm({ values: initialValues() });
+    formik.resetForm({ values: { ...initialValues(), id: `${kind}-${uuidv4()}` } });
     drawerExit.reopen();
     setEditorOpen(true);
   };
@@ -315,68 +377,135 @@ function NumberingRulesScreen({
   }, [formik.submitCount, formik.isValid]);
   const openExisting = (configuration: Configuration) => {
     if (!canConfigure) return;
-    setEditingId(configuration.id);
+    dismissPublishWarning();
+    setEditingRule(configuration);
     focusedSubmit.current = 0;
     const normalized = normalizeSingleAcademicApplicability(
       configuration,
       filters.allBoards,
-      isGr ? 'gseb' : 'none'
+      schoolLevels
     );
-    const value = {
-      ...createNumberingDraftVersion({ ...configuration, ...normalized }, `${kind}-${uuidv4()}`),
-      campusMode: 'all' as const,
-      campusIds: [],
-      divisionMode: 'all' as const,
-      divisionIds: [],
-      effectiveFrom: '',
-    };
     formik.resetForm({
-      values: isGr
-        ? {
-            ...(value as GrNumberConfiguration),
-            formatPattern: '{PREFIX}{SEQUENCE}{SUFFIX}',
-            sequenceScope: 'school',
-            resetPolicy: 'continuous',
-            requireManualApproval: false,
-          }
-        : {
-            ...(value as RollNumberConfiguration),
-            startingNumber: 1,
-            numberingScope: 'class-division',
-            requireApproval: false,
-          },
+      values: createNumberingDraftVersion({ ...configuration, ...normalized }, `${kind}-${uuidv4()}`),
     });
     drawerExit.reopen();
     setEditorOpen(true);
   };
   const close = () => {
     navigationGuard.requestNavigation(() => {
+      dismissPublishWarning();
       drawerExit.closeAfterExit(() => {
         setEditorOpen(false);
         formik.resetForm();
       });
     });
   };
-  const publish = async (configuration: Configuration) => {
-    if (!canConfigure || publishingId) return;
+  const publish = async () => {
+    if (!canConfigure || !pendingPublish || publicationRequest.current) return;
+    const { configuration, action, fromEditor, draftSaved } = pendingPublish;
+    publicationRequest.current = true;
+    dismissPublishWarning();
     setPublishingId(configuration.id);
-    setError('');
+    let savingDraft = !draftSaved && (fromEditor || isInherited);
     try {
-      // Defaults/inherited rules may not exist in this scope yet. The server requires
-      // a persisted draft before publication; keep its history checks authoritative.
-      if (isInherited) await save({ ...configuration, status: 'draft', isActive: false });
+      // Every new version must exist as a draft before the server can publish it.
+      if (savingDraft) {
+        await save({ ...configuration, status: 'draft', isActive: false });
+        savingDraft = false;
+        setPendingPublish({ ...pendingPublish, draftSaved: true });
+      }
       await save({ ...configuration, status: 'published', isActive: true });
+      setPendingPublish(null);
+      if (fromEditor) drawerExit.closeAfterExit(() => setEditorOpen(false));
+      shikshaMitraToast.success({
+        message: `${isGr ? 'GR number series' : 'Roll number rule'} ${action === 'update' ? 'updated' : 'published'}.`,
+      });
     } catch (publishError) {
-      setError(
-        parseApiProblemDetail(publishError).detail ||
-          'The rule could not be published. Review its academic path and number range, then try again.'
-      );
+      const blockMessage = getNumberingPublishBlockMessage(publishError, isGr);
+      if (blockMessage) {
+        setPendingPublish(null);
+        publishWarning.current = shikshaMitraToast.warning({
+          message: blockMessage,
+          alertProps: (toastId) => ({
+            action: (
+              <Stack direction="row" spacing={0.5} alignItems="center">
+                <Button
+                  size="small"
+                  variant="outlined"
+                  color="inherit"
+                  sx={{ whiteSpace: 'nowrap' }}
+                  onClick={() => {
+                    if (publishWarning.current !== toastId) return;
+                    if (fromEditor) {
+                      dismissPublishWarning();
+                      formRef.current?.focus();
+                    } else {
+                      openExisting(configuration);
+                    }
+                  }}
+                >
+                  Edit draft
+                </Button>
+                <IconButton
+                  size="small"
+                  color="inherit"
+                  aria-label="Dismiss notification"
+                  onClick={dismissPublishWarning}
+                >
+                  <Iconify icon="mdi:close" width={16} />
+                </IconButton>
+              </Stack>
+            ),
+          }),
+        });
+        return;
+      }
+      const fallback = savingDraft
+        ? 'Could not save the draft. Try again.'
+        : `Could not ${action}. Try again.`;
+      shikshaMitraToast.error({
+        message:
+          publishError instanceof Error
+            ? fallback
+            : getOnboardingErrorMessage(publishError, fallback),
+      });
     } finally {
+      publicationRequest.current = false;
       setPublishingId(null);
     }
   };
   const rowName = (configuration: Configuration) =>
     'name' in configuration ? configuration.name : configuration.className;
+  const deleteSeries = async () => {
+    if (
+      !showDelete || !deleteGrNumberRule || !pendingDelete || deleteRequest.current ||
+      !deletableGrNumberRuleIds?.includes(pendingDelete.id)
+    ) return;
+    deleteRequest.current = true;
+    setDeleting(true);
+    try {
+      await deleteGrNumberRule(pendingDelete.id);
+      setPendingDelete(null);
+      shikshaMitraToast.success({ message: 'GR number series deleted.' });
+    } catch (error) {
+      const problem = parseApiProblemDetail(error);
+      const code = problem.errorCode?.replaceAll(':', '.');
+      const status = error && typeof error === 'object' && 'status' in error ? error.status : undefined;
+      const inUse = code === 'Students.Onboarding.IdentifierSeriesInUse';
+      const stale = status === 404 || status === 409 || code === 'Students.Onboarding.ConcurrencyConflict';
+      shikshaMitraToast.error({
+        message: inUse
+          ? 'This GR series is linked to a student or another version.'
+          : stale
+            ? 'This GR series has changed. Review the refreshed settings before trying again.'
+            : getOnboardingErrorMessage(error, 'Could not delete the GR number series. Try again.'),
+      });
+      if (inUse || stale) setPendingDelete(null);
+    } finally {
+      deleteRequest.current = false;
+      setDeleting(false);
+    }
+  };
   const columns: IColumn[] = [
     ...(isGr
       ? [
@@ -391,10 +520,6 @@ function NumberingRulesScreen({
         ]
       : []),
     ...academicColumns(isGr),
-    ...(isGr
-      ? [{ id: 'preview', label: 'Next number', minWidth: 180, filterType: 'string' as const }]
-      : []),
-    { id: 'version', label: 'Version', minWidth: 90, filterType: 'number' },
     {
       id: 'status',
       label: 'Status',
@@ -402,6 +527,7 @@ function NumberingRulesScreen({
       filterType: 'enum',
       sticky: true,
       stickyPosition: 'right',
+      stickyOnMobile: false,
       enumOptions: ['draft', 'published', 'superseded'].map((value) => ({
         value,
         label: value[0].toUpperCase() + value.slice(1),
@@ -415,54 +541,82 @@ function NumberingRulesScreen({
     {
       id: 'actions',
       label: 'Actions',
-      minWidth: 90,
-      align: 'right',
+      minWidth: showDelete ? 112 : 90,
+      align: 'left',
       isFilter: false,
       isSort: false,
       sticky: true,
       stickyPosition: 'right',
+      stickyOnMobile: false,
       excludeFromExport: true,
       render: (_: unknown, row: IData) => {
         const configuration = configurations.find((item) => item.id === row.id);
-        if (
-          !canConfigure ||
-          !configuration ||
-          getNumberingRuleStatus(configuration) === 'superseded'
-        )
-          return null;
+        if (!configuration) return null;
+        const status = getNumberingRuleStatus(configuration);
+        const name = rowName(configuration);
+        const actions: AdaptiveThreeDotsAction[] = [];
+        if (canConfigure && status !== 'superseded') {
+          actions.push({
+            id: 'edit',
+            label: 'Edit',
+            ariaLabel: `Edit ${name}`,
+            icon: GlobalIcons.edit,
+            disabled: busy,
+            onClick: () => openExisting(configuration),
+          });
+        }
+        if (canConfigure && status === 'draft') {
+          actions.push({
+            id: 'publish',
+            label: 'Publish',
+            ariaLabel: `Publish ${name}`,
+            icon: 'mdi:publish',
+            disabled: busy,
+            loading: publishingId === configuration.id,
+            onClick: () => setPendingPublish({ configuration, action: 'publish' }),
+          });
+        }
+        if (showDelete) {
+          const eligible = deletableGrNumberRuleIds?.includes(configuration.id);
+          const reason = grNumberRuleDeleteBlockReasons?.[configuration.id];
+          actions.push({
+            id: 'delete',
+            label: 'Delete',
+            ariaLabel: `Delete ${name}`,
+            icon: GlobalIcons.delete,
+            color: 'error.main',
+            disabled: busy || !eligible,
+            tooltip: reason === 'InUse'
+              ? 'Students are linked to this series.'
+              : reason === 'DependentVersion'
+                ? 'Another version depends on this series.'
+                : !eligible ? 'Delete availability could not be confirmed.' : undefined,
+            onClick: () => {
+              dismissPublishWarning();
+              setPendingDelete(configuration);
+            },
+          });
+        }
         return (
-          <ThreeDotsActions
-            showEditIcon
-            showThreeDots={false}
-            sx={{ justifyContent: 'flex-end' }}
-            editLabel={
-              getNumberingRuleStatus(configuration) === 'published'
-                ? `Create draft version of ${rowName(configuration)}`
-                : `Edit ${rowName(configuration)}`
-            }
-            disableEditIcon={Boolean(publishingId)}
-            handleEditClick={() => openExisting(configuration)}
-            directActions={
-              getNumberingRuleStatus(configuration) === 'draft'
-                ? [
-                    {
-                      id: 'publish',
-                      label: `Publish ${rowName(configuration)}`,
-                      icon: 'mdi:publish',
-                      disabled: Boolean(publishingId),
-                      loading: publishingId === configuration.id,
-                      onClick: () => publish(configuration),
-                    },
-                  ]
-                : []
-            }
+          <AdaptiveThreeDotsActions
+            actions={actions}
+            directActionLimit={3}
+            sx={{ justifyContent: 'flex-start' }}
           />
         );
       },
     },
   ];
   const title = isGr ? 'GR Number Settings' : 'Roll Number Settings';
-  const drawerTitle = `${editingId ? 'Edit' : 'Add'} ${isGr ? 'GR Number Series' : 'Roll Number Rule'}`;
+  const ruleTitle = isGr ? 'GR Number Series' : 'Roll Number Rule';
+  const drawerTitle = editingRule ? `Edit ${ruleTitle}` : isGr ? `Add ${ruleTitle}` : ruleTitle;
+  const drawerAction = editingPublished ? 'Update' : 'Publish';
+  const confirmationAction = pendingPublish?.action === 'update' ? 'Update' : 'Publish';
+  const submitEditor = (intent: 'draft' | 'publish') => {
+    if (busy || pendingPublish) return;
+    submitIntent.current = intent;
+    formik.handleSubmit();
+  };
   const touched = formik.touched as Record<string, boolean | undefined>;
   const errors = formik.errors as Record<string, string | undefined>;
   const gr = formik.values as GrNumberConfiguration;
@@ -487,7 +641,7 @@ function NumberingRulesScreen({
               onClick={openNew}
               startIcon={<Iconify icon="mdi:plus" />}
             >
-              {isGr ? 'Add series' : 'Add roll number rule'}
+              {isGr ? 'Add series' : 'Roll number rule'}
             </Button>
           }
         />
@@ -500,27 +654,8 @@ function NumberingRulesScreen({
           onClick={openNew}
           startIcon={<Iconify icon="mdi:plus" />}
         >
-          {isGr ? 'Add series' : 'Add roll number rule'}
+          {isGr ? 'Add series' : 'Roll number rule'}
         </Button>
-      )}
-      {error && (
-        <StudentFeedback notificationKey="STU-0938" presentation="persistent" severity="error">
-          {error}
-        </StudentFeedback>
-      )}
-      {isGr && previews.isError && (
-        <StudentFeedback
-          notificationKey="STU-GR-PREVIEW"
-          presentation="inline"
-          severity="error"
-          action={
-            <Button size="small" onClick={() => previews.refetch()}>
-              Retry
-            </Button>
-          }
-        >
-          {getOnboardingErrorMessage(previews.error, 'Next GR numbers could not be loaded. Try again.')}
-        </StudentFeedback>
       )}
       <Box sx={{ flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden', display: 'flex' }}>
         <CustomizableTable
@@ -530,22 +665,6 @@ function NumberingRulesScreen({
           data={configurations.map((item) => ({
             ...item,
             ...academicTableValues(item, filters.allBoards),
-            ...(isGr
-              ? {
-                  preview: (() => {
-                    const status = getNumberingRuleStatus(item);
-                    if (status === 'draft') return 'Publish to see next number';
-                    if (status === 'superseded') return '—';
-                    if (!previewYearId) return 'Select an academic year';
-                    if (previews.isError) return 'Unavailable';
-                    if (previews.isFetching) return 'Loading…';
-                    const preview = previews.currentData?.find((entry) => entry.ruleId === item.id);
-                    if (preview?.limitReached) return `Limit reached (${preview.maximumNumber})`;
-                    if (preview && !preview.isEffective) return 'Not effective yet';
-                    return preview?.nextPreview ?? 'Unavailable';
-                  })(),
-                }
-              : {}),
           }))}
           isFilter
           searchFieldProps={{ placeholder: 'Search...' }}
@@ -558,22 +677,41 @@ function NumberingRulesScreen({
         open={editorOpen && canConfigure && !drawerExit.closing}
         onExited={drawerExit.onExited}
         title={drawerTitle}
-        description="Save a draft, then publish it from the table. Published changes create a new version and preserve assigned numbers."
+        description={editingPublished
+          ? 'Updating publishes a new version for future assignments.'
+          : 'Save a draft for later or publish this rule for future assignments.'}
         descriptionDisplay="tooltip"
         icon={isGr ? 'mdi:identifier' : 'mdi:format-list-numbered'}
-        statusLabel="Draft"
         onClose={close}
-        onSubmit={() => formik.submitForm()}
-        submitLabel="Save draft"
+        onSubmit={() => submitEditor('publish')}
+        submitLabel={drawerAction}
+        submitIcon={editingPublished ? GlobalIcons.submit : 'mdi:publish'}
         submitDisabled={!canConfigure}
-        busy={formik.isSubmitting}
+        busy={formik.isSubmitting || Boolean(publishingId)}
+        secondaryAction={!editingPublished && (
+          <Button
+            type="button"
+            size="small"
+            variant="outlined"
+            startIcon={<Iconify icon={GlobalIcons.submit} width={18} />}
+            disabled={!canConfigure || busy}
+            onClick={() => submitEditor('draft')}
+          >
+            Draft
+          </Button>
+        )}
       >
-        <Stack component="form" noValidate ref={formRef} onSubmit={formik.handleSubmit} spacing={2}>
-          {formik.status && (
-            <StudentFeedback notificationKey="STU-0939" presentation="persistent" severity="error">
-              {String(formik.status)}
-            </StudentFeedback>
-          )}
+        <Stack
+          component="form"
+          noValidate
+          ref={formRef}
+          tabIndex={-1}
+          onSubmit={(event) => {
+            event.preventDefault();
+            submitEditor(editingPublished ? 'publish' : 'draft');
+          }}
+          spacing={2}
+        >
           <SettingsSectionCard
             icon="mdi:target-account"
             title={isGr ? 'Series Details' : 'Academic Path'}
@@ -606,10 +744,7 @@ function NumberingRulesScreen({
               showCampuses={false}
               compactHelp
               showErrors={formik.submitCount > 0}
-              onChange={(value) => {
-                formik.setValues({ ...formik.values, ...value }, false);
-                formik.setStatus(undefined);
-              }}
+              onChange={(value) => formik.setValues({ ...formik.values, ...value }, false)}
             />
           </SettingsSectionCard>
           {!isGr && (
@@ -627,10 +762,7 @@ function NumberingRulesScreen({
                   onBlur={(field) => {
                     formik.setFieldTouched(field, true);
                   }}
-                  onChange={(values) => {
-                    formik.setValues({ ...formik.values, ...values }, true);
-                    formik.setStatus(undefined);
-                  }}
+                  onChange={(values) => formik.setValues({ ...formik.values, ...values }, true)}
                 />
               </SettingsSectionCard>
               <SettingsSectionCard
@@ -667,76 +799,108 @@ function NumberingRulesScreen({
               </SettingsSectionCard>
             </>
           )}
-          {isGr ? (
-            <>
-              <SettingsSectionCard
-                icon="mdi:form-textbox"
-                title="Number Format And Range"
-                description="Numbers combine the prefix, padded sequence and suffix."
-                descriptionDisplay="tooltip"
+          {isGr && (
+            <SettingsSectionCard
+              icon="mdi:form-textbox"
+              title="Number Format And Range"
+              description="Numbers combine the prefix, padded sequence and suffix."
+              descriptionDisplay="tooltip"
+            >
+              <Box
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
+                  gap: 2,
+                }}
               >
-                <Box
-                  sx={{
-                    display: 'grid',
-                    gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
-                    gap: 2,
-                  }}
-                >
-                  {(
-                    ['prefix', 'startingNumber', 'padding', 'suffix', 'maximumNumber'] as const
-                  ).map((name) => (
-                    <TextField
-                      key={name}
-                      fullWidth
-                      size="small"
-                      name={name}
-                      label={
-                        {
-                          prefix: 'Prefix',
-                          startingNumber: 'Starting number',
-                          padding: 'Number padding',
-                          suffix: 'Suffix',
-                          maximumNumber: 'Maximum number',
-                        }[name]
-                      }
-                      type={['prefix', 'suffix'].includes(name) ? 'text' : 'number'}
-                      required={name === 'startingNumber' || name === 'padding'}
-                      value={gr[name] ?? ''}
-                      onChange={formik.handleChange}
-                      onBlur={formik.handleBlur}
-                      error={Boolean(touched[name] && errors[name])}
-                      helperText={
-                        (touched[name] && errors[name]) ||
-                        (name === 'maximumNumber' ? 'Leave blank for no limit.' : undefined)
-                      }
-                    />
-                  ))}
-                </Box>
-                <Typography variant="body2">
-                  Format example: {formatGrNumber(gr, 0, formatContext)}
-                </Typography>
-              </SettingsSectionCard>
-              <SettingsSectionCard
-                icon="mdi:shield-account-outline"
-                title="Manual Control"
-                description="Allow a first manual assignment. Changing an assigned GR number always requires a reason."
-                descriptionDisplay="tooltip"
-              >
-                <FormControlLabel
-                  label="Allow manual GR entry"
-                  control={
-                    <Switch
-                      name="manualEntryAllowed"
-                      checked={gr.manualEntryAllowed}
-                      onChange={formik.handleChange}
-                    />
-                  }
-                />
-              </SettingsSectionCard>
-            </>
-          ) : null}
+                {(
+                  ['prefix', 'startingNumber', 'padding', 'suffix', 'maximumNumber'] as const
+                ).map((name) => (
+                  <TextField
+                    key={name}
+                    fullWidth
+                    size="small"
+                    name={name}
+                    label={
+                      {
+                        prefix: 'Prefix',
+                        startingNumber: 'Starting number',
+                        padding: 'Number padding',
+                        suffix: 'Suffix',
+                        maximumNumber: 'Maximum number',
+                      }[name]
+                    }
+                    type={['prefix', 'suffix'].includes(name) ? 'text' : 'number'}
+                    required={name === 'startingNumber' || name === 'padding'}
+                    value={gr[name] ?? ''}
+                    onChange={formik.handleChange}
+                    onBlur={formik.handleBlur}
+                    error={Boolean(touched[name] && errors[name])}
+                    helperText={touched[name] && errors[name]}
+                  />
+                ))}
+              </Box>
+              <Typography variant="body2">
+                Format example: {formatGrNumber(gr, 0, formatContext)}
+              </Typography>
+            </SettingsSectionCard>
+          )}
         </Stack>
       </SettingsDrawer>
+      {pendingPublish && (
+        <ConfirmDialog
+          open
+          icon="success"
+          title={`${confirmationAction} ${ruleTitle}?`}
+          onClose={() => {
+            if (!publicationRequest.current) setPendingPublish(null);
+          }}
+          disableCancel={Boolean(publishingId)}
+          sx={{ '& .MuiDialogActions-root': { p: 2, borderTop: 1, borderColor: 'divider' } }}
+          content={
+            <Typography variant="body2">
+              <strong>{rowName(pendingPublish.configuration)}</strong> will be available for future
+              number assignments. Students keep their existing numbers.
+            </Typography>
+          }
+          action={
+            <LoadingButton
+              variant="contained"
+              loading={Boolean(publishingId)}
+              disabled={!canConfigure}
+              startIcon={<Iconify icon={confirmationAction === 'Update' ? GlobalIcons.submit : 'mdi:publish'} />}
+              onClick={publish}
+            >
+              {confirmationAction}
+            </LoadingButton>
+          }
+        />
+      )}
+      {pendingDelete && showDelete && (
+        <ConfirmDialog
+          open
+          icon="error"
+          title="Delete GR Number Series?"
+          disableCancel={deleting}
+          onClose={() => {
+            if (!deleteRequest.current) setPendingDelete(null);
+          }}
+          content={<>Delete <strong>{rowName(pendingDelete)}</strong> from Onboarding Settings?</>}
+          action={
+            <LoadingButton
+              size="small"
+              variant="contained"
+              color="error"
+              loading={deleting}
+              disabled={!deletableGrNumberRuleIds?.includes(pendingDelete.id)}
+              startIcon={<Iconify icon={GlobalIcons.delete} />}
+              onClick={deleteSeries}
+            >
+              Delete
+            </LoadingButton>
+          }
+        />
+      )}
       {navigationGuard.confirmation}
     </Stack>
   );

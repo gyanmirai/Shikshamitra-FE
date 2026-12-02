@@ -9,11 +9,11 @@ import CustomSelect from 'src/components/custom-select';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { studentPaths } from 'src/constants/student-menu';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { Box, Stack, Button, IconButton } from '@mui/material';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { useUrlFilterValue } from 'src/hooks/use-url-filter-value';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
-import { Box, Stack, Button, IconButton, DialogActions } from '@mui/material';
 import { CustomDateRangePicker } from 'src/components/custom-date-range-picker';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { academicClassFilterInput } from 'src/utils/student-academic-filter-query';
@@ -558,6 +558,7 @@ export default function AdmissionInquiriesScreen() {
           maxWidth="md"
           hasForm={false}
           guardUnsavedChanges={false}
+          closeOnBackdropClick
           title={`Handling History: ${historyInquiry.applicantName}`}
           titleInfo="Review recorded staff handling, follow-up notes and communications for this inquiry."
           titleInfoPlacement="right"
@@ -566,17 +567,6 @@ export default function AdmissionInquiriesScreen() {
           <DialogScrollContent>
             <InquiryTimeline inquiryId={historyInquiry.id} />
           </DialogScrollContent>
-          <DialogActions>
-            <Button
-              size="small"
-              variant="outlined"
-              color="inherit"
-              startIcon={<Iconify icon="mdi:close" />}
-              onClick={() => setHistoryInquiry(null)}
-            >
-              Close
-            </Button>
-          </DialogActions>
         </CustomDialog>
       )}
     </Box>

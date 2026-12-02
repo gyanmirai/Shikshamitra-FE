@@ -25,7 +25,7 @@ vi.mock('../admission-runtime-field', () => ({
     onBusyChange,
     error,
   }: {
-    field: { label: string };
+    field: { label: string; helpText?: string };
     value: string;
     disabled: boolean;
     onChange: (value: string) => void;
@@ -42,7 +42,7 @@ vi.mock('../admission-runtime-field', () => ({
           disabled={disabled}
           onChange={(event) => onChange(event.target.value)}
         />
-        {error && <span>{error}</span>}
+        {(error || field.helpText) && <span>{error || field.helpText}</span>}
       </>
     );
   },
@@ -90,6 +90,47 @@ const section = (id: string, name: string, stepId: string, order: number) => ({
   stepDisplayOrder: stepId === 'personal' ? 0 : 1,
   displayOrder: order,
   fields: [{ id: `${id}-field`, code: id, label: `${name} answer`, fieldType: 0, required: false }],
+});
+
+it('shows the minimum-age error beside DOB and updates the age guidance after correction', () => {
+  const basic = section('basic', 'Student Details', 'personal', 0);
+  renderForm({
+    form: {
+      status: 0,
+      academicYearStartDate: '2026-06-01',
+      minimumAgeYears: 13,
+      definition: {
+        name: 'Registration',
+        layoutType: 0,
+        fieldsPerRow: 1,
+        sections: [
+          {
+            ...basic,
+            fields: [
+              {
+                id: 'dob',
+                code: 'BIRTH',
+                label: 'Date of birth',
+                fieldType: 5,
+                bindingType: 0,
+                bindingKey: 'Applicant.DateOfBirth',
+                required: true,
+              },
+            ],
+          },
+        ],
+      },
+    } as Props['form'],
+  });
+  const dob = screen.getByRole('textbox', { name: 'Date of birth' });
+  fireEvent.change(dob, { target: { value: '2022-01-02' } });
+  expect(dob).toHaveAttribute('aria-invalid', 'true');
+  expect(
+    screen.getByText('The student must be at least 13 years old on 01/06/2026.')
+  ).toBeVisible();
+  fireEvent.change(dob, { target: { value: '2013-06-01' } });
+  expect(dob).toHaveAttribute('aria-invalid', 'false');
+  expect(screen.getByText('Age: 13y 0m · Minimum: 13y')).toBeVisible();
 });
 
 it('renders frozen Inquiry context once in its source section order without editing or validating its answers', () => {
@@ -826,9 +867,10 @@ describe('application form step navigation', () => {
   it('opens the next visible step when saved answers reveal another section', async () => {
     let finishSave!: (saved: boolean) => void;
     const onSave = vi.fn(
-      () => new Promise<boolean>((resolve) => {
-        finishSave = resolve;
-      })
+      () =>
+        new Promise<boolean>((resolve) => {
+          finishSave = resolve;
+        })
     );
     const sectionWithStep = (id: string, name: string, order: number) => ({
       ...section(id, name, id, order),
@@ -871,7 +913,9 @@ describe('application form step navigation', () => {
 
     expect(screen.getByRole('button', { name: 'Address' })).toHaveAttribute('aria-current', 'step');
     expect(screen.getByRole('textbox', { name: 'Address answer' })).toBeVisible();
-    expect(screen.queryByRole('textbox', { name: 'Academic details answer' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('textbox', { name: 'Academic details answer' })
+    ).not.toBeInTheDocument();
   });
 
   it('preserves the active section and its answers when Save & Next cannot persist', async () => {

@@ -13,6 +13,20 @@ export interface NotificationInboxItem {
   acknowledgedAt: string | null;
   requiresReview?: boolean;
   requiresAcknowledgement?: boolean;
+  eventKey?: string | null;
+  sourceType?: string | null;
+  sourceId?: string | null;
+  studentId?: string | null;
+  schoolDate?: string | null;
+}
+
+export interface NotificationStudentRecord {
+  sourceType: 'Student.Attendance' | 'Student.Leave';
+  studentName: string;
+  date: string;
+  status: string;
+  endDate?: string | null;
+  decisionReason?: string | null;
 }
 
 export interface NotificationPreference {
@@ -32,7 +46,8 @@ export interface NotificationPreferenceOptions {
 }
 
 type InboxQuery = { owner: string; unreadOnly: boolean };
-type InboxCommand = { owner: string; id: string; action: 'read' | 'acknowledge' };
+type OwnedInboxItem = { owner: string; id: string };
+type InboxCommand = OwnedInboxItem & { action: 'read' | 'acknowledge' };
 
 const root = '/communication/notifications/me';
 const inboxTag = 'PersonalNotificationInbox' as const;
@@ -63,6 +78,14 @@ export const notificationSelfApi = api.enhanceEndpoints({ addTagTypes: [inboxTag
       providesTags: (_, __, owner) => [{ type: inboxTag, id: owner }],
       keepUnusedDataFor: 0,
     }),
+    personalNotificationStudentRecord: builder.query<NotificationStudentRecord, OwnedInboxItem>({
+      query: ({ owner, id }) => ({
+        url: `${root}/inbox/${encodeURIComponent(id)}/student-record`,
+        cache: 'no-store',
+        expectedSessionOwner: owner,
+      }),
+      keepUnusedDataFor: 0,
+    }),
     changePersonalNotificationItem: builder.mutation<NotificationInboxItem, InboxCommand>({
       query: ({ owner, id, action }) => ({
         url: `${root}/inbox/${encodeURIComponent(id)}/${action}`, method: 'POST', expectedSessionOwner: owner,
@@ -91,6 +114,7 @@ export const notificationSelfApi = api.enhanceEndpoints({ addTagTypes: [inboxTag
 export const {
   usePersonalNotificationInboxInfiniteQuery,
   usePersonalNotificationUnreadCountQuery,
+  usePersonalNotificationStudentRecordQuery,
   useChangePersonalNotificationItemMutation,
   usePersonalNotificationPreferencesQuery,
   usePersonalNotificationPreferenceOptionsQuery,

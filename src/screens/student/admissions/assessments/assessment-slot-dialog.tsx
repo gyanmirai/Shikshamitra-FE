@@ -17,17 +17,13 @@ import { LoadingButton } from 'src/components/loading-button';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { FormSectionCard } from 'src/components/form-section-card';
+import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { Grid, Button, TextField, DialogActions } from '@mui/material';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import { DetailGrid, DetailField, DetailSection } from 'src/components/detail-view';
 
 import { assessmentErrorMessage } from './assessment-utils';
 import { useAdmissionDraftGuard } from '../use-admission-draft-guard';
-import {
-  assessmentSlotTimeValue,
-  formatAssessmentSlotTime,
-  assessmentSlotTypeLabels,
-} from './assessment-slot-format';
+import { assessmentSlotTimeValue, assessmentSlotTypeLabels } from './assessment-slot-format';
 
 type SlotFormValues = Omit<AssessmentSlotInput, 'startsAt' | 'endsAt'> & {
   startsAt: Dayjs | null;
@@ -66,66 +62,6 @@ const schema = Yup.object({
   ),
 });
 
-export function AssessmentSlotDetailsDialog({
-  slot,
-  onClose,
-  onEdit,
-}: {
-  slot: AssessmentSlot;
-  onClose: () => void;
-  onEdit?: () => void;
-}) {
-  return (
-    <CustomDialog
-      open
-      hasForm={false}
-      guardUnsavedChanges={false}
-      title="View Assessment Slot"
-      handleClose={onClose}
-    >
-      <DialogScrollContent>
-        <DetailSection
-          title={sectionTitle}
-          icon={sectionIcon}
-          action={
-            onEdit && (
-              <Button
-                size="small"
-                variant="outlined"
-                onClick={onEdit}
-                startIcon={<Iconify icon={GlobalIcons.edit} />}
-              >
-                Edit
-              </Button>
-            )
-          }
-        >
-          <DetailGrid desktopColumns={2}>
-            <DetailField label="Slot name" value={slot.name} fullWidth />
-            <DetailField
-              label="Assessment type"
-              value={assessmentSlotTypeLabels[slot.assessmentType]}
-              fullWidth
-            />
-            <DetailField label="Starts at" value={formatAssessmentSlotTime(slot.startsAt)} />
-            <DetailField label="Ends at" value={formatAssessmentSlotTime(slot.endsAt)} />
-          </DetailGrid>
-        </DetailSection>
-      </DialogScrollContent>
-      <DialogActions sx={footerSx}>
-        <Button
-          size="small"
-          variant="outlined"
-          onClick={onClose}
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-        >
-          Close
-        </Button>
-      </DialogActions>
-    </CustomDialog>
-  );
-}
-
 export function AssessmentSlotEditorDialog({
   slot,
   initialName,
@@ -146,7 +82,7 @@ export function AssessmentSlotEditorDialog({
       endsAt: slot ? assessmentSlotTimeValue(slot.endsAt) : null,
     },
     validationSchema: schema,
-    onSubmit: async ({ name, assessmentType, startsAt, endsAt }) => {
+    onSubmit: async ({ name, assessmentType, startsAt, endsAt }, { setFieldError }) => {
       if (!startsAt?.isValid() || !endsAt?.isValid()) return;
       setSaveError('');
       try {
@@ -158,6 +94,10 @@ export function AssessmentSlotEditorDialog({
         });
         onClose();
       } catch (error) {
+        if (parseApiProblemDetail(error).errorCode === 'Admissions:Assessment:SlotNameInUse') {
+          setFieldError('name', 'This slot name already exists. Choose a different name.');
+          return;
+        }
         setSaveError(
           assessmentErrorMessage(error, 'Unable to save the assessment slot. Try again.')
         );

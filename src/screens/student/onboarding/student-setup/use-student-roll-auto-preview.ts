@@ -11,6 +11,7 @@ type PreviewState = {
   key: string;
   status: 'loading' | 'ready' | 'failed';
   number?: number;
+  ruleName?: string | null;
 };
 
 /** Display only. Saving always recalculates the proposal through the existing assignment flow. */
@@ -72,7 +73,12 @@ export function useStudentRollAutoPreview({
         ) {
           throw new Error('Student details changed. Refresh this student and try again.');
         }
-        setState({ key, status: 'ready', number: result.proposedRollNumber });
+        setState({
+          key,
+          status: 'ready',
+          number: result.proposedRollNumber,
+          ruleName: result.rollNumberRuleName,
+        });
       })
       .catch((error: unknown) => {
         if (!current) return;
@@ -96,6 +102,7 @@ export function useStudentRollAutoPreview({
   return {
     status,
     number: key && state?.key === key && state.status === 'ready' ? state.number : undefined,
+    ruleName: key && state?.key === key && state.status === 'ready' ? state.ruleName : undefined,
     refresh,
   };
 }

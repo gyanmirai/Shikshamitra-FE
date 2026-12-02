@@ -95,9 +95,9 @@ export function AssessmentResultEntry({
       sx={{ minWidth: 0 }}
     >
       <Stack
-        direction={{ xs: inlineSave ? 'column' : 'row', sm: 'row' }}
+        direction={inlineSave ? 'column' : 'row'}
         spacing={1}
-        alignItems={inlineSave ? 'center' : 'flex-start'}
+        alignItems={inlineSave ? 'stretch' : 'flex-start'}
       >
         <Box sx={{ flex: 1, minWidth: 0, width: 1 }}>
           {assessment.policy.scoringEnabled ? (
@@ -153,7 +153,7 @@ export function AssessmentResultEntry({
             loading={formik.isSubmitting}
             aria-label={`Save Result for Attempt ${quick.attempt?.attemptNumber}`}
             disabled={disabled || !quick.canRecordResult}
-            sx={{ flexShrink: 0, alignSelf: { xs: 'flex-start', sm: 'center' } }}
+            sx={{ flexShrink: 0, alignSelf: 'flex-end' }}
           >
             Save Result
           </LoadingButton>

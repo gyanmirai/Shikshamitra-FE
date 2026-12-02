@@ -347,7 +347,12 @@ export function AdmissionFeeSelectionEditor({
                 {compact ? (
                   <AssignmentStructureSection>
                     {structureSelect}
-                    {assignment && <AssignmentStructureFacts candidate={assignment.candidate} />}
+                    {assignment && (
+                      <AssignmentStructureFacts
+                        candidate={assignment.candidate}
+                        showHeadCounts={false}
+                      />
+                    )}
                   </AssignmentStructureSection>
                 ) : (
                   structureSelect
@@ -377,6 +382,7 @@ export function AdmissionFeeSelectionEditor({
                         controller={joiningDate}
                         compact
                         sideBySide
+                        hidePastDueDateNotice={compact}
                         canOverridePolicies={canOverridePolicies}
                         disabled={fieldsDisabled || !canEditFinance}
                       />

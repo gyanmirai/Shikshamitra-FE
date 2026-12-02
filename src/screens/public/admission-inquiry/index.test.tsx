@@ -50,6 +50,7 @@ const offering = {
   canCreateInquiry: true,
 };
 const context = {
+  bannerUrl: '/school-banner.png',
   admissionCycleName: '2026-27',
   source: 0,
   offerings: [offering],
@@ -390,6 +391,10 @@ describe('public admission availability gate', () => {
   it('loads the selected offering form and submits the offering context', async () => {
     render(<PublicAdmissionInquiryScreen token="public-token" />);
     await screen.findByRole('combobox', { name: 'Board' });
+    const banner = screen.getByRole('img', { name: 'School banner' });
+    const instructions = 'Choose a class to check admission availability, then share your details.';
+    expect(screen.getByRole('heading', { name: 'Admission inquiry' })).toBeVisible();
+    expect(screen.getByText(instructions)).toBeVisible();
     expect(screen.queryByRole('textbox', { name: 'Student name' })).not.toBeInTheDocument();
     await select('CBSE', 'Board');
     await select('English', 'Medium');
@@ -431,5 +436,15 @@ describe('public admission availability gate', () => {
         { fieldCode: 'NOTE', valueJson: '"Call afternoon"' },
       ]),
     });
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'Admission inquiry' })).not.toBeInTheDocument()
+    );
+    expect(screen.getByRole('img', { name: 'School banner' })).toBe(banner);
+    expect(screen.queryByText(instructions)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send inquiry' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Thank you!' })).toBeVisible();
+    expect(
+      screen.getByText('Your inquiry has been received. The school will contact you soon.')
+    ).toBeVisible();
   });
 });

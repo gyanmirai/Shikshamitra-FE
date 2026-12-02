@@ -6,6 +6,7 @@ import type {
 } from 'src/redux/student/admissions/admission-fee-selection-types';
 
 import { api } from 'src/redux/service';
+import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { studentAcademicFilterParams } from 'src/utils/student-academic-filter-query';
 import { studentType, organizationType, studentOnboardingType } from 'src/redux/tagTypes';
 
@@ -61,6 +62,7 @@ export type StudentOnboardingRollPreview = {
   rollAssignmentMode: 'manual' | 'automatic';
   proposedRollNumber: number;
   concurrencyStamp: string;
+  rollNumberRuleName?: string | null;
 };
 
 const unwrap = <T>(response: Result<T> | T): T =>
@@ -74,6 +76,16 @@ const caseTags = (id: string, error?: unknown) => [
   { type: studentOnboardingType.onboardingCaseList, id: 'LIST' },
   { type: studentOnboardingType.onboardingAnalytics, id: 'SUMMARY' },
   ...(!error ? [{ type: studentType.student, id: 'MODULE-DASHBOARD-admissions' }] : []),
+];
+
+const settingsTag = { type: studentOnboardingType.onboardingSettings, id: 'SCOPES' };
+const numberingSettingsTags = [
+  settingsTag,
+  { type: studentOnboardingType.onboardingCaseList, id: 'LIST' },
+  { type: studentOnboardingType.onboardingCaseDetail },
+  { type: studentOnboardingType.onboardingPlacementOptions },
+  { type: studentOnboardingType.onboardingIdentifierSeries, id: 'AVAILABLE' },
+  { type: studentOnboardingType.onboardingAnalytics, id: 'SUMMARY' },
 ];
 
 export const studentOnboardingApi = api.injectEndpoints({
@@ -852,7 +864,7 @@ export const studentOnboardingApi = api.injectEndpoints({
       transformResponse: (
         response: Result<StudentOnboardingSettingsRecord[]> | StudentOnboardingSettingsRecord[]
       ) => unwrap(response),
-      providesTags: [{ type: studentOnboardingType.onboardingSettings, id: 'SCOPES' }],
+      providesTags: [settingsTag],
     }),
     saveStudentOnboardingSettings: builder.mutation<
       StudentOnboardingSettingsRecord,
@@ -866,15 +878,29 @@ export const studentOnboardingApi = api.injectEndpoints({
       transformResponse: (
         response: Result<StudentOnboardingSettingsRecord> | StudentOnboardingSettingsRecord
       ) => unwrap(response),
-      invalidatesTags: (_result, error) =>
-        error
-          ? []
-          : [
-              { type: studentOnboardingType.onboardingSettings, id: 'SCOPES' },
-              { type: studentOnboardingType.onboardingCaseList, id: 'LIST' },
-              { type: studentOnboardingType.onboardingCaseDetail },
-              { type: studentOnboardingType.onboardingAnalytics, id: 'SUMMARY' },
-            ],
+      invalidatesTags: (_result, error) => (error ? [] : numberingSettingsTags),
+    }),
+    deleteStudentGrNumberRule: builder.mutation<
+      StudentOnboardingSettingsRecord,
+      { ruleId: string; academicYearId?: string; concurrencyStamp: string }
+    >({
+      query: ({ ruleId, ...params }) => ({
+        url: `/student/onboarding/settings/gr-number-rules/${encodeURIComponent(ruleId)}`,
+        method: 'DELETE',
+        params,
+      }),
+      transformResponse: (
+        response: Result<StudentOnboardingSettingsRecord> | StudentOnboardingSettingsRecord
+      ) => unwrap(response),
+      invalidatesTags: (_result, error) => {
+        if (!error) return numberingSettingsTags;
+        const code = parseApiProblemDetail(error).errorCode?.replaceAll(':', '.');
+        return error.status === 404 || error.status === 409 ||
+          code === 'Students.Onboarding.IdentifierSeriesInUse' ||
+          code === 'Students.Onboarding.ConcurrencyConflict'
+          ? [settingsTag]
+          : [];
+      },
     }),
     deleteStudentOnboardingSettings: builder.mutation<
       void,
@@ -1065,6 +1091,7 @@ export const {
   useGetStudentOnboardingSettingsQuery,
   useSaveStudentOnboardingSettingsMutation,
   useDeleteStudentOnboardingSettingsMutation,
+  useDeleteStudentGrNumberRuleMutation,
   useGetStudentIdentifierSeriesQuery,
   useGetStudentGrNumberPreviewsQuery,
   useCreateStudentIdentifierSeriesMutation,

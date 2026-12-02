@@ -2,11 +2,12 @@ import type { AssessmentAttempt } from 'src/redux/student/admissions/admission-a
 
 import dayjs from 'dayjs';
 import { Label } from 'src/components/label';
-import { Box, Stack, Typography } from '@mui/material';
+import { Box, Stack, Divider, Typography } from '@mui/material';
 import { DetailGrid, DetailField } from 'src/components/detail-view';
 
-import { formatAssessmentSchedule } from './assessment-date-time';
+import { formatAssessmentSlotName } from './assessment-slot-name';
 import { ADMISSION_DATE_TIME_FORMAT } from '../admission-date-formats';
+import { formatAssessmentScheduleParts } from './assessment-date-time';
 import { AssessmentSubjectScoreHistory } from './assessment-subject-score-history';
 import {
   assessmentAttemptStatus,
@@ -25,7 +26,7 @@ export function AssessmentWorkbenchAttempt({
   const profile = attempt.effectiveProfile;
   const status = assessmentAttemptStatus(attempt);
   const attendance = assessmentAttemptAttendance(attempt);
-  const schedule = formatAssessmentSchedule(
+  const schedule = formatAssessmentScheduleParts(
     attempt.slotStartsAt ?? attempt.sessionStartsAt,
     attempt.slotStartsAt ? attempt.slotEndsAt : attempt.sessionEndsAt
   );
@@ -33,7 +34,8 @@ export function AssessmentWorkbenchAttempt({
     <Stack
       component="article"
       aria-label={`Attempt ${attempt.attemptNumber}`}
-      spacing={2}
+      spacing={1.5}
+      divider={<Divider />}
       sx={{
         border: 1,
         borderColor: 'divider',
@@ -57,12 +59,12 @@ export function AssessmentWorkbenchAttempt({
           </Typography>
         )}
       </Stack>
-      <DetailGrid desktopColumns={2} desktopMinWidth={680}>
+      <DetailGrid desktopColumns={2} desktopMinWidth={440}>
         <DetailField
-          label="Slot Name"
+          label="Slot name"
           labelAppearance="standard"
           value={
-            attempt.sessionName ||
+            (attempt.slotName ?? formatAssessmentSlotName(attempt.sessionName)) ||
             (attempt.sessionId ? 'Scheduled slot' : 'No scheduled slot')
           }
         />
@@ -79,6 +81,26 @@ export function AssessmentWorkbenchAttempt({
             )
           }
         />
+      </DetailGrid>
+      {schedule && (
+        <DetailGrid desktopMinWidth={440}>
+          <DetailField label="Date" labelAppearance="standard" value={schedule.date} />
+          <DetailField
+            label="Starts at"
+            labelAppearance="standard"
+            value={`${schedule.startTime} IST`}
+          />
+          <DetailField
+            label="Ends at"
+            labelAppearance="standard"
+            value={schedule.endTime ? `${schedule.endTime} IST` : undefined}
+          />
+          {attempt.sessionLocation && (
+            <DetailField label="Room" labelAppearance="standard" value={attempt.sessionLocation} />
+          )}
+        </DetailGrid>
+      )}
+      <DetailGrid desktopColumns={2} desktopMinWidth={440}>
         <DetailField
           label="Created"
           labelAppearance="standard"
@@ -86,16 +108,6 @@ export function AssessmentWorkbenchAttempt({
         />
         {!profile && attempt.marks != null && (
           <DetailField label="Marks" labelAppearance="standard" value={attempt.marks} />
-        )}
-        {schedule && (
-          <DetailField
-            label={attempt.slotStartsAt ? 'Booked slot' : 'Scheduled for'}
-            labelAppearance="standard"
-            fullWidth
-            value={[schedule.date, schedule.time, attempt.sessionLocation]
-              .filter(Boolean)
-              .join(' · ')}
-          />
         )}
       </DetailGrid>
       {profile && <AssessmentSubjectScoreHistory attempt={attempt} />}

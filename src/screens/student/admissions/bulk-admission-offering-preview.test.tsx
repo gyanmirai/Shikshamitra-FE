@@ -214,10 +214,10 @@ describe('Bulk offering preview', () => {
     const onEdit = vi.fn();
     const props = { preview: preview([item]), canCreate: true, standardNameById: {}, onEdit };
     const view = render(<BulkAdmissionOfferingPreview {...props} />);
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Edit Selection' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: /^Edit$/ }));
     expect(onEdit).toHaveBeenCalledOnce();
     view.rerender(themed(<BulkAdmissionOfferingPreview {...props} busy />));
-    expect(screen.getByRole('button', { name: 'Edit Selection' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Edit$/ })).toBeDisabled();
   });
 
   it('keeps the whole batch visible in a compact review table without pagination or utilities', () => {

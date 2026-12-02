@@ -15,3 +15,12 @@ export function assessmentSlotTimeValue(time: string) {
 export function formatAssessmentSlotTime(time: string) {
   return assessmentSlotTimeValue(time).format('hh:mm A');
 }
+
+export function formatAssessmentSlotDuration(startsAt: string, endsAt: string) {
+  const totalMinutes = assessmentSlotTimeValue(endsAt).diff(assessmentSlotTimeValue(startsAt), 'minute');
+  if (!Number.isFinite(totalMinutes) || totalMinutes <= 0) return '—';
+
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return [hours > 0 && `${hours} hr`, minutes > 0 && `${minutes} min`].filter(Boolean).join(' ');
+}

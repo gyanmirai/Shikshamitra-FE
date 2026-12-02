@@ -13,8 +13,8 @@ const ALL = '__all__';
 export const assessmentWorkspaceQueues = [
   { value: 'all', label: 'All', color: 'default' },
   { value: 'pending', label: 'Pending', color: 'warning' },
-  { value: 'complete', label: 'Complete', color: 'success' },
   { value: 'ongoing', label: 'Ongoing', color: 'info' },
+  { value: 'complete', label: 'Complete', color: 'success' },
 ] as const;
 
 export function AssessmentWorkspaceControls({

@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import type { RootState } from 'src/redux/store';
 import type {
   AdmissionApplication,
@@ -36,6 +37,7 @@ type Props = {
   navigationDisabled?: boolean;
   hideActions?: boolean;
   stageStatus?: number;
+  familyEmailAction?: ReactNode;
 };
 
 function useFinalizedOnboardingCase(application: AdmissionApplication) {
@@ -67,6 +69,7 @@ export function ApplicationFinalizedSummary({
   navigationDisabled = false,
   hideActions = false,
   stageStatus,
+  familyEmailAction,
 }: Props) {
   const { canViewOnboarding, caseQuery, onboardingCase, caseLoading } =
     useFinalizedOnboardingCase(application);
@@ -85,6 +88,7 @@ export function ApplicationFinalizedSummary({
         title="Admission Finalized"
         status={stageStatus !== undefined && <ApplicationStageStatus status={stageStatus} />}
       />
+      {familyEmailAction}
       <Box
         sx={{
           display: 'grid',

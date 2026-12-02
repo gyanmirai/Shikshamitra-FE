@@ -1,7 +1,5 @@
-import type { ReactNode } from 'react';
-
 import { it, vi, expect, describe, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, within, fireEvent } from '@testing-library/react';
 
 import { AdmissionApplicationPrintDialog } from './admission-application-print-dialog';
 
@@ -15,12 +13,10 @@ vi.mock('./admission-form-print-workspace', () => ({
     return <div>Saved form workspace</div>;
   },
 }));
-vi.mock('src/components/customDialog', () => ({
-  default: ({ children, title }: { children: ReactNode; title: string }) => (
-    <div role="dialog" aria-label={title}>
-      {children}
-    </div>
-  ),
+vi.mock('react-redux', () => ({
+  useDispatch: () => vi.fn(),
+  useSelector: (select: (state: unknown) => unknown) =>
+    select({ confirmPopup: { isChanges: false } }),
 }));
 vi.mock('../admission-query-error', () => ({
   AdmissionQueryError: ({ onRetry }: { onRetry: () => void }) => (
@@ -139,7 +135,11 @@ describe('application saved Registration form print fetch', () => {
       />
     );
     expect(mocks.query).toHaveBeenCalledWith('app-1', { refetchOnMountOrArgChange: true });
-    expect(screen.getByRole('status')).toHaveTextContent('Loading saved Registration form');
+    expect(screen.getByRole('status', { name: 'Loading saved Registration form' })).toHaveAttribute(
+      'aria-busy',
+      'true'
+    );
+    expect(screen.getAllByRole('button', { name: /^close$/i })).toHaveLength(1);
     expect(mocks.workspace).not.toHaveBeenCalled();
     mocks.query.mockReturnValue({ currentData: form, isFetching: false, isError: false });
     rerender(
@@ -181,7 +181,7 @@ describe('application saved Registration form print fetch', () => {
       />
     );
     const { rerender } = render(dialog());
-    expect(screen.getByRole('status')).toHaveTextContent('Loading saved Registration form');
+    expect(screen.getByRole('status', { name: 'Loading saved Registration form' })).toBeVisible();
     expect(mocks.workspace).not.toHaveBeenCalled();
 
     mocks.query.mockReturnValue({
@@ -207,5 +207,23 @@ describe('application saved Registration form print fetch', () => {
     expect(mocks.workspace).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Retry saved form' }));
     expect(mocks.refetch).toHaveBeenCalledOnce();
+  });
+
+  it('dismisses the loaded preview via the single header Close button or Escape', () => {
+    mocks.query.mockReturnValue({
+      currentData: { definition: {}, persistedValues: [] },
+      isFetching: false,
+      isError: false,
+    });
+    const onClose = vi.fn();
+    render(
+      <AdmissionApplicationPrintDialog applicationId="app-2" initialMode="auto" onClose={onClose} />
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Print Registration Form' });
+    expect(within(dialog).getByText('Saved form workspace')).toBeVisible();
+    const close = within(dialog).getByRole('button', { name: /^close$/i });
+    fireEvent.click(close);
+    fireEvent.keyDown(close, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 });

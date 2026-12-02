@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import type { RootState } from 'src/redux/store';
 import type {
   AdmissionApplication,
@@ -51,6 +52,7 @@ export type ApplicationAdmissionReviewProps = {
   onDirtyChange?: (dirty: boolean) => void;
   onFinalizationOpenChange?: (open: boolean) => void;
   onFinalized?: (result: AdmissionFinalizationResult) => boolean | void;
+  familyEmailAction?: ReactNode;
 };
 
 export function ApplicationAdmissionReview({
@@ -65,6 +67,7 @@ export function ApplicationAdmissionReview({
   onDirtyChange,
   onFinalizationOpenChange,
   onFinalized,
+  familyEmailAction,
 }: ApplicationAdmissionReviewProps) {
   const [submitting, setSubmitting] = useState(false);
   const [opening, setOpening] = useState<AdmissionFinalizationResult | null>(null);
@@ -269,6 +272,7 @@ export function ApplicationAdmissionReview({
           hideActions
           stageStatus={stageStatus}
           navigationDisabled={navigationDisabled}
+          familyEmailAction={familyEmailAction}
         />
         {renderFooter}
       </>
@@ -340,6 +344,7 @@ export function ApplicationAdmissionReview({
         />
       )}
       {!reviewable && <ApplicationDecisionStatus application={application} compact />}
+      {familyEmailAction}
       <ApplicationAdmissionOverview
         application={application}
         joiningDate={preview?.joiningDate}

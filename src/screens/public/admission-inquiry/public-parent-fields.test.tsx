@@ -178,7 +178,7 @@ describe('public parent inquiry with real configured fields', () => {
       guardianPhone: '9876543210',
     });
     fireEvent.click(screen.getByRole('button', { name: 'Add as sibling' }));
-    await screen.findByText(/Thank you. Your inquiry has been received/);
+    await screen.findByRole('heading', { name: 'Thank you!' });
     expect(requests).toHaveLength(2);
     expect(requests[1].url).toMatch(/public-token\/verified-parent-submissions$/);
     expect(JSON.parse(String(requests[1].options.body))).toMatchObject({
@@ -223,7 +223,7 @@ describe('public parent inquiry with real configured fields', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Back to form' }));
       expect(screen.getByRole('textbox', { name: 'Student name' })).toHaveValue('Riya');
       fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }));
-      await screen.findByText(/Thank you. Your inquiry has been received/);
+      await screen.findByRole('heading', { name: 'Thank you!' });
       expect(posts).toHaveLength(2);
       expect(posts[1]).toMatch(/public-token$/);
     }
@@ -269,7 +269,7 @@ describe('public parent inquiry with real configured fields', () => {
     fireEvent.click(confirm);
     await screen.findByText('We could not send the inquiry. Please try again.');
     fireEvent.click(confirm);
-    await screen.findByText(/Thank you. Your inquiry has been received/);
+    await screen.findByRole('heading', { name: 'Thank you!' });
     expect(payloads).toHaveLength(2);
     expect(payloads[0]).toMatchObject({
       siblingStudentId: 'second',
@@ -307,7 +307,7 @@ describe('public parent inquiry with real configured fields', () => {
       await openForm();
       completeForm();
       fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }));
-      await screen.findByText(/Thank you. Your inquiry has been received/);
+      await screen.findByRole('heading', { name: 'Thank you!' });
       const post = vi.mocked(fetch).mock.calls.find(([, options]) => options?.method === 'POST');
       const payload = JSON.parse(String(post?.[1]?.body));
       expect(payload).not.toHaveProperty('requestId');
@@ -337,7 +337,7 @@ describe('public parent inquiry with real configured fields', () => {
     expect(screen.getByRole('textbox', { name: 'Sibling interests' })).toBeVisible();
     completeForm();
     fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }));
-    await screen.findByText(/Thank you. Your inquiry has been received/);
+    await screen.findByRole('heading', { name: 'Thank you!' });
     const post = vi.mocked(fetch).mock.calls.find(([, options]) => options?.method === 'POST');
     const payload = JSON.parse(String(post?.[1]?.body));
     expect(payload.formValues.map(({ fieldCode }: { fieldCode: string }) => fieldCode)).toEqual([

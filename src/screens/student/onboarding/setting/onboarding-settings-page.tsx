@@ -78,7 +78,7 @@ export default function OnboardingSettingsPage() {
               onClick={() => canConfigure && createActionRef.current?.()}
               sx={{ whiteSpace: 'nowrap' }}
             >
-              {activeTab === 'gr-number' ? 'Add Series' : 'Add Roll Number Rule'}
+              {activeTab === 'gr-number' ? 'Add Series' : 'Roll Number Rule'}
             </Button>
           </Box>
         </Stack>

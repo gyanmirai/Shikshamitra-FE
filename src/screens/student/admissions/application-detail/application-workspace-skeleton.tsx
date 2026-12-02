@@ -19,8 +19,34 @@ export function ApplicationAssessmentSkeleton({ showHeading = true }: { showHead
         <Skeleton variant="text" width={76} />
       </Stack>
       <FormSectionCard title={<Skeleton width={128} />}>
-        <Skeleton variant="text" width="45%" />
-        <Skeleton variant="rounded" height={32} />
+        <Box sx={{ containerType: 'inline-size' }}>
+          <Box
+            sx={{
+              display: 'grid',
+              gap: 2,
+              '@container (min-width: 728px)': {
+                gridTemplateColumns: 'minmax(0, 1.2fr) minmax(0, 1fr)',
+              },
+            }}
+          >
+            <Stack spacing={1}>
+              <Skeleton variant="text" width={120} />
+              <Box
+                sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1.5 }}
+              >
+                {Array.from({ length: 4 }, (_, index) => (
+                  <Skeleton key={index} variant="text" height={36} width="75%" />
+                ))}
+              </Box>
+            </Stack>
+            <Stack spacing={1}>
+              <Skeleton variant="text" width={80} />
+              <Skeleton variant="text" width={120} />
+              <Skeleton variant="rounded" height={32} />
+              <Skeleton variant="rounded" height={30} width={88} sx={{ alignSelf: 'flex-end' }} />
+            </Stack>
+          </Box>
+        </Box>
       </FormSectionCard>
     </Stack>
   );

@@ -405,13 +405,10 @@ export default function AdmissionCyclesScreen() {
       render: (value, row) => {
         const lifecycle = Number(value) as AdmissionCycleStatus;
         const { windowStatus } = row as AdmissionCycle;
-        const windowClosed = lifecycle === 1 && (windowStatus === 2 || windowStatus === 3);
-        return (
-          <Stack direction="row" gap={0.5} alignItems="center" flexWrap="wrap">
-            <Label color={lifecycleColors[lifecycle]}>{lifecycleLabels[lifecycle]}</Label>
-            {windowClosed && <Label color="warning">Closed</Label>}
-          </Stack>
-        );
+        const displayedStatus = lifecycle === 1 && (windowStatus === 2 || windowStatus === 3)
+          ? 2
+          : lifecycle;
+        return <Label color={lifecycleColors[displayedStatus]}>{lifecycleLabels[displayedStatus]}</Label>;
       },
     },
     {

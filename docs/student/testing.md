@@ -739,7 +739,16 @@ Run the Student permission contract and affected screen suites with one worker, 
 Security editor tests cover the current 32 backend feature groups and 109 unchanged action leaves, including the Student List profile-workflow bundle, collapsed descendants, unsupported Delete actions and role/user override dependencies. See [Security menu-alignment validation](../security/testing.md#student-three-action-permission-contract) for current focused evidence and separate test limitations.
 Browser acceptance must inspect role/user editing and denied/read-only Student screens at desktop and mobile widths using the existing DESIGN.md layout.
 The legacy Student report preview/export client has no matching backend service; the modern Records reports flow is the implemented report surface.
-Notification lists currently contain static empty placeholders; their supported tabs are View-gated and do not claim live notification APIs.
+The Student Notification route opens the rules, templates, and delivery history workspace for Attendance, Admissions, and Onboarding.
+Run `npm run test -- src/screens/student/attendance/notification/index.test.tsx src/screens/student/attendance/reports/attendance-report-deep-link.test.tsx src/components/notification-inbox/notification-inbox.test.tsx src/constants/student-menu.test.ts` for workspace permissions, fixed digest timing, templates and source-scoped history, inbox actions and invalid target handling, and the digest report filter and pagination reset.
+Run `npm run test -- src/screens/student/admissions/application-detail/admission-family-notification-action.test.tsx src/screens/student/admissions/document-verification/application-documents-panel.test.tsx src/screens/student/admissions/review/review-decision-integration.test.tsx` for the family email panels, recovery from a failed context read, changed approval requirements, and review of a new draft after a failed delivery.
+
+For browser acceptance, open all three views with an authorized staff account.
+Open an attendance or leave decision notice from the guardian's web bell and verify the student, dates, status and applicable decision reason inside the inbox.
+From an assigned class teacher's web bell, open a **Register unsubmitted** reminder and verify its division and date.
+Open a **Low attendance digest** and verify the count, Attendance Reports year, division, previous Monday through Sunday dates, and **Below school target only** selection.
+Toggle the filter and verify that the report returns to the first page with the same scope.
+Open **Review Registration** as authorized Admissions staff and confirm the exact application. Open **Open Student Setup** and **Review Login Delivery** as authorized Onboarding staff and confirm the exact setup case and the expanded App Login section on the failure alert.
 
 ### Local role browser verification (2026-10-16)
 

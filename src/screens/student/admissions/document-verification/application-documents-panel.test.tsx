@@ -16,6 +16,31 @@ vi.hoisted(() => {
   process.env.NEXT_PUBLIC_API_URL = 'http://localhost:5000';
 });
 vi.mock('src/routes/hooks', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
+it('offers preparation for a server-eligible reminder in the active document checklist', async () => {
+  mswServer.use(
+    http.get(documentStagePath, () => HttpResponse.json(documentSummary)),
+    http.get(
+      '*/api/student/enrollment/admissions/applications/application-1/family-notifications',
+      () =>
+        HttpResponse.json({
+          data: {
+            canPrepareDecision: false,
+            canPrepareDocumentReminder: true,
+            documentReminderRecipient: 'Robin Parent',
+          },
+        })
+    )
+  );
+  renderDocumentUi(
+    <ApplicationDocumentsPanel applicationId="application-1" stage={documentStage} layout="table" />,
+    ['View', 'Students.Admissions.Applications.View']
+  );
+
+  expect(await screen.findByRole('button', { name: 'Prepare Document Reminder' })).toBeEnabled();
+  expect(screen.getByRole('table', { name: 'Document Requirements table' })).toBeVisible();
+});
+
 describe('applicant document checklist interactions', { timeout: 15000 }, () => {
   it('shows skeletons inside the checklist columns on the first request', async () => {
     let finish!: () => void;
@@ -52,7 +77,7 @@ describe('applicant document checklist interactions', { timeout: 15000 }, () => 
     expect(screen.queryByRole('status', { name: 'Loading Document Checklist' })).not.toBeInTheDocument();
   });
 
-  it('refreshes completed documents from the applicant header without a second toolbar', async () => {
+  it.each([1, 2])('refreshes documents from the applicant header in stage status %s', async (status) => {
     let reads = 0;
     mswServer.use(
       http.get(documentStagePath, () => {
@@ -65,8 +90,8 @@ describe('applicant document checklist interactions', { timeout: 15000 }, () => 
       renderDocumentUi(
         <ApplicationDocumentsPanel
           applicationId="application-1"
-          stage={{ ...documentStage, status: 2 }}
-          historical
+          stage={{ ...documentStage, status }}
+          historical={status === 2}
           layout="table"
           showStageTitle={false}
           headerActions={header}
@@ -227,7 +252,6 @@ describe('applicant document checklist interactions', { timeout: 15000 }, () => 
         expect(onComplete).toHaveBeenCalledOnce();
       } else {
         expect(button).toBeDisabled();
-        await userEvent.hover(screen.getByRole('button', { name: 'Document verification help' }));
         expect(await screen.findByText(blocker)).toBeVisible();
         expect(onComplete).not.toHaveBeenCalled();
       }

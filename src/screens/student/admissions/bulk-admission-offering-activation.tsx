@@ -3,6 +3,7 @@
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { LoadingButton } from 'src/components/loading-button';
 import { Box, Stack, Paper, Button, Typography } from '@mui/material';
 
 import { AdmissionOfferingConfigurationIssues } from './admission-offering-configuration-issues';
@@ -30,15 +31,16 @@ export function BulkAdmissionOfferingActivation({
   if (!count && !activation.busy && !activation.failures.length) return null;
   const blocked = activation.failures.length > 0 && !activation.busy;
   const title = blocked ? 'Offering Activation Needs Changes' : 'Activate Admission Offerings?';
+  const progressLabel = activation.progress
+    ? `Activating (${activation.progress.completed}/${activation.progress.total})…`
+    : 'Activating…';
 
   return (
     <>
       <Paper variant="outlined" sx={{ p: 1, mb: 1, flexShrink: 0 }}>
         <Stack direction="row" alignItems="center" sx={{ flexWrap: 'wrap', gap: 1 }}>
           <Typography variant="body2" sx={{ flex: 1, minWidth: 120 }} role="status">
-            {activation.busy && activation.progress
-              ? `Activating ${activation.progress.completed} of ${activation.progress.total} offerings…`
-              : `${count} ${count === 1 ? 'offering' : 'offerings'} selected`}
+            {`${count} ${count === 1 ? 'offering' : 'offerings'} selected`}
           </Typography>
           <Button
             variant="outlined"
@@ -54,8 +56,7 @@ export function BulkAdmissionOfferingActivation({
             variant="contained"
             size="small"
             startIcon={<Iconify icon="mdi:check-circle-outline" />}
-            loading={activation.busy}
-            disabled={disabled || !count}
+            disabled={activation.busy || disabled || !count}
             onClick={activation.requestActivation}
             sx={{ ml: 'auto', bgcolor: 'text.primary', color: 'background.paper' }}
           >
@@ -74,13 +75,6 @@ export function BulkAdmissionOfferingActivation({
         disableBackdropClick
         disableCancel={activation.busy}
         disableEscapeKeyDown={activation.busy}
-        bodyBusy={activation.busy}
-        compactBody
-        busyLabel={
-          activation.progress
-            ? `Activating ${activation.progress.completed} of ${activation.progress.total} offerings…`
-            : 'Activating offerings…'
-        }
         content={
           <Box id="bulk-offering-activation-description">
             {blocked ? (
@@ -112,16 +106,18 @@ export function BulkAdmissionOfferingActivation({
           </Box>
         }
         action={
-          <Button
+          <LoadingButton
             variant="contained"
             size="small"
             startIcon={<Iconify icon="mdi:check-circle-outline" />}
-            disabled={activation.busy || disabled || !count}
+            loading={activation.busy}
+            loadingPosition="start"
+            disabled={disabled || !count}
             onClick={activation.confirmActivation}
             sx={{ bgcolor: 'text.primary', color: 'background.paper' }}
           >
-            {blocked ? 'Retry activation' : 'Activate'}
-          </Button>
+            {activation.busy ? progressLabel : blocked ? 'Retry activation' : 'Activate'}
+          </LoadingButton>
         }
       />
     </>

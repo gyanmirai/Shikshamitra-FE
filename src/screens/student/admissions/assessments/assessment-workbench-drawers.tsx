@@ -53,7 +53,6 @@ function WorkbenchDrawer({
   closing = false,
   children,
   detailView = false,
-  recordName,
   status,
   helpText,
 }: {
@@ -63,12 +62,10 @@ function WorkbenchDrawer({
   closing?: boolean;
   children: React.ReactNode;
   detailView?: boolean;
-  recordName?: string;
   status?: React.ReactNode;
   helpText?: string;
 }) {
   const titleId = useId();
-  const recordNameId = useId();
   return (
     <Drawer
       anchor="right"
@@ -80,7 +77,6 @@ function WorkbenchDrawer({
         role: 'dialog',
         'aria-modal': true,
         'aria-labelledby': titleId,
-        'aria-describedby': recordName ? recordNameId : undefined,
         sx: {
           width: { xs: 1, sm: detailView ? 720 : 560 },
           maxWidth: 1,
@@ -100,24 +96,17 @@ function WorkbenchDrawer({
         spacing={2}
         sx={detailView ? { px: { xs: 2, sm: 3 }, py: 2, flexShrink: 0 } : { p: 2 }}
       >
-        <Stack sx={{ minWidth: 0 }}>
-          <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap">
-            <Typography
-              id={titleId}
-              variant="h6"
-              component={detailView ? 'h2' : 'h6'}
-              sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
-            >
-              {title}
-            </Typography>
-            {status}
-            {helpText && <InfoTooltipIcon label={`${title} information`} title={helpText} />}
-          </Stack>
-          {recordName && (
-            <Typography id={recordNameId} variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-              {recordName}
-            </Typography>
-          )}
+        <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap" sx={{ minWidth: 0 }}>
+          <Typography
+            id={titleId}
+            variant="h6"
+            component={detailView ? 'h2' : 'h6'}
+            sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
+          >
+            {title}
+          </Typography>
+          {status}
+          {helpText && <InfoTooltipIcon label={`${title} information`} title={helpText} />}
         </Stack>
         <Tooltip title="Close" describeChild arrow>
           <IconButton
@@ -194,15 +183,13 @@ export function AssessmentInsightsDrawer({
 export function AssessmentApplicantDrawer({
   row,
   canViewApplication,
-  canAdvance,
   onAction,
   onOpenApplication,
   onClose,
 }: {
   row: AssessmentRosterItem;
   canViewApplication: boolean;
-  canAdvance: boolean;
-  onAction: (row: AssessmentRosterItem, action: AssessmentAction | 'continue') => void;
+  onAction: (row: AssessmentRosterItem, action: AssessmentAction) => void;
   onOpenApplication: (applicationId: string) => void;
   onClose: () => void;
 }) {
@@ -214,7 +201,7 @@ export function AssessmentApplicantDrawer({
   const assessment = query.currentData;
   const { status } = getAssessmentRosterDisplay(row, latestAssessmentAttempt(row.assessment));
   const blockers = assessmentGuidance(
-    assessment?.blockers.filter((message) => row.isActive || message !== readOnlyMessage) ?? []
+    assessment?.blockers.filter((message) => message !== readOnlyMessage) ?? []
   );
   return (
     <WorkbenchDrawer
@@ -223,7 +210,6 @@ export function AssessmentApplicantDrawer({
       onExited={onExited}
       closing={closing}
       detailView
-      recordName={row.applicantName}
       status={<Label color={assessmentStatusColor(status)}>{assessmentRosterStatusLabel(status, row)}</Label>}
       helpText="View the student's assessment, available actions and recorded attempts."
     >
@@ -252,7 +238,8 @@ export function AssessmentApplicantDrawer({
             )
           }
         >
-          <DetailGrid>
+          <DetailGrid desktopMinWidth={560}>
+            <DetailField label="Student name" value={row.applicantName} labelAppearance="standard" />
             <DetailField
               label="Application number"
               value={row.applicationNumber}
@@ -297,7 +284,6 @@ export function AssessmentApplicantDrawer({
                 {assessment.policy && (
                   <AssessmentPanelActions
                     assessment={{ ...assessment, policy: assessment.policy }}
-                    canAdvance={canAdvance}
                     disabled={query.isFetching}
                     emptyContent={
                       <Typography variant="body2" color="text.secondary">
@@ -306,9 +292,6 @@ export function AssessmentApplicantDrawer({
                     }
                     onAction={(action) =>
                       closeAfterExit(() => onAction({ ...row, assessment }, action))
-                    }
-                    onComplete={() =>
-                      closeAfterExit(() => onAction({ ...row, assessment }, 'continue'))
                     }
                   />
                 )}
@@ -336,12 +319,11 @@ export function AssessmentApplicantDrawer({
               icon={GlobalIcons.history}
               titleTypographyProps={detailSectionHeading}
               sx={detailSectionSx}
-              descriptionTooltip="Previous and current attempts, attendance, results and scheduled session details."
+              descriptionTooltip="Review schedules, attendance and results for each attempt."
             >
-              {!row.isActive && (
+              {!row.isActive && blockers.length > 0 && (
                 <StudentFeedback notificationKey="STU-0285" presentation="inline" severity="info">
                   <Stack spacing={0.5}>
-                    <Typography variant="body2">{readOnlyMessage}</Typography>
                     {blockers.map((message) => (
                       <Typography key={message} variant="body2">
                         {message}

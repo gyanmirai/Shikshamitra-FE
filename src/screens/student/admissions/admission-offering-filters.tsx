@@ -12,6 +12,7 @@ import { useGetClassByMediumQuery } from 'src/redux/class/classApi';
 import { readAcademicFilterIds } from 'src/utils/student-academic-filter-query';
 import { useGetAcademicOrganizationOptionsQuery } from 'src/redux/academicOrganizationOptions/academicOrganizationOptionsApi';
 
+import { AdmissionAcademicMenuPaper } from './admission-board-class-field';
 import { getAdmissionHierarchyOptions } from './admission-hierarchy-options';
 import { studentAcademicFilterRowSx } from '../student-academic-filter-layout';
 
@@ -145,15 +146,8 @@ export function AdmissionOfferingFilters({
               : `${selectedClassIds.length} selected`
           }
           MenuProps={{
-            PaperProps: { sx: { maxHeight: 360, maxWidth: 'calc(100% - 32px)' } },
-            MenuListProps: {
-              sx: {
-                display: 'grid',
-                gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' },
-                '& [data-select-all]': { gridColumn: '1 / -1' },
-                '& .MuiMenuItem-root': { whiteSpace: 'normal' },
-              },
-            },
+            slots: { paper: AdmissionAcademicMenuPaper },
+            PaperProps: { sx: { maxWidth: 'calc(100% - 32px)' } },
           }}
           isLoading={standardsQuery.isFetching && Boolean(values.mediumId)}
           disabled={!values.mediumId || standardsQuery.isError}
