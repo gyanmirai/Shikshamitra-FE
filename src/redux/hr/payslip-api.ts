@@ -108,6 +108,19 @@ export type PayslipCorrection = {
 };
 type CorrectionAction = { id: string; concurrencyStamp: string };
 const tags = [employeeType.salarySlip];
+const registerLayoutsTag = { type: employeeType.salarySlip, id: 'register-layouts' };
+const payslipSettingsTag = { type: employeeType.salarySlip, id: 'document-settings' };
+export type PayrollRegisterSavedLayout = {
+  columns: string[];
+  concurrencyStamp?: string | null;
+};
+
+export type PayrollRegisterLayouts = {
+  school: PayrollRegisterSavedLayout;
+  personal?: PayrollRegisterSavedLayout | null;
+  canManageSchool: boolean;
+};
+
 export const payslipApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getPayslipCorrections: builder.query<PayslipCorrection[], string>({
@@ -202,9 +215,25 @@ export const payslipApi = api.injectEndpoints({
         return { url: '/payroll/payslip-settings/logo', method: 'POST', body };
       },
     }),
+    getPayrollRegisterLayouts: builder.query<PayrollRegisterLayouts, void>({
+      query: () => '/payroll/register-layouts',
+      providesTags: [registerLayoutsTag],
+    }),
+    savePayrollRegisterLayout: builder.mutation<
+      PayrollRegisterSavedLayout,
+      { target: 'school' | 'personal'; layout: PayrollRegisterSavedLayout }
+    >({
+      query: ({ target, layout }) => ({
+        url: `/payroll/register-layouts/${target}`,
+        method: 'PUT',
+        body: layout,
+      }),
+      invalidatesTags: (_, error, { target }) =>
+        error ? [] : target === 'school' ? [registerLayoutsTag, payslipSettingsTag] : [registerLayoutsTag],
+    }),
     getPayslipSettings: builder.query<PayslipSettings, void>({
       query: () => '/payroll/payslip-settings',
-      providesTags: [...tags, instituteSetupType.schoolIdentity],
+      providesTags: [payslipSettingsTag, instituteSetupType.schoolIdentity],
     }),
     previewPayslipSettings: builder.mutation<Blob, SalaryDocumentPresentation>({
       query: (body) => ({
@@ -253,6 +282,8 @@ export const {
   useLazyGetPayslipDocumentPdfQuery,
   useGetPayslipDeliveriesQuery,
   useSendPayslipMutation,
+  useGetPayrollRegisterLayoutsQuery,
+  useSavePayrollRegisterLayoutMutation,
   useGetPayslipSettingsQuery,
   usePreviewPayslipSettingsMutation,
   useSavePayslipSettingsMutation,

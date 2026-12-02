@@ -66,25 +66,61 @@ test('school payroll register groups its controls and filters the issued rows in
   const workspace = page.getByTestId('hr-school-payroll-register');
   const table = workspace.getByRole('table', { name: 'School payroll register Preview table' });
   await expect(workspace.getByRole('group', { name: 'Payroll month' })).toBeVisible();
-  await expect(workspace.getByRole('combobox', { name: 'Document columns' })).toBeVisible();
   await expect(workspace.getByRole('button', { name: 'Refresh preview' })).toBeEnabled();
   await expect(workspace.getByRole('button', { name: 'Columns', exact: true })).toBeVisible();
-  await expect(workspace.getByText('Payroll totals', { exact: true })).toBeVisible();
+  await expect(
+    workspace.getByText('Included finalized payroll totals', { exact: true })
+  ).toBeVisible();
+  await expect(
+    workspace.getByText('2 of 2 staff finalized across the school.', { exact: true })
+  ).toBeVisible();
   await expect(table.getByText('Oct 2026', { exact: true })).toHaveCount(2);
   await expect(table.getByText('Issued', { exact: true })).toHaveCount(2);
   await expect(table.getByText(/₹\s*54,500\.00/)).toBeVisible();
 
   await workspace.getByRole('button', { name: 'Report notes (1)' }).click();
-  await expect(page.getByRole('dialog', { name: 'Report notes' })).toContainText('2 of 2 staff finalized.');
+  await expect(page.getByRole('dialog', { name: 'Report notes' })).toContainText(
+    '2 of 2 staff finalized across the school.'
+  );
   await page.getByRole('button', { name: 'Close report notes' }).click();
   await workspace.getByRole('textbox', { name: 'Search table' }).fill('PAY-002');
   await expect(table.getByText('Synthetic Employee A')).toHaveCount(0);
   await expect(table.getByText('Synthetic Employee B')).toBeVisible();
-  await expect(workspace.getByText('Displayed row totals', { exact: true })).toBeVisible();
+  await expect(
+    workspace.getByText('Included finalized payroll totals', { exact: true })
+  ).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(workspace.getByRole('button', { name: 'Refresh preview' })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test('keeps the personal payroll register column order after reloading', async ({ page }) => {
+  await page.goto('/?view=register&month=2026-10');
+  const workspace = page.getByTestId('hr-school-payroll-register');
+  const table = workspace.getByRole('table', { name: 'School payroll register Preview table' });
+  await expect(table.getByRole('button', { name: 'Sort by PF', exact: true })).toBeVisible();
+  await workspace.getByRole('button', { name: 'Columns', exact: true }).click();
+  const controls = page.getByRole('dialog', { name: 'Payroll register columns' });
+  await controls.getByRole('button', { name: 'Use school layout' }).click();
+  await controls.getByRole('button', { name: 'Move PT up' }).click();
+  const saved = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/register-layouts/personal') && response.request().method() === 'PUT'
+  );
+  await controls.getByRole('button', { name: 'Save personal layout' }).click();
+  expect((await saved).ok()).toBe(true);
+  await expect(controls.getByText('Personal layout', { exact: true })).toBeVisible();
+
+  await page.reload();
+  const headings = table.getByRole('columnheader');
+  await expect
+    .poll(async () => (await headings.allTextContents()).map((value) => value.trim()).slice(-3))
+    .toEqual(['PT', 'PF', 'Document status']);
+  await workspace.getByRole('button', { name: 'Columns', exact: true }).click();
+  await controls.getByRole('checkbox', { name: 'PF', exact: true }).uncheck();
+  await page.keyboard.press('Escape');
+  await expect(table.getByRole('button', { name: 'Sort by PF', exact: true })).toHaveCount(0);
 });
 
 [

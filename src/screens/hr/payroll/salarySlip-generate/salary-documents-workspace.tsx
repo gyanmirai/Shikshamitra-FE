@@ -11,7 +11,6 @@ import { hrPermissions } from 'src/constants/hr-menus';
 import { formatNumber } from 'src/utils/formate_number';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
-import { useGetPayslipSettingsQuery } from 'src/redux/hr/payslip-api';
 import { usePreviewHrReportMutation } from 'src/redux/hr/hrReportsApi';
 import { useId, useRef, useState, useEffect, useCallback } from 'react';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
@@ -29,9 +28,15 @@ import {
   IconButton,
   Typography,
 } from '@mui/material';
+import {
+  useGetPayslipSettingsQuery,
+  useGetPayrollRegisterLayoutsQuery,
+  useSavePayrollRegisterLayoutMutation,
+} from 'src/redux/hr/payslip-api';
 
 import { payslipActionError } from './payslip-action-error';
 import { buildPayslipEmployeeSearch } from './payslip-selection';
+import { PayrollRegisterColumns } from './payroll-register-columns';
 import { usePayrollMonth } from '../payroll-cycle/use-payroll-month';
 import { useHrReportPermissions } from '../../reports/hooks/useHrReportPermissions';
 import { HrReportPreviewTable } from '../../reports/components/HrReportPreviewTable';
@@ -42,6 +47,14 @@ import {
 } from './salary-document-fields';
 
 const statementDefaultColumns = [...mandatorySalaryDocumentColumns, 'status'];
+type RegisterLayout = 'school' | 'personal';
+const registerColumns = (ids?: string[]) => {
+  const supported = new Set<string>(salaryDocumentFields.map(([id]) => id));
+  return [...new Set([
+    ...mandatorySalaryDocumentColumns,
+    ...(ids?.length ? ids : standardSalaryDocumentColumns).filter((id) => supported.has(id)),
+  ])];
+};
 
 export default function SalaryDocumentsWorkspace({
   kind,
@@ -51,12 +64,21 @@ export default function SalaryDocumentsWorkspace({
   active?: boolean;
 }) {
   const permissions = useHrReportPermissions();
+  const statement = kind === 'statement';
   const grants = useSelector((state: RootState) => state.auth.permissions);
   const canReadSettings = hasGrantedPermission(
     grants,
     `${hrPermissions.payroll.generateSalarySlip}.View`
   );
-  const settings = useGetPayslipSettingsQuery(undefined, { skip: !canReadSettings });
+  const settings = useGetPayslipSettingsQuery(undefined, { skip: !statement || !canReadSettings });
+  const layouts = useGetPayrollRegisterLayoutsQuery(undefined, {
+    skip: statement || !permissions.canView || !canReadSettings || !active,
+  });
+  const [saveLayout] = useSavePayrollRegisterLayoutMutation();
+  const [layoutSource, setLayoutSource] = useState<RegisterLayout>();
+  const [editedColumns, setEditedColumns] = useState<string[]>();
+  const activeLayout = layoutSource ?? (layouts.currentData?.personal ? 'personal' : 'school');
+  const visibleRegisterColumns = editedColumns ?? registerColumns(layouts.currentData?.[activeLayout]?.columns);
   const [employee, setEmployee] = useState<{ id: string; label: string } | null>(null);
   const [payrollMonth, setPayrollMonth] = usePayrollMonth();
   const [from, setFrom] = useState(payrollMonth.subtract(5, 'month').format('YYYY-MM'));
@@ -84,13 +106,14 @@ export default function SalaryDocumentsWorkspace({
     },
     [search]
   );
-  const statement = kind === 'statement';
   const title = statement ? 'Employee salary statement' : 'School payroll register';
   const ready = permissions.canView && !!to && (!statement || (!!employee && !!from && from <= to));
   const request: HrReportRequest = {
     reportType: title,
     dataSource: statement ? 'payroll_statement' : 'payroll_register',
-    columns: [...new Set([...mandatorySalaryDocumentColumns, ...columns])],
+    columns: statement
+      ? [...new Set([...mandatorySalaryDocumentColumns, ...columns])]
+      : visibleRegisterColumns,
     page: page.number,
     pageSize: page.size,
     filters: {
@@ -148,7 +171,53 @@ export default function SalaryDocumentsWorkspace({
       refetch: () => setRefresh((value) => value + 1),
     }
   );
-  const preview = previewView.data;
+  const clearHiddenColumnCriteria = (selectedIds: string[]) => {
+    const { filters, sorts, onServerFilter, onServerSort } = previewView.tableProps;
+    const remainingFilters = (filters ?? []).filter((filter) => selectedIds.includes(filter.column));
+    const remainingSorts = (sorts ?? []).filter((sort) => selectedIds.includes(sort.column));
+    if (remainingFilters.length !== filters?.length && filters?.length)
+      onServerFilter?.(remainingFilters);
+    if (remainingSorts.length !== sorts?.length && sorts?.length)
+      onServerSort?.('', remainingSorts);
+  };
+  const editRegisterColumns = (selectedIds: string[]) => {
+    clearHiddenColumnCriteria(selectedIds);
+    setEditedColumns(selectedIds);
+  };
+  const applyRegisterLayout = (source: RegisterLayout) => {
+    clearHiddenColumnCriteria(registerColumns(layouts.currentData?.[source]?.columns));
+    setLayoutSource(source);
+    setEditedColumns(undefined);
+  };
+  const saveRegisterLayout = async (target: RegisterLayout) => {
+    try {
+      await saveLayout({
+        target,
+        layout: {
+          columns: visibleRegisterColumns,
+          concurrencyStamp: layouts.currentData?.[target]?.concurrencyStamp,
+        },
+      }).unwrap();
+    } catch (error) {
+      await layouts.refetch();
+      throw error;
+    }
+    await layouts.refetch().unwrap();
+    setLayoutSource(target);
+    setEditedColumns(undefined);
+  };
+  const result = previewView.data;
+  const preview =
+    !statement && result
+      ? {
+          ...result,
+          // The legacy salary reader appends nonzero deductions for official document previews.
+          columns: (result.columns ?? []).filter((column) => visibleRegisterColumns.includes(column.id)),
+        }
+      : result;
+  const finalizedCoverage = !statement && preview?.queryWarnings?.find((warning) =>
+    /^\d+ of \d+ staff finalized /.test(warning)
+  );
   const loading = previewView.isLoading;
   const hasTableCriteria = Boolean(
     previewView.tableProps.searchTerm ||
@@ -187,9 +256,7 @@ export default function SalaryDocumentsWorkspace({
       : previewView.error
         ? payslipActionError(previewView.error, 'The document preview could not be loaded.')
         : null;
-  const preset = statement
-    ? settings.data?.presentation?.statementColumns
-    : settings.data?.presentation?.registerColumns;
+  const preset = settings.data?.presentation?.statementColumns;
   const columnControl = (
     <TextField
       select
@@ -385,7 +452,6 @@ export default function SalaryDocumentsWorkspace({
         slotProps={{ textField: { size: 'small' } }}
         sx={{ width: { xs: '100%', sm: 220 } }}
       />
-      <Box sx={{ width: { xs: '100%', sm: 220 }, '& > *': { width: 1 } }}>{columnControl}</Box>
       <Stack
         direction="row"
         alignItems="center"
@@ -395,7 +461,6 @@ export default function SalaryDocumentsWorkspace({
         spacing={1}
         sx={{ ml: 'auto' }}
       >
-        {presetButton}
         {refreshButton}
       </Stack>
     </Stack>
@@ -406,9 +471,27 @@ export default function SalaryDocumentsWorkspace({
         operationalProps={{
           ...previewView.tableProps,
           tableId: statement ? 'hr-employee-statement' : 'hr-school-payroll-register',
+          columnsControl: !statement && (
+            <PayrollRegisterColumns
+              columns={visibleRegisterColumns}
+              source={activeLayout}
+              modified={Boolean(editedColumns)}
+              layouts={layouts.currentData}
+              loadFailed={layouts.isError}
+              onChange={editRegisterColumns}
+              onApply={applyRegisterLayout}
+              onSave={saveRegisterLayout}
+              onRetry={() => layouts.refetch()}
+            />
+          ),
           headerContent: (
             <Stack spacing={1.5}>
               {controls}
+              {finalizedCoverage && (
+                <Typography variant="body2" color="text.secondary">
+                  {finalizedCoverage}
+                </Typography>
+              )}
               {preview?.totals && preview.rows.length > 0 && (
                 <Stack
                   direction="row"
@@ -418,11 +501,9 @@ export default function SalaryDocumentsWorkspace({
                   alignItems="baseline"
                 >
                   <Typography variant="subtitle2">
-                    {hasTableCriteria
-                      ? 'Displayed row totals'
-                      : statement
-                        ? 'Period totals'
-                        : preview.totalsLabel || 'Payroll totals'}
+                    {statement
+                      ? hasTableCriteria ? 'Displayed row totals' : 'Period totals'
+                      : 'Included finalized payroll totals'}
                   </Typography>
                   {(['totalEarnings', 'totalDeduction', 'netPay'] as const).map((field) => (
                     <Typography key={field} variant="body2" color="text.secondary">
@@ -438,7 +519,7 @@ export default function SalaryDocumentsWorkspace({
               )}
             </Stack>
           ),
-          exportDisabled: !ready || loading || !preview?.totalCount,
+          exportDisabled: !ready || loading || (!statement && layouts.isLoading) || !preview?.totalCount,
           searchTerm,
           onSearchInputChange: setSearchTerm,
           onClearCriteria: () => {

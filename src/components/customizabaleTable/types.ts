@@ -102,6 +102,7 @@ export interface ICustomizableTableProps {
   exportBusy?: boolean;
   exportDisabled?: boolean;
   showColumns?: boolean;
+  columnsControl?: ReactNode;
   showExport?: boolean;
   showFullScreen?: boolean;
   variant?: 'workspace' | 'embedded';
