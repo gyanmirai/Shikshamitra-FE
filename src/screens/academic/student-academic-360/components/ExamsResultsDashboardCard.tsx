@@ -6,7 +6,7 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { alpha, useTheme } from '@mui/material/styles';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import React, { useRef, useMemo, useState, useEffect, useCallback } from 'react';
+import React, { useId, useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { StudentDetailsDialog } from 'src/screens/examination/resultCreation/ResultCreation';
 import ScheduleExamPreviewDrawer from 'src/screens/examination/scheduleExam/components/ScheduleExamPreviewDrawer';
 import {
@@ -14,13 +14,12 @@ import {
   Tab,
   Card,
   Chip,
-  Grid,
   Tabs,
+  Alert,
   Stack,
   Button,
   Divider,
   Tooltip,
-  Skeleton,
   TextField,
   Typography,
   IconButton,
@@ -29,6 +28,7 @@ import {
   CircularProgress,
 } from '@mui/material';
 
+import { ExamListSkeleton } from './ExamListSkeleton';
 import { getStudentId, getStudentName } from '../types';
 import { Academic360EmptyState } from './Academic360EmptyState';
 import { Academic360SectionHeader } from './Academic360SectionHeader';
@@ -643,6 +643,10 @@ export function ExamsResultsDashboardCard({
   const [localStatusTab, setLocalStatusTab] = useState<'all' | 'upcoming' | 'completed'>('all');
   const [localSearchQuery, setLocalSearchQuery] = useState('');
   const activeStatusTab = filters?.examStatus ?? localStatusTab;
+  const panelId = useId();
+  const activeTabId = `${panelId}-${activeStatusTab}`;
+  const loadingLabel = activeStatusTab === 'all' ? 'Loading exams…' : `Loading ${activeStatusTab} exams…`;
+  const showMetrics = Boolean(summary) || (!isLoading && !isError);
   const searchQuery = filters?.examSearch ?? localSearchQuery;
   const setActiveStatusTab = (examStatus: 'all' | 'upcoming' | 'completed') => onFilterChange
     ? onFilterChange({ examStatus }) : setLocalStatusTab(examStatus);
@@ -793,79 +797,6 @@ export function ExamsResultsDashboardCard({
     setActiveModalExam(null);
   };
 
-  // Loading State
-  if (isLoading) {
-    return (
-      <Card variant="outlined" sx={{ p: 2.5, borderRadius: 2 }}>
-        <Stack spacing={2}>
-          <Stack direction="row" justifyContent="space-between" alignItems="center">
-            <Stack direction="row" spacing={1.5} alignItems="center">
-              <Skeleton variant="rectangular" width={38} height={38} sx={{ borderRadius: 1.5 }} />
-              <Box>
-                <Skeleton variant="text" width={140} height={24} />
-                <Skeleton variant="text" width={180} height={16} />
-              </Box>
-            </Stack>
-            <Skeleton variant="rectangular" width={70} height={24} sx={{ borderRadius: 1 }} />
-          </Stack>
-          <Grid container spacing={1}>
-            {[1, 2, 3, 4].map((i) => (
-              <Grid key={i} size={{ xs: 6, sm: 3 }}>
-                <Skeleton variant="rectangular" height={52} sx={{ borderRadius: 1.5 }} />
-              </Grid>
-            ))}
-          </Grid>
-          <Stack spacing={1.5} sx={{ mt: 1 }}>
-            {[1, 2, 3, 4].map((i) => (
-              <Skeleton key={i} variant="rectangular" height={64} sx={{ borderRadius: 1.5 }} />
-            ))}
-          </Stack>
-        </Stack>
-      </Card>
-    );
-  }
-
-  // Error State
-  if (isError) {
-    return (
-      <Card variant="outlined" sx={{ p: 3, borderRadius: 2, textAlign: 'center' }}>
-        <Stack spacing={1.5} alignItems="center" justifyContent="center">
-          <Box
-            sx={{
-              width: 48,
-              height: 48,
-              borderRadius: '50%',
-              bgcolor: 'error.softBg',
-              color: 'error.main',
-              display: 'grid',
-              placeItems: 'center',
-            }}
-          >
-            <Iconify icon="mdi:alert-circle-outline" width={28} />
-          </Box>
-          <Typography variant="subtitle1" fontWeight={700}>
-            Unable to load exams
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Please check your connection and try again.
-          </Typography>
-          {onRetry && (
-            <Button
-              size="small"
-              variant="outlined"
-              color="primary"
-              onClick={onRetry}
-              startIcon={<Iconify icon="mdi:refresh" width={16} />}
-              sx={{ textTransform: 'none', fontWeight: 600, mt: 1 }}
-            >
-              Retry
-            </Button>
-          )}
-        </Stack>
-      </Card>
-    );
-  }
-
   return (
     <>
       <Card
@@ -880,19 +811,29 @@ export function ExamsResultsDashboardCard({
         <Stack spacing={2}>
           {/* HEADER SECTION */}
           <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1.5}>
-            <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Box sx={{ flex: { xs: '1 1 100%', sm: 1 }, minWidth: 0 }}>
               <Academic360SectionHeader
                 icon={GlobalIcons.rubricFile}
                 title="Exams & Performance"
                 description="Exam schedules, timetable details and student evaluation results by status."
-                action={<Label color="primary" variant="soft" sx={{ fontWeight: 600 }}>
-                    {`${metrics.total} Total Exams`}
-                  </Label>}
               />
             </Box>
 
-            <Stack direction="row" spacing={1.5} alignItems="center">
-              {metrics.average !== null && (
+            <Stack
+              direction="row"
+              gap={1.5}
+              alignItems="center"
+              justifyContent="flex-end"
+              flexWrap="wrap"
+              sx={{ ml: 'auto', '&:empty': { display: 'none' } }}
+            >
+              {showMetrics && (
+                <Label color="primary" variant="soft" sx={{ fontWeight: 600 }}>
+                  {`${metrics.total} Total Exams`}
+                </Label>
+              )}
+
+              {showMetrics && metrics.average !== null && (
                 <Box
                   sx={{
                     py: 0.6,
@@ -957,6 +898,7 @@ export function ExamsResultsDashboardCard({
             spacing={1.5}
           >
             <Tabs
+              aria-label="Exam status"
               value={activeStatusTab}
               onChange={(_e, val) => setActiveStatusTab(val)}
               sx={{
@@ -977,33 +919,43 @@ export function ExamsResultsDashboardCard({
               }}
             >
               <Tab
+                id={`${panelId}-all`}
+                aria-controls={panelId}
                 value="all"
                 label={
                   <Stack direction="row" spacing={0.5} alignItems="center">
                     <span>All</span>
-                    <Chip size="small" label={metrics.total} sx={{ height: 18, fontSize: 10, fontWeight: 700 }} />
+                    {showMetrics && <Chip size="small" label={metrics.total} sx={{ height: 18, fontSize: 10, fontWeight: 700 }} />}
                   </Stack>
                 }
               />
               <Tab
+                id={`${panelId}-upcoming`}
+                aria-controls={panelId}
                 value="upcoming"
                 label={
                   <Stack direction="row" spacing={0.5} alignItems="center">
                     <span>Upcoming</span>
-                    <Label color="info" variant="soft" sx={{ height: 18, fontSize: 10, fontWeight: 700, px: 0.75 }}>
-                      {metrics.upcoming}
-                    </Label>
+                    {showMetrics && (
+                      <Label color="info" variant="soft" sx={{ height: 18, fontSize: 10, fontWeight: 700, px: 0.75 }}>
+                        {metrics.upcoming}
+                      </Label>
+                    )}
                   </Stack>
                 }
               />
               <Tab
+                id={`${panelId}-completed`}
+                aria-controls={panelId}
                 value="completed"
                 label={
                   <Stack direction="row" spacing={0.5} alignItems="center">
                     <span>Completed</span>
-                    <Label color="success" variant="soft" sx={{ height: 18, fontSize: 10, fontWeight: 700, px: 0.75 }}>
-                      {metrics.completed}
-                    </Label>
+                    {showMetrics && (
+                      <Label color="success" variant="soft" sx={{ height: 18, fontSize: 10, fontWeight: 700, px: 0.75 }}>
+                        {metrics.completed}
+                      </Label>
+                    )}
                   </Stack>
                 }
               />
@@ -1015,6 +967,7 @@ export function ExamsResultsDashboardCard({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               slotProps={{
+                htmlInput: { 'aria-label': 'Search exam or subject' },
                 input: {
                   startAdornment: (
                     <InputAdornment position="start">
@@ -1027,82 +980,116 @@ export function ExamsResultsDashboardCard({
             />
           </Stack>
 
-          {/* EXAM LIST / CARDS */}
-          {visibleExams.length > 0 ? (
-            <Stack spacing={1.25}>
-              {visibleExams.map((exam, index) => {
-                const isLastItem = index === visibleExams.length - 1;
-                const key = exam.id || exam.examId || `${exam.examName || 'exam'}-${exam.startDate || exam.examDate || ''}-${index}`;
+          <Box
+            role="status"
+            sx={{
+              position: 'absolute',
+              width: '1px',
+              height: '1px',
+              overflow: 'hidden',
+              clipPath: 'inset(50%)',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {isLoading ? loadingLabel : ''}
+          </Box>
+          <Box id={panelId} role="tabpanel" aria-labelledby={activeTabId} aria-busy={isLoading}>
+            {isLoading ? (
+              <ExamListSkeleton />
+            ) : isError ? (
+              <Alert
+                severity="error"
+                variant="outlined"
+                action={onRetry && (
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="inherit"
+                    onClick={onRetry}
+                    startIcon={<Iconify icon={GlobalIcons.refresh} width={16} />}
+                  >
+                    Retry
+                  </Button>
+                )}
+              >
+                Unable to load exams.
+              </Alert>
+            ) : visibleExams.length > 0 ? (
+              <Stack spacing={1.25}>
+                {visibleExams.map((exam, index) => {
+                  const isLastItem = index === visibleExams.length - 1;
+                  const key = exam.id || exam.examId || `${exam.examName || 'exam'}-${exam.startDate || exam.examDate || ''}-${index}`;
 
-                return (
-                  <ExamCardItem
-                    key={key}
-                    exam={exam}
-                    innerRef={isLastItem ? lastExamRef : null}
-                    onOpenPreview={handleOpenPreviewDrawer}
-                    onOpenResultModal={handleOpenExamModal}
-                  />
-                );
-              })}
+                  return (
+                    <ExamCardItem
+                      key={key}
+                      exam={exam}
+                      innerRef={isLastItem ? lastExamRef : null}
+                      onOpenPreview={handleOpenPreviewDrawer}
+                      onOpenResultModal={handleOpenExamModal}
+                    />
+                  );
+                })}
 
-              {/* Scroll Pagination Spinner / End indicator for fullView */}
-              {fullView && hasMore && (
-                <Stack alignItems="center" justifyContent="center" sx={{ py: 2 }}>
-                  <CircularProgress size={24} thickness={4} />
-                </Stack>
-              )}
+                {/* Scroll Pagination Spinner / End indicator for fullView */}
+                {fullView && hasMore && (
+                  <Stack alignItems="center" justifyContent="center" sx={{ py: 2 }}>
+                    <CircularProgress size={24} thickness={4} />
+                  </Stack>
+                )}
 
-              {fullView && !hasMore && filteredExams.length > PAGE_SIZE && (
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ textAlign: 'center', py: 1.5, display: 'block', fontWeight: 500 }}
-                >
-                  All {filteredExams.length} exams loaded
-                </Typography>
-              )}
+                {fullView && !hasMore && filteredExams.length > PAGE_SIZE && (
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ textAlign: 'center', py: 1.5, display: 'block', fontWeight: 500 }}
+                  >
+                    All {filteredExams.length} exams loaded
+                  </Typography>
+                )}
 
-              {/* Compact view view-all button */}
-              {!fullView && filteredExams.length > 4 && (
-                <Button
-                  fullWidth
-                  size="small"
-                  variant="outlined"
-                  color="inherit"
-                  onClick={() => {
-                    if (onViewAll) onViewAll();
-                    else setShowAllDialog(true);
-                  }}
-                  endIcon={<Iconify icon="mdi:arrow-right" width={16} />}
-                  sx={{ mt: 1, textTransform: 'none', fontWeight: 600 }}
-                >
-                  View all {filteredExams.length} exams
-                </Button>
-              )}
-            </Stack>
-          ) : (
-            <Academic360EmptyState
-              title={
-                searchQuery
-                  ? 'No matching exams found'
-                  : activeStatusTab === 'upcoming'
-                    ? 'No upcoming exams'
-                    : activeStatusTab === 'completed'
-                      ? 'No completed exams'
-                      : 'No exams scheduled'
-              }
-              description={
-                searchQuery
-                  ? `No exams found matching "${searchQuery}". Try a different keyword.`
-                  : activeStatusTab === 'upcoming'
-                    ? 'There are no active or upcoming exams currently scheduled.'
-                    : activeStatusTab === 'completed'
-                      ? 'No examination results have been completed or published yet.'
-                      : 'Upcoming exams and results will appear here as soon as they are configured.'
-              }
-              compact
-            />
-          )}
+                {/* Compact view view-all button */}
+                {!fullView && filteredExams.length > 4 && (
+                  <Button
+                    fullWidth
+                    size="small"
+                    variant="outlined"
+                    color="inherit"
+                    onClick={() => {
+                      if (onViewAll) onViewAll();
+                      else setShowAllDialog(true);
+                    }}
+                    endIcon={<Iconify icon="mdi:arrow-right" width={16} />}
+                    sx={{ mt: 1, textTransform: 'none', fontWeight: 600 }}
+                  >
+                    View all {filteredExams.length} exams
+                  </Button>
+                )}
+              </Stack>
+            ) : (
+              <Academic360EmptyState
+                title={
+                  searchQuery
+                    ? 'No matching exams found'
+                    : activeStatusTab === 'upcoming'
+                      ? 'No upcoming exams'
+                      : activeStatusTab === 'completed'
+                        ? 'No completed exams'
+                        : 'No exams scheduled'
+                }
+                description={
+                  searchQuery
+                    ? `No exams found matching "${searchQuery}". Try a different keyword.`
+                    : activeStatusTab === 'upcoming'
+                      ? 'There are no active or upcoming exams currently scheduled.'
+                      : activeStatusTab === 'completed'
+                        ? 'No examination results have been completed or published yet.'
+                        : 'Upcoming exams and results will appear here as soon as they are configured.'
+                }
+                compact
+              />
+            )}
+          </Box>
         </Stack>
       </Card>
 
