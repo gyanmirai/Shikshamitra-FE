@@ -33,6 +33,7 @@ import {
   TextField,
   IconButton,
   Typography,
+  InputAdornment,
   FormHelperText,
   FormControlLabel,
 } from '@mui/material';
@@ -85,6 +86,7 @@ type Props = {
   onSelectionStateChange?: (state: StudentOnboardingPortalAccountsSelection) => void;
   parentValidationAttempt?: number;
   compact?: boolean;
+  taskDrawer?: boolean;
 };
 type AccountType = StudentCredentialsRecipient['accountType'];
 const relationshipLabels = {
@@ -100,6 +102,10 @@ const relationshipLabel = (recipient: StudentCredentialsRecipient) =>
 const emailSchema = Yup.string().trim().email().max(256).required();
 const queued = (recipient?: StudentCredentialsRecipient) =>
   ['Pending', 'Processing'].includes(recipient?.delivery?.status ?? '');
+const activationRequired = (reason?: string | null) =>
+  /must be actively enrolled|activate .*enrollment before|complete enrollment activation before|^activate the student first\.$/i.test(
+    reason ?? ''
+  );
 const compactRecipientColumns = 'minmax(0, 1fr) minmax(0, 1fr) 11.5rem 64px';
 const recipientKey = (recipient: StudentCredentialsRecipient) =>
   `${recipient.accountType}:${recipient.relationship}`;
@@ -138,6 +144,7 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
       onSelectionStateChange,
       parentValidationAttempt = 0,
       compact = false,
+      taskDrawer = false,
     }: Props,
     ref
   ) => {
@@ -480,6 +487,14 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
       accessReady &&
       (!student.studentEnrollmentId || chosen.every((recipient) => eligible(recipient)));
     const needsActivation = compact && !student.studentEnrollmentId && chosen.length > 0;
+    const drawerActivationBlocked =
+      taskDrawer &&
+      canManage &&
+      !credentials.isError &&
+      [studentRecipient, adult].some(
+        (recipient) =>
+          recipient && !eligible(recipient) && activationRequired(recipient.blockedReason)
+      );
     useEffect(() => {
       onSelectionStateChange?.({
         selectedCount,
@@ -911,7 +926,9 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
         ? editable
           ? email
             ? 'Enter a valid email, such as name@example.com.'
-            : 'Add an email before sending login details.'
+            : taskDrawer
+              ? undefined
+              : 'Add an email before sending login details.'
           : email
             ? 'The saved email is invalid. Correct it in Student Records, then refresh.'
             : `No email is saved for this ${isAdult ? relationshipLabels[recipient?.relationship || 'guardian'].toLowerCase() : 'student'}. Add their own email in Student Records, then refresh.`
@@ -939,11 +956,7 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
                   : 'Login details cannot be sent yet. Review the onboarding requirements.')
               : undefined;
       const accepted = queued(recipient) || delivery?.status === 'Sent';
-      const activationReason =
-        needsActivation &&
-        /must be actively enrolled|activate .*enrollment before|complete enrollment activation before/i.test(
-          reason || ''
-        );
+      const activationReason = (taskDrawer || needsActivation) && activationRequired(reason);
       const error = accepted ? undefined : errors[key];
       const failed = !accepted && Boolean(error || delivery?.status === 'Failed');
       const retryAllowed =
@@ -1008,6 +1021,11 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
                   !(existingLoginFound && canLink)))
             ? getOnboardingMessage(reason, 'Review the login requirements before sending.')
             : undefined;
+      const drawerEmailEdit = taskDrawer && editable && Boolean(email);
+      const editEmail = () => {
+        setConfirmation('');
+        setEmailEditor(recipient ?? null);
+      };
       const emailActionLabel = `${email ? 'Update' : 'Add'} ${isAdult && recipient ? relationshipLabel(recipient) : 'Student'} email`;
       return (
         <Stack
@@ -1095,42 +1113,44 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
                   </Box>
                 }
               />
-              <CustomTooltip
-                title={
-                  needsParentReview
-                    ? parentReviewMessage
-                    : reason
-                      ? getOnboardingMessage(
-                          reason,
-                          'Review the login requirements before sending.'
-                        )
-                      : delivery?.status === 'Sent'
-                        ? `Accepted by the email sender; inbox delivery is not confirmed${delivery.sentAt ? ` · ${fDateTime(delivery.sentAt, formatStr.split.dateTime)}` : ''}`
-                        : 'Saved app login email'
-                }
-              >
-                <Label
-                  role="status"
-                  sx={
-                    compact
-                      ? {
-                          gridColumn: { xs: 2, md: 3 },
-                          gridRow: 1,
-                          justifySelf: 'start',
-                          maxWidth: '100%',
-                          height: 'auto',
-                          minHeight: 24,
-                          whiteSpace: 'normal',
-                          lineHeight: 1.3,
-                          overflowWrap: 'anywhere',
-                        }
-                      : undefined
+              {(!taskDrawer || accessOff || accepted || failed || needsParentReview) && (
+                <CustomTooltip
+                  title={
+                    needsParentReview
+                      ? parentReviewMessage
+                      : reason && !(taskDrawer && activationReason)
+                        ? getOnboardingMessage(
+                            reason,
+                            'Review the login requirements before sending.'
+                          )
+                        : delivery?.status === 'Sent'
+                          ? `Accepted by the email sender; inbox delivery is not confirmed${delivery.sentAt ? ` · ${fDateTime(delivery.sentAt, formatStr.split.dateTime)}` : ''}`
+                          : 'Saved app login email'
                   }
-                  color={status.color}
                 >
-                  {status.text}
-                </Label>
-              </CustomTooltip>
+                  <Label
+                    role="status"
+                    sx={
+                      compact
+                        ? {
+                            gridColumn: { xs: 2, md: 3 },
+                            gridRow: 1,
+                            justifySelf: 'start',
+                            maxWidth: '100%',
+                            height: 'auto',
+                            minHeight: 24,
+                            whiteSpace: 'normal',
+                            lineHeight: 1.3,
+                            overflowWrap: 'anywhere',
+                          }
+                        : undefined
+                    }
+                    color={status.color}
+                  >
+                    {status.text}
+                  </Label>
+                </CustomTooltip>
+              )}
             </Stack>
             <Stack
               direction={{ xs: 'column', sm: 'row' }}
@@ -1226,7 +1246,29 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
                       label={isAdult ? 'Parent / guardian email' : 'Student email'}
                       value={email}
                       disabled={busy}
-                      slotProps={{ input: { readOnly: true } }}
+                      slotProps={{
+                        input: {
+                          readOnly: true,
+                          endAdornment: drawerEmailEdit && (
+                            <InputAdornment position="end">
+                              <CustomTooltip title={emailActionLabel}>
+                                <span>
+                                  <IconButton
+                                    type="button"
+                                    size="small"
+                                    aria-label={emailActionLabel}
+                                    disabled={busy || unavailable}
+                                    onClick={editEmail}
+                                    sx={{ width: 44, height: 44 }}
+                                  >
+                                    <Iconify icon={GlobalIcons.edit} width={16} />
+                                  </IconButton>
+                                </span>
+                              </CustomTooltip>
+                            </InputAdornment>
+                          ),
+                        },
+                      }}
                       error={showEmailError}
                       helperText={emailError}
                     />
@@ -1234,6 +1276,7 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
                 )}
               </Box>
               {editable &&
+                !drawerEmailEdit &&
                 (compact ? (
                   <Box
                     sx={{
@@ -1250,10 +1293,7 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
                           aria-label={emailActionLabel}
                           sx={{ border: 1, borderColor: 'divider', borderRadius: 1 }}
                           disabled={busy || unavailable}
-                          onClick={() => {
-                            setConfirmation('');
-                            setEmailEditor(recipient!);
-                          }}
+                          onClick={editEmail}
                         >
                           <Iconify icon={email ? 'mdi:pencil-outline' : 'mdi:plus'} width={18} />
                         </IconButton>
@@ -1265,13 +1305,15 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
                     type="button"
                     variant="outlined"
                     size="small"
-                    startIcon={<Iconify icon="mdi:pencil-outline" width={18} />}
+                    startIcon={
+                      <Iconify
+                        icon={taskDrawer ? GlobalIcons.edit : 'mdi:pencil-outline'}
+                        width={18}
+                      />
+                    }
                     disabled={busy || unavailable}
                     sx={{ flexShrink: 0, alignSelf: { xs: 'flex-end', sm: 'flex-start' } }}
-                    onClick={() => {
-                      setConfirmation('');
-                      setEmailEditor(recipient!);
-                    }}
+                    onClick={editEmail}
                   >
                     {email ? 'Update email' : 'Add email'}
                   </Button>
@@ -1501,6 +1543,15 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
     };
     return (
       <Stack spacing={1} sx={{ minWidth: 0 }}>
+        {drawerActivationBlocked && (
+          <StudentFeedback
+            notificationKey="app-login-activation"
+            scopeKey={student.id}
+            severity="warning"
+          >
+            Activate the student before sending login details.
+          </StudentFeedback>
+        )}
         {credentials.isError && (
           <StudentFeedback notificationKey="STU-1013" presentation="toast" severity="error">
             Credentials could not be refreshed. Refresh again before sending.
@@ -1527,7 +1578,7 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
               sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}
             >
               <Stack spacing={1.5}>
-                {!compact && (
+                {!compact && !taskDrawer && (
                   <Typography variant="body2" color="text.secondary">
                     Choose who should receive their own login details.
                   </Typography>
@@ -1591,7 +1642,7 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
                 Use Save &amp; Activate first, then send login details.
               </Typography>
             ) : null}
-            {!compact && (
+            {!compact && !taskDrawer && (
               <FormHelperText sx={{ m: 0 }}>
                 Each selected person receives a separate email using their own saved login.
               </FormHelperText>

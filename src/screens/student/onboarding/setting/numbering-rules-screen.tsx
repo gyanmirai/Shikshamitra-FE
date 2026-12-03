@@ -198,7 +198,7 @@ function NumberingRulesScreen({
   const { embedded: guideEmbedded } = useStudentSetupEmbedding();
   const { permissions } = useSelector((state: RootState) => state.auth);
   const canConfigure = hasGrantedPermission(permissions, studentPermissions.onboarding.configure);
-  const canDelete = isGr && hasGrantedPermission(permissions, studentPermissions.onboarding.delete);
+  const canDelete = hasGrantedPermission(permissions, studentPermissions.onboarding.delete);
   const router = useRouter();
   const filters = useOnboardingAcademicStructure({ includeCampuses: false });
   const {
@@ -210,8 +210,15 @@ function NumberingRulesScreen({
     deleteGrNumberRule,
     deletableGrNumberRuleIds,
     grNumberRuleDeleteBlockReasons,
+    deleteRollNumberRule,
+    deletableRollNumberRuleIds,
+    rollNumberRuleDeleteBlockReasons,
   } = useOnboardingSettings();
-  const showDelete = canDelete && !isInherited && Boolean(deleteGrNumberRule);
+  const deleteNumberingRule = isGr ? deleteGrNumberRule : deleteRollNumberRule;
+  const deletableRuleIds = isGr ? deletableGrNumberRuleIds : deletableRollNumberRuleIds;
+  const deleteBlockReasons = isGr ? grNumberRuleDeleteBlockReasons : rollNumberRuleDeleteBlockReasons;
+  const showDelete = canDelete && !isInherited && Boolean(deleteNumberingRule);
+  const ruleNoun = isGr ? 'GR series' : 'roll number rule';
   const configurations = isGr
     ? settings.grNumber.configurations
     : settings.rollNumber.configurations;
@@ -476,30 +483,32 @@ function NumberingRulesScreen({
   };
   const rowName = (configuration: Configuration) =>
     'name' in configuration ? configuration.name : configuration.className;
-  const deleteSeries = async () => {
+  const deleteRule = async () => {
     if (
-      !showDelete || !deleteGrNumberRule || !pendingDelete || deleteRequest.current ||
-      !deletableGrNumberRuleIds?.includes(pendingDelete.id)
+      !showDelete || !deleteNumberingRule || !pendingDelete || deleteRequest.current ||
+      !deletableRuleIds?.includes(pendingDelete.id)
     ) return;
     deleteRequest.current = true;
     setDeleting(true);
     try {
-      await deleteGrNumberRule(pendingDelete.id);
+      await deleteNumberingRule(pendingDelete.id);
       setPendingDelete(null);
-      shikshaMitraToast.success({ message: 'GR number series deleted.' });
+      shikshaMitraToast.success({ message: isGr ? 'GR number series deleted.' : 'Roll number rule deleted.' });
     } catch (error) {
       const problem = parseApiProblemDetail(error);
       const code = problem.errorCode?.replaceAll(':', '.');
       const status = error && typeof error === 'object' && 'status' in error ? error.status : undefined;
       const inUse = code === 'Students.Onboarding.IdentifierSeriesInUse';
       const stale = status === 404 || status === 409 || code === 'Students.Onboarding.ConcurrencyConflict';
-      shikshaMitraToast.error({
-        message: inUse
+      const fallback = `Could not delete the ${ruleNoun}. Try again.`;
+      let message = getOnboardingErrorMessage(error, fallback);
+      if (stale) message = `This ${ruleNoun} has changed. Review the refreshed settings before trying again.`;
+      if (inUse) {
+        message = isGr
           ? 'This GR series is linked to a student or another version.'
-          : stale
-            ? 'This GR series has changed. Review the refreshed settings before trying again.'
-            : getOnboardingErrorMessage(error, 'Could not delete the GR number series. Try again.'),
-      });
+          : 'This roll number rule may have been used or has a dependent version.';
+      }
+      shikshaMitraToast.error({ message });
       if (inUse || stale) setPendingDelete(null);
     } finally {
       deleteRequest.current = false;
@@ -577,8 +586,11 @@ function NumberingRulesScreen({
           });
         }
         if (showDelete) {
-          const eligible = deletableGrNumberRuleIds?.includes(configuration.id);
-          const reason = grNumberRuleDeleteBlockReasons?.[configuration.id];
+          const eligible = deletableRuleIds?.includes(configuration.id);
+          const reason = deleteBlockReasons?.[configuration.id];
+          const inUseTooltip = isGr
+            ? 'Students are linked to this series.'
+            : 'This rule may have been used to assign roll numbers.';
           actions.push({
             id: 'delete',
             label: 'Delete',
@@ -587,9 +599,9 @@ function NumberingRulesScreen({
             color: 'error.main',
             disabled: busy || !eligible,
             tooltip: reason === 'InUse'
-              ? 'Students are linked to this series.'
+              ? inUseTooltip
               : reason === 'DependentVersion'
-                ? 'Another version depends on this series.'
+                ? `Another version depends on this ${ruleNoun}.`
                 : !eligible ? 'Delete availability could not be confirmed.' : undefined,
             onClick: () => {
               dismissPublishWarning();
@@ -880,7 +892,7 @@ function NumberingRulesScreen({
         <ConfirmDialog
           open
           icon="error"
-          title="Delete GR Number Series?"
+          title={`Delete ${ruleTitle}?`}
           disableCancel={deleting}
           onClose={() => {
             if (!deleteRequest.current) setPendingDelete(null);
@@ -892,9 +904,9 @@ function NumberingRulesScreen({
               variant="contained"
               color="error"
               loading={deleting}
-              disabled={!deletableGrNumberRuleIds?.includes(pendingDelete.id)}
+              disabled={!deletableRuleIds?.includes(pendingDelete.id)}
               startIcon={<Iconify icon={GlobalIcons.delete} />}
-              onClick={deleteSeries}
+              onClick={deleteRule}
             >
               Delete
             </LoadingButton>

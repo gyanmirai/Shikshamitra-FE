@@ -1,10 +1,13 @@
 'use client';
 
+import type { AssignmentContext } from 'src/redux/finance/studentFeeAssignment';
 import type { IData, IParams, IColumn } from 'src/components/customizabaleTable/types';
 
 import { useMemo } from 'react';
 import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import CustomTooltip from 'src/components/custom-tooltip';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -22,20 +25,49 @@ import {
 } from '@mui/material';
 
 import StudentPendingTasks from './student-pending-tasks';
+import { getFinanceFeeStatus } from './student-setup-fee-status';
 import StudentPhotoAvatar from '../../components/student-photo-avatar';
 import StudentSetupDivisionEditor from './student-setup-division-editor';
 import { hasAssignedDivision, type StudentSetupView } from './student-setup-view';
-import { studentSetupSortFields, studentSetupStatusOptions } from './student-setup-worklist-config';
+import { getStudentPendingTasks, getStudentSetupSummary } from './student-setup-summary';
 import {
-  accountStatusMeta,
-  onboardingStageMeta,
   type StudentOnboardingItem,
+  type OnboardingAccountStatus,
 } from './student-onboarding-model';
 import {
-  getStudentPendingTasks,
-  getStudentSetupSummary,
-  getStudentSetupStatusDisplayLabel,
-} from './student-setup-summary';
+  studentSetupSortFields,
+  studentSetupStatusOptions,
+  getStudentSetupWorklistStatus,
+} from './student-setup-worklist-config';
+
+import type { StudentSetupAssignmentResult } from './student-setup-assignment-model';
+
+const needsAttention = { label: 'Needs attention', color: 'error' } as const;
+
+function getAppLoginStatus(status: OnboardingAccountStatus, failed: boolean) {
+  if (status === 'not-required') return { label: 'Not required' } as const;
+  if (failed || status === 'not-connected') return needsAttention;
+  return status === 'ready'
+    ? ({ label: 'Ready', color: 'success' } as const)
+    : ({ label: 'Pending', color: 'warning' } as const);
+}
+
+function NumberLock({ numberType }: { numberType: 'GR number' | 'Roll number' }) {
+  const label = `${numberType} is locked`;
+  return (
+    <Tooltip title={label}>
+      <Box
+        component="span"
+        role="img"
+        aria-label={label}
+        tabIndex={0}
+        sx={{ display: 'inline-flex', color: 'text.secondary' }}
+      >
+        <Iconify icon={GlobalIcons.lockIcon} width={16} aria-hidden />
+      </Box>
+    </Tooltip>
+  );
+}
 
 export default function StudentSetupTable({
   rows,
@@ -57,15 +89,23 @@ export default function StudentSetupTable({
   someStudentsSelected,
   onToggleAll,
   showSelection = false,
+  divisionEditorIds = [],
+  divisionChoices,
+  focusedDivisionStudentId,
+  feeConfirmationErrors,
+  feeAssignments,
+  feeAssignmentsLoading,
+  onAssignDivision,
+  onChangeEnrolledDivision,
   manualEditing = false,
   editableIds = [],
   manualValues = {},
   manualErrors = {},
-  manualBlockers = {},
   assignmentMessages = {},
   onManualChange,
   onManualBlur,
   assignmentBusy = false,
+  selectionLocked = false,
   totalCount,
   page,
   rowsPerPage,
@@ -98,15 +138,23 @@ export default function StudentSetupTable({
   someStudentsSelected: boolean;
   onToggleAll: () => void;
   showSelection?: boolean;
+  divisionEditorIds?: string[];
+  divisionChoices?: { id: string; name: string }[];
+  focusedDivisionStudentId?: string | null;
+  feeConfirmationErrors?: Record<string, true>;
+  feeAssignments?: ReadonlyMap<string, AssignmentContext['status']>;
+  feeAssignmentsLoading?: boolean;
+  onAssignDivision?: (studentId: string) => void;
+  onChangeEnrolledDivision?: (studentId: string) => void;
   manualEditing?: boolean;
   editableIds?: string[];
   manualValues?: Record<string, string>;
   manualErrors?: Record<string, string | undefined>;
-  manualBlockers?: Record<string, string>;
-  assignmentMessages?: Record<string, { status: 'saved' | 'skipped' | 'failed'; message: string }>;
+  assignmentMessages?: Record<string, Pick<StudentSetupAssignmentResult, 'status' | 'message'>>;
   onManualChange?: (id: string, value: string) => void;
   onManualBlur?: (id: string) => void;
   assignmentBusy?: boolean;
+  selectionLocked?: boolean;
   totalCount: number;
   page: number;
   rowsPerPage: number;
@@ -132,43 +180,39 @@ export default function StudentSetupTable({
             : view === 'gr-number'
               ? student.grNo != null
               : student.rollNo != null;
-        const baseline =
-          view === 'division'
-            ? student.divisionId
-            : view === 'gr-number'
-              ? student.grNo
-              : student.rollNo;
-        const changed =
-          manualEditing &&
-          editableIds.includes(student.id) &&
-          String(manualValues[student.id] ?? '').trim() !== String(baseline ?? '');
-        const locked =
-          view === 'gr-number'
-            ? student.grNumberLocked
-            : view === 'roll-number' && student.rollNumberLocked;
         const hasError = Boolean(
           manualErrors[student.id] || assignmentMessages[student.id]?.status === 'failed'
         );
+        const failedCheck = (key: string) =>
+          student.readinessItems.some((check) => check.key === key && check.status === 'failed');
+        const feeStatus = student.studentEnrollmentId
+          ? feeAssignmentsLoading
+            ? ({ label: '—', color: 'default' } as const)
+            : getFinanceFeeStatus(feeAssignments?.get(student.studentId ?? ''))
+          : feeConfirmationErrors?.[student.id] || failedCheck('fee_structure')
+            ? needsAttention
+            : student.feeStructureConfirmed
+              ? ({ label: 'Confirmed', color: 'success' } as const)
+              : ({ label: 'Not confirmed', color: 'warning' } as const);
+        const studentLogin = getAppLoginStatus(
+          student.studentAccountStatus,
+          failedCheck('student-account')
+        );
+        const guardianLogin = getAppLoginStatus(
+          student.guardianAccountStatus,
+          failedCheck('guardian-account')
+        );
+        const setupStatus = getStudentSetupWorklistStatus(student.status);
         return {
           ...student,
           assignmentStatus: hasError
-            ? 'Needs attention'
-            : changed
-              ? 'Not saved'
-              : assigned
-                ? locked
-                  ? 'Locked'
-                  : 'Assigned'
-                : view === 'gr-number' && student.grPreview
-                  ? 'Preview only'
-                  : 'Pending',
-          assignmentStatusColor: hasError
-            ? 'error'
-            : changed
-              ? 'warning'
-              : assigned
-                ? 'success'
-                : 'warning',
+            ? needsAttention.label
+            : assigned
+              ? 'Assigned'
+              : 'Not assigned',
+          assignmentStatusColor: hasError ? needsAttention.color : assigned ? 'success' : 'warning',
+          feesTask: feeStatus.label,
+          feesTaskColor: feeStatus.color,
           setup,
           pendingTasks,
           placement: `${student.standardName} / ${student.divisionName}`,
@@ -177,15 +221,15 @@ export default function StudentSetupTable({
           rollNumberTask: student.rollNo ?? 0,
           divisionTask: `${student.standardName} / ${student.divisionName}`,
           pendingWork: pendingTasks.map((task) => task.label).join('; ') || setup.pendingText,
-          accounts: `Student: ${accountStatusMeta[student.studentAccountStatus].label} · Parent / guardian: ${accountStatusMeta[student.guardianAccountStatus].label}`,
-          statusLabel:
-            view === 'readiness'
-              ? getStudentSetupStatusDisplayLabel(student.status)
-              : onboardingStageMeta[student.status].label,
+          studentLogin,
+          guardianLogin,
+          accounts: `Student: ${studentLogin.label} · Parent / guardian: ${guardianLogin.label}`,
+          statusLabel: setupStatus.label,
+          statusLabelColor: setupStatus.color,
           enrollmentStatusLabel: student.studentEnrollmentId ? 'Active' : 'Not active',
         };
       }),
-    [rows, view, manualEditing, editableIds, manualValues, manualErrors, assignmentMessages]
+    [rows, view, manualErrors, assignmentMessages, feeConfirmationErrors, feeAssignments, feeAssignmentsLoading]
   );
 
   const columns = useMemo<IColumn[]>(() => {
@@ -205,6 +249,7 @@ export default function StudentSetupTable({
             indeterminate={someStudentsSelected}
             disabled={
               assignmentBusy ||
+              selectionLocked ||
               manualEditing ||
               !rows.some(
                 (row) =>
@@ -223,6 +268,7 @@ export default function StudentSetupTable({
             checked={selectedStudentIds.includes(String(row.id))}
             disabled={
               assignmentBusy ||
+              selectionLocked ||
               manualEditing ||
               row.source !== 'onboarding-case' ||
               Boolean(row.studentEnrollmentId) ||
@@ -291,9 +337,11 @@ export default function StudentSetupTable({
               ) : (
                 <Typography variant="subtitle2">{value}</Typography>
               )}
-              <Typography variant="caption" color="text.secondary" noWrap>
-                {row.applicationNumber}
-              </Typography>
+              {row.grNo != null && row.grNo !== '' && (
+                <Typography variant="caption" color="text.secondary" noWrap>
+                  {row.grNo}
+                </Typography>
+              )}
             </Stack>
           </Stack>
         ),
@@ -378,11 +426,9 @@ export default function StudentSetupTable({
         id: 'feesTask',
         label: 'Fee structure',
         minWidth: 170,
-        render: (_value, row) => (
-          <Label color={row.feeStructureConfirmed ? 'success' : 'warning'}>
-            {row.feeStructureConfirmed ? 'Confirmed' : 'Pending'}
-          </Label>
-        ),
+        sticky: true,
+        stickyPosition: 'right',
+        render: (value, row) => <Label color={row.feesTaskColor}>{value}</Label>,
       },
       {
         id: 'grNumberTask',
@@ -394,10 +440,18 @@ export default function StudentSetupTable({
           const value = hasCommittedValue ? row.grNo : row.grPreview;
 
           return (
-            <Stack spacing={0.5} alignItems="flex-start">
+            <Stack
+              spacing={0.5}
+              justifyContent="center"
+              sx={{ width: 180, minHeight: 40, overflowWrap: 'anywhere' }}
+            >
               {view === 'gr-number' && manualEditing && editableIds.includes(String(row.id)) ? (
-                <ShakingTextField error={Boolean(manualErrors[String(row.id)])}>
+                <ShakingTextField
+                  error={Boolean(manualErrors[String(row.id)])}
+                  animateOnError={false}
+                >
                   <TextField
+                    fullWidth
                     size="small"
                     label="GR number"
                     value={manualValues[String(row.id)] ?? ''}
@@ -405,48 +459,30 @@ export default function StudentSetupTable({
                     onChange={(event) => onManualChange?.(String(row.id), event.target.value)}
                     onBlur={() => onManualBlur?.(String(row.id))}
                     error={Boolean(manualErrors[String(row.id)])}
-                    helperText={manualErrors[String(row.id)]}
                     slotProps={{
                       htmlInput: { 'aria-label': `GR number for ${String(row.studentName)}` },
                     }}
                   />
                 </ShakingTextField>
               ) : (
-                <Typography variant="body2" fontWeight={hasCommittedValue ? 700 : 500}>
-                  {value ?? 'Not assigned'}
-                </Typography>
-              )}
-              {view !== 'gr-number' && (
-                <Label
-                  variant="soft"
-                  color={hasCommittedValue ? 'success' : row.grPreview ? 'info' : 'warning'}
-                >
-                  {hasCommittedValue
-                    ? row.grNumberLocked
-                      ? 'Locked'
-                      : 'Assigned'
-                    : row.grPreview
-                      ? 'Preview only'
-                      : 'Pending'}
-                </Label>
-              )}
-              {view === 'gr-number' && manualEditing && manualBlockers[String(row.id)] && (
-                <Typography variant="caption" color="text.secondary">
-                  {manualBlockers[String(row.id)]}
-                </Typography>
-              )}
-              {view === 'gr-number' && assignmentMessages[String(row.id)] && (
-                <Typography
-                  variant="caption"
-                  role={assignmentMessages[String(row.id)].status === 'failed' ? 'alert' : 'status'}
-                  color={
-                    assignmentMessages[String(row.id)].status === 'failed'
-                      ? 'error.main'
-                      : 'text.secondary'
-                  }
-                >
-                  {assignmentMessages[String(row.id)].message}
-                </Typography>
+                <Stack direction="row" spacing={0.75} alignItems="center">
+                  <Typography variant="body2" fontWeight={hasCommittedValue ? 700 : 500}>
+                    {hasCommittedValue && row.studentEnrollmentId && !row.grNumberLocked ? (
+                      <CustomTooltip
+                        title="This GR number was finalized at enrollment and is read-only in Student Setup."
+                        describeChild
+                      >
+                        <Box component="span" tabIndex={0}>
+                          {value}
+                        </Box>
+                      </CustomTooltip>
+                    ) : (
+                      (value ?? '—')
+                    )}
+                    {!hasCommittedValue && row.grPreview && ' (preview)'}
+                  </Typography>
+                  {hasCommittedValue && row.grNumberLocked && <NumberLock numberType="GR number" />}
+                </Stack>
               )}
             </Stack>
           );
@@ -459,12 +495,26 @@ export default function StudentSetupTable({
         filterType: 'number',
         render: (_value, row) => {
           const hasCommittedValue = row.rollNo !== undefined && row.rollNo !== null;
+          const needsDivision = view === 'roll-number' && !hasCommittedValue && !row.divisionId;
+          const canAssignDivision =
+            onAssignDivision &&
+            row.source === 'onboarding-case' &&
+            !row.studentEnrollmentId &&
+            ![4, 5, 6].includes(row.backendStatus ?? -1);
 
           return (
-            <Stack spacing={0.5} alignItems="flex-start">
+            <Stack
+              spacing={0.5}
+              justifyContent="center"
+              sx={{ width: 150, minHeight: 40, overflowWrap: 'anywhere' }}
+            >
               {view === 'roll-number' && manualEditing && editableIds.includes(String(row.id)) ? (
-                <ShakingTextField error={Boolean(manualErrors[String(row.id)])}>
+                <ShakingTextField
+                  error={Boolean(manualErrors[String(row.id)])}
+                  animateOnError={false}
+                >
                   <NumericFormatCustom
+                    fullWidth
                     size="small"
                     label="Roll number"
                     value={manualValues[String(row.id)] ?? ''}
@@ -480,7 +530,6 @@ export default function StudentSetupTable({
                     }
                     onBlur={() => onManualBlur?.(String(row.id))}
                     error={Boolean(manualErrors[String(row.id)])}
-                    helperText={manualErrors[String(row.id)]}
                     slotProps={{
                       htmlInput: {
                         'aria-label': `Roll number for ${String(row.studentName)}`,
@@ -489,33 +538,33 @@ export default function StudentSetupTable({
                     }}
                   />
                 </ShakingTextField>
+              ) : needsDivision ? (
+                canAssignDivision ? (
+                  <Link
+                    component="button"
+                    type="button"
+                    color="inherit"
+                    underline="always"
+                    disabled={assignmentBusy}
+                    onClick={() => onAssignDivision(String(row.id))}
+                    sx={{ alignSelf: 'flex-start', textAlign: 'left', typography: 'body2' }}
+                  >
+                    Assign division first
+                  </Link>
+                ) : (
+                  <Typography variant="body2" color="text.secondary">
+                    Assign division first
+                  </Typography>
+                )
               ) : (
-                <Typography variant="body2" fontWeight={hasCommittedValue ? 700 : 500}>
-                  {row.rollNo ?? 0}
-                </Typography>
-              )}
-              {view !== 'roll-number' && (
-                <Label variant="soft" color={hasCommittedValue ? 'success' : 'warning'}>
-                  {hasCommittedValue ? (row.rollNumberLocked ? 'Locked' : 'Assigned') : 'Pending'}
-                </Label>
-              )}
-              {view === 'roll-number' && manualEditing && manualBlockers[String(row.id)] && (
-                <Typography variant="caption" color="text.secondary">
-                  {manualBlockers[String(row.id)]}
-                </Typography>
-              )}
-              {view === 'roll-number' && assignmentMessages[String(row.id)] && (
-                <Typography
-                  variant="caption"
-                  role={assignmentMessages[String(row.id)].status === 'failed' ? 'alert' : 'status'}
-                  color={
-                    assignmentMessages[String(row.id)].status === 'failed'
-                      ? 'error.main'
-                      : 'text.secondary'
-                  }
-                >
-                  {assignmentMessages[String(row.id)].message}
-                </Typography>
+                <Stack direction="row" spacing={0.75} alignItems="center">
+                  <Typography variant="body2" fontWeight={hasCommittedValue ? 700 : 500}>
+                    {row.rollNo ?? 0}
+                  </Typography>
+                  {hasCommittedValue && row.rollNumberLocked && (
+                    <NumberLock numberType="Roll number" />
+                  )}
+                </Stack>
               )}
             </Stack>
           );
@@ -528,41 +577,52 @@ export default function StudentSetupTable({
         filterType: 'enum',
         enumOptions: placementOptions,
         render: (_value, row) => (
-          <Stack spacing={0.5} alignItems="flex-start">
-            {view === 'division' && manualEditing && editableIds.includes(String(row.id)) ? (
+          <Stack
+            spacing={0.5}
+            justifyContent="center"
+            sx={{ width: 180, minHeight: 40, overflowWrap: 'anywhere' }}
+          >
+            {view === 'division' &&
+            (divisionEditorIds.includes(String(row.id)) ||
+              (manualEditing && editableIds.includes(String(row.id)))) ? (
               <StudentSetupDivisionEditor
                 caseId={String(row.id)}
                 currentDivisionId={row.divisionId}
                 studentName={String(row.studentName)}
-                value={manualValues[String(row.id)] ?? ''}
+                classDivisions={divisionChoices}
+                autoFocus={String(row.id) === focusedDivisionStudentId}
+                value={manualValues[String(row.id)] ?? row.divisionId ?? ''}
                 disabled={assignmentBusy}
                 onChange={(value) => onManualChange?.(String(row.id), String(value))}
                 onBlur={() => onManualBlur?.(String(row.id))}
                 error={Boolean(manualErrors[String(row.id)])}
-                helperText={manualErrors[String(row.id)]}
               />
             ) : (
-              <Typography variant="body2" fontWeight={600}>
-                {row.standardName} / {row.divisionName || '—'}
-              </Typography>
-            )}
-            {view === 'division' && manualEditing && manualBlockers[String(row.id)] && (
-              <Typography variant="caption" color="text.secondary">
-                {manualBlockers[String(row.id)]}
-              </Typography>
-            )}
-            {view === 'division' && assignmentMessages[String(row.id)] && (
-              <Typography
-                variant="caption"
-                role={assignmentMessages[String(row.id)].status === 'failed' ? 'alert' : 'status'}
-                color={
-                  assignmentMessages[String(row.id)].status === 'failed'
-                    ? 'error.main'
-                    : 'text.secondary'
-                }
-              >
-                {assignmentMessages[String(row.id)].message}
-              </Typography>
+              <Stack direction="row" alignItems="center" spacing={0.5}>
+                <Typography variant="body2" fontWeight={600}>
+                  {row.standardName} / {row.divisionName || '—'}
+                </Typography>
+                {onChangeEnrolledDivision &&
+                  row.studentId &&
+                  row.studentEnrollmentId &&
+                  row.divisionId &&
+                  row.status !== 'cancelled' && (
+                    <CustomTooltip title="Change division">
+                      <IconButton
+                        size="small"
+                        aria-label={`Change division for ${String(row.studentName)}`}
+                        aria-haspopup="dialog"
+                        disabled={assignmentBusy}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onChangeEnrolledDivision(String(row.studentId));
+                        }}
+                      >
+                        <Iconify icon={GlobalIcons.edit} width={18} />
+                      </IconButton>
+                    </CustomTooltip>
+                  )}
+              </Stack>
             )}
           </Stack>
         ),
@@ -571,46 +631,29 @@ export default function StudentSetupTable({
         id: 'accounts',
         label: 'Account access',
         minWidth: 210,
+        sticky: view === 'credentials',
+        stickyPosition: 'right',
         render: (_value, row) => (
           <Stack spacing={0.5} alignItems="flex-start">
-            <Stack direction="row" spacing={0.75} alignItems="center">
-              <Typography variant="caption" color="text.secondary" sx={{ minWidth: 54 }}>
-                Student
-              </Typography>
-              <Label
-                variant="soft"
-                color={
-                  accountStatusMeta[
-                    row.studentAccountStatus as StudentOnboardingItem['studentAccountStatus']
-                  ].color
-                }
-              >
-                {
-                  accountStatusMeta[
-                    row.studentAccountStatus as StudentOnboardingItem['studentAccountStatus']
-                  ].label
-                }
-              </Label>
-            </Stack>
-            <Stack direction="row" spacing={0.75} alignItems="center">
-              <Typography variant="caption" color="text.secondary" sx={{ minWidth: 54 }}>
-                Guardian
-              </Typography>
-              <Label
-                variant="soft"
-                color={
-                  accountStatusMeta[
-                    row.guardianAccountStatus as StudentOnboardingItem['guardianAccountStatus']
-                  ].color
-                }
-              >
-                {
-                  accountStatusMeta[
-                    row.guardianAccountStatus as StudentOnboardingItem['guardianAccountStatus']
-                  ].label
-                }
-              </Label>
-            </Stack>
+            {[
+              { recipient: 'Student', status: row.studentLogin },
+              { recipient: 'Guardian', status: row.guardianLogin },
+            ].map(({ recipient, status }) => (
+              <Stack key={recipient} direction="row" spacing={0.75} alignItems="center">
+                <Typography variant="caption" color="text.secondary" sx={{ minWidth: 54 }}>
+                  {recipient}
+                </Typography>
+                {status.color ? (
+                  <Label variant="soft" color={status.color}>
+                    {status.label}
+                  </Label>
+                ) : (
+                  <Typography variant="body2" color="text.secondary">
+                    {status.label}
+                  </Typography>
+                )}
+              </Stack>
+            ))}
           </Stack>
         ),
       },
@@ -641,26 +684,22 @@ export default function StudentSetupTable({
       },
       {
         id: 'statusLabel',
-        label: assignmentView || view === 'readiness' ? 'Setup status' : 'Status',
+        label: 'Setup status',
         width: 156,
         minWidth: 156,
         filterType: 'enum',
-        enumOptions: studentSetupStatusOptions.map(({ label, setupLabel }) => ({
-          label: view === 'readiness' ? setupLabel : label,
-          value: view === 'readiness' ? setupLabel : label,
-        })),
+        enumOptions: [
+          ...studentSetupStatusOptions.map(({ label }) => ({
+            label,
+            value: label,
+          })),
+          { label: 'Cancelled', value: 'Cancelled' },
+        ],
         sticky: true,
         stickyPosition: 'right',
         stickyOnMobile: false,
         render: (_value, row) => (
-          <Label
-            variant="soft"
-            color={
-              view === 'readiness'
-                ? row.setup.status.color
-                : onboardingStageMeta[row.status as StudentOnboardingItem['status']].color
-            }
-          >
+          <Label variant="soft" color={row.statusLabelColor}>
             {row.statusLabel}
           </Label>
         ),
@@ -699,11 +738,12 @@ export default function StudentSetupTable({
                 aria-label={`Review ${String(row.studentName)}`}
                 onClick={(e) => {
                   e.stopPropagation();
-                  onOpen(String(row.id));
+                  if (view === 'fees' || view === 'credentials') onOpenTask(String(row.id), view);
+                  else onOpen(String(row.id));
                 }}
                 sx={{ color: 'text.secondary' }}
               >
-                <Iconify icon="mdi:eye-outline" width={20} />
+                <Iconify icon={GlobalIcons.eye} width={20} />
               </IconButton>
             </Tooltip>
           ),
@@ -723,32 +763,17 @@ export default function StudentSetupTable({
         'statusLabel',
         'actions',
       ],
-      'gr-number': [
-        'selection',
-        'studentName',
-        'placement',
-        'grNumberTask',
-        'assignmentStatus',
-        'statusLabel',
-      ],
+      'gr-number': ['selection', 'studentName', 'placement', 'grNumberTask', 'assignmentStatus'],
       'roll-number': [
         'selection',
         'studentName',
         'placement',
         'rollNumberTask',
         'assignmentStatus',
-        'statusLabel',
       ],
-      division: [
-        'selection',
-        'studentName',
-        'divisionTask',
-        'rollNumberTask',
-        'assignmentStatus',
-        'statusLabel',
-      ],
-      fees: ['selection', 'studentName', 'placement', 'feesTask', 'statusLabel', 'actions'],
-      credentials: ['selection', 'studentName', 'placement', 'accounts', 'statusLabel', 'actions'],
+      division: ['selection', 'studentName', 'divisionTask', 'rollNumberTask', 'assignmentStatus'],
+      fees: ['selection', 'studentName', 'placement', 'feesTask', 'actions'],
+      credentials: ['selection', 'studentName', 'placement', 'accounts', 'actions'],
     };
 
     const filterableColumns = new Set(['studentName', 'statusLabel']);
@@ -762,14 +787,13 @@ export default function StudentSetupTable({
       .filter(
         (column) =>
           visibleColumns[view].includes(column.id) &&
-          (column.id !== 'selection' || (showSelection && view === 'division'))
+          (column.id !== 'selection' || (showSelection && assignmentView))
       )
       .map((column) => ({
         ...column,
         defaultHidden:
           (view === 'readiness' &&
             ['admissionRoute', 'identifiers', 'accounts'].includes(column.id)) ||
-          (assignmentView && ['statusLabel'].includes(column.id)) ||
           (view === 'division' && column.id === 'rollNumberTask'),
         isSort: column.id in studentSetupSortFields,
         isFilter: filterableColumns.has(column.id),
@@ -785,15 +809,19 @@ export default function StudentSetupTable({
     selectedStudentIds,
     someStudentsSelected,
     showSelection,
+    divisionEditorIds,
+    divisionChoices,
+    focusedDivisionStudentId,
+    onAssignDivision,
+    onChangeEnrolledDivision,
     manualEditing,
     editableIds,
     manualValues,
     manualErrors,
-    manualBlockers,
-    assignmentMessages,
     onManualChange,
     onManualBlur,
     assignmentBusy,
+    selectionLocked,
     view,
     assignmentView,
   ]);
@@ -864,7 +892,7 @@ export default function StudentSetupTable({
         ) : undefined
       }
       searchFieldProps={{
-        placeholder: view === 'readiness' ? 'Search name or application no.' : 'Search...',
+        placeholder: 'Search students...',
       }}
       wrapperProps={{ sx: { minWidth: 0, minHeight: { xs: 360, md: 0 }, flex: 1 } }}
       tableContainerProps={{ sx: { minWidth: 0, minHeight: 0, height: 1 } }}

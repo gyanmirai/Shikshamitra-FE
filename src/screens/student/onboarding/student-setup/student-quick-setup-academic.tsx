@@ -73,7 +73,7 @@ export default function StudentQuickSetupAcademic({
   const [editing, setEditing] = useState(false);
   useEffect(() => setEditing(false), [item?.id]);
   const { values } = form;
-  const numberDisabled = disabled || !values.divisionId;
+  const rollDisabled = disabled || !values.divisionId;
   const grLoadError = editor.seriesQuery.isError
     ? getOnboardingErrorMessage(
         editor.seriesQuery.error,
@@ -176,7 +176,7 @@ export default function StudentQuickSetupAcademic({
     !hasVisibleErrors &&
     (closed || Boolean(values.divisionId && grAssigned && rollAssigned));
   const division = editor.placements.data?.find((option) => option.id === values.divisionId);
-  const editAction = (name: string, onClick: () => void) => (
+  const editAction = (name: string, onClick: () => void, actionDisabled = false) => (
     <InputAdornment position="end">
       <Tooltip title={`Change ${name}`}>
         <IconButton
@@ -184,7 +184,7 @@ export default function StudentQuickSetupAcademic({
           aria-label={`Change ${name}`}
           onClick={onClick}
           edge="end"
-          disabled={numberDisabled}
+          disabled={actionDisabled}
         >
           <Iconify icon="mdi:pencil-outline" width={18} />
         </IconButton>
@@ -348,7 +348,7 @@ export default function StudentQuickSetupAcademic({
                       GR Number
                     </Typography>
                     {grAssigned && !disabled && grManual ? (
-                      <Button size="small" onClick={editor.changeGr} disabled={numberDisabled}>
+                      <Button size="small" onClick={editor.changeGr}>
                         Change
                       </Button>
                     ) : null}
@@ -357,7 +357,7 @@ export default function StudentQuickSetupAcademic({
                         name="GR number"
                         value={values.grMode}
                         disabled={
-                          numberDisabled ||
+                          disabled ||
                           editor.settingsQuery.isFetching ||
                           editor.seriesQuery.isFetching
                         }
@@ -376,7 +376,7 @@ export default function StudentQuickSetupAcademic({
                     value={values.numberSeriesId}
                     options={series.map((entry) => ({ value: entry.id, label: entry.name }))}
                     onChange={(value) => form.setFieldValue('numberSeriesId', String(value))}
-                    disabled={numberDisabled || editor.seriesQuery.isFetching}
+                    disabled={disabled || editor.seriesQuery.isFetching}
                   />
                 )}
                 <ShakingTextField error={Boolean(fieldError('grValue'))}>
@@ -401,7 +401,7 @@ export default function StudentQuickSetupAcademic({
                             : undefined,
                       },
                     }}
-                    disabled={numberDisabled && !grAssigned}
+                    disabled={disabled && !grAssigned}
                   />
                 </ShakingTextField>
                 {!grAssigned &&
@@ -488,7 +488,7 @@ export default function StudentQuickSetupAcademic({
                       Roll Number
                     </Typography>
                     {rollAssigned && !disabled && rollManual ? (
-                      <Button size="small" onClick={editor.changeRoll} disabled={numberDisabled}>
+                      <Button size="small" onClick={editor.changeRoll} disabled={rollDisabled}>
                         Change
                       </Button>
                     ) : null}
@@ -496,7 +496,7 @@ export default function StudentQuickSetupAcademic({
                       <NumberMode
                         name="Roll number"
                         value={values.rollMode}
-                        disabled={numberDisabled}
+                        disabled={rollDisabled}
                         automatic={rollAuto && (!item.rollNumber || placementInvalidatesRoll)}
                         manual={rollManual}
                         onChange={editor.changeRollMode}
@@ -530,7 +530,7 @@ export default function StudentQuickSetupAcademic({
                         readOnly: true,
                         endAdornment:
                           compact && rollAssigned && !disabled && rollManual
-                            ? editAction('roll number', editor.changeRoll)
+                            ? editAction('roll number', editor.changeRoll, rollDisabled)
                             : editor.rollPreview.status === 'loading' && (
                                 <InputAdornment position="end">
                                   <CircularProgress
@@ -561,8 +561,11 @@ export default function StudentQuickSetupAcademic({
                       }}
                       onBlur={form.handleBlur}
                       error={Boolean(fieldError('rollValue'))}
-                      helperText={fieldError('rollValue')}
-                      disabled={numberDisabled || !rollManual}
+                      helperText={
+                        fieldError('rollValue') ||
+                        (!values.divisionId && 'Select a division before assigning a roll number.')
+                      }
+                      disabled={rollDisabled || !rollManual}
                     />
                   </ShakingTextField>
                 )}

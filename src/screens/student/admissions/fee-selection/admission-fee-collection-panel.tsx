@@ -60,6 +60,7 @@ type Props = {
   onOpenChange?: (open: boolean) => void;
   stretch?: boolean;
   showStageNotices?: boolean;
+  showInlineHelp?: boolean;
   hidePastDueDateNotice?: boolean;
   currentStageName?: string;
   collectionNoticeShown?: RefObject<string | null>;
@@ -159,6 +160,7 @@ export default function AdmissionFeeCollectionPanel({
   onOpenChange,
   stretch = false,
   showStageNotices = stretch,
+  showInlineHelp = true,
   hidePastDueDateNotice,
   currentStageName,
   collectionNoticeShown,
@@ -392,6 +394,17 @@ export default function AdmissionFeeCollectionPanel({
   const feeCalculationReady = showingDatePreview
     ? Boolean(activePreview)
     : state?.totalAmount != null;
+  const fullChargeNotice =
+    !prorationResult && !prorationPolicy && feeCalculationReady
+      ? joiningDate.date &&
+        joiningDate.state?.academicYearStartDate &&
+        !joiningDate.prorationPolicyEligible
+        ? 'Full fees apply because the joining date is on or before the school start date.'
+        : 'No active default proration policy is configured for this academic year. Fees use the existing full-charge treatment.'
+      : undefined;
+  const prorationPolicyNote = feeCalculationReady
+    ? 'No joining-date reduction applies to this fee calculation.'
+    : 'Finance uses this default when preparing fees; its effect depends on the joining date and fee-head schedule.';
   const prepareAndOpen = async () => {
     await joiningDate.confirm();
     const prepared = await prepare({
@@ -539,6 +552,9 @@ export default function AdmissionFeeCollectionPanel({
         <Box sx={{ maxWidth: '11rem' }}>
           Partial payments are allowed. The collection form lists charges and late fees separately.
           Collecting later requires a reason.
+          {!showInlineHelp && fullChargeNotice && (
+            <Box sx={{ mt: 1 }}>{fullChargeNotice}</Box>
+          )}
         </Box>
       }
       descriptionTooltipLabel="Fee Collection Information"
@@ -745,6 +761,7 @@ export default function AdmissionFeeCollectionPanel({
           compact={stretch}
           sideBySide={stretch && Boolean(assignment)}
           hidePastDueDateNotice={hidePastDueDateNotice}
+          showInlineHelp={showInlineHelp}
           canOverridePolicies={access.canOverridePolicies}
           onDateCommit={earlyDateEntry ? saveEarlyDate : undefined}
           policyDisabled={disabled || preparing.isLoading || dialog.value}
@@ -970,7 +987,11 @@ export default function AdmissionFeeCollectionPanel({
           <DetailSection
             title="Proration policy"
             icon="mdi:calendar-range"
-            helpText="Finance applies the active academic-year default. The policy and version shown here are the ones used for this fee calculation."
+            helpText={
+              showInlineHelp
+                ? 'Finance applies the active academic-year default. The policy and version shown here are the ones used for this fee calculation.'
+                : prorationPolicyNote
+            }
           >
             <DetailGrid>
               <DetailField
@@ -985,26 +1006,15 @@ export default function AdmissionFeeCollectionPanel({
                 }
               />
             </DetailGrid>
-            {(feeCalculationReady || !stretch) && (
+            {showInlineHelp && (feeCalculationReady || !stretch) && (
               <Typography variant="caption" color="text.secondary">
-                {feeCalculationReady
-                  ? 'No joining-date reduction applies to this fee calculation.'
-                  : 'Finance uses this default when preparing fees; its effect depends on the joining date and fee-head schedule.'}
+                {prorationPolicyNote}
               </Typography>
             )}
           </DetailSection>
-        ) : !prorationResult && feeCalculationReady ? (
+        ) : showInlineHelp && fullChargeNotice ? (
           <StudentFeedback notificationKey="STU-0340" presentation="inline" severity="info">
-            {joiningDate.date &&
-            joiningDate.state?.academicYearStartDate &&
-            !joiningDate.prorationPolicyEligible ? (
-              'Full fees apply because the joining date is on or before the school start date.'
-            ) : (
-              <>
-                No active default proration policy is configured for this academic year. Fees use
-                the existing full-charge treatment.
-              </>
-            )}
+            {fullChargeNotice}
           </StudentFeedback>
         ) : null}
         {collectionBlocker &&

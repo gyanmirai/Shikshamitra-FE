@@ -71,6 +71,7 @@ const mocks = vi.hoisted(() => ({
     deferredBy: string;
   },
   currentCandidatesAvailable: true,
+  candidatesLoading: false,
   candidates: [
     {
       structureId: 'fee-1',
@@ -94,6 +95,8 @@ it.each(['view-only', 'enrolled'] as const)(
     mocks.currentCandidatesAvailable = false;
     mocks.enrolled = state === 'enrolled';
     render(<StudentOnboardingFees caseId="case-1" canManage={state !== 'view-only'} />);
+    expect(screen.getByText('No fee structure has been saved for this student.')).toBeVisible();
+    expect(screen.queryByText(/No published fee structure matches/)).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Refresh fee structures' })
     ).not.toBeInTheDocument();
@@ -175,7 +178,12 @@ vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
   useGetStudentOnboardingFeeCandidatesQuery: (caseId: string, options: { skip: boolean }) => {
     mocks.candidatesQuery(caseId, options);
     return {
-      currentData: mocks.currentCandidatesAvailable ? mocks.candidates : [],
+      currentData: mocks.candidatesLoading
+        ? undefined
+        : mocks.currentCandidatesAvailable
+          ? mocks.candidates
+          : [],
+      isFetching: mocks.candidatesLoading,
       isError: mocks.error,
       refetch: mocks.candidatesRefetch,
     };
@@ -202,6 +210,21 @@ beforeEach(async () => {
   mocks.automaticallyConfirmed = false;
   mocks.deferral = null;
   mocks.currentCandidatesAvailable = true;
+  mocks.candidatesLoading = false;
+});
+
+it('shows shared field skeletons until the current fee candidates are available', () => {
+  mocks.candidatesLoading = true;
+  const view = render(<StudentOnboardingFees caseId="case-1" canManage />);
+  expect(screen.getByRole('status', { name: 'Loading fee structures' })).toHaveAttribute(
+    'aria-busy',
+    'true'
+  );
+  expect(screen.queryByText(/No published fee structure matches/)).not.toBeInTheDocument();
+  mocks.candidatesLoading = false;
+  mocks.currentCandidatesAvailable = false;
+  view.rerender(<StudentOnboardingFees caseId="case-1" canManage />);
+  expect(screen.getByText(/No published fee structure matches/)).toBeVisible();
 });
 
 it('replaces an empty fee selector with a recoverable configuration state and refreshes eligible structures', async () => {
@@ -344,7 +367,7 @@ it('keeps fee confirmation unavailable to viewers', () => {
   expect(screen.getByRole('button', { name: 'Confirm fee structure' })).toBeDisabled();
 });
 
-it('shows the audited collect-later reason without assigning or collecting a fee on view', () => {
+it('hides collect-later metadata without assigning or collecting a fee on view', () => {
   mocks.deferral = {
     stageId: 'payment-stage',
     reason: 'Parent will pay during Onboarding.',
@@ -352,8 +375,9 @@ it('shows the audited collect-later reason without assigning or collecting a fee
     deferredBy: 'counsellor-1',
   };
   render(<StudentOnboardingFees caseId="case-1" canManage />);
-  expect(screen.getByText('Collection deferred from Admissions')).toBeInTheDocument();
-  expect(screen.getByText(mocks.deferral.reason)).toBeInTheDocument();
+  expect(screen.queryByText('Collection deferred from Admissions')).not.toBeInTheDocument();
+  expect(screen.queryByText(mocks.deferral.reason)).not.toBeInTheDocument();
+  expect(screen.queryByText(/^Deferred /)).not.toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'Fee Structure' })).toBeVisible();
   expect(screen.queryByLabelText('Embedded fee collection')).not.toBeInTheDocument();
   expect(mocks.confirm).not.toHaveBeenCalled();

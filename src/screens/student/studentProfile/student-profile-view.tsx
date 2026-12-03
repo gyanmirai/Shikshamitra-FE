@@ -14,18 +14,9 @@ import { hasGrantedPermission } from 'src/utils/permissions';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { recordsQueryUrl } from 'src/screens/student/records/records-url-state';
+import { Box, Tab, Menu, Stack, Paper, Button, Skeleton, MenuItem } from '@mui/material';
 import { useGetStudentRecordDetailsQuery } from 'src/redux/student/records/student-record-details-api';
 import { useGetStudentRecordChangesQuery } from 'src/redux/student/records/student-record-changes-api';
-import {
-  Box,
-  Tab,
-  Menu,
-  Stack,
-  Paper,
-  Button,
-  Skeleton,
-  MenuItem,
-} from '@mui/material';
 
 import { StudentProfileHeader } from './student-profile-header';
 import { StudentGrNumberAction } from './student-gr-number-dialog';
@@ -33,6 +24,7 @@ import { StudentProfileOverview } from './student-profile-overview';
 import { LEGACY_PROFILE_SECTIONS } from './student-record-profile-model';
 import { StudentProfilePhotoAction } from './student-profile-photo-action';
 import { StudentRecordHistoryPanel } from './student-record-history-panel';
+import { StudentDivisionChangeAction } from './student-division-change-dialog';
 import { StudentRegistrationFormPanel } from './student-registration-form-panel';
 
 import type { ProfileAcademicYearContext } from './student-profile-data-boundary';
@@ -82,6 +74,7 @@ export function StudentProfileView({
   const pathname = usePathname();
   const router = useRouter();
   const currentYear = useSelector((state: RootState) => state.globalState.currentYear);
+  const profileAcademicYearId = academicYearContext ? academicYearContext.id : currentYear?.id;
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const legacyTab = params.get('tab');
   const legacyView =
@@ -118,15 +111,22 @@ export function StudentProfileView({
     student.grNo == null &&
     !student.maskedFields?.includes('Identity') &&
     [student.firstName, student.middleName, student.lastName].some((name) => name?.trim());
+  const canChangeDivision =
+    view === 'overview' &&
+    canViewChanges &&
+    hasGrantedPermission(permissions, 'Students.Records.Changes.Add') &&
+    student.recordsAccess === 'Full' &&
+    student.placementEditable === true &&
+    student.status === 6 &&
+    Boolean(student.standardId && student.divisionId && student.academicYearId) &&
+    (!profileAcademicYearId || profileAcademicYearId === student.academicYearId) &&
+    student.enrollmentHistory?.some(
+      (enrollment) => enrollment.isActive && enrollment.academicYearId === student.academicYearId
+    );
   const detailsQuery = useGetStudentRecordDetailsQuery(
     {
       studentId: student.studentId,
-      academicYearId:
-        view === 'history'
-          ? undefined
-          : academicYearContext
-            ? academicYearContext.id
-            : currentYear?.id,
+      academicYearId: view === 'history' ? undefined : profileAcademicYearId,
     },
     {
       skip: !['overview', 'details', 'history'].includes(view),
@@ -210,6 +210,16 @@ export function StudentProfileView({
         }
         grNumberAction={
           canAssignGrNumber && <StudentGrNumberAction key={student.studentId} student={student} />
+        }
+        divisionAction={
+          canChangeDivision &&
+          student.academicYearId && (
+            <StudentDivisionChangeAction
+              key={`${student.studentId}-${student.academicYearId}`}
+              studentId={student.studentId}
+              academicYearId={student.academicYearId}
+            />
+          )
         }
       />
       <Paper

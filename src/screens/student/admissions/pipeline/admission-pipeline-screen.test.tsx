@@ -60,7 +60,6 @@ vi.mock('../admission-application-detail', () => ({
     onDrawerExited,
     initialView,
     openAssessmentBooking,
-    onAssessmentBookingOpened,
   }: any) => (
     <div
       role="dialog"
@@ -72,11 +71,6 @@ vi.mock('../admission-application-detail', () => ({
       onTransitionEnd={onDrawerExited}
     >
       <span>{applicationId}</span>
-      {openAssessmentBooking && (
-        <button type="button" onClick={onAssessmentBookingOpened}>
-          Consume booking request
-        </button>
-      )}
       <button type="button" onClick={onClose}>
         Close applicant
       </button>
@@ -564,63 +558,27 @@ it.each([
   );
 });
 
-it('requests booking once for an explicit row click and keeps the applicant link shareable', async () => {
+it('opens an unbooked assessment from the row without requesting a booking', async () => {
   context.params = new URLSearchParams('search=Jay&page=2');
   Object.assign(context.data.items[0], { stageType: 2, assessmentAction: 'book' });
   const view = render(<AdmissionInquiryPipelineScreen />);
   const actions = context.table.columns.find((column: { id: string }) => column.id === 'actions');
   render(actions.render('', context.data.items[0]));
-  const book = screen.getByRole('link', { name: 'Book Assessment APP-1' });
+  const assessment = screen.getByRole('link', { name: 'View Assessment APP-1' });
   const applicantUrl = '/student/admissions/pipeline?search=Jay&page=2&application=app-1';
   const readParams = () => new URL(applicantUrl, 'https://school.test').searchParams;
-  expect(book).toHaveAttribute('href', applicantUrl);
+  expect(assessment).toHaveAttribute('href', applicantUrl);
 
   await act(async () => {
-    fireEvent.click(book);
+    fireEvent.click(assessment);
     context.params = readParams();
     view.rerender(<AdmissionInquiryPipelineScreen />);
   });
   expect(context.push).toHaveBeenCalledExactlyOnceWith(applicantUrl, { scroll: false });
   expect(screen.getByRole('dialog', { name: 'Applicant workspace' })).toHaveAttribute(
     'data-booking-requested',
-    'true'
-  );
-
-  fireEvent.click(screen.getByRole('button', { name: 'Consume booking request' }));
-  expect(context.replace).not.toHaveBeenCalled();
-  context.params = new URLSearchParams('search=Jay&page=2');
-  view.rerender(<AdmissionInquiryPipelineScreen />);
-  context.params = readParams();
-  view.rerender(<AdmissionInquiryPipelineScreen />);
-  expect(screen.getByRole('dialog', { name: 'Applicant workspace' })).toHaveAttribute(
-    'data-booking-requested',
     'false'
   );
-});
-
-it('drops an unconsumed booking request when navigating to another applicant', async () => {
-  Object.assign(context.data.items[0], { stageType: 2, assessmentAction: 'book' });
-  const view = render(<AdmissionInquiryPipelineScreen />);
-  const actions = context.table.columns.find((column: { id: string }) => column.id === 'actions');
-  render(actions.render('', context.data.items[0]));
-  await act(async () => {
-    fireEvent.click(screen.getByRole('link', { name: 'Book Assessment APP-1' }));
-    context.params = new URLSearchParams('application=app-1');
-    view.rerender(<AdmissionInquiryPipelineScreen />);
-  });
-  expect(screen.getByRole('dialog', { name: 'Applicant workspace' })).toHaveAttribute(
-    'data-booking-requested',
-    'true'
-  );
-
-  ['app-2', 'app-1'].forEach((id) => {
-    context.params = new URLSearchParams({ application: id });
-    view.rerender(<AdmissionInquiryPipelineScreen />);
-    expect(screen.getByRole('dialog', { name: 'Applicant workspace' })).toHaveAttribute(
-      'data-booking-requested',
-      'false'
-    );
-  });
 });
 
 it('shows the step criterion and clears it independently of search and status', () => {

@@ -48,7 +48,7 @@ import RecordPhotoPreview from './record-photo-preview';
 import StudentPhotoAvatar from '../components/student-photo-avatar';
 import StudentPhotoInput, { RECORD_PHOTO_MAX_BYTES } from '../components/student-photo-input';
 
-type StructuredRecordSection = Exclude<RecordSection, 'gr-number'>;
+type StructuredRecordSection = Exclude<RecordSection, 'gr-number' | 'placement'>;
 
 const sectionTabs: Record<StructuredRecordSection, number> = {
   general: 0,
@@ -58,7 +58,6 @@ const sectionTabs: Record<StructuredRecordSection, number> = {
   medical: 4,
   'previous-school': 5,
   bank: 6,
-  placement: 7,
   status: 8,
   photo: 9,
   'custom-details': 10,
@@ -100,7 +99,7 @@ export default function RecordChangeForm(props: RecordChangeFormProps) {
         Edit the Registration form in Student Profile.
       </StudentFeedback>
     );
-  if (snapshot.section === 'gr-number') return null;
+  if (snapshot.section === 'gr-number' || snapshot.section === 'placement') return null;
   return snapshot.section === 'custom-details' ? (
     <CustomRecordChangePage {...props} />
   ) : (
@@ -162,11 +161,6 @@ function StructuredRecordChangeForm({
   const [preparingPhoto, setPreparingPhoto] = useState(false);
   const tab = sectionTabs[snapshot.section];
   const source = snapshot.data;
-  const currentYear = useSelector((state: RootState) => state.globalState.currentYear);
-  const classes = (currentYear?.boards ?? [])
-    .flatMap((board: any) => board.educationMediums ?? [])
-    .flatMap((medium: any) => medium.educationMediumStages ?? [])
-    .flatMap((stage: any) => stage.standards ?? []);
   const editable = useBoolean(true);
   const values =
     tab < 7
@@ -195,13 +189,6 @@ function StructuredRecordChangeForm({
             lastName: Yup.string().trim().max(128).nullable(),
             dob: Yup.mixed().required('Enter the date of birth.'),
             email: Yup.string().email('Enter a valid email.').nullable(),
-          }
-        : {}),
-      ...(snapshot.section === 'placement'
-        ? {
-            standardId: Yup.string().required('Choose a class.'),
-            divisionId: Yup.string().required('Choose a division.'),
-            rollNumber: Yup.number().nullable().min(1).integer(),
           }
         : {}),
     }),
@@ -284,8 +271,6 @@ function StructuredRecordChangeForm({
     push: onDirtyChange ? undefined : router.push,
     blockNavigation: preparingPhoto || photoState.isLoading,
   });
-  const divisions =
-    classes.find((standard: any) => standard.id === form.values.standardId)?.divisions ?? [];
   return (
     <Box component="form" onSubmit={form.handleSubmit} noValidate>
       <Stack spacing={2}>
@@ -467,47 +452,6 @@ function StructuredRecordChangeForm({
                 </Grid>
               ))}
             </Grid>
-          ) : snapshot.section === 'placement' ? (
-            <FormSectionCard icon="mdi:account-switch-outline" title="Year-specific placement">
-              <Typography variant="body2">
-                Placement changes update the current Enrollment and profile together. Year-end
-                enrollment is handled in Year-End & Transitions.
-              </Typography>
-              <CustomSelect
-                label="Class"
-                value={form.values.standardId ?? ''}
-                options={classes.map((standard: any) => ({
-                  value: standard.id,
-                  label: standard.name,
-                }))}
-                onChange={(value) => {
-                  form.setFieldValue('standardId', value);
-                  form.setFieldValue('divisionId', '');
-                }}
-              />
-              <CustomSelect
-                label="Division"
-                value={form.values.divisionId ?? ''}
-                options={divisions.map((division: any) => ({
-                  value: division.id,
-                  label: division.name,
-                }))}
-                onChange={(value) => form.setFieldValue('divisionId', value)}
-              />
-              <TextField
-                label="Roll number"
-                type="number"
-                name="rollNumber"
-                value={form.values.rollNumber ?? ''}
-                onChange={(event) =>
-                  form.setFieldValue(
-                    'rollNumber',
-                    event.target.value ? Number(event.target.value) : null
-                  )
-                }
-                inputProps={{ min: 1 }}
-              />
-            </FormSectionCard>
           ) : (
             <FormSectionCard icon="mdi:account-check-outline" title="Operational status">
               <CustomSelect

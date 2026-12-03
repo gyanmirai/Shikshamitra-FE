@@ -5,6 +5,7 @@ import type { RootState, AppDispatch } from 'src/redux/store';
 import type { IParams } from 'src/components/customizabaleTable/types';
 import type { RollNumberScope } from 'src/redux/student/onboarding/student-roll-number-batches-api';
 import type {
+  StudentOnboardingListInput,
   StudentSiblingParentSelection,
   StudentGuardianAccessSelection,
 } from 'src/redux/student/onboarding/student-onboarding-types';
@@ -14,21 +15,24 @@ import { useDispatch, useSelector } from 'react-redux';
 import { shikshaMitraToast } from 'src/components/toast';
 import { studentPaths } from 'src/constants/student-menu';
 import { hasGrantedPermission } from 'src/utils/permissions';
+import { financePermissions } from 'src/constants/finance-menu';
 import { StudentFeedback } from 'src/components/student-feedback';
-import { useUrlFilterValue } from 'src/hooks/use-url-filter-value';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
-import { Box, Stack, Button, Skeleton, Typography } from '@mui/material';
 import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
+import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+import { useAssignmentContextsQuery } from 'src/redux/finance/studentFeeAssignment';
 import { readOnboardingDashboardQueue } from 'src/utils/student-dashboard-drilldown';
-import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 import { useStudentDrawerExit } from 'src/screens/student/components/use-student-drawer-exit';
-import { useGetRollNumberBatchContextQuery } from 'src/redux/student/onboarding/student-roll-number-batches-api';
+import { Box, Stack, Button, Skeleton, TextField, Typography, DialogActions } from '@mui/material';
+import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 import {
   readAcademicFilterIds,
   academicClassFilterInput,
 } from 'src/utils/student-academic-filter-query';
+import { StudentDivisionChangeDialog } from 'src/screens/student/studentProfile/student-division-change-dialog';
+import { useGetRollNumberBatchContextQuery } from 'src/redux/student/onboarding/student-roll-number-batches-api';
 import {
   useGetStudentOnboardingCaseQuery,
   useGetStudentOnboardingCasesQuery,
@@ -40,9 +44,7 @@ import {
 import StudentSetupTable from './student-setup-table';
 import StudentSetupDrawer from './student-setup-drawer';
 import { preloadStudentSetup } from './preload-student-setup';
-import { StudentSetupFilters } from './student-setup-academic-filters';
 import { useOnboardingSettings } from '../onboarding-settings-context';
-import StudentSetupTaskNavigation from './student-setup-task-navigation';
 import StudentRollNumberWorkspace from './student-roll-number-workspace';
 import { getOnboardingErrorMessage } from './student-onboarding-messages';
 import { useStudentSetupAssignment } from './use-student-setup-assignment';
@@ -51,13 +53,29 @@ import StudentIdentifierLockControls from './student-identifier-lock-controls';
 import { type StudentSetupView, parseStudentSetupView } from './student-setup-view';
 import StudentOnboardingOperationDialog from './student-onboarding-operation-dialog';
 import StudentSetupAutoAssignmentDialog from './student-setup-auto-assignment-dialog';
-import { mapOnboardingCaseToItem, type StudentOnboardingItem } from './student-onboarding-model';
-import { studentSetupSortFields, studentSetupStatusOptions } from './student-setup-worklist-config';
+import StudentSetupTaskNavigation, { StudentSetupTaskPanel } from './student-setup-task-navigation';
 import StudentQuickSetupPage, { type StudentQuickSetupPageState } from './student-quick-setup-page';
 import {
-  getGrAutoUnavailableReason,
   getStudentSetupRollAutoTargets,
+  getStudentSetupAssignmentValue,
 } from './student-setup-assignment-model';
+import {
+  mapOnboardingCaseToItem,
+  type StudentOnboardingItem,
+  withCurrentEnrollmentPlacement,
+} from './student-onboarding-model';
+import {
+  ALL_DIVISIONS,
+  StudentSetupFilters,
+  UNASSIGNED_DIVISION,
+  resolveStudentSetupAcademicScope,
+} from './student-setup-academic-filters';
+import {
+  studentSetupSortFields,
+  studentSetupStatusOptions,
+  activeStudentSetupStatuses,
+  cancelledStudentSetupStatus,
+} from './student-setup-worklist-config';
 
 import type { StudentAssignmentType } from './student-onboarding-operation-dialog';
 
@@ -87,7 +105,15 @@ const studentSetupTooltip = (
   </Box>
 );
 
-const ALL_STANDARDS = '__all__';
+function writeStudentSetupAcademicScope(
+  params: URLSearchParams,
+  scope: ReturnType<typeof resolveStudentSetupAcademicScope>
+) {
+  Object.entries(scope).forEach(([key, value]) => {
+    if (value) params.set(key, value);
+    else params.delete(key);
+  });
+}
 
 const textFilterOperators = ['contains', 'equals', 'startsWith', 'endsWith'] as const;
 const numberFilterOperators = ['equals', 'greaterThan', 'lessThan', 'between'] as const;
@@ -134,12 +160,34 @@ export default function StudentSetupScreen() {
     : currentYear?.id;
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canManageOnboarding = hasGrantedPermission(permissions, 'Students.Onboarding.Add');
+  const canRequestRecordChange =
+    hasGrantedPermission(permissions, 'Students.Records.Changes.View') &&
+    hasGrantedPermission(permissions, 'Students.Records.Changes.Add');
   const canCancelOnboarding = hasGrantedPermission(permissions, 'Students.Onboarding.Add');
   const { settings } = useOnboardingSettings();
   const activeView = parseStudentSetupView(searchParams.get('view') || dashboardQueue || null);
   const focusedCaseId = searchParams.get('case');
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(focusedCaseId);
+  const [enrolledDivisionChange, setEnrolledDivisionChange] = useState<{
+    studentId: string;
+    academicYearId: string;
+  } | null>(null);
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
+  const [feeConfirmationErrors, setFeeConfirmationErrors] = useState<Record<string, true>>({});
+  const updateFeeConfirmationError = useCallback((id: string, hasError: boolean) => {
+    setFeeConfirmationErrors((current) => {
+      if (Boolean(current[id]) === hasError) return current;
+      const next = { ...current };
+      if (hasError) next[id] = true;
+      else delete next[id];
+      return next;
+    });
+  }, []);
+  const [grAutoDraft, setGrAutoDraft] = useState<{
+    contextKey: string;
+    students: StudentOnboardingItem[];
+  } | null>(null);
+  const [correctionContext, setCorrectionContext] = useState<string | null>(null);
   const [autoAssignment, setAutoAssignment] = useState<{
     type: StudentAssignmentType;
     students: StudentOnboardingItem[];
@@ -157,19 +205,57 @@ export default function StudentSetupScreen() {
     studentIds: string[];
   } | null>(null);
   const [showFilterAlert, setShowFilterAlert] = useState(true);
-  const selectedBoardId = readAcademicFilterIds(searchParams.get('board'))[0] ?? '';
-  const selectedMediumId = readAcademicFilterIds(searchParams.get('medium'))[0] ?? '';
-  const [selectedStandardId, setSelectedStandardId] = useUrlFilterValue(
-    searchParams.get('class') ?? ALL_STANDARDS
-  );
-  const [divisionFilterValue, setSelectedDivisionId] = useUrlFilterValue(
-    searchParams.get('division') ?? ALL_STANDARDS
-  );
+  const filterOptionsQuery = useGetStudentOnboardingFilterOptionsQuery(academicYearId ?? '', {
+    skip: !academicYearId,
+  });
+  const taskFilters = activeView !== 'readiness' && !dashboardQueue;
+  const showUnassigned =
+    !dashboardQueue && ['readiness', 'gr-number', 'roll-number'].includes(activeView);
+  const options = filterOptionsQuery.currentData;
+  const scope = dashboardQueue
+    ? {
+        board: readAcademicFilterIds(searchParams.get('board'))[0] ?? '',
+        medium: readAcademicFilterIds(searchParams.get('medium'))[0] ?? '',
+        class: searchParams.get('class') ?? '',
+        division: searchParams.get('division') ?? '',
+      }
+    : resolveStudentSetupAcademicScope(options, searchParams, showUnassigned, !taskFilters);
+  const {
+    board: selectedBoardId,
+    medium: selectedMediumId,
+    class: selectedStandardId,
+    division: divisionFilterValue,
+  } = scope;
   const hasSingleClass = readAcademicFilterIds(selectedStandardId).length === 1;
-  const selectedDivisionId = hasSingleClass ? divisionFilterValue : ALL_STANDARDS;
+  const selectedDivisionId = hasSingleClass ? divisionFilterValue : '';
+  const unassignedSelected = showUnassigned && selectedDivisionId === UNASSIGNED_DIVISION;
+  const namedDivisionIds = readAcademicFilterIds(selectedDivisionId).filter(
+    (id) => id !== UNASSIGNED_DIVISION
+  );
+  const scopeClass = hasSingleClass ? readAcademicFilterIds(selectedStandardId)[0] : undefined;
+  const validTaskClass = filterOptionsQuery.currentData?.standards.some(
+    (standard) => standard.id === scopeClass && standard.parentId === selectedMediumId
+  );
+  const taskDivisionId =
+    validTaskClass &&
+    namedDivisionIds.length === 1 &&
+    filterOptionsQuery.currentData?.divisions.some(
+      (division) => division.id === namedDivisionIds[0] && division.parentId === scopeClass
+    )
+      ? namedDivisionIds[0]
+      : undefined;
+  const taskScopeReady = Boolean(
+    validTaskClass &&
+    (activeView === 'readiness' ||
+      activeView === 'division' ||
+      taskDivisionId ||
+      unassignedSelected)
+  );
   const placementDivisionId = searchParams.get('placementDivision') ?? '';
-  const selectedStatusOption = studentSetupStatusOptions.find(
-    ({ status }) => String(status) === searchParams.get('status')
+  const statusFilter = activeView === 'readiness' ? searchParams.get('status') : null;
+  const cancelledOnly = statusFilter === String(cancelledStudentSetupStatus);
+  const selectedStatusOption = studentSetupStatusOptions.find(({ statuses }) =>
+    statuses.some((status) => String(status) === statusFilter)
   );
   const studentNameFilter = searchParams.get('studentName')?.trim() ?? '';
   const ownerNameFilter = searchParams.get('ownerName')?.trim() ?? '';
@@ -189,7 +275,9 @@ export default function StudentSetupScreen() {
   const placementFilterApplicable = true;
   const selectedSortColumn = searchParams.get('sort');
   const selectedSortDirection = searchParams.get('direction') === 'desc' ? 'desc' : 'asc';
-  const sortAppliesToView = selectedSortColumn !== 'rollNumberTask' || rollFilterApplicable;
+  const sortAppliesToView =
+    (selectedSortColumn !== 'rollNumberTask' || rollFilterApplicable) &&
+    (selectedSortColumn !== 'statusLabel' || activeView === 'readiness');
   const sorts: IParams['sorts'] =
     selectedSortColumn &&
     sortAppliesToView &&
@@ -214,47 +302,36 @@ export default function StudentSetupScreen() {
     (key: 'board' | 'medium' | 'class' | 'division', value: string) =>
       navigate(() => {
         const next = new URLSearchParams(searchParams.toString());
-        [
-          ['class', selectedStandardId],
-          ['division', selectedDivisionId],
-        ].forEach(([selectionKey, selectionValue]) => {
-          if (selectionValue && selectionValue !== ALL_STANDARDS)
-            next.set(selectionKey, selectionValue);
-          else next.delete(selectionKey);
-        });
-        if (key === 'class') setSelectedStandardId(value);
-        if (key === 'division') setSelectedDivisionId(value);
-        else setSelectedDivisionId(ALL_STANDARDS);
-        if (key === 'board' || key === 'medium') setSelectedStandardId(ALL_STANDARDS);
-        if (!value || value === ALL_STANDARDS) next.delete(key);
+        if (!value || (dashboardQueue && value === ALL_DIVISIONS)) next.delete(key);
         else next.set(key, value);
         if (key === 'board') ['medium', 'class', 'division'].forEach((item) => next.delete(item));
         if (key === 'medium') ['class', 'division'].forEach((item) => next.delete(item));
         if (key === 'class') next.delete('division');
         next.delete('placementDivision');
+        if (!dashboardQueue) {
+          writeStudentSetupAcademicScope(
+            next,
+            resolveStudentSetupAcademicScope(options, next, showUnassigned, !taskFilters)
+          );
+        }
         setTablePage(1);
         setSelectedStudentIds([]);
         const query = next.toString();
         router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
       }),
-    [
-      navigate,
-      pathname,
-      router,
-      searchParams,
-      selectedStandardId,
-      selectedDivisionId,
-      setSelectedStandardId,
-      setSelectedDivisionId,
-    ]
+    [navigate, pathname, router, searchParams, dashboardQueue, options, showUnassigned, taskFilters]
   );
 
   const clearWorklistFilters = () =>
     navigate(() => {
-      setSelectedStandardId(ALL_STANDARDS);
-      setSelectedDivisionId(ALL_STANDARDS);
       const next = new URLSearchParams(searchParams.toString());
       ['class', 'division', 'placementDivision'].forEach((key) => next.delete(key));
+      if (!dashboardQueue) {
+        writeStudentSetupAcademicScope(
+          next,
+          resolveStudentSetupAcademicScope(options, next, showUnassigned, !taskFilters)
+        );
+      }
       setTablePage(1);
       setSelectedStudentIds([]);
       const query = next.toString();
@@ -266,8 +343,7 @@ export default function StudentSetupScreen() {
       const latest = (column: string) =>
         filters.filter((filter) => filter.column === column).at(-1);
       const statusOption = studentSetupStatusOptions.find(
-        ({ label, setupLabel }) =>
-          (activeView === 'readiness' ? setupLabel : label) === latest('statusLabel')?.value
+        ({ label }) => label === latest('statusLabel')?.value
       );
       const placementFilter = latest(activeView === 'division' ? 'divisionTask' : 'placement');
       const studentFilter = latest('studentName');
@@ -286,7 +362,11 @@ export default function StudentSetupScreen() {
         'rollMax',
         'rollOp',
       ].forEach((key) => next.delete(key));
-      if (statusOption) next.set('status', String(statusOption.status));
+      if (activeView === 'readiness') {
+        if (latest('statusLabel')?.value === 'Cancelled')
+          next.set('status', String(cancelledStudentSetupStatus));
+        else if (statusOption) next.set('status', statusOption.value);
+      }
       if (placementFilter?.value) next.set('placementDivision', String(placementFilter.value));
       if (studentFilter?.value) {
         next.set('studentName', String(studentFilter.value));
@@ -330,18 +410,38 @@ export default function StudentSetupScreen() {
       router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
     });
 
-  const queryArgs = useMemo(
+  const queryArgs = useMemo<StudentOnboardingListInput>(
     () => ({
       academicYearId: academicYearId || '',
       dashboardQueue,
+      useCurrentPlacement:
+        activeView === 'division' || activeView === 'roll-number' ? true : undefined,
       boardId: selectedBoardId || undefined,
       mediumId: selectedMediumId || undefined,
       ...academicClassFilterInput(selectedStandardId),
-      ...(readAcademicFilterIds(selectedDivisionId).length > 1
-        ? { divisionIds: readAcademicFilterIds(selectedDivisionId) }
-        : { divisionId: readAcademicFilterIds(selectedDivisionId)[0] }),
+      ...(!dashboardQueue
+        ? {
+            divisionId: taskDivisionId,
+            includeUnassignedDivisions:
+              activeView === 'division' && taskDivisionId ? true : undefined,
+            unassignedDivisionOnly:
+              unassignedSelected || (activeView === 'division' && !taskDivisionId)
+                ? true
+                : undefined,
+          }
+        : readAcademicFilterIds(selectedDivisionId).length > 1
+          ? { divisionIds: readAcademicFilterIds(selectedDivisionId) }
+          : {
+              divisionId: readAcademicFilterIds(selectedDivisionId).filter(
+                (id) => id !== UNASSIGNED_DIVISION
+              )[0],
+            }),
       placementDivisionId: placementFilterApplicable ? placementDivisionId || undefined : undefined,
-      status: selectedStatusOption?.status,
+      status: cancelledOnly ? cancelledStudentSetupStatus : undefined,
+      statuses:
+        activeView === 'readiness' && !cancelledOnly
+          ? (selectedStatusOption?.statuses ?? activeStudentSetupStatuses)
+          : undefined,
       pendingTask: undefined,
       enteredToday:
         activeView === 'readiness' && searchParams.get('today') === 'true' ? true : undefined,
@@ -378,9 +478,12 @@ export default function StudentSetupScreen() {
       selectedBoardId,
       selectedMediumId,
       selectedDivisionId,
+      taskDivisionId,
+      unassignedSelected,
       placementDivisionId,
       placementFilterApplicable,
-      selectedStatusOption?.status,
+      cancelledOnly,
+      selectedStatusOption?.statuses,
       studentNameFilter,
       studentNameOperator,
       ownerNameFilter,
@@ -401,7 +504,10 @@ export default function StudentSetupScreen() {
   );
 
   const onboardingQuery = useGetStudentOnboardingCasesQuery(queryArgs, {
-    skip: !academicYearId || (!dashboardQueue && (!selectedBoardId || !selectedMediumId)),
+    skip:
+      !academicYearId ||
+      (!dashboardQueue && (!selectedBoardId || !selectedMediumId)) ||
+      (!dashboardQueue && !taskScopeReady),
   });
   const { refetch: refetchWorklist } = onboardingQuery;
   const credentialDeliveryPending =
@@ -418,26 +524,7 @@ export default function StudentSetupScreen() {
     }, 15_000);
     return () => window.clearInterval(interval);
   }, [credentialDeliveryPending, refetchWorklist, selectedStudentId]);
-  const pendingCountQuery = useGetStudentOnboardingCasesQuery(
-    {
-      ...queryArgs,
-      pendingTask: activeView === 'readiness' ? undefined : activeView,
-      sorting: undefined,
-      skipCount: 0,
-      maxResultCount: 1,
-    },
-    {
-      skip:
-        !academicYearId ||
-        (!dashboardQueue && (!selectedBoardId || !selectedMediumId)) ||
-        activeView === 'readiness',
-    }
-  );
-  const filterOptionsQuery = useGetStudentOnboardingFilterOptionsQuery(academicYearId ?? '', {
-    skip: !academicYearId,
-  });
   const placementOptions = useMemo(() => {
-    const options = filterOptionsQuery.currentData;
     if (!options) return [];
     const mediumIds = new Set(
       options.mediums
@@ -458,7 +545,7 @@ export default function StudentSetupScreen() {
         value: division.id,
         label: `${standardNames.get(String(division.parentId))} / ${division.name}`,
       }));
-  }, [filterOptionsQuery.currentData, selectedBoardId, selectedMediumId, selectedStandardId]);
+  }, [options, selectedBoardId, selectedMediumId, selectedStandardId]);
   const columnFilters: IParams['filters'] = [
     ...(studentNameFilter
       ? [
@@ -515,101 +602,87 @@ export default function StudentSetupScreen() {
           },
         ]
       : []),
-    ...(selectedStatusOption
+    ...(selectedStatusOption || cancelledOnly
       ? [
           {
             column: 'statusLabel',
             type: 'equals',
-            value:
-              activeView === 'readiness'
-                ? selectedStatusOption.setupLabel
-                : selectedStatusOption.label,
+            value: selectedStatusOption?.label ?? 'Cancelled',
             valueType: 'enum',
             label: 'Status',
-            displayValue:
-              activeView === 'readiness'
-                ? selectedStatusOption.setupLabel
-                : selectedStatusOption.label,
+            displayValue: selectedStatusOption?.label ?? 'Cancelled',
           },
         ]
       : []),
   ];
   useEffect(() => {
-    const options = filterOptionsQuery.currentData;
     if (!options || dashboardQueue) return;
-    const board = options.boards.find((item) => item.id === selectedBoardId);
-    const mediums = options.mediums.filter((item) => item.parentId === selectedBoardId);
-    const standards = options.standards.filter((item) => item.parentId === selectedMediumId);
-    const classIds = readAcademicFilterIds(selectedStandardId);
-    const validClasses = classIds.filter((id) => standards.some((item) => item.id === id));
-    const requestedDivisions = readAcademicFilterIds(divisionFilterValue);
-    const validDivisions = requestedDivisions.filter(
-      (id) =>
-        validClasses.length === 1 &&
-        options.divisions.some((item) => item.id === id && item.parentId === validClasses[0])
+    const current = searchParams.toString();
+    const next = new URLSearchParams(current);
+    writeStudentSetupAcademicScope(
+      next,
+      resolveStudentSetupAcademicScope(options, next, showUnassigned, !taskFilters)
     );
-    if (!board) {
-      if (options.boards[0]) changeAcademicFilter('board', options.boards[0].id);
-    } else if (!mediums.some((item) => item.id === selectedMediumId)) {
-      if (mediums[0]) changeAcademicFilter('medium', mediums[0].id);
-    } else if (validClasses.join(',') !== classIds.join(','))
-      changeAcademicFilter('class', validClasses.join(','));
-    else if (validDivisions.length !== requestedDivisions.length)
-      changeAcademicFilter('division', validDivisions.join(','));
-    else if (
+    if (
       placementDivisionId &&
       !placementOptions.some((option) => option.value === placementDivisionId)
-    ) {
-      const next = new URLSearchParams(searchParams.toString());
+    )
       next.delete('placementDivision');
-      const query = next.toString();
+    const query = next.toString();
+    if (query !== current)
       router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-    }
   }, [
-    changeAcademicFilter,
-    filterOptionsQuery.currentData,
+    options,
     dashboardQueue,
-    selectedBoardId,
-    selectedMediumId,
-    selectedStandardId,
-    divisionFilterValue,
+    taskFilters,
+    showUnassigned,
     placementDivisionId,
     placementOptions,
     searchParams,
     router,
     pathname,
   ]);
+  const readsCurrentPlacement = activeView === 'division' || activeView === 'roll-number';
   const liveRows = useMemo(
-    () => (onboardingQuery.currentData?.items ?? []).map(mapOnboardingCaseToItem),
-    [onboardingQuery.currentData?.items]
+    () => (onboardingQuery.currentData?.items ?? []).map((item) => {
+      const row = mapOnboardingCaseToItem(item);
+      return readsCurrentPlacement ? withCurrentEnrollmentPlacement(row) : row;
+    }),
+    [onboardingQuery.currentData?.items, readsCurrentPlacement]
   );
   const assignmentType =
     activeView === 'division' || activeView === 'gr-number' || activeView === 'roll-number'
       ? activeView
       : undefined;
+  const assignmentContextKey = [
+    academicYearId ?? '',
+    selectedBoardId,
+    selectedMediumId,
+    selectedStandardId,
+    selectedDivisionId,
+    activeView,
+    searchParams.toString(),
+    tablePage,
+    rowsPerPage,
+  ].join(':');
+  const stagedGr = grAutoDraft?.contextKey === assignmentContextKey ? grAutoDraft : null;
   const assignment = useStudentSetupAssignment({
     rows: liveRows,
     type: assignmentType,
     canManage: canManageOnboarding,
     grAssignmentMode: settings.grNumber.assignmentMode,
-    contextKey: [
-      academicYearId ?? '',
-      selectedBoardId,
-      selectedMediumId,
-      selectedStandardId,
-      selectedDivisionId,
-      activeView,
-      searchParams.toString(),
-      tablePage,
-      rowsPerPage,
-    ].join(':'),
+    enrolledRollCorrectionYearId: canRequestRecordChange ? academicYearId : undefined,
+    contextKey: assignmentContextKey,
     totalCount: onboardingQuery.currentData?.totalCount ?? 0,
   });
   const { displayedRows } = assignment;
   const sourceRows = displayedRows;
   const rollClassIds = readAcademicFilterIds(selectedStandardId);
-  const rollDivisionIds = readAcademicFilterIds(selectedDivisionId);
+  const rollDivisionIds = taskDivisionId ? [taskDivisionId] : [];
   const hasSingleDivision = rollDivisionIds.length === 1;
+  const selectedDivision = filterOptionsQuery.currentData?.divisions.find(
+    (division) => division.id === taskDivisionId
+  );
   const rollScope =
     academicYearId && rollClassIds.length === 1 && hasSingleDivision
       ? { academicYearId, standardId: rollClassIds[0], divisionId: rollDivisionIds[0] }
@@ -617,6 +690,20 @@ export default function StudentSetupScreen() {
   const rollContext = useGetRollNumberBatchContextQuery(rollScope!, {
     skip: activeView !== 'roll-number' || !rollScope,
   });
+  const canViewFeeAssignments = hasGrantedPermission(permissions, `${financePermissions.fees.structureAssign}.View`);
+  const financeFeeStudentIds = useMemo(() => {
+    if (activeView !== 'fees' || !canViewFeeAssignments) return [];
+    return [...new Set(liveRows.flatMap((row) =>
+      row.studentEnrollmentId && row.studentId && row.currentEnrollment !== null ? [row.studentId] : []
+    ))];
+  }, [activeView, canViewFeeAssignments, liveRows]);
+  const feeAssignmentsQuery = useAssignmentContextsQuery(
+    { academicYearId: academicYearId ?? '', studentIds: financeFeeStudentIds, includeEditDetails: false },
+    { skip: !academicYearId || financeFeeStudentIds.length === 0 }
+  );
+  const feeAssignments = useMemo(() => new Map(
+    feeAssignmentsQuery.isError ? [] : feeAssignmentsQuery.currentData?.map(({ studentId, status }) => [studentId, status])
+  ), [feeAssignmentsQuery.currentData, feeAssignmentsQuery.isError]);
   const interactionBusy =
     assignment.busy || lockInteraction || quickSetupState.busy || Boolean(rollWorkspace);
   const { requestNavigation, confirmation } = useUnsavedNavigation(
@@ -627,6 +714,8 @@ export default function StudentSetupScreen() {
       blockNavigation: interactionBusy || Boolean(autoAssignment) || Boolean(rollWorkspace),
       push: (href) => {
         assignment.cancel();
+        setGrAutoDraft(null);
+        setCorrectionContext(null);
         router.push(href);
       },
     }
@@ -634,9 +723,13 @@ export default function StudentSetupScreen() {
   navigationRef.current = (action) =>
     requestNavigation(() => {
       assignment.cancel();
+      setGrAutoDraft(null);
+      setCorrectionContext(null);
       action();
     });
-  const showDivisionSelection = activeView === 'division' && hasSingleClass;
+  const showAssignmentSelection = Boolean(
+    assignmentType && taskScopeReady && !(activeView === 'roll-number' && unassignedSelected)
+  );
   const selectableStudents = displayedRows.filter(
     (row) =>
       row.source === 'onboarding-case' &&
@@ -644,13 +737,25 @@ export default function StudentSetupScreen() {
       ![4, 5, 6].includes(row.backendStatus ?? -1) &&
       !['completed', 'cancelled', 'provisioning'].includes(row.status)
   );
-  const assignmentTargets =
-    showDivisionSelection && selectedStudentIds.length
-      ? displayedRows.filter((row) => selectedStudentIds.includes(row.id))
-      : displayedRows;
-  const automaticTargets = assignment.eligible('automatic', assignmentTargets);
+  const selectedAssignmentTargets = showAssignmentSelection
+    ? displayedRows.filter((row) => selectedStudentIds.includes(row.id))
+    : [];
+  const manualTargets = assignment.eligible('manual', displayedRows);
+  const automaticTargets = assignment.eligible('automatic', selectedAssignmentTargets);
+  const divisionBulkTargets =
+    assignmentType === 'division' ? assignment.eligible('manual', selectedAssignmentTargets) : [];
+  const divisionEditorIds =
+    assignmentType === 'division' && taskScopeReady
+      ? assignment.eligible('manual', displayedRows).map((student) => student.id)
+      : [];
+  const divisionChoices =
+    assignmentType === 'division'
+      ? (filterOptionsQuery.currentData?.divisions ?? []).filter(
+          (division) => division.parentId === scopeClass
+        )
+      : undefined;
   const rollAutomaticTargets = rollScope
-    ? getStudentSetupRollAutoTargets(displayedRows, rollScope)
+    ? getStudentSetupRollAutoTargets(selectedAssignmentTargets, rollScope)
     : [];
   const pendingRollBatches = (rollContext.currentData?.batches ?? []).filter(
     (batch) =>
@@ -660,8 +765,6 @@ export default function StudentSetupScreen() {
   );
   const reviewRollBatch =
     pendingRollBatches.find((batch) => batch.canDecide || batch.canApply) ?? pendingRollBatches[0];
-  const manualTargets = assignment.eligible('manual', assignmentTargets);
-  const pendingCount = pendingCountQuery.currentData?.totalCount ?? 0;
   const assignmentScopeLoading = Boolean(
     academicYearId &&
     ((filterOptionsQuery.isFetching && !filterOptionsQuery.currentData) ||
@@ -672,17 +775,6 @@ export default function StudentSetupScreen() {
               (medium) => medium.parentId === selectedBoardId
             )))))
   );
-  const automaticDisabledReason = !assignmentType
-    ? undefined
-    : !canManageOnboarding
-      ? 'Read-only access.'
-      : activeView === 'gr-number' && hasSingleDivision && !automaticTargets.length
-        ? getGrAutoUnavailableReason(assignmentTargets, settings.grNumber.assignmentMode)
-        : activeView === 'division' && !showDivisionSelection
-          ? 'Select one class for Auto.'
-          : activeView === 'roll-number' && !rollScope
-            ? 'Select one class and division for Auto.'
-            : undefined;
   const selectedRow = sourceRows.find((student) => student.id === selectedStudentId);
   if (selectedRow) selectedSnapshot.current = selectedRow;
   const focusedCaseQuery = useGetStudentOnboardingCaseQuery(focusedCaseId ?? '', {
@@ -735,8 +827,11 @@ export default function StudentSetupScreen() {
   }, [activeView, focusedCaseId, reopenSetupDrawer]);
 
   const openStudentSetup = (id: string, section: StudentSetupView | null = null) => {
+    const opensTaskDrawer =
+      (section === 'fees' || section === 'credentials') && activeView === section;
     reopenSetupDrawer();
     if (
+      !opensTaskDrawer &&
       hasGrantedPermission(permissions, 'Students.Onboarding.View') &&
       sourceRows.some((student) => student.id === id && student.source === 'onboarding-case')
     )
@@ -749,7 +844,9 @@ export default function StudentSetupScreen() {
     setSelectedStudentId(id);
     const next = new URLSearchParams(searchParams.toString());
     next.set('case', id);
-    // Keep the worklist, filters and task tab in place while opening the unified drawer.
+    if (opensTaskDrawer) next.set('setupTask', section);
+    else next.delete('setupTask');
+    // Keep the worklist, filters and task tab in place while opening the case.
     router.replace(`${pathname}?${next.toString()}`, { scroll: false });
   };
 
@@ -759,6 +856,7 @@ export default function StudentSetupScreen() {
     selectedSnapshot.current = null;
     const next = new URLSearchParams(searchParams.toString());
     next.delete('case');
+    next.delete('setupTask');
     router.replace(`${pathname}?${next.toString()}`, { scroll: false });
   };
   const closeStudentSetup = () => navigate(finishCloseStudentSetup);
@@ -790,10 +888,23 @@ export default function StudentSetupScreen() {
     if (dashboardQueue && view !== activeView) next.set('dashboard', 'unfinished');
     next.set('view', view);
     next.delete('case');
+    next.delete('setupTask');
+    next.delete('divisionStudent');
     next.delete('scope');
+    if (
+      next.get('division') === UNASSIGNED_DIVISION &&
+      view !== 'readiness' &&
+      view !== 'gr-number' &&
+      view !== 'roll-number'
+    )
+      next.delete('division');
     if (view !== 'readiness') next.delete('stage');
     if (view !== activeView) {
       next.delete('status');
+      if (view !== 'readiness' && next.get('sort') === 'statusLabel') {
+        next.delete('sort');
+        next.delete('direction');
+      }
       if (view !== 'roll-number' && view !== 'division') {
         ['rollNumber', 'rollMin', 'rollMax', 'rollOp'].forEach((key) => next.delete(key));
       }
@@ -807,6 +918,18 @@ export default function StudentSetupScreen() {
     const query = next.toString();
     return query ? `${pathname}?${query}` : pathname;
   };
+
+  const goToDivision = (id: string) =>
+    navigate(() => {
+      const student = displayedRows.find((row) => row.id === id);
+      if (!student) return;
+      const destination = new URLSearchParams(getViewHref('division').split('?')[1]);
+      destination.set('divisionStudent', id);
+      destination.set('studentName', student.studentName);
+      destination.set('studentNameOp', 'equals');
+      setTablePage(1);
+      router.push(`${pathname}?${destination.toString()}`, { scroll: false });
+    });
 
   const toggleStudent = (studentId: string) =>
     navigate(() => {
@@ -894,9 +1017,194 @@ export default function StudentSetupScreen() {
     }
   };
 
+  const taskDrawerView =
+    (activeView === 'fees' || activeView === 'credentials') &&
+    (drawerTaskView === activeView || searchParams.get('setupTask') === activeView)
+      ? activeView
+      : undefined;
   const singleStudentMode =
-    selectedStudent?.source === 'onboarding-case' ||
-    Boolean(focusedCaseId && selectedStudentId && !selectedStudent);
+    !taskDrawerView &&
+    (selectedStudent?.source === 'onboarding-case' ||
+      Boolean(focusedCaseId && selectedStudentId && !selectedStudent));
+
+  const assignmentUnavailable =
+    onboardingQuery.isFetching || onboardingQuery.isError || !onboardingQuery.currentData;
+  const rollSettingsReady =
+    rollContext.currentData && !rollContext.isFetching && !rollContext.isError;
+  const automaticCount =
+    activeView === 'roll-number'
+      ? rollSettingsReady
+        ? rollAutomaticTargets.length
+        : 0
+      : activeView === 'division'
+        ? divisionBulkTargets.length
+        : automaticTargets.length;
+  const getAutomaticDisabledReason = () => {
+    if (assignmentType !== 'gr-number' && assignmentType !== 'roll-number') return undefined;
+    if (interactionBusy) return 'Wait for the current action to finish.';
+    if (onboardingQuery.isError) return 'Reload the student list to use Auto.';
+    if (assignmentUnavailable) return 'Wait for the student list to finish loading.';
+    if (assignmentType === 'roll-number' && !rollSettingsReady) {
+      return rollContext.isError
+        ? 'Retry loading roll number settings to use Auto.'
+        : 'Wait for roll number settings to finish loading.';
+    }
+    if (automaticCount) return undefined;
+
+    const label = assignmentType === 'gr-number' ? 'GR number' : 'roll number';
+    if (!selectedAssignmentTargets.length) return `Select students without a ${label}.`;
+    const unnumberedStudents = selectedAssignmentTargets.filter(
+      (student) => getStudentSetupAssignmentValue(student, assignmentType) === null
+    );
+    if (!unnumberedStudents.length) return `The selected students already have a ${label}.`;
+    if (assignmentType === 'gr-number' && settings.grNumber.assignmentMode === 'manual') {
+      return 'The school’s GR numbering rule requires manual entry for these students.';
+    }
+    return `Auto is unavailable for the selected students. Select students eligible for an automatic ${label}.`;
+  };
+  const correctionOpen =
+    correctionContext === assignmentContextKey && assignment.manualEditing && canManageOnboarding;
+
+  const saveAssignment = async () => {
+    if (
+      !canManageOnboarding ||
+      interactionBusy ||
+      assignmentUnavailable ||
+      assignment.contextChanged
+    )
+      return;
+    if (stagedGr) {
+      const completed = await assignment.runAutomatic(stagedGr.students);
+      if (!completed.length) return;
+      setGrAutoDraft(null);
+      const failed = completed.filter((result) => result.status === 'failed').length;
+      const saved = completed.filter((result) => result.status === 'saved').length;
+      if (!failed && saved) shikshaMitraToast.success({ message: `${saved} GR numbers assigned.` });
+      return;
+    }
+    if (assignment.needsReason) {
+      if (await assignment.validateManualValues()) setCorrectionContext(assignmentContextKey);
+      return;
+    }
+    await assignment.form.submitForm();
+  };
+
+  const assignmentActions =
+    assignmentType && canManageOnboarding ? (
+      <StudentSetupAssignmentToolbar
+        view={assignmentType}
+        title={assignmentViewMeta[assignmentType].title}
+        showAssignmentActions={
+          canManageOnboarding &&
+          taskScopeReady &&
+          !(activeView === 'roll-number' && unassignedSelected)
+        }
+        busy={interactionBusy}
+        automaticLoading={assignment.busy || Boolean(rollWorkspace && !rollWorkspace.batchId)}
+        unavailable={assignmentUnavailable}
+        automaticCount={automaticCount}
+        automaticDisabledReason={getAutomaticDisabledReason()}
+        manualCount={manualTargets.length}
+        manualEditing={assignment.manualEditing}
+        autoPending={Boolean(stagedGr)}
+        changedCount={
+          assignment.contextChanged || !canManageOnboarding ? 0 : assignment.changedCount
+        }
+        onAuto={() => {
+          if (
+            !taskScopeReady ||
+            interactionBusy ||
+            !canManageOnboarding ||
+            onboardingQuery.isFetching ||
+            onboardingQuery.isError
+          )
+            return;
+          if (
+            activeView === 'roll-number' &&
+            rollScope &&
+            rollAutomaticTargets.length &&
+            rollContext.currentData &&
+            !rollContext.isFetching &&
+            !rollContext.isError
+          ) {
+            navigate(() => {
+              assignment.retainAutomaticPage();
+              setRollWorkspace({
+                scope: rollScope,
+                caseIds: rollAutomaticTargets.map((student) => student.id),
+              });
+            });
+            return;
+          }
+          if (activeView === 'gr-number' && automaticTargets.length) {
+            setGrAutoDraft({ contextKey: assignmentContextKey, students: automaticTargets });
+            return;
+          }
+          if (activeView !== 'division') return;
+          if (divisionBulkTargets.length) {
+            assignment.clearResults();
+            setAutoAssignment({ type: 'division', students: divisionBulkTargets });
+          }
+        }}
+        onManual={() => {
+          if (taskScopeReady) assignment.startManual(manualTargets);
+        }}
+        onSave={saveAssignment}
+        onCancel={() => navigate(() => {})}
+        locks={
+          hasSingleDivision && (activeView === 'gr-number' || activeView === 'roll-number') ? (
+            <>
+              {activeView === 'roll-number' && reviewRollBatch && (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  color="inherit"
+                  disabled={!rollScope || interactionBusy || assignment.manualEditing}
+                  onClick={() =>
+                    rollScope &&
+                    navigate(() => {
+                      assignment.retainAutomaticPage();
+                      setRollWorkspace({
+                        scope: rollScope,
+                        batchId: reviewRollBatch.id,
+                        caseIds: reviewRollBatch.caseIds ?? undefined,
+                      });
+                    })
+                  }
+                >
+                  {reviewRollBatch.status === 'Approved' ? 'Apply approved' : 'Review approval'}
+                </Button>
+              )}
+              <StudentIdentifierLockControls
+                academicYearId={academicYearId}
+                divisionId={hasSingleDivision ? rollDivisionIds[0] : undefined}
+                identifierType={activeView === 'gr-number' ? 'gr' : 'roll'}
+                isLocked={
+                  activeView === 'gr-number'
+                    ? selectedDivision?.grNumberLocked
+                    : selectedDivision?.rollNumberLocked
+                }
+                canLock={canManageOnboarding}
+                canUnlock={
+                  canManageOnboarding &&
+                  !filterOptionsQuery.isError &&
+                  filterOptionsQuery.currentData?.canUnlockIdentifiers === true
+                }
+                disabled={
+                  assignment.manualEditing ||
+                  Boolean(stagedGr) ||
+                  assignment.busy ||
+                  onboardingQuery.isFetching ||
+                  filterOptionsQuery.isFetching ||
+                  filterOptionsQuery.isError
+                }
+                onInteractionChange={setLockInteraction}
+              />
+            </>
+          ) : undefined
+        }
+      />
+    ) : null;
 
   useEffect(() => {
     if (singleStudentMode) {
@@ -972,20 +1280,23 @@ export default function StudentSetupScreen() {
           <Skeleton variant="rounded" height={240} />
         </Stack>
       )}
-      {singleStudentMode && focusedCaseId && !selectedRow && focusedCaseQuery.isError && (
-        <StudentFeedback
-          notificationKey="STU-0958"
-          presentation="toast"
-          severity="error"
-          toastAction={
-            <Button size="small" onClick={() => focusedCaseQuery.refetch()}>
-              Retry
-            </Button>
-          }
-        >
-          Student setup could not be loaded. Refresh the page.
-        </StudentFeedback>
-      )}
+      {(singleStudentMode || taskDrawerView) &&
+        focusedCaseId &&
+        !selectedRow &&
+        focusedCaseQuery.isError && (
+          <StudentFeedback
+            notificationKey="STU-0958"
+            presentation="toast"
+            severity="error"
+            toastAction={
+              <Button size="small" onClick={() => focusedCaseQuery.refetch()}>
+                Retry
+              </Button>
+            }
+          >
+            Student setup could not be loaded. Refresh the page.
+          </StudentFeedback>
+        )}
       <Box
         data-testid="student-setup-worklist"
         sx={{
@@ -997,20 +1308,15 @@ export default function StudentSetupScreen() {
           flex: 1,
         }}
       >
-        <StudentSetupTaskNavigation activeView={activeView} getViewHref={getViewHref} />
-        <Box
-          role="tabpanel"
-          id={`student-setup-${activeView}-panel`}
-          aria-labelledby={`student-setup-${activeView}-tab`}
-          sx={{
-            minWidth: 0,
-            minHeight: 0,
-            flex: 1,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 1,
+        <StudentSetupTaskNavigation
+          activeView={activeView}
+          getViewHref={getViewHref}
+          actions={assignmentActions}
+          onSelectView={(view) => {
+            if (view !== activeView) navigate(() => router.push(getViewHref(view)));
           }}
-        >
+        />
+        <StudentSetupTaskPanel activeView={activeView}>
           {dashboardQueue && (
             <>
               <StudentFeedback notificationKey="STU-0959" presentation="toast" severity="info">
@@ -1024,22 +1330,12 @@ export default function StudentSetupScreen() {
           )}
           <StudentSetupFilters
             allowAllScope={Boolean(dashboardQueue)}
+            taskFilters={taskFilters}
+            showAllClasses={Boolean(dashboardQueue)}
+            showUnassigned={showUnassigned}
             options={filterOptionsQuery.currentData}
             isLoading={filterOptionsQuery.isFetching}
             disabled={!academicYearId || filterOptionsQuery.isError || interactionBusy}
-            todayOnly={searchParams.get('today') === 'true'}
-            onTodayChange={
-              activeView === 'readiness'
-                ? (checked) =>
-                    navigate(() => {
-                      const next = new URLSearchParams(searchParams.toString());
-                      if (checked) next.set('today', 'true');
-                      else next.delete('today');
-                      setTablePage(1);
-                      router.replace(`${pathname}?${next.toString()}`, { scroll: false });
-                    })
-                : undefined
-            }
             selectedBoardId={selectedBoardId}
             selectedMediumId={selectedMediumId}
             selectedStandardId={selectedStandardId}
@@ -1093,154 +1389,6 @@ export default function StudentSetupScreen() {
 
           <Box sx={{ minWidth: 0, minHeight: 0, flex: 1, display: 'flex' }}>
             <Stack spacing={1} sx={{ minWidth: 0, minHeight: 0, flex: 1 }}>
-              {activeView !== 'readiness' && (
-                <StudentSetupAssignmentToolbar
-                  view={activeView}
-                  title={assignmentViewMeta[activeView].title}
-                  pendingCount={
-                    assignmentType && pendingCountQuery.isError ? undefined : pendingCount
-                  }
-                  pendingLoading={Boolean(
-                    assignmentType &&
-                    (assignmentScopeLoading ||
-                      (pendingCountQuery.isFetching && !pendingCountQuery.currentData))
-                  )}
-                  selectedCount={showDivisionSelection ? selectedStudentIds.length : 0}
-                  onClearSelection={() => setSelectedStudentIds([])}
-                  showAssignmentActions={hasSingleDivision}
-                  automaticDisabledReason={automaticDisabledReason}
-                  busy={interactionBusy}
-                  automaticLoading={
-                    assignment.busy || Boolean(rollWorkspace && !rollWorkspace.batchId)
-                  }
-                  unavailable={
-                    onboardingQuery.isFetching ||
-                    onboardingQuery.isError ||
-                    !onboardingQuery.currentData
-                  }
-                  automaticCount={
-                    activeView === 'roll-number'
-                      ? rollContext.currentData && !rollContext.isFetching && !rollContext.isError
-                        ? rollAutomaticTargets.length
-                        : 0
-                      : activeView === 'division' && !showDivisionSelection
-                        ? 0
-                        : automaticTargets.length
-                  }
-                  manualCount={manualTargets.length}
-                  manualEditing={assignment.manualEditing}
-                  changedCount={
-                    assignment.contextChanged || !canManageOnboarding ? 0 : assignment.changedCount
-                  }
-                  onAuto={async () => {
-                    if (
-                      !hasSingleDivision ||
-                      interactionBusy ||
-                      !canManageOnboarding ||
-                      onboardingQuery.isFetching ||
-                      onboardingQuery.isError
-                    )
-                      return;
-                    if (
-                      activeView === 'roll-number' &&
-                      rollScope &&
-                      rollAutomaticTargets.length &&
-                      rollContext.currentData &&
-                      !rollContext.isFetching &&
-                      !rollContext.isError
-                    ) {
-                      navigate(() => {
-                        assignment.retainAutomaticPage();
-                        setRollWorkspace({
-                          scope: rollScope,
-                          caseIds: rollAutomaticTargets.map((student) => student.id),
-                        });
-                      });
-                      return;
-                    }
-                    if (activeView === 'gr-number' && automaticTargets.length) {
-                      const completed = await assignment.runAutomatic(automaticTargets);
-                      if (completed.length) {
-                        const failed = completed.filter(
-                          (result) => result.status === 'failed'
-                        ).length;
-                        const saved = completed.filter(
-                          (result) => result.status === 'saved'
-                        ).length;
-                        const message = `${saved} GR numbers assigned${failed ? `; ${failed} need attention in the table` : ''}.`;
-                        if (failed) shikshaMitraToast.warning({ message });
-                        else shikshaMitraToast.success({ message });
-                      }
-                      return;
-                    }
-                    if (activeView !== 'division') return;
-                    if (assignmentType && automaticTargets.length) {
-                      assignment.clearResults();
-                      setAutoAssignment({ type: assignmentType, students: automaticTargets });
-                    }
-                  }}
-                  onManual={() => {
-                    if (hasSingleDivision) assignment.startManual(assignmentTargets);
-                  }}
-                  onSave={() => assignment.form.submitForm()}
-                  onCancel={() => navigate(() => {})}
-                  needsReason={assignment.needsReason}
-                  reason={assignment.form.values.reason}
-                  reasonError={
-                    assignment.form.touched.reason || assignment.form.submitCount > 0
-                      ? assignment.form.errors.reason
-                      : undefined
-                  }
-                  onReasonChange={(reason) => assignment.form.setFieldValue('reason', reason)}
-                  onReasonBlur={() => assignment.form.setFieldTouched('reason')}
-                  locks={
-                    activeView === 'gr-number' || activeView === 'roll-number' ? (
-                      <>
-                        {activeView === 'roll-number' && reviewRollBatch && (
-                          <Button
-                            size="small"
-                            variant="outlined"
-                            color="inherit"
-                            disabled={!rollScope || interactionBusy || assignment.manualEditing}
-                            onClick={() =>
-                              rollScope &&
-                              navigate(() => {
-                                assignment.retainAutomaticPage();
-                                setRollWorkspace({
-                                  scope: rollScope,
-                                  batchId: reviewRollBatch.id,
-                                  caseIds: reviewRollBatch.caseIds ?? undefined,
-                                });
-                              })
-                            }
-                          >
-                            {reviewRollBatch.status === 'Approved'
-                              ? 'Apply approved'
-                              : 'Review approval'}
-                          </Button>
-                        )}
-                        <StudentIdentifierLockControls
-                          academicYearId={academicYearId}
-                          divisionId={hasSingleDivision ? rollDivisionIds[0] : undefined}
-                          identifierType={activeView === 'gr-number' ? 'gr' : 'roll'}
-                          canLock={canManageOnboarding}
-                          canUnlock={
-                            canManageOnboarding &&
-                            !filterOptionsQuery.isError &&
-                            filterOptionsQuery.currentData?.canUnlockIdentifiers === true
-                          }
-                          disabled={
-                            assignment.manualEditing ||
-                            assignment.busy ||
-                            onboardingQuery.isFetching
-                          }
-                          onInteractionChange={setLockInteraction}
-                        />
-                      </>
-                    ) : undefined
-                  }
-                />
-              )}
               {activeView === 'roll-number' && rollScope && rollContext.isError && (
                 <StudentFeedback
                   notificationKey="STU-0963"
@@ -1261,22 +1409,49 @@ export default function StudentSetupScreen() {
               )}
               <StudentSetupTable
                 rows={displayedRows}
-                showSelection={showDivisionSelection && canManageOnboarding}
+                showSelection={showAssignmentSelection && canManageOnboarding}
+                divisionEditorIds={divisionEditorIds}
+                divisionChoices={divisionChoices}
+                focusedDivisionStudentId={searchParams.get('divisionStudent')}
+                feeConfirmationErrors={feeConfirmationErrors}
+                feeAssignments={feeAssignments}
+                feeAssignmentsLoading={feeAssignmentsQuery.isLoading}
+                onAssignDivision={canManageOnboarding ? goToDivision : undefined}
+                onChangeEnrolledDivision={
+                  canRequestRecordChange && academicYearId
+                    ? (studentId) => navigate(() => setEnrolledDivisionChange({ studentId, academicYearId }))
+                    : undefined
+                }
                 manualEditing={assignment.manualEditing}
                 editableIds={assignment.editableIds}
                 manualValues={assignment.form.values.values}
                 manualErrors={assignment.manualErrors}
-                manualBlockers={assignment.manualBlockers}
                 assignmentMessages={assignment.messages}
-                assignmentBusy={interactionBusy}
-                onManualChange={(id, value) => assignment.form.setFieldValue(`values.${id}`, value)}
+                assignmentBusy={
+                  interactionBusy ||
+                  (assignmentType === 'division' &&
+                    (onboardingQuery.isFetching || onboardingQuery.isError))
+                }
+                selectionLocked={Boolean(stagedGr)}
+                onManualChange={(id, value) => {
+                  if (interactionBusy || assignment.contextChanged || !canManageOnboarding) return;
+                  if (
+                    assignmentType === 'division' &&
+                    (onboardingQuery.isFetching || onboardingQuery.isError)
+                  )
+                    return;
+                  if (assignmentType === 'division' && !assignment.manualEditing) {
+                    if (divisionEditorIds.includes(id))
+                      assignment.startManual(displayedRows, { id, value });
+                  } else {
+                    assignment.form.setFieldValue(`values.${id}`, value);
+                  }
+                }}
                 onManualBlur={(id) => assignment.form.setFieldTouched(`values.${id}`)}
                 isLoading={
                   assignmentScopeLoading ||
                   onboardingQuery.isLoading ||
-                  (onboardingQuery.isFetching &&
-                    !displayedRows.length &&
-                    !assignment.manualEditing)
+                  (onboardingQuery.isFetching && !displayedRows.length && !assignment.manualEditing)
                 }
                 isError={onboardingQuery.isError}
                 isRefreshing={Boolean(onboardingQuery.isFetching && onboardingQuery.currentData)}
@@ -1291,12 +1466,21 @@ export default function StudentSetupScreen() {
                 noDataText={
                   !academicYearId
                     ? 'Select an academic year to view onboarding students.'
-                    : hasWorklistFilters
-                      ? 'No students match the selected filters.'
-                      : 'No students are in onboarding for this academic year.'
+                    : cancelledOnly
+                      ? 'No cancelled cases match the selected filters.'
+                      : !dashboardQueue && !taskScopeReady
+                        ? !validTaskClass
+                          ? 'No classes are available for the selected board and medium.'
+                          : 'No divisions are available for the selected class.'
+                        : hasWorklistFilters
+                          ? 'No students match the selected filters.'
+                          : 'No students are in onboarding for this academic year.'
                 }
                 noDataDescription={
-                  academicYearId && !hasWorklistFilters && activeView === 'readiness'
+                  academicYearId &&
+                  !hasWorklistFilters &&
+                  activeView === 'readiness' &&
+                  !cancelledOnly
                     ? 'Students appear here after an admission is accepted.'
                     : undefined
                 }
@@ -1343,10 +1527,10 @@ export default function StudentSetupScreen() {
               />
             </Stack>
           </Box>
-        </Box>
+        </StudentSetupTaskPanel>
       </Box>
 
-      {selectedStudent?.source === 'onboarding-case' && (
+      {selectedStudent?.source === 'onboarding-case' && !taskDrawerView && (
         <Box
           inert={reviewingCaseDetails}
           sx={{ display: 'flex', flex: 1, minWidth: 0, minHeight: 0 }}
@@ -1374,16 +1558,22 @@ export default function StudentSetupScreen() {
           />
         </Box>
       )}
-      {(selectedStudent?.source !== 'onboarding-case' || reviewingCaseDetails) && (
+      {(selectedStudent?.source !== 'onboarding-case' ||
+        reviewingCaseDetails ||
+        taskDrawerView) && (
         <StudentSetupDrawer
-          presentation={reviewingCaseDetails ? 'details' : 'workflow'}
+          presentation={taskDrawerView ? 'task' : reviewingCaseDetails ? 'details' : 'workflow'}
+          academicYearId={academicYearId}
           initialView={reviewingCaseDetails ? 'details' : undefined}
-          taskView={reviewingCaseDetails ? 'readiness' : (drawerTaskView ?? activeView)}
+          taskView={
+            taskDrawerView ?? (reviewingCaseDetails ? 'readiness' : (drawerTaskView ?? activeView))
+          }
           open={Boolean(selectedStudent) && !drawerExit.closing}
           exiting={drawerExit.closing}
           onExited={drawerExit.onExited}
           student={selectedStudent}
           onClose={closeSetupDrawer}
+          onFeeConfirmationErrorChange={updateFeeConfirmationError}
           onAssignDivision={() =>
             selectedStudent && openAssignment('division', [selectedStudent.id])
           }
@@ -1414,10 +1604,74 @@ export default function StudentSetupScreen() {
           students={autoAssignment.students}
           busy={assignment.busy}
           results={assignment.results}
-          onAssign={(divisionId) => assignment.runAutomatic(autoAssignment.students, divisionId)}
+          onAssign={(divisionId) =>
+            divisionId
+              ? assignment.assignDivisionToSelected(autoAssignment.students, divisionId)
+              : Promise.resolve([])
+          }
           onClose={() => {
             if (!assignment.busy) setAutoAssignment(null);
           }}
+        />
+      )}
+      {correctionOpen && (
+        <CustomDialog
+          open
+          title="Save number changes"
+          maxWidth="xs"
+          disableClose={interactionBusy}
+          guardUnsavedChanges={false}
+          handleClose={() => setCorrectionContext(null)}
+          formProps={{
+            noValidate: true,
+            onSubmit: async (event) => {
+              event.preventDefault();
+              if (assignmentUnavailable || interactionBusy || !assignment.form.values.reason.trim())
+                return;
+              await assignment.form.submitForm();
+              setCorrectionContext(null);
+            },
+          }}
+        >
+          <DialogScrollContent>
+            <TextField
+              autoFocus
+              fullWidth
+              required
+              label="Correction reason"
+              size="small"
+              value={assignment.form.values.reason}
+              disabled={interactionBusy}
+              onChange={(event) => assignment.form.setFieldValue('reason', event.target.value)}
+              slotProps={{ htmlInput: { maxLength: 1000 } }}
+            />
+          </DialogScrollContent>
+          <DialogActions>
+            <Button
+              size="small"
+              variant="outlined"
+              disabled={interactionBusy}
+              onClick={() => setCorrectionContext(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              size="small"
+              variant="contained"
+              loading={interactionBusy}
+              disabled={assignmentUnavailable || !assignment.form.values.reason.trim()}
+            >
+              Save
+            </Button>
+          </DialogActions>
+        </CustomDialog>
+      )}
+      {enrolledDivisionChange && (
+        <StudentDivisionChangeDialog
+          {...enrolledDivisionChange}
+          onClose={() => setEnrolledDivisionChange(null)}
+          onSubmitted={() => setEnrolledDivisionChange(null)}
         />
       )}
       {confirmation}

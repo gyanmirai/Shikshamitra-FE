@@ -188,6 +188,10 @@ const errorMessages: Record<string, string> = {
     'The selected class or division is unavailable. Refresh and select it again.',
   'Students.Onboarding.IdentifierSeriesUnavailable':
     'This GR series is unavailable. Ask your administrator to check its limit and published coverage in Onboarding Settings.',
+  'Students.Onboarding.GrNumberFormatInvalid':
+    'Enter a GR number in the published format, including its prefix, digits and suffix.',
+  'Students.Onboarding.GrSequenceOutOfRange':
+    'Enter a GR number within the range in Onboarding Settings.',
   'Students.Onboarding.IdentifierAlreadyAllocated':
     'This GR number is already in use or reserved. Enter a different number.',
   'Students.Onboarding.SeatReservationExpired':
@@ -196,6 +200,14 @@ const errorMessages: Record<string, string> = {
     'Complete the remaining setup requirements before activating the student.',
   'Students.Onboarding.CaseNotEditable':
     'This student setup cannot be edited. Refresh and review its status.',
+  'Students.Records.RollNumberChangePending':
+    'A roll number change is already awaiting approval for this student.',
+  'Students.Records.RollNumberChangeRequiresAssignedRoll':
+    'A saved roll number is required before requesting a correction.',
+  'Students.Records.RollNumberChangeManualUnavailable':
+    'The published school rule does not allow manual roll number changes.',
+  'Students.Records.StaleSnapshot':
+    'Placement or roll number changed. Refresh the student list and review the current values.',
   'Students.Onboarding.CoreIdentityIncomplete':
     'Complete the required student details before continuing.',
   'Students.Onboarding.GuardianContactUnverified':
@@ -230,7 +242,11 @@ export function getOnboardingErrorMessage(error: unknown, fallback: string): str
   if (status === 401 || status === 403) {
     return 'You cannot make this change. Ask your administrator for access.';
   }
-  if (code === 'Students.Onboarding.IdentifierSeriesUnavailable') {
+  if (
+    code === 'Students.Onboarding.IdentifierSeriesUnavailable' ||
+    code === 'Students.Onboarding.RollNumberInvalid' ||
+    code === 'Students.Onboarding.GrSequenceOutOfRange'
+  ) {
     const record = (value: unknown): Record<string, unknown> =>
       value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
     const source = record(error);
@@ -240,7 +256,20 @@ export function getOnboardingErrorMessage(error: unknown, fallback: string): str
       record(source.response).data ?? (isProblemBody ? source : (source.data ?? source))
     );
     const data = record(record(body.error).data ?? body.data);
-    if (data.ReasonCode === 'SeriesLimitReached') {
+    if (code === 'Students.Onboarding.RollNumberInvalid' && typeof data.MinimumRoll === 'number')
+      return `Enter a roll number of ${data.MinimumRoll} or higher, as required by the published rule.`;
+    if (
+      code === 'Students.Onboarding.GrSequenceOutOfRange' &&
+      typeof data.MinimumNumber === 'number'
+    ) {
+      return typeof data.MaximumNumber === 'number'
+        ? `Enter a GR number with a sequence from ${data.MinimumNumber} to ${data.MaximumNumber}.`
+        : `Enter a GR number with a sequence of ${data.MinimumNumber} or higher.`;
+    }
+    if (
+      code === 'Students.Onboarding.IdentifierSeriesUnavailable' &&
+      data.ReasonCode === 'SeriesLimitReached'
+    ) {
       const maximum =
         typeof data.MaximumNumber === 'number' && Number.isFinite(data.MaximumNumber)
           ? ` of ${data.MaximumNumber}`

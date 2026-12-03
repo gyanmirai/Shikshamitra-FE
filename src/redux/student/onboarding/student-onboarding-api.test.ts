@@ -52,6 +52,48 @@ afterEach(() => {
 });
 
 describe('student onboarding API', () => {
+  it('refreshes the scoped Division lock state after a successful identifier lock', async () => {
+    let grNumberLocked = false;
+    mswServer.use(
+      http.get('*/api/student/onboarding/filter-options', () =>
+        HttpResponse.json({
+          data: {
+            academicYears: [],
+            boards: [],
+            mediums: [],
+            standards: [],
+            divisions: [{ id: 'division-1', name: 'A', grNumberLocked, rollNumberLocked: false }],
+          },
+        })
+      ),
+      http.post('*/api/student/onboarding/identifier-locks', () => {
+        grNumberLocked = true;
+        return HttpResponse.json({ success: true });
+      })
+    );
+    const options = studentOnboardingApi.endpoints.getStudentOnboardingFilterOptions;
+    const query = store.dispatch(options.initiate('year-1'));
+    expect((await query.unwrap()).divisions[0].grNumberLocked).toBe(false);
+
+    await store
+      .dispatch(
+        studentOnboardingApi.endpoints.setStudentOnboardingIdentifierLock.initiate({
+          academicYearId: 'year-1',
+          divisionId: 'division-1',
+          identifierType: 'gr',
+          isLocked: true,
+        })
+      )
+      .unwrap();
+    await vi.waitFor(() =>
+      expect(options.select('year-1')(store.getState()).data?.divisions[0]).toMatchObject({
+        grNumberLocked: true,
+        rollNumberLocked: false,
+      })
+    );
+    query.unsubscribe();
+  });
+
   it('reads scoped GR previews and refreshes them after a successful GR assignment', async () => {
     let reads = 0;
     mswServer.use(
@@ -308,6 +350,30 @@ describe('student onboarding API', () => {
       skipCount: '20',
       maxResultCount: '20',
     });
+    query.unsubscribe();
+  });
+
+  it('sends grouped setup statuses as repeated parameters before paging', async () => {
+    let params: URLSearchParams | undefined;
+    mswServer.use(
+      http.get('*/api/student/onboarding', ({ request }) => {
+        params = new URL(request.url).searchParams;
+        return HttpResponse.json({ data: { totalCount: 0, items: [] } });
+      })
+    );
+
+    const query = store.dispatch(
+      studentOnboardingApi.endpoints.getStudentOnboardingCases.initiate({
+        statuses: [0, 1, 6],
+        sorting: 'SetupStatus asc',
+        skipCount: 25,
+        maxResultCount: 25,
+      })
+    );
+    await query.unwrap();
+    expect(params?.getAll('statuses')).toEqual(['0', '1', '6']);
+    expect(params?.get('sorting')).toBe('SetupStatus asc');
+    expect(params?.get('skipCount')).toBe('25');
     query.unsubscribe();
   });
 
@@ -667,26 +733,44 @@ describe('student onboarding API', () => {
     query.unsubscribe();
   });
 
-  it('deletes a GR rule in the selected settings scope and returns the updated record', async () => {
-    const updated = {
-      id: 'settings-1', academicYearId: 'year-1', schemaVersion: 1,
-      concurrencyStamp: 'next-stamp', configurationJson: '{}', deletableGrNumberRuleIds: [],
-    };
-    let received: URL | undefined;
-    mswServer.use(
-      http.delete('*/api/student/onboarding/settings/gr-number-rules/gr-1', ({ request }) => {
-        received = new URL(request.url);
-        return HttpResponse.json({ data: updated });
-      })
-    );
-    const deleted = await store.dispatch(studentOnboardingApi.endpoints.deleteStudentGrNumberRule.initiate({
-      ruleId: 'gr-1', academicYearId: 'year-1', concurrencyStamp: 'original-stamp',
-    })).unwrap();
+  it.each(['gr', 'roll'] as const)(
+    'deletes a %s rule in the selected scope and returns the updated record',
+    async (kind) => {
+      const updated = {
+        id: 'settings-1',
+        academicYearId: 'year-1',
+        schemaVersion: 1,
+        concurrencyStamp: 'next-stamp',
+        configurationJson: '{}',
+        deletableGrNumberRuleIds: [],
+      };
+      let received: URL | undefined;
+      mswServer.use(
+        http.delete(
+          `*/api/student/onboarding/settings/${kind}-number-rules/rule-1`,
+          ({ request }) => {
+            received = new URL(request.url);
+            return HttpResponse.json({ data: updated });
+          }
+        )
+      );
+      const deleted = await store
+        .dispatch(
+          studentOnboardingApi.endpoints.deleteStudentNumberingRule.initiate({
+            kind,
+            ruleId: 'rule-1',
+            academicYearId: 'year-1',
+            concurrencyStamp: 'original-stamp',
+          })
+        )
+        .unwrap();
 
-    expect(received?.searchParams.get('academicYearId')).toBe('year-1');
-    expect(received?.searchParams.get('concurrencyStamp')).toBe('original-stamp');
-    expect(deleted).toEqual(updated);
-  });
+      expect(received?.searchParams.get('academicYearId')).toBe('year-1');
+      expect(received?.searchParams.get('concurrencyStamp')).toBe('original-stamp');
+      expect(received?.searchParams.has('kind')).toBe(false);
+      expect(deleted).toEqual(updated);
+    }
+  );
 
   it('uploads onboarding documents as multipart form data with the case concurrency stamp', async () => {
     let uploaded: Record<string, FormDataEntryValue | null> = {};

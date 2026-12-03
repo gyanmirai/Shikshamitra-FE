@@ -173,8 +173,7 @@ export function pipelineActionLabel(row: AdmissionPipelineItem) {
     case 1:
       return 'Complete form';
     case 2:
-      if (row.assessmentAction === 'book') return 'Book Assessment';
-      if (row.assessmentAction === 'view') return 'View Assessment';
+      if (row.assessmentAction) return 'View Assessment';
       return 'Continue';
     case 4:
       return 'Collect fees';

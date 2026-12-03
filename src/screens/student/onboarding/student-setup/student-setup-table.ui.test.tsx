@@ -16,6 +16,10 @@ import { studentOnboardingTestData } from './student-onboarding-test-fixtures';
 import type { StudentSetupView } from './student-setup-view';
 import type { StudentOnboardingItem, OnboardingChecklistItem } from './student-onboarding-model';
 
+vi.mock('../../components/student-photo-avatar', () => ({
+  default: () => <span aria-hidden />,
+}));
+
 const placements = vi.hoisted(() => ({
   query: vi.fn(),
   refetch: vi.fn(),
@@ -244,7 +248,41 @@ describe('Student Setup table task interactions', () => {
     expect(vi.mocked(CustomizableTable).mock.lastCall?.[0].exportScope ?? 'loaded').toBe('loaded');
   });
 
-  it('displays unassigned Roll as 0 without turning it into an assigned value', () => {
+  it.each(views)('shows the saved GR number under Student in %s', (view) => {
+    render(tableElement({ ...props(view), rows: [{ ...student, grNo: 'GR-2026-101' }] }));
+    const studentCell = screen.getByText(student.studentName).closest('td');
+    expect(studentCell).toHaveTextContent('GR-2026-101');
+    expect(studentCell).not.toHaveTextContent('GR no.');
+    expect(studentCell).not.toHaveTextContent(student.applicationNumber);
+  });
+
+  it.each([true, false])(
+    'shows the Division prerequisite in the Roll Number cell (can edit: %s)',
+    (editable) => {
+      const onAssignDivision = vi.fn();
+      render(
+        tableElement({
+          ...props('roll-number'),
+          rows: [{ ...student, divisionId: undefined, rollNo: undefined }],
+          onAssignDivision: editable ? onAssignDivision : undefined,
+        })
+      );
+      const cell = screen.getByText('Assign division first').closest('td');
+      const rollColumn = screen
+        .getAllByRole('columnheader')
+        .findIndex((header) => header.textContent === 'Roll number');
+      expect(cell?.cellIndex).toBe(rollColumn);
+      const button = within(cell!).queryByRole('button', { name: 'Assign division first' });
+      if (editable) {
+        fireEvent.click(button!);
+        expect(onAssignDivision).toHaveBeenCalledWith(student.id);
+      } else {
+        expect(button).not.toBeInTheDocument();
+      }
+    }
+  );
+
+  it('displays 0 for an assigned Division without turning it into an assigned Roll number', () => {
     render(tableElement({ ...props('roll-number'), rows: [{ ...student, rollNo: undefined }] }));
     const tableProps = vi.mocked(CustomizableTable).mock.lastCall?.[0];
     expect(tableProps?.data[0]).toMatchObject({ rollNumberTask: 0 });
@@ -269,7 +307,7 @@ describe('Student Setup table task interactions', () => {
       'Setup status',
       'Action',
     ]);
-    expect(screen.getByText(student.applicationNumber)).toBeInTheDocument();
+    expect(screen.queryByText(student.applicationNumber)).not.toBeInTheDocument();
     expect(screen.getByText('Documents need checking')).toBeVisible();
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
 
@@ -294,7 +332,9 @@ describe('Student Setup table task interactions', () => {
       stickyPosition: 'right',
       filterType: 'enum',
     });
-    expect(tableProps?.columns.find((column) => column.id === 'enrollmentStatusLabel')).toMatchObject({
+    expect(
+      tableProps?.columns.find((column) => column.id === 'enrollmentStatusLabel')
+    ).toMatchObject({
       isFilter: false,
       isSort: false,
     });
@@ -316,7 +356,7 @@ describe('Student Setup table task interactions', () => {
     );
 
     expect(screen.getByText('Active')).toBeVisible();
-    expect(screen.getByText('Setup needs attention')).toBeVisible();
+    expect(screen.getByText('Needs attention')).toBeVisible();
   });
 
   it.each([
@@ -375,7 +415,7 @@ describe('Student Setup table task interactions', () => {
   });
 
   it.each([
-    ['provisioning', 'Setup finishing', 'Completion check pending', 'Check completion'],
+    ['provisioning', 'Setup in progress', 'Completion check pending', 'Check completion'],
     ['completed', 'Setup complete', 'No pending work', 'View details'],
     ['cancelled', 'Cancelled', 'Setup cancelled', 'View details'],
   ] as const)(
@@ -491,13 +531,13 @@ describe('Student Setup table task interactions', () => {
       'provisioning',
     ];
     const labels = [
-      'Setup pending',
+      'Setup in progress',
       'Setup in progress',
       'Ready to activate',
-      'Setup needs attention',
+      'Needs attention',
       'Setup complete',
       'Cancelled',
-      'Setup finishing',
+      'Setup in progress',
     ];
     const input = {
       ...props(),
@@ -515,7 +555,13 @@ describe('Student Setup table task interactions', () => {
     render(tableElement(input));
     const tableProps = vi.mocked(CustomizableTable).mock.lastCall?.[0];
     expect(tableProps?.columns.find((column) => column.id === 'statusLabel')?.enumOptions).toEqual(
-      labels.map((label) => ({ label, value: label }))
+      [
+        'Setup in progress',
+        'Needs attention',
+        'Ready to activate',
+        'Setup complete',
+        'Cancelled',
+      ].map((label) => ({ label, value: label }))
     );
     expect(tableProps?.data.map((row) => row.statusLabel)).toEqual(labels);
     expect(tableProps).toMatchObject({
@@ -615,7 +661,10 @@ describe('Student Setup table task interactions', () => {
     };
     render(tableElement(input));
     await user.click(screen.getByRole('combobox', { name: 'Division' }));
-    expect(placements.query).toHaveBeenCalledWith(student.id, { refetchOnMountOrArgChange: true });
+    expect(placements.query).toHaveBeenCalledWith(student.id, {
+      skip: false,
+      refetchOnMountOrArgChange: true,
+    });
     expect(screen.getByRole('option', { name: /Full section/ })).toHaveAttribute(
       'aria-disabled',
       'true'
@@ -626,7 +675,63 @@ describe('Student Setup table task interactions', () => {
     expect(input.onManualBlur).toHaveBeenCalledWith(student.id);
   });
 
-  it('mounts only the Division editor and keeps failed results in the Division cell', () => {
+  it('allows an already assigned student to change division directly using scoped choices', async () => {
+    const user = userEvent.setup();
+    const onManualChange = vi.fn();
+    render(
+      tableElement({
+        ...props('division'),
+        rows: [{ ...student, divisionId: 'division-a' }],
+        divisionEditorIds: [student.id],
+        divisionChoices: [
+          { id: 'division-a', name: 'A' },
+          { id: 'division-b', name: 'B' },
+        ],
+        onManualChange,
+      })
+    );
+
+    const division = screen.getByRole('combobox', { name: 'Division' });
+    expect(division).toHaveTextContent('A');
+    expect(placements.query).toHaveBeenCalledWith(
+      student.id,
+      expect.objectContaining({ skip: true })
+    );
+    await user.click(division);
+    await user.click(screen.getByRole('option', { name: 'B' }));
+    expect(onManualChange).toHaveBeenCalledWith(student.id, 'division-b');
+  });
+
+  it.each([true, false])('uses the division drawer action for an authorized enrolled row (%s)', (authorized) => {
+    const onChangeEnrolledDivision = vi.fn();
+    render(
+      tableElement({
+        ...props('division'),
+        rows: [
+          {
+            ...student,
+            backendStatus: 4,
+            studentId: 'enrolled-student',
+            studentEnrollmentId: 'enrollment-1',
+            divisionId: 'division-a',
+          },
+        ],
+        onChangeEnrolledDivision: authorized ? onChangeEnrolledDivision : undefined,
+      })
+    );
+
+    expect(screen.queryByRole('combobox', { name: 'Division' })).not.toBeInTheDocument();
+    const action = screen.queryByRole('button', { name: /Change division for/ });
+    if (authorized) {
+      expect(action).toHaveAttribute('aria-haspopup', 'dialog');
+      fireEvent.click(action!);
+      expect(onChangeEnrolledDivision).toHaveBeenCalledWith('enrolled-student');
+    } else {
+      expect(action).not.toBeInTheDocument();
+    }
+  });
+
+  it('mounts only the Division editor without a repeated failure message', () => {
     const divisionId = 'e0170000-0111-0222-8333-044455556666';
     const input = {
       ...props('division'),
@@ -634,7 +739,6 @@ describe('Student Setup table task interactions', () => {
       manualEditing: true,
       editableIds: [student.id],
       manualValues: { [student.id]: divisionId },
-      manualBlockers: { [student.id]: 'Division capacity changed.' },
       assignmentMessages: {
         [student.id]: { status: 'failed' as const, message: 'Division could not be saved.' },
       },
@@ -648,18 +752,19 @@ describe('Student Setup table task interactions', () => {
       screen.queryByRole('textbox', { name: /Roll number|GR number/ })
     ).not.toBeInTheDocument();
     expect(input.onManualChange).not.toHaveBeenCalled();
-    expect(screen.getAllByText('Division capacity changed.')).toHaveLength(1);
-    expect(screen.getByText('Division could not be saved.', { exact: false })).toBeVisible();
     expect(
-      screen.getByText('Division could not be saved.', { exact: false }).closest('.MuiAlert-root')
-    ).toBeNull();
-    expect(
-      screen.getByText('Division could not be saved.', { exact: false }).closest('td')
-    ).toContainElement(division);
+      screen.queryByText('Division could not be saved.', { exact: false })
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('Needs attention')).toBeInTheDocument();
   });
 
-  it('locks Division while live choices load and offers Retry after a choice-query error', () => {
-    const input = { ...props('division'), manualEditing: true, editableIds: [student.id] };
+  it('locks Division while live choices load and offers Retry in a toast on failure', async () => {
+    const input = {
+      ...props('division'),
+      rows: [{ ...student, divisionId: 'division-a' }],
+      manualEditing: true,
+      editableIds: [student.id],
+    };
     placements.isFetching = true;
     const { rerender } = render(tableElement(input));
     expect(screen.queryByRole('combobox', { name: 'Division' })).not.toBeInTheDocument();
@@ -670,7 +775,16 @@ describe('Student Setup table task interactions', () => {
       'aria-disabled',
       'true'
     );
-    expect(screen.getByText('Could not load available divisions.')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(shikshaMitraToast.error).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'Could not load available divisions.' })
+      )
+    );
+    expect(screen.queryByText('Could not load available divisions.')).not.toBeInTheDocument();
+    const alertProps = vi.mocked(shikshaMitraToast.error).mock.lastCall?.[0].alertProps;
+    const action = (typeof alertProps === 'function' ? alertProps('test-toast') : alertProps)
+      ?.action;
+    render(<ThemeProvider theme={theme}>{action}</ThemeProvider>);
     fireEvent.click(screen.getByRole('button', { name: 'Retry divisions' }));
     expect(placements.refetch).toHaveBeenCalledOnce();
   });
@@ -701,13 +815,12 @@ describe('Student Setup table task interactions', () => {
     }
   );
 
-  it('shows row validation, blockers and saved or failed assignment results', () => {
+  it('keeps the invalid field state without repeated row messages', () => {
     const input = {
       ...props('gr-number'),
       manualEditing: true,
       editableIds: [student.id],
       manualErrors: { [student.id]: 'GR number is required.' },
-      manualBlockers: { [student.id]: 'Another assignment is in progress.' },
       assignmentMessages: {
         [student.id]: { status: 'failed' as const, message: 'GR number is already assigned.' },
       },
@@ -716,9 +829,10 @@ describe('Student Setup table task interactions', () => {
     expect(
       screen.getByRole('textbox', { name: `GR number for ${student.studentName}` })
     ).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByText('GR number is required.')).toBeInTheDocument();
-    expect(screen.getByText('Another assignment is in progress.')).toBeInTheDocument();
-    expect(screen.getByText('GR number is already assigned.', { exact: false })).toBeVisible();
+    expect(screen.queryByText('GR number is required.')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('GR number is already assigned.', { exact: false })
+    ).not.toBeInTheDocument();
 
     rerender(
       tableElement({
@@ -727,7 +841,7 @@ describe('Student Setup table task interactions', () => {
         assignmentMessages: { [student.id]: { status: 'saved', message: 'GR number saved.' } },
       })
     );
-    expect(screen.getByRole('status')).toHaveTextContent('GR number saved.');
+    expect(screen.queryByText('GR number saved.')).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -760,15 +874,12 @@ describe('Student Setup table task interactions', () => {
   });
 
   it.each(['division', 'gr-number', 'roll-number'] as const)(
-    'keeps %s compact with optional owner and lifecycle columns still available',
+    'keeps %s focused on the assignment status',
     (view) => {
       render(tableElement(props(view)));
       const columns = vi.mocked(CustomizableTable).mock.lastCall?.[0].columns ?? [];
       expect(columns.find((column) => column.id === 'ownerName')).toBeUndefined();
-      expect(columns.find((column) => column.id === 'statusLabel')).toMatchObject({
-        defaultHidden: true,
-        label: 'Setup status',
-      });
+      expect(columns.find((column) => column.id === 'statusLabel')).toBeUndefined();
       expect(columns.find((column) => column.id === 'assignmentStatus')).toMatchObject({
         defaultHidden: false,
         sticky: true,
@@ -782,7 +893,7 @@ describe('Student Setup table task interactions', () => {
   );
 
   it.each(['gr-number', 'roll-number'] as const)(
-    'shows unsaved %s changes only once in the status column',
+    'keeps %s status tied to the saved value while editing a draft',
     (view) => {
       render(
         tableElement({
@@ -792,11 +903,121 @@ describe('Student Setup table task interactions', () => {
           manualValues: { [student.id]: view === 'gr-number' ? 'GR-NEW' : '27' },
         })
       );
-      expect(screen.getAllByText('Not saved')).toHaveLength(1);
+      expect(screen.queryByText('Not saved')).not.toBeInTheDocument();
       const row = vi.mocked(CustomizableTable).mock.lastCall?.[0].data[0];
-      expect(row?.assignmentStatus).toBe('Not saved');
+      expect(row?.assignmentStatus).toBe(
+        (view === 'gr-number' ? student.grNo : student.rollNo) == null ? 'Not assigned' : 'Assigned'
+      );
     }
   );
+
+  it.each(['division', 'gr-number', 'roll-number'] as const)(
+    'shows only the three assignment statuses in %s',
+    (view) => {
+      const unassigned = {
+        ...student,
+        divisionId: null,
+        divisionName: 'Pending',
+        grNo: null,
+        rollNo: null,
+      };
+      const assigned = {
+        ...student,
+        id: 'assigned',
+        divisionId: 'division-a',
+        divisionName: 'A',
+        grNo: 'GR-1',
+        rollNo: 1,
+        grNumberLocked: true,
+        rollNumberLocked: true,
+      };
+      render(
+        tableElement({
+          ...props(view),
+          rows: [
+            unassigned,
+            assigned,
+            { ...assigned, id: 'failed', grNumberLocked: false, rollNumberLocked: false },
+          ],
+          assignmentMessages: { failed: { status: 'failed', message: 'Review this assignment.' } },
+        })
+      );
+
+      const table = vi.mocked(CustomizableTable).mock.lastCall?.[0];
+      expect(table?.data.map(({ assignmentStatus }) => assignmentStatus)).toEqual([
+        'Not assigned',
+        'Assigned',
+        'Needs attention',
+      ]);
+      if (view !== 'division') {
+        const number = view === 'gr-number' ? 'GR number' : 'Roll number';
+        expect(screen.getByRole('img', { name: `${number} is locked` })).toBeVisible();
+      }
+    }
+  );
+
+  it('shows fee confirmation, pending confirmation, and a failed confirmation', () => {
+    render(
+      tableElement({
+        ...props('fees'),
+        rows: [
+          { ...student, feeStructureConfirmed: false, readinessItems: [] },
+          { ...student, id: 'confirmed', feeStructureConfirmed: true, readinessItems: [] },
+          { ...student, id: 'failed', feeStructureConfirmed: false, readinessItems: [] },
+        ],
+        feeConfirmationErrors: { failed: true },
+      })
+    );
+    const table = vi.mocked(CustomizableTable).mock.lastCall?.[0];
+    expect(table?.data.map(({ feesTask }) => feesTask)).toEqual([
+      'Not confirmed',
+      'Confirmed',
+      'Needs attention',
+    ]);
+    expect(table?.columns.some(({ id }) => id === 'statusLabel')).toBe(false);
+  });
+
+  it('shows Finance assignment status for enrolled students regardless of Admission confirmation', () => {
+    render(tableElement({
+      ...props('fees'),
+      rows: [
+        { ...student, id: 'first', studentId: 's1', studentEnrollmentId: 'e1', feeStructureConfirmed: false },
+        { ...student, id: 'second', studentId: 's2', studentEnrollmentId: 'e2', feeStructureConfirmed: true },
+        { ...student, id: 'third', studentId: 's3', studentEnrollmentId: 'e3', feeStructureConfirmed: true },
+      ],
+      feeAssignments: new Map([['s1', 'Assigned'], ['s2', 'Unassigned']]),
+    }));
+    expect(vi.mocked(CustomizableTable).mock.lastCall?.[0].data.map(({ feesTask }) => feesTask))
+      .toEqual(['Assigned', 'Not assigned', 'Unavailable']);
+  });
+
+  it('shows App Login status per recipient and keeps exemptions as plain text', () => {
+    render(
+      tableElement({
+        ...props('credentials'),
+        rows: [
+          {
+            ...student,
+            studentAccountStatus: 'ready',
+            guardianAccountStatus: 'not-required',
+            readinessItems: [],
+          },
+          {
+            ...student,
+            id: 'pending',
+            studentAccountStatus: 'pending',
+            guardianAccountStatus: 'pending',
+            readinessItems: [{ ...pendingCheck('guardian-account'), status: 'failed' }],
+          },
+        ],
+      })
+    );
+    expect(screen.getByText('Not required').tagName).toBe('P');
+    ['Ready', 'Pending', 'Needs attention'].forEach((label) =>
+      expect(screen.getByText(label)).toBeVisible()
+    );
+    expect(screen.queryByRole('columnheader', { name: 'Setup status' })).not.toBeInTheDocument();
+  });
 
   it('keeps Division selection fixed while a Manual draft is open', () => {
     render(tableElement({ ...props('division'), showSelection: true, manualEditing: true }));

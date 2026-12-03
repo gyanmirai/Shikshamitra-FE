@@ -144,7 +144,7 @@ describe('Pipeline runtime progress and contextual actions', () => {
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
   it.each([
-    [2, 'Book Assessment', 'book'],
+    [2, 'View Assessment', 'book'],
     [2, 'Continue'],
     [4, 'Collect fees'],
     [1, 'Complete form'],
@@ -170,9 +170,7 @@ describe('Pipeline runtime progress and contextual actions', () => {
       const action = screen.getByRole('link', { name: `${label} APP-1` });
       expect(action).toHaveAttribute('href', '/application/app-1?returnTo=pipeline');
       fireEvent.click(action);
-      expect(onOpen).toHaveBeenCalledExactlyOnceWith(
-        ...(assessmentAction ? ['app-1', assessmentAction] : ['app-1'])
-      );
+      expect(onOpen).toHaveBeenCalledExactlyOnceWith('app-1');
     }
   );
   it.each(progress)('shows the custom tooltip for $name on hover', async (stage) => {

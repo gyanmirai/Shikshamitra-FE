@@ -1,16 +1,52 @@
 import type { StudentOnboardingFilterOptions } from 'src/redux/student/onboarding/student-onboarding-types';
 
+import { Box, Paper } from '@mui/material';
 import CustomSelect from 'src/components/custom-select';
-import { Box, Paper, Switch, FormControlLabel } from '@mui/material';
 import { readAcademicFilterIds } from 'src/utils/student-academic-filter-query';
 
 import { studentAcademicFilterRowSx } from '../../student-academic-filter-layout';
 
-const ALL_OPTION = '__all__';
+export const ALL_DIVISIONS = '__all__';
+export const UNASSIGNED_DIVISION = '__unassigned__';
+
+export function resolveStudentSetupAcademicScope(
+  options: StudentOnboardingFilterOptions | undefined,
+  params: Pick<URLSearchParams, 'get'>,
+  showUnassigned: boolean,
+  showAllDivisions: boolean
+) {
+  const pick = (items: { id: string }[], key: string) => {
+    const ids = readAcademicFilterIds(params.get(key));
+    const selected = ids.length === 1 ? items.find((item) => item.id === ids[0]) : undefined;
+    return selected?.id ?? items[0]?.id ?? '';
+  };
+  const board = pick(options?.boards ?? [], 'board');
+  const medium = pick(
+    options?.mediums.filter(({ parentId }) => parentId === board) ?? [],
+    'medium'
+  );
+  const standard = pick(
+    options?.standards.filter(({ parentId }) => parentId === medium) ?? [],
+    'class'
+  );
+  const divisions = options?.divisions.filter(({ parentId }) => parentId === standard) ?? [];
+  const selectedDivision = params.get('division');
+  const specialDivision =
+    (showUnassigned && selectedDivision === UNASSIGNED_DIVISION) ||
+    (showAllDivisions && selectedDivision === ALL_DIVISIONS);
+  const division =
+    standard && specialDivision
+      ? (selectedDivision ?? '')
+      : pick(divisions, 'division') || (standard && showUnassigned ? UNASSIGNED_DIVISION : '');
+  return { board, medium, class: standard, division };
+}
 
 export function StudentSetupFilters({
   options,
   allowAllScope = false,
+  taskFilters = false,
+  showAllClasses = !taskFilters,
+  showUnassigned = false,
   isLoading = false,
   disabled = false,
   selectedBoardId,
@@ -21,11 +57,12 @@ export function StudentSetupFilters({
   onMediumChange,
   onStandardChange,
   onDivisionChange,
-  todayOnly,
-  onTodayChange,
 }: {
   options?: StudentOnboardingFilterOptions;
   allowAllScope?: boolean;
+  taskFilters?: boolean;
+  showAllClasses?: boolean;
+  showUnassigned?: boolean;
   isLoading?: boolean;
   disabled?: boolean;
   selectedBoardId: string;
@@ -36,8 +73,6 @@ export function StudentSetupFilters({
   onMediumChange: (value: string) => void;
   onStandardChange: (value: string) => void;
   onDivisionChange: (value: string) => void;
-  todayOnly?: boolean;
-  onTodayChange?: (value: boolean) => void;
 }) {
   const mediums = (options?.mediums ?? []).filter(
     (item) => !selectedBoardId || item.parentId === selectedBoardId
@@ -58,17 +93,27 @@ export function StudentSetupFilters({
         divisions.some((division) => division.id === id)
       )
     : [];
-  const classValue = classIds.join(',') || ALL_OPTION;
-  const divisionValue = divisionIds.join(',') || ALL_OPTION;
+  const classValue = classIds.join(',') || (showAllClasses ? ALL_DIVISIONS : '');
+  const divisionValue =
+    selectedClass && showUnassigned && selectedDivisionId === UNASSIGNED_DIVISION
+      ? UNASSIGNED_DIVISION
+      : taskFilters
+        ? divisionIds.length === 1
+          ? divisionIds[0]
+          : ''
+        : divisionIds.join(',') || ALL_DIVISIONS;
   // Older worklist links can still carry multiple IDs. Keep their scope until staff replaces it.
   const classOptions = [
-    { id: ALL_OPTION, name: 'All Classes' },
-    ...(classIds.length > 1 ? [{ id: classValue, name: 'Multiple Classes' }] : []),
+    ...(showAllClasses ? [{ id: ALL_DIVISIONS, name: 'All Classes' }] : []),
+    ...(!taskFilters && classIds.length > 1 ? [{ id: classValue, name: 'Multiple Classes' }] : []),
     ...standards,
   ];
   const divisionOptions = [
-    { id: ALL_OPTION, name: 'All Divisions' },
-    ...(divisionIds.length > 1 ? [{ id: divisionValue, name: 'Multiple Divisions' }] : []),
+    ...(!taskFilters ? [{ id: ALL_DIVISIONS, name: 'All Divisions' }] : []),
+    ...(showUnassigned && selectedClass ? [{ id: UNASSIGNED_DIVISION, name: 'Unassigned' }] : []),
+    ...(!taskFilters && divisionIds.length > 1
+      ? [{ id: divisionValue, name: 'Multiple Divisions' }]
+      : []),
     ...divisions,
   ];
 
@@ -110,7 +155,7 @@ export function StudentSetupFilters({
           options={classOptions}
           label="Class"
           value={classValue}
-          onChange={(value) => onStandardChange(value === ALL_OPTION ? '' : String(value))}
+          onChange={(value) => onStandardChange(value === ALL_DIVISIONS ? '' : String(value))}
           labelKey="name"
           valueKey="id"
           isLoading={isLoading}
@@ -121,26 +166,12 @@ export function StudentSetupFilters({
           options={divisionOptions}
           label="Division"
           value={divisionValue}
-          onChange={(value) => onDivisionChange(value === ALL_OPTION ? '' : String(value))}
+          onChange={(value) => onDivisionChange(String(value))}
           labelKey="name"
           valueKey="id"
           isLoading={isLoading}
           disabled={disabled || !selectedClass}
         />
-        {onTodayChange && (
-          <FormControlLabel
-            sx={{ m: 0, flexShrink: 0, alignSelf: { sm: 'center' } }}
-            control={
-              <Switch
-                size="small"
-                checked={Boolean(todayOnly)}
-                disabled={disabled || isLoading}
-                onChange={(_event, checked) => onTodayChange(checked)}
-              />
-            }
-            label="Added today"
-          />
-        )}
       </Box>
     </Paper>
   );

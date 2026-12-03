@@ -385,24 +385,28 @@ it('keeps zero and plain prerequisite guidance when no division is selected', as
   expect(mocks.roll).not.toHaveBeenCalled();
 });
 
-it('disables both identifier methods until a division is selected', async () => {
+it('allows either GR method and keeps Roll methods disabled without a division', async () => {
   mocks.caseQuery.currentData = makeCase({ divisionId: null });
   render(<Harness compact />);
   const gr = await screen.findByRole('group', { name: 'GR number assignment method' });
   const roll = screen.getByRole('group', { name: 'Roll number assignment method' });
-  [gr, roll].forEach((group) => {
-    expect(within(group).getByRole('button', { name: 'Auto' })).toBeDisabled();
-    expect(within(group).getByRole('button', { name: 'Manual' })).toBeDisabled();
-  });
+  expect(within(gr).getByRole('button', { name: 'Auto' })).toBeEnabled();
+  expect(within(gr).getByRole('button', { name: 'Manual' })).toBeEnabled();
+  expect(within(roll).getByRole('button', { name: 'Auto' })).toBeDisabled();
+  expect(within(roll).getByRole('button', { name: 'Manual' })).toBeDisabled();
+  fireEvent.click(within(gr).getByRole('button', { name: 'Manual' }));
+  const grField = screen.getByRole('textbox', { name: 'GR number' });
+  expect(grField).toBeEnabled();
+  expect(grField).not.toHaveAttribute('readonly');
   expect(mocks.preview).not.toHaveBeenCalled();
   expect(mocks.gr).not.toHaveBeenCalled();
   expect(mocks.roll).not.toHaveBeenCalled();
 });
 
-it('disables assigned identifier edit actions when division is missing', async () => {
+it('allows assigned GR edits and disables assigned Roll edits when division is missing', async () => {
   mocks.caseQuery.currentData = makeCase({ divisionId: null, grNumber: '001', rollNumber: 3 });
   render(<Harness compact />);
-  expect(await screen.findByRole('button', { name: 'Change GR number' })).toBeDisabled();
+  expect(await screen.findByRole('button', { name: 'Change GR number' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Change roll number' })).toBeDisabled();
 });
 

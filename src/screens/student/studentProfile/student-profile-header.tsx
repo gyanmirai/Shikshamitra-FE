@@ -14,11 +14,13 @@ export function StudentProfileHeader({
   compact = false,
   grNumberAction,
   photoAction,
+  divisionAction,
 }: {
   student: StudentRecordProfile;
   compact?: boolean;
   grNumberAction?: ReactNode;
   photoAction?: ReactNode;
+  divisionAction?: ReactNode;
 }) {
   const currentYear = useSelector((state: RootState) => state.globalState.currentYear);
   const board = currentYear?.boards?.find((item: Board) =>
@@ -101,6 +103,7 @@ export function StudentProfileHeader({
           {
             label: 'Class / Division',
             value: [student.standardName, student.divisionName].filter(Boolean).join(' · '),
+            secondaryAction: divisionAction,
           },
           { label: 'Roll number', value: student.rollNo },
           { label: 'Medium', value: student.academicMediumName },
@@ -114,6 +117,7 @@ export function StudentProfileHeader({
                 {field.value == null || field.value === '' ? '—' : field.value}
               </Typography>
             )}
+            {field.secondaryAction}
           </Box>
         ))}
       </Box>

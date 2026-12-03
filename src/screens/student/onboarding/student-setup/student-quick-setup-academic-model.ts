@@ -120,19 +120,20 @@ export async function saveQuickAcademic({
 }): Promise<StudentOnboardingCase> {
   let current = await services.getCase(baseline.id);
   checkCase(current, baseline);
-  const divisionChanged = Boolean(values.divisionId && values.divisionId !== baseline.divisionId);
+  const hasDivision = Boolean(values.divisionId.trim());
+  const divisionChanged = hasDivision && values.divisionId !== baseline.divisionId;
   const grChanged =
     values.grMode === 'automatic'
       ? !baseline.grNumber
       : Boolean(values.grValue.trim() && values.grValue.trim() !== baseline.grNumber);
   let rollChanged =
     values.rollMode === 'automatic'
-      ? !baseline.rollNumber
+      ? hasDivision && !baseline.rollNumber
       : Boolean(values.rollValue.trim() && Number(values.rollValue) !== baseline.rollNumber);
   if (!divisionChanged && !grChanged && !rollChanged) return current;
-  if ((grChanged || rollChanged) && !values.divisionId.trim()) {
+  if (rollChanged && !hasDivision) {
     throw new ValidationError(
-      'Select a division before assigning GR or roll numbers.',
+      'Select a division before assigning a roll number.',
       values.divisionId,
       'divisionId'
     );

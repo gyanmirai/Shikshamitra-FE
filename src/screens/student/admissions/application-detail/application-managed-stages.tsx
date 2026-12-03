@@ -24,13 +24,12 @@ export function ApplicationManagedStages({
   compact = false,
   selectedStage,
   documentHeaderActions,
+  assessmentHeaderActions,
   paymentHeaderActions,
   showStageTitle = true,
   showCompletionAction = true,
   onReadinessChange,
   onOpenAssessments,
-  openAssessmentBooking,
-  onAssessmentBookingOpened,
   ...actions
 }: {
   application: AdmissionApplication;
@@ -43,13 +42,12 @@ export function ApplicationManagedStages({
   compact?: boolean;
   selectedStage?: AdmissionApplicationStage;
   documentHeaderActions?: HTMLElement | null;
+  assessmentHeaderActions?: HTMLElement | null;
   paymentHeaderActions?: HTMLElement | null;
   showStageTitle?: boolean;
   showCompletionAction?: boolean;
   onReadinessChange?: ApplicationStageReadinessHandler;
   onOpenAssessments?: (url: string) => void;
-  openAssessmentBooking?: boolean;
-  onAssessmentBookingOpened?: () => void;
 }) {
   const stageProps = {
     applicationId: application.id,
@@ -144,8 +142,7 @@ export function ApplicationManagedStages({
         showCompletionAction={showCompletionAction}
         onReadinessChange={onReadinessChange}
         onOpenAssessments={onOpenAssessments}
-        openAssessmentBooking={selectedIsCurrent && openAssessmentBooking}
-        onAssessmentBookingOpened={onAssessmentBookingOpened}
+        refreshHeaderActions={assessmentHeaderActions}
       />
       <ApplicationDocuments
         {...stageProps}

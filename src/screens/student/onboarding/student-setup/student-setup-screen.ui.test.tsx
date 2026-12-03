@@ -5,10 +5,11 @@ import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
 import { defaultSettings } from 'src/components/settings/config-settings';
-import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, within, render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 import StudentSetupScreen from './index';
 import { preloadStudentSetup } from './preload-student-setup';
+import { UNASSIGNED_DIVISION } from './student-setup-academic-filters';
 import { useStudentSetupAssignment } from './use-student-setup-assignment';
 import { studentOnboardingTestData } from './student-onboarding-test-fixtures';
 
@@ -21,6 +22,10 @@ const mocks = vi.hoisted(() => ({
   rows: [] as unknown[],
   dirty: false,
   manualEditing: false,
+  needsReason: false,
+  reason: '',
+  submitAssignment: vi.fn(),
+  validateManualValues: vi.fn(),
   casesAvailable: true,
   casesFetching: false,
   casesError: false,
@@ -33,6 +38,7 @@ const mocks = vi.hoisted(() => ({
   permissions: [{ name: 'Students.Onboarding.Add', isGranted: true }],
   cancel: vi.fn(),
   clearResults: vi.fn(),
+  startManual: vi.fn(),
   runAutomatic: vi.fn(),
   retainAutomaticPage: vi.fn(),
   applyRollBatchRows: vi.fn(),
@@ -56,8 +62,21 @@ const mocks = vi.hoisted(() => ({
       { id: 'grade-7', name: 'Grade 7', parentId: 'medium-cbse-english' },
     ],
     divisions: [
-      { id: 'division-a', name: 'A', parentId: 'grade-6' },
-      { id: 'division-b', name: 'B', parentId: 'grade-6' },
+      {
+        id: 'division-a',
+        name: 'A',
+        parentId: 'grade-6',
+        grNumberLocked: true,
+        rollNumberLocked: false,
+      },
+      {
+        id: 'division-b',
+        name: 'B',
+        parentId: 'grade-6',
+        grNumberLocked: false,
+        rollNumberLocked: true,
+      },
+      { id: 'division-d', name: 'D', parentId: 'grade-7' },
     ],
   },
 }));
@@ -82,6 +101,9 @@ vi.mock('src/redux/student/onboarding/student-roll-number-batches-api', () => ({
     isFetching: false,
     isError: false,
   }),
+}));
+vi.mock('src/redux/finance/studentFeeAssignment', () => ({
+  useAssignmentContextsQuery: () => ({}),
 }));
 vi.mock('./student-roll-number-workspace', () => ({
   default: ({ caseIds, presentation, scope, onApplied }: any) => (
@@ -171,24 +193,24 @@ vi.mock('./use-student-setup-assignment', () => ({
     changedCount: 1,
     editableIds: [],
     manualErrors: {},
-    manualBlockers: {},
     messages: {},
     results: [],
-    needsReason: false,
+    needsReason: mocks.needsReason,
     eligible: (_mode: string, targets: unknown[]) => targets,
     clearResults: mocks.clearResults,
-    startManual: vi.fn(),
+    startManual: mocks.startManual,
+    validateManualValues: mocks.validateManualValues,
     cancel: mocks.cancel,
     runAutomatic: mocks.runAutomatic,
     retainAutomaticPage: mocks.retainAutomaticPage,
     applyRollBatchRows: mocks.applyRollBatchRows,
     form: {
       dirty: mocks.dirty,
-      values: { reason: '', values: {} },
+      values: { reason: mocks.reason, values: {} },
       touched: {},
       errors: {},
       submitCount: 0,
-      submitForm: vi.fn(),
+      submitForm: mocks.submitAssignment,
       setFieldValue: vi.fn(),
       setFieldTouched: vi.fn(),
     },
@@ -201,17 +223,24 @@ vi.mock('./student-setup-drawer', () => ({
     open,
     onClose,
     onExited,
+    presentation,
+    taskView,
   }: {
     canCancel: boolean;
     exiting: boolean;
     open: boolean;
     onClose: () => void;
     onExited?: () => void;
+    presentation?: string;
+    taskView?: string;
   }) => (
     <>
       <output data-testid="cancel-onboarding-permission">{String(canCancel)}</output>
       {open && (
-        <section role="dialog" aria-label="Details & History">
+        <section
+          role="dialog"
+          aria-label={presentation === 'task' ? taskView : 'Details & History'}
+        >
           <button type="button" onClick={onClose}>
             Close history
           </button>
@@ -259,7 +288,11 @@ vi.mock('./student-quick-setup-page', () => ({
   ),
 }));
 vi.mock('./student-onboarding-operation-dialog', () => ({ default: () => null }));
-vi.mock('./student-identifier-lock-controls', () => ({ default: () => null }));
+vi.mock('./student-identifier-lock-controls', () => ({
+  default: ({ isLocked }: { isLocked?: boolean }) => (
+    <output aria-label="Division lock state">{String(isLocked)}</output>
+  ),
+}));
 vi.mock('./student-setup-auto-assignment-dialog', () => ({
   default: ({ students, onClose }: { students: Array<{ id: string }>; onClose: () => void }) => (
     <div role="dialog" aria-label="Auto assignment">
@@ -284,6 +317,9 @@ vi.mock('./student-setup-table', () => ({
     isRefreshing,
     onOpen,
     onOpenTask,
+    divisionEditorIds = [],
+    onManualChange,
+    onAssignDivision,
   }: ComponentProps<typeof StudentSetupTable>) => (
     <section
       data-testid="worklist"
@@ -303,17 +339,45 @@ vi.mock('./student-setup-table', () => ({
           <button type="button" onClick={() => onOpenTask(row.id, 'fees')}>
             Open fees {row.id}
           </button>
+          <button type="button" onClick={() => onOpenTask(row.id, 'credentials')}>
+            Open credentials {row.id}
+          </button>
+          {divisionEditorIds.includes(row.id) && (
+            <button type="button" onClick={() => onManualChange?.(row.id, 'division-b')}>
+              Move {row.id} to B
+            </button>
+          )}
+          {onAssignDivision && (
+            <button type="button" onClick={() => onAssignDivision(row.id)}>
+              Assign division {row.id}
+            </button>
+          )}
         </span>
       ))}
       <button
         type="button"
         onClick={() =>
           onColumnFilterChange([
-            { column: 'statusLabel', type: 'equals', value: 'Setup pending', valueType: 'enum' },
+            {
+              column: 'statusLabel',
+              type: 'equals',
+              value: 'Setup in progress',
+              valueType: 'enum',
+            },
           ])
         }
       >
-        Filter setup pending
+        Filter setup in progress
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          onColumnFilterChange([
+            { column: 'statusLabel', type: 'equals', value: 'Cancelled', valueType: 'enum' },
+          ])
+        }
+      >
+        Filter cancelled
       </button>
       {showSelection &&
         rows.map((row) => (
@@ -331,6 +395,7 @@ vi.mock('./student-setup-table', () => ({
         type="button"
         onClick={() =>
           onColumnFilterChange([
+            ...columnFilters.filter(({ column }) => column !== 'ownerName'),
             { column: 'ownerName', type: 'contains', value: 'Neha', valueType: 'string' },
           ])
         }
@@ -350,6 +415,7 @@ const element = (
 const setRoute = (view = 'division', classes = 'grade-6') => {
   mocks.params = new URLSearchParams({ view, board: 'board-cbse', medium: 'medium-cbse-english' });
   if (classes) mocks.params.set('class', classes);
+  if (classes === 'grade-6') mocks.params.set('division', 'division-a');
 };
 
 describe('Student Setup workspace selection wiring', () => {
@@ -360,6 +426,9 @@ describe('Student Setup workspace selection wiring', () => {
     mocks.runAutomatic.mockResolvedValue([]);
     mocks.rollBatches = [];
     mocks.manualEditing = false;
+    mocks.needsReason = false;
+    mocks.validateManualValues.mockResolvedValue(true);
+    mocks.reason = '';
     mocks.casesAvailable = true;
     mocks.casesFetching = false;
     mocks.casesError = false;
@@ -461,13 +530,45 @@ describe('Student Setup workspace selection wiring', () => {
     }
   });
 
-  it('maps the simple status label to the existing numeric URL filter', () => {
+  it('filters the in-progress group across all three underlying statuses', () => {
     setRoute('readiness');
-    render(element);
-    fireEvent.click(screen.getByRole('button', { name: 'Filter setup pending' }));
-    expect(mocks.params.get('status')).toBe('0');
+    const { rerender } = render(element);
+    fireEvent.click(screen.getByRole('button', { name: 'Filter setup in progress' }));
+    expect(mocks.params.get('status')).toBe('1');
     expect(mocks.params.get('board')).toBe('board-cbse');
     expect(mocks.params.get('class')).toBe('grade-6');
+    rerender(
+      <ThemeProvider theme={theme}>
+        <StudentSetupScreen />
+      </ThemeProvider>
+    );
+    expect(mocks.query).toHaveBeenLastCalledWith(expect.objectContaining({ statuses: [0, 1, 6] }), {
+      skip: false,
+    });
+  });
+
+  it('keeps cancelled cases in their own scope and preserves that scope across column filters', () => {
+    setRoute('readiness');
+    const { rerender } = render(element);
+    expect(mocks.query).toHaveBeenLastCalledWith(
+      expect.objectContaining({ statuses: [0, 1, 6, 3, 2, 4] }),
+      { skip: false }
+    );
+    expect(screen.queryByRole('switch', { name: 'Cancelled only' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Added today' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Filter cancelled' }));
+    expect(mocks.params.get('status')).toBe('5');
+    rerender(
+      <ThemeProvider theme={theme}>
+        <StudentSetupScreen />
+      </ThemeProvider>
+    );
+    expect(mocks.query).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: 5, statuses: undefined }),
+      { skip: false }
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Filter owner' }));
+    expect(mocks.params.get('status')).toBe('5');
   });
 
   it.each([3, 4] as const)(
@@ -647,21 +748,24 @@ describe('Student Setup workspace selection wiring', () => {
   );
 
   it.each([
-    ['readiness', 'Setup pending'],
-    ['division', 'To Prepare'],
-    ['fees', 'To Prepare'],
-  ])('keeps status filter chips accurate in %s', (view, label) => {
+    ['readiness', 'Setup in progress'],
+    ['division', null],
+    ['fees', null],
+  ] as const)('only shows lifecycle filter chips within Setup Status (%s)', (view, label) => {
     setRoute(view);
     mocks.params.set('status', '0');
     render(element);
-    expect(JSON.parse(screen.getByTestId('column-filters').textContent!)).toContainEqual(
-      expect.objectContaining({ column: 'statusLabel', value: label, displayValue: label })
-    );
+    const filters = JSON.parse(screen.getByTestId('column-filters').textContent!);
+    if (label)
+      expect(filters).toContainEqual(
+        expect.objectContaining({ column: 'statusLabel', value: label, displayValue: label })
+      );
+    else expect(filters).not.toContainEqual(expect.objectContaining({ column: 'statusLabel' }));
   });
 
   it.each([
     ['Class', 'class', 'grade-7'],
-    ['Division', 'division', 'division-a'],
+    ['Division', 'division', 'division-b'],
     ['table filter', 'ownerName', 'Neha'],
     ['table search', 'search', 'Sharma'],
   ] as const)(
@@ -710,8 +814,8 @@ describe('Student Setup workspace selection wiring', () => {
     render(element);
 
     expect(screen.getByTestId('worklist')).toHaveAttribute('data-loading', 'true');
-    expect(screen.getByRole('button', { name: 'Auto' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Manual' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Assign' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
   it.each(['fetching', 'error'] as const)(
@@ -723,9 +827,9 @@ describe('Student Setup workspace selection wiring', () => {
       render(element);
 
       expect(screen.getByTestId('worklist')).toHaveAttribute('data-loading', 'false');
-      const auto = screen.getByRole('button', { name: 'Auto' });
+      const auto = screen.getByRole('button', { name: 'Assign' });
       expect(auto).toBeDisabled();
-      expect(screen.getByRole('button', { name: 'Manual' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
       fireEvent.click(auto);
       expect(mocks.clearResults).not.toHaveBeenCalled();
       expect(screen.queryByTestId('auto-targets')).not.toBeInTheDocument();
@@ -733,52 +837,138 @@ describe('Student Setup workspace selection wiring', () => {
   );
 
   it.each([
-    ['division', 'grade-6', true],
-    ['division', 'grade-6,grade-7', false],
-    ['division', '', false],
-    ['readiness', 'grade-6', false],
-    ['gr-number', 'grade-6', false],
-    ['roll-number', 'grade-6', false],
-    ['fees', 'grade-6', false],
-    ['credentials', 'grade-6', false],
-  ] as const)(
-    'shows selection in %s with classes %s only when one Class is selected',
-    (view, classes, enabled) => {
-      setRoute(view, classes);
-      render(element);
-      expect(screen.getByTestId('worklist')).toHaveAttribute('data-selection', String(enabled));
-    }
-  );
+    ['division', true],
+    ['readiness', false],
+    ['gr-number', true],
+    ['roll-number', true],
+    ['fees', false],
+    ['credentials', false],
+  ] as const)('defaults Class and Division on the %s tab', (view, selectionEnabled) => {
+    setRoute(view, '');
+    render(element);
+    expect(screen.getByRole('combobox', { name: 'Class' })).toHaveTextContent(/^Grade 6$/);
+    expect(screen.getByRole('combobox', { name: 'Division' })).toHaveTextContent(/^A$/);
+    expect(screen.getByTestId('worklist')).toHaveAttribute(
+      'data-selection',
+      String(selectionEnabled)
+    );
+    expect(mocks.query).toHaveBeenLastCalledWith(
+      expect.objectContaining({ standardId: 'grade-6', divisionId: 'division-a' }),
+      { skip: false }
+    );
+    expect(mocks.replace).toHaveBeenCalledOnce();
+  });
 
-  it('limits Auto to selected IDs in the single-Class Division view', () => {
+  it('does not offer All Classes in Setup Status', async () => {
+    setRoute('readiness');
+    const user = userEvent.setup();
+    render(element);
+    await user.click(screen.getByRole('combobox', { name: 'Class' }));
+    expect(screen.queryByRole('option', { name: 'All Classes' })).not.toBeInTheDocument();
+  });
+
+  it('limits Assign to chosen rows in the Division view', () => {
     mocks.params.set('division', 'division-a');
     render(element);
     fireEvent.click(screen.getByRole('button', { name: 'Select case-1' }));
     expect(screen.getByTestId('selected-students')).toHaveTextContent(/^case-1$/);
-    fireEvent.click(screen.getByRole('button', { name: 'Auto' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Assign' }));
     expect(screen.getByTestId('auto-targets')).toHaveTextContent(/^case-1$/);
     expect(mocks.clearResults).toHaveBeenCalledOnce();
   });
 
-  it('shows the Division selection count and clears it without changing the worklist scope', () => {
+  it('includes unassigned students in a named Division worklist and edits a move from the table', () => {
+    mocks.params.set('division', 'division-a');
     render(element);
-    fireEvent.click(screen.getByRole('button', { name: 'Select case-1' }));
-    expect(screen.getByText('1 selected')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
-    expect(screen.getByTestId('selected-students')).toBeEmptyDOMElement();
+
+    expect(mocks.query).toHaveBeenCalledWith(
+      expect.objectContaining({
+        divisionId: 'division-a',
+        includeUnassignedDivisions: true,
+        useCurrentPlacement: true,
+      }),
+      { skip: false }
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Move case-1 to B' }));
+    expect(mocks.startManual).toHaveBeenCalledWith(mocks.rows, {
+      id: 'case-1',
+      value: 'division-b',
+    });
+  });
+
+  it('opens Division for an unplaced Roll Number row with its academic context intact', () => {
+    setRoute('roll-number');
+    mocks.params.set('division', UNASSIGNED_DIVISION);
+    render(element);
+
+    expect(mocks.query).toHaveBeenCalledWith(
+      expect.objectContaining({ unassignedDivisionOnly: true, useCurrentPlacement: true }),
+      { skip: false }
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Assign division case-1' }));
+    const href = mocks.push.mock.lastCall?.[0] as string;
+    const params = Object.fromEntries(new URLSearchParams(href.split('?')[1]));
+    expect(params).toMatchObject({
+      view: 'division',
+      board: 'board-cbse',
+      medium: 'medium-cbse-english',
+      class: 'grade-6',
+      divisionStudent: 'case-1',
+      studentNameOp: 'equals',
+    });
+    expect(params).not.toHaveProperty('division');
+  });
+
+  it.each(['fees', 'credentials'] as const)('opens %s without leaving its worklist', (view) => {
+    setRoute(view);
+    mocks.params.set('division', 'division-a');
+    render(element);
+    fireEvent.click(screen.getByRole('button', { name: `Open ${view} case-1` }));
+
+    expect(screen.getByRole('dialog', { name: view })).toBeVisible();
+    expect(screen.getByTestId('worklist')).toBeVisible();
+    expect(screen.queryByLabelText('Quick student setup')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Auto' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Manual' })).not.toBeInTheDocument();
+    expect(mocks.params.get('setupTask')).toBe(view);
+    expect(mocks.params.get('division')).toBe('division-a');
+  });
+
+  it.each(['gr-number', 'roll-number'])(
+    'opens every eligible %s editor even when one row is checked',
+    (view) => {
+      setRoute(view);
+      render(element);
+      fireEvent.click(screen.getByRole('button', { name: 'Select case-1' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Manual' }));
+      expect(mocks.startManual).toHaveBeenCalledWith(mocks.rows);
+    }
+  );
+
+  it('keeps Division row selection usable without a selection strip', () => {
+    render(element);
+    const rowSelection = screen.getByRole('button', { name: 'Select case-1' });
+    const assignSelected = screen.getByRole('button', { name: 'Assign' });
+    fireEvent.click(rowSelection);
     expect(screen.queryByText('1 selected')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear selection' })).not.toBeInTheDocument();
+    expect(assignSelected).toBeEnabled();
+    fireEvent.click(rowSelection);
+    expect(screen.getByTestId('selected-students')).toBeEmptyDOMElement();
+    expect(assignSelected).toBeDisabled();
     expect(mocks.replace).not.toHaveBeenCalled();
   });
 
-  it('does not replace an unread pending count with zero during assignment loading', () => {
+  it('loads the worklist without rendering a pending-count summary', () => {
     mocks.casesAvailable = false;
     mocks.casesFetching = true;
     render(element);
-    expect(screen.getByLabelText('Loading pending count')).toBeInTheDocument();
+    expect(screen.getByTestId('worklist')).toHaveAttribute('data-loading', 'true');
+    expect(screen.queryByLabelText('Loading pending count')).not.toBeInTheDocument();
     expect(screen.queryByText('0 pending')).not.toBeInTheDocument();
   });
 
-  it('targets only unassigned current-page students in the chosen Class/Division for direct Roll Auto', () => {
+  it('targets only selected students missing a Roll Number in the chosen Class/Division', () => {
     setRoute('roll-number', 'grade-6');
     mocks.params.set('division', 'division-a');
     mocks.rows = [
@@ -808,6 +998,9 @@ describe('Student Setup workspace selection wiring', () => {
       },
     ];
     render(element);
+    ['page-case', 'already-assigned', 'other-division'].forEach((id) => {
+      fireEvent.click(screen.getByRole('button', { name: `Select ${id}` }));
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Auto' }));
     expect(JSON.parse(screen.getByTestId('roll-targets').textContent!)).toEqual({
       caseIds: ['page-case'],
@@ -825,15 +1018,67 @@ describe('Student Setup workspace selection wiring', () => {
     expect(screen.queryByRole('button', { name: 'Manage Roll Numbers' })).not.toBeInTheDocument();
   });
 
-  it('runs GR Auto directly against visible eligible rows without opening the assignment drawer', async () => {
+  it('saves automatic GR numbers only after Save is clicked', async () => {
+    setRoute('gr-number', 'grade-6');
+    mocks.params.set('division', UNASSIGNED_DIVISION);
+    render(element);
+    fireEvent.click(screen.getByRole('button', { name: 'Select case-1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Auto' }));
+    expect(mocks.runAutomatic).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Clear selection' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(mocks.runAutomatic).toHaveBeenCalledOnce());
+    expect(mocks.runAutomatic).toHaveBeenCalledWith([mocks.rows[0]]);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('auto-targets')).not.toBeInTheDocument();
+  });
+
+  it('cancels staged GR Auto without assigning numbers', () => {
     setRoute('gr-number', 'grade-6');
     mocks.params.set('division', 'division-a');
     render(element);
+    fireEvent.click(screen.getByRole('button', { name: 'Select case-1' }));
     fireEvent.click(screen.getByRole('button', { name: 'Auto' }));
-    await waitFor(() => expect(mocks.runAutomatic).toHaveBeenCalledOnce());
-    expect(mocks.runAutomatic).toHaveBeenCalledWith(mocks.rows);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('auto-targets')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(mocks.runAutomatic).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Auto' })).toBeEnabled();
+  });
+
+  it('checks invalid identifier edits before asking for the correction reason', async () => {
+    setRoute('gr-number', 'grade-6');
+    mocks.manualEditing = true;
+    mocks.needsReason = true;
+    mocks.validateManualValues.mockResolvedValueOnce(false);
+    render(element);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(mocks.validateManualValues).toHaveBeenCalledOnce());
+    expect(screen.queryByRole('dialog', { name: 'Save number changes' })).not.toBeInTheDocument();
+    expect(mocks.submitAssignment).not.toHaveBeenCalled();
+  });
+
+  it('asks for a required number correction reason only when saving', async () => {
+    setRoute('gr-number', 'grade-6');
+    mocks.params.set('division', 'division-a');
+    mocks.manualEditing = true;
+    mocks.needsReason = true;
+    const { rerender } = render(element);
+    expect(screen.queryByRole('textbox', { name: 'Correction reason' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Save number changes' });
+    expect(within(dialog).getByRole('textbox', { name: 'Correction reason' })).toBeRequired();
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(mocks.submitAssignment).not.toHaveBeenCalled();
+
+    mocks.reason = 'Corrected the school register';
+    rerender(
+      <ThemeProvider theme={theme}>
+        <StudentSetupScreen />
+      </ThemeProvider>
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(mocks.submitAssignment).toHaveBeenCalledOnce());
   });
 
   it.each([null, ['case-1', 'off-page-case']])(
@@ -867,28 +1112,20 @@ describe('Student Setup workspace selection wiring', () => {
     });
   });
 
-  it.each(['', 'grade-6,grade-7'])(
-    'ignores a bookmarked division without exactly one Class (%s)',
-    (classes) => {
-      setRoute('division', classes);
-      mocks.params.set('division', 'division-a');
-      render(element);
-      const division = screen.getByRole('combobox', { name: 'Division' });
-      expect(division).toHaveAttribute('aria-disabled', 'true');
-      expect(division).toHaveTextContent(/^All Divisions$/);
-      expect(mocks.params.get('division')).toBeNull();
-      expect(mocks.query).not.toHaveBeenCalledWith(
-        expect.objectContaining({ divisionId: 'division-a' }),
-        expect.anything()
-      );
-      expect(screen.queryByRole('button', { name: 'Auto' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Manual' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Select case-1' })).not.toBeInTheDocument();
-    }
-  );
+  it('updates an invalid bookmarked Class and Division to the first available scope', () => {
+    setRoute('division', 'grade-6,grade-7');
+    mocks.params.set('division', 'unavailable');
+    render(element);
+    expect(mocks.params.get('class')).toBe('grade-6');
+    expect(mocks.params.get('division')).toBe('division-a');
+    expect(mocks.query).toHaveBeenLastCalledWith(
+      expect.objectContaining({ standardId: 'grade-6', divisionId: 'division-a' }),
+      { skip: false }
+    );
+  });
 
-  it.each(['division', 'gr-number', 'roll-number'])(
-    'shows %s Auto and Manual for a selected division and hides them for All Divisions',
+  it.each(['gr-number', 'roll-number'])(
+    'uses a single division and no All option in %s',
     async (view) => {
       setRoute(view);
       const user = userEvent.setup();
@@ -900,40 +1137,34 @@ describe('Student Setup workspace selection wiring', () => {
           else expect(action).not.toBeInTheDocument();
         });
       };
-      expectActions(false);
+      expectActions(true);
 
       const selectDivision = async (name: string) => {
         await user.click(screen.getByRole('combobox', { name: 'Division' }));
         await user.click(screen.getByRole('option', { name }));
         rerender(element);
       };
-      await selectDivision('A');
-      await waitFor(() => expectActions(true));
       await selectDivision('B');
       await waitFor(() => expectActions(true));
       expect(mocks.params.get('division')).toBe('division-b');
-      await selectDivision('All Divisions');
-      await waitFor(() => expectActions(false));
+      await user.click(screen.getByRole('combobox', { name: 'Division' }));
+      expect(screen.queryByRole('option', { name: 'All Divisions' })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('option', { name: 'Unassigned' }));
+      rerender(element);
+      await waitFor(() => expectActions(view === 'gr-number'));
     }
   );
 
-  it('retains a bookmarked multi-division filter until a single division replaces it', async () => {
+  it('defaults to one division when a task URL contains multiple divisions', () => {
     setRoute('gr-number');
     mocks.params.set('division', 'division-a,division-b');
-    const user = userEvent.setup();
     render(element);
 
-    const division = screen.getByRole('combobox', { name: 'Division' });
-    expect(division).toHaveTextContent(/^Multiple Divisions$/);
-    expect(mocks.query).toHaveBeenCalledWith(
-      expect.objectContaining({ divisionIds: ['division-a', 'division-b'] }),
-      expect.anything()
+    expect(screen.getByRole('combobox', { name: 'Division' })).toHaveTextContent(/^A$/);
+    expect(mocks.query).toHaveBeenLastCalledWith(
+      expect.objectContaining({ divisionId: 'division-a' }),
+      { skip: false }
     );
-    expect(screen.queryByRole('button', { name: 'Auto' })).not.toBeInTheDocument();
-
-    await user.click(division);
-    await user.click(screen.getByRole('option', { name: 'B' }));
-    expect(mocks.params.get('division')).toBe('division-b');
     expect(screen.getByRole('button', { name: 'Auto' })).toBeVisible();
   });
 
@@ -954,7 +1185,7 @@ describe('Student Setup workspace selection wiring', () => {
       </ThemeProvider>
     );
     await waitFor(() => expect(screen.getByTestId('selected-students')).toBeEmptyDOMElement());
-    expect(screen.getByTestId('worklist')).toHaveAttribute('data-selection', 'false');
+    expect(screen.getByTestId('worklist')).toHaveAttribute('data-selection', 'true');
     setRoute();
     rerender(
       <ThemeProvider theme={theme}>
@@ -964,17 +1195,21 @@ describe('Student Setup workspace selection wiring', () => {
     expect(screen.getByTestId('selected-students')).toBeEmptyDOMElement();
   });
 
-  it('clears selected students and division when a different class is selected', async () => {
-    mocks.params.set('division', 'division-a');
+  it('clears the selection and defaults to a division in the new class', async () => {
     const user = userEvent.setup();
-    render(element);
+    const { rerender } = render(element);
     fireEvent.click(screen.getByRole('button', { name: 'Select case-1' }));
     await user.click(screen.getByRole('combobox', { name: 'Class' }));
     await user.click(screen.getByRole('option', { name: 'Grade 7' }));
+    rerender(
+      <ThemeProvider theme={theme}>
+        <StudentSetupScreen />
+      </ThemeProvider>
+    );
     expect(screen.getByTestId('selected-students')).toBeEmptyDOMElement();
     expect(screen.getByRole('combobox', { name: 'Class' })).toHaveTextContent(/^Grade 7$/);
-    expect(screen.getByRole('combobox', { name: 'Division' })).toHaveTextContent(/^All Divisions$/);
-    expect(mocks.params.get('division')).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Division' })).toHaveTextContent(/^D$/);
+    expect(mocks.params.get('division')).toBe('division-d');
   });
 
   it.each(
@@ -983,15 +1218,16 @@ describe('Student Setup workspace selection wiring', () => {
     )
   )('does not narrow $view for legacy scope $scope', ({ view, scope }) => {
     setRoute(view);
+    mocks.params.set('division', 'division-a');
     if (scope) mocks.params.set('scope', scope);
     render(element);
     expect(screen.queryByRole('button', { name: 'All Students' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remaining Students' })).not.toBeInTheDocument();
     expect(mocks.query).toHaveBeenCalledWith(
       expect.objectContaining({ pendingTask: undefined, maxResultCount: 25 }),
-      expect.anything()
+      expect.objectContaining({ skip: false })
     );
-    expect(mocks.query).toHaveBeenCalledWith(
+    expect(mocks.query).not.toHaveBeenCalledWith(
       expect.objectContaining({ pendingTask: view, maxResultCount: 1 }),
       expect.objectContaining({ skip: false })
     );
@@ -1010,6 +1246,18 @@ describe('Student Setup workspace selection wiring', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
     expect(mocks.push).toHaveBeenCalledWith(expect.stringContaining('view=gr-number'));
     expect(mocks.cancel).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['gr-number', 'division-a', 'true'],
+    ['gr-number', 'division-b', 'false'],
+    ['roll-number', 'division-a', 'false'],
+    ['roll-number', 'division-b', 'true'],
+  ])('reads the %s lock from %s scope options', (view, division, expected) => {
+    setRoute(view);
+    mocks.params.set('division', division);
+    render(element);
+    expect(screen.getByLabelText('Division lock state')).toHaveTextContent(expected);
   });
 
   it.each(['division', 'gr-number', 'roll-number', 'fees', 'credentials'])(

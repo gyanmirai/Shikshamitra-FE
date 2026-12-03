@@ -15,9 +15,11 @@ const mocks = vi.hoisted(() => ({
   warning: vi.fn(),
   dismiss: vi.fn(),
   deleteGr: vi.fn(),
+  deleteRoll: vi.fn(),
   canConfigure: true,
   canDelete: false,
   deletableGrNumberRuleIds: undefined as string[] | undefined,
+  deletableRollNumberRuleIds: undefined as string[] | undefined,
   inherited: false,
   legacySeries: false,
 }));
@@ -64,6 +66,8 @@ vi.mock('../onboarding-settings-context', async () => {
       isInherited: mocks.inherited,
       deletableGrNumberRuleIds: mocks.deletableGrNumberRuleIds,
       deleteGrNumberRule: mocks.deleteGr,
+      deletableRollNumberRuleIds: mocks.deletableRollNumberRuleIds,
+      deleteRollNumberRule: mocks.deleteRoll,
       settings: {
         grNumber: {
           configurations: mocks.legacySeries ? [{
@@ -136,9 +140,11 @@ beforeEach(() => {
   mocks.saveGr.mockReset().mockResolvedValue(undefined);
   mocks.saveRoll.mockReset().mockResolvedValue(undefined);
   mocks.deleteGr.mockReset().mockResolvedValue(undefined);
+  mocks.deleteRoll.mockReset().mockResolvedValue(undefined);
   mocks.canConfigure = true;
   mocks.canDelete = false;
   mocks.deletableGrNumberRuleIds = undefined;
+  mocks.deletableRollNumberRuleIds = undefined;
   mocks.inherited = false;
   mocks.legacySeries = false;
 });
@@ -231,7 +237,7 @@ describe('Onboarding numbering rules', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('keeps the row delete action specific to GR series in the saved scope', () => {
+  it('hides delete actions for inherited rules and disables roll deletion without server clearance', () => {
     mocks.canDelete = true;
     mocks.inherited = true;
     mocks.deletableGrNumberRuleIds = ['gr-1', 'roll-1'];
@@ -239,7 +245,45 @@ describe('Onboarding numbering rules', () => {
     expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument();
     mocks.inherited = false;
     rerender(<RollNumberSettingsScreen embedded showWorkspaceBar={false} />);
-    expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete Class 3' })).toBeDisabled();
+  });
+
+  it('deletes a roll rule only after confirmation and keeps Publish directly available', async () => {
+    const user = userEvent.setup();
+    mocks.canDelete = true;
+    mocks.deletableRollNumberRuleIds = ['roll-1'];
+    render(<RollNumberSettingsScreen embedded showWorkspaceBar={false} />);
+
+    expect(screen.getByRole('button', { name: 'Publish Class 3' })).toBeEnabled();
+    const remove = screen.getByRole('button', { name: 'Delete Class 3' });
+    await user.click(remove);
+    const confirmation = screen.getByRole('dialog', { name: 'Delete Roll Number Rule?' });
+    expect(mocks.deleteRoll).not.toHaveBeenCalled();
+    await user.click(within(confirmation).getByRole('button', { name: 'Cancel' }));
+    expect(mocks.deleteRoll).not.toHaveBeenCalled();
+    await user.click(remove);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    expect(mocks.deleteRoll).toHaveBeenCalledExactlyOnceWith('roll-1');
+    expect(mocks.deleteGr).not.toHaveBeenCalled();
+  });
+
+  it('reports when the server withdraws Roll Number delete eligibility', async () => {
+    const user = userEvent.setup();
+    mocks.canDelete = true;
+    mocks.deletableRollNumberRuleIds = ['roll-1'];
+    mocks.deleteRoll.mockRejectedValueOnce({
+      status: 403,
+      data: { error: { code: 'Students.Onboarding.IdentifierSeriesInUse' } },
+    });
+    render(<RollNumberSettingsScreen embedded showWorkspaceBar={false} />);
+
+    await user.click(screen.getByRole('button', { name: 'Delete Class 3' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    expect(mocks.error).toHaveBeenCalledWith({
+      message: 'This roll number rule may have been used or has a dependent version.',
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Publish Class 3' })).toBeEnabled();
   });
 
   it.each([

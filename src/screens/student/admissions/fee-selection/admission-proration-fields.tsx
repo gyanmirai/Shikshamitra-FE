@@ -54,6 +54,7 @@ export function AdmissionProrationFields({
   compact,
   sideBySide = false,
   hidePastDueDateNotice,
+  showInlineHelp,
   canOverridePolicies,
   disabled,
   policyDisabled = disabled,
@@ -63,6 +64,7 @@ export function AdmissionProrationFields({
   compact: boolean;
   sideBySide?: boolean;
   hidePastDueDateNotice?: boolean;
+  showInlineHelp?: boolean;
   canOverridePolicies: boolean;
   disabled: boolean;
   policyDisabled?: boolean;
@@ -86,6 +88,7 @@ export function AdmissionProrationFields({
         compact={compact}
         floatingLabel={sideBySide}
         hidePastDueDateNotice={hidePastDueDateNotice}
+        showInlineHelp={showInlineHelp}
         disabled={disabled}
         onDateCommit={onDateCommit}
       />

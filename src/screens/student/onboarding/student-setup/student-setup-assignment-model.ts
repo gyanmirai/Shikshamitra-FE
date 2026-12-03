@@ -1,4 +1,8 @@
 import type {
+  RecordChange,
+  CreateEnrolledRollNumberChange,
+} from 'src/redux/student/records/student-record-changes-api';
+import type {
   StudentOnboardingCase,
   StudentIdentifierSeries,
 } from 'src/redux/student/onboarding/student-onboarding-types';
@@ -9,7 +13,12 @@ import type {
 
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 
-import { mapOnboardingCaseToItem, type StudentOnboardingItem } from './student-onboarding-model';
+import { getOnboardingErrorMessage } from './student-onboarding-messages';
+import {
+  mapOnboardingCaseToItem,
+  type StudentOnboardingItem,
+  withCurrentEnrollmentPlacement,
+} from './student-onboarding-model';
 
 import type { AssignmentModePolicy } from '../onboarding-settings-model';
 
@@ -45,6 +54,7 @@ export type StudentSetupAssignmentServices = {
   assignRoll: (
     input: EndpointInput<'assignStudentOnboardingRoll'>
   ) => Promise<StudentOnboardingCase>;
+  correctEnrolledRoll?: (input: Omit<CreateEnrolledRollNumberChange, 'clientKey'>) => Promise<RecordChange>;
   setPlacement: (
     input: EndpointInput<'setStudentOnboardingPlacement'>
   ) => Promise<StudentOnboardingCase>;
@@ -52,10 +62,11 @@ export type StudentSetupAssignmentServices = {
 
 export type StudentSetupAssignmentResult = {
   student: StudentOnboardingItem;
-  status: 'saved' | 'skipped' | 'failed';
+  status: 'saved' | 'pending' | 'skipped' | 'failed';
   message: string;
   updatedStudent?: StudentOnboardingItem;
   errorCode?: string;
+  cause?: unknown;
 };
 
 type AssignmentOptions = {
@@ -63,6 +74,7 @@ type AssignmentOptions = {
   mode: StudentSetupAssignmentMode;
   items: readonly StudentSetupAssignmentItem[];
   grAssignmentMode?: AssignmentModePolicy;
+  enrolledRollCorrectionYearId?: string;
   /** Automatic division assignment always uses the user's explicit choice. */
   divisionId?: string;
   services: StudentSetupAssignmentServices;
@@ -111,6 +123,21 @@ const closedReason = (student: StudentOnboardingItem): string | undefined => {
   return undefined;
 };
 
+const canRequestEnrolledRollCorrection = (
+  student: StudentOnboardingItem,
+  type: StudentSetupAssignmentType,
+  mode: StudentSetupAssignmentMode,
+  authorized: boolean
+) =>
+  authorized &&
+  type === 'roll-number' &&
+  mode === 'manual' &&
+  student.source === 'onboarding-case' &&
+  Boolean(student.studentEnrollmentId && student.studentId && student.currentEnrollment) &&
+  Number(student.currentEnrollment?.rollNumber) > 0 &&
+  student.backendStatus !== 5 &&
+  student.status !== 'cancelled';
+
 /** Batch Auto also supports active enrollments; the server verifies their current placement and policy. */
 export const getStudentSetupRollAutoTargets = (
   students: readonly StudentOnboardingItem[],
@@ -137,22 +164,25 @@ export const studentSetupAssignmentNeedsReason = (
   type: StudentSetupAssignmentType
 ): boolean =>
   getStudentSetupAssignmentValue(student, type) !== null &&
-  (type === 'gr-number' || (type === 'roll-number' && Boolean(student.rollChangeReasonRequired)));
+  (type === 'gr-number' ||
+    (type === 'roll-number' && Boolean(student.rollChangeReasonRequired || student.studentEnrollmentId)));
 
 export const getStudentSetupAssignmentEligibility = (
   student: StudentOnboardingItem,
   type: StudentSetupAssignmentType,
   mode: StudentSetupAssignmentMode,
-  grAssignmentMode?: AssignmentModePolicy
+  grAssignmentMode?: AssignmentModePolicy,
+  allowEnrolledRollCorrection = false
 ): { eligible: boolean; reason?: string } => {
-  let reason = closedReason(student);
+  let reason = canRequestEnrolledRollCorrection(student, type, mode, allowEnrolledRollCorrection)
+    ? undefined
+    : closedReason(student);
   const current = getStudentSetupAssignmentValue(student, type);
   if (!reason && mode === 'automatic' && current !== null) {
     reason = `${labels[type]} is already assigned.`;
   }
   if (!reason && type === 'gr-number') {
-    if (!student.divisionId) reason = 'Assign a division before assigning a GR number.';
-    else if (!grAssignmentMode) reason = 'Load the published GR assignment settings before assigning.';
+    if (!grAssignmentMode) reason = 'Load the published GR assignment settings before assigning.';
     else if (mode === 'manual' && student.grNumberLocked) reason = 'GR number is locked.';
     else if (
       mode === 'manual' &&
@@ -177,34 +207,6 @@ export const getStudentSetupAssignmentEligibility = (
   }
   return { eligible: !reason, reason };
 };
-
-export function getGrAutoUnavailableReason(
-  students: readonly StudentOnboardingItem[],
-  grAssignmentMode?: AssignmentModePolicy
-): string {
-  if (!students.length) return 'No students match these filters.';
-
-  const missingGr = students.filter(
-    (student) => getStudentSetupAssignmentValue(student, 'gr-number') === null
-  );
-  if (!missingGr.length) return 'Everyone on this page already has a GR number.';
-
-  const reasons = new Set(
-    missingGr.map(
-      (student) =>
-        getStudentSetupAssignmentEligibility(student, 'gr-number', 'automatic', grAssignmentMode)
-          .reason
-    )
-  );
-  if (reasons.size === 1) {
-    const [reason] = reasons;
-    if (reason === closedSetupReason) {
-      return 'Students without a GR number on this page are already enrolled or their setup is closed.';
-    }
-    if (reason) return reason;
-  }
-  return 'No students on this page are eligible for Auto GR assignment. Open a student’s setup to review.';
-}
 
 const inputError = (
   type: StudentSetupAssignmentType,
@@ -310,7 +312,14 @@ const runItem = async (
     if (current.id !== student.id)
       throw new Error('The student could not be refreshed. Reload the list.');
     updatedStudent = mapOnboardingCaseToItem(current);
-    const closed = closedReason(updatedStudent);
+    if (options.type === 'roll-number' && options.mode === 'manual') {
+      updatedStudent = withCurrentEnrollmentPlacement(updatedStudent);
+    }
+    const {currentEnrollment} = updatedStudent;
+    const enrolledRollCorrection = canRequestEnrolledRollCorrection(
+      updatedStudent, options.type, options.mode, Boolean(options.enrolledRollCorrectionYearId && options.services.correctEnrolledRoll)
+    ) && currentEnrollment?.academicYearId === options.enrolledRollCorrectionYearId;
+    const closed = enrolledRollCorrection ? undefined : closedReason(updatedStudent);
     if (closed) return result('skipped', closed);
     const academicScopeChanged = [
       [student.standardId, updatedStudent.standardId],
@@ -363,7 +372,8 @@ const runItem = async (
       updatedStudent,
       options.type,
       options.mode,
-      options.grAssignmentMode
+      options.grAssignmentMode,
+      enrolledRollCorrection
     );
     if (!eligibility.eligible) return result('failed', eligibility.reason!);
     if (!current.concurrencyStamp)
@@ -374,6 +384,35 @@ const runItem = async (
       !reason
     ) {
       return result('failed', `Enter a reason for changing the ${labels[options.type]}.`);
+    }
+    if (enrolledRollCorrection && currentEnrollment && options.services.correctEnrolledRoll) {
+      const change = await options.services.correctEnrolledRoll({
+        studentId: updatedStudent.studentId!,
+        academicYearId: currentEnrollment.academicYearId,
+        standardId: currentEnrollment.standardId,
+        divisionId: currentEnrollment.divisionId,
+        expectedRollNumber: Number(freshValue),
+        rollNumber: Number(value),
+        reason,
+      });
+      if (change.status === 'Applied') {
+        updatedStudent = withCurrentEnrollmentPlacement({
+          ...updatedStudent,
+          currentEnrollment: { ...currentEnrollment, rollNumber: Number(value) },
+        });
+        return result('saved', 'Roll number saved.');
+      }
+      if (['Pending', 'Approved', 'Scheduled'].includes(change.status)) {
+        return result('pending', 'Roll change submitted for approval.');
+      }
+      const message = 'The roll change could not be applied. Review it in Changes & Approvals.';
+      return result(
+        'failed',
+        change.exceptionCode
+          ? getOnboardingErrorMessage({ errorCode: change.exceptionCode, detail: message }, message)
+          : message,
+        change.exceptionCode ?? undefined
+      );
     }
     const saved =
       options.type === 'gr-number'
@@ -390,7 +429,7 @@ const runItem = async (
     return result('saved', `${labels[options.type]} saved.`);
   } catch (error) {
     const problem = parseApiProblemDetail(error);
-    return result('failed', problem.detail, problem.errorCode);
+    return { ...result('failed', problem.detail, problem.errorCode), cause: error };
   }
 };
 

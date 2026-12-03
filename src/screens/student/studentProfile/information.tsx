@@ -236,16 +236,6 @@ export const StudentInformation = React.memo(
                             Change photo
                           </Button>
                         )}
-                        {section === 'general' &&
-                          canCreate &&
-                          student.placementEditable === true && (
-                            <Button
-                              component={RouterLink}
-                              href={`${studentPaths.records.changes}?mode=new&student=${encodeURIComponent(student.studentId)}&section=placement`}
-                            >
-                              Change class & division
-                            </Button>
-                          )}
                       </Stack>
                       <Box
                         component="fieldset"

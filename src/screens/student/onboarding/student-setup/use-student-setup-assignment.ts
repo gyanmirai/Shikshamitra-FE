@@ -2,7 +2,9 @@
 
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
+import { shikshaMitraToast } from 'src/components/toast';
 import { useRef, useMemo, useState, useEffect } from 'react';
+import { useCreateEnrolledRollNumberChangeMutation } from 'src/redux/student/records/student-record-changes-api';
 import {
   useAssignStudentOnboardingGrMutation,
   useLazyGetStudentOnboardingCaseQuery,
@@ -12,7 +14,7 @@ import {
   useLazyGetAvailableStudentIdentifierSeriesQuery,
 } from 'src/redux/student/onboarding/student-onboarding-api';
 
-import { getOnboardingMessage } from './student-onboarding-messages';
+import { getOnboardingMessage, getOnboardingErrorMessage } from './student-onboarding-messages';
 import {
   runStudentSetupAssignment,
   getStudentSetupAssignmentValue,
@@ -25,6 +27,7 @@ import type { AssignmentModePolicy } from '../onboarding-settings-model';
 import type {
   StudentSetupAssignmentType,
   StudentSetupAssignmentResult,
+  StudentSetupAssignmentServices,
 } from './student-setup-assignment-model';
 
 type Draft = { values: Record<string, string>; reason: string };
@@ -40,12 +43,20 @@ type RetainedPage = Pick<Baseline, 'rows' | 'contextKey' | 'type' | 'totalCount'
 const toText = (student: StudentOnboardingItem, type: StudentSetupAssignmentType) =>
   String(getStudentSetupAssignmentValue(student, type) ?? '');
 
+const assignmentMessage = (result: StudentSetupAssignmentResult) => {
+  const fallback = 'Review this student and try again.';
+  return result.cause
+    ? getOnboardingErrorMessage(result.cause, fallback)
+    : getOnboardingMessage(result.message, fallback);
+};
+
 /** Owns the table draft; published rules and fresh case APIs remain authoritative. */
 export function useStudentSetupAssignment({
   rows,
   type,
   canManage,
   grAssignmentMode,
+  enrolledRollCorrectionYearId,
   contextKey = '',
   totalCount = rows.length,
 }: {
@@ -53,15 +64,18 @@ export function useStudentSetupAssignment({
   type?: StudentSetupAssignmentType;
   canManage: boolean;
   grAssignmentMode?: AssignmentModePolicy;
+  enrolledRollCorrectionYearId?: string;
   contextKey?: string;
   totalCount?: number;
 }) {
   const [baseline, setBaseline] = useState<Baseline | null>(null);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
+  const lastValidatedSubmit = useRef(0);
   const [results, setResults] = useState<StudentSetupAssignmentResult[]>([]);
   const [overrides, setOverrides] = useState<Record<string, StudentOnboardingItem>>({});
   const [automaticPage, setAutomaticPage] = useState<RetainedPage | null>(null);
+  const rollRequestKeys = useRef(new Map<string, string>());
   const retainedPage =
     automaticPage?.contextKey === contextKey && automaticPage.type === type ? automaticPage : null;
   const contextChanged = Boolean(
@@ -73,7 +87,8 @@ export function useStudentSetupAssignment({
   const [assignRoll] = useAssignStudentOnboardingRollMutation();
   const [previewRoll] = usePreviewStudentOnboardingRollMutation();
   const [setPlacement] = useSetStudentOnboardingPlacementMutation();
-  const services = useMemo(
+  const [createEnrolledRollChange] = useCreateEnrolledRollNumberChangeMutation();
+  const services = useMemo<StudentSetupAssignmentServices>(
     () => ({
       getCase: (id: string) => getCase(id, false).unwrap(),
       getSeries: (id: string) => getSeries(id, false).unwrap(),
@@ -81,8 +96,16 @@ export function useStudentSetupAssignment({
       previewRoll: (input: Parameters<typeof previewRoll>[0]) => previewRoll(input).unwrap(),
       assignRoll: (input: Parameters<typeof assignRoll>[0]) => assignRoll(input).unwrap(),
       setPlacement: (input: Parameters<typeof setPlacement>[0]) => setPlacement(input).unwrap(),
+      correctEnrolledRoll: async (input) => {
+        const fingerprint = JSON.stringify(input);
+        const clientKey = rollRequestKeys.current.get(fingerprint) ?? crypto.randomUUID();
+        rollRequestKeys.current.set(fingerprint, clientKey);
+        const change = await createEnrolledRollChange({ ...input, clientKey }).unwrap();
+        rollRequestKeys.current.delete(fingerprint);
+        return change;
+      },
     }),
-    [getCase, getSeries, assignGr, previewRoll, assignRoll, setPlacement]
+    [getCase, getSeries, assignGr, previewRoll, assignRoll, setPlacement, createEnrolledRollChange]
   );
 
   // A newly fetched list supersedes temporary mutation responses, never the editing draft.
@@ -103,19 +126,20 @@ export function useStudentSetupAssignment({
     setBusy(true);
     setResults([]);
     try {
-      return await runStudentSetupAssignment({
+      const completed = await runStudentSetupAssignment({
         type,
         mode,
         items,
         divisionId,
         grAssignmentMode,
+        enrolledRollCorrectionYearId,
         services,
         onResult: (result) => {
           setResults((current) => [
             ...current,
             {
               ...result,
-              message: getOnboardingMessage(result.message, 'Review this student and try again.'),
+              message: assignmentMessage(result),
             },
           ]);
           if (result.updatedStudent)
@@ -136,6 +160,15 @@ export function useStudentSetupAssignment({
             }));
         },
       });
+      const failed = completed.find((result) => result.status === 'failed');
+      if (failed) {
+        const message = assignmentMessage(failed);
+        shikshaMitraToast.error({ message: `${failed.student.studentName} · ${message}` });
+      }
+      if (completed.some((result) => result.status === 'pending')) {
+        shikshaMitraToast.success({ message: 'Roll changes submitted for approval.' });
+      }
+      return completed;
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -168,6 +201,27 @@ export function useStudentSetupAssignment({
               );
             if (type === 'gr-number')
               field = field.max(100, 'GR number must be 100 characters or fewer.');
+            if (type !== 'division') {
+              field = field.test(
+                'unique-number',
+                `This ${type === 'gr-number' ? 'GR' : 'roll'} number is already entered for another student. Enter a different number.`,
+                (value) => {
+                  const number = value?.trim();
+                  if (!number) return true;
+                  return !baseline?.rows.some((other) => {
+                    if (
+                      other.id === row.id ||
+                      (type === 'roll-number' && other.divisionId !== row.divisionId)
+                    )
+                      return false;
+                    const otherNumber = draft.values?.[other.id]?.trim() || '';
+                    return type === 'roll-number'
+                      ? Boolean(otherNumber) && Number(number) === Number(otherNumber)
+                      : number.toUpperCase() === otherNumber.toUpperCase();
+                  });
+                }
+              );
+            }
             return [row.id, field];
           })
         );
@@ -200,6 +254,18 @@ export function useStudentSetupAssignment({
       const accepted = completed.filter(
         (result) => result.status !== 'failed' && result.updatedStudent
       );
+      if (!completed.length) return;
+      const failed = completed.filter((result) => result.status === 'failed');
+      if (!failed.length) {
+        setBaseline(null);
+        form.resetForm({ values: { values: {}, reason: '' } });
+        if (type !== 'division' && completed.some((result) => result.status === 'saved')) {
+          shikshaMitraToast.success({
+            message: type === 'gr-number' ? 'GR numbers saved.' : 'Roll numbers saved.',
+          });
+        }
+        return;
+      }
       const acceptedValues = Object.fromEntries(
         accepted.map((result) => [result.student.id, toText(result.updatedStudent!, type)])
       );
@@ -207,18 +273,42 @@ export function useStudentSetupAssignment({
       const nextRows = baseline.rows.map(
         (row) => accepted.find((result) => result.student.id === row.id)?.updatedStudent ?? row
       );
-      setBaseline({ ...baseline, rows: nextRows, values: nextBaseline });
+      const failedIds = new Set(failed.map((result) => result.student.id));
+      const ids =
+        type === 'division' ? baseline.ids : baseline.ids.filter((id) => failedIds.has(id));
+      setBaseline({ ...baseline, rows: nextRows, values: nextBaseline, ids });
       form.resetForm({ values: { values: nextBaseline, reason: '' } });
       // Keep failed edits dirty and available for deliberate retry; never repeat saved rows.
       form.setValues(
         {
           values: { ...draft.values, ...acceptedValues },
-          reason: completed.some((result) => result.status === 'failed') ? draft.reason : '',
+          reason: draft.reason,
         },
         false
       );
+      form.setTouched(
+        { values: Object.fromEntries(failed.map(({ student }) => [student.id, true])) },
+        false
+      );
+      form.setErrors({
+        values: Object.fromEntries(
+          failed.map((result) => [result.student.id, assignmentMessage(result)])
+        ),
+      });
     },
   });
+
+  const { errors, isSubmitting, isValidating, submitCount } = form;
+  useEffect(() => {
+    if (!submitCount) {
+      lastValidatedSubmit.current = 0;
+      return;
+    }
+    if (isSubmitting || isValidating || submitCount <= lastValidatedSubmit.current) return;
+    lastValidatedSubmit.current = submitCount;
+    const message = Object.values(errors.values ?? {}).find(Boolean) || errors.reason;
+    if (message) shikshaMitraToast.error({ message });
+  }, [errors, isSubmitting, isValidating, submitCount]);
 
   const currentRows = useMemo(
     () => (retainedPage?.rows ?? rows).map((row) => overrides[row.id] ?? row),
@@ -261,9 +351,22 @@ export function useStudentSetupAssignment({
     !type || !canManage
       ? []
       : targetRows.filter(
-          (row) => getStudentSetupAssignmentEligibility(row, type, mode, grAssignmentMode).eligible
+          (row) =>
+            getStudentSetupAssignmentEligibility(
+              row,
+              type,
+              mode,
+              grAssignmentMode,
+              Boolean(
+                enrolledRollCorrectionYearId &&
+                row.currentEnrollment?.academicYearId === enrolledRollCorrectionYearId
+              )
+            ).eligible
         );
-  const startManual = (targetRows: StudentOnboardingItem[]) => {
+  const startManual = (
+    targetRows: StudentOnboardingItem[],
+    firstEdit?: { id: string; value: string }
+  ) => {
     if (!type || !canManage || busyRef.current) return;
     const ids = eligible('manual', targetRows).map((row) => row.id);
     if (!ids.length) return;
@@ -277,6 +380,9 @@ export function useStudentSetupAssignment({
       totalCount: retainedPage?.totalCount ?? totalCount,
     });
     form.resetForm({ values: { values, reason: '' } });
+    if (firstEdit && ids.includes(firstEdit.id)) {
+      form.setValues({ values: { ...values, [firstEdit.id]: firstEdit.value }, reason: '' }, false);
+    }
     setResults([]);
   };
   const cancel = () => {
@@ -297,33 +403,52 @@ export function useStudentSetupAssignment({
       divisionId
     );
   };
+  const assignDivisionToSelected = (targetRows: StudentOnboardingItem[], divisionId: string) => {
+    if (type !== 'division' || !divisionId || contextChanged) return Promise.resolve([]);
+    const targets = eligible('manual', targetRows);
+    if (!targets.length) return Promise.resolve([]);
+    return run(
+      'manual',
+      targets.map((student) => ({
+        student,
+        value: divisionId,
+        baselineValue: getStudentSetupAssignmentValue(student, 'division'),
+      }))
+    );
+  };
+  const validateManualValues = async () => {
+    const draftErrors = await form.validateForm();
+    const invalidIds = Object.keys(draftErrors.values ?? {});
+    if (!invalidIds.length) return true;
+    await form.setTouched(
+      {
+        ...form.touched,
+        values: {
+          ...form.touched.values,
+          ...Object.fromEntries(invalidIds.map((id) => [id, true])),
+        },
+      },
+      false
+    );
+    const message = draftErrors.values?.[invalidIds[0]];
+    if (message) shikshaMitraToast.error({ message });
+    return false;
+  };
   const manualErrors = Object.fromEntries(
     Object.entries(form.errors.values ?? {}).filter(
       ([id]) => form.touched.values?.[id] || form.submitCount > 0
     )
   );
-  const manualBlockers =
-    type && baseline
-      ? Object.fromEntries(
-          baseline.rows
-            .filter((row) => !baseline.ids.includes(row.id))
-            .map((row) => [
-              row.id,
-              getOnboardingMessage(
-                getStudentSetupAssignmentEligibility(row, type, 'manual', grAssignmentMode).reason,
-                'Not selected for editing.'
-              ),
-            ])
-        )
-      : {};
   return {
     form,
     busy: busy || form.isSubmitting,
     results,
     eligible,
     startManual,
+    validateManualValues,
     cancel,
     runAutomatic,
+    assignDivisionToSelected,
     retainAutomaticPage,
     applyRollBatchRows,
     clearResults: () => setResults([]),
@@ -331,7 +456,6 @@ export function useStudentSetupAssignment({
     contextChanged,
     editableIds: baseline?.ids ?? [],
     manualErrors,
-    manualBlockers,
     displayedRows,
     displayedTotalCount: baseline?.totalCount ?? retainedPage?.totalCount ?? totalCount,
     needsReason: Boolean(

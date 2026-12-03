@@ -26,13 +26,14 @@ import { useGetStudentRecordDetailsQuery } from 'src/redux/student/records/stude
 import {
   Box,
   Tab,
+  Alert,
   Stack,
   Paper,
   Button,
+  Skeleton,
   TextField,
   Typography,
   DialogActions,
-  Skeleton,
 } from '@mui/material';
 import {
   useGetStudentRecordsDirectoryQuery,
@@ -53,7 +54,7 @@ import { recordDiffValue, recordFieldLabel } from './record-diff';
 import { useProfileChangeDiff } from './student-record-change-diff';
 import { recordsQueryUrl, positivePageValue } from './records-url-state';
 
-export const changeSections: { value: RecordSection; label: string }[] = [
+const changeSections: { value: RecordSection; label: string }[] = [
   { value: 'general', label: 'Name, identity, and contact' },
   { value: 'family', label: 'Family and guardians' },
   { value: 'communication', label: 'Communication addresses' },
@@ -66,6 +67,7 @@ export const changeSections: { value: RecordSection; label: string }[] = [
   { value: 'photo', label: 'Student photo' },
   { value: 'custom-details', label: 'School details captured at admission' },
 ];
+const editableSections = changeSections.filter((item) => item.value !== 'placement');
 
 const grApplyConflicts: Record<string, string> = {
   'Students:Records:GrAutoPreviewChanged':
@@ -100,8 +102,10 @@ export default function StudentRecordChanges() {
   const studentId = params.get('student') ?? '';
   const detailId = params.get('request') ?? '';
   const duplicates = params.get('tab') === 'duplicates';
-  const newMode = !duplicates && params.get('mode') === 'new';
-  const section = changeSections.some((item) => item.value === params.get('section'))
+  const retiredPlacement =
+    !duplicates && params.get('mode') === 'new' && params.get('section') === 'placement';
+  const newMode = !duplicates && !retiredPlacement && params.get('mode') === 'new';
+  const section = editableSections.some((item) => item.value === params.get('section'))
     ? (params.get('section') as RecordSection)
     : 'general';
   const navigate = (values: Record<string, string | number | undefined>) =>
@@ -201,6 +205,9 @@ export default function StudentRecordChanges() {
               href={recordsQueryUrl(pathname, params.toString(), {
                 mode: 'new',
                 request: undefined,
+                ...(params.get('section') === 'placement'
+                  ? { section: undefined, corrects: undefined, reload: undefined }
+                  : {}),
               })}
             >
               Request change
@@ -256,6 +263,27 @@ export default function StudentRecordChanges() {
         aria-labelledby={`record-review-tab-${duplicates ? 'duplicates' : 'changes'}`}
         sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 1 }}
       >
+        {retiredPlacement && (
+          <Alert
+            severity="info"
+            action={
+              studentId &&
+              canReadDirectory && (
+                <Button
+                  size="small"
+                  color="inherit"
+                  component={RouterLink}
+                  href={`${studentPaths.records.studentList}?student=${encodeURIComponent(studentId)}&view=overview`}
+                >
+                  Open profile
+                </Button>
+              )
+            }
+          >
+            This placement editor has been retired. Use Change division on the student’s Profile
+            Overview to switch divisions within the same class.
+          </Alert>
+        )}
         {duplicates ? (
           <StudentDuplicateReviews
             studentId={studentId || undefined}
@@ -298,7 +326,7 @@ export default function StudentRecordChanges() {
                   <CustomSelect
                     label="Record section"
                     value={section}
-                    options={changeSections}
+                    options={editableSections}
                     onChange={(value) => update({ section: String(value) })}
                   />
                   {snapshot.isError && (
@@ -317,7 +345,12 @@ export default function StudentRecordChanges() {
                     </StudentFeedback>
                   )}
                   {studentId && snapshot.isFetching && !draftDirty && (
-                    <Stack spacing={2} role="group" aria-busy aria-label="Loading current student section">
+                    <Stack
+                      spacing={2}
+                      role="group"
+                      aria-busy
+                      aria-label="Loading current student section"
+                    >
                       <Skeleton variant="text" width="40%" />
                       <Skeleton variant="rounded" height={48} />
                       <Skeleton variant="rounded" height={64} />
@@ -401,10 +434,14 @@ export default function StudentRecordChanges() {
                   {
                     id: 'section',
                     label: 'Record section',
-                    render: (value) =>
-                      value === 'gr-number'
-                        ? recordFieldLabel(value)
-                        : (changeSections.find((item) => item.value === value)?.label ?? value),
+                    render: (value, row) =>
+                      row.isRollNumberChange
+                        ? 'Roll number'
+                        : row.isDivisionChange
+                        ? 'Division'
+                        : value === 'gr-number'
+                          ? recordFieldLabel(value)
+                          : (changeSections.find((item) => item.value === value)?.label ?? value),
                   },
                   {
                     id: 'status',
@@ -530,7 +567,9 @@ export default function StudentRecordChanges() {
                     {current.section === 'gr-number'
                       ? (grApplyConflicts[current.exceptionCode] ??
                         'The GR number could not be assigned. Review the current student profile.')
-                      : 'This change needs attention before it can apply. Review the current student record and submit a correction if necessary.'}
+                      : current.section === 'placement'
+                        ? 'The placement change could not be applied. Review the current placement in Student Profile.'
+                        : 'This change needs attention before it can apply. Review the current student record and submit a correction if necessary.'}
                   </StudentFeedback>
                 )}
                 {current.photoPreviewUrl && !current.payloadMasked && (
@@ -667,19 +706,22 @@ export default function StudentRecordChanges() {
                 hasGrantedPermission(permissions, 'Students.Records.Changes.Add') && (
                   <Button onClick={() => setDecision('cancel')}>Cancel request</Button>
                 )}
-              {current?.status === 'Applied' && current.section !== 'gr-number' && canCreate && (
-                <Button
-                  component={RouterLink}
-                  href={recordsQueryUrl(pathname, '', {
-                    mode: 'new',
-                    student: current.studentId,
-                    section: current.section,
-                    corrects: current.id,
-                  })}
-                >
-                  Request correction
-                </Button>
-              )}
+              {current?.status === 'Applied' &&
+                current.section !== 'gr-number' &&
+                current.section !== 'placement' &&
+                canCreate && (
+                  <Button
+                    component={RouterLink}
+                    href={recordsQueryUrl(pathname, '', {
+                      mode: 'new',
+                      student: current.studentId,
+                      section: current.section,
+                      corrects: current.id,
+                    })}
+                  >
+                    Request correction
+                  </Button>
+                )}
             </>
           ) : (
             <>

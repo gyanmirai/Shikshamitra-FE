@@ -85,6 +85,8 @@ export default function StudentDirectory({ rowActions }: Props) {
     maxResultCount: pageSize,
   };
   const academicYearReady = Boolean(year && scope.ready);
+  const academicOptionsLoading =
+    Boolean(year) && (options.isLoading || (options.isFetching && !options.currentData));
   const query = useGetStudentRecordsDirectoryQuery(input, { skip: !academicYearReady });
   const exportDirectory = useStudentDirectoryExport(input, [
     `Academic year: ${currentYear?.id === year ? currentYear.name : year}`,
@@ -247,6 +249,19 @@ export default function StudentDirectory({ rowActions }: Props) {
     : !canPrintIds && !canGenerateCertificates
       ? 'Your permissions do not allow bulk student documents.'
       : 'Reload student records and filter choices before selecting students.';
+  const academicOptionsError = options.isError ? (
+    <StudentFeedback
+      notificationKey="STU-0853"
+      severity="error"
+      toastAction={
+        <Button size="small" color="inherit" onClick={() => options.refetch()}>
+          Retry filters
+        </Button>
+      }
+    >
+      Could not load academic filters.
+    </StudentFeedback>
+  ) : undefined;
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: 1, minHeight: 0, minWidth: 0 }}>
@@ -260,20 +275,7 @@ export default function StudentDirectory({ rowActions }: Props) {
           { name: 'Student List' },
         ]}
       />
-      {options.isError && (
-        <StudentFeedback
-          notificationKey="STU-0853"
-          presentation="persistent"
-          severity="error"
-          action={
-            <Button color="inherit" onClick={() => options.refetch()}>
-              Retry filters
-            </Button>
-          }
-        >
-          Academic filter choices could not be loaded. The current view is preserved.
-        </StudentFeedback>
-      )}
+      {academicYearReady && academicOptionsError}
       {year && options.currentData && !scope.ready && !options.isError && (
         <StudentFeedback
           notificationKey="STUDENT-DIRECTORY-SCOPE"
@@ -304,7 +306,7 @@ export default function StudentDirectory({ rowActions }: Props) {
         <StudentDirectoryAcademicFilters
           scope={scope}
           options={options.currentData}
-          isLoading={options.isLoading || (options.isFetching && !options.currentData)}
+          isLoading={academicOptionsLoading}
           disabled={!year || options.isError}
           onChange={(changes) => update({ ...changes, page: 0 })}
         />
@@ -373,7 +375,8 @@ export default function StudentDirectory({ rowActions }: Props) {
             rowActions,
           }}
           onProfileOpen={(studentId) => router.push(profileHref(studentId))}
-          academicOptionsLoading={Boolean(year) && options.isLoading}
+          academicOptionsLoading={academicOptionsLoading}
+          academicOptionsError={academicOptionsError}
           academicContextMessage={
             !year
               ? 'Select an academic year to view students.'
