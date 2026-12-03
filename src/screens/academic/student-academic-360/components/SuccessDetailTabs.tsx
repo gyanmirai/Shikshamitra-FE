@@ -32,7 +32,6 @@ import { AttendanceMonthlyList } from './AttendanceMonthlyList';
 import { Academic360EmptyState } from './Academic360EmptyState';
 import { AcademicInsightSections } from './AcademicInsightSections';
 import { Academic360SectionHeader } from './Academic360SectionHeader';
-import { ExamsResultsDashboardCard } from './ExamsResultsDashboardCard';
 
 import type { Academic360DetailFilters } from '../hooks/useStudentAcademic360Detail';
 import type { Academic360Response, Academic360StudentRow, Academic360TimelineEvent } from '../types';
@@ -142,20 +141,6 @@ export function SuccessDetailTabs({ data, activeTab, isLoading, student, filters
   if (activeTab === 'learning') {
     return <AcademicInsightSections learningTasks={data?.learningTasks} showExams={false}
       filters={filters} onFilterChange={onFilterChange} />;
-  }
-
-  if (activeTab === 'exams') {
-    return (
-      <ExamsResultsDashboardCard
-        exams={data?.exams}
-        summary={data?.examSummary}
-        isLoading={isLoading}
-        student={student}
-        fullView
-        filters={filters}
-        onFilterChange={onFilterChange}
-      />
-    );
   }
 
   if (activeTab === 'timetable') {

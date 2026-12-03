@@ -24,6 +24,7 @@ import { SuccessDetailTabs } from './SuccessDetailTabs';
 import { StudentSuccessHeader } from './StudentSuccessHeader';
 import { Academic360EmptyState } from './Academic360EmptyState';
 import { Student360NotificationActions } from './NotifyParentDialog';
+import { ExamsResultsDashboardCard } from './ExamsResultsDashboardCard';
 import { Academic360DetailPagination } from './Academic360DetailPagination';
 import { useStudentAcademic360Detail } from '../hooks/useStudentAcademic360Detail';
 
@@ -96,7 +97,8 @@ export function StudentAcademic360Drawer({
   const detail = useStudentAcademic360Detail(studentId, activeTab, open);
   const { data, isFetching, isError } = detail;
   const academic360 = data as Academic360Response | undefined;
-  const drawerStudent = academic360?.student || student;
+  const drawerStudent = detail.student ?? student;
+  const isExamsTab = activeTab === 'exams';
 
   // Pending homework count for badge
   const pendingHomeworkCount = academic360?.learningTasks?.pending ?? 0;
@@ -241,16 +243,31 @@ export function StudentAcademic360Drawer({
         </Stack>
         <Divider />
 
-        {isFetching && academic360 && <LinearProgress aria-label="Refreshing academic history" />}
-        <Box aria-busy={isFetching} sx={{ flex: 1, overflow: 'auto', p: 1.5, bgcolor: 'background.neutral' }}>
+        {isFetching && academic360 && !isExamsTab && (
+          <LinearProgress aria-label="Refreshing academic history" />
+        )}
+        <Box aria-busy={isFetching && !isExamsTab} sx={{ flex: 1, overflow: 'auto', p: 1.5, bgcolor: 'background.neutral' }}>
           {student ? (
             <Stack spacing={1.5}>
-              {isError && (
+              {isError && !isExamsTab && (
                 <Alert severity="error" variant="outlined" sx={{ borderRadius: 1.5 }}>
                   Unable to load the Academic 360 summary. Please try again.
                 </Alert>
               )}
-              {isFetching && !academic360 ? (
+              {isExamsTab ? (
+                <ExamsResultsDashboardCard
+                  key={studentId}
+                  exams={academic360?.exams}
+                  summary={detail.examSummary}
+                  isLoading={isFetching}
+                  isError={isError}
+                  onRetry={detail.refetch}
+                  student={drawerStudent}
+                  fullView
+                  filters={detail.filters}
+                  onFilterChange={detail.changeFilters}
+                />
+              ) : isFetching && !academic360 ? (
                 <DrawerSkeleton activeTab={activeTab} />
               ) : activeTab === 'overview' ? (
                 <SuccessOverview data={academic360} />
@@ -272,10 +289,14 @@ export function StudentAcademic360Drawer({
             />
           )}
         </Box>
-        {(activeTab === 'learning' || activeTab === 'exams') && !isFetching && !isError && (
+        {(isExamsTab || (activeTab === 'learning' && !isFetching && !isError)) && (
           <Academic360DetailPagination
-            count={detail.totalCount} page={detail.page} pageSize={detail.pageSize}
+            count={detail.totalCount}
+            page={detail.page}
+            pageSize={detail.pageSize}
             onChange={detail.changePage}
+            isLoading={isFetching}
+            isError={isError}
           />
         )}
       </Box>
@@ -415,7 +436,7 @@ function DrawerSkeleton({ activeTab }: DrawerSkeletonProps) {
       </Stack>
     );
   }
-  if (activeTab === 'learning' || activeTab === 'exams') {
+  if (activeTab === 'learning') {
     return (
       <Stack spacing={1.5}>
         <Card variant="outlined" sx={{ p: 1.5, borderRadius: 1.5 }}>
