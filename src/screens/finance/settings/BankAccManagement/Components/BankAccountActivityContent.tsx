@@ -12,12 +12,11 @@ import type {
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
 import { useRouter } from 'next/navigation';
-import { alpha } from '@mui/material/styles';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { fDateTime } from 'src/utils/format-time';
-import { useMemo, useState, useEffect } from 'react';
+import { useId, useMemo, useState, useEffect } from 'react';
 import { formatNumber } from 'src/utils/formate_number';
 import { CustomTabs } from 'src/components/custom-tabs';
 import CustomSelect from 'src/components/custom-select';
@@ -28,27 +27,17 @@ import CustomizableTable from 'src/components/customizabaleTable';
 import { FormSectionHeader } from 'src/components/form-section-card';
 import { PaymentMethodLabels } from 'src/enums/finance-payment-method';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
-import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import { useAccountSettingPermissions } from 'src/hooks/useAccountSettingPermissions';
 import { serializeFinanceTableFilters } from 'src/screens/finance/components/financeTableQuery';
 import { CustomDateRangePicker } from 'src/components/custom-date-range-picker/custom-date-range-picker';
-import {
-  Box,
-  Tab,
-  Alert,
-  Stack,
-  Drawer,
-  Button,
-  Collapse,
-  Typography,
-  IconButton,
-} from '@mui/material';
+import { Box, Tab, Alert, Stack, Button, Tooltip, Collapse, IconButton } from '@mui/material';
 import {
   useGetBankAccountActivityQuery,
   useExportBankAccountActivityMutation,
 } from 'src/redux/finance/BankAccountManage/bankAccountActivityApi';
 
 import BankActivityMovementDialog from './BankActivityMovementDialog';
+import { BankActivityTabRow } from './BankActivityDrawerShell';
 import {
   sourceLabels,
   activityEntryUrl,
@@ -62,15 +51,15 @@ import {
 import type { IBankAccount } from './type';
 
 type MovementTab = 'credit' | 'debit';
-const TABS: { value: MovementTab; label: string }[] = [
-  { value: 'credit', label: 'Credit' },
-  { value: 'debit', label: 'Debit' },
+const TABS: { value: MovementTab; label: string; icon: string }[] = [
+  { value: 'credit', label: 'Income', icon: GlobalIcons.moveDown },
+  { value: 'debit', label: 'Expense', icon: GlobalIcons.moveUp },
 ];
-export type BankAccountActivityDrawerProps = {
+const ALL_FILTER_VALUE = 'all';
+type BankAccountActivityContentProps = {
   open: boolean;
   bank: IBankAccount;
   academicYearId: string;
-  onClose: () => void;
 };
 const money = (value: number | string | null | undefined) =>
   value == null || value === '' || !Number.isFinite(Number(value))
@@ -94,8 +83,13 @@ const fieldColumn = (
   ...(filterType === 'number' ? { render: money, cellSx: { textAlign: 'right' } } : {}),
 });
 const commonColumns: IColumn[] = [
-  fieldColumn('occurredAt', 'Activity date', 'date'),
-  { ...fieldColumn('reference', 'Reference'), sticky: true, stickyPosition: 'left' },
+  { ...fieldColumn('occurredAt', 'Activity date', 'date'), sticky: true, stickyPosition: 'left' },
+  {
+    ...fieldColumn('reference', 'Reference'),
+    sticky: true,
+    stickyPosition: 'left',
+    stickyOnMobile: false,
+  },
   {
     ...fieldColumn('source', 'Source'),
     filterType: 'enum',
@@ -151,14 +145,14 @@ const readSaved = (key: string, year: string) =>
     year
   );
 
-export default function BankAccountActivityDrawer({
+export default function BankAccountActivityContent({
   bank,
   academicYearId,
   ...props
-}: BankAccountActivityDrawerProps) {
+}: BankAccountActivityContentProps) {
   return (
     <BankActivityContent
-      key={`${bank.id  }:${  academicYearId}`}
+      key={`${bank.id}:${academicYearId}`}
       bank={bank}
       academicYearId={academicYearId}
       {...props}
@@ -169,8 +163,9 @@ function BankActivityContent({
   open,
   bank,
   academicYearId,
-  onClose,
-}: BankAccountActivityDrawerProps) {
+}: BankAccountActivityContentProps) {
+  const tabsId = useId();
+  const filtersId = `${tabsId}-filters`;
   const router = useRouter();
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const { permissions } = useSelector((state: RootState) => state.auth);
@@ -237,6 +232,7 @@ function BankActivityContent({
       refetchOnReconnect: true,
     }
   );
+  const isActivityLoading = activity.isLoading || activity.isFetching;
   const snapshot = activity.currentData;
   const data =
     snapshot?.account.id === bank.id && snapshot.academicYearId === academicYearId
@@ -361,10 +357,13 @@ function BankActivityContent({
     <CustomSelect
       size="small"
       fullWidth
+      name={field}
       label={label}
-      value={selectedQuery[field] ?? ''}
-      options={[{ label: 'All', value: '' }, ...options]}
-      onChange={(value) => update({ [field]: value === '' ? undefined : value })}
+      value={selectedQuery[field] ?? ALL_FILTER_VALUE}
+      options={[{ label: 'All', value: ALL_FILTER_VALUE }, ...options]}
+      onChange={(value) =>
+        update({ [field]: value === ALL_FILTER_VALUE ? undefined : value })
+      }
     />
   );
   const entry = (label: string, path: string, action: 'add' | 'deposit', allowed?: boolean) =>
@@ -372,6 +371,7 @@ function BankActivityContent({
       <Button
         size="small"
         color="inherit"
+        variant="contained"
         disabled={!account.isActive}
         startIcon={<Iconify icon={GlobalIcons.addIcon} />}
         onClick={() => router.push(activityEntryUrl(path, bank.id, academicYearId, action))}
@@ -379,95 +379,32 @@ function BankActivityContent({
         {label}
       </Button>
     );
-  const help =
+  const directionHelp =
     tab === 'credit'
       ? 'Incoming bank activity, including confirmed cash credits. Pending amounts and cash in transit are shown separately from recorded credits.'
       : 'Recorded movements leaving this bank account. Reversals and corrections follow their actual movement direction.';
   return (
-    <Drawer
-      anchor="right"
-      open={open}
-      onClose={onClose}
-      slotProps={{
-        backdrop: { sx: { bgcolor: (theme) => alpha(theme.palette.common.black, 0.32) } },
-      }}
-      PaperProps={{
-        role: 'dialog',
-        'aria-modal': true,
-        'aria-labelledby': 'bank-activity-title',
-        sx: {
-          width: { xs: '100%', md: 'min(1200px, 96vw)' },
-          maxWidth: '100%',
-          height: 1,
-          minHeight: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-        },
-      }}
-    >
-      <Stack
-        direction="row"
-        alignItems="flex-start"
-        spacing={1}
-        sx={{ px: { xs: 2, sm: 3 }, py: 2, borderBottom: 1, borderColor: 'divider', flexShrink: 0 }}
-      >
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Stack direction="row" spacing={0.5} alignItems="center" flexWrap="wrap" useFlexGap>
-            <Typography
-              id="bank-activity-title"
-              variant="h6"
-              component="h2"
-              sx={{ overflowWrap: 'anywhere' }}
-            >
-              {bank.bankName}
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              {account.maskedAccountNumber}
-            </Typography>
-            <Label color={account.isActive ? 'success' : 'default'}>
-              {account.isActive ? 'Active' : 'Inactive'}
-            </Label>
-            <InfoTooltipIcon
-              compact
-              label={`${bank.bankName  } information`}
-              title={
-                `View credit and debit activity for this bank account. ${
-                data?.coverage.message ||
-                  'Only activity within your authorized scope is included. Recorded movement is not a bank balance.'}`
-              }
-            />
-          </Stack>
-          <Typography variant="body2" color="text.secondary">
-            Academic year: {data?.academicYearName || currentYear?.name || 'Selected academic year'}
-          </Typography>
-        </Box>
-        <IconButton size="small" aria-label={`Close ${  bank.bankName}`} onClick={onClose}>
-          <Iconify icon={GlobalIcons.cancel} />
-        </IconButton>
-      </Stack>
-      <Stack
-        direction="row"
-        alignItems="center"
-        useFlexGap
-        flexWrap="wrap"
-        sx={{ flexShrink: 0, borderBottom: 1, borderColor: 'divider' }}
-      >
+    <>
+      <BankActivityTabRow>
         <CustomTabs
           value={tab}
+          aria-label="Bank activity direction"
           guardUnsavedChanges={false}
           onChange={(_, value) => setTab(value)}
           variant="scrollable"
           scrollButtons="auto"
-          sx={{ flex: { xs: '1 0 100%', sm: 1 }, minWidth: 0 }}
+          slotProps={{ tab: { borderRadius: 1 } }}
+          sx={{ flex: { xs: '1 0 100%', sm: 1 }, minWidth: 0, backgroundColor: 'transparent' }}
         >
-          {TABS.map(({ value, label }) => (
+          {TABS.map(({ value, label, icon }) => (
             <Tab
               key={value}
-              id={`bank-${  value  }-tab`}
-              aria-controls={`bank-${  value  }-panel`}
+              id={`${tabsId}-${value}-tab`}
+              aria-controls={`${tabsId}-${value}-panel`}
               value={value}
               label={label}
+              icon={<Iconify icon={icon} width={20} />}
+              iconPosition="start"
             />
           ))}
         </CustomTabs>
@@ -476,7 +413,7 @@ function BankActivityContent({
           spacing={1}
           useFlexGap
           flexWrap="wrap"
-          sx={{ ml: 'auto', px: { xs: 2, sm: 3 }, py: 1 }}
+          sx={{ ml: 'auto', p: 1, '&:empty': { display: 'none' } }}
         >
           {tab === 'credit' ? (
             <>
@@ -502,16 +439,27 @@ function BankActivityContent({
             )
           )}
         </Stack>
-      </Stack>
+      </BankActivityTabRow>
+      {TABS.filter(({ value }) => value !== tab).map(({ value }) => (
+        <Box
+          key={value}
+          role="tabpanel"
+          id={`${tabsId}-${value}-panel`}
+          aria-labelledby={`${tabsId}-${value}-tab`}
+          hidden
+        />
+      ))}
       <Box
         role="tabpanel"
-        id={`bank-${  tab  }-panel`}
-        aria-labelledby={`bank-${  tab  }-tab`}
+        id={`${tabsId}-${tab}-panel`}
+        aria-labelledby={`${tabsId}-${tab}-tab`}
         sx={{
           flex: 1,
           minHeight: 0,
           minWidth: 0,
-          p: { xs: 2, sm: 3 },
+          px: { xs: 2, sm: 3 },
+          pt: 1,
+          pb: { xs: 2, sm: 3 },
           display: 'flex',
           flexDirection: 'column',
           gap: 2,
@@ -545,38 +493,45 @@ function BankActivityContent({
                 title="Transactions"
                 icon={GlobalIcons.bankAccount}
                 titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
-                descriptionTooltip={help}
-                action={
-                  <Button
-                    size="small"
-                    color="inherit"
-                    startIcon={<Iconify icon={GlobalIcons.applyFilter} />}
+                descriptionTooltip={`${directionHelp} ${
+                  data?.coverage.message || 'Only activity within your authorized scope is included.'
+                }`}
+              />
+              <Stack direction="row" spacing={1} alignItems="center">
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <CustomDateRangePicker
+                    label="Activity period"
+                    dateFormat="DD/MM/YYYY"
+                    value={[
+                      period.from ? dayjs(period.from) : null,
+                      period.toExclusive ? dayjs(period.toExclusive).subtract(1, 'day') : null,
+                    ]}
+                    onChange={([start, end]: [Dayjs | null, Dayjs | null]) => {
+                      if (start?.isValid() && end?.isValid() && !end.isBefore(start, 'day')) {
+                        setPeriod({
+                          from: start.startOf('day').format('YYYY-MM-DDTHH:mm:ssZ'),
+                          toExclusive: end.add(1, 'day').startOf('day').format('YYYY-MM-DDTHH:mm:ssZ'),
+                        });
+                        setCreditQuery((current) => ({ ...current, page: 1 }));
+                        setDebitQuery((current) => ({ ...current, page: 1 }));
+                      }
+                    }}
+                  />
+                </Box>
+                <Tooltip title="Filters">
+                  <IconButton
+                    aria-label="Filters"
                     aria-expanded={filtersOpen}
+                    aria-controls={filtersOpen ? filtersId : undefined}
+                    color={filtersOpen ? 'primary' : 'default'}
                     onClick={() => setFiltersOpen((value) => !value)}
+                    sx={{ width: 44, height: 44, flexShrink: 0 }}
                   >
-                    Filters
-                  </Button>
-                }
-              />
-              <CustomDateRangePicker
-                label="Activity period"
-                dateFormat="DD/MM/YYYY"
-                value={[
-                  period.from ? dayjs(period.from) : null,
-                  period.toExclusive ? dayjs(period.toExclusive).subtract(1, 'day') : null,
-                ]}
-                onChange={([start, end]: [Dayjs | null, Dayjs | null]) => {
-                  if (start?.isValid() && end?.isValid() && !end.isBefore(start, 'day')) {
-                    setPeriod({
-                      from: start.startOf('day').format('YYYY-MM-DDTHH:mm:ssZ'),
-                      toExclusive: end.add(1, 'day').startOf('day').format('YYYY-MM-DDTHH:mm:ssZ'),
-                    });
-                    setCreditQuery((current) => ({ ...current, page: 1 }));
-                    setDebitQuery((current) => ({ ...current, page: 1 }));
-                  }
-                }}
-              />
-              <Collapse in={filtersOpen}>
+                    <Iconify icon={GlobalIcons.applyFilter} />
+                  </IconButton>
+                </Tooltip>
+              </Stack>
+              <Collapse id={filtersId} in={filtersOpen} unmountOnExit>
                 <Box
                   sx={{
                     display: 'grid',
@@ -585,6 +540,7 @@ function BankActivityContent({
                       md: 'repeat(4, minmax(0, 1fr))',
                     },
                     gap: 1,
+                    pb: 0.5,
                   }}
                 >
                   {select(
@@ -626,7 +582,7 @@ function BankActivityContent({
               <CustomizableTable
                 key={tab}
                 tableId={`bank-activity-${  tab}`}
-                tableTitle={tab === 'credit' ? 'Credit transactions' : 'Debit transactions'}
+                tableTitle={tab === 'credit' ? 'Income transactions' : 'Expense transactions'}
                 columns={columns}
                 data={activity.isError ? [] : data?.items || []}
                 getRowAction={(row) =>
@@ -637,8 +593,9 @@ function BankActivityContent({
                       }
                     : undefined
                 }
-                isLoading={activity.isFetching}
-                error={activity.error}
+                isLoading={isActivityLoading}
+                refreshIndicator="none"
+                error={isActivityLoading ? undefined : activity.error}
                 onRetry={() => activity.refetch()}
                 serverSidePagination
                 serverSideSearch
@@ -696,8 +653,8 @@ function BankActivityContent({
                   selectedQuery.paymentMethod !== undefined
                     ? 'No transactions match these filters.'
                     : tab === 'credit'
-                      ? 'No credit activity recorded in this period.'
-                      : 'No debit activity recorded in this period.'
+                      ? 'No incoming transactions in this period.'
+                      : 'No outgoing transactions in this period.'
                 }
                 exportScope="all"
                 exportFormats={['excel', 'pdf']}
@@ -718,6 +675,6 @@ function BankActivityContent({
           onClose={() => setSelected(null)}
         />
       )}
-    </Drawer>
+    </>
   );
 }

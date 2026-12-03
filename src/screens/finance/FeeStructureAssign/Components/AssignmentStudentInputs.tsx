@@ -9,10 +9,10 @@ import type {
 } from 'src/redux/finance/studentFeeAssignment';
 
 import dayjs from 'dayjs';
-import { useId, useState } from 'react';
 import { Label } from 'src/components/label';
 import { fDate } from 'src/utils/format-time';
 import { Iconify } from 'src/components/iconify';
+import { useId, useState, useEffect } from 'react';
 import CustomSelect from 'src/components/custom-select';
 import { formatNumber } from 'src/utils/formate_number';
 import CustomTooltip from 'src/components/custom-tooltip';
@@ -23,7 +23,10 @@ import { CustomDateRangePicker } from 'src/components/custom-date-range-picker';
 import { Stack, Alert, Button, Divider, IconButton, Typography } from '@mui/material';
 import { getPayableMonthCount } from 'src/utils/fee-structure-assignment-calculations';
 import { amountError } from 'src/screens/finance/settings/FeeStructure/feeStructureModel';
-import { useAssignmentTransportSourcesQuery } from 'src/redux/finance/studentFeeAssignment';
+import {
+  useAssignmentPreviewMutation,
+  useAssignmentTransportSourcesQuery,
+} from 'src/redux/finance/studentFeeAssignment';
 import {
   FeeStructureEditor,
   FeeHeadSelectionRow,
@@ -32,12 +35,14 @@ import {
 
 import VariableFeeAmountFields from './VariableFeeAmountFields';
 import AssignmentFeeHeadSummary from './AssignmentFeeHeadSummary';
+import { AssignmentFeeTotals, AssignmentFeeInstallments } from './AssignmentFeeQuote';
 import {
   endOfServiceMonth,
   servicePeriodErrors,
   serializeServiceDate,
 } from './assignmentServiceDates';
 
+import type { AssignmentFeeQuote } from './AssignmentFeeQuote';
 import type { AssignmentYearBounds } from './assignmentServiceDates';
 
 const parseDate = (date?: string) => (date ? dayjs(date.slice(0, 10)) : null);
@@ -51,6 +56,7 @@ type AssignmentStudentInputsProps = {
   disabled: boolean;
   yearBounds?: AssignmentYearBounds;
   validationBounds?: AssignmentYearBounds;
+  minimumServiceDate?: string;
   showErrors?: boolean;
   flat?: boolean;
   optionalServiceAction?: (feeHeadId: string) => ReactNode;
@@ -58,12 +64,58 @@ type AssignmentStudentInputsProps = {
   lockOptionalSelection?: boolean;
   optionalError?: string;
   selectionDisabled?: boolean;
-  liveTotal?: ReactNode;
+  quote?: AssignmentFeeQuote;
+  quotePending?: boolean;
+  hideDefaultDates?: boolean;
   showSelectedFees?: boolean;
 };
 
-export default function AssignmentStudentInputs(props: AssignmentStudentInputsProps) {
-  const { request, allowTransportSource = true } = props;
+type AssignmentStudentEditorProps = AssignmentStudentInputsProps & { calculateQuote?: boolean };
+
+export default function AssignmentStudentInputs(props: AssignmentStudentEditorProps) {
+  const { calculateQuote, allowTransportSource } = props;
+  return calculateQuote || allowTransportSource !== false ? (
+    <FinanceAssignmentStudentInputs {...props} />
+  ) : (
+    <AssignmentStudentFields {...props} />
+  );
+}
+
+function FinanceAssignmentStudentInputs({
+  request,
+  calculateQuote,
+  quote: previousQuote,
+  quotePending,
+  allowTransportSource = true,
+  ...fields
+}: AssignmentStudentEditorProps) {
+  const [preview] = useAssignmentPreviewMutation();
+  const [result, setResult] = useState<{
+    request: AssignmentRequest;
+    quote?: AssignmentFeeQuote;
+  }>();
+  useEffect(() => {
+    if (!calculateQuote) return undefined;
+    let current = true;
+    let abort: (() => void) | undefined;
+    const timer = setTimeout(() => {
+      const operation = preview(request);
+      ({ abort } = operation);
+      operation.unwrap().then(
+        (quote) => {
+          if (current) setResult({ request, quote });
+        },
+        () => {
+          if (current) setResult({ request });
+        }
+      );
+    }, 350);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+      abort?.();
+    };
+  }, [calculateQuote, preview, request]);
   const transport = useAssignmentTransportSourcesQuery(
     { studentId: request.studentId, academicYearId: request.academicYearId },
     {
@@ -74,14 +126,17 @@ export default function AssignmentStudentInputs(props: AssignmentStudentInputsPr
   );
   return (
     <AssignmentStudentFields
-      {...props}
+      {...fields}
+      request={request}
+      quote={calculateQuote && result?.request === request ? result.quote : previousQuote}
+      quotePending={calculateQuote ? result?.request !== request : quotePending}
       allowTransportSource={allowTransportSource}
       transport={transport}
     />
   );
 }
 
-export function AssignmentStudentFields({
+function AssignmentStudentFields({
   candidate,
   request,
   savedAssignment,
@@ -90,6 +145,7 @@ export function AssignmentStudentFields({
   disabled,
   yearBounds,
   validationBounds = yearBounds,
+  minimumServiceDate,
   showErrors = false,
   flat = false,
   optionalServiceAction,
@@ -98,7 +154,9 @@ export function AssignmentStudentFields({
   optionalError,
   selectionDisabled = disabled,
   transport,
-  liveTotal,
+  quote,
+  quotePending,
+  hideDefaultDates,
   showSelectedFees = true,
 }: AssignmentStudentInputsProps & {
   transport?: {
@@ -108,6 +166,9 @@ export function AssignmentStudentFields({
     refetch: () => unknown;
   };
 }) {
+  const joiningDate = parseDate(minimumServiceDate);
+  const minDate =
+    yearBounds && joiningDate?.isAfter(yearBounds.start, 'day') ? joiningDate : yearBounds?.start;
   const selectionId = useId();
   const editing = Boolean(request.editAssignmentId);
   const saved =
@@ -145,12 +206,6 @@ export function AssignmentStudentFields({
     const override = request.feeHeadDetails.find((input) => input.feeHeadId === head.feeHeadId);
     return override ? override.amount : head.configuredAmount;
   };
-  const amounts = candidate.heads.filter(isIncluded).map(amountFor);
-  const hasMonthlyRates = candidate.heads.some((head) => isIncluded(head) && isMonthlyRate(head));
-  const total = amounts.every((amount) => amount != null && !amountError(amount))
-    ? amounts.reduce<number>((sum, amount) => sum + amount!, 0)
-    : undefined;
-
   return (
     <Stack spacing={editing ? 2 : 1.5}>
       <FeeStructureEditor
@@ -190,11 +245,14 @@ export function AssignmentStudentFields({
             : undefined;
           const canEditDates = canOverrideDates && !fixedServiceDates;
           const amount = amountFor(head);
-          const singleServiceMonth = head.isOneTime || head.usesSingleServiceMonth;
+          const quotedHead = quote?.heads?.find((item) => item.feeHeadId === feeHeadId);
+          const singleServiceMonth =
+            head.isOneTime || (quotedHead?.usesSingleServiceMonth ?? head.usesSingleServiceMonth);
           const amountIssue =
             showErrors || touched.includes(feeHeadId) ? amountError(amount) : undefined;
           const variable = variableFor(feeHeadId);
           const monthly = isMonthlyRate(head);
+          const fixedAmountSuffix = monthly ? ' / month' : head.isOneTime ? ' once' : ' / year';
           const savedTermAmount =
             request.editAssignmentId &&
             head.isVariable &&
@@ -223,13 +281,18 @@ export function AssignmentStudentFields({
               endDate: request.chargeEndDate,
             }),
           };
-          const period = savedPeriod ?? defaultPeriod;
+          const draftPeriod = savedPeriod ?? defaultPeriod;
+          const quotedPeriod = quotedHead?.servicePeriod;
+          const period = quotedPeriod ?? draftPeriod;
           const transportPeriod = period.source === 'TransportService';
           const transportRecord = transportPeriod
             ? transport?.data?.find((record) => record.id === period.sourceReferenceId)
             : undefined;
-          const defaultStart = parseDate(defaultPeriod.startDate) ?? yearBounds?.start;
-          const sourceEnd = parseDate(defaultPeriod.endDate) ?? yearBounds?.end;
+          const defaultStart =
+            parseDate(defaultPeriod.startDate) ??
+            (hideDefaultDates ? undefined : yearBounds?.start);
+          const sourceEnd =
+            parseDate(defaultPeriod.endDate) ?? (hideDefaultDates ? undefined : yearBounds?.end);
           const defaultEnd =
             singleServiceMonth && defaultStart && sourceEnd
               ? endOfServiceMonth(defaultStart, sourceEnd)
@@ -240,11 +303,11 @@ export function AssignmentStudentFields({
             parseDate(period.startDate ?? transportRecord?.startDate) ??
             (savedRange ? null : (defaultStart ?? null));
           const end =
-            savedPeriod || transportPeriod
+            quotedPeriod || savedPeriod || transportPeriod
               ? (parseDate(period.endDate ?? transportRecord?.endDate) ??
                 (savedRange ? null : (defaultEnd ?? null)))
               : (defaultEnd ?? null);
-          const dateErrors = servicePeriodErrors(period, validationBounds);
+          const dateErrors = servicePeriodErrors(draftPeriod, validationBounds, minimumServiceDate);
           const rangeError =
             dateErrors.start ||
             dateErrors.end ||
@@ -291,12 +354,15 @@ export function AssignmentStudentFields({
           };
 
           const chooseServiceMonth = (month: ReturnType<typeof dayjs> | null) => {
-            if (!month?.isValid() || !yearBounds || !canEditDates || disabled) return;
-            if (month.isSame(start, 'month')) return;
+            if (!month?.isValid() || !yearBounds || !minDate || !canEditDates || disabled) return;
+            if (
+              (month.isSame(start, 'month') && !rangeError) ||
+              month.isBefore(minDate, 'month') ||
+              month.isAfter(yearBounds.end, 'month')
+            )
+              return;
             const monthStart = month.startOf('month');
-            const first = monthStart.isBefore(yearBounds.start, 'day')
-              ? yearBounds.start
-              : monthStart;
+            const first = monthStart.isBefore(minDate, 'day') ? minDate : monthStart;
             const last = endOfServiceMonth(first, yearBounds.end);
             if (!last.isBefore(first, 'day')) changeDates([first, last]);
           };
@@ -333,7 +399,7 @@ export function AssignmentStudentFields({
                     label="Service month"
                     name={`${request.studentId}-${feeHeadId}-service-month`}
                     value={start}
-                    minDate={yearBounds?.start}
+                    minDate={minDate}
                     maxDate={yearBounds?.end}
                     disabled={disabled}
                     readOnly={!canEditDates || !yearBounds}
@@ -360,7 +426,7 @@ export function AssignmentStudentFields({
                     showShortcuts={false}
                     allowManualInput
                     value={[start, end]}
-                    minDate={yearBounds?.start}
+                    minDate={minDate}
                     maxDate={yearBounds?.end}
                     disabled={disabled || (!yearBounds && !start && !end)}
                     readOnly={!canEditDates || !yearBounds}
@@ -527,36 +593,25 @@ export function AssignmentStudentFields({
               }
               details={included ? serviceFields : null}
               amount={
-                included
-                  ? (moneyFields ?? (
+                included ? (
+                  <Stack spacing={0.5} sx={{ textAlign: { xs: 'left', sm: 'right' } }}>
+                    {moneyFields ?? (
                       <FeeHeadSelectionAmount>
                         {amount == null
                           ? '—'
-                          : `${formatNumber(amount, 'INR')}${monthly ? ' / month' : ''}`}
+                          : `${formatNumber(amount, quote?.currency ?? 'INR')}${fixedAmountSuffix}`}
                       </FeeHeadSelectionAmount>
-                    ))
-                  : undefined
+                    )}
+                    <AssignmentFeeInstallments feeHeadId={feeHeadId} quote={quote} />
+                  </Stack>
+                ) : undefined
               }
             />
           );
         }}
       />
-      {!editing && showSelectedFees && (
-        <Stack
-          direction="row"
-          justifyContent="space-between"
-          sx={{ py: 1.5, borderTop: 1, borderColor: 'divider' }}
-        >
-          <Typography variant="subtitle2">Selected fees</Typography>
-          <Typography variant="subtitle2" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-            {liveTotal ??
-              (hasMonthlyRates
-                ? 'Calculated in review'
-                : total == null
-                  ? '—'
-                  : formatNumber(total, 'INR'))}
-          </Typography>
-        </Stack>
+      {!editing && (
+        <AssignmentFeeTotals quote={quote} pending={quotePending} showTotal={showSelectedFees} />
       )}
     </Stack>
   );

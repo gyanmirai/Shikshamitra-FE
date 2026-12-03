@@ -221,6 +221,7 @@ const FeeCollectComponentForm = ({
   onCancel,
   academicYear,
   collectionAdapter,
+  closeOnSuccess = false,
   onBusyChange,
   onDirtyChange,
 }: {
@@ -228,6 +229,7 @@ const FeeCollectComponentForm = ({
   onCancel?: (e: any, isSubmit: boolean) => void;
   academicYear?: FeeCollectionAcademicYear;
   collectionAdapter?: FeeCollectionAdapter;
+  closeOnSuccess?: boolean;
   onBusyChange?: (busy: boolean) => void;
   onDirtyChange?: (dirty: boolean) => void;
 }) => {
@@ -1214,7 +1216,7 @@ const FeeCollectComponentForm = ({
       });
       submissionRef.current = null;
       setCollectionOutcomeUncertain(false);
-      if (!collectionAdapter) {
+      if (!collectionAdapter || closeOnSuccess) {
         setPreviewOpen(false);
         resetCollectedDraft();
         onCancel?.(null, true);

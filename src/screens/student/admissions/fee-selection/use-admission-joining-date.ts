@@ -7,6 +7,7 @@ import type {
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { toDateOnly, parseDateOnly } from 'src/utils/date-only';
+import { servicePeriodStartsBefore } from 'src/screens/finance/FeeStructureAssign/Components/assignmentServiceDates';
 import {
   useGetAdmissionJoiningDateQuery,
   useSaveAdmissionJoiningDateMutation,
@@ -98,6 +99,9 @@ export function useAdmissionJoiningDate(
   );
   const validation = validateJoiningDate(value, yearEnd);
   const stale = Boolean(currentDraft && currentDraft.stamp !== state?.concurrencyStamp);
+  const invalidServiceDates = assignmentConfiguration?.servicePeriods?.some((period) =>
+    servicePeriodStartsBefore(period, date)
+  );
   const needsPreview = Boolean(
     enabled &&
     state?.canPreview &&
@@ -117,13 +121,14 @@ export function useAdmissionJoiningDate(
           prorationPolicyVersionId: selectedPolicyVersionId,
         }),
     },
-    needsPreview && !validation && !stale && !query.isFetching
+    needsPreview && !validation && !invalidServiceDates && !stale && !query.isFetching
   );
   const { result: preview, pending: previewPending, query: previewQuery } = feePreview;
   const unavailable =
     !enabled || !state || query.isFetching || query.isError || saving.isLoading || stale;
   const blocked =
-    unavailable || (!state?.isLocked && (Boolean(validation) || (needsPreview && !preview)));
+    unavailable ||
+    (!state?.isLocked && (Boolean(validation) || invalidServiceDates || (needsPreview && !preview)));
   const canSaveValue = (candidate: Dayjs | null) =>
     Boolean(
       !unavailable &&

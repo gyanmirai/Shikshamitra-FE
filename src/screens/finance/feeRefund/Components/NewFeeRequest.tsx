@@ -1,4 +1,5 @@
 import { FinanceFieldSkeleton } from 'src/screens/finance/components/FinanceFormSkeleton';
+import { formatStudentName } from 'src/utils/format-student-name';
 import type { RootState } from 'src/redux/store';
 import type { Board, Medium, Division } from 'src/types/school';
 
@@ -95,7 +96,7 @@ const NewFeeRequestRefundForm: React.FC<any> = ({ onClose, editData }) => {
     () =>
       StudentsData?.items?.map((item: any) => ({
         ...item,
-        name: `${item.firstName} ${item.lastName} ${item.middleName}`,
+        name: formatStudentName(item.firstName, item.lastName, item.middleName),
       })) || [],
     [StudentsData?.items]
   );

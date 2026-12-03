@@ -9,8 +9,12 @@ import { DetailGrid } from 'src/components/detail-view';
 import { financePaths } from 'src/constants/finance-menu';
 import CustomizableTable from 'src/components/customizabaleTable';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import { Alert, Stack, Button, Skeleton, Typography, DialogActions } from '@mui/material';
+import { Alert, Stack, Button, Typography, DialogActions } from '@mui/material';
 import { useDownloadCashSupportingDocumentMutation } from 'src/redux/finance/cashManagementApi';
+import FinanceFormSkeleton, {
+  FinanceSkeletonFields,
+  FinanceSkeletonSection,
+} from 'src/screens/finance/components/FinanceFormSkeleton';
 import { useGetBankAccountActivityDetailQuery } from 'src/redux/finance/BankAccountManage/bankAccountActivityApi';
 
 import {
@@ -75,7 +79,7 @@ export default function BankActivityMovementDialog({
         <Stack spacing={2}>
           {!row.canOpenSource ? (
             <Alert severity="info">Source details are not accessible.</Alert>
-          ) : detail.isError ? (
+          ) : detail.isError && !detail.isFetching ? (
             <Alert
               severity="error"
               action={
@@ -86,8 +90,12 @@ export default function BankActivityMovementDialog({
             >
               Unable to load source details. Your access may have changed.
             </Alert>
-          ) : !data ? (
-            <Skeleton aria-label="Loading source details" variant="rounded" height={120} />
+          ) : detail.isFetching || !data ? (
+            <FinanceFormSkeleton label="Loading source details">
+              <FinanceSkeletonSection>
+                <FinanceSkeletonFields fields={Array.from({ length: 8 }, () => ({ columns: 6 }))} />
+              </FinanceSkeletonSection>
+            </FinanceFormSkeleton>
           ) : (
             <>
               <ActivitySection

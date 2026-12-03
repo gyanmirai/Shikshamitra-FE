@@ -3,6 +3,7 @@ import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots
 import type { StudentDirectoryItem } from 'src/redux/student/records/student-records-types';
 
 import { Link, Stack } from '@mui/material';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { Label } from 'src/components/label';
 import { RouterLink } from 'src/routes/components';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
@@ -10,7 +11,7 @@ import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions
 import StudentPhotoAvatar from '../components/student-photo-avatar';
 
 export const directoryStudentName = (student: StudentDirectoryItem) =>
-  [student.firstName, student.middleName, student.lastName].filter(Boolean).join(' ') ||
+  formatStudentName(student.firstName, student.middleName, student.lastName) ||
   'Restricted identity';
 
 export type DirectoryRowActions = (row: StudentDirectoryItem) => AdaptiveThreeDotsAction[];

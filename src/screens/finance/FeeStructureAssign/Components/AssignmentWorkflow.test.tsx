@@ -1731,15 +1731,36 @@ it('prefills unpaid assignment edits and submits the saved identity and concurre
   const context = unpaidContext();
   mocks.contextState = { data: [context] };
   mocks.details.mockReturnValue({
-    data: { assignment: context.assignedAssignment, concurrencyStamp: 'stamp-one' },
+    data: {
+      assignment: {
+        ...context.assignedAssignment,
+        heads: context.assignedAssignment.heads.map((head) => ({
+          ...head,
+          isVariable: true,
+          canChangeVariableFee: true,
+        })),
+      },
+      concurrencyStamp: 'stamp-one',
+    },
   });
-  mount([{ studentId: 'one', studentName: 'Aarav', isFeeStructureAssigned: true }], false, true);
+  mount(
+    [{ studentId: 'one', studentName: 'Aarav', isFeeStructureAssigned: true }],
+    false,
+    true,
+    false,
+    true,
+    true
+  );
   expect(await screen.findByRole('region', { name: 'Assigned policy fields' })).toBeVisible();
   expect(screen.queryByRole('textbox', { name: /Fee structure change reason/ })).toBeNull();
   expect(await screen.findByText('Required Fee Heads')).toBeVisible();
   expect(screen.queryByRole('button', { name: /^Step [0-9]:/ })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Preview assignments' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Edit fees' }));
+  expect(screen.queryByRole('button', { name: 'Edit fees' })).not.toBeInTheDocument();
+  const editAssignment = screen.getByRole('button', { name: 'Edit assignment' });
+  expect(editAssignment).toHaveClass('MuiButton-contained');
+  expect(editAssignment.querySelector('.MuiButton-startIcon')).toBeInTheDocument();
+  fireEvent.click(editAssignment);
   await waitFor(() =>
     expect(screen.getByRole('combobox', { name: 'Fee structure' })).toHaveValue('structure')
   );
@@ -1837,7 +1858,7 @@ it('keeps unchanged saved policy overrides when editing unpaid fees without anot
     data: { assignment: context.assignedAssignment, concurrencyStamp: 'stamp-one' },
   });
   mount([{ studentId: 'one', studentName: 'Aarav', isFeeStructureAssigned: true }], false, true);
-  fireEvent.click(await screen.findByRole('button', { name: 'Edit fees' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit assignment' }));
   await waitFor(() =>
     expect(screen.getByRole('combobox', { name: 'Fee structure' })).toHaveValue('structure')
   );
@@ -1880,7 +1901,7 @@ it('falls back to policy editing when a refreshed unpaid context becomes paid', 
     true,
     true
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Edit fees' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit assignment' }));
   await screen.findByRole('combobox', { name: 'Fee structure' });
   mocks.contextState = {
     data: [
@@ -1891,7 +1912,7 @@ it('falls back to policy editing when a refreshed unpaid context becomes paid', 
   expect(await screen.findByText('Student Policies')).toBeVisible();
   expect(screen.queryByRole('combobox', { name: 'Fee structure' })).not.toBeInTheDocument();
   expect(await screen.findByText('Required Fee Heads')).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Edit fees' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Edit assignment' })).not.toBeInTheDocument();
   expect(mocks.commit).not.toHaveBeenCalled();
 });
 
@@ -1920,7 +1941,7 @@ it('opens the dated variable fee editor when payment locks full-assignment corre
     true,
     true
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Edit fees' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit assignment' }));
   const editor = await screen.findByRole('region', { name: 'Edit variable fee' });
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(within(editor).getByRole('combobox', { name: 'Variable fee' })).toHaveValue('tuition');
@@ -1929,7 +1950,7 @@ it('opens the dated variable fee editor when payment locks full-assignment corre
   expect(mocks.commit).not.toHaveBeenCalled();
 });
 
-it('explains why Edit fees is unavailable when the user cannot change service dates', async () => {
+it('explains why Edit assignment is unavailable when the user cannot change service dates', async () => {
   const context = unpaidContext();
   const assignment = {
     ...context.assignedAssignment,
@@ -1942,10 +1963,10 @@ it('explains why Edit fees is unavailable when the user cannot change service da
   mocks.contextState = { data: [{ ...context, canEditStructure: false }] };
   mocks.details.mockReturnValue({ data: { assignment, canEditStructure: false } });
   mount([{ studentId: 'one', studentName: 'Aarav', isFeeStructureAssigned: true }], true, true);
-  const editFees = await screen.findByRole('button', { name: 'Edit fees' });
-  expect(editFees).toBeDisabled();
+  const editAssignment = await screen.findByRole('button', { name: 'Edit assignment' });
+  expect(editAssignment).toBeDisabled();
   expect(screen.queryByText(/permission to edit service dates/)).not.toBeInTheDocument();
-  const tooltipTrigger = editFees.parentElement!;
+  const tooltipTrigger = editAssignment.parentElement!;
   expect(tooltipTrigger).toHaveAttribute('tabindex', '0');
   fireEvent.mouseOver(tooltipTrigger);
   expect(await screen.findByRole('tooltip')).toHaveTextContent(/permission to edit service dates/);

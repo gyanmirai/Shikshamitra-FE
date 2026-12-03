@@ -12,6 +12,7 @@ import type {
 } from 'src/redux/student/records/student-records-types';
 
 import { GlobalIcons } from 'src/utils/icons';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
@@ -109,7 +110,7 @@ export type StudentICardAcademicScope = {
 type Scope = StudentICardAcademicScope;
 const emptyScope: Scope = { boardIds: [], mediumIds: [], standardIds: [], divisionIds: [] };
 const studentName = (student: StudentDirectoryItem) =>
-  [student.firstName, student.middleName, student.lastName].filter(Boolean).join(' ') ||
+  formatStudentName(student.firstName, student.middleName, student.lastName) ||
   'Restricted identity';
 
 export default function StudentICardBuilder({

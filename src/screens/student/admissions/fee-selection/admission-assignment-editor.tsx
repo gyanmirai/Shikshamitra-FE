@@ -1,4 +1,5 @@
 import type { AssignmentRequest } from 'src/redux/finance/studentFeeAssignment';
+import type { AdmissionJoiningDatePreview } from 'src/redux/student/admissions/admission-joining-date-api';
 import type {
   AdmissionVariableFeeHead,
   AdmissionFeeCollectionSummary,
@@ -6,13 +7,15 @@ import type {
 } from 'src/redux/student/admissions/admission-fee-collection-types';
 
 import { Stack } from '@mui/material';
-import { formatNumber } from 'src/utils/formate_number';
+import { amountError } from 'src/screens/finance/settings/FeeStructure/feeStructureModel';
 import { AssignmentPolicyFields } from 'src/screens/finance/FeeStructureAssign/Components/AssignmentPolicies';
-import { AssignmentStudentFields } from 'src/screens/finance/FeeStructureAssign/Components/AssignmentStudentInputs';
+import AssignmentStudentInputs from 'src/screens/finance/FeeStructureAssign/Components/AssignmentStudentInputs';
+import { admissionServicePeriods } from 'src/screens/finance/FeeStructureAssign/Components/assignmentAdmissionContext';
 import { variableAssignmentError } from 'src/screens/finance/FeeStructureAssign/Components/variableAssignmentValidation';
 import { AssignmentFeesAndDatesSection } from 'src/screens/finance/FeeStructureAssign/Components/AssignmentFeesAndDatesSection';
 import {
   assignmentYearBounds,
+  assignmentBoardBounds,
   assignmentServiceDateError,
 } from 'src/screens/finance/FeeStructureAssign/Components/assignmentServiceDates';
 
@@ -127,16 +130,24 @@ export function useAssignmentDraft(
   const policyError =
     policies.length > 0 && (!reason || reason.length > 500 || policies.some((p) => !p.versionId));
   const variableAmountsReady = editor.isPrepared || !variableAssignmentError(candidate, request);
-  const ready =
-    editor.isPrepared ||
-    (variableAmountsReady &&
-      !assignmentServiceDateError(candidate, { ...request, servicePeriods: periods }, bounds) &&
-      !policyError);
+  const canQuote =
+    !assignmentServiceDateError(candidate, { ...request, servicePeriods: periods }, bounds) &&
+    !policyError;
+  const ready = editor.isPrepared || (variableAmountsReady && canQuote);
   const variableFeeHeads =
-    ready && !editor.isPrepared
+    canQuote && !editor.isPrepared
       ? (request.variableFeeHeads ?? [])
           .flatMap<AdmissionVariableFeeHead>((head) =>
-            head.amount == null
+            head.amount == null ||
+            amountError(head.amount) ||
+            (head.amount === 0 && !head.zeroAmountReason?.trim()) ||
+            !candidate.heads.some(
+              (configured) =>
+                configured.feeHeadId === head.feeHeadId &&
+                configured.isVariable &&
+                (!configured.isOptional ||
+                  request.selectedOptionalFeeHeadIds.includes(head.feeHeadId))
+            )
               ? []
               : [
                   {
@@ -163,6 +174,7 @@ export function useAssignmentDraft(
     candidate,
     request,
     bounds,
+    canQuote,
     ready,
     variableAmountsReady,
     configuration,
@@ -178,6 +190,10 @@ export function AdmissionAssignmentEditor({
   disabled,
   canCollect,
   total,
+  joiningDate,
+  preview,
+  previewPending,
+  showFullYear = true,
   onChange = controller.setRequest,
   lockOptionalSelection = true,
   optionalError,
@@ -187,6 +203,10 @@ export function AdmissionAssignmentEditor({
   disabled: boolean;
   canCollect: boolean;
   total?: number | null;
+  joiningDate?: string;
+  preview?: AdmissionJoiningDatePreview;
+  previewPending?: boolean;
+  showFullYear?: boolean;
   onChange?: (request: AssignmentRequest) => void;
   lockOptionalSelection?: boolean;
   optionalError?: string;
@@ -194,6 +214,15 @@ export function AdmissionAssignmentEditor({
 }) {
   const { editor, candidate, request, bounds } = controller;
   const readOnly = disabled || editor.isPrepared || !canCollect;
+  const defaultPeriods = editor.isPrepared
+    ? []
+    : admissionServicePeriods(candidate, {
+        applicationId: request.studentId,
+        joiningDate,
+        chargeStartDate: bounds?.start.format('YYYY-MM-DD'),
+        chargeEndDate: bounds?.end.format('YYYY-MM-DD'),
+        selectedOptionalFeeHeadIds: request.selectedOptionalFeeHeadIds,
+      });
   return (
     <Stack spacing={2}>
       <AssignmentPolicyFields
@@ -210,16 +239,49 @@ export function AdmissionAssignmentEditor({
         }
       />
       <AssignmentFeesAndDatesSection>
-        <AssignmentStudentFields
+        <AssignmentStudentInputs
           key={controller.key}
-          candidate={candidate}
+          candidate={{
+            ...candidate,
+            heads: candidate.heads.map((head) => ({
+              ...head,
+              servicePeriod:
+                defaultPeriods.find((period) => period.feeHeadId === head.feeHeadId) ??
+                head.servicePeriod,
+            })),
+          }}
           request={request}
           onChange={onChange}
           canOverrideDates={editor.canOverrideDates && canCollect && !editor.isPrepared}
           disabled={readOnly}
           selectionDisabled={disabled}
-          yearBounds={bounds}
-          liveTotal={total == null ? 'Not calculated' : formatNumber(total, 'INR')}
+          allowTransportSource={false}
+          yearBounds={assignmentBoardBounds(candidate, request.academicYearId) ?? bounds}
+          validationBounds={bounds}
+          minimumServiceDate={editor.isPrepared ? undefined : joiningDate}
+          hideDefaultDates={
+            joiningDate !== undefined && !editor.isPrepared && !defaultPeriods.length
+          }
+          quote={
+            preview
+              ? {
+                  proratedTotal: preview.totalAmount,
+                  fullYearTotal:
+                    showFullYear && !preview.isPartial ? preview.fullYearTotal : undefined,
+                  isPartial: preview.isPartial,
+                  heads: preview.heads,
+                  lines: preview.lines,
+                  currency: preview.currency ?? 'INR',
+                }
+              : total == null
+                ? undefined
+                : {
+                    proratedTotal: total,
+                    currency: 'INR',
+                    heads: editor.isPrepared ? candidate.heads : undefined,
+                  }
+          }
+          quotePending={previewPending}
           showSelectedFees={showSelectedFees}
           lockOptionalSelection={lockOptionalSelection}
           optionalError={optionalError}

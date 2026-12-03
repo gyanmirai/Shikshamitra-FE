@@ -3,6 +3,7 @@ import type { RootState } from 'src/redux/store';
 import type { StudentRecordProfile } from 'src/redux/student/student-profile-types';
 
 import { useSelector } from 'react-redux';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { RouterLink } from 'src/routes/components';
 import { studentPaths } from 'src/constants/student-menu';
 import { useGetStudentByIdQuery } from 'src/redux/student';
@@ -106,7 +107,7 @@ export function StudentProfileDataBoundary({
           the full permanent profile.
         </StudentFeedback>
         <Typography variant="h6">
-          {[student.firstName, student.middleName, student.lastName].filter(Boolean).join(' ') ||
+          {formatStudentName(student.firstName, student.middleName, student.lastName) ||
             'Restricted student identity'}
         </Typography>
         <Typography variant="body2">

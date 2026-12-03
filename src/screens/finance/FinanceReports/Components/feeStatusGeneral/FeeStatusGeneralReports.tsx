@@ -4,6 +4,7 @@ import type { RootState } from 'src/redux/store';
 import type { Board, Medium, Division, Standards, Organization } from 'src/types/school';
 
 import dayjs from 'dayjs';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { useFormik } from 'formik';
 import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
@@ -289,7 +290,7 @@ const FeeStatusGeneralReports = ({ report }: { report: FeeStatusReportTitle }) =
     () =>
       StudentsData?.items?.map((item: any) => ({
         ...item,
-        name: `${item.firstName} ${item.lastName} ${item.middleName}`,
+        name: formatStudentName(item.firstName, item.lastName, item.middleName),
         grNo: item.grNo ?? item.grNumber,
         rollNo: item.rollNo,
       })) || [],

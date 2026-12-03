@@ -1,4 +1,5 @@
 import type { FeeProrationResult } from 'src/redux/finance/fee-proration-result';
+import type { AssignmentHead, AssignmentLine } from 'src/redux/finance/studentFeeAssignment';
 
 import { api } from 'src/redux/service';
 import {
@@ -33,10 +34,15 @@ export type AdmissionJoiningDate = {
 };
 
 export type AdmissionJoiningDatePreview = {
+  isPartial?: boolean;
   joiningDate: string;
   totalAmount: number;
   scheduledAmount: number;
   reductionAmount: number;
+  fullYearTotal?: number | null;
+  currency?: string;
+  heads?: AssignmentHead[];
+  lines?: AssignmentLine[];
   proration: FeeProrationResult | null;
   prorationPolicy?: AdmissionProrationPolicy | null;
   warnings: string[];

@@ -81,13 +81,13 @@ export function saveActivityState(
   creditQuery?: BankActivityQuery
 ) {
   const url = new URL(window.location.href);
-  url.searchParams.set('bankActivity', bankAccountId);
+  if (url.searchParams.get('bankActivity') !== bankAccountId) return;
   url.searchParams.set('bankActivityQuery', JSON.stringify(query));
   url.searchParams.set('bankActivityTab', tab);
   if (debitQuery) url.searchParams.set('bankDebitQuery', JSON.stringify(debitQuery));
   if (creditQuery) url.searchParams.set('bankCreditQuery', JSON.stringify(creditQuery));
   url.searchParams.delete('bankDepositQuery');
-  window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}`);
+  window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
 }
 export function downloadActivityBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);

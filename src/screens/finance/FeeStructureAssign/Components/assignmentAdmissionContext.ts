@@ -11,7 +11,10 @@ import { endOfServiceMonth, serializeServiceDate } from './assignmentServiceDate
 
 export function admissionServicePeriods(
   candidate: AssignmentCandidate,
-  context?: AssignmentContext,
+  context?: Pick<
+    AssignmentContext,
+    'applicationId' | 'joiningDate' | 'chargeStartDate' | 'chargeEndDate' | 'selectedOptionalFeeHeadIds'
+  >,
   optionalHeadIds: string[] = context?.selectedOptionalFeeHeadIds ?? []
 ): AssignmentServicePeriod[] {
   if (

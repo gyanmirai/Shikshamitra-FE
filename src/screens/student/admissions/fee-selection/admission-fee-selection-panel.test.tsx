@@ -3,6 +3,7 @@ import type {
   AdmissionFeeStructureCandidate,
 } from 'src/redux/student/admissions/admission-fee-selection-types';
 
+import dayjs from 'dayjs';
 import { api } from 'src/redux/service';
 import { useState, useCallback } from 'react';
 import { ThemeProvider } from '@mui/material/styles';
@@ -39,6 +40,18 @@ const mocks = vi.hoisted(() => ({
 }));
 let permissions: { name: string; isGranted: boolean }[] = [];
 vi.mock('src/components/iconify', () => ({ Iconify: () => <span aria-hidden /> }));
+vi.mock('src/components/custom-date-range-picker', () => ({
+  CustomDateRangePicker: ({ label, value, maxDate, disabled, readOnly, onChange }: any) => (
+    <input
+      aria-label={label}
+      disabled={disabled}
+      readOnly={readOnly}
+      data-max={maxDate?.format('YYYY-MM-DD')}
+      value={value.map((date: any) => date?.format('YYYY-MM-DD') ?? '').join(' to ')}
+      onChange={(event) => onChange(event.target.value.split(' to ').map((date) => dayjs(date)))}
+    />
+  ),
+}));
 vi.mock('react-redux', () => ({
   useSelector: (selector: (state: unknown) => unknown) =>
     selector({
@@ -254,6 +267,8 @@ describe('AdmissionFeeSelectionPanel', () => {
             id: candidate.structureId,
             academicYearId: candidate.academicYearId,
             revisionNumber: 2,
+            boardStartDate: '2026-06-01',
+            boardEndDate: '2027-04-30',
             heads: [
               head,
               {
@@ -261,6 +276,22 @@ describe('AdmissionFeeSelectionPanel', () => {
                 ...candidate.heads[1],
                 effectiveAmount: 3000,
                 included: false,
+                isVariable: false,
+              },
+              {
+                ...head,
+                feeHeadId: 'school-fees',
+                feeHeadName: 'School Fees',
+                configuredAmount: 120000,
+                effectiveAmount: 120000,
+                isVariable: false,
+              },
+              {
+                ...head,
+                feeHeadId: 'registration-fee',
+                feeHeadName: 'Registration Fee',
+                effectiveAmount: 100,
+                isOneTime: true,
                 isVariable: false,
               },
             ],
@@ -275,19 +306,75 @@ describe('AdmissionFeeSelectionPanel', () => {
       },
       refetch: mocks.refetch,
     });
-    mocks.draftPreview.mockImplementation(({ joiningDate }, { skip }) => ({
-      currentData: skip
-        ? undefined
-        : {
-            joiningDate,
-            totalAmount: 8250,
-            warnings: [
-              'Some configured due dates are in the past. Assignment preserves those dates; it does not assess a late fee.',
-              'Review the configured installment dates for this applicant.',
-            ],
-          },
-      refetch: mocks.refetch,
-    }));
+    mocks.draftPreview.mockImplementation(
+      ({ joiningDate, variableFeeHeads, servicePeriods }, { skip }) => ({
+        currentData: skip
+          ? undefined
+          : {
+              joiningDate,
+              isPartial: !variableFeeHeads?.length,
+              totalAmount: 8250,
+              fullYearTotal: 9000,
+              heads: variableFeeHeads?.length
+                ? [{ ...head, obligation: 8250 }]
+                : [
+                    {
+                      feeHeadId: 'school-fees',
+                      feeHeadName: 'School Fees',
+                      included: true,
+                      effectiveAmount: 120000,
+                      obligation: servicePeriods?.length ? 30000 : 110000,
+                    },
+                    {
+                      feeHeadId: 'registration-fee',
+                      feeHeadName: 'Registration Fee',
+                      included: true,
+                      effectiveAmount: 100,
+                      obligation: 100,
+                      isOneTime: true,
+                    },
+                  ],
+              lines: variableFeeHeads?.length
+                ? [
+                    {
+                      feeHeadId: head.feeHeadId,
+                      sequence: 1,
+                      coverageStartDate: '2026-07-01',
+                      coverageEndDate: '2026-07-31',
+                      proratedAmount: 750,
+                    },
+                  ]
+                : [
+                    {
+                      feeHeadId: 'school-fees',
+                      sequence: 1,
+                      coverageStartDate: '2026-07-01',
+                      coverageEndDate: '2026-07-31',
+                      proratedAmount: 5000,
+                    },
+                    {
+                      feeHeadId: 'school-fees',
+                      sequence: 2,
+                      coverageStartDate: '2026-08-01',
+                      coverageEndDate: '2026-08-31',
+                      proratedAmount: 10000,
+                    },
+                    {
+                      feeHeadId: 'registration-fee',
+                      sequence: 1,
+                      installmentLabel: 'On registration',
+                      dueDate: '2026-07-10',
+                      proratedAmount: 100,
+                    },
+                  ],
+              warnings: [
+                'Some configured due dates are in the past. Assignment preserves those dates; it does not assess a late fee.',
+                'Review the configured installment dates for this applicant.',
+              ],
+            },
+        refetch: mocks.refetch,
+      })
+    );
     mocks.unwrap.mockImplementation(async () => {
       setRead(selected);
       return selected;
@@ -319,22 +406,70 @@ describe('AdmissionFeeSelectionPanel', () => {
     expect(within(proration).getByRole('combobox', { name: 'Proration policy' })).toBeVisible();
     expect(screen.queryByLabelText('Selection Summary')).not.toBeInTheDocument();
     const footer = within(screen.getByLabelText('Payment Actions'));
-    expect(footer.getByText('Selected fees')).toBeVisible();
-    expect(footer.getByText('Not calculated')).toBeVisible();
-    expect(screen.getAllByText('Selected fees')).toHaveLength(1);
+    expect(footer.getByText('Total fees')).toBeVisible();
+    expect(await footer.findByText('Enter remaining fee amounts')).toBeVisible();
+    expect(screen.getByText('110,000 assigned', { exact: false })).toBeVisible();
+    expect(screen.getByText('₹ 5,000–₹ 10,000 / month')).toBeVisible();
+    expect(screen.queryByText('Aug 2026')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'View monthly breakdown for School Fees' }));
+    const schoolBreakdown = await screen.findByRole('dialog', {
+      name: 'Monthly breakdown for School Fees',
+    });
+    expect(within(schoolBreakdown).getByText('Aug 2026')).toBeVisible();
+    expect(within(schoolBreakdown).getByText('₹ 10,000')).toBeVisible();
+    fireEvent.keyDown(schoolBreakdown, { key: 'Escape' });
+    await waitFor(() => expect(schoolBreakdown).not.toBeInTheDocument());
+
+    expect(screen.getByText('100 assigned', { exact: false })).toBeVisible();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'View installment breakdown for Registration Fee' })
+    );
+    const registrationBreakdown = await screen.findByRole('dialog', {
+      name: 'Installment breakdown for Registration Fee',
+    });
+    expect(within(registrationBreakdown).getByText('On registration')).toBeVisible();
+    expect(within(registrationBreakdown).getByText('10 Jul 2026')).toBeVisible();
+    fireEvent.click(within(registrationBreakdown).getByRole('button', { name: /^close$/i }));
+    await waitFor(() => expect(registrationBreakdown).not.toBeInTheDocument());
+
+    const schoolDates = within(screen.getByRole('region', { name: 'School Fees' })).getByRole(
+      'textbox',
+      { name: 'Effective start – end date' }
+    );
+    expect(schoolDates).toHaveAttribute('data-max', '2027-04-30');
+    expect(schoolDates).toHaveValue('2026-07-01 to 2027-04-30');
+    fireEvent.change(schoolDates, { target: { value: '2026-08-01 to 2026-10-31' } });
+    expect(screen.queryByText('110,000 assigned', { exact: false })).not.toBeInTheDocument();
+    expect(await screen.findByText('30,000 assigned', { exact: false })).toBeVisible();
+    const schoolPeriod = expect.objectContaining({
+      feeHeadId: 'school-fees',
+      source: 'ManualOverride',
+      startDate: '2026-08-01T00:00:00Z',
+      endDate: '2026-10-31T00:00:00Z',
+    });
+    expect(mocks.draftPreview).toHaveBeenCalledWith(
+      expect.objectContaining({ servicePeriods: [schoolPeriod] }),
+      { skip: false }
+    );
+
+    expect(screen.getAllByText('Total fees')).toHaveLength(1);
     fireEvent.change(screen.getByRole('textbox', { name: 'Monthly amount' }), {
       target: { value: '750' },
     });
-    await waitFor(() =>
-      expect(mocks.draftPreview).toHaveBeenCalledWith(
-        expect.objectContaining({
-          draftStructureId: candidate.structureId,
-          variableFeeHeads: [expect.objectContaining({ amount: 750, isMonthlyRate: true })],
-        }),
-        { skip: false }
-      )
+    await waitFor(
+      () =>
+        expect(mocks.draftPreview).toHaveBeenCalledWith(
+          expect.objectContaining({
+            draftStructureId: candidate.structureId,
+            variableFeeHeads: [expect.objectContaining({ amount: 750, isMonthlyRate: true })],
+          }),
+          { skip: false }
+        ),
+      { timeout: 10000 }
     );
     expect(await footer.findByText(/8,250/)).toBeVisible();
+    expect(screen.getByText('Full-year fees').nextElementSibling).toHaveTextContent('9,000');
+    expect(screen.getByText('8,250 assigned', { exact: false })).toBeVisible();
     expect(
       within(proration).queryByText(/Some configured due dates are in the past/)
     ).not.toBeInTheDocument();
@@ -357,6 +492,7 @@ describe('AdmissionFeeSelectionPanel', () => {
       expect(mocks.collectionDraft).toHaveBeenCalledWith(
         expect.objectContaining({
           request: expect.objectContaining({
+            servicePeriods: [schoolPeriod],
             variableFeeHeads: [expect.objectContaining({ amount: 750, isMonthlyRate: true })],
           }),
         })

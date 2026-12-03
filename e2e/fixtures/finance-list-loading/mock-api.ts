@@ -152,7 +152,64 @@ function useManualQuery(kind: string, params: any) {
   };
 }
 export const useGetFeeRefundsQuery = (params: any) => useManualQuery('refund', params);
-export const useGetChargesQuery = (params: any) => useManualQuery('charges', params);
+const chargeCategories = [
+  { id: 'kits', name: 'Kits' },
+  { id: 'trips', name: 'Trips' },
+];
+export const useGetChargeCategoryOptionsQuery = () => ({ currentData: chargeCategories });
+
+function chargeFilterResponse(params: any) {
+  const fixtures = [
+    ['Cricket kit', 'kits', 0, '2026-12-10T12:00:00Z', 'class', 'division'],
+    ['Cricket kit renewal', 'kits', 0, '2026-12-13T12:00:00Z', 'class', 'division'],
+    ['Sports trip', 'trips', 0, '2026-12-10T12:00:00Z', 'class', 'division'],
+    ['Chess kit', 'kits', 1, '2026-12-12T12:00:00Z', 'class', 'division'],
+    ['Cricket kit completed', 'kits', 2, '2026-12-11T12:00:00Z', 'class', 'division'],
+    ['Cricket kit rejected', 'kits', 3, '2026-12-12T12:00:00Z', 'other-class', 'other-division'],
+  ] as const;
+  const matches = fixtures
+    .map(([chargeName, chargeCategoryId, workflowStatus, dueDate, standardId, divisionId], index) => ({
+      chargeId: String(index),
+      chargeName,
+      chargeCategoryId,
+      workflowStatus,
+      dueDate,
+      standardId,
+      divisionId,
+      categoryName: chargeCategories.find((item) => item.id === chargeCategoryId)?.name,
+      amount: 150,
+      studentCount: 1,
+      purposeDescription: 'Filter verification',
+      availableActions: [],
+    }))
+    .filter((charge) =>
+      (!params.chargeCategoryId || charge.chargeCategoryId === params.chargeCategoryId) &&
+      (!params.standardId || charge.standardId === params.standardId) &&
+      (!params.divisionId || charge.divisionId === params.divisionId) &&
+      (!params.dueDateFrom || charge.dueDate >= params.dueDateFrom) &&
+      (!params.dueDateBefore || charge.dueDate < params.dueDateBefore) &&
+      (!params.search || charge.chargeName.toLowerCase().includes(params.search.toLowerCase()))
+    );
+  const [pendingCount, inProcessCount, completedCount, rejectedCount] = [0, 1, 2, 3].map(
+    (status) => matches.filter((item) => item.workflowStatus === status).length
+  );
+  const items = matches.filter((item) => item.workflowStatus === params.status);
+  return {
+    currentData: {
+      items,
+      totalCount: items.length,
+      pendingCount,
+      inProcessCount,
+      completedCount,
+      rejectedCount,
+    },
+  };
+}
+
+const useChargeFilterQuery = (params: any) => chargeFilterResponse(params);
+export const useGetChargesQuery = new URLSearchParams(window.location.search).has('chargeFilters')
+  ? useChargeFilterQuery
+  : (params: any) => useManualQuery('charges', params);
 export const useGetConcessionApplicationsQuery = (params: any) =>
   useManualQuery('concession', params);
 export const useGetAdjustmentApplicationsQuery = (params: any) =>

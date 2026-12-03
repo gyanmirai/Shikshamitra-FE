@@ -2,6 +2,7 @@ import type { RootState } from 'src/redux/store';
 import type { StudentDirectoryItem } from 'src/redux/student/records/student-records-types';
 
 import dayjs from 'dayjs';
+import { formatStudentName } from 'src/utils/format-student-name';
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
 import { useId, useState } from 'react';
@@ -135,7 +136,7 @@ export default function CertificateGenerationDrawer({
       ? `Generate ${choice.label} Certificate`
       : 'Generate Certificate';
   const nameOf = (item: StudentDirectoryItem) =>
-    [item.firstName, item.middleName, item.lastName].filter(Boolean).join(' ') || 'Student';
+    formatStudentName(item.firstName, item.middleName, item.lastName) || 'Student';
   const focusedStudent = students.find((item) => item.studentId === focusedId) ?? students[0];
   const missingBranding =
     flow.preview && !flow.preview.branding?.bannerDataUrl && !flow.preview.branding?.logoDataUrl;

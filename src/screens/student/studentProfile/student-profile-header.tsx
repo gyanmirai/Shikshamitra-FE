@@ -4,6 +4,7 @@ import type { Board, Medium } from 'src/types/school';
 import type { StudentRecordProfile } from 'src/redux/student/student-profile-types';
 
 import { useSelector } from 'react-redux';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { Label } from 'src/components/label';
 import { Box, Paper, Stack, Divider, Typography } from '@mui/material';
 
@@ -41,7 +42,7 @@ export function StudentProfileHeader({
       }[student.entrySource]
     : undefined;
   const name =
-    [student.firstName, student.middleName, student.lastName].filter(Boolean).join(' ') ||
+    formatStudentName(student.firstName, student.middleName, student.lastName) ||
     'Restricted student identity';
   const status = { 6: 'Active', 7: 'Inactive', 8: 'Left' }[student.status] ?? 'Unavailable';
   return (

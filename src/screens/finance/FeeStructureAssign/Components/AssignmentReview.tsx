@@ -122,6 +122,9 @@ export default function AssignmentReview({
           <DetailField label="Assignment source" value={data.assignmentSource} />
         </Box>
         <Divider />
+        {!committed && data.fullYearTotal != null && (
+          <DetailField label="Full-year fees" value={money(data.fullYearTotal)} />
+        )}
         <Box
           role="group"
           aria-label="Assignment total calculation"
@@ -140,7 +143,7 @@ export default function AssignmentReview({
           }}
         >
           <Box sx={{ gridArea: 'total' }}>
-            <DetailField label="Total fees" value={money(data.scheduledTotal)} />
+            <DetailField label="Scheduled fees" value={money(data.scheduledTotal)} />
           </Box>
           <Box data-operator sx={{ gridArea: 'minus' }}>
             −
@@ -153,7 +156,7 @@ export default function AssignmentReview({
           </Box>
           <Box sx={{ gridArea: 'final', bgcolor: 'action.hover', borderRadius: 1, px: 1.5, py: 1 }}>
             <DetailField
-              label="Final amount"
+              label="Total fees"
               value={<Box component="strong">{money(data.proratedTotal)}</Box>}
             />
           </Box>

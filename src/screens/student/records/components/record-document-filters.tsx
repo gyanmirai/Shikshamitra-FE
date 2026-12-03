@@ -2,6 +2,7 @@ import type { StudentDirectoryItem } from 'src/redux/student/records/student-rec
 import type { CertificateType } from 'src/redux/student/records/student-record-documents-api';
 
 import { RouterLink } from 'src/routes/components';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { Box, Chip, Stack, Paper, Button, MenuItem, TextField, Typography } from '@mui/material';
 
 import RecordsStudentPicker from '../records-student-picker';
@@ -110,7 +111,7 @@ export default function RecordDocumentFilters({
               <Stack direction="row" gap={0.5} flexWrap="wrap" alignItems="center" sx={{ flex: 1, minHeight: 40 }}>
                 {batch.map(student => (
                   <Chip key={student.studentId} size="small" disabled={busy}
-                    label={[student.firstName, student.lastName].filter(Boolean).join(' ') || 'Restricted identity'}
+                    label={formatStudentName(student.firstName, student.lastName) || 'Restricted identity'}
                     onDelete={() => onRemoveStudent(student.studentId)} />
                 ))}
                 <Typography variant="caption">{batch.length}/100 selected</Typography>
@@ -146,7 +147,7 @@ export default function RecordDocumentFilters({
             <Chip key={student.studentId} size="small" disabled={busy}
               color={student.studentId === selectedStudentId ? 'primary' : 'default'}
               variant={student.studentId === selectedStudentId ? 'filled' : 'outlined'}
-              label={[student.firstName, student.middleName, student.lastName].filter(Boolean).join(' ') || 'Restricted identity'}
+              label={formatStudentName(student.firstName, student.middleName, student.lastName) || 'Restricted identity'}
               onClick={() => onFocusStudent?.(student.studentId)}
               onDelete={() => onRemoveStudent(student.studentId)} />
           ))}

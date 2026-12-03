@@ -446,7 +446,7 @@ it('shows the academic-year default preselected for staff authorized to override
   expect(screen.queryByRole('textbox', { name: /reason/i })).not.toBeInTheDocument();
 });
 
-it('displays full charge by default and after selecting the only no-policy option', async () => {
+it('displays the no-policy option by default and after selecting it', async () => {
   const current = enablePolicySelection();
   mocks.joiningDate.mockReturnValue({
     currentData: { ...current, defaultProrationPolicyVersionId: null, prorationPolicies: [] },
@@ -456,10 +456,10 @@ it('displays full charge by default and after selecting the only no-policy optio
   });
   renderPanel();
   const policy = screen.getByRole('combobox', { name: 'Proration policy' });
-  expect(policy).toHaveTextContent('No policy · Full charge');
+  expect(policy).toHaveTextContent('No proration policy');
   fireEvent.mouseDown(policy);
-  fireEvent.click(await screen.findByRole('option', { name: 'No policy · Full charge' }));
-  expect(policy).toHaveTextContent('No policy · Full charge');
+  fireEvent.click(await screen.findByRole('option', { name: 'No proration policy' }));
+  expect(policy).toHaveTextContent('No proration policy');
   await waitFor(() =>
     expect(mocks.previewDate).toHaveBeenLastCalledWith(
       expect.objectContaining({ prorationPolicyVersionId: null }),
@@ -471,7 +471,7 @@ it('displays full charge by default and after selecting the only no-policy optio
   expect(mocks.collect).not.toHaveBeenCalled();
 });
 
-it('returns from a named policy to visible full charge and sends only null to preparation', async () => {
+it('returns from a named policy to the no-policy option and sends only null to preparation', async () => {
   const current = enablePolicySelection();
   mocks.joiningDate.mockReturnValue({
     currentData: { ...current, defaultProrationPolicyVersionId: null },
@@ -485,8 +485,8 @@ it('returns from a named policy to visible full charge and sends only null to pr
   fireEvent.click(await screen.findByRole('option', { name: /Daily Option · v3/ }));
   expect(policy).toHaveTextContent('Daily Option · v3');
   fireEvent.mouseDown(policy);
-  fireEvent.click(await screen.findByRole('option', { name: 'No policy · Full charge' }));
-  expect(policy).toHaveTextContent('No policy · Full charge');
+  fireEvent.click(await screen.findByRole('option', { name: 'No proration policy' }));
+  expect(policy).toHaveTextContent('No proration policy');
   await waitFor(() =>
     expect(mocks.previewDate).toHaveBeenLastCalledWith(
       expect.objectContaining({ prorationPolicyVersionId: null }),
@@ -576,9 +576,7 @@ it.each(['2026-05-31', '2026-06-01'])(
 
     expect(screen.queryByRole('combobox', { name: 'Proration policy' })).not.toBeInTheDocument();
     expect(
-      await screen.findByText(
-        'Full fees apply because the joining date is on or before the school start date.'
-      )
+      await screen.findByText('The joining date is on or before the school start date.')
     ).toBeVisible();
     expect(
       screen.queryByText(/No active default proration policy is configured/)
@@ -899,7 +897,7 @@ it('shows the academic-year default when it applies no joining-date reduction', 
   expect(screen.queryByRole('combobox', { name: /proration/i })).not.toBeInTheDocument();
 });
 
-it('explains full-charge treatment when no academic-year default is configured', () => {
+it('explains the service-date treatment when no academic-year default is configured', () => {
   mocks.joiningDate.mockReturnValue({
     currentData: {
       joiningDate: '2026-06-02',
@@ -922,7 +920,7 @@ it('explains full-charge treatment when no academic-year default is configured',
   renderPanel();
 
   expect(screen.getByText(/No active default proration policy is configured/)).toBeVisible();
-  expect(screen.getByText(/existing full-charge treatment/)).toBeVisible();
+  expect(screen.getByText(/applicable service dates and published payment terms/)).toBeVisible();
 });
 
 it('moves routine Fees drawer notes to the existing help controls', async () => {
@@ -951,7 +949,9 @@ it('moves routine Fees drawer notes to the existing help controls', async () => 
   await user.unhover(screen.getByRole('button', { name: 'About Actual Joining Date' }));
   await user.hover(screen.getByRole('button', { name: 'Fee Collection Information' }));
   await waitFor(() =>
-    expect(screen.getByRole('tooltip')).toHaveTextContent(/full-charge treatment|Full fees apply/)
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      /applicable service dates and published payment terms/
+    )
   );
 });
 
@@ -1035,6 +1035,7 @@ it('shows the fee calculation in order beside the proration details', async () =
   mocks.previewDate.mockReturnValue({
     currentData: {
       joiningDate: date.joiningDate,
+      fullYearTotal: 18000,
       scheduledAmount: 12000,
       reductionAmount: 2027,
       totalAmount: 9973,
@@ -1062,7 +1063,7 @@ it('shows the fee calculation in order beside the proration details', async () =
   const totals = screen.getByRole('region', { name: 'Fee Breakdown' });
   await waitFor(() =>
     expect(within(totals).getByText('Full-year fees').nextElementSibling).toHaveTextContent(
-      '12,000'
+      '18,000'
     )
   );
   expect(screen.getByText('Fee preview', { exact: true })).toBeVisible();
@@ -1081,6 +1082,7 @@ it('shows the fee calculation in order beside the proration details', async () =
       .map((term) => term.textContent)
   ).toEqual([
     'Full-year fees',
+    'Scheduled fees for service period',
     'Joining-date reduction',
     'Fees after proration',
     'Confirmed payments',
@@ -1437,6 +1439,7 @@ it('prepares only on explicit open, prevents repeated prepare clicks and passes 
     academicYear: summary.academicYear,
   });
   expect(onOpenChange).toHaveBeenCalledWith(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Start saving' }));
   fireEvent.click(screen.getByRole('button', { name: 'Complete payment' }));
   await waitFor(() =>
     expect(mocks.collect).toHaveBeenCalledWith({
@@ -1451,6 +1454,11 @@ it('prepares only on explicit open, prevents repeated prepare clicks and passes 
     })
   );
   await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('dialog', { name: 'Collect Fees · Kabir Shah' })
+    ).not.toBeInTheDocument()
+  );
 });
 
 it('preserves the collection entry point after prepare fails and allows a safe retry', async () => {
@@ -1483,6 +1491,76 @@ it('keeps the modal close action unavailable while the reused Finance form is sa
   fireEvent.click(screen.getByRole('button', { name: 'Start saving' }));
   expect(screen.getByRole('button', { name: /Close/i })).toBeDisabled();
 });
+
+it('disables effective dates before joining and revalidates the range when joining changes', async () => {
+  const current = editableDate();
+  mocks.joiningDate.mockReturnValue({
+    currentData: { ...current, joiningDate: '2027-01-02' },
+    refetch: mocks.refetch,
+  });
+  mocks.previewDate.mockImplementation(({ joiningDate }, { skip }) => ({
+    currentData: skip ? undefined : { joiningDate, totalAmount: 12000, warnings: [] },
+  }));
+  mocks.summary.mockReturnValue({
+    currentData: {
+      ...summary,
+      assignmentEditor: {
+        structure: {
+          id: 'structure-1',
+          name: 'Class one fees',
+          revisionNumber: 1,
+          academicYearId: summary.academicYear.id,
+          standardId: 'class-1',
+          total: 12000,
+          heads: [
+            {
+              feeHeadId: 'tuition',
+              feeHeadName: 'Tuition',
+              included: true,
+              isVariable: false,
+              isOptional: false,
+              isOneTime: false,
+              configuredAmount: 12000,
+              effectiveAmount: 12000,
+              obligation: 12000,
+              verification: 'Required',
+            },
+          ],
+        },
+        policyOptions: [],
+        canOverrideDates: true,
+        canOverridePolicies: false,
+        isPrepared: false,
+      },
+    },
+    refetch: mocks.refetch,
+  });
+  renderPanel();
+
+  const rangeLabel = 'Effective start – end date';
+  const range = screen.getByRole('textbox', { name: rangeLabel });
+  const collect = screen.getByRole('button', { name: 'Collect Fees' });
+  fireEvent.click(screen.getByRole('button', { name: `Open calendar for ${rangeLabel}` }));
+  const january = await screen.findByRole('grid', { name: 'January 2027' });
+  expect(within(january).getByRole('gridcell', { name: '1' })).toBeDisabled();
+  expect(within(january).getByRole('gridcell', { name: '2' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+  fireEvent.change(range, { target: { value: '01/01/2027 - 31/01/2027' } });
+  expect(range).toHaveAttribute('aria-invalid', 'true');
+  expect(collect).toBeDisabled();
+
+  fireEvent.change(range, { target: { value: '02/01/2027 - 31/01/2027' } });
+  await waitFor(() => expect(collect).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: /choose date/i }));
+  const joiningCalendar = await screen.findByRole('grid', { name: 'January 2027' });
+  fireEvent.click(within(joiningCalendar).getByRole('gridcell', { name: '12' }));
+  expect(range).toHaveAccessibleDescription('Choose a date on or after the actual joining date.');
+  expect(collect).toBeDisabled();
+
+  fireEvent.change(range, { target: { value: '12/01/2027 - 31/01/2027' } });
+  await waitFor(() => expect(collect).toBeEnabled());
+}, 15000);
 
 it('previews shared assignment policy and monthly inputs before saving on Collect Fees', async () => {
   editableDate();

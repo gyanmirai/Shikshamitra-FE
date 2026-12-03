@@ -1,6 +1,7 @@
 import type { StudentRecordProfile } from 'src/redux/student/student-profile-types';
 
 import * as Yup from 'yup';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { useFormik } from 'formik';
 import { useRouter } from 'next/navigation';
 import { GlobalIcons } from 'src/utils/icons';
@@ -171,9 +172,7 @@ function StudentGrNumberDialog({
   const lastValidation = useRef(0);
   const dialogBody = useRef<HTMLDivElement>(null);
   const current = snapshot.currentData;
-  const studentName = [student.firstName, student.middleName, student.lastName]
-    .filter(Boolean)
-    .join(' ');
+  const studentName = formatStudentName(student.firstName, student.middleName, student.lastName);
   const enrollmentYear = current?.data.academicYearId;
   const placement =
     student.enrollmentHistory?.find(

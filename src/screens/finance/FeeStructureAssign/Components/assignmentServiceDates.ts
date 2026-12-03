@@ -26,6 +26,20 @@ export function assignmentYearBounds(
   return start && end && !end.isBefore(start, 'day') ? { start, end } : undefined;
 }
 
+export function assignmentBoardBounds(
+  candidate: AssignmentCandidate | undefined,
+  academicYearId: string
+) {
+  return assignmentYearBounds(
+    candidate && {
+      id: candidate.academicYearId,
+      startDate: candidate.boardStartDate,
+      endDate: candidate.boardEndDate,
+    },
+    academicYearId
+  );
+}
+
 // Service dates are calendar boundaries; preserve the selected day at UTC midnight.
 export const serializeServiceDate = (date: Dayjs | null) =>
   date?.isValid() ? `${date.format('YYYY-MM-DD')}T00:00:00Z` : undefined;
@@ -35,9 +49,20 @@ export function endOfServiceMonth(start: Dayjs, end: Dayjs) {
   return monthEnd.isAfter(end, 'day') ? end : monthEnd;
 }
 
+export function servicePeriodStartsBefore(period: AssignmentServicePeriod, minimumDate?: string) {
+  const start = calendarDate(period.startDate);
+  return Boolean(
+    period.source === 'ManualOverride' &&
+    start &&
+    minimumDate &&
+    start.format('YYYY-MM-DD') < minimumDate
+  );
+}
+
 export function servicePeriodErrors(
   period: AssignmentServicePeriod,
-  bounds?: AssignmentYearBounds
+  bounds?: AssignmentYearBounds,
+  minimumServiceDate?: string
 ) {
   if (period.source !== 'ManualOverride') return {};
   if (!bounds) return { start: 'Selected academic year dates are unavailable.' };
@@ -50,7 +75,9 @@ export function servicePeriodErrors(
       ? 'Enter a valid start date.'
       : outside(start)
         ? 'Choose a date within the selected academic year.'
-        : undefined,
+        : servicePeriodStartsBefore(period, minimumServiceDate)
+          ? 'Choose a date on or after the actual joining date.'
+          : undefined,
     end: !end
       ? 'Enter a valid end date.'
       : outside(end)

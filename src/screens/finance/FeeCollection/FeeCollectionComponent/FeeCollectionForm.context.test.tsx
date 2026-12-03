@@ -878,6 +878,28 @@ describe('embedded Finance collection context', () => {
     expect(mocks.defaultDownload).not.toHaveBeenCalled();
   });
 
+  it('closes Pipeline checkout with one success toast and skips receipt previews', async () => {
+    const onCancel = vi.fn();
+    const context = adapter({ canViewReceipts: true });
+    render(
+      <FeeCollectComponentForm
+        academicYear={academicYear}
+        collectionAdapter={context}
+        closeOnSuccess
+        onCancel={onCancel}
+      />
+    );
+
+    await beginCollection();
+
+    await waitFor(() => expect(onCancel).toHaveBeenCalledExactlyOnceWith(null, true));
+    expect(shikshaMitraToast.success).toHaveBeenCalledExactlyOnceWith({
+      message: expect.stringMatching(/^Payment collected and fees settled/),
+    });
+    expect(context.refetch).toHaveBeenCalledOnce();
+    expect(context.downloadReceiptPdf).not.toHaveBeenCalled();
+  });
+
   it.each([
     {
       grouping: 'Separate',

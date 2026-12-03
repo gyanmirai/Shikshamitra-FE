@@ -11,9 +11,11 @@ import { render, screen, within, fireEvent } from '@testing-library/react';
 import AssignmentStudentInputs from './AssignmentStudentInputs';
 import { assignmentYearBounds, assignmentServiceDateError } from './assignmentServiceDates';
 
+const { preview } = vi.hoisted(() => ({ preview: vi.fn() }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 vi.mock('src/redux/finance/studentFeeAssignment', () => ({
   useAssignmentTransportSourcesQuery: () => ({}),
+  useAssignmentPreviewMutation: () => [preview],
 }));
 vi.mock('src/components/custom-select', () => ({
   default: ({ label, value, options, onChange }: any) => (
@@ -74,10 +76,12 @@ function Harness({
   changed,
   available = true,
   allowTransportSource = true,
+  calculateQuote = false,
 }: {
   changed: (value: AssignmentRequest) => void;
   available?: boolean;
   allowTransportSource?: boolean;
+  calculateQuote?: boolean;
 }) {
   const [request, setRequest] = useState<AssignmentRequest>({
     studentId: 'student',
@@ -95,6 +99,7 @@ function Harness({
       canOverrideDates
       flat
       allowTransportSource={allowTransportSource}
+      calculateQuote={calculateQuote}
       yearBounds={available ? assignmentYearBounds(year, 'year') : undefined}
       onChange={(value) => {
         changed(value);
@@ -104,6 +109,35 @@ function Harness({
   );
 }
 describe('shared assignment date picker', () => {
+  it('replaces the displayed fee total and period with a fresh server quote after a date change', async () => {
+    preview.mockImplementation((request: AssignmentRequest) => {
+      const servicePeriod = request.servicePeriods[0] ?? {
+        feeHeadId: 'tuition',
+        source: 'Registration',
+        startDate: '2026-11-01',
+        endDate: '2027-05-14',
+      };
+      return {
+        unwrap: async () => ({
+          currency: 'INR',
+          fullYearTotal: 1200,
+          proratedTotal: request.servicePeriods.length ? 500 : 700,
+          heads: [{ ...candidate.heads[0], servicePeriod }],
+        }),
+        abort: vi.fn(),
+      };
+    });
+    render(<Harness changed={vi.fn()} calculateQuote />);
+    expect(await screen.findByText('₹ 700')).toBeVisible();
+    const dates = screen.getByRole('textbox', { name: 'Effective start – end date' });
+    expect(dates).toHaveValue('2026-11-01 to 2027-05-14');
+
+    fireEvent.change(dates, { target: { value: '2027-01-01 to 2027-05-14' } });
+    expect(screen.queryByText('₹ 700')).not.toBeInTheDocument();
+    expect(await screen.findByText('₹ 500')).toBeVisible();
+    expect(dates).toHaveValue('2027-01-01 to 2027-05-14');
+  });
+
   it('summarizes required service dates and only shows a picker for optional fees during correction', () => {
     render(
       <AssignmentStudentInputs

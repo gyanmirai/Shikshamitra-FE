@@ -3,8 +3,11 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
+import AddIcon from '@mui/icons-material/Add';
 import { Box, Button, Stack, Typography, CssBaseline } from '@mui/material';
 import { ThemeProvider, useColorScheme } from '@mui/material/styles';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { createTheme } from 'src/theme/create-theme';
 import { defaultSettings } from 'src/components/settings/config-settings';
 import { financePermissions } from 'src/constants/finance-menu';
@@ -91,6 +94,11 @@ function Fixture() {
         )}
         {view === 'Charges' && (
           <ChargesTable
+            primaryAction={
+              <Button aria-label="Add Charge" startIcon={<AddIcon />} size="small" variant="contained">
+                Charge
+              </Button>
+            }
             academicFilters={filters as any}
             selectedTab={selectedChargeTab}
             setSelectedTab={setSelectedChargeTab}
@@ -125,7 +133,9 @@ createRoot(document.getElementById('root')!).render(
       modeStorageKey="finance-loading-fixture"
     >
       <CssBaseline />
-      <Fixture />
+      <LocalizationProvider dateAdapter={AdapterDayjs}>
+        <Fixture />
+      </LocalizationProvider>
     </ThemeProvider>
   </Provider>
 );

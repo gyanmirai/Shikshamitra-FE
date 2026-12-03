@@ -17,7 +17,14 @@ vi.mock('src/redux/feeCollection/feeCollection', () => ({
   useDownloadReceiptPdfMutation: () => [mocks.download],
 }));
 vi.mock('src/components/toast', () => ({ shikshaMitraToast: { error: mocks.error } }));
-vi.mock('src/components/detail-view', () => ({ DetailSection: ({ children }: any) => children }));
+vi.mock('src/components/detail-view', () => ({
+  DetailSection: ({ children, action }: any) => (
+    <>
+      {action}
+      {children}
+    </>
+  ),
+}));
 vi.mock('src/components/adaptive-three-dots-actions', () => ({
   default: ({ actions }: any) =>
     actions.map((action: any) => (
@@ -59,6 +66,22 @@ const payments = [
     ],
   },
 ];
+
+it('uses Rejected for the compact history and its status filter while keeping the recorded payment', () => {
+  const reversedPayment = { ...payments[0], status: 3, amount: 5081 };
+  const { rerender } = render(<PaymentHistory compact payments={[reversedPayment]} />);
+
+  expect(screen.getByText('Rejected')).toBeVisible();
+  expect(screen.queryByText('Newest first')).not.toBeInTheDocument();
+  expect(screen.getByText('₹ 5,081')).toBeVisible();
+  expect(
+    mocks.table.columns.find((column: any) => column.id === 'status').enumOptions
+  ).toContainEqual(expect.objectContaining({ value: 3, label: 'Rejected' }));
+  expect(mocks.table.data[0].status).toBe(3);
+
+  rerender(<PaymentHistory payments={[reversedPayment]} />);
+  expect(screen.getByText('Reversed')).toBeVisible();
+});
 
 describe('fee detail payment history', () => {
   beforeEach(() => {

@@ -105,11 +105,11 @@ const mount = (data = preview, committed = false) =>
 describe('assignment review evidence', () => {
   it('shows canonical totals, skipped heads and every installment without hidden paging', () => {
     mount();
-    expect(screen.getByText('Final amount').nextElementSibling).toHaveTextContent('₹ 1,000');
-    expect(screen.getByText('Total fees').nextElementSibling).toHaveTextContent('₹ 1,200');
+    expect(screen.getByText('Total fees').nextElementSibling).toHaveTextContent('₹ 1,000');
+    expect(screen.getByText('Scheduled fees').nextElementSibling).toHaveTextContent('₹ 1,200');
     expect(screen.getByText('Proration reduction').nextElementSibling).toHaveTextContent('₹ 200');
     expect(screen.getByRole('group', { name: 'Assignment total calculation' })).toHaveTextContent(
-      /Total fees\s*₹ 1,200\s*−\s*Proration reduction\s*₹ 200\s*=\s*Final amount\s*₹ 1,000/
+      /Scheduled fees\s*₹ 1,200\s*−\s*Proration reduction\s*₹ 200\s*=\s*Total fees\s*₹ 1,000/
     );
     expect(screen.queryByText('Before service adjustment')).not.toBeInTheDocument();
     expect(screen.queryByText('Service reduction')).not.toBeInTheDocument();
@@ -230,7 +230,7 @@ describe('assignment review evidence', () => {
     expect(
       screen.queryByRole('table', { name: 'Tuition installments table' })
     ).not.toBeInTheDocument();
-    expect(screen.getByText('Final amount')).toBeVisible();
+    expect(screen.getByText('Total fees')).toBeVisible();
     expect(screen.getByText('School collection')).toBeVisible();
   });
 

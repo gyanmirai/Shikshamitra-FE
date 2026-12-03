@@ -30,7 +30,7 @@ function AdmissionProrationPolicySelect({
       value={controller.selectedPolicyVersionId ?? NO_POLICY}
       options={[
         ...(!state.defaultProrationPolicyVersionId
-          ? [{ value: NO_POLICY, label: 'No policy · Full charge' }]
+          ? [{ value: NO_POLICY, label: 'No proration policy' }]
           : []),
         ...policies.map((policy) => ({
           value: policy.policyVersionId,

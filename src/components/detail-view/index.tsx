@@ -12,6 +12,7 @@ export function DetailSection({
   helpText,
   action,
   children,
+  contentSpacing,
   sx,
   collapsible,
   defaultExpanded,
@@ -21,6 +22,7 @@ export function DetailSection({
   helpText?: string;
   action?: ReactNode;
   children: ReactNode;
+  contentSpacing?: number;
   sx?: SxProps<Theme>;
   collapsible?: boolean;
   defaultExpanded?: boolean;
@@ -35,6 +37,7 @@ export function DetailSection({
       iconContainerSize={28}
       descriptionTooltip={helpText}
       action={action}
+      contentSpacing={contentSpacing}
       sx={[
         {
           minWidth: 0,

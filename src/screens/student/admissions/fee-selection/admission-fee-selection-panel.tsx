@@ -565,6 +565,7 @@ export default function AdmissionFeeSelectionPanel({
                   query.isError || query.isFetching || editorBlocked || continuing || showEditor
                 }
                 onOpenChange={collectionOpenChanged}
+                closeOnSuccess={mode === 'admissions'}
                 stretch={workspaceLayout}
                 currentStageName={currentStageName}
                 collectionNoticeShown={collectionNoticeShown}

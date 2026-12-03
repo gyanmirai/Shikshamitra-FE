@@ -1,9 +1,10 @@
 import type { AttendanceStudent } from 'src/redux/student/take-attendance/attendance-types';
 
 import { AttendanceStatus } from 'src/enums/student-attendace-status';
+import { formatStudentName } from 'src/utils/format-student-name';
 
 export const attendanceStudentName = (student: AttendanceStudent) =>
-  [student.firstName, student.middleName, student.lastName].filter(Boolean).join(' ') || 'Student';
+  formatStudentName(student.firstName, student.middleName, student.lastName) || 'Student';
 
 export const normalizeAttendanceRows = (rows: AttendanceStudent[]): AttendanceStudent[] =>
   rows.map((row) => ({

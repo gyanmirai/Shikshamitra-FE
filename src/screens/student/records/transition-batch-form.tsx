@@ -10,6 +10,7 @@ import type {
 } from 'src/redux/student/records/student-record-transitions-api';
 
 import dayjs from 'dayjs';
+import { formatStudentName } from 'src/utils/format-student-name';
 import * as Yup from 'yup';
 import { getIn, useFormik } from 'formik';
 import { useSelector } from 'react-redux';
@@ -320,7 +321,7 @@ export default function TransitionBatchForm({ onSubmitted }: { onSubmitted: () =
       {
         studentId: student.studentId,
         studentName:
-          [student.firstName, student.middleName, student.lastName].filter(Boolean).join(' ') ||
+          formatStudentName(student.firstName, student.middleName, student.lastName) ||
           'Restricted identity',
         outcome: 'Promote',
         effectiveDate: dayjs().format('YYYY-MM-DD'),

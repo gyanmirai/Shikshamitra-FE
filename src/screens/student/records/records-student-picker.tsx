@@ -1,6 +1,7 @@
 import type { StudentDirectoryItem } from 'src/redux/student/records/student-records-types';
 
 import { useDebounceEffect } from 'src/hooks/use-debounce';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { Stack, Button, TextField, Autocomplete } from '@mui/material';
 import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
@@ -65,7 +66,7 @@ export default function RecordsStudentPicker({
           : null))
       : localSelection;
   const studentLabel = (student: StudentDirectoryItem) =>
-    `${[student.firstName, student.middleName, student.lastName].filter(Boolean).join(' ') || 'Restricted identity'}${student.grNumber ? ` · ${student.grNumber}` : ''}`;
+    `${formatStudentName(student.firstName, student.middleName, student.lastName) || 'Restricted identity'}${student.grNumber ? ` · ${student.grNumber}` : ''}`;
   useEffect(() => {
     if (!selectedId) displayedStudentId.current = '';
     else if (onSearchInput && selection && displayedStudentId.current !== selectedId) {
@@ -127,9 +128,7 @@ export default function RecordsStudentPicker({
             <li key={key} {...optionProps}>
               <Stack>
                 <span>
-                  {[student.firstName, student.middleName, student.lastName]
-                    .filter(Boolean)
-                    .join(' ') || 'Restricted identity'}
+                  {formatStudentName(student.firstName, student.middleName, student.lastName) || 'Restricted identity'}
                 </span>
                 <span>
                   {student.grNumber || student.grNo || '—'} ·{' '}

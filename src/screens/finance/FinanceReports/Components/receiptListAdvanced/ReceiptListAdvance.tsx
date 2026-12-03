@@ -4,6 +4,7 @@ import type { RootState } from 'src/redux/store';
 import type { Board, Medium, Division, Standards, Organization } from 'src/types/school';
 
 import dayjs from 'dayjs';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { useFormik } from 'formik';
 import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
@@ -406,7 +407,7 @@ const ReceiptListAdvance = () => {
       { id: 'all', name: 'All' },
       ...(students || []).map((s: any) => ({
         id: s.id,
-        name: `${s.firstName} ${s.lastName}`,
+        name: formatStudentName(s.firstName, s.lastName),
         grNo: s.grNo ?? s.grNumber,
         rollNo: s.rollNo,
       })),

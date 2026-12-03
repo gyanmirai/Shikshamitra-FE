@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
 import { act, render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
@@ -12,7 +13,19 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
     return { ...result, currentData: 'currentData' in result ? result.currentData : result.data };
   },
 }));
-vi.mock('src/redux/finance/ChargeManagement/chargeApi', () => ({ useGetChargesQuery: vi.fn() }));
+vi.mock('src/redux/finance/ChargeManagement/chargeApi', () => ({
+  useGetChargesQuery: vi.fn(),
+  useGetChargeCategoryOptionsQuery: () => ({
+    currentData: [{ id: 'trip', name: 'Trips' }],
+  }),
+}));
+vi.mock('src/components/custom-date-range-picker', () => ({
+  CustomDateRangePicker: ({ onChange }: { onChange: (value: [dayjs.Dayjs, dayjs.Dayjs]) => void }) => (
+    <button type="button" onClick={() => onChange([dayjs('2026-12-10'), dayjs('2026-12-10')])}>
+      Apply due date
+    </button>
+  ),
+}));
 vi.mock('src/screens/finance/ChargesManagement/useChargePermissions', () => ({
   useChargePermissions: () => ({
     canAdd: true,
@@ -117,7 +130,7 @@ describe('Charge lifecycle inbox', () => {
     }));
   });
 
-  it('uses the page Add Charge action below the empty message', () => {
+  it('places the page Add Charge action with the tabs and repeats it below the empty message', () => {
     mocks.query.mockReturnValue({ data: { items: [], totalCount: 0 } });
     const openCharge = vi.fn();
     render(
@@ -131,6 +144,14 @@ describe('Charge lifecycle inbox', () => {
         }
       />
     );
+
+    const statusCard = screen.getByRole('tablist').closest<HTMLElement>('.MuiCard-root')!;
+    expect(within(statusCard).getByRole('button', { name: 'Add Charge' })).toBeVisible();
+    expect(
+      within(screen.getByRole('region', { name: 'Fee filters' })).queryByRole('button', {
+        name: 'Add Charge',
+      })
+    ).not.toBeInTheDocument();
 
     const emptyMessage = screen.getByText('No charges found.');
     const emptyAction = within(emptyMessage.parentElement!).getByRole('button', {
@@ -156,6 +177,41 @@ describe('Charge lifecycle inbox', () => {
     expect(screen.getByText('Completed', { selector: 'span' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Rejected 1' }));
     await waitFor(() => expect(mocks.query.mock.lastCall?.[0].params.status).toBe(3));
+  });
+
+  it('combines charge filters with search and tabs and clears them without clearing search', () => {
+    render(<ChargesTable {...props} selectedTab={0} />);
+    const request = () => mocks.query.mock.lastCall?.[0].params;
+    const category = screen.getByRole('combobox', { name: /Charge Category/ });
+    expect(category).toHaveTextContent('All Categories');
+    act(() => {
+      mocks.table.mock.lastCall?.[0].onServerSearch('school');
+      mocks.table.mock.lastCall?.[0].onServerPagination(3, 20);
+    });
+
+    fireEvent.mouseDown(category);
+    fireEvent.click(screen.getByRole('option', { name: 'Trips' }));
+    expect(request()).toMatchObject({ search: 'school', chargeCategoryId: 'trip', page: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply due date' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Completed 2' }));
+    expect(request()).toMatchObject({
+      status: 2,
+      search: 'school',
+      chargeCategoryId: 'trip',
+      dueDateFrom: dayjs('2026-12-10').toISOString(),
+      dueDateBefore: dayjs('2026-12-11').toISOString(),
+      page: 1,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear charge filters' }));
+    expect(category).toHaveTextContent('All Categories');
+    expect(request()).toMatchObject({
+      status: 2,
+      search: 'school',
+      chargeCategoryId: undefined,
+      dueDateFrom: undefined,
+      dueDateBefore: undefined,
+    });
   });
 
   it('permits approval and rejection only for pending rows with server actions', () => {

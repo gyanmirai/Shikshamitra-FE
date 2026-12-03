@@ -46,9 +46,16 @@ export function AssignmentStructureFacts({
           {optionalCount > 0 && <Label>{optionalCount} optional</Label>}
         </Stack>
       )}
-      <Typography variant="subtitle2" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-        {candidate.total == null ? '—' : formatNumber(candidate.total, 'INR')}
-      </Typography>
+      {candidate.total != null && (
+        <Stack direction="row" spacing={1} alignItems="baseline">
+          <Typography variant="caption" color="text.secondary">
+            Published fixed fees
+          </Typography>
+          <Typography variant="subtitle2" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+            {formatNumber(candidate.total, 'INR')}
+          </Typography>
+        </Stack>
+      )}
     </Stack>
   );
 }

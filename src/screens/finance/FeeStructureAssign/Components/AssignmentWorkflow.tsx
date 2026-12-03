@@ -67,8 +67,12 @@ import OptionalFeeServiceRestart from './OptionalFeeServiceRestart';
 import PreparedAssignmentHandoff from './PreparedAssignmentHandoff';
 import { assignmentCurrencyTotals } from './assignmentReviewPresentation';
 import { assignmentEditRequest, assignmentEditReasonError } from './assignmentEditRequest';
-import { assignmentYearBounds, assignmentServiceDateError } from './assignmentServiceDates';
 import AssignmentForm, { assignmentBatchGrid, AssignmentPreviewDialog } from './AssignmentForm';
+import {
+  assignmentYearBounds,
+  assignmentBoardBounds,
+  assignmentServiceDateError,
+} from './assignmentServiceDates';
 import {
   assignmentInputError,
   assignmentPolicyError,
@@ -485,14 +489,7 @@ function AssignmentEditor({
     { skip: !academicYearId || viewing || !canAssign }
   );
   const serviceBounds = (candidate?: AssignmentCandidate) =>
-    assignmentYearBounds(
-      candidate && {
-        id: candidate.academicYearId,
-        startDate: candidate.boardStartDate,
-        endDate: candidate.boardEndDate,
-      },
-      academicYearId
-    ) ?? academicYearBounds;
+    assignmentBoardBounds(candidate, academicYearId) ?? academicYearBounds;
   const missingStructure = isFinancePrerequisiteMissing({
     ...candidates,
     options: candidates.currentData,
@@ -940,7 +937,7 @@ function AssignmentEditor({
         canRestartOptionalService={canRestartOptionalService}
         canOverridePolicies={canOverridePolicies}
         canChangeVariableFees={canAssign && canOverrideDates && students[0]?.isActive !== false}
-        onEditFees={
+        onEditAssignment={
           canEditAssignedStructure && assigned.data.canEditStructure !== false
             ? () => setCorrectionRequested(true)
             : undefined
@@ -1388,6 +1385,15 @@ function AssignmentEditor({
                           yearBounds={serviceBounds(candidate)}
                           validationBounds={academicYearBounds}
                           showErrors={showInputErrors}
+                          calculateQuote={
+                            !isBulk &&
+                            !editAssignedStructure &&
+                            !assignmentInputError(candidate, request) &&
+                            !assignmentServiceDateError(candidate, request, academicYearBounds) &&
+                            !assignmentPolicyError(candidate, request) &&
+                            !policyReasonMissing(candidate, request)
+                          }
+                          showSelectedFees={!isBulk}
                           flat
                           optionalServiceAction={(feeHeadId) => {
                             if (!savedServiceAssignment) return null;
