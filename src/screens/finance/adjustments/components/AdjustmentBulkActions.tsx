@@ -70,7 +70,7 @@ export default function AdjustmentBulkActions({ lines, selectedIds, entries, onA
       <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1} sx={{ mt: 0.75 }}>
         <Typography variant="caption" color={error ? 'error' : 'text.secondary'} component="p"
           role={error ? 'alert' : undefined} sx={{ m: 0 }}>
-          {error || `${selectedIds.length} installments checked. Amount actions select eligible rows when none are checked and leave one unpaid line to receive the transfer.`}
+          {error || `${selectedIds.length} installments checked. Check the installments to adjust, or leave them unchecked to select eligible installments automatically.`}
         </Typography>
         <Button type="button" size="small" variant="outlined" color="inherit"
           startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}

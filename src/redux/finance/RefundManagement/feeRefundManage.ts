@@ -128,6 +128,8 @@ export interface PagedRefundResult {
 }
 
 export interface RefundEligibilityMonthDto {
+  /** Collection status of the source installment; unrelated to refund workflow status. */
+  status?: number | string | null;
   chargeName?: string | null;
   dueFeeId: string | null;
   chargeId?: string | null;
@@ -229,6 +231,7 @@ export interface ResolveRefundPayoutInput {
 }
 
 export interface GetFeeRefundsInput {
+  awaitingMyReview?: boolean;
   academicYearId?: string;
   studentId?: string;
   financeExternalSourceLinkId?: string;

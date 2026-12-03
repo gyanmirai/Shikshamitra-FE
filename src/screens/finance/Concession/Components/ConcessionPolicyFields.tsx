@@ -4,7 +4,7 @@ import type {
 } from 'src/redux/finance/ConcessionManagement/types';
 
 import { useId, useState } from 'react';
-import { Stack, IconButton, InputAdornment } from '@mui/material';
+import { Stack, IconButton, InputAdornment, CircularProgress } from '@mui/material';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import CustomTooltip from 'src/components/custom-tooltip';
@@ -12,12 +12,14 @@ import { concessionBenefitBlockerMessage } from 'src/utils/concession-benefit-bl
 import CustomSelect from 'src/components/custom-select';
 import ShakingTextField from 'src/components/shaking-text-field';
 
-import ConcessionRequestPolicyDialog from './ConcessionRequestPolicyDialog';
+import FinancePolicyDetailsDrawer from '../../policies/components/FinancePolicyDetailsDrawer';
 
 type Props = {
   policies: ConcessionPolicyOption[];
   types: { id: string; name: string; benefitBlocker?: ConcessionBenefitBlocker | null }[];
   policyVersionId: string;
+  academicYearId?: string;
+  academicYearName?: string;
   typeId: string;
   onPolicyChange: (policy?: ConcessionPolicyOption) => void;
   onTypeChange: (id: string) => void;
@@ -27,6 +29,7 @@ type Props = {
   policyHelperText?: string;
   typeError?: boolean;
   typeHelperText?: string;
+  policyLoading?: boolean;
   policyDisabled?: boolean;
   typeDisabled?: boolean;
 };
@@ -35,6 +38,8 @@ export default function ConcessionPolicyFields({
   policies,
   types,
   policyVersionId,
+  academicYearId = '',
+  academicYearName = '',
   typeId,
   onPolicyChange,
   onTypeChange,
@@ -44,6 +49,7 @@ export default function ConcessionPolicyFields({
   policyHelperText,
   typeError = false,
   typeHelperText,
+  policyLoading = false,
   policyDisabled = false,
   typeDisabled = false,
 }: Props) {
@@ -54,11 +60,16 @@ export default function ConcessionPolicyFields({
   );
   const policyHelperId = `${fieldId}-policy-help`;
   const typeHelperId = `${fieldId}-type-help`;
+  const policyLoadingLabel = 'Loading concession policies';
+  const showPolicyPlaceholder = policyLoading && policies.length === 0;
   const selectedTypeBlocker = types.find((type) => type.id === typeId)?.benefitBlocker;
   const typeFeedback = concessionBenefitBlockerMessage(selectedTypeBlocker) || typeHelperText;
   return (
     <Stack
       sx={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))',
+        alignItems: 'start',
         gap: 1.5,
         '& > *': { minWidth: 0 },
       }}
@@ -69,6 +80,12 @@ export default function ConcessionPolicyFields({
           size="small"
           fullWidth
           isSearch
+          isLoading={showPolicyPlaceholder}
+          formControlProps={
+            showPolicyPlaceholder
+              ? { role: 'status', 'aria-label': policyLoadingLabel, 'aria-busy': true }
+              : undefined
+          }
           name="concessionPolicyId"
           id={`${fieldId}-policy`}
           labelId={`${fieldId}-policy-label`}
@@ -82,7 +99,11 @@ export default function ConcessionPolicyFields({
           }))}
           value={policyVersionId}
           endAdornment={
-            selectedPolicy ? (
+            policyLoading ? (
+              <InputAdornment position="end" sx={{ mr: 2.5 }}>
+                <CircularProgress size={16} color="inherit" aria-label={policyLoadingLabel} />
+              </InputAdornment>
+            ) : selectedPolicy ? (
               <InputAdornment position="end" sx={{ mr: 2.5 }}>
                 <CustomTooltip title="View selected concession policy" placement="right">
                   <IconButton
@@ -102,12 +123,12 @@ export default function ConcessionPolicyFields({
               </InputAdornment>
             ) : undefined
           }
-          sx={selectedPolicy ? { '& .MuiSelect-select': { pr: 8 } } : undefined}
+          sx={policyLoading || selectedPolicy ? { '& .MuiSelect-select': { pr: 8 } } : undefined}
           onChange={(id) =>
             onPolicyChange(policies.find((policy) => policy.concessionPolicyVersionId === id))
           }
           onBlur={onPolicyBlur}
-          disabled={policyDisabled}
+          disabled={policyDisabled || policyLoading}
           error={policyError}
           helperText={policyHelperText}
           helperTextProps={{ id: policyHelperId }}
@@ -148,8 +169,27 @@ export default function ConcessionPolicyFields({
         />
       </ShakingTextField>
       {viewPolicy && selectedPolicy && (
-        <ConcessionRequestPolicyDialog
-          policy={selectedPolicy}
+        <FinancePolicyDetailsDrawer
+          open
+          showVersionBadge
+          policy={{
+            id: selectedPolicy.concessionPolicyId,
+            policyName: selectedPolicy.policyName,
+            policyCode: selectedPolicy.policyCode,
+            policyType: 'concession',
+            academicYearId,
+            academicYearName,
+            // The request context supplies active, eligible policy versions.
+            status: 'Active',
+            version: selectedPolicy.version,
+            isDefault: selectedPolicy.isDefault,
+            effectiveFrom: null,
+            effectiveTo: null,
+            updatedBy: '',
+            updatedAt: '',
+          }}
+          // Keep the request's exact version; fetching the current policy could show newer rules.
+          policyDetails={{ ...selectedPolicy, description: '—' }}
           onClose={() => setViewPolicy(false)}
         />
       )}

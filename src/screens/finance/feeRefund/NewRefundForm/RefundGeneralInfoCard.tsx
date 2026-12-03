@@ -1,4 +1,5 @@
 import type { RootState } from 'src/redux/store';
+import type { StudentLookupItem } from 'src/redux/student';
 
 import { useSelector } from 'react-redux';
 import { useMemo, useState, useEffect } from 'react';
@@ -9,18 +10,21 @@ import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { useLazyGetClassByMediumQuery } from 'src/redux/class/classApi';
 import { FinanceFieldSkeleton } from 'src/screens/finance/components/FinanceFormSkeleton';
+import { renderFinanceStudentOption } from 'src/screens/finance/components/FinanceStudentOption';
 
 import type { RefundFormik } from './types';
 
 interface RefundGeneralInfoCardProps {
   formik: RefundFormik;
   disabled?: boolean;
+  onStudentChange?: (student: StudentLookupItem | null) => void;
   scopeOptions?: import('src/redux/finance/financeWorkContextApi').FinanceScopeOption[] | null;
 }
 
 const RefundGeneralInfoCard: React.FC<RefundGeneralInfoCardProps> = ({
   formik,
   disabled = false,
+  onStudentChange,
   scopeOptions = null,
 }): React.ReactElement => {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
@@ -30,7 +34,10 @@ const RefundGeneralInfoCard: React.FC<RefundGeneralInfoCardProps> = ({
   const [mediums, setMediums] = useState<any[]>([]);
   const [allDivisions, setAllDivisions] = useState<any[]>([]);
 
-  const [getClassByMedium, { data: classes, isLoading: classLoading }] = useQueryAndMutation({
+  const [
+    getClassByMedium,
+    { data: classes, isLoading: classLoading, isFetching: classFetching },
+  ] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useLazyGetClassByMediumQuery,
   });
@@ -224,7 +231,7 @@ const RefundGeneralInfoCard: React.FC<RefundGeneralInfoCardProps> = ({
             label="Class *"
             disabled={disabled || !values.mediumId}
             options={scopedClasses}
-            isLoading={classLoading}
+            isLoading={classLoading || classFetching}
             labelKey="name"
             valueKey="id"
             value={values.standardId}
@@ -250,6 +257,7 @@ const RefundGeneralInfoCard: React.FC<RefundGeneralInfoCardProps> = ({
         <ShakingTextField error={!!(touched.divisionId && errors.divisionId)}>
           <CustomSelect
             label="Division *"
+            isLoading={classLoading || classFetching}
             disabled={disabled || !values.standardId}
             options={allDivisions}
             labelKey="name"
@@ -297,17 +305,15 @@ const RefundGeneralInfoCard: React.FC<RefundGeneralInfoCardProps> = ({
               }
               isOptionEqualToValue={(option, value) => option.studentId === value.studentId}
               onChange={(_e, value: any) => {
+                onStudentChange?.(value);
                 setFieldValue('studentId', value?.studentId || '');
                 setFieldTouched('studentId', false);
                 setFieldValue('studentName', value?.name || '');
                 setFieldValue('feeHeadRefunds', []);
               }}
               getOptionLabel={(option: any) => option.name || ''}
-              renderOption={(props, option: any) => (
-                <li {...props} key={option.studentId}>
-                  {option.name}
-                </li>
-              )}
+              getOptionKey={(option) => option.studentId}
+              renderOption={(props, option) => renderFinanceStudentOption(props, option)}
               renderInput={(params) => (
                 <TextField
                   {...params}

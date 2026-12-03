@@ -337,7 +337,8 @@ it.each(['Combined', 'Separate'])(
     expect(screen.queryByText('v1')).toBeNull();
     expect(screen.queryByText('Version 3')).toBeNull();
     expect(screen.queryByText('Default selection')).toBeNull();
-    expect(screen.getAllByRole('img', { name: 'Default policy' })).toHaveLength(2);
+    expect(screen.getAllByText('Default', { exact: true })).toHaveLength(1);
+    expect(screen.queryByRole('img', { name: 'Default policy' })).toBeNull();
     const general = screen.getByRole('heading', { name: 'General Information' }).closest('section')!;
     expect(within(general).getByText('Policy name')).toBeVisible();
     expect(within(general).getByText('Academic year')).toBeVisible();

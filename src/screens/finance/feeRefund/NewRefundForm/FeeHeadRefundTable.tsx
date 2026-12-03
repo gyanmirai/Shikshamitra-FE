@@ -8,7 +8,7 @@ import { alpha, useTheme } from '@mui/material/styles';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { Box, Alert, Button, Typography, FormHelperText } from '@mui/material';
-import { FeeMonth, FeeCollectionStatusType } from 'src/enums/fee-collection-type';
+import { FeeMonth } from 'src/enums/fee-collection-type';
 import { useGetAdjustmentEligibilityQuery } from 'src/redux/finance/adjustments/adjustmentApi';
 import { useGetRefundEligibilityQuery } from 'src/redux/finance/RefundManagement/feeRefundManage';
 import AdjustmentBulkActions from '../../adjustments/components/AdjustmentBulkActions';
@@ -21,6 +21,7 @@ import RefundTableSkeleton from './feeHeadRefundTable/RefundTableSkeleton';
 import FinancePrerequisiteState from '../../components/FinancePrerequisiteState';
 import { isFinancePrerequisiteMissing } from '../../components/financePrerequisites';
 import { useRefreshFinancePrerequisites } from '../../hooks/useRefreshFinancePrerequisites';
+import { parseFeeCollectionStatus } from '../../FeeCollection/FeeCollectionComponent/feeLedgerStatus';
 
 import type { IMonthItem, RefundFormik, IFeeHeadPayment } from './types';
 
@@ -173,13 +174,7 @@ const FeeHeadRefundTable: React.FC<FeeHeadRefundTableProps> = ({
           refunded,
           refundable,
           concession,
-          status: isAdj && 'status' in m && typeof m.status === 'number'
-            ? m.status as FeeCollectionStatusType
-            : m.paid >= m.total
-              ? FeeCollectionStatusType.Paid
-              : m.paid > 0
-                ? FeeCollectionStatusType.Pending
-                : FeeCollectionStatusType.Pending,
+          status: parseFeeCollectionStatus(m.status),
         };
       }),
     }));
@@ -552,7 +547,7 @@ const FeeHeadRefundTable: React.FC<FeeHeadRefundTableProps> = ({
 
       {/* ── Validation error ── */}
       {showError && errorMessage && (
-        <FormHelperText error role="alert" sx={{ mb: 1 }}>
+        <FormHelperText error role="alert" sx={{ mb: isAdj && compact ? 0 : 1 }}>
           {errorMessage}
         </FormHelperText>
       )}

@@ -27,7 +27,7 @@ const MESSAGES: Record<string, string> = {
   'Finance:Concession:010032':
     'Concession amount must be a whole rupee. Enter ₹1 or more for the affected installment.',
   'Finance:Concession:010033':
-    'This concession request cannot be edited in its current status. Only draft requests can be edited.',
+    'This change is unavailable in the concession request’s current status.',
   'Finance:Concession:010034':
     'This student already has an approved benefit for this concession type in this academic year. Another benefit cannot be requested or approved.',
   'Finance:Concession:020002':
@@ -62,7 +62,7 @@ export function concessionRequestErrorMessage(code: unknown, data?: Record<strin
       ].includes(status)
     ) {
       return code.endsWith('010033')
-        ? `This concession request cannot be edited because its status is ${status}. Only draft requests can be edited.`
+        ? `This change is unavailable because the concession request status is ${status}.`
         : `This action is not allowed because the concession request’s status is ${status}. Refresh and review the request.`;
     }
   }

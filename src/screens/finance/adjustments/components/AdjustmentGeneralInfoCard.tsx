@@ -1,4 +1,5 @@
 import { FinanceFieldSkeleton } from 'src/screens/finance/components/FinanceFormSkeleton';
+import { renderFinanceStudentOption } from 'src/screens/finance/components/FinanceStudentOption';
 import type { RootState } from 'src/redux/store';
 import type { FormikProps } from 'formik';
 
@@ -224,6 +225,7 @@ const AdjustmentGeneralInfoCard: React.FC<{
             required
             label="Division"
             name="divisionId"
+            isLoading={classLoading || classFetching}
             disabled={!values.standardId}
             options={allDivisions}
             labelKey="name"
@@ -262,11 +264,8 @@ const AdjustmentGeneralInfoCard: React.FC<{
                 setFieldValue('feeHeadRefunds', []);
               }}
               getOptionLabel={(option: any) => option.name || ''}
-              renderOption={(props, option: any) => (
-                <li {...props} key={option.studentId}>
-                  {option.name}
-                </li>
-              )}
+              getOptionKey={(option: any) => option.studentId}
+              renderOption={renderFinanceStudentOption}
               renderInput={(params) => (
                 <TextField
                   {...params}

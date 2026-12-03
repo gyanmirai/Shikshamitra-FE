@@ -110,8 +110,24 @@ export interface IStudentAdminTableProps {
   onViewConcession: (student: IStudentInfo) => void;
 }
 
+export interface ConcessionDecisionStudent {
+  studentName?: string;
+  name?: string;
+  grNumber?: string | number;
+  grNo?: string;
+  rollNo?: string | number;
+  standardName?: string;
+  divisionName?: string;
+}
+
 export interface IReasonApprovalFormProps {
   onClose: (e: any, isSubmit: boolean) => void;
-  mode: string;
-  selectedConcession?: IStudentInfo | null;
+  mode?: string;
+  selectedConcession?: (ConcessionDecisionStudent &
+    { concessionTypeName?: string } &
+    Pick<
+      IStudentInfo,
+      'studentConcessionTypeRequestId' | 'concessionRequestId' | 'id' | 'concurrencyStamp'
+    >) | null;
+  asDialog?: boolean;
 }

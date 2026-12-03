@@ -7,6 +7,13 @@ export enum AdjustmentStatusEnum {
   Cancelled = 4,
 }
 
+/** Matches backend FeeAdjustmentKind numeric values. */
+export enum AdjustmentKind {
+  PaidCredit = 0,
+  UnpaidTransfer = 1,
+  InstallmentReduction = 2,
+}
+
 export enum AdjustmentType {
   FeeCorrection = 1,
   OverpaymentAdjustment = 2,

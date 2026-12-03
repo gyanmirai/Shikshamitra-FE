@@ -7,7 +7,6 @@ import { useState, useEffect } from 'react';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import CustomSelect from 'src/components/custom-select';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -16,6 +15,7 @@ import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions
 import { Stack, Alert, Paper, Button, Checkbox, Typography } from '@mui/material';
 import { useAssignmentStudentsQuery } from 'src/redux/finance/studentFeeAssignment';
 import { serializeFinanceTableFilters } from 'src/screens/finance/components/financeTableQuery';
+import FinanceClassDivisionFilter from 'src/screens/finance/components/FinanceClassDivisionFilter';
 import FinanceAcademicContextFilter from 'src/screens/finance/components/FinanceAcademicContextFilter';
 import {
   ALL_CLASS_OPTION,
@@ -181,27 +181,19 @@ export default function FeeStructureAssignTable({
             selectedMedium={context.selectedMedium}
             onBoardChange={context.setSelectedBoard}
             onMediumChange={context.setSelectedMedium}
-            selectSx={{ width: { xs: 'calc(50% - 4px)', sm: 248 }, minWidth: 0 }}
+            isLoading={context.academicOptionsLoading}
+            selectSx={{ width: { xs: 'calc(50% - 4px)', sm: '100%' }, maxWidth: 180 }}
           />
-          <CustomSelect
-            label="Class"
-            formControlProps={{ sx: { width: { xs: 'calc(50% - 4px)', sm: 248 }, minWidth: 0 } }}
-            options={context.classOptions}
-            value={context.selectedStandardId}
-            onChange={(v) => context.setSelectedStandardId(String(v))}
-            labelKey="name"
-            valueKey="id"
-            isLoading={context.classesLoading}
-          />
-          <CustomSelect
-            label="Division"
-            formControlProps={{ sx: { width: { xs: 'calc(50% - 4px)', sm: 248 }, minWidth: 0 } }}
-            options={context.divisionOptions}
-            value={context.selectedDivisionId}
-            onChange={(v) => context.setSelectedDivisionId(String(v))}
-            labelKey="name"
-            valueKey="id"
-            disabled={context.isDivisionDisabled}
+          <FinanceClassDivisionFilter
+            classOptions={context.classOptions}
+            divisionOptions={context.divisionOptions}
+            selectedStandardId={context.selectedStandardId}
+            selectedDivisionId={context.selectedDivisionId}
+            isDivisionDisabled={context.isDivisionDisabled}
+            onClassChange={context.setSelectedStandardId}
+            onDivisionChange={context.setSelectedDivisionId}
+            classesLoading={context.classesLoading}
+            selectSx={{ width: { xs: 'calc(50% - 4px)', sm: '100%' }, maxWidth: 180 }}
           />
         </Stack>
       </Paper>

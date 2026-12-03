@@ -2,9 +2,10 @@
 
 import type { IData, IColumn } from 'src/components/customizabaleTable/types';
 import type { ReactNode } from 'react';
+import type { FeeReceiptPreviewInput } from 'src/redux/feeCollection/feeCollection';
 
 import dayjs from 'dayjs';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
@@ -18,6 +19,7 @@ import { DetailField, DetailSection } from 'src/screens/finance/components/detai
 
 import { collectionPaymentDetails } from '../collectionPaymentDetails';
 import { paymentMethodsConfig } from '../../Components/paymentConfigMethods';
+import FeeCollectionReceiptPreviewDialog from './FeeCollectionReceiptPreviewDialog';
 import {
   allocatePayment,
   selectedChargesInOrder,
@@ -32,6 +34,8 @@ export interface FeeCollectionPreviewDialogProps {
   open: boolean;
   onClose: () => void;
   onConfirm: () => void;
+  onPreviewReceipt?: () => void;
+  receiptPreviewInput?: FeeReceiptPreviewInput;
   loading?: boolean;
   formValues: FeeCollectionFormValues;
   student: IStudentFee | null;
@@ -48,6 +52,8 @@ const FeeCollectionPreviewDialog = ({
   open,
   onClose,
   onConfirm,
+  onPreviewReceipt,
+  receiptPreviewInput,
   loading = false,
   formValues,
   student,
@@ -59,6 +65,7 @@ const FeeCollectionPreviewDialog = ({
   bankAccounts,
   completion,
 }: FeeCollectionPreviewDialogProps) => {
+  const [receiptDraftOpen, setReceiptDraftOpen] = useState(false);
   const paidAmount = useMemo(() => {
     const amount = Number(String(formValues.payment.amount || 0).replace(/[₹,\s]/g, ''));
     return Number.isNaN(amount) ? 0 : amount;
@@ -286,6 +293,23 @@ const FeeCollectionPreviewDialog = ({
             {formatNumber(unallocatedAmount, 'INR')} unallocated
           </Typography>
         )}
+        {onPreviewReceipt && (
+          <Button
+            type="button"
+            variant="outlined"
+            color="inherit"
+            disabled={loading}
+            onClick={() => {
+              onPreviewReceipt();
+              setReceiptDraftOpen(true);
+            }}
+            startIcon={<Iconify icon={GlobalIcons.receiptIcon} width={18} />}
+            size="small"
+            sx={{ mr: 'auto' }}
+          >
+            Preview receipt
+          </Button>
+        )}
         <Button
           type="button"
           variant="outlined"
@@ -315,6 +339,12 @@ const FeeCollectionPreviewDialog = ({
             : 'Record & issue provisional receipt'}
         </LoadingButton>
       </DialogActions>
+      {open && receiptDraftOpen && receiptPreviewInput && (
+        <FeeCollectionReceiptPreviewDialog
+          input={receiptPreviewInput}
+          onClose={() => setReceiptDraftOpen(false)}
+        />
+      )}
     </CustomDialog>
   );
 };

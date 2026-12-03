@@ -135,22 +135,26 @@ function Fixture() {
               }
             />
           ) : mode === 'reject-duplicate' ? (
-            <ReasonApprovalForm
-              key={revision}
-              mode="Reject"
-              selectedConcession={
-                {
-                  studentConcessionTypeRequestId: 'pending-1000',
-                  concurrencyStamp: 'pending-stamp',
-                } as any
-              }
-              onClose={(_event, saved) => {
-                if (saved)
+            !outcome && (
+              <ReasonApprovalForm
+                key={revision}
+                asDialog
+                selectedConcession={
+                  {
+                    studentConcessionTypeRequestId: 'pending-1000',
+                    concurrencyStamp: 'pending-stamp',
+                    studentName: 'Synthetic student',
+                  } as any
+                }
+                onClose={(_event, rejected) =>
                   setOutcome(
-                    'Pending request rejected; the existing approved benefit remains unchanged.'
-                  );
-              }}
-            />
+                    rejected
+                      ? 'Pending request rejected; the existing approved benefit remains unchanged.'
+                      : 'Pending request left unchanged.'
+                  )
+                }
+              />
+            )
           ) : (
             <ConcessionRequestForm
               key={revision}
@@ -168,12 +172,15 @@ function Fixture() {
               defaultDivisionId="division"
               editData={isNewFormScenario(mode) ? undefined : ({ id: 'request' } as any)}
               onClose={(_event, saved) => {
-                if (saved)
+                if (saved && mode === 'edit-pending') {
+                  setOutcome('Concession changes saved. Status remains Pending.');
+                } else if (saved) {
                   setOutcome(
                     commands.some((command) => ['submit', 'create-submit'].includes(command.action))
                       ? 'Concession submitted. Fixed concession: ₹1,000.'
                       : 'Concession draft saved.'
                   );
+                }
               }}
             />
           )}

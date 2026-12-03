@@ -402,6 +402,9 @@ interface CustomStepperWithFormikProps {
   backButtonProps?: ButtonProps;
   saveAndNextButtonProps?: ButtonProps;
   validateFinalStep?: boolean;
+  /** Top-level Formik fields checked when leaving this step. Save and final submit still validate all fields. */
+  stepValidationFields?: readonly string[];
+  showFinalButton?: boolean;
   validateForwardStepClick?: boolean;
   renderProgress?: (state: { busy: boolean; submitCurrentStep: () => void }) => React.ReactNode;
   progressDensity?: 'standard' | 'compact';
@@ -597,6 +600,8 @@ export const CustomStepperWithFormik: React.FC<CustomStepperWithFormikProps> = (
   backButtonProps = {},
   saveAndNextButtonProps = {},
   validateFinalStep = true,
+  stepValidationFields,
+  showFinalButton = true,
   validateForwardStepClick = false,
   renderProgress,
   progressDensity = 'standard',
@@ -633,15 +638,25 @@ export const CustomStepperWithFormik: React.FC<CustomStepperWithFormikProps> = (
   const isVertical = viewMode === 'vertical' && !isMobile;
   const compactProgress = !isVertical && progressDensity === 'compact';
   const hasExplicitCompletedSteps = Array.isArray(completedSteps);
+  const validateNavigation = async (isLastStep: boolean) => {
+    const validationErrors = await formik.validateForm();
+    if (isLastStep || !stepValidationFields) return validationErrors;
+
+    return Object.fromEntries(
+      Object.entries(validationErrors).filter(([field]) => stepValidationFields.includes(field))
+    );
+  };
+
   const submitCurrentStep = async () => {
     if (isBusy) return;
 
     setIsBackClick(false);
 
     const isLastStep = activeStep === steps.length - 1;
-    if (saveAndNextButtonProps.disabled || (isLastStep && disableSubmit)) return;
+    if (saveAndNextButtonProps.disabled || (isLastStep && (disableSubmit || !showFinalButton)))
+      return;
     if (shouldValidateCurrentStep(isLastStep, validateFinalStep)) {
-      const validationErrors = await formik.validateForm();
+      const validationErrors = await validateNavigation(isLastStep);
       const hasValidationErrors = Object.keys(validationErrors).length > 0;
 
       if (hasValidationErrors) {
@@ -705,7 +720,9 @@ export const CustomStepperWithFormik: React.FC<CustomStepperWithFormikProps> = (
       activeStep={activeStep}
       alternativeLabel={!isVertical && !compactProgress}
       orientation={isVertical ? 'vertical' : 'horizontal'}
-      connector={isVertical ? <ModernConnector /> : compactProgress ? undefined : <QontoConnector />}
+      connector={
+        isVertical ? <ModernConnector /> : compactProgress ? undefined : <QontoConnector />
+      }
       sx={
         isVertical
           ? {
@@ -840,7 +857,7 @@ export const CustomStepperWithFormik: React.FC<CustomStepperWithFormikProps> = (
                 if (!isClickable) return;
 
                 if (shouldValidateForwardStepClick(activeStep, index, validateForwardStepClick)) {
-                  const validationErrors = await formik.validateForm();
+                  const validationErrors = await validateNavigation(false);
                   if (Object.keys(validationErrors).length > 0) {
                     formik.setTouched(markTouchedFromErrors(validationErrors), true);
                     focusFirstFormikError(validationErrors);
@@ -854,7 +871,9 @@ export const CustomStepperWithFormik: React.FC<CustomStepperWithFormikProps> = (
               <CustomStepLabel
                 error={errors[index]}
                 sx={{
-                  ...(!compactProgress && { '& .MuiStepLabel-iconContainer': { display: 'block' } }),
+                  ...(!compactProgress && {
+                    '& .MuiStepLabel-iconContainer': { display: 'block' },
+                  }),
                 }}
                 // @ts-ignore
                 isdisabledlabel={`${isLabelDisabled}`}
@@ -903,9 +922,11 @@ export const CustomStepperWithFormik: React.FC<CustomStepperWithFormikProps> = (
       </Button>
       <Box display="flex" flexWrap="wrap" justifyContent="flex-end" gap={1} sx={{ ml: 'auto' }}>
         {showSaveButton && <Button {...mergedSaveButtonProps}>{saveButtonLabel}</Button>}
-        <Button {...mergedSaveAndNextButtonProps}>
-          {activeStep === steps.length - 1 ? finalButtonLabel : nextButtonLabel}
-        </Button>
+        {(showFinalButton || activeStep !== steps.length - 1) && (
+          <Button {...mergedSaveAndNextButtonProps}>
+            {activeStep === steps.length - 1 ? finalButtonLabel : nextButtonLabel}
+          </Button>
+        )}
       </Box>
     </Box>
   );

@@ -82,12 +82,15 @@ it('opens saved proration details from Fee Structure without editable preview co
     />
   );
   expect(screen.getByRole('heading', { name: 'Fee Head Configuration' })).toBeVisible();
+  expect(screen.getByRole('columnheader', { name: 'Early withdrawal' })).toBeVisible();
   expect(screen.getByRole('rowheader', { name: 'Tuition Fee' })).toBeVisible();
   expect(screen.getByText('Monthly proration')).toBeVisible();
   expect(screen.queryByText('v1')).toBeNull();
   expect(screen.queryByText('Version 1')).toBeNull();
   expect(screen.queryByText('Default selection')).toBeNull();
-  expect(screen.getAllByRole('img', { name: 'Default policy' })).toHaveLength(2);
+  expect(screen.getAllByRole('img', { name: 'Default policy' })).toHaveLength(1);
+  const titleRow = screen.getByRole('heading', { name: 'School proration' }).parentElement;
+  expect(titleRow).toContainElement(screen.getByText('Active'));
   expect(screen.queryByRole('heading', { name: 'Version & Audit Trail' })).toBeNull();
   expect(screen.queryByRole('heading', { name: 'Proration Preview' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Calculate proration preview' })).toBeNull();

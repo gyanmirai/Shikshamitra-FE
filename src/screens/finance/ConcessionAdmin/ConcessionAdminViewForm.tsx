@@ -1,43 +1,42 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
-import type { LabelColor } from 'src/components/label';
+import type { ConcessionApprovalPreview } from 'src/redux/finance/ConcessionManagement/types';
 
 import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
 import { varAlpha } from 'src/theme/styles';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
-import { useTheme } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { Scrollbar } from 'src/components/scrollbar';
 import { shikshaMitraToast } from 'src/components/toast';
-import { Cancel, CheckCircle } from '@mui/icons-material';
+import { CheckCircle } from '@mui/icons-material';
+import CancelButton from 'src/components/cancel-button';
 import CustomTooltip from 'src/components/custom-tooltip';
-import React, { useRef, useState, useEffect } from 'react';
 import { EmptyContent } from 'src/components/empty-content';
+import React, { useId, useRef, useState, useEffect } from 'react';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { financePermissions } from 'src/constants/finance-menu';
-import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { ConcessionStatusType } from 'src/enums/concession-status-type';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { isFinanceAdministratorSession } from 'src/utils/finance-admin-auto-approval';
 import DocumentPreviewDialog from 'src/components/preview-document/DocumentPreviewDialog';
+import FinanceListActionRow from 'src/screens/finance/components/FinanceListActionRow';
 import { useConcessionApprovalPreflight } from 'src/screens/finance/hooks/useConcessionApprovalPreflight';
 import {
   Box,
   Tab,
   Tabs,
   Card,
-  Grid,
+  Alert,
   Stack,
   Paper,
   Button,
   Skeleton,
-  TextField,
   Typography,
   IconButton,
   DialogActions,
@@ -45,7 +44,6 @@ import {
   CircularProgress,
 } from '@mui/material';
 import {
-  useRejectConcessionRequestMutation,
   useGetStudentConcessionDetailsQuery,
   useUploadConcessionDocumentsMutation,
   useDeleteConcessionApplicationMutation,
@@ -55,7 +53,10 @@ import {
 import ConcessionItemCard from './ConcessionItemCard';
 import ConcessionRequestDetails from './ConcessionRequestDetails';
 import StudentInformationAccordion from './StucentConcessionCard';
-import ConcessionFeeHeadApprovalView from './ConcessionFeeHeadApprovalView';
+import ReasonApprovalForm from '../Concession/Components/ConcessionRequestApprove';
+import ConcessionApprovalDialog from '../Concession/Components/ConcessionApprovalDialog';
+import ConcessionDialogStudentDetails from '../Concession/Components/ConcessionDialogStudentDetails';
+import { concessionStatusTab } from '../Concession/Components/concessionTablePresentation';
 import { canDecideConcession } from '../Concession/concessionDecisionEligibility';
 import {
   getFileAccept,
@@ -68,98 +69,6 @@ import type {
   IConcessionRequestItem,
   IViewConcessionRequestProps,
 } from './type';
-
-// ─── Reject Reason Dialog ─────────────────────────────────────────────────────
-
-interface IRejectDialogProps {
-  open: boolean;
-  onClose: () => void;
-  selectedItem: IConcessionRequestItem | null;
-}
-
-const RejectReasonDialog: React.FC<IRejectDialogProps> = ({ open, onClose, selectedItem }) => {
-  const [reason, setReason] = useState('');
-  const [reasonError, setReasonError] = useState('');
-  const commandKey = useRef('');
-
-  const [rejectConcession, { isLoading: isRejecting }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useRejectConcessionRequestMutation,
-  });
-
-  const handleReject = async () => {
-    if (!reason.trim() || reason.trim().length < 10) {
-      setReasonError('Reason must be at least 10 characters');
-      return;
-    }
-    setReasonError('');
-    const requestId = selectedItem?.studentConcessionTypeRequestId || selectedItem?.id;
-    if (!requestId) return;
-    await rejectConcession({
-      studentConcessionTypeRequestId: requestId,
-      body: {
-        message: reason.trim(),
-        requestConcurrencyStamp: selectedItem?.concurrencyStamp ?? '',
-        idempotencyKey: (commandKey.current ||= window.crypto.randomUUID()),
-      },
-    }).unwrap();
-    shikshaMitraToast.success({ message: 'Concession rejected successfully' });
-    setReason('');
-    commandKey.current = '';
-    onClose();
-  };
-
-  const handleClose = () => {
-    setReason('');
-    setReasonError('');
-    commandKey.current = '';
-    onClose();
-  };
-
-  return (
-    <>
-      <DialogScrollContent>
-        <ShakingTextField error={!!reasonError}>
-          <TextField
-            fullWidth
-            multiline
-            rows={3}
-            size="small"
-            label="Reason *"
-            value={reason}
-            onChange={(e) => {
-              setReason(e.target.value);
-              if (e.target.value.trim().length >= 10) setReasonError('');
-            }}
-            error={!!reasonError}
-            helperText={reasonError}
-          />
-        </ShakingTextField>
-      </DialogScrollContent>
-      <DialogActions sx={{ p: 2, boxShadow: 'var(--shadows-10)' }}>
-        <Button
-          variant="outlined"
-          size="small"
-          color="inherit"
-          onClick={handleClose}
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-        >
-          Close
-        </Button>
-        <LoadingButton
-          loading={isRejecting}
-          variant="contained"
-          size="small"
-          color="error"
-          onClick={handleReject}
-          startIcon={<Cancel fontSize="small" />}
-        >
-          Reject
-        </LoadingButton>
-      </DialogActions>
-    </>
-  );
-};
 
 // ─── Stat Card ─────────────────────────────────────────────────────────────────
 
@@ -206,19 +115,23 @@ interface IAdminDocumentDialogProps {
   open: boolean;
   onClose: () => void;
   item: IConcessionRequestItem;
+  student: IViewConcessionRequestProps['student'];
   /** Used as {id} in PUT /concession-request/{id}/documents */
   studentConcessionTypeRequestId: string;
   onRefresh?: () => void;
   canUpload: boolean;
+  canView: boolean;
 }
 
 const AdminDocumentDialog: React.FC<IAdminDocumentDialogProps> = ({
   open,
   onClose,
   item,
+  student,
   studentConcessionTypeRequestId,
   onRefresh,
   canUpload,
+  canView,
 }) => {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [uploadingDocId, setUploadingDocId] = useState<string | null>(null);
@@ -342,11 +255,10 @@ const AdminDocumentDialog: React.FC<IAdminDocumentDialogProps> = ({
       <CustomDialog
         open={open}
         handleClose={onClose}
-        title={
-          <Box display="flex" alignItems="center" gap={1}>
-            {item.concessionTypeName} — Documents
-          </Box>
-        }
+        title="Supporting Documents"
+        titleInfo={`Review the supporting documents for ${item.concessionTypeName}.`}
+        hasForm={false}
+        disableClose={isBusy}
         maxWidth="sm"
       >
         <input
@@ -359,6 +271,11 @@ const AdminDocumentDialog: React.FC<IAdminDocumentDialogProps> = ({
           )}
         />
         <DialogScrollContent>
+          {student && (
+            <Box sx={{ mb: 2 }}>
+              <ConcessionDialogStudentDetails student={student} />
+            </Box>
+          )}
           <Stack spacing={1}>
             {localDocs.length === 0 && (
               <Typography variant="body2" color="text.secondary" align="center" sx={{ py: 2 }}>
@@ -379,8 +296,15 @@ const AdminDocumentDialog: React.FC<IAdminDocumentDialogProps> = ({
                       : varAlpha(theme.palette.grey['500Channel'], 0.04),
                 }}
               >
-                <Box display="flex" justifyContent="space-between" alignItems="center">
-                  <Box>
+                <Stack
+                  direction="row"
+                  justifyContent="space-between"
+                  alignItems="center"
+                  useFlexGap
+                  flexWrap="wrap"
+                  gap={1}
+                >
+                  <Box sx={{ minWidth: 0, flex: '1 1 160px', overflowWrap: 'anywhere' }}>
                     <Typography variant="subtitle2" fontWeight={700}>
                       {doc.documentName}
                     </Typography>
@@ -400,16 +324,30 @@ const AdminDocumentDialog: React.FC<IAdminDocumentDialogProps> = ({
                       </Typography>
                     )}
                   </Box>
-                  <Box display="flex" gap={1} alignItems="center">
-                    {doc.isUploaded && doc.url && (
-                      <IconButton
-                        size="small"
-                        disabled={isBusy}
-                        onClick={() => setPreviewDoc({ url: doc.url!, name: doc.documentName })}
-                      >
-                        <Iconify icon="carbon:view-filled" />
-                      </IconButton>
-                    )}
+                  <Box display="flex" gap={1} alignItems="center" sx={{ ml: 'auto' }}>
+                    {doc.isUploaded &&
+                      doc.url &&
+                      (canView ||
+                        (canUpload &&
+                          doc.url !==
+                            originalDocs.find((original) => original.documentId === doc.documentId)
+                              ?.url)) && (
+                        <CustomTooltip title={`View ${doc.documentName}`}>
+                          <span>
+                            <IconButton
+                              size="small"
+                              aria-label={`View ${doc.documentName}`}
+                              disabled={isBusy}
+                              sx={{ '@media (pointer: coarse)': { width: 44, height: 44 } }}
+                              onClick={() =>
+                                setPreviewDoc({ url: doc.url!, name: doc.documentName })
+                              }
+                            >
+                              <Iconify icon={GlobalIcons.eye} />
+                            </IconButton>
+                          </span>
+                        </CustomTooltip>
+                      )}
                     {canUpload && (
                       <LoadingButton
                         size="small"
@@ -434,7 +372,7 @@ const AdminDocumentDialog: React.FC<IAdminDocumentDialogProps> = ({
                       </LoadingButton>
                     )}
                   </Box>
-                </Box>
+                </Stack>
                 {(doc.isRequired ?? true) && !doc.isUploaded && (
                   <FormHelperText
                     error
@@ -494,7 +432,24 @@ const AdminDocumentDialog: React.FC<IAdminDocumentDialogProps> = ({
   );
 };
 
-// ─── Concession Item Card ──────────────────────────────────────────────────────
+const STATUS_TABS = [
+  { value: 'pending', label: 'Pending', color: 'warning' },
+  { value: 'approved', label: 'Approved', color: 'success' },
+  { value: 'rejected', label: 'Rejected', color: 'error' },
+] as const;
+
+const requestGridSx = {
+  display: 'grid',
+  gap: 1,
+  alignItems: 'start',
+  gridTemplateColumns: 'minmax(0, 1fr)',
+  '@container (min-width: 600px)': {
+    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+  },
+  '@container (min-width: 900px)': {
+    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+  },
+};
 
 // ─── Main Component ────────────────────────────────────────────────────────────
 
@@ -504,7 +459,7 @@ const ViewConcessionRequest: React.FC<IViewConcessionRequestProps> = ({
   onEdit,
   onClose,
 }) => {
-  const theme = useTheme();
+  const statusId = useId();
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const currentUser = useSelector((state: RootState) => state.auth.user);
@@ -514,9 +469,12 @@ const ViewConcessionRequest: React.FC<IViewConcessionRequestProps> = ({
     permissions,
     financePermissions.fees.concessionActions.uploadDocument
   );
-  const [activeTab, setActiveTab] = useState('pending');
-  const { checkApprovalEligibility, isCheckingApproval, checkingRequestId } =
-    useConcessionApprovalPreflight();
+  const canViewDocuments = hasGrantedPermission(
+    permissions,
+    financePermissions.fees.concessionActions.viewDocument
+  );
+  const [activeTab, setActiveTab] = useState<(typeof STATUS_TABS)[number]['value']>('pending');
+  const { prepareApproval, isCheckingApproval } = useConcessionApprovalPreflight();
   const docDialog = useBoolean();
   const deleteDialog = useBoolean();
   const rejectDialog = useBoolean();
@@ -531,26 +489,32 @@ const ViewConcessionRequest: React.FC<IViewConcessionRequestProps> = ({
     setDetailSelection((previous) => (previous?.scopeKey === detailScopeKey ? previous : null));
   }, [detailScopeKey]);
   const deleteCommandKey = useRef('');
-  // approvalView drives the in-place fee-head-wise approval screen
-  const [approvalView, setApprovalView] = useState<{
+  const [approvalRequest, setApprovalRequest] = useState<{
     item: IConcessionRequestItem;
-    mode: 'Approve' | 'Reverse';
+    preview: ConcessionApprovalPreview;
+    requestId: string;
+    scopeKey: string;
   } | null>(null);
 
   const [deleteConcessionApplication, { isLoading: isDeleteLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useDeleteConcessionApplicationMutation,
   });
+  const hasScope = Boolean(student?.studentId && currentYear?.id);
   const {
-    data,
-    isLoading: isLoadingConcessionData,
-    isFetching: isFetchingConcessionData,
+    currentData: data,
+    isFetching,
+    isError,
+    refetch,
   } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetStudentConcessionDetailsQuery,
     params: { studentId: student?.studentId, academicYearId: currentYear?.id },
-    options: { skip: !student?.studentId || !currentYear?.id },
-  }) as { data: any; isLoading: boolean; isFetching: boolean };
+    options: { skip: !hasScope },
+    popupConfig: { error: false },
+  });
+  const isLoading = hasScope && isFetching && !data;
+  const hasResults = hasScope && Boolean(data) && (!isError || isFetching);
 
   const allItems: IConcessionRequestItem[] = (data?.items || []).map((item: any) => ({
     ...item,
@@ -559,28 +523,30 @@ const ViewConcessionRequest: React.FC<IViewConcessionRequestProps> = ({
       item.studentConcessionTypeRequestId || item.concessionRequestId || item.id,
   }));
 
-  const groupedStatuses: Record<string, ConcessionStatusType[]> = {
-    pending: [ConcessionStatusType.Draft, ConcessionStatusType.Pending],
-    approved: [
-      ConcessionStatusType.Approved,
-      ConcessionStatusType.PartiallyReversed,
-      ConcessionStatusType.Reversed,
-    ],
-    rejected: [ConcessionStatusType.Rejected, ConcessionStatusType.Cancelled],
-  };
-  const filteredItems = allItems.filter((item) =>
-    groupedStatuses[activeTab]?.includes(item.status)
-  );
+  const statusGroups = STATUS_TABS.map((tab) => ({
+    ...tab,
+    items: allItems.filter((item) => concessionStatusTab(item.status) === tab.value),
+  }));
+  const activeItems = statusGroups.find((tab) => tab.value === activeTab)?.items ?? [];
+  const firstPopulatedTab = statusGroups.find((tab) => tab.items.length > 0);
+  const isPartialHistory = hasResults && data.totalCount > allItems.length;
 
   const handleApproveClick = async (item: IConcessionRequestItem) => {
-    if (!canDecideConcession(currentUserId, item.requesterId, item.submittedById, isAdministrator))
+    if (
+      !item.availableActions?.includes('approve') ||
+      !canDecideConcession(currentUserId, item.requesterId, item.submittedById, isAdministrator)
+    )
       return;
     const requestId = item.studentConcessionTypeRequestId || item.id || '';
-    if (await checkApprovalEligibility(requestId)) setApprovalView({ item, mode: 'Approve' });
+    const preview = await prepareApproval(requestId);
+    if (preview) setApprovalRequest({ item, preview, requestId, scopeKey: detailScopeKey });
   };
 
   const handleRejectClick = (item: IConcessionRequestItem) => {
-    if (!canDecideConcession(currentUserId, item.requesterId, item.submittedById, isAdministrator))
+    if (
+      !item.availableActions?.includes('reject') ||
+      !canDecideConcession(currentUserId, item.requesterId, item.submittedById, isAdministrator)
+    )
       return;
     setSelectedItem(item);
     rejectDialog.onTrue();
@@ -599,211 +565,195 @@ const ViewConcessionRequest: React.FC<IViewConcessionRequestProps> = ({
 
   const renderView = (content: React.ReactNode) => (
     <>
-      {renderHeader?.(approvalView !== null)}
-      <Card sx={{ height: '100%', boxShadow: 'var(--shadows-4)' }}>{content}</Card>
+      {renderHeader?.()}
+      <Card
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          flex: 1,
+          minHeight: 0,
+          border: 1,
+          borderColor: 'divider',
+          boxShadow: 'none',
+        }}
+      >
+        {content}
+      </Card>
     </>
   );
 
-  // ── Fee-head-wise approval screen (in-place) ───────────────────────────────
-  if (approvalView) {
-    return renderView(
-      <ConcessionFeeHeadApprovalView
-        selectedItem={approvalView.item}
-        mode={approvalView.mode}
-        onBack={() => setApprovalView(null)}
-      />
-    );
-  }
-
   return renderView(
-    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      <Scrollbar sx={{ flex: 1, minHeight: 0, p: 1.5, containerType: 'inline-size' }}>
-        {/* ── Stats Row ─────────────────────────────────────────────── */}
-        {isFetchingConcessionData || isLoadingConcessionData ? (
-          <Paper
-            elevation={0}
-            sx={{
-              borderRadius: 2,
-              p: 2,
-              mb: 0.75,
-              border: (t) => `1px solid ${t.palette.divider}`,
-            }}
-          >
-            <Box display="flex" alignItems="center" mb={3} gap={1}>
-              <Skeleton variant="circular" width={40} height={40} />
-              <Box>
-                <Skeleton variant="text" width={150} height={24} />
-                <Skeleton variant="text" width={100} height={16} />
-              </Box>
-            </Box>
-            <Grid container spacing={3}>
-              {[...Array(4)].map((_, i) => (
-                <Grid key={i} size={{ xs: 12, md: 3 }}>
-                  <Skeleton variant="rectangular" height={40} sx={{ borderRadius: 1 }} />
-                </Grid>
-              ))}
-            </Grid>
-          </Paper>
-        ) : (
-          <StudentInformationAccordion student={data?.studentDetails} />
-        )}
+    <>
+      <Scrollbar sx={{ flex: 1 }}>
+        <Stack spacing={1.5} aria-busy={isFetching} sx={{ p: { xs: 1.5, sm: 2 } }}>
+          {(isLoading || hasResults) && (
+            <StudentInformationAccordion
+              student={data?.studentDetails ?? null}
+              loading={isLoading}
+            />
+          )}
 
-        {/* ── Filter Tabs ───────────────────────────────────────────── */}
-        <Box mb={1}>
-          {isFetchingConcessionData || isLoadingConcessionData ? (
-            <Stack direction="row" spacing={2} sx={{ py: 1 }}>
-              {[...Array(4)].map((_, i) => (
-                <Skeleton
-                  key={i}
-                  variant="rectangular"
-                  width={100}
-                  height={32}
-                  sx={{ borderRadius: 1 }}
-                />
-              ))}
-            </Stack>
-          ) : (
+          {isPartialHistory && (
+            <Alert
+              severity="info"
+              action={
+                <Button size="small" color="inherit" onClick={onClose}>
+                  Open concessions worklist
+                </Button>
+              }
+              sx={{ flexWrap: 'wrap', '& .MuiAlert-action': { my: 0, py: 0 } }}
+            >
+              Showing the latest {allItems.length} of {data.totalCount} requests. Status counts
+              reflect these requests.
+            </Alert>
+          )}
+
+          <FinanceListActionRow>
             <Tabs
               value={activeTab}
               aria-label="Concession request statuses"
               variant="scrollable"
               scrollButtons="auto"
-              onChange={(_e, v) => setActiveTab(v)}
-              sx={{
-                minHeight: 44,
-                '& .MuiTabs-flexContainer': { gap: 2 },
-                '& .MuiTab-root': { minHeight: 44, py: 1 },
-                '@media (pointer: coarse)': {
-                  minHeight: 44,
-                  '& .MuiTab-root': { minHeight: 44 },
-                },
-                flexGrow: 1,
-                pl: 0.5,
-              }}
+              allowScrollButtonsMobile
+              onChange={(_event, value) => setActiveTab(value)}
+              sx={{ px: 1, '& .MuiTabs-list': { gap: 2 } }}
             >
-              {[
-                {
-                  label: 'Pending',
-                  value: 'pending',
-                  count: allItems.filter((i) => groupedStatuses.pending.includes(i.status)).length,
-                  color: 'warning' as LabelColor,
-                },
-                {
-                  label: 'Approved',
-                  value: 'approved',
-                  count: allItems.filter((i) => groupedStatuses.approved.includes(i.status)).length,
-                  color: 'success' as LabelColor,
-                },
-                {
-                  label: 'Rejected',
-                  value: 'rejected',
-                  count: allItems.filter((i) => groupedStatuses.rejected.includes(i.status)).length,
-                  color: 'error' as LabelColor,
-                },
-              ].map((tab) => (
+              {statusGroups.map(({ value, label, items, color }) => (
                 <Tab
-                  key={String(tab.value)}
-                  value={tab.value}
+                  key={value}
+                  id={`${statusId}-${value}-tab`}
+                  aria-controls={`${statusId}-${value}-panel`}
+                  value={value}
                   label={
-                    <Box display="flex" justifyContent="center" gap={1} alignItems="center">
-                      {tab.label}
-                      <Label color={tab.color}>{tab.count}</Label>
-                    </Box>
+                    <Stack component="span" direction="row" spacing={1} alignItems="center">
+                      <span>{label}</span>
+                      {isFetching ? (
+                        <Skeleton variant="rounded" width={24} height={24} aria-hidden />
+                      ) : (
+                        <Label color={color} aria-hidden={!hasResults}>
+                          {hasResults ? items.length : '–'}
+                        </Label>
+                      )}
+                    </Stack>
                   }
                 />
               ))}
             </Tabs>
-          )}
-        </Box>
+          </FinanceListActionRow>
 
-        {/* ── Cards Grid ────────────────────────────────────────────── */}
-        {isFetchingConcessionData || isLoadingConcessionData ? (
-          <Grid container spacing={1.5}>
-            {[...Array(3)].map((_, i) => (
-              <Grid
-                key={i}
-                size={12}
-                sx={{ '@container (min-width: 760px)': { width: 'calc((100% - 12px) / 2)' } }}
-              >
-                <Card variant="outlined" sx={{ borderRadius: 2, height: 320, p: 1 }}>
-                  <Box display="flex" justifyContent="space-between" mb={1}>
-                    <Box display="flex" gap={1} alignItems="center">
-                      <Skeleton
-                        variant="rectangular"
-                        width={36}
-                        height={36}
-                        sx={{ borderRadius: 1.5 }}
-                      />
-                      <Box>
-                        <Skeleton variant="text" width={120} height={20} />
-                        <Skeleton variant="text" width={80} height={14} />
-                      </Box>
+          {statusGroups.map(({ value, label }) => (
+            <Box
+              key={value}
+              role="tabpanel"
+              id={`${statusId}-${value}-panel`}
+              aria-labelledby={`${statusId}-${value}-tab`}
+              aria-busy={value === activeTab && isFetching}
+              hidden={value !== activeTab}
+              tabIndex={value === activeTab ? 0 : undefined}
+              sx={{ minWidth: 0, containerType: 'inline-size' }}
+            >
+              {value === activeTab && (
+                <>
+                  {!hasScope ? (
+                    <Alert severity="info">
+                      Select a student and academic year to view concessions.
+                    </Alert>
+                  ) : isLoading ? (
+                    <Box role="group" aria-label="Loading concession requests" sx={requestGridSx}>
+                      {[0, 1, 2].map((placeholder) => (
+                        <Card
+                          key={placeholder}
+                          variant="outlined"
+                          aria-hidden
+                          sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 2, boxShadow: 'none' }}
+                        >
+                          <Stack spacing={1.5}>
+                            <Stack direction="row" justifyContent="space-between" gap={1}>
+                              <Skeleton variant="text" width="52%" height={28} />
+                              <Skeleton variant="rounded" width={52} height={24} />
+                            </Stack>
+                            <Skeleton variant="rounded" height={56} />
+                            <Skeleton variant="text" width="65%" />
+                            <Skeleton variant="text" width="40%" />
+                            <Skeleton variant="rounded" width={96} height={30} />
+                          </Stack>
+                        </Card>
+                      ))}
                     </Box>
-                    <Skeleton
-                      variant="rectangular"
-                      width={60}
-                      height={24}
-                      sx={{ borderRadius: 1 }}
+                  ) : !hasResults ? (
+                    <Alert
+                      severity="error"
+                      action={
+                        <Button
+                          size="small"
+                          color="inherit"
+                          startIcon={<Iconify icon={GlobalIcons.refresh} />}
+                          onClick={() => refetch()}
+                        >
+                          Retry
+                        </Button>
+                      }
+                    >
+                      Unable to load this student’s concessions.
+                    </Alert>
+                  ) : activeItems.length === 0 ? (
+                    <EmptyContent
+                      title={
+                        allItems.length > 0 || isPartialHistory
+                          ? `No ${label.toLowerCase()} requests${isPartialHistory ? ' on this page' : ''}`
+                          : 'No concession requests'
+                      }
+                      description={
+                        isPartialHistory
+                          ? 'Open the concessions worklist to search the full history.'
+                          : allItems.length > 0
+                            ? 'Choose another status to view this student’s requests.'
+                            : 'This student has no concession requests yet.'
+                      }
+                      action={
+                        firstPopulatedTab && (
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            color="inherit"
+                            onClick={() => {
+                              setActiveTab(firstPopulatedTab.value);
+                              document
+                                .getElementById(`${statusId}-${firstPopulatedTab.value}-tab`)
+                                ?.focus();
+                            }}
+                          >
+                            View {firstPopulatedTab.label.toLowerCase()} requests
+                          </Button>
+                        )
+                      }
+                      slotProps={{ img: { maxWidth: { xs: 88, sm: 192 } } }}
+                      sx={{ py: { xs: 3, sm: 4 }, height: 'auto' }}
                     />
-                  </Box>
-                  <Stack spacing={2}>
-                    <Skeleton variant="text" width="60%" />
-                    <Skeleton variant="rectangular" height={60} sx={{ borderRadius: 1 }} />
-                    <Skeleton variant="text" width="80%" />
-                    <Skeleton variant="rectangular" height={40} sx={{ borderRadius: 1 }} />
-                  </Stack>
-                  <Box display="flex" gap={1} mt="auto" pt={2}>
-                    <Skeleton
-                      variant="rectangular"
-                      sx={{ flex: 1, height: 32, borderRadius: 1.5 }}
-                    />
-                    <Skeleton
-                      variant="rectangular"
-                      sx={{ flex: 1, height: 32, borderRadius: 1.5 }}
-                    />
-                  </Box>
-                </Card>
-              </Grid>
-            ))}
-          </Grid>
-        ) : filteredItems.length === 0 ? (
-          <EmptyContent
-            title="No concession applications found"
-            description={
-              allItems.length > 0
-                ? `No ${activeTab} requests for this student. Choose another status tab to view their requests.`
-                : 'This student has no concession requests yet.'
-            }
-            slotProps={{ img: { maxWidth: { xs: 88, sm: 192 } } }}
-            sx={{ py: { xs: 4, sm: 6 }, height: 'auto' }}
-          />
-        ) : (
-          <Grid container spacing={1.5} alignItems="flex-start" pb={0.5}>
-            {filteredItems.map((item) => (
-              <Grid
-                key={item.studentConcessionTypeRequestId}
-                size={12}
-                sx={{ '@container (min-width: 760px)': { width: 'calc((100% - 12px) / 2)' } }}
-              >
-                <ConcessionItemCard
-                  item={item}
-                  onViewDetails={(request) =>
-                    setDetailSelection({ item: request, scopeKey: detailScopeKey })
-                  }
-                  onEdit={(request) => onEdit?.(request)}
-                  onApprove={handleApproveClick}
-                  approvalChecking={isCheckingApproval}
-                  approvalLoading={
-                    checkingRequestId === (item.studentConcessionTypeRequestId || item.id)
-                  }
-                  onReject={handleRejectClick}
-                  onOpenDocs={handleOpenDocs}
-                  onDelete={handleDelete}
-                />
-              </Grid>
-            ))}
-          </Grid>
-        )}
+                  ) : (
+                    <Box sx={requestGridSx}>
+                      {activeItems.map((item) => (
+                        <ConcessionItemCard
+                          key={item.studentConcessionTypeRequestId}
+                          item={item}
+                          onViewDetails={(request) =>
+                            setDetailSelection({ item: request, scopeKey: detailScopeKey })
+                          }
+                          onEdit={(request) => onEdit?.(request)}
+                          onApprove={handleApproveClick}
+                          approvalChecking={isCheckingApproval}
+                          onReject={handleRejectClick}
+                          onOpenDocs={handleOpenDocs}
+                          onDelete={handleDelete}
+                        />
+                      ))}
+                    </Box>
+                  )}
+                </>
+              )}
+            </Box>
+          ))}
+        </Stack>
       </Scrollbar>
 
       {detailItem && (
@@ -821,23 +771,19 @@ const ViewConcessionRequest: React.FC<IViewConcessionRequestProps> = ({
       <Box
         sx={{
           flexShrink: 0,
-          borderTop: `1px solid ${theme.palette.divider}`,
-          backdropFilter: 'blur(12px)',
-          px: { xs: 2, md: 3 },
+          borderTop: 1,
+          borderColor: 'divider',
+          px: { xs: 1.5, sm: 2 },
           py: 1.5,
           display: 'flex',
           justifyContent: 'flex-end',
         }}
       >
-        <Button
-          variant="outlined"
-          size="small"
-          color="inherit"
+        <CancelButton
+          buttonText="Close"
           startIcon={<Iconify icon={GlobalIcons.cancel} />}
           onClick={onClose}
-        >
-          Cancel
-        </Button>
+        />
       </Box>
       <ConfirmDialog
         open={deleteDialog.value}
@@ -847,10 +793,13 @@ const ViewConcessionRequest: React.FC<IViewConcessionRequestProps> = ({
         }}
         title="Delete"
         content={
-          <>
-            Are you sure you want to delete concession{' '}
-            <strong>&quot;{selectedItem?.concessionTypeName}&quot;</strong>?
-          </>
+          <Stack spacing={2}>
+            <ConcessionDialogStudentDetails student={student} />
+            <Typography variant="body2">
+              Are you sure you want to delete concession{' '}
+              <strong>&quot;{selectedItem?.concessionTypeName}&quot;</strong>?
+            </Typography>
+          </Stack>
         }
         action={
           <LoadingButton
@@ -877,48 +826,42 @@ const ViewConcessionRequest: React.FC<IViewConcessionRequestProps> = ({
           </LoadingButton>
         }
       />
-      {/* ── Reject Dialog ─────────────────────────────────────────────── */}
-      <CustomDialog
-        open={rejectDialog.value}
-        handleClose={() => {
-          rejectDialog.onFalse();
-          setSelectedItem(null);
-        }}
-        maxWidth="xs"
-        title={
-          <Box display="flex" flexDirection="row" gap={0.75} alignItems="center">
-            <Typography variant="h5">Reject Concession</Typography>
-            <CustomTooltip
-              subtleShadow
-              arrow
-              placement="right"
-              sx={{ textAlign: 'justify' }}
-              title="You can provide a reason for rejecting the concession."
-            >
-              <Iconify icon="lucide:info" sx={{ cursor: 'pointer' }} color="info.main" />
-            </CustomTooltip>
-          </Box>
-        }
-      >
-        <RejectReasonDialog
-          open={rejectDialog.value}
+      {approvalRequest?.scopeKey === detailScopeKey && (
+        <ConcessionApprovalDialog
+          requestId={approvalRequest.requestId}
+          student={student}
+          concessionName={approvalRequest.item.concessionTypeName}
+          initialPreview={approvalRequest.preview}
+          refreshPreview={() => prepareApproval(approvalRequest.requestId)}
+          onClose={() => setApprovalRequest(null)}
+        />
+      )}
+      {rejectDialog.value && selectedItem && (
+        <ReasonApprovalForm
+          asDialog
+          selectedConcession={{
+            ...student,
+            ...selectedItem,
+          }}
           onClose={() => {
             rejectDialog.onFalse();
             setSelectedItem(null);
           }}
-          selectedItem={selectedItem}
         />
-      </CustomDialog>
+      )}
 
       {/* ── Admin Document Dialog ────────────────────────────────────────────── */}
       {selectedItem && docDialog.value && (
         <AdminDocumentDialog
           open={docDialog.value}
           item={selectedItem}
+          student={student}
           studentConcessionTypeRequestId={selectedItem.studentConcessionTypeRequestId}
+          canView={canViewDocuments}
           canUpload={
             canUploadDocuments &&
             selectedItem.status === ConcessionStatusType.Draft &&
+            (selectedItem.availableActions?.includes('upload-document') ?? true) &&
             Boolean(selectedItem.requiredDocuments?.length)
           }
           onClose={() => {
@@ -928,7 +871,7 @@ const ViewConcessionRequest: React.FC<IViewConcessionRequestProps> = ({
           onRefresh={() => {}}
         />
       )}
-    </Box>
+    </>
   );
 };
 

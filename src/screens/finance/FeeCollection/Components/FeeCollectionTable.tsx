@@ -69,6 +69,7 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
     setSelectedMedium,
     setSelectedStandardId,
     setSelectedDivisionId,
+    academicOptionsLoading,
     classesLoading,
   } = academicFilters;
 
@@ -202,7 +203,7 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
             selectedMedium={selectedMedium}
             onBoardChange={setSelectedBoard}
             onMediumChange={setSelectedMedium}
-            selectSx={{ maxWidth: '248px', width: '100%' }}
+            isLoading={academicOptionsLoading}
           />
           <FinanceClassDivisionFilter
             classOptions={classOptions}
@@ -213,7 +214,6 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
             onClassChange={setSelectedStandardId}
             onDivisionChange={setSelectedDivisionId}
             classesLoading={classesLoading}
-            selectSx={{ maxWidth: '248px', width: '100%' }}
           />
         </Box>
       </Card>

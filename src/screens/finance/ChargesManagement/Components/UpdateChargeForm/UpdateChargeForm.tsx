@@ -4,7 +4,6 @@ import { ChargeFormSkeleton } from 'src/screens/finance/components/FinanceFormSk
 
 import { sanitizeFinanceName } from 'src/utils/finance-name';
 import type { RootState } from 'src/redux/store';
-import type { Division } from 'src/types/school';
 
 import dayjs from 'dayjs';
 import { useFormik } from 'formik';
@@ -12,8 +11,8 @@ import { motion } from 'framer-motion';
 import { LoadingButton } from '@mui/lab';
 import { useSession } from 'next-auth/react';
 import { GlobalIcons } from 'src/utils/icons';
+import HelpTooltip from 'src/components/help-tooltip';
 import { useTheme } from '@mui/material/styles';
-import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 import { useSelector, useDispatch } from 'react-redux';
@@ -48,7 +47,6 @@ import {
   Radio,
   Button,
   Tooltip,
-  Skeleton,
   Collapse,
   TextField,
   Typography,
@@ -60,6 +58,7 @@ import {
 
 import { useStudentsInScope } from './useStudentsInScope';
 import { SelectedStudentsPanel } from './SelectedStudentsPanel';
+import ChargeDueDateField from './ChargeDueDateField';
 import { useChargePermissions } from '../../useChargePermissions';
 import { StudentSelectionLayout } from './StudentSelectionLayout';
 import { useDirtyState, useChargeDetails } from './useChargeDetails';
@@ -136,12 +135,11 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
   const [studentSearch, setStudentSearch] = useState('');
   const [studentPage, setStudentPage] = useState(0);
   const [showStudentFilters, setShowStudentFilters] = useState(false);
+  const [openAcademicSelect, setOpenAcademicSelect] = useState<'class' | 'division' | null>(null);
   const [pendingSelectionChange, setPendingSelectionChange] = useState<null | {
     type: 'class' | 'division';
     nextStandardIds?: string[];
     nextDivisionIds?: string[];
-    deselectedStandardId?: string;
-    deselectedDivisionId?: string;
   }>(null);
 
   // Query hooks
@@ -192,6 +190,7 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
 
   const isSubmitLoading = isEditMode ? updateChargeLoading : postChargeLoading;
   const candidateStudentIdsRef = useRef<string[]>([]);
+  const [editingDueDateYear, setEditingDueDateYear] = useState(false);
   const editInitialValuesRef = useRef<IUpdateChargeFormValues | null>(null);
   const editConcurrencyStampRef = useRef('');
   if (prefillValues && !editInitialValuesRef.current) {
@@ -349,7 +348,9 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
   const chargeCategoryOptions =
     isEditMode &&
     values.chargeCategoryId &&
-    !availableChargeCategories.some((category: { id: string }) => category.id === values.chargeCategoryId)
+    !availableChargeCategories.some(
+      (category: { id: string }) => category.id === values.chargeCategoryId
+    )
       ? [{ id: values.chargeCategoryId, name: values.chargeCategoryName }]
       : availableChargeCategories;
   const isDirty = useDirtyState(initialValues, values);
@@ -402,8 +403,6 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
         type: 'class' | 'division';
         nextStandardIds?: string[];
         nextDivisionIds?: string[];
-        deselectedStandardId?: string;
-        deselectedDivisionId?: string;
       },
       clearStudents = false
     ) => {
@@ -655,12 +654,14 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
                   : values.selectionMode === 'selected' &&
                       values.studentIds.length > MAX_CHARGE_STUDENTS
                     ? `A charge can include at most ${MAX_CHARGE_STUDENTS} students. Remove some selected students.`
-                    : !formik.isValid
-                      ? getFirstValidationMessage(errors) ||
-                        'Complete all required fields and select at least one student.'
-                      : values.selectionMode === 'all' && candidateStudentIds.length === 0
-                        ? 'No students are available in the selected scope.'
-                        : '';
+                    : editingDueDateYear
+                      ? 'Finish entering the due date.'
+                      : !formik.isValid
+                        ? getFirstValidationMessage(errors) ||
+                          'Complete all required fields and select at least one student.'
+                        : values.selectionMode === 'all' && candidateStudentIds.length === 0
+                          ? 'No students are available in the selected scope.'
+                          : '';
 
   if (chargeLoading && !isSubmitLoading && !formik.isSubmitting) {
     return (
@@ -742,48 +743,52 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
                           <ShakingTextField
                             error={!!(touched.chargeCategoryId && errors.chargeCategoryId)}
                           >
-                            <CustomSelect
-                              disabled={isEditMode}
-                              name="chargeCategoryId"
-                              label="Charge category *"
-                              isLoading={!isEditMode && chargeCategoriesLoading}
-                              options={chargeCategoryOptions}
-                              labelKey="name"
-                              valueKey="id"
-                              value={values.chargeCategoryId}
-                              onChange={(value) => {
-                                if (Array.isArray(value)) return;
-                                const chargeCategoryId = String(value);
-                                const category = availableChargeCategories.find(
-                                  (item: { id: string }) => item.id === chargeCategoryId
-                                );
-                                setValues((previous) => ({
-                                  ...previous,
-                                  chargeCategoryId,
-                                  chargeCategoryName: category?.name ?? '',
-                                }));
-                                setFieldTouched('chargeCategoryId', false, false);
-                              }}
-                              error={
-                                !!(touched.chargeCategoryId && errors.chargeCategoryId) || false
-                              }
-                              helperText={
-                                ((touched.chargeCategoryId && errors.chargeCategoryId) as string) ||
-                                undefined
-                              }
-                              formControlProps={{ fullWidth: true }}
-                            />
-                            {!isEditMode && values.chargeCategoryId && (
-                              <Typography
-                                variant="caption"
-                                color="text.secondary"
-                                fontSize="0.75rem"
-                              >
-                                {isAdminCreator
-                                  ? 'An authorized administrator can confirm approval on creation.'
-                                  : 'Class-teacher requests enter Pending review, including categories without an approval requirement. The server determines the final status.'}
-                              </Typography>
-                            )}
+                            <Stack direction="row" spacing={0.5} alignItems="center">
+                              <CustomSelect
+                                disabled={isEditMode}
+                                name="chargeCategoryId"
+                                label="Charge category *"
+                                isLoading={!isEditMode && chargeCategoriesLoading}
+                                options={chargeCategoryOptions}
+                                labelKey="name"
+                                valueKey="id"
+                                value={values.chargeCategoryId}
+                                onChange={(value) => {
+                                  if (Array.isArray(value)) return;
+                                  const chargeCategoryId = String(value);
+                                  const category = availableChargeCategories.find(
+                                    (item: { id: string }) => item.id === chargeCategoryId
+                                  );
+                                  setValues((previous) => ({
+                                    ...previous,
+                                    chargeCategoryId,
+                                    chargeCategoryName: category?.name ?? '',
+                                  }));
+                                  setFieldTouched('chargeCategoryId', false, false);
+                                }}
+                                error={
+                                  !!(touched.chargeCategoryId && errors.chargeCategoryId) || false
+                                }
+                                helperText={
+                                  ((touched.chargeCategoryId && errors.chargeCategoryId) as string) ||
+                                  undefined
+                                }
+                                formControlProps={{ fullWidth: true, sx: { minWidth: 0 } }}
+                              />
+                              {!isEditMode && (
+                                <HelpTooltip
+                                  label="Charge category information"
+                                  describeChild
+                                  title={
+                                    isAdminCreator
+                                      ? 'You can confirm approval when you create the charge.'
+                                      : 'Class teacher requests go to Pending for review, regardless of category.'
+                                  }
+                                >
+                                  <Iconify icon={GlobalIcons.info} width={16} />
+                                </HelpTooltip>
+                              )}
+                            </Stack>
                           </ShakingTextField>
                         </Grid>
 
@@ -812,25 +817,21 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
 
                         {/* Due Date */}
                         <Grid size={{ xs: 12, sm: 6 }}>
-                          <ShakingTextField error={!!(touched.dueDate && errors.dueDate) || false}>
-                            <DatePicker
-                              label="Due date *"
-                              format="DD/MM/YYYY"
-                              minDate={dayjs().startOf('day')}
-                              maxDate={dayjs(currentYear?.endDate)}
-                              value={dayjs(values.dueDate) || null}
-                              onChange={(newValue) => setFieldValue('dueDate', newValue)}
-                              slotProps={{
-                                textField: {
-                                  size: 'small',
-                                  fullWidth: true,
-                                  error: !!(touched.dueDate && errors.dueDate),
-                                  helperText: (touched.dueDate && errors.dueDate) as string,
-                                  onBlur: () => setFieldTouched('dueDate', true),
-                                },
-                              }}
-                            />
-                          </ShakingTextField>
+                          <ChargeDueDateField
+                            value={values.dueDate}
+                            maxDate={dayjs(currentYear?.endDate)}
+                            error={
+                              touched.dueDate && typeof errors.dueDate === 'string'
+                                ? errors.dueDate
+                                : undefined
+                            }
+                            editingYear={editingDueDateYear}
+                            onEditingYearChange={setEditingDueDateYear}
+                            onChange={(newValue, validate) => {
+                              setFieldValue('dueDate', newValue, validate);
+                            }}
+                            onBlur={(validate) => setFieldTouched('dueDate', true, validate)}
+                          />
                         </Grid>
 
                         {/* Purpose/Description */}
@@ -957,172 +958,114 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
                         </Grid>
                         <Grid size={{ xs: 12, sm: 6, md: 3 }} sx={{ minWidth: 0 }}>
                           <ShakingTextField error={!!(touched.standardId && errors.standardId)}>
-                            <Stack role="group" aria-label="Class (required)" spacing={0.5}>
-                              <Typography variant="body2" color="text.secondary">
-                                Class *
-                              </Typography>
-                              <Box display="flex" flexWrap="wrap" gap={1}>
-                                {classesLoading && classes.length === 0 ? (
-                                  Array.from(new Array(6)).map((_, index) => (
-                                    <Skeleton
-                                      key={index}
-                                      variant="rectangular"
-                                      sx={{ width: 44, height: 30, borderRadius: 1 }}
-                                    />
-                                  ))
-                                ) : classesError && classes.length === 0 ? (
-                                  <Alert severity="error" sx={{ width: 1 }}>
-                                    <Stack alignItems="flex-start" spacing={0.5}>
-                                      Classes and divisions could not be loaded.
-                                      <Button size="small" onClick={() => retryClasses()}>
-                                        Retry
-                                      </Button>
-                                    </Stack>
-                                  </Alert>
-                                ) : visibleClasses.length > 0 ? (
-                                  visibleClasses.map((cls) => (
-                                    <Button
-                                      key={cls.id}
-                                      size="small"
-                                      aria-pressed={values.standardId.includes(cls.id)}
-                                      variant={
-                                        values.standardId.includes(cls.id)
-                                          ? 'contained'
-                                          : 'outlined'
-                                      }
-                                      color={
-                                        values.standardId.includes(cls.id) ? 'primary' : undefined
-                                      }
-                                      sx={{ minWidth: 44, textTransform: 'none', fontWeight: 500 }}
-                                      onClick={() => {
-                                        const isSelected = values.standardId.includes(cls.id);
-                                        const updated = isSelected
-                                          ? values.standardId.filter((id) => id !== cls.id)
-                                          : [...values.standardId, cls.id];
-
-                                        if (isSelected && values.studentIds.length > 0) {
-                                          setPendingSelectionChange({
-                                            type: 'class',
-                                            nextStandardIds: updated,
-                                            deselectedStandardId: cls.id,
-                                          });
-                                          return;
-                                        }
-
-                                        applySelectionChange(
-                                          {
-                                            type: 'class',
-                                            nextStandardIds: updated,
-                                            deselectedStandardId: cls.id,
-                                          },
-                                          isSelected
-                                        );
-                                      }}
-                                      disabled={!values.educationMediumId}
-                                    >
-                                      {cls.name.replace('Class ', '')}
+                            <Stack spacing={1}>
+                              <CustomSelect
+                                name="standardId"
+                                label="Class"
+                                required
+                                multiple
+                                isSearch
+                                options={visibleClasses}
+                                labelKey="name"
+                                valueKey="id"
+                                value={values.standardId}
+                                open={openAcademicSelect === 'class'}
+                                onOpen={() => setOpenAcademicSelect('class')}
+                                onClose={() => setOpenAcademicSelect(null)}
+                                disabled={
+                                  !values.educationMediumId ||
+                                  (classesError && classes.length === 0)
+                                }
+                                isLoading={classesLoading && classes.length === 0}
+                                noOptionsMessage="No classes available"
+                                onChange={(selected) => {
+                                  if (!Array.isArray(selected)) return;
+                                  const nextStandardIds = selected.map(String);
+                                  const removed = values.standardId.some(
+                                    (id) => !nextStandardIds.includes(id)
+                                  );
+                                  const change = { type: 'class' as const, nextStandardIds };
+                                  if (removed && values.studentIds.length > 0) {
+                                    setOpenAcademicSelect(null);
+                                    setPendingSelectionChange(change);
+                                    return;
+                                  }
+                                  applySelectionChange(change, removed);
+                                }}
+                                onBlur={() => setFieldTouched('standardId', true)}
+                                error={!!(touched.standardId && errors.standardId)}
+                                helperText={
+                                  ((touched.standardId && errors.standardId) as string) || undefined
+                                }
+                              />
+                              {classesError && classes.length === 0 && (
+                                <Alert severity="error" sx={{ width: 1 }}>
+                                  <Stack alignItems="flex-start" spacing={0.5}>
+                                    Classes and divisions could not be loaded.
+                                    <Button size="small" onClick={() => retryClasses()}>
+                                      Retry
                                     </Button>
-                                  ))
-                                ) : (
-                                  <Typography variant="caption" color="text.secondary">
-                                    {values.educationMediumId
-                                      ? 'No classes available'
-                                      : 'Select a medium'}
-                                  </Typography>
-                                )}
-                              </Box>
-                              {touched.standardId && errors.standardId && (
-                                <Typography
-                                  variant="caption"
-                                  sx={{ color: 'error.main', mt: 0.5, display: 'block' }}
-                                >
-                                  {errors.standardId}
-                                </Typography>
+                                  </Stack>
+                                </Alert>
                               )}
                             </Stack>
                           </ShakingTextField>
                         </Grid>
                         <Grid size={{ xs: 12, sm: 6, md: 3 }} sx={{ minWidth: 0 }}>
-                          <Stack role="group" aria-label="Division" spacing={0.5}>
-                            <Typography variant="body2" color="text.secondary">
-                              Division
-                            </Typography>
-                            {values.standardId.length === 1 ? (
-                              <Box display="flex" flexWrap="wrap" gap={1}>
-                                {classesLoading && classes.length === 0 ? (
-                                  <Typography role="status" variant="body2">
-                                    Loading divisions…
-                                  </Typography>
-                                ) : visibleDivisions.length === 0 ? (
-                                  <Typography variant="caption" color="text.secondary">
-                                    No divisions are available in your Finance scope for this class.
-                                  </Typography>
-                                ) : (
-                                  visibleDivisions.map((div: Division) => (
-                                    <Button
-                                      key={div.id}
-                                      size="small"
-                                      aria-pressed={values.divisionIds.includes(div.id)}
-                                      variant={
-                                        values.divisionIds.includes(div.id)
-                                          ? 'contained'
-                                          : 'outlined'
-                                      }
-                                      color={
-                                        values.divisionIds.includes(div.id) ? 'primary' : undefined
-                                      }
-                                      sx={{ minWidth: 44, textTransform: 'none', fontWeight: 500 }}
-                                      onClick={() => {
-                                        const isSelected = values.divisionIds.includes(div.id);
-                                        const updated = isSelected
-                                          ? values.divisionIds.filter((id) => id !== div.id)
-                                          : [...values.divisionIds, div.id];
-
-                                        if (isSelected && values.studentIds.length > 0) {
-                                          setPendingSelectionChange({
-                                            type: 'division',
-                                            nextDivisionIds: updated,
-                                            deselectedDivisionId: div.id,
-                                          });
-                                          return;
-                                        }
-
-                                        applySelectionChange(
-                                          {
-                                            type: 'division',
-                                            nextDivisionIds: updated,
-                                            deselectedDivisionId: div.id,
-                                          },
-                                          isSelected
-                                        );
-                                      }}
-                                    >
-                                      {div.name}
-                                    </Button>
-                                  ))
-                                )}
-                              </Box>
-                            ) : (
-                              <Typography variant="caption" color="text.secondary">
-                                Select one class to choose divisions
-                              </Typography>
-                            )}
-                            {values.standardId.length === 1 &&
-                              visibleDivisions.length > 0 &&
-                              values.divisionIds.length === 0 && (
-                                <Typography variant="caption" color="text.secondary">
-                                  All divisions included
-                                </Typography>
-                              )}
-                            {touched.divisionIds && errors.divisionIds && (
-                              <Typography
-                                variant="caption"
-                                sx={{ color: 'error.main', mt: 0.5, display: 'block' }}
-                              >
-                                {errors.divisionIds}
-                              </Typography>
-                            )}
-                          </Stack>
+                          <ShakingTextField error={!!(touched.divisionIds && errors.divisionIds)}>
+                            <CustomSelect
+                              name="divisionIds"
+                              label="Division"
+                              multiple
+                              isSearch
+                              options={visibleDivisions}
+                              labelKey="name"
+                              valueKey="id"
+                              value={values.divisionIds}
+                              open={
+                                openAcademicSelect === 'division' && values.standardId.length === 1
+                              }
+                              onOpen={() => setOpenAcademicSelect('division')}
+                              onClose={() => setOpenAcademicSelect(null)}
+                              disabled={
+                                values.standardId.length !== 1 || visibleDivisions.length === 0
+                              }
+                              isLoading={
+                                values.standardId.length === 1 &&
+                                classesLoading &&
+                                classes.length === 0
+                              }
+                              noOptionsMessage="No divisions available"
+                              onChange={(selected) => {
+                                if (!Array.isArray(selected)) return;
+                                const nextDivisionIds = selected.map(String);
+                                const removed = values.divisionIds.some(
+                                  (id) => !nextDivisionIds.includes(id)
+                                );
+                                const change = { type: 'division' as const, nextDivisionIds };
+                                if (removed && values.studentIds.length > 0) {
+                                  setOpenAcademicSelect(null);
+                                  setPendingSelectionChange(change);
+                                  return;
+                                }
+                                applySelectionChange(change, removed);
+                              }}
+                              onBlur={() => setFieldTouched('divisionIds', true)}
+                              error={!!(touched.divisionIds && errors.divisionIds)}
+                              helperText={
+                                ((touched.divisionIds && errors.divisionIds) as string) ||
+                                (values.standardId.length !== 1
+                                  ? 'Select one class to choose divisions'
+                                  : !classesLoading &&
+                                      !classesError &&
+                                      visibleDivisions.length === 0
+                                    ? 'No divisions are available in your Finance scope for this class.'
+                                    : values.divisionIds.length === 0
+                                      ? 'All divisions included'
+                                      : undefined)
+                              }
+                            />
+                          </ShakingTextField>
                         </Grid>
                       </Grid>
                     </FormSectionCard>
@@ -1162,17 +1105,15 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
                             label="All students in scope"
                           />
                         </RadioGroup>
-                        <Chip
-                          role="status"
-                          size="small"
-                          variant="outlined"
-                          label={
-                            values.selectionMode === 'all'
-                              ? `${candidateStudentIds.length} eligible students in scope`
-                              : `${values.studentIds.length} of ${candidateStudentIds.length} students selected`
-                          }
-                          sx={{ alignSelf: { xs: 'flex-start', sm: 'center' } }}
-                        />
+                        {values.selectionMode === 'all' && (
+                          <Chip
+                            role="status"
+                            size="small"
+                            variant="outlined"
+                            label={`${candidateStudentIds.length} eligible students in scope`}
+                            sx={{ alignSelf: { xs: 'flex-start', sm: 'center' } }}
+                          />
+                        )}
                       </Stack>
 
                       {studentsError && (

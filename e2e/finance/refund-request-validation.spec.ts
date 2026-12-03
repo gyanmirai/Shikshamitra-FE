@@ -1,6 +1,22 @@
 /* eslint-disable no-await-in-loop, no-restricted-syntax -- Browser interactions must run in sequence. */
 import { test, expect } from '@playwright/test';
 
+test('refund rows show the collection status of the source installment', async ({ page }) => {
+  await page.goto('/?collectionStatus');
+  await page.getByRole('button', { name: 'Load test student' }).click();
+
+  const table = page.getByRole('table', { name: 'Transport Fees table' });
+  await expect(
+    table.getByRole('row', { name: /July 2027/ }).getByRole('cell', { name: 'Paid', exact: true })
+  ).toBeVisible();
+  await expect(
+    table.getByRole('row', { name: /June 2027/ }).getByRole('cell', { name: 'Partial Pending' })
+  ).toBeVisible();
+  await expect(
+    table.getByRole('row', { name: /May 2026/ }).getByRole('cell', { name: 'Overdue' })
+  ).toBeVisible();
+});
+
 for (const width of [1440, 390]) {
   test(`only collected late fees remain refundable after a waiver at ${width}px`, async ({
     page,

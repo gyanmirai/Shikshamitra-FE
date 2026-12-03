@@ -1051,48 +1051,51 @@ describe('assignment review and commit boundaries', () => {
     expect(within(dialog).getByRole('button', { name: 'Assign fees' })).toBeEnabled();
   });
 
-  it('retrieves the saved result with the same token after a lost response and expiry', async () => {
-    const reviewedAt = Date.now();
-    mocks.preview.mockImplementation(() => ({
-      unwrap: async () => ({
-        ...result(),
-        previewExpiresAt: new Date(reviewedAt + 20 * 60_000).toISOString(),
-      }),
-    }));
-    mocks.commit
-      .mockImplementationOnce(() => ({
-        unwrap: async () => {
-          throw new Error('Confirmation response was not received');
-        },
-      }))
-      .mockImplementationOnce(() => ({
+  it.each(['preview', 'drawer'])(
+    'retrieves the saved result from the %s with the same token after a lost response and expiry',
+    async (saveFrom) => {
+      const reviewedAt = Date.now();
+      mocks.preview.mockImplementation(() => ({
         unwrap: async () => ({
-          assignmentId: 'saved',
-          outcome: 'AlreadyAssigned',
-          assignment: result(),
+          ...result(),
+          previewExpiresAt: new Date(reviewedAt + 20 * 60_000).toISOString(),
         }),
       }));
-    mount();
-    await chooseStructure();
-    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Assign fees' }));
-    await screen.findByText(
-      'Assignment status could not be confirmed. Retry this review to safely retrieve any saved assignments.'
-    );
-    expect(screen.queryByText('Committed amount 12000')).not.toBeInTheDocument();
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(reviewedAt + 21 * 60_000);
-    try {
-      fireEvent.click(screen.getByRole('button', { name: 'Retry confirmation' }));
-      await screen.findByText('Committed amount 12000');
-      expect(mocks.commit.mock.calls[1][0]).toEqual(mocks.commit.mock.calls[0][0]);
-      expect(screen.getByText('Already assigned')).toBeVisible();
-      expect(
-        screen.queryByText(/Assignment status could not be confirmed/)
-      ).not.toBeInTheDocument();
-    } finally {
-      clock.mockRestore();
+      mocks.commit
+        .mockImplementationOnce(() => ({
+          unwrap: async () => {
+            throw new Error('Confirmation response was not received');
+          },
+        }))
+        .mockImplementationOnce(() => ({
+          unwrap: async () => ({
+            assignmentId: 'saved',
+            outcome: 'AlreadyAssigned',
+            assignment: result(),
+          }),
+        }));
+      mount();
+      await chooseStructure();
+      if (saveFrom === 'preview') fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Assign fees' }));
+      await screen.findByText(
+        'Assignment status could not be confirmed. Retry this review to safely retrieve any saved assignments.'
+      );
+      expect(screen.queryByText('Committed amount 12000')).not.toBeInTheDocument();
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(reviewedAt + 21 * 60_000);
+      try {
+        fireEvent.click(screen.getByRole('button', { name: 'Retry confirmation' }));
+        await screen.findByText('Committed amount 12000');
+        expect(mocks.commit.mock.calls[1][0]).toEqual(mocks.commit.mock.calls[0][0]);
+        expect(screen.getByText('Already assigned')).toBeVisible();
+        expect(
+          screen.queryByText(/Assignment status could not be confirmed/)
+        ).not.toBeInTheDocument();
+      } finally {
+        clock.mockRestore();
+      }
     }
-  });
+  );
 
   it('keeps setup in one form and opens the preview on demand', async () => {
     mount();
@@ -1112,12 +1115,32 @@ describe('assignment review and commit boundaries', () => {
     expect(screen.getByRole('button', { name: 'Include transport for one' })).toBeEnabled();
   });
   it('assigns directly from the form using the server preview token', async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    mocks.commit.mockImplementation(() => ({
+      unwrap: async () => {
+        await pending;
+        return { assignmentId: 'saved', outcome: 'Assigned', assignment: result() };
+      },
+    }));
     mount();
     await chooseStructure();
     fireEvent.click(screen.getByRole('button', { name: 'Assign fees' }));
-    await screen.findByText('Committed amount 12000');
-    expect(mocks.preview).toHaveBeenCalledOnce();
-    expect(mocks.commit).toHaveBeenCalledWith(expect.objectContaining({ previewToken: expect.any(String) }));
+    try {
+      await waitFor(() => expect(mocks.commit).toHaveBeenCalledOnce());
+      expect(screen.getByRole('status', { name: 'Saving…' })).toBeVisible();
+      expect(screen.queryByRole('dialog', { name: 'Assignment Preview' })).not.toBeInTheDocument();
+      expect(mocks.preview).toHaveBeenCalledOnce();
+      expect(mocks.commit).toHaveBeenCalledWith(
+        expect.objectContaining({ previewToken: 'token-one' })
+      );
+    } finally {
+      finish();
+    }
+    expect(await screen.findByText('Committed amount 12000')).toBeVisible();
+    expect(screen.queryByRole('dialog', { name: 'Assignment Results' })).not.toBeInTheDocument();
   });
   it('validates policies on the same screen before preview without an override reason', async () => {
     mount(undefined, true);

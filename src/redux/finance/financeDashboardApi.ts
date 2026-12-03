@@ -22,7 +22,7 @@ export type FinanceDashboardBalances = {
 };
 
 export type FinanceDashboardWork = {
-  kind: 'concessionReview' | 'refundReview' | 'refundFailed' | 'refundPayment';
+  kind: 'chargeReview' | 'concessionReview' | 'refundReview' | 'adjustmentReview' | 'refundFailed' | 'refundPayment';
   count: number;
   amount: number | null;
 };
@@ -30,6 +30,7 @@ export type FinanceDashboardWork = {
 type FinanceDashboardOverview = {
   balances: FinanceDashboardBalances | null;
   work: FinanceDashboardWork[];
+  reviewWork?: FinanceDashboardWork[];
   refundsAwaitingPayment: FinanceDashboardWork | null;
 };
 

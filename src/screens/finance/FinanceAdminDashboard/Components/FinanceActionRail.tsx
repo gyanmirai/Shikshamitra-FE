@@ -7,6 +7,7 @@ import { fNumber } from 'src/utils/format-number';
 import { Box, Stack, Typography } from '@mui/material';
 import { financePaths } from 'src/constants/finance-menu';
 import { FormSectionCard } from 'src/components/form-section-card';
+import { reviewWorklistHref } from 'src/screens/finance/hooks/useFinanceReviewFilter';
 
 import { financeDashboardCardSx } from './finance-dashboard-card-styles';
 import { dashboardNumberSx, formatDashboardMoney } from '../finance-dashboard-format';
@@ -14,8 +15,10 @@ import { dashboardNumberSx, formatDashboardMoney } from '../finance-dashboard-fo
 const workLabels = {
   refundFailed: { title: 'Refund payouts failed', href: financePaths.feeRefund, urgent: true },
   refundPayment: { title: 'Refunds awaiting payment', href: financePaths.feeRefund },
-  concessionReview: { title: 'Concessions awaiting review', href: financePaths.concession },
-  refundReview: { title: 'Refunds awaiting review', href: financePaths.feeRefund },
+  chargeReview: { title: 'Charges awaiting your review', href: reviewWorklistHref(financePaths.charges) },
+  concessionReview: { title: 'Concessions awaiting your review', href: reviewWorklistHref(financePaths.concession) },
+  refundReview: { title: 'Refunds awaiting your review', href: reviewWorklistHref(financePaths.feeRefund) },
+  adjustmentReview: { title: 'Adjustments awaiting your review', href: reviewWorklistHref(financePaths.fees.adjustments) },
 };
 
 export function FinanceAttentionQueue({ work }: { work: FinanceDashboardWork[] }) {
@@ -26,12 +29,12 @@ export function FinanceAttentionQueue({ work }: { work: FinanceDashboardWork[] }
   return (
     <FormSectionCard
       title="Needs Attention"
-      descriptionTooltip="Open requests you can view that were submitted during the selected period."
+      descriptionTooltip="Your review queue covers the selected academic year. Payout totals follow the selected period."
       sx={{ ...financeDashboardCardSx, height: 'auto' }}
     >
       {items.length === 0 ? (
         <Typography variant="body2" color="text.secondary">
-          No open requests submitted during this period.
+          No requests or payouts need your attention.
         </Typography>
       ) : (
         <Stack

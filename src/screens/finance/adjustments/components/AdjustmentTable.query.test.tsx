@@ -1,5 +1,5 @@
 import { it, vi, expect, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 import AdjustmentTable from './AdjustmentTable';
 import { AdjustmentTabEnum, AdjustmentStatusEnum } from '../enums/adjustment.enum';
@@ -9,11 +9,15 @@ vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 
 const state = vi.hoisted(() => ({
   query: null as any,
+  unknown: false,
+  loading: false,
+  fetching: false,
   table: null as any,
   year: 'year',
   userId: 'checker',
   canAdd: false,
   canDelete: false,
+  canApprove: false,
   items: [] as any[],
   context: { boardId: 'board', educationMediumId: 'medium' } as any,
 }));
@@ -26,9 +30,11 @@ vi.mock('react-redux', () => ({
 }));
 vi.mock('../../hooks/useFinancePermissions', () => ({
   useFinancePermissions: () => ({
-    canView: true, canAdd: state.canAdd,
+    canView: true,
+    canAdd: state.canAdd,
     canDelete: state.canDelete,
-    canApprove: state.canAdd, canReject: state.canAdd,
+    canApprove: state.canApprove || state.canAdd,
+    canReject: state.canAdd,
   }),
 }));
 vi.mock('../../hooks/useFinanceAcademicFilters', () => ({
@@ -49,9 +55,18 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
     state.query = params;
     return {
       data: { items: state.items, totalCount: 250 },
-      currentData: { items: state.items, totalCount: 250 },
-      isLoading: false,
-      isFetching: false,
+      currentData: state.unknown
+        ? undefined
+        : {
+            items: state.items,
+            totalCount: 250,
+            pendingCount: 3,
+            appliedCount: 2,
+            partiallyAppliedCount: 1,
+            rejectedCount: 0,
+          },
+      isLoading: state.loading,
+      isFetching: state.fetching,
     };
   },
 }));
@@ -101,11 +116,15 @@ vi.mock('src/components/customizabaleTable', () => ({
 beforeEach(() => {
   window.history.replaceState(null, '', '/finance/adjustments');
   state.query = null;
+  state.unknown = false;
+  state.loading = false;
+  state.fetching = false;
   state.table = null;
   state.year = 'year';
   state.userId = 'checker';
   state.canAdd = false;
   state.canDelete = false;
+  state.canApprove = false;
   state.context = { boardId: 'board', educationMediumId: 'medium' };
   state.items = [];
 });
@@ -124,6 +143,19 @@ it('restores status, paging, search and criteria from the URL', () => {
   expect(JSON.parse(state.query.filters)).toEqual([
     { column: 'adjustmentAmount', type: 'greaterThan', value: '100' },
   ]);
+});
+
+it('loads the server review queue from the dashboard link without showing a review checkbox', () => {
+  window.history.replaceState(null, '', '/finance/adjustments?awaitingMyReview=true');
+  state.canApprove = true;
+  const view = render(<Table />);
+
+  expect(screen.queryByRole('checkbox', { name: 'Awaiting my review' })).not.toBeInTheDocument();
+  expect(state.query).toMatchObject({ awaitingMyReview: true, page: 1 });
+
+  state.canApprove = false;
+  view.rerender(<Table />);
+  expect(state.query.awaitingMyReview).toBeUndefined();
 });
 
 it('restores a historical page across status groups instead of replacing it with page one', async () => {
@@ -284,28 +316,62 @@ it.each([
   AdjustmentStatusEnum.Cancelled,
 ])('hides the Actions column when status %s has no row action', (status) => {
   state.canAdd = true;
-  state.items = [{
-    id: 'request', studentId: 'student', studentName: 'Student',
-    requestedAmount: 100, appliedAmount: 0, remainingAmount: 100,
-    status, statusName: 'Status', requestedByUserId: 'creator',
-    availableActions: [], createdAt: '2026-11-03T00:00:00Z',
-  }];
-  render(<AdjustmentTable activeTab={AdjustmentTabEnum.Pending} onView={vi.fn()}
-    onApprove={vi.fn()} onReject={vi.fn()} />);
+  state.items = [
+    {
+      id: 'request',
+      studentId: 'student',
+      studentName: 'Student',
+      requestedAmount: 100,
+      appliedAmount: 0,
+      remainingAmount: 100,
+      status,
+      statusName: 'Status',
+      requestedByUserId: 'creator',
+      availableActions: [],
+      createdAt: '2026-11-03T00:00:00Z',
+    },
+  ];
+  render(
+    <AdjustmentTable
+      activeTab={AdjustmentTabEnum.Pending}
+      onView={vi.fn()}
+      onApprove={vi.fn()}
+      onReject={vi.fn()}
+    />
+  );
   expect(state.table.columns.some((column: any) => column.id === 'actions')).toBe(false);
 });
 
 it('keeps Actions when one partially applied row can still be approved', () => {
   state.canAdd = true;
   state.items = [
-    { id: 'paid', studentId: 'student', studentName: 'Paid', requestedAmount: 100,
-      status: AdjustmentStatusEnum.Approved, requestedByUserId: 'creator', availableActions: [] },
-    { id: 'partial', studentId: 'student', studentName: 'Partial', requestedAmount: 100,
-      status: AdjustmentStatusEnum.PartiallyApplied, requestedByUserId: 'creator',
-      availableActions: ['Approve'] },
+    {
+      id: 'paid',
+      studentId: 'student',
+      studentName: 'Paid',
+      requestedAmount: 100,
+      status: AdjustmentStatusEnum.Approved,
+      requestedByUserId: 'creator',
+      availableActions: [],
+    },
+    {
+      id: 'partial',
+      studentId: 'student',
+      studentName: 'Partial',
+      requestedAmount: 100,
+      status: AdjustmentStatusEnum.PartiallyApplied,
+      requestedByUserId: 'creator',
+      availableActions: ['Approve'],
+    },
   ];
-  render(<AdjustmentTable activeTab={AdjustmentTabEnum.Approved} onView={vi.fn()}
-    onApprove={vi.fn()} onReject={vi.fn()} />);
+  render(
+    <AdjustmentTable
+      activeTab={AdjustmentTabEnum.Approved}
+      onView={vi.fn()}
+      onApprove={vi.fn()}
+      onReject={vi.fn()}
+    />
+  );
   expect(state.table.columns.some((column: any) => column.id === 'actions')).toBe(true);
 });
 
@@ -315,10 +381,15 @@ it.each([
 ])('offers $visible using its own permission', ({ canAdd, canDelete, visible, hidden }) => {
   state.canAdd = canAdd;
   state.canDelete = canDelete;
-  state.items = [{
-    id: 'request', studentId: 'student', studentName: 'Student',
-    status: AdjustmentStatusEnum.Pending, availableActions: ['Edit', 'Delete'],
-  }];
+  state.items = [
+    {
+      id: 'request',
+      studentId: 'student',
+      studentName: 'Student',
+      status: AdjustmentStatusEnum.Pending,
+      availableActions: ['Edit', 'Delete'],
+    },
+  ];
   const edit = vi.fn();
   const remove = vi.fn();
   render(<AdjustmentTable onView={vi.fn()} onEdit={edit} onDelete={remove} />);
@@ -328,4 +399,28 @@ it.each([
   expect(screen.queryByRole('button', { name: `${hidden} for Student` })).not.toBeInTheDocument();
   expect(edit).toHaveBeenCalledTimes(Number(canAdd));
   expect(remove).toHaveBeenCalledTimes(Number(canDelete));
+});
+
+it('keeps unknown adjustment counts distinct from a loaded zero', () => {
+  state.unknown = true;
+  state.loading = true;
+  state.fetching = true;
+  render(<AdjustmentTable onView={vi.fn()} />);
+  expect(screen.getByRole('tab', { name: 'Pending -' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Approved -' })).toBeInTheDocument();
+  expect(state.table.isLoading).toBe(true);
+});
+
+it('retains adjustment counts while another tab loads and clears them on academic scope change', () => {
+  const view = render(<AdjustmentTable onView={vi.fn()} />);
+  expect(screen.getByRole('tab', { name: 'Approved 3' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Rejected 0' })).toBeInTheDocument();
+  state.unknown = true;
+  state.fetching = true;
+  fireEvent.click(screen.getByRole('tab', { name: 'Approved 3' }));
+  expect(screen.getByRole('tab', { name: 'Pending 3' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Rejected 0' })).toBeInTheDocument();
+  state.context = { boardId: 'other-board', educationMediumId: 'medium' };
+  view.rerender(<AdjustmentTable onView={vi.fn()} />);
+  expect(screen.getByRole('tab', { name: 'Pending -' })).toBeInTheDocument();
 });

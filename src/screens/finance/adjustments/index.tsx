@@ -4,12 +4,11 @@ import type { RootState } from 'src/redux/store';
 
 import { Suspense, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { Alert, Box, Card, Button, Typography } from '@mui/material';
+import { Alert, Box, Card, Stack, Button, Typography } from '@mui/material';
 import { FinanceListSkeleton } from 'src/screens/finance/components/FinanceContentSkeletons';
 import { GlobalIcons } from 'src/utils/icons';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { Iconify } from 'src/components/iconify';
-import CustomDialog from 'src/components/customDialog';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { shikshaMitraToast } from 'src/components/toast';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
@@ -28,6 +27,7 @@ import ApplyAdjustmentScreen from './components/ApplyAdjustmentScreen';
 import { useFinancePermissions } from '../hooks/useFinancePermissions';
 import { AdjustmentStatusEnum } from './enums/adjustment.enum';
 import AdjustmentApproveRejectForm from './components/AdjustmentApproveRejectForm';
+import { AdjustmentDialogStudentDetails } from './components/AdjustmentStudentCard';
 import { buildAdjustmentEditValues } from './types/adjustmentFormValues';
 
 export default function Adjustments() {
@@ -182,26 +182,26 @@ export default function Adjustments() {
         isBack={mode !== 'list'}
         backDisabled={busy}
         onBack={() => handleClose()}
-        action={
-          mode === 'list' && canCreateAdjustment ? (
-            <Button
-              size="small"
-              variant="contained"
-              startIcon={<Iconify icon={GlobalIcons.addIcon} />}
-              onClick={() => {
-                closeDetails();
-                setMode('create');
-              }}
-            >
-              Adjustment
-            </Button>
-          ) : undefined
-        }
       />
       {mode === 'list' && (
         <Suspense fallback={<FinanceListSkeleton label="Loading adjustments" columns={4} />}>
           <AdjustmentTable
             academicFilters={academicFilters}
+            primaryAction={
+              canCreateAdjustment ? (
+                <Button
+                  size="small"
+                  variant="contained"
+                  startIcon={<Iconify icon={GlobalIcons.addIcon} />}
+                  onClick={() => {
+                    closeDetails();
+                    setMode('create');
+                  }}
+                >
+                  Adjustment
+                </Button>
+              ) : undefined
+            }
             onCreateAdjustment={() => {
               if (canCreateAdjustment) setMode('create');
             }}
@@ -303,38 +303,24 @@ export default function Adjustments() {
           }}
         />
       )}
-      <CustomDialog
-        open={rejectOpen}
-        title="Reject Adjustment Request"
-        titleInfo="Record a meaningful reason to reject this request. The requester cannot reject their own adjustment."
-        guardUnsavedChanges={false}
-        disableClose={isRejecting}
-        handleClose={() => closeRejection()}
-        maxWidth="xs"
-      >
-        {rejectOpen && (
-          <>
-            <Typography
-              variant="body2"
-              color="text.secondary"
-              sx={{ px: 2, pb: 2, overflowWrap: 'anywhere' }}
-            >
-              {selected?.studentName}
-              {selected?.studentGrNo ? ` · GR ${selected.studentGrNo}` : ''}
-            </Typography>
-            <AdjustmentApproveRejectForm
-              mode="Reject"
-              onClose={submitRejection}
-              loading={isRejecting}
-            />
-          </>
-        )}
-      </CustomDialog>
+      {rejectOpen && selected && (
+        <AdjustmentApproveRejectForm
+          mode="Reject"
+          adjustment={selected}
+          onClose={submitRejection}
+          loading={isRejecting}
+        />
+      )}
       <ConfirmDialog
         open={Boolean(deleteTarget) && access.canDelete}
         onClose={() => { if (!isDeleting) setDeleteTarget(null); }}
         title="Delete pending adjustment?"
-        content={`Delete the request for ${deleteTarget?.studentName ?? 'this student'} and release its reserved credit?`}
+        content={
+          <Stack spacing={2}>
+            {deleteTarget && <AdjustmentDialogStudentDetails adjustment={deleteTarget} />}
+            <Typography variant="body2">Delete this request and release its reserved credit?</Typography>
+          </Stack>
+        }
         action={
           <Button color="error" variant="contained" disabled={isDeleting} onClick={deletePendingAdjustment}>
             Delete

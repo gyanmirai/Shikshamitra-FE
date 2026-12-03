@@ -180,7 +180,7 @@ describe('concession request error feedback', () => {
         fallback
       )
     ).toBe(
-      'This concession request cannot be edited because its status is Approved. Only draft requests can be edited.'
+      'This change is unavailable because the concession request status is Approved.'
     );
   });
 

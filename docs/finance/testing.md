@@ -3,7 +3,7 @@ module: finance
 domain: testing
 content_type: Troubleshooting
 status: canonical
-updated_on: 2026-11-26
+updated_on: 2026-12-01
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -913,3 +913,10 @@ Coverage includes server status identities, creator/View-only restrictions, scop
 The actual workspace can be inspected through `e2e/fixtures/adjustment-workspace/vite.config.mts`. Build and preview it using that fixture's README. Synthetic requests and account switches remain in memory and do not prove backend authorization or ledger mutation. Check the create form, drawer, allocation and review tables, filters/search, failed-save retention, Retry, dirty-close/Back, creator versus reviewer, View-only access, table scroll ownership, both themes and 390×844 / 768×1024 / 1440×900 layouts.
 
 Backend header-status matching is covered by `DirectFinanceTableFilterApi_Tests.Adjustment_status_criteria_and_search_match_the_displayed_state`.
+
+
+## Finance list loading regression
+
+Run the RefundWorklist.edit, ChargesTable, AdjustmentTable.query, StudentConcessionTable and FinanceClassDivisionFilter component suites after changing list request states. They cover first-load unknown counts, loaded zeroes, retained counts while switching status, academic-scope resets, table skeleton flags and dependent-select loaders. Keep useFinanceAcademicFilters tests in the same focused run for scope gating.
+
+The [manually delayed fixture](../../e2e/fixtures/finance-list-loading/README.md) renders all four production lists with synthetic data. In the in-app browser check initial '-' badges and skeletons, resolved counts including zero, pending status switches, same-scope refresh, medium changes, dropdown loader release, both themes and narrow/tablet/desktop widths. No finance mutation is required.

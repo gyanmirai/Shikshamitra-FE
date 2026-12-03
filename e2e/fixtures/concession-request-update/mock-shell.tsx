@@ -1,5 +1,7 @@
 import { financePermissions } from 'src/constants/finance-menu';
 
+export { batch, Provider, useStore, shallowEqual, ReactReduxContext } from 'react-redux/alternate-renderers';
+
 const permissionNames = Object.values(financePermissions.fees.concessionActions);
 const store = {
   confirmPopup: { isChanges: false, currentRoute: '', nextRoute: '', dialog: false },
@@ -30,4 +32,6 @@ export const useSession = () => ({
   data: { profile: { role: 'accountant' } },
   status: 'authenticated',
 });
+export const getSession = async () => useSession().data;
+export const signOut = async () => undefined;
 export const BackPopUpChecked = ({ children }: any) => children;

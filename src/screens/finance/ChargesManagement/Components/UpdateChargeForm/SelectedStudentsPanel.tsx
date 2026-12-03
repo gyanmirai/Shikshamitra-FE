@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
@@ -46,7 +46,7 @@ export const SelectedStudentsPanel: React.FC<SelectedStudentsPanelProps> = ({
   onClearAll,
   isSticky = true,
 }) => {
-  const totalCount = useMemo(() => selectedStudents.length, [selectedStudents]);
+  const totalCount = selectedStudents.length;
 
   return (
     <Paper
@@ -70,23 +70,30 @@ export const SelectedStudentsPanel: React.FC<SelectedStudentsPanelProps> = ({
       <Stack direction="row" alignItems="center" justifyContent="space-between" mb={1.5}>
         <Box display="flex" alignItems="center" gap={1}>
           <Iconify icon="solar:users-group-rounded-bold-duotone" sx={{ color: 'primary.main' }} />
-          <Box>
-            <Typography variant="subtitle2" fontWeight={700}>
-              Selected Students
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              {totalCount} student{totalCount !== 1 ? 's' : ''} chosen
-            </Typography>
-          </Box>
-        </Box>
-        {totalCount > 0 && (
+          <Typography variant="subtitle2" fontWeight={700}>
+            Selected Students
+          </Typography>
           <Chip
             label={totalCount}
+            aria-label={`${totalCount} selected ${totalCount === 1 ? 'student' : 'students'}`}
+            role="status"
             color="primary"
-            variant="filled"
             size="small"
             sx={{ fontWeight: 600 }}
           />
+        </Box>
+        {totalCount > 0 && onClearAll && (
+          <Button
+            type="button"
+            variant="text"
+            color="error"
+            size="small"
+            onClick={onClearAll}
+            startIcon={<Iconify icon={GlobalIcons.delete} width={18} />}
+            sx={{ flexShrink: 0 }}
+          >
+            Clear all
+          </Button>
         )}
       </Stack>
 
@@ -175,22 +182,6 @@ export const SelectedStudentsPanel: React.FC<SelectedStudentsPanelProps> = ({
         )}
       </Scrollbar>
 
-      {/* Footer Actions */}
-      {selectedStudents.length > 0 && onClearAll && (
-        <>
-          <Divider sx={{ my: 1 }} />
-          <Button
-            variant="text"
-            color="error"
-            size="small"
-            fullWidth
-            onClick={onClearAll}
-            startIcon={<Iconify icon={GlobalIcons.delete} width={18} />}
-          >
-            Clear All
-          </Button>
-        </>
-      )}
     </Paper>
   );
 };

@@ -1,6 +1,7 @@
-import type { AdjustmentStatusEnum } from '../enums/adjustment.enum';
+import type { AdjustmentKind, AdjustmentStatusEnum } from '../enums/adjustment.enum';
 
 export interface GetFeeAdjustmentApplicationsInput {
+  awaitingMyReview?: boolean;
   boardId: string;
   educationMediumId: string;
   academicYearId: string;
@@ -28,7 +29,7 @@ export interface CreateFeeAdjustmentDto {
 
 export interface AdjustmentEligibilityMonthDto {
   dueFeeId: string;
-  kind?: 0 | 1;
+  kind?: AdjustmentKind;
   status?: number;
   outstandingAmount?: number;
   month: number;
@@ -118,7 +119,7 @@ export interface FeeAdjustmentTargetAllocationDto {
 }
 
 export interface FeeAdjustmentDetailDto {
-  kind?: 0 | 1;
+  kind?: AdjustmentKind;
   id: string;
   availableActions?: string[];
   unavailableReason?: string | null;
@@ -167,7 +168,7 @@ export interface FeeAdjustmentPendingFeeDto {
 }
 
 export interface FeeAdjustmentApplyContextDto {
-  kind?: 0 | 1;
+  kind?: AdjustmentKind;
   adjustmentId: string;
   studentId: string;
   approvedAmount: number;

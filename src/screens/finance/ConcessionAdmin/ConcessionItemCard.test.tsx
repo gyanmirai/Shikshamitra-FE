@@ -107,7 +107,7 @@ describe('individual concession request card', () => {
       totalApprovedAmount: 108,
       netApprovedAmount: 108,
     });
-    const amounts = screen.getByRole('region', { name: 'Concession amounts' });
+    const amounts = screen.getByRole('region', { name: 'Request summary' });
     expect(within(amounts).getByText('Approved amount')).toBeInTheDocument();
     expect(within(amounts).queryByText('Requested amount')).not.toBeInTheDocument();
     expect(within(amounts).getAllByText(/108/)).toHaveLength(1);
@@ -120,7 +120,7 @@ describe('individual concession request card', () => {
       totalApprovedAmount: 108,
       netApprovedAmount: 108,
     });
-    const amounts = screen.getByRole('region', { name: 'Concession amounts' });
+    const amounts = screen.getByRole('region', { name: 'Request summary' });
     expect(within(amounts).getByText('Requested amount')).toBeInTheDocument();
     expect(within(amounts).getByText('Approved amount')).toBeInTheDocument();
     expect(within(amounts).getAllByText(/108/)).toHaveLength(1);
@@ -134,7 +134,7 @@ describe('individual concession request card', () => {
     ConcessionStatusType.Cancelled,
   ])('shows only the requested amount for status %s', (status) => {
     show({ ...item, status });
-    const amounts = screen.getByRole('region', { name: 'Concession amounts' });
+    const amounts = screen.getByRole('region', { name: 'Request summary' });
     expect(within(amounts).getByText('Requested amount')).toBeInTheDocument();
     expect(within(amounts).queryByText('Approved amount')).not.toBeInTheDocument();
   });
@@ -150,7 +150,7 @@ describe('individual concession request card', () => {
       totalReversedAmount: reversed,
       netApprovedAmount: net,
     });
-    const amounts = screen.getByRole('region', { name: 'Concession amounts' });
+    const amounts = screen.getByRole('region', { name: 'Request summary' });
     expect(within(amounts).queryByText('Requested amount')).not.toBeInTheDocument();
     expect(within(amounts).getByText('Approved amount')).toBeInTheDocument();
     expect(within(amounts).getByText('Reversed amount')).toBeInTheDocument();
@@ -207,9 +207,7 @@ describe('individual concession request card', () => {
         expect(screen.getByRole('button', { name })).toHaveTextContent(/^$/);
       }
     );
-    expect(screen.getByRole('button', { name: 'See all supporting documents' })).toHaveTextContent(
-      'See all'
-    );
+    expect(screen.getByRole('button', { name: 'All documents' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'View request details' }));
     expect(handlers.onViewDetails).toHaveBeenCalledWith(item);
     expect(screen.queryByRole('button', { name: 'Review and submit' })).not.toBeInTheDocument();
@@ -220,7 +218,6 @@ describe('individual concession request card', () => {
       screen.getByRole('article', { name: 'Sibling tuition concession request' })
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Sibling tuition concession' })).toBeInTheDocument();
-    expect(screen.getByText(/Requested on/)).toBeInTheDocument();
     expect(screen.getByText(/275/)).toBeInTheDocument();
     expect(screen.getByText('2/2')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'View Certificate 1' })).toBeInTheDocument();
@@ -229,9 +226,28 @@ describe('individual concession request card', () => {
     expect(
       within(header).getByRole('heading', { name: 'Sibling tuition concession' })
     ).toBeInTheDocument();
-    expect(within(header).getByText(/Requested on/)).toBeInTheDocument();
+    expect(within(header).queryByText(/Request date|Requested on/)).not.toBeInTheDocument();
+    const summary = screen.getByRole('region', { name: 'Request summary' });
+    expect(within(summary).getByText('Request date')).toBeVisible();
+    expect(within(summary).getByText('15 Oct 2026')).toBeVisible();
     expect(screen.queryByText('Concession Request')).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Activity' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ConcessionStatusType.Approved,
+    ConcessionStatusType.PartiallyReversed,
+    ConcessionStatusType.Reversed,
+  ])('omits the approval message for status %s', (status) => {
+    const message = 'Automatically approved on administrator submission.';
+    show({ ...item, status, message });
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+  });
+
+  it('retains the rejection remark', () => {
+    const message = 'The document does not establish eligibility.';
+    show({ ...item, status: ConcessionStatusType.Rejected, message });
+    expect(screen.getByText(message)).toBeVisible();
   });
   it('passes the selected document to the existing direct preview and can close it', () => {
     show();
@@ -243,12 +259,12 @@ describe('individual concession request card', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close preview' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
-  it('delegates Edit, See All and Delete to the existing owning workflow', () => {
+  it('delegates Edit, All documents and Delete to the existing owning workflow', () => {
     show();
     const edit = screen.getByRole('button', { name: 'Edit concession request' });
     expect(edit).toHaveTextContent(/^$/);
     fireEvent.click(edit);
-    fireEvent.click(screen.getByRole('button', { name: 'See all supporting documents' }));
+    fireEvent.click(screen.getByRole('button', { name: 'All documents' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete concession request' }));
     expect(handlers.onEdit).toHaveBeenCalledWith(item);
     expect(handlers.onOpenDocs).toHaveBeenCalledWith(item);
@@ -265,12 +281,10 @@ describe('individual concession request card', () => {
     ).not.toBeInTheDocument();
     unmount();
     const pending = show({ ...item, status: ConcessionStatusType.Pending });
-    expect(
-      screen.queryByRole('button', { name: 'Edit concession request' })
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit concession request' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Delete concession request' })).toBeDisabled();
     pending.unmount();
-    show({ ...item, availableActions: ['upload-document'] });
+    show({ ...item, status: ConcessionStatusType.Pending, availableActions: ['cancel'] });
     expect(
       screen.queryByRole('button', { name: 'Edit concession request' })
     ).not.toBeInTheDocument();
@@ -401,6 +415,16 @@ describe('individual concession request card', () => {
     expect(screen.getByRole('button', { name: 'View Certificate 2' })).toBeInTheDocument();
     legacy.unmount();
     show({ ...item, requiredDocuments: [], submittedDocuments: [] });
-    expect(screen.getByText('No documents required')).toBeInTheDocument();
+    expect(screen.getByText('No documents required.')).toBeInTheDocument();
+  });
+
+  it('retains saved evidence status when the file URL is unavailable', () => {
+    show({
+      ...item,
+      requiredDocuments: [{ ...item.requiredDocuments![0], url: '' }],
+    });
+    expect(screen.getByText('1/1')).toBeInTheDocument();
+    expect(screen.getByText('Certificate 1')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'View Certificate 1' })).not.toBeInTheDocument();
   });
 });

@@ -9,7 +9,8 @@ import CustomizableTable from 'src/components/customizabaleTable';
 import CustomAccordion from 'src/components/custom-accordian';
 import type { IColumn } from 'src/components/customizabaleTable/types';
 import {
-  FeeCollectionStatusType,
+  type FeeCollectionStatusType,
+  feeInstallmentStatusLabel,
   FeeCollectionStatusTypeColors,
 } from 'src/enums/fee-collection-type';
 
@@ -222,9 +223,12 @@ const FeeHeadGroup: React.FC<FeeHeadGroupProps> = ({
       width: 110,
       isSort: false,
       isFilter: false,
-      render: (value: FeeCollectionStatusType) => (
-        <Label color={FeeCollectionStatusTypeColors[value]} variant="soft">
-          {FeeCollectionStatusType[value]}
+      render: (value?: FeeCollectionStatusType) => (
+        <Label
+          color={value === undefined ? 'default' : FeeCollectionStatusTypeColors[value]}
+          variant="soft"
+        >
+          {value === undefined ? '—' : feeInstallmentStatusLabel(value)}
         </Label>
       ),
     },

@@ -39,3 +39,5 @@ The drawer must show only the December school-fee refund, a ₹3,750 refund amou
 The actual backend request projection is verified separately by `RefundRequestDetailProjection_Tests`.
 
 Use `?view=worklist` to inspect all five refund tabs with synthetic rows. Completed, Rejected and Failed omit Actions; Pending and Approved retain it. This fixture performs no backend writes.
+
+Use `?collectionStatus` to verify that the production selection table displays the server collection statuses: Partial Pending for ₹320/₹220, Paid for a fully settled installment with a ₹120 source allocation, and Overdue. No refund is submitted.

@@ -10,17 +10,22 @@ import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { formatNumber } from 'src/utils/formate_number';
 import { financePermissions } from 'src/constants/finance-menu';
-import React, { useMemo, useRef, useEffect, useCallback } from 'react';
-import { Box, Tab, Card, Tabs, Typography } from '@mui/material';
+import { Box, Tab, Tabs, Typography } from '@mui/material';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import React, { useRef, useMemo, useEffect, useCallback } from 'react';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { useGetAdjustmentApplicationsQuery } from 'src/redux/finance/adjustments/adjustmentApi';
 
 import FinanceListActionRow from '../../components/FinanceListActionRow';
+import FinanceListFilterRow from '../../components/FinanceListFilterRow';
+import { feeReviewActionStyles } from '../../components/feeReviewActionStyles';
+import { useFinanceReviewFilter } from '../../hooks/useFinanceReviewFilter';
 import { useFinancePermissions } from '../../hooks/useFinancePermissions';
-import { serializeFinanceTableFilters } from '../../components/financeTableQuery';
+import { useFinanceStatusCounts } from '../../hooks/useFinanceStatusCounts';
 import { mapAdjustmentApplicationItem } from '../utils/mapAdjustmentApplication';
+import { useAdjustmentWorklistQuery } from '../hooks/useAdjustmentWorklistQuery';
+import { serializeFinanceTableFilters } from '../../components/financeTableQuery';
 import { useFinanceAcademicFilters } from '../../hooks/useFinanceAcademicFilters';
 import { AdjustmentTabEnum, AdjustmentStatusEnum } from '../enums/adjustment.enum';
 import FinanceClassDivisionFilter from '../../components/FinanceClassDivisionFilter';
@@ -32,7 +37,6 @@ import {
 } from '../constants/adjustmentOptions';
 
 import type { AdjustmentRequest, IAdjustmentTableProps } from '../types/adjustment.types';
-import { useAdjustmentWorklistQuery } from '../hooks/useAdjustmentWorklistQuery';
 
 const AdjustmentTableContent: React.FC<IAdjustmentTableProps> = ({
   activeTab = AdjustmentTabEnum.Pending,
@@ -47,6 +51,8 @@ const AdjustmentTableContent: React.FC<IAdjustmentTableProps> = ({
   primaryAction,
 }) => {
   const access = useFinancePermissions(financePermissions.fees.adjustment);
+  const canReview = access.canApprove || access.canReject;
+  const awaitingMyReview = useFinanceReviewFilter(canReview);
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const currentUserId = useSelector((state: RootState) => state.auth.user?.sub);
 
@@ -69,12 +75,13 @@ const AdjustmentTableContent: React.FC<IAdjustmentTableProps> = ({
     setSelectedMedium: setFilterMedium,
     setSelectedStandardId,
     setSelectedDivisionId,
+    academicOptionsLoading,
     classesLoading,
   } = filters;
 
   const [tableQuery, setTableQuery] = useAdjustmentWorklistQuery(activeTab);
   const tabs = { value: tableQuery.tab };
-  const scope = JSON.stringify([currentYear?.id, filterPayload]);
+  const scope = JSON.stringify([currentYear?.id, filterPayload, awaitingMyReview]);
   const previousScope = useRef<string | null>(null);
   const page =
     previousScope.current !== null && previousScope.current !== scope ? 0 : tableQuery.page;
@@ -97,6 +104,7 @@ const AdjustmentTableContent: React.FC<IAdjustmentTableProps> = ({
       boardId: filterPayload.boardId,
       educationMediumId: filterPayload.educationMediumId,
       academicYearId: currentYear.id,
+      awaitingMyReview: awaitingMyReview || undefined,
       standardId: filterPayload.standardId,
       divisionId: filterPayload.divisionId,
       page: page + 1,
@@ -115,6 +123,7 @@ const AdjustmentTableContent: React.FC<IAdjustmentTableProps> = ({
   }, [
     currentYear?.id,
     filterPayload,
+    awaitingMyReview,
     isReady,
     tabs.value,
     page,
@@ -140,44 +149,69 @@ const AdjustmentTableContent: React.FC<IAdjustmentTableProps> = ({
     () => (applicationsData?.items ?? []).map(mapAdjustmentApplicationItem),
     [applicationsData?.items]
   );
-  const counts = {
-    [AdjustmentTabEnum.Pending]:
-      applicationsData?.pendingCount ?? tabCounts?.[AdjustmentTabEnum.Pending] ?? 0,
-    [AdjustmentTabEnum.Approved]:
-      applicationsData?.appliedCount != null || applicationsData?.partiallyAppliedCount != null
-        ? (applicationsData.appliedCount ?? 0) + (applicationsData.partiallyAppliedCount ?? 0)
-        : (tabCounts?.[AdjustmentTabEnum.Approved] ?? 0),
-    [AdjustmentTabEnum.Rejected]:
-      applicationsData?.rejectedCount ?? tabCounts?.[AdjustmentTabEnum.Rejected] ?? 0,
-  };
+  const fallbackCounts = awaitingMyReview ? undefined : tabCounts;
+  const responseCounts = useMemo(
+    () =>
+      applicationsData
+        ? {
+            [AdjustmentTabEnum.Pending]:
+              applicationsData?.pendingCount ?? fallbackCounts?.[AdjustmentTabEnum.Pending] ?? 0,
+            [AdjustmentTabEnum.Approved]:
+              applicationsData?.appliedCount != null ||
+              applicationsData?.partiallyAppliedCount != null
+                ? (applicationsData.appliedCount ?? 0) +
+                  (applicationsData.partiallyAppliedCount ?? 0)
+                : (fallbackCounts?.[AdjustmentTabEnum.Approved] ?? 0),
+            [AdjustmentTabEnum.Rejected]:
+              applicationsData?.rejectedCount ?? fallbackCounts?.[AdjustmentTabEnum.Rejected] ?? 0,
+          }
+        : fallbackCounts,
+    [applicationsData, fallbackCounts]
+  );
+
+  const counts = useFinanceStatusCounts(
+    JSON.stringify([scope, tableQuery.search, serializeFinanceTableFilters(tableQuery.filters)]),
+    responseCounts
+  );
 
   const canApproveRow = useCallback(
-    (row: AdjustmentRequest) => Boolean(
-      currentUserId && row.requestedByUserId !== currentUserId &&
-      access.canApprove && row.availableActions?.includes('Approve') &&
-      (row.status === AdjustmentStatusEnum.Pending ||
-        row.status === AdjustmentStatusEnum.PartiallyApplied) && onApprove
-    ),
+    (row: AdjustmentRequest) =>
+      Boolean(
+        currentUserId &&
+        row.requestedByUserId !== currentUserId &&
+        access.canApprove &&
+        row.availableActions?.includes('Approve') &&
+        (row.status === AdjustmentStatusEnum.Pending ||
+          row.status === AdjustmentStatusEnum.PartiallyApplied) &&
+        onApprove
+      ),
     [access.canApprove, currentUserId, onApprove]
   );
   const canRejectRow = useCallback(
-    (row: AdjustmentRequest) => Boolean(
-      currentUserId && row.requestedByUserId !== currentUserId &&
-      access.canReject && row.availableActions?.includes('Reject') &&
-      row.status === AdjustmentStatusEnum.Pending && onReject
-    ),
+    (row: AdjustmentRequest) =>
+      Boolean(
+        currentUserId &&
+        row.requestedByUserId !== currentUserId &&
+        access.canReject &&
+        row.availableActions?.includes('Reject') &&
+        row.status === AdjustmentStatusEnum.Pending &&
+        onReject
+      ),
     [access.canReject, currentUserId, onReject]
   );
   const canEditRow = useCallback(
-    (row: AdjustmentRequest) => Boolean(onEdit && access.canAdd && row.availableActions?.includes('Edit')),
+    (row: AdjustmentRequest) =>
+      Boolean(onEdit && access.canAdd && row.availableActions?.includes('Edit')),
     [access.canAdd, onEdit]
   );
   const canDeleteRow = useCallback(
-    (row: AdjustmentRequest) => Boolean(onDelete && access.canDelete && row.availableActions?.includes('Delete')),
+    (row: AdjustmentRequest) =>
+      Boolean(onDelete && access.canDelete && row.availableActions?.includes('Delete')),
     [access.canDelete, onDelete]
   );
-  const showActionsColumn = data.some((row: AdjustmentRequest) =>
-    canApproveRow(row) || canRejectRow(row) || canEditRow(row) || canDeleteRow(row)
+  const showActionsColumn = data.some(
+    (row: AdjustmentRequest) =>
+      canApproveRow(row) || canRejectRow(row) || canEditRow(row) || canDeleteRow(row)
   );
   const renderActions = useCallback(
     (params: { row: AdjustmentRequest }) => {
@@ -194,8 +228,7 @@ const AdjustmentTableContent: React.FC<IAdjustmentTableProps> = ({
                   {
                     id: 'approve',
                     label: `${isPartial ? 'Apply remaining' : 'Approve'} for ${row.studentName}`,
-                    icon: 'mdi:approve',
-                    color: 'success.main',
+                    ...feeReviewActionStyles.approve,
                     onClick: () => onApprove?.(row),
                   },
                 ]
@@ -205,25 +238,32 @@ const AdjustmentTableContent: React.FC<IAdjustmentTableProps> = ({
                   {
                     id: 'reject',
                     label: `Reject for ${row.studentName}`,
-                    icon: 'mdi:close',
-                    color: 'error.main',
+                    ...feeReviewActionStyles.reject,
                     onClick: () => onReject?.(row),
                   },
                 ]
               : []),
-            ...(canEditRow(row) ? [{
-              id: 'edit',
-              label: `Edit for ${row.studentName}`,
-              icon: GlobalIcons.edit,
-              onClick: () => onEdit?.(row),
-            }] : []),
-            ...(canDeleteRow(row) ? [{
-              id: 'delete',
-              label: `Delete for ${row.studentName}`,
-              icon: GlobalIcons.delete,
-              color: 'error.main',
-              onClick: () => onDelete?.(row),
-            }] : []),
+            ...(canEditRow(row)
+              ? [
+                  {
+                    id: 'edit',
+                    label: `Edit for ${row.studentName}`,
+                    icon: GlobalIcons.edit,
+                    onClick: () => onEdit?.(row),
+                  },
+                ]
+              : []),
+            ...(canDeleteRow(row)
+              ? [
+                  {
+                    id: 'delete',
+                    label: `Delete for ${row.studentName}`,
+                    icon: GlobalIcons.delete,
+                    color: 'error.main',
+                    onClick: () => onDelete?.(row),
+                  },
+                ]
+              : []),
           ]}
         />
       );
@@ -233,31 +273,28 @@ const AdjustmentTableContent: React.FC<IAdjustmentTableProps> = ({
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-      <Card sx={{ p: 1, mb: 1, flexShrink: 0 }}>
-        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
-          <FinanceAcademicContextFilter
-            boards={boards}
-            mediums={mediums}
-            selectedBoard={filterSelectedBoard}
-            selectedMedium={filterSelectedMedium}
-            onBoardChange={setFilterBoard}
-            onMediumChange={setFilterMedium}
-            selectSx={{ maxWidth: '248px', width: '100%' }}
-          />
-          <FinanceClassDivisionFilter
-            classOptions={classOptions}
-            divisionOptions={divisionOptions}
-            selectedStandardId={selectedStandardId}
-            selectedDivisionId={selectedDivisionId}
-            isDivisionDisabled={isDivisionDisabled}
-            onClassChange={setSelectedStandardId}
-            onDivisionChange={setSelectedDivisionId}
-            classesLoading={classesLoading}
-            selectSx={{ maxWidth: '248px', width: '100%' }}
-          />
-        </Box>
-      </Card>
-      <FinanceListActionRow action={primaryAction}>
+      <FinanceListFilterRow action={primaryAction}>
+        <FinanceAcademicContextFilter
+          boards={boards}
+          mediums={mediums}
+          selectedBoard={filterSelectedBoard}
+          selectedMedium={filterSelectedMedium}
+          onBoardChange={setFilterBoard}
+          onMediumChange={setFilterMedium}
+          isLoading={academicOptionsLoading}
+        />
+        <FinanceClassDivisionFilter
+          classOptions={classOptions}
+          divisionOptions={divisionOptions}
+          selectedStandardId={selectedStandardId}
+          selectedDivisionId={selectedDivisionId}
+          isDivisionDisabled={isDivisionDisabled}
+          onClassChange={setSelectedStandardId}
+          onDivisionChange={setSelectedDivisionId}
+          classesLoading={classesLoading}
+        />
+      </FinanceListFilterRow>
+      <FinanceListActionRow>
         <Tabs
           variant="scrollable"
           value={tabs.value}
@@ -280,7 +317,7 @@ const AdjustmentTableContent: React.FC<IAdjustmentTableProps> = ({
               label={
                 <Box display="flex" justifyContent="center" gap={1} alignItems="center">
                   {tab.label}
-                  <Label color={tab.color as LabelColor}>{counts[tab.value]}</Label>
+                  <Label color={tab.color as LabelColor}>{counts?.[tab.value] ?? '-'}</Label>
                 </Box>
               }
             />
@@ -311,7 +348,6 @@ const AdjustmentTableContent: React.FC<IAdjustmentTableProps> = ({
           filters={tableQuery.filters}
           totalCount={applicationsData?.totalCount ?? 0}
           maxServerRowsPerPage={100}
-          exportLabel="Export current page"
           exportScope="loaded"
           onServerPagination={(nextPage, pageSize) =>
             setTableQuery((previous) => ({ ...previous, scope, page: nextPage - 1, pageSize }))
@@ -325,14 +361,14 @@ const AdjustmentTableContent: React.FC<IAdjustmentTableProps> = ({
           onClearCriteria={() =>
             setTableQuery((previous) => ({ ...previous, scope, page: 0, search: '', filters: [] }))
           }
-          isLoading={isLoading || isFetching}
+          isLoading={isLoading || isFetching || filters.contextLoading}
           error={isError ? { message: 'Could not load adjustments. Please try again.' } : undefined}
           onRetry={refetch}
           wrapperProps={{ sx: { flex: 1, minHeight: 0, width: 1 } }}
           tableContainerProps={{ sx: { height: 1 } }}
           noDataText={
             listParams
-              ? 'No adjustment records found.'
+              ? (awaitingMyReview ? 'No adjustments awaiting your review.' : 'No adjustment records found.')
               : 'Select an academic context to load adjustments.'
           }
           columns={[
@@ -449,19 +485,23 @@ const AdjustmentTableContent: React.FC<IAdjustmentTableProps> = ({
                 );
               },
             } as IColumn,
-            ...(showActionsColumn ? [{
-              stickyPosition: 'right',
-              excludeFromExport: true,
-              id: 'actions',
-              label: 'Actions',
-              isFilter: false,
-              isSort: false,
-              align: 'left',
-              width: 140,
-              minWidth: 120,
-              sticky: true,
-              render: (_v: any, row: any) => renderActions({ row }),
-            } as IColumn] : []),
+            ...(showActionsColumn
+              ? [
+                  {
+                    stickyPosition: 'right',
+                    excludeFromExport: true,
+                    id: 'actions',
+                    label: 'Actions',
+                    isFilter: false,
+                    isSort: false,
+                    align: 'left',
+                    width: 140,
+                    minWidth: 120,
+                    sticky: true,
+                    render: (_v: any, row: any) => renderActions({ row }),
+                  } as IColumn,
+                ]
+              : []),
           ]}
           data={data}
           searchFieldProps={{ placeholder: 'Search' }}
@@ -477,7 +517,10 @@ function AdjustmentTableWithLocalFilters(props: IAdjustmentTableProps) {
 }
 
 export default function AdjustmentTable(props: IAdjustmentTableProps) {
-  return props.academicFilters
-    ? <AdjustmentTableContent {...props} />
-    : <AdjustmentTableWithLocalFilters {...props} />;
+  const { academicFilters } = props;
+  return academicFilters ? (
+    <AdjustmentTableContent {...props} />
+  ) : (
+    <AdjustmentTableWithLocalFilters {...props} />
+  );
 }

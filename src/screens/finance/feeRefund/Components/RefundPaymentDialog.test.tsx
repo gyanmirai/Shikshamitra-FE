@@ -84,6 +84,7 @@ it('requires expense routing for cash and submits without a handover or verifica
   );
   expect(screen.getByRole('dialog', { name: 'Record Refund Payment' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Payment Details information' })).toBeTruthy();
+  expect(screen.getByText('Student Details')).toBeVisible();
   expect(screen.getByText('Test Student')).toBeTruthy();
   expect(screen.getByText('₹ 200')).toBeTruthy();
   expect(screen.getByRole('textbox', { name: 'Payout method' })).toBeDisabled();
@@ -103,6 +104,13 @@ it('requires expense routing for cash and submits without a handover or verifica
     externalReference: '',
     expenseCategoryId: 'category-1',
   });
+});
+
+it('shows payer details for a staff refund', () => {
+  setup({ _payerKind: 'Staff', name: 'Sample Employee' });
+  expect(screen.getByText('Payer Details')).toBeVisible();
+  expect(screen.getByText('Sample Employee')).toBeVisible();
+  expect(screen.queryByText('Student Details')).not.toBeInTheDocument();
 });
 
 it('accepts stored None as valid cash expense routing without a bank', async () => {

@@ -6,7 +6,12 @@ import ChargesTable from './ChargesTable';
 const mocks = vi.hoisted(() => ({ query: vi.fn(), table: vi.fn() }));
 
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
-vi.mock('src/redux/customQueryAndMutation', () => ({ default: mocks.query }));
+vi.mock('src/redux/customQueryAndMutation', () => ({
+  default: (...args: any[]) => {
+    const result = mocks.query(...args);
+    return { ...result, currentData: 'currentData' in result ? result.currentData : result.data };
+  },
+}));
 vi.mock('src/redux/finance/ChargeManagement/chargeApi', () => ({ useGetChargesQuery: vi.fn() }));
 vi.mock('src/screens/finance/ChargesManagement/useChargePermissions', () => ({
   useChargePermissions: () => ({
@@ -193,7 +198,9 @@ describe('Charge lifecycle inbox', () => {
 
   it('does not turn an unavailable payment summary into zero paid and zero outstanding', () => {
     render(<ChargesTable {...props} selectedTab={1} />);
-    const column = mocks.table.mock.lastCall?.[0].columns.find((item: any) => item.id === 'paidStudentCount');
+    const column = mocks.table.mock.lastCall?.[0].columns.find(
+      (item: any) => item.id === 'paidStudentCount'
+    );
     render(column.render(undefined, {}));
     expect(screen.getByText('Payment progress unavailable')).toBeInTheDocument();
     expect(column.exportValue(undefined, {})).toBe('Payment progress unavailable');
@@ -205,12 +212,19 @@ describe('Charge lifecycle inbox', () => {
     const column = table.columns.find((item: any) => item.id === 'paidStudentCount');
     expect(column).toMatchObject({ label: 'Student Payment Status', isSort: true });
     expect(column.excludeFromExport).not.toBe(true);
-    expect(column.exportValue(undefined, table.data[0])).toBe('1 paid · 1 outstanding · 1 with waiver');
+    expect(column.exportValue(undefined, table.data[0])).toBe(
+      '1 paid · 1 outstanding · 1 with waiver'
+    );
     render(column.render(undefined, table.data[0]));
     expect(screen.getByText('1 paid · 1 outstanding')).toBeInTheDocument();
     expect(screen.getByText('1 with waiver')).toBeInTheDocument();
-    act(() => table.onServerSort('paidStudentCount', [{ column: 'paidStudentCount', direction: 'desc' }]));
-    expect(mocks.query.mock.lastCall?.[0].params).toMatchObject({ sortBy: 'paidStudentCount', sortOrder: 'desc' });
+    act(() =>
+      table.onServerSort('paidStudentCount', [{ column: 'paidStudentCount', direction: 'desc' }])
+    );
+    expect(mocks.query.mock.lastCall?.[0].params).toMatchObject({
+      sortBy: 'paidStudentCount',
+      sortOrder: 'desc',
+    });
   });
 
   it('uses one-based API pages and preserves filters and sorting while paging', () => {
@@ -281,5 +295,36 @@ describe('Charge lifecycle inbox', () => {
       excludeFromExport: true,
       stickyPosition: 'right',
     });
+  });
+
+  it('shows unknown charge status counts until the first response', () => {
+    mocks.query.mockReturnValue({ isLoading: true, isFetching: true });
+    render(<ChargesTable {...props} selectedTab={0} />);
+    expect(screen.getByRole('tab', { name: 'Pending -' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'In Process -' })).toBeInTheDocument();
+  });
+
+  it('retains charge status counts during tab loading and clears them on a year change', () => {
+    const view = render(<ChargesTable {...props} selectedTab={0} />);
+    mocks.query.mockReturnValue({ currentData: undefined, isLoading: false, isFetching: true });
+    fireEvent.click(screen.getByRole('tab', { name: 'Completed 2' }));
+    expect(screen.getByRole('tab', { name: 'Pending 4' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Completed 2' })).toBeInTheDocument();
+    expect(mocks.table.mock.lastCall?.[0].isLoading).toBe(true);
+    view.rerender(
+      <ChargesTable
+        {...props}
+        selectedTab={0}
+        academicFilters={
+          {
+            isReady: true,
+            filterPayload: { academicYearId: 'next-year' },
+            selectedBoard: 'board',
+            selectedMedium: 'medium',
+          } as any
+        }
+      />
+    );
+    expect(screen.getByRole('tab', { name: 'Pending -' })).toBeInTheDocument();
   });
 });

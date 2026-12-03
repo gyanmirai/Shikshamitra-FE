@@ -10,14 +10,18 @@ import { formatNumber } from 'src/utils/formate_number';
 import React, { useMemo, useState, useEffect } from 'react';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { Box, Tab, Tabs, Card, Alert, Button, Typography } from '@mui/material';
+import { Box, Tab, Tabs, Alert, Button, Typography } from '@mui/material';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { useGetChargesQuery } from 'src/redux/finance/ChargeManagement/chargeApi';
+import FinanceListActionRow from 'src/screens/finance/components/FinanceListActionRow';
+import FinanceListFilterRow from 'src/screens/finance/components/FinanceListFilterRow';
+import { feeReviewActionStyles } from 'src/screens/finance/components/feeReviewActionStyles';
+import { useFinanceReviewFilter } from 'src/screens/finance/hooks/useFinanceReviewFilter';
+import { useFinanceStatusCounts } from 'src/screens/finance/hooks/useFinanceStatusCounts';
 import { ChargeWorkflowStatus, ChargeWorkflowStatusOptions } from 'src/enums/fee-charges-status';
 import { useChargePermissions } from 'src/screens/finance/ChargesManagement/useChargePermissions';
 import FinanceClassDivisionFilter from 'src/screens/finance/components/FinanceClassDivisionFilter';
 import FinanceAcademicContextFilter from 'src/screens/finance/components/FinanceAcademicContextFilter';
-import FinanceListActionRow from 'src/screens/finance/components/FinanceListActionRow';
 import {
   useFinanceAcademicFilters,
   type UseFinanceAcademicFiltersResult,
@@ -70,11 +74,14 @@ const ChargesTable = ({
     setSelectedMedium: setFilterMedium,
     setSelectedStandardId,
     setSelectedDivisionId,
+    academicOptionsLoading,
     classesLoading,
   } = filters;
 
   const tabs = useTabs(selectedTab);
   const permissions = useChargePermissions();
+  const canReview = permissions.canApprove || permissions.canReject;
+  const awaitingMyReview = useFinanceReviewFilter(canReview);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [search, setSearch] = useState('');
@@ -94,6 +101,7 @@ const ChargesTable = ({
     setPage(1);
   }, [
     tabs.value,
+    awaitingMyReview,
     filterPayload?.academicYearId,
     filterSelectedBoard,
     filterSelectedMedium,
@@ -103,7 +111,7 @@ const ChargesTable = ({
 
   // Fetch charge data — now passes standardId and divisionId to the backend
   const {
-    data: chargesData,
+    currentData: chargesData,
     isLoading: chargesLoading,
     isFetching: chargesFetching,
     isError: chargesError,
@@ -118,6 +126,7 @@ const ChargesTable = ({
       standardId: filterPayload?.standardId,
       divisionId: filterPayload?.divisionId,
       status: tabs.value,
+      awaitingMyReview: awaitingMyReview || undefined,
       page,
       pageSize,
       search: search || undefined,
@@ -132,14 +141,30 @@ const ChargesTable = ({
   });
 
   // Tab counts from the API (scope-aware — already filtered by board/medium/class/division)
-  const chargeCounts = useMemo(
-    () => ({
-      pending: chargesData?.pendingCount ?? 0,
-      inProcess: chargesData?.inProcessCount ?? 0,
-      completed: chargesData?.completedCount ?? 0,
-      rejected: chargesData?.rejectedCount ?? 0,
-    }),
+  const responseCounts = useMemo(
+    () =>
+      chargesData
+        ? {
+            pending: chargesData.pendingCount ?? 0,
+            inProcess: chargesData.inProcessCount ?? 0,
+            completed: chargesData.completedCount ?? 0,
+            rejected: chargesData.rejectedCount ?? 0,
+          }
+        : undefined,
     [chargesData]
+  );
+  const chargeCounts = useFinanceStatusCounts(
+    JSON.stringify([
+      filterPayload?.academicYearId,
+      filterSelectedBoard,
+      filterSelectedMedium,
+      filterPayload?.standardId,
+      filterPayload?.divisionId,
+      awaitingMyReview,
+      search,
+      serializedFilters,
+    ]),
+    responseCounts
   );
 
   const TABS = useMemo(
@@ -147,10 +172,10 @@ const ChargesTable = ({
       ChargeWorkflowStatusOptions.map((option) => ({
         ...option,
         count: [
-          chargeCounts.pending,
-          chargeCounts.inProcess,
-          chargeCounts.completed,
-          chargeCounts.rejected,
+          chargeCounts?.pending,
+          chargeCounts?.inProcess,
+          chargeCounts?.completed,
+          chargeCounts?.rejected,
         ][option.value],
       })),
     [chargeCounts]
@@ -174,31 +199,28 @@ const ChargesTable = ({
 
   return (
     <>
-      <Card sx={{ boxShadow: 'var(--shadows-4)', p: 1, mb: 1 }}>
-        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
-          <FinanceAcademicContextFilter
-            boards={boards}
-            mediums={mediums}
-            selectedBoard={filterSelectedBoard}
-            selectedMedium={filterSelectedMedium}
-            onBoardChange={setFilterBoard}
-            onMediumChange={setFilterMedium}
-            selectSx={{ maxWidth: '248px', width: '100%' }}
-          />
-          <FinanceClassDivisionFilter
-            classOptions={classOptions}
-            divisionOptions={divisionOptions}
-            selectedStandardId={selectedStandardId}
-            selectedDivisionId={selectedDivisionId}
-            isDivisionDisabled={isDivisionDisabled}
-            onClassChange={setSelectedStandardId}
-            onDivisionChange={setSelectedDivisionId}
-            classesLoading={classesLoading}
-            selectSx={{ maxWidth: '248px', width: '100%' }}
-          />
-        </Box>
-      </Card>
-      <FinanceListActionRow action={primaryAction}>
+      <FinanceListFilterRow action={primaryAction}>
+        <FinanceAcademicContextFilter
+          boards={boards}
+          mediums={mediums}
+          selectedBoard={filterSelectedBoard}
+          selectedMedium={filterSelectedMedium}
+          onBoardChange={setFilterBoard}
+          onMediumChange={setFilterMedium}
+          isLoading={academicOptionsLoading}
+        />
+        <FinanceClassDivisionFilter
+          classOptions={classOptions}
+          divisionOptions={divisionOptions}
+          selectedStandardId={selectedStandardId}
+          selectedDivisionId={selectedDivisionId}
+          isDivisionDisabled={isDivisionDisabled}
+          onClassChange={setSelectedStandardId}
+          onDivisionChange={setSelectedDivisionId}
+          classesLoading={classesLoading}
+        />
+      </FinanceListFilterRow>
+      <FinanceListActionRow>
         <Tabs
           variant="scrollable"
           value={tabs.value}
@@ -223,7 +245,7 @@ const ChargesTable = ({
               label={
                 <Box display="flex" justifyContent="center" gap={1} alignItems="center">
                   {tab.label}
-                  <Label color={tab.color}>{tab.count}</Label>
+                  <Label color={tab.color}>{tab.count ?? '-'}</Label>
                 </Box>
               }
             />
@@ -244,7 +266,7 @@ const ChargesTable = ({
         }
         tableId="charges-table"
         tableTitle="Charges"
-        isLoading={chargesLoading || chargesFetching}
+        isLoading={chargesLoading || chargesFetching || filters.contextLoading}
         errorContent={
           chargesError ? (
             <Alert
@@ -261,8 +283,8 @@ const ChargesTable = ({
         }
         noDataText={
           <Box component="span" display="flex" flexDirection="column" alignItems="center" gap={1}>
-            <span>No charges found.</span>
-            {permissions.canAdd && primaryAction}
+            <span>{awaitingMyReview ? 'No charges awaiting your review.' : 'No charges found.'}</span>
+            {!awaitingMyReview && permissions.canAdd && primaryAction}
           </Box>
         }
         columns={[
@@ -429,8 +451,8 @@ const ChargesTable = ({
               const actions: string[] = row.availableActions ?? [];
               const canEdit = isPending && permissions.canEdit && actions.includes('Edit');
               const canDelete = isPending && permissions.canDelete && actions.includes('Delete');
-              const canApprove = isPending && permissions.canApprove && actions.includes('Approve');
-              const canReject = isPending && permissions.canReject && actions.includes('Reject');
+              const canApprove = permissions.canApprove && actions.includes('Approve');
+              const canReject = permissions.canReject && actions.includes('Reject');
               const canVoid = permissions.canVoid && actions.includes('Void');
               const showCancel =
                 permissions.canVoid &&
@@ -463,8 +485,7 @@ const ChargesTable = ({
                           {
                             id: 'approve',
                             label: `Approve ${name}`,
-                            icon: 'mdi:approve',
-                            color: 'success.main',
+                            ...feeReviewActionStyles.approve,
                             onClick: () => onApprove(row as IChargeData),
                           },
                         ]
@@ -474,8 +495,7 @@ const ChargesTable = ({
                           {
                             id: 'reject',
                             label: `Reject ${name}`,
-                            icon: 'mdi:close',
-                            color: 'error.main',
+                            ...feeReviewActionStyles.reject,
                             onClick: () => onReject(row as IChargeData),
                           },
                         ]

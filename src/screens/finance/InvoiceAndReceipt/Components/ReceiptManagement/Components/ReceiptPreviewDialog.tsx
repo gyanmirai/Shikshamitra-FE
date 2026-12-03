@@ -8,18 +8,12 @@ import React, { useState, useEffect } from 'react';
 import { formatNumber } from 'src/utils/formate_number';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import PdfPreview from 'src/components/preview-document/pdf-preview';
+import { printPdf } from 'src/components/preview-document/print-pdf';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+import { Box, Stack, Alert, Button, Skeleton, DialogActions } from '@mui/material';
 import { useDownloadReceiptPdfMutation } from 'src/redux/feeCollection/feeCollection';
-import { DetailGrid, DetailField, DetailSection } from 'src/screens/finance/components/detail-view';
-import {
-  Box,
-  Stack,
-  Button,
-  Skeleton,
-  Typography,
-  DialogActions,
-} from '@mui/material';
 import { FinanceDocumentSkeleton } from 'src/screens/finance/components/FinanceContentSkeletons';
+import { DetailGrid, DetailField, DetailSection } from 'src/screens/finance/components/detail-view';
 import {
   FEE_RECEIPT_KIND_COLORS,
   FEE_RECEIPT_KIND_LABELS,
@@ -55,37 +49,30 @@ const getReceiptKindMeta = (
 };
 
 const ReceiptPreviewDialog: React.FC<ReceiptPreviewDialogProps> = ({ receiptId, onClose }) => {
-  const { data: receipt, isLoading } = useQueryAndMutation({
+  const { currentData: receipt, isFetching } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetFeeReceiptDetailQuery,
     params: { id: receiptId },
     options: { skip: !receiptId },
   });
-  const [receiptBlobUrl, setReceiptBlobUrl] = useState<string | null>(null);
+  const [pdf, setPdf] = useState<{ receiptId: string; url: string | null } | null>(null);
+  const [pdfAttempt, setPdfAttempt] = useState(0);
+  const currentPdf = pdf?.receiptId === receiptId ? pdf : null;
+  const receiptBlobUrl = receipt ? currentPdf?.url : undefined;
 
-  const [downloadFeeReceiptPdf, { isLoading: isPdfLoading }] = useQueryAndMutation({
+  const [downloadFeeReceiptPdf] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useDownloadReceiptPdfMutation,
     popupConfig: {
-      error: true,
-      errorMessage: 'Unable to load receipt preview',
+      error: false,
       success: false,
     },
   });
 
   useEffect(() => {
+    if (!receiptId) return undefined;
     let isActive = true;
     let objectUrl: string | null = null;
-
-    if (!receiptId) {
-      setReceiptBlobUrl((prev) => {
-        if (prev) URL.revokeObjectURL(prev);
-        return null;
-      });
-      return () => {
-        isActive = false;
-      };
-    }
 
     const loadPdf = async () => {
       try {
@@ -93,26 +80,19 @@ const ReceiptPreviewDialog: React.FC<ReceiptPreviewDialogProps> = ({ receiptId, 
         if (!isActive) return;
 
         objectUrl = URL.createObjectURL(blob);
-        setReceiptBlobUrl((prev) => {
-          if (prev) URL.revokeObjectURL(prev);
-          return objectUrl;
-        });
+        setPdf({ receiptId, url: objectUrl });
       } catch {
-        if (isActive) setReceiptBlobUrl(null);
+        if (isActive) setPdf({ receiptId, url: null });
       }
     };
 
-    setReceiptBlobUrl((prev) => {
-      if (prev) URL.revokeObjectURL(prev);
-      return null;
-    });
     loadPdf();
 
     return () => {
       isActive = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [downloadFeeReceiptPdf, receiptId]);
+  }, [downloadFeeReceiptPdf, pdfAttempt, receiptId]);
 
   const receiptKindMeta = getReceiptKindMeta(receipt?.receiptKind);
 
@@ -154,111 +134,155 @@ const ReceiptPreviewDialog: React.FC<ReceiptPreviewDialogProps> = ({ receiptId, 
         },
       }}
     >
-      <DialogScrollContent>
-        {isLoading ? (
-          <Stack spacing={2} role="status" aria-label="Loading receipt details">
+      <DialogScrollContent sx={{ p: 0 }}>
+        {!receipt && isFetching ? (
+          <Stack spacing={2} sx={{ p: 2 }} role="status" aria-label="Loading receipt details">
             <Skeleton variant="rounded" height={150} />
             <Skeleton variant="rounded" height={350} />
           </Stack>
         ) : !receipt ? (
-          <Box>Receipt not found.</Box>
+          <Box sx={{ p: 2 }}>Receipt not found.</Box>
         ) : (
-          <Stack spacing={2}>
-            <DetailSection
-              title="Receipt Details"
-              icon="mdi:receipt-text-outline"
-              helpText="Recorded receipt amount, payment method, and links between provisional documents and receipts."
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) 340px' },
+            }}
+          >
+            <Stack
+              component="section"
+              aria-label="Receipt Document"
+              sx={{ minWidth: 0, bgcolor: 'background.neutral', p: { xs: 1.5, sm: 2 } }}
             >
-              <DetailGrid>
-                <DetailField
-                  label="Receipt date"
-                  value={
-                    receipt.receiptDate ? dayjs(receipt.receiptDate).format('DD MMM YYYY') : null
-                  }
-                />
-                <DetailField
-                  label={receipt.settlementSnapshot ? 'Submitted amount' : 'Amount paid'}
-                  value={
-                    receipt.settlementSnapshot
-                      ? receiptSnapshotAmount(
-                          receipt.settlementSnapshot.submittedAmount,
-                          receipt.currency
-                        )
-                      : formatNumber(receipt.totalPaidAmount, 'INR')
-                  }
-                />
-                {receipt.receiptScope === 3 && (
-                  <>
-                    <DetailField label="Receipt covers" value="Fees and charges" />
-                    <DetailField
-                      label="Fees including late fees"
-                      value={formatNumber(receipt.feePaidAmount, 'INR')}
-                    />
-                    <DetailField
-                      label="Charges"
-                      value={formatNumber(receipt.chargePaidAmount, 'INR')}
-                    />
-                  </>
+              <Stack sx={{ width: 1, maxWidth: 680, mx: 'auto', overflowX: 'auto' }}>
+                {!currentPdf ? (
+                  <FinanceDocumentSkeleton label="Loading receipt preview" />
+                ) : receiptBlobUrl ? (
+                  <PdfPreview
+                    url={receiptBlobUrl}
+                    title={receipt.receiptKindLabel || receiptKindMeta?.label || 'Receipt'}
+                    separateZoomControls
+                  />
+                ) : (
+                  <Alert
+                    severity="error"
+                    action={
+                      <Button
+                        size="small"
+                        color="inherit"
+                        onClick={() => {
+                          setPdf(null);
+                          setPdfAttempt((attempt) => attempt + 1);
+                        }}
+                      >
+                        Retry
+                      </Button>
+                    }
+                  >
+                    Receipt preview is not available right now.
+                  </Alert>
                 )}
-                <DetailField label="Academic year" value={receipt.academicYearName} />
-                <DetailField
-                  label="Payment method"
-                  value={receipt.paymentMethodLabel || 'Not recorded'}
-                />
-                {FEE_RECEIPT_VERIFICATION_LABELS[
-                  receipt.verificationStatus as keyof typeof FEE_RECEIPT_VERIFICATION_LABELS
-                ] && (
+              </Stack>
+            </Stack>
+            <Stack
+              spacing={2}
+              sx={{
+                minWidth: 0,
+                p: { xs: 1.5, sm: 2 },
+                borderWidth: { xs: '1px 0 0', md: '0 0 0 1px' },
+                borderStyle: 'solid',
+                borderColor: 'divider',
+              }}
+            >
+              <DetailSection
+                title="Receipt Details"
+                icon="mdi:receipt-text-outline"
+                helpText="Recorded receipt amount, payment method, and links between provisional documents and receipts."
+              >
+                <DetailGrid>
                   <DetailField
-                    label="Verification"
+                    label="Receipt date"
                     value={
-                      FEE_RECEIPT_VERIFICATION_LABELS[
-                        receipt.verificationStatus as keyof typeof FEE_RECEIPT_VERIFICATION_LABELS
-                      ]
+                      receipt.receiptDate ? dayjs(receipt.receiptDate).format('DD MMM YYYY') : null
                     }
                   />
-                )}
-                {receipt.linkedFinalReceiptNumber && (
-                  <DetailField label="Receipt" value={receipt.linkedFinalReceiptNumber} />
-                )}
-                {receipt.linkedProvisionalReceiptNumber && (
                   <DetailField
-                    label="Provisional receipt"
-                    value={receipt.linkedProvisionalReceiptNumber}
+                    label={receipt.settlementSnapshot ? 'Submitted amount' : 'Amount paid'}
+                    value={
+                      receipt.settlementSnapshot
+                        ? receiptSnapshotAmount(
+                            receipt.settlementSnapshot.submittedAmount,
+                            receipt.currency
+                          )
+                        : formatNumber(receipt.totalPaidAmount, 'INR')
+                    }
                   />
-                )}
-                {receipt.siblingReceiptNumber && (
-                  <DetailField label="Related receipt" value={receipt.siblingReceiptNumber} />
-                )}
-                {receipt.remarks && (
-                  <DetailField fullWidth label="Remarks" value={receipt.remarks} />
-                )}
-              </DetailGrid>
-            </DetailSection>
-            <ReceiptSettlementSection receipt={receipt} />
-            <ReceiptPayerSection receipt={receipt} />
-            <DetailSection
-              title="Receipt Document"
-              icon="mdi:file-document-outline"
-              helpText="Preview and download the printable PDF for this receipt number."
-            >
-              {isPdfLoading ? (
-                <FinanceDocumentSkeleton label="Loading receipt preview" />
-              ) : receiptBlobUrl ? (
-                <PdfPreview
-                  url={receiptBlobUrl}
-                  title={receipt.receiptKindLabel || receiptKindMeta?.label || 'Receipt'}
-                  showPageText={false}
-                />
-              ) : (
-                <Box>Receipt preview is not available right now.</Box>
-              )}
-            </DetailSection>
-          </Stack>
+                  {receipt.receiptScope === 3 && (
+                    <>
+                      <DetailField label="Receipt covers" value="Fees and charges" />
+                      <DetailField
+                        label="Fees including late fees"
+                        value={formatNumber(receipt.feePaidAmount, 'INR')}
+                      />
+                      <DetailField
+                        label="Charges"
+                        value={formatNumber(receipt.chargePaidAmount, 'INR')}
+                      />
+                    </>
+                  )}
+                  <DetailField label="Academic year" value={receipt.academicYearName} />
+                  <DetailField
+                    label="Payment method"
+                    value={receipt.paymentMethodLabel || 'Not recorded'}
+                  />
+                  {FEE_RECEIPT_VERIFICATION_LABELS[
+                    receipt.verificationStatus as keyof typeof FEE_RECEIPT_VERIFICATION_LABELS
+                  ] && (
+                    <DetailField
+                      label="Verification"
+                      value={
+                        FEE_RECEIPT_VERIFICATION_LABELS[
+                          receipt.verificationStatus as keyof typeof FEE_RECEIPT_VERIFICATION_LABELS
+                        ]
+                      }
+                    />
+                  )}
+                  {receipt.linkedFinalReceiptNumber && (
+                    <DetailField label="Receipt" value={receipt.linkedFinalReceiptNumber} />
+                  )}
+                  {receipt.linkedProvisionalReceiptNumber && (
+                    <DetailField
+                      label="Provisional receipt"
+                      value={receipt.linkedProvisionalReceiptNumber}
+                    />
+                  )}
+                  {receipt.siblingReceiptNumber && (
+                    <DetailField label="Related receipt" value={receipt.siblingReceiptNumber} />
+                  )}
+                  {receipt.remarks && (
+                    <DetailField fullWidth label="Remarks" value={receipt.remarks} />
+                  )}
+                </DetailGrid>
+              </DetailSection>
+              <ReceiptSettlementSection receipt={receipt} />
+              <ReceiptPayerSection receipt={receipt} />
+            </Stack>
+          </Box>
         )}
       </DialogScrollContent>
       <DialogActions
-        sx={{ px: 2, py: 1.5, gap: 1, borderTop: '1px solid', borderColor: 'divider' }}
+        sx={{ px: 2, py: 1.5, gap: 1, flexWrap: 'wrap', borderTop: 1, borderColor: 'divider' }}
+        disableSpacing
       >
+        <Button
+          disabled={!receiptBlobUrl}
+          variant="outlined"
+          size="small"
+          startIcon={<Iconify icon="mdi:printer-outline" />}
+          onClick={() => receiptBlobUrl && printPdf(receiptBlobUrl, 'Receipt print document')}
+        >
+          Print
+        </Button>
         <Button
           component="a"
           href={receiptBlobUrl || undefined}

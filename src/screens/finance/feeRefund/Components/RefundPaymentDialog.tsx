@@ -37,6 +37,8 @@ import {
   isFinancePrerequisiteMissing,
 } from '../../components/financePrerequisites';
 
+import RefundDialogStudentDetails from './RefundDialogStudentDetails';
+
 import type { IStudentFeeData } from '../type';
 
 export interface RefundPaymentValues {
@@ -196,6 +198,9 @@ export default function RefundPaymentDialog({
             scrollBarProps={{ fillContent: true }}
             sx={{ p: 2, flex: 1, display: 'flex', flexDirection: 'column' }}
           >
+            <Box sx={{ mb: 2 }}>
+              <RefundDialogStudentDetails student={refund} />
+            </Box>
             <FormBusyRegion fillContent busy={busy} label="Recording payment…">
               {setupMissing ? (
                 <FinancePrerequisiteState
@@ -227,15 +232,7 @@ export default function RefundPaymentDialog({
                   titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
                 >
                   <Grid container spacing={2}>
-                    <Grid size={{ xs: 12, sm: 7 }}>
-                      <Typography variant="caption" color="text.secondary">
-                        {refund._payerKind || 'Student'}
-                      </Typography>
-                      <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-                        {refund.name}
-                      </Typography>
-                    </Grid>
-                    <Grid size={{ xs: 12, sm: 5 }}>
+                    <Grid size={12}>
                       <Typography variant="caption" color="text.secondary">
                         Approved amount
                       </Typography>

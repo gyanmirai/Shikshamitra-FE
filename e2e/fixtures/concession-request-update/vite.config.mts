@@ -38,8 +38,8 @@ export default defineConfig({
         'src/redux/student',
         'src/redux/class/classApi',
       ].map((find) => ({ find, replacement: `${here}/mock-api.ts` })),
+      { find: /^react-redux$/, replacement: `${here}/mock-shell.tsx` },
       ...[
-        'react-redux',
         'next/navigation',
         'next-auth/react',
         'src/components/back-popup-check/BackPopUpCheck',

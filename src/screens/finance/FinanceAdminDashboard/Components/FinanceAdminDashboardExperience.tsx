@@ -181,9 +181,17 @@ function FinanceYearDashboard({
               />
             </Grid>
           )}
-          {currentOverview.work.length > 0 && (
+          {((currentOverview.reviewWork?.length ?? 0) > 0 ||
+            currentOverview.work.some((entry) => entry.kind === 'refundPayment' || entry.kind === 'refundFailed')) && (
             <Grid size={{ xs: 12, xl: currentOverview.balances ? 4 : 12 }} sx={{ minWidth: 0 }}>
-              <FinanceAttentionQueue work={currentOverview.work} />
+              <FinanceAttentionQueue
+                work={[
+                  ...(currentOverview.reviewWork ?? []),
+                  ...currentOverview.work.filter(
+                    (entry) => entry.kind === 'refundPayment' || entry.kind === 'refundFailed'
+                  ),
+                ]}
+              />
             </Grid>
           )}
         </Grid>

@@ -628,7 +628,8 @@ describe('collection ledger waiver capabilities', () => {
       refundAmount: 20,
       refundDescription: 'Approved refund',
       scheduledTotal: 600,
-      adjustmentCreditAmount: 125,
+      adjustmentCreditAmount: 125.75,
+      status: FeeCollectionStatusType.Overdue,
       prorationExplanation: 'Prorated from the joining date.',
       prorationPolicyName: 'Joining date policy',
       prorationPolicyVersionNumber: 2,
@@ -645,12 +646,15 @@ describe('collection ledger waiver capabilities', () => {
     );
     expect(context.getByText('June 2026')).toBeVisible();
     expect(context.getByText('Half-Yearly 1')).toBeVisible();
-    expect(context.getByText('Pending')).toBeVisible();
+    expect(context.getByText('Overdue')).toBeVisible();
+    expect(context.getByText('Settlement status')).toBeVisible();
+    expect(context.getByText('Partial Pending')).toBeVisible();
     const amounts = within(
       screen.getByRole('heading', { name: 'Amount Breakdown' }).closest('section')!
     );
     expect(amounts.getByText('Outstanding amount')).toBeVisible();
-    expect(amounts.getByText('Adjustment credit')).toBeVisible();
+    expect(amounts.getByText('Adjusted amount')).toBeVisible();
+    expect(amounts.getByText('₹ 125.75')).toBeVisible();
     expect(amounts.getByText(/550/)).toBeVisible();
     [
       'Total',

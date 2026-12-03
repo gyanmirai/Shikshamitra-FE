@@ -243,6 +243,10 @@ const FeeCollectComponentForm = ({
   const [filters, setFilters] = useState<FeeLedgerFilters>(FEE_LEDGER_INITIAL_FILTERS);
   const selectionOwnership = useRef(createSelectionOwnership());
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [reviewedPayment, setReviewedPayment] = useState<{
+    contextKey: string;
+    command: Omit<CollectFeeInput, 'idempotencyKey' | 'studentId'>;
+  } | null>(null);
   const [expandedSummaryGroups, setExpandedSummaryGroups] = useState({
     fees: false,
     charges: false,
@@ -315,6 +319,13 @@ const FeeCollectComponentForm = ({
     student?.name?.trim() ||
     '';
   const contextKey = `${collectionAdapter?.contextKey ?? studentRecord?.id ?? ''}:${currentYear?.id ?? ''}`;
+  const receiptPreviewInput = useMemo(
+    () =>
+      !isAdaptedContext && reviewedPayment?.contextKey === contextKey && studentRecord?.id
+        ? { ...reviewedPayment.command, studentId: String(studentRecord.id) }
+        : undefined,
+    [contextKey, isAdaptedContext, reviewedPayment, studentRecord?.id]
+  );
 
   const {
     data: bankAccountsData,
@@ -818,6 +829,7 @@ const FeeCollectComponentForm = ({
         missingCollectionBank
       )
         return;
+      setReviewedPayment(null);
       setPreviewOpen(true);
     },
   });
@@ -1088,8 +1100,7 @@ const FeeCollectComponentForm = ({
   };
 
   // Cash settles immediately; every non-cash collection awaits finance verification.
-  const prepareCollectionCommand = (): Omit<CollectFeeInput, 'studentId'> => {
-    if (submissionRef.current?.contextKey === contextKey) return submissionRef.current.command;
+  const buildCollectionCommand = (): Omit<CollectFeeInput, 'idempotencyKey' | 'studentId'> => {
     const receivedAmount = Number(String(formik.values.payment.amount || 0).replace(/[₹,\s]/g, ''));
 
     const paymentMethodNum = Number(
@@ -1151,7 +1162,7 @@ const FeeCollectComponentForm = ({
         amount: r.paidAmount,
       }));
 
-    return withIdempotencyKey({
+    return {
       academicYearId: currentYear?.id ?? '',
       notes: formik.values.remarks ?? undefined,
       paymentConfirmed: paymentMethodNum >= 3 ? false : undefined,
@@ -1168,7 +1179,7 @@ const FeeCollectComponentForm = ({
       lateFeePayments,
       chargePayments,
       payments: buildPaymentPayload(paymentMethodNum, receivedAmount),
-    });
+    };
   };
 
   const handleRecordPayment = async () => {
@@ -1178,7 +1189,15 @@ const FeeCollectComponentForm = ({
     setSubmitting(true);
     setCollectionError(null);
     try {
-      const collectResponse = await submitCollection(prepareCollectionCommand());
+      const collectResponse = await submitCollection(
+        submissionRef.current?.contextKey === contextKey
+          ? submissionRef.current.command
+          : withIdempotencyKey(
+              reviewedPayment?.contextKey === contextKey
+                ? reviewedPayment.command
+                : buildCollectionCommand()
+            )
+      );
 
       const receiptCount =
         Number(Boolean(collectResponse.feeReceiptId)) +
@@ -2499,9 +2518,21 @@ const FeeCollectComponentForm = ({
         bankAccounts={bankAccountOptions}
         open={previewOpen}
         onClose={() => {
-          if (!submissionInFlight.current) setPreviewOpen(false);
+          if (!submissionInFlight.current) {
+            setReviewedPayment(null);
+            setPreviewOpen(false);
+          }
         }}
         onConfirm={handleRecordPayment}
+        receiptPreviewInput={receiptPreviewInput}
+        onPreviewReceipt={
+          !isAdaptedContext && studentRecord?.id
+            ? () => {
+                if (!receiptPreviewInput)
+                  setReviewedPayment({ contextKey, command: buildCollectionCommand() });
+              }
+            : undefined
+        }
         loading={collectLoading}
         formValues={allocationFormValues}
         student={collectionDisplayStudent(formData) ?? student}

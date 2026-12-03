@@ -69,6 +69,7 @@ const ReceiptManagement = () => {
     setSelectedMedium,
     setSelectedStandardId,
     setSelectedDivisionId,
+    academicOptionsLoading,
     classesLoading,
   } = useFinanceAcademicFilters();
 
@@ -286,6 +287,7 @@ const ReceiptManagement = () => {
           selectedMedium={selectedMedium}
           onBoardChange={handleBoardChange}
           onMediumChange={handleMediumChange}
+          isLoading={academicOptionsLoading}
         />
         <FinanceClassDivisionFilter
           classOptions={classOptions}

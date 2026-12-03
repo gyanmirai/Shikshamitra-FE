@@ -24,6 +24,7 @@ export function CustomDateRangePicker(props: DateRangePickerProps) {
   const {
     open: openProp,
     onClose,
+    onClear,
     title = 'Select Date Range',
     variant = 'input',
     mode: modeProp,
@@ -161,10 +162,17 @@ export function CustomDateRangePicker(props: DateRangePickerProps) {
               size="small"
               variant="outlined"
               color="inherit"
-              startIcon={<Iconify icon={GlobalIcons.resetIcon} />}
-              onClick={onReset}
+              startIcon={onClear ? undefined : <Iconify icon={GlobalIcons.resetIcon} />}
+              onClick={
+                onClear
+                  ? () => {
+                      handleCloseWrapped();
+                      onClear();
+                    }
+                  : onReset
+              }
             >
-              Reset
+              {onClear ? 'All dates' : 'Reset'}
             </Button>
 
             <Box sx={{ flexGrow: 1 }} />
