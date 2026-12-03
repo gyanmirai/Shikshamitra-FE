@@ -22,6 +22,7 @@ import { HealthScoreGauge } from './HealthScoreGauge';
 import { Academic360EmptyState } from './Academic360EmptyState';
 import { SubjectPerformanceCard } from './SubjectPerformanceCard';
 import { Academic360SectionHeader } from './Academic360SectionHeader';
+import { getRecordedExamPercentage } from '../types';
 
 import type {
   Academic360Response,
@@ -252,10 +253,8 @@ export function SuccessOverview({ data }: SuccessOverviewProps) {
   ];
 
   // Derive smart academic insights
-  const examAvg =
-    exams.length > 0
-      ? Math.round(exams.reduce((acc, e) => acc + (e.percentage || 0), 0) / exams.length)
-      : undefined;
+  const scores = exams.map(getRecordedExamPercentage).filter((score) => score !== null);
+  const examAvg = scores.length ? Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length) : undefined;
 
   const academicInsights: Array<{
     id: string;
@@ -624,9 +623,7 @@ export function SuccessOverview({ data }: SuccessOverviewProps) {
                 sx={{ fontSize: '1.25rem', lineHeight: 1.1 }}
               >
                 {examKpi?.displayValue ||
-                  (exams.length > 0
-                    ? `${Math.round(exams.reduce((acc, e) => acc + (e.percentage || 0), 0) / exams.length)}%`
-                    : 'No data')}
+                  (examAvg === undefined ? 'No data' : `${examAvg}%`)}
               </Typography>
               <Typography
                 variant="caption"

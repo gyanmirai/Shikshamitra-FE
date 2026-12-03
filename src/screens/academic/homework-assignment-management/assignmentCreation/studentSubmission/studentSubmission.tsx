@@ -7,7 +7,6 @@ import React, { useState } from 'react';
 import { Box, Typography } from '@mui/material';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useSelector, useDispatch } from 'react-redux';
-import CustomDialog from 'src/components/customDialog';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { academicPermissions } from 'src/constants/academic-menu';
@@ -370,6 +369,7 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
             assignment: true,
             requiresMarks,
             canAdd,
+            hasRubric: usesRubric,
             taskSubmissionType: selectedAssignment?.submissionType,
             onView: openStudentForView,
             onEdit: openStudentForEdit,
@@ -382,61 +382,56 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
       </Box>
 
       {reminder.dialog}
-      <CustomDialog
+      <EvaluationSubmissionDetail
+        mode="assignment"
         open={viewSubmissionDialog.value}
+        academicMediumId={medium?.id}
+        taskId={selectedAssignment?.id}
+        classId={selectedClass}
+        divisionId={selectedDivision}
+        subjectId={selectedSubject}
+        student={selectedStudent}
+        hasRubric={usesRubric}
         disableClose={isFeedbackSaving || (usesRubric && isRubricSaving)}
-        handleClose={() => {
+        onClose={() => {
           viewSubmissionDialog.onFalse();
           setSelectedStudent(null);
           setRubricFeedback('');
         }}
-        title={
+        editTitle={
           !isEditMode
-            ? 'View Assignment Submission & Feedback'
+            ? undefined
             : usesRubric
               ? selectedStudent?.feedback
                 ? 'Edit Feedback'
                 : 'Add Feedback'
               : `${selectedStudent?.marks || selectedStudent?.feedback ? 'Edit' : 'Add'} ${requiresMarks ? 'Feedback & Marks' : 'Feedback'}`
         }
-        titleInfo={
-          !isEditMode
-            ? 'View student submission details, marks, and feedback in read-only mode.'
-            : usesRubric
-              ? "Evaluate the student's submission with the configured rubric."
-              : requiresMarks
-                ? "Provide feedback and marks for the student's assignment submission."
-                : "Provide feedback for the student's assignment submission."
+        editTitleInfo={
+          usesRubric
+            ? "Evaluate the student's submission with the configured rubric."
+            : requiresMarks
+              ? "Provide feedback and marks for the student's assignment submission."
+              : "Provide feedback for the student's assignment submission."
         }
-        maxWidth="md"
-        paperProps={{ sx: { maxHeight: '90vh' } }}
-        hasForm={false}
       >
-        <EvaluationSubmissionDetail
-          mode="assignment" open={viewSubmissionDialog.value} academicMediumId={medium?.id}
-          taskId={selectedAssignment?.id} classId={selectedClass} divisionId={selectedDivision}
-          subjectId={selectedSubject} student={selectedStudent}
-        >
-          {(student) => <>
-        {usesRubric &&
-          selectedStudent &&
-          selectedClass &&
-          selectedSubject &&
-          selectedAssignment?.id && (
+        {(student, isEditing) => usesRubric ? (
+          selectedClass && selectedSubject && selectedAssignment?.id && (
             <AssignmentRubricEvaluationContent
+              key={student.studentId}
               student={student}
               standardId={selectedClass}
               subjectId={selectedSubject}
               assignmentId={selectedAssignment.id}
               assignmentTitle={selectedAssignment.title}
               submissionType={Number(
-                selectedStudent.submissionType ?? selectedAssignment.submissionType
+                student.submissionType ?? selectedAssignment.submissionType
               )}
               feedback={rubricFeedback}
               onFeedbackChange={setRubricFeedback}
               ensureSubmissionId={isSelectedInPerson ? ensureInPersonSubmissionId : undefined}
               rubricRef={rubricEvaluationRef}
-              isEditMode={isEditMode}
+              isEditMode={isEditing}
               isSaving={isRubricSaving}
               hasPrevious={Boolean(previousRubricRow)}
               hasNext={Boolean(nextRubricRow)}
@@ -445,14 +440,14 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
               onClose={() => handleClose(null, false)}
               onSubmit={handleRubricSubmit}
             />
-          )}
-        {!usesRubric && (
+          )
+        ) : (
           <AssignGrade
             onBusyChange={setIsFeedbackSaving}
-            key={selectedStudent?.studentId}
+            key={student.studentId}
             data={student}
             onClose={handleClose}
-            isEdit={isEditMode}
+            isEdit={isEditing}
             assignmentId={selectedAssignment?.id}
             requiresMarks={requiresMarks}
             hasPrevious={selectedIndex > 0}
@@ -461,9 +456,7 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
             onNext={() => moveStudent(1)}
           />
         )}
-          </>}
-        </EvaluationSubmissionDetail>
-      </CustomDialog>
+      </EvaluationSubmissionDetail>
     </>
   );
 };

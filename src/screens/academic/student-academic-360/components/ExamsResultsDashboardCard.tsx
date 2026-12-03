@@ -7,7 +7,8 @@ import { Iconify } from 'src/components/iconify';
 import { alpha, useTheme } from '@mui/material/styles';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import React, { useRef, useMemo, useState, useEffect, useCallback } from 'react';
-import { StudentDetailsDialog } from 'src/screens/examination/resultCreation/ResultCreation';
+import { getResultStatus } from 'src/screens/examination/resultCreation/result-status';
+import StudentDetailsDialog from 'src/screens/examination/resultCreation/StudentDetailsDialog';
 import ScheduleExamPreviewDrawer from 'src/screens/examination/scheduleExam/components/ScheduleExamPreviewDrawer';
 import {
   Box,
@@ -29,7 +30,7 @@ import {
   CircularProgress,
 } from '@mui/material';
 
-import { getStudentId, getStudentName } from '../types';
+import { getStudentId, getRecordedExamPercentage } from '../types';
 import { Academic360EmptyState } from './Academic360EmptyState';
 import { Academic360SectionHeader } from './Academic360SectionHeader';
 
@@ -81,13 +82,14 @@ const PAGE_SIZE = 6;
  * Determines whether grading and results are completed for an exam.
  */
 export function isExamGradingCompleted(exam: ExamItem): boolean {
+  if (typeof exam.resultAvailable === 'boolean') return exam.resultAvailable;
   const gradingStatus = (exam.gradingStatus || '').toLowerCase().trim();
   const resStatus = (exam.resultStatus || '').toLowerCase().trim();
   const rawStatus = (exam.status || exam.examStatus || '').toUpperCase().trim();
 
   if (gradingStatus === 'completed') return true;
   if (resStatus === 'completed' || resStatus.includes('published')) return true;
-  if (exam.resultAvailable === true || exam.resultPublished === true) return true;
+  if (exam.resultPublished === true) return true;
 
   // Fallback for legacy result records without explicit gradingStatus
   if (!exam.gradingStatus && !exam.resultStatus) {
@@ -121,15 +123,20 @@ export function getStatusBadgeConfig(exam: ExamItem): {
   const gradingStatus = (exam.gradingStatus || '').toLowerCase().trim();
 
   if (isCompleted) {
+    const result = getResultStatus(exam.resultStatus);
     if (rawStatus === 'ABSENT' || exam.resultStatus?.toLowerCase().includes('absent')) {
       return { label: 'Absent', color: 'error', category };
     }
     if (rawStatus === 'WITHHELD' || exam.resultStatus?.toLowerCase().includes('withheld')) {
       return { label: 'Withheld', color: 'warning', category };
     }
+    if (result.color !== 'default') return { ...result, category };
     return { label: 'Completed', color: 'success', category };
   }
 
+  if (gradingStatus === 'no result') {
+    return { label: 'No result', color: 'default', category };
+  }
   if (gradingStatus === 'in progress') {
     return { label: 'Grading Pending', color: 'warning', category };
   }
@@ -138,6 +145,9 @@ export function getStatusBadgeConfig(exam: ExamItem): {
   }
   if (rawStatus === 'CANCELLED') {
     return { label: 'Cancelled', color: 'error', category };
+  }
+  if (rawStatus === 'COMPLETED') {
+    return { label: 'Awaiting result', color: 'warning', category };
   }
 
   return { label: 'Upcoming', color: 'info', category };
@@ -319,7 +329,7 @@ function ExamCardItem({ exam, innerRef, onOpenPreview, onOpenResultModal }: Exam
   let scoreText = '—';
   if (statusBadge.label === 'Absent') {
     scoreText = 'AB';
-  } else if (typeof exam.percentage === 'number' && exam.percentage > 0) {
+  } else if (typeof exam.percentage === 'number') {
     scoreText = `${exam.percentage}%`;
   } else if (
     typeof exam.obtainedMarks === 'number' &&
@@ -602,7 +612,7 @@ function ExamCardItem({ exam, innerRef, onOpenPreview, onOpenResultModal }: Exam
             <Button
               size="small"
               variant="soft"
-              color="success"
+              color="primary"
               startIcon={<Iconify icon="mdi:chart-box-outline" width={16} />}
               endIcon={<Iconify icon="mdi:chevron-right" width={16} />}
               onClick={(e) => {
@@ -617,7 +627,7 @@ function ExamCardItem({ exam, innerRef, onOpenPreview, onOpenResultModal }: Exam
                 whiteSpace: 'nowrap',
               }}
             >
-              View Result
+              View result
             </Button>
           )}
         </Stack>
@@ -649,6 +659,8 @@ export function ExamsResultsDashboardCard({
   const setSearchQuery = (examSearch: string) => onFilterChange
     ? onFilterChange({ examSearch }) : setLocalSearchQuery(examSearch);
   const [activeModalExam, setActiveModalExam] = useState<ExamItem | null>(null);
+  const resultExamId = activeModalExam?.examId || activeModalExam?.id;
+  const resultStudentId = student ? getStudentId(student) : activeModalExam?.studentId;
   const [previewExam, setPreviewExam] = useState<ExamItem | null>(null);
   const [showAllDialog, setShowAllDialog] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -704,13 +716,15 @@ export function ExamsResultsDashboardCard({
         upcomingCount += 1;
       } else {
         completedCount += 1;
-        if (typeof exam.percentage === 'number' && exam.percentage > 0) {
-          totalScoreSum += exam.percentage;
+        const score = getRecordedExamPercentage(exam);
+        if (score !== null) {
+          totalScoreSum += score;
           scoreCount += 1;
-        } else if (typeof exam.obtainedMarks === 'number' && typeof exam.totalMarks === 'number' && exam.totalMarks > 0) {
+        } else if (exam.resultAvailable === undefined && exam.resultStatus?.toLowerCase() !== 'absent' &&
+          typeof exam.obtainedMarks === 'number' && typeof exam.totalMarks === 'number' && exam.totalMarks > 0) {
           totalScoreSum += (exam.obtainedMarks / exam.totalMarks) * 100;
           scoreCount += 1;
-        } else if (typeof exam.score === 'number') {
+        } else if (exam.resultAvailable === undefined && typeof exam.score === 'number') {
           totalScoreSum += exam.score;
           scoreCount += 1;
         }
@@ -1114,22 +1128,12 @@ export function ExamsResultsDashboardCard({
       />
 
       {/* COMPLETED EXAM DIALOG */}
-      {activeModalExam && isExamGradingCompleted(activeModalExam) && (
+      {activeModalExam && isExamGradingCompleted(activeModalExam) && resultExamId && resultStudentId && (
         <StudentDetailsDialog
-          open={Boolean(activeModalExam)}
           onClose={handleCloseExamModal}
-          row={{
-            studentId: student ? getStudentId(student) : (activeModalExam as any)?.studentId || '',
-            StudentId: student ? getStudentId(student) : (activeModalExam as any)?.studentId || '',
-            studentName: student ? getStudentName(student) : '',
-            grNo: student?.grNo,
-            rollNo: student?.rollNo,
-            className: student?.standardName || student?.standard,
-            divisionName: student?.divisionName || student?.division,
-          }}
-          examId={activeModalExam.examId || activeModalExam.id || ''}
+          studentId={resultStudentId}
+          examId={resultExamId}
           examName={activeModalExam.examName}
-          schoolName=""
         />
       )}
 

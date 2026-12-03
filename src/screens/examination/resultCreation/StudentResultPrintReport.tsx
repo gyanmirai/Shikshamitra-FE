@@ -10,6 +10,8 @@ import {
   Typography,
 } from '@mui/material';
 
+import { getSubjectResultLabel } from './result-status';
+
 export const STUDENT_RESULT_PRINT_PAGE_STYLE = `
   @page {
     size: A4 portrait;
@@ -59,15 +61,6 @@ interface StudentResultPrintReportProps {
 const valueOrDash = (value: unknown) =>
   value === null || value === undefined || value === '' ? '—' : String(value);
 
-const getSubjectResult = (subject: StudentResultSubject): string => {
-  const marks = String(subject.marksObtained ?? '')
-    .trim()
-    .toLowerCase();
-  if (marks === 'ab' || marks === 'absent') return 'Absent';
-
-  const passed = subject.isPassed ?? subject.grade?.toUpperCase() !== 'F';
-  return passed ? 'Pass' : 'Fail';
-};
 
 const Detail = ({ label, value }: { label: string; value: unknown }) => (
   <Box>
@@ -291,7 +284,7 @@ const StudentResultPrintReport = React.forwardRef<HTMLDivElement, StudentResultP
               <TableCell align="center">{valueOrDash(subject.grade)}</TableCell>
               <TableCell>{valueOrDash(subject.remarks)}</TableCell>
               <TableCell align="center" sx={{ fontWeight: 700 }}>
-                {getSubjectResult(subject)}
+                {getSubjectResultLabel(subject.marksObtained, subject.isPassed)}
               </TableCell>
             </TableRow>
           ))}

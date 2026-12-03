@@ -6,7 +6,6 @@ import { Box } from '@mui/material';
 import React, { useState } from 'react';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useSelector, useDispatch } from 'react-redux';
-import CustomDialog from 'src/components/customDialog';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { academicPermissions } from 'src/constants/academic-menu';
@@ -238,7 +237,7 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
           tableContainerProps={{ sx: { height: { xs: 'auto', md: 1 } } }}
           columns={getEvaluationSubmissionColumns({
             assignment: false,
-
+            hasRubric: hasRubricAssessment,
             canAdd,
             taskSubmissionType: selectedHomework?.submissionType,
             onView: openStudentForView,
@@ -252,51 +251,40 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
       </Box>
 
       {reminder.dialog}
-      <CustomDialog
+      <EvaluationSubmissionDetail
+        mode="homework"
         open={viewSubmissionDialog.value}
-        handleClose={handleCloseDialog}
-        title={
-          !isEditMode
-            ? 'View Homework Submission & Feedback'
-            : selectedStudent?.feedback
-              ? 'Edit Feedback'
-              : 'Add Feedback'
-        }
-        titleInfo={
-          !isEditMode
-            ? 'View student submission details and feedback in read-only mode.'
-            : selectedStudent?.feedback
-              ? 'You can modify the feedback given to the student for their homework submission.'
-              : "You can provide feedback for the student's homework submission."
-        }
-        hasForm={isEditMode}
-        maxWidth="md"
-        paperProps={{ sx: { maxHeight: '90vh' } }}
+        onClose={handleCloseDialog}
+        academicMediumId={medium?.id}
+        taskId={selectedHomework?.id}
+        classId={selectedClass}
+        divisionId={selectedDivision}
+        subjectId={selectedSubject}
+        student={selectedStudent}
+        hasRubric={hasRubricAssessment}
+        editTitle={isEditMode ? selectedStudent?.feedback ? 'Edit Feedback' : 'Add Feedback' : undefined}
+        editTitleInfo="Provide feedback for the student’s homework submission."
       >
-        <EvaluationSubmissionDetail
-          mode="homework" open={viewSubmissionDialog.value} academicMediumId={medium?.id}
-          taskId={selectedHomework?.id} classId={selectedClass} divisionId={selectedDivision}
-          subjectId={selectedSubject} student={selectedStudent}
-        >
-          {(student) => <AssignGrade
-          key={selectedStudent?.studentId}
-          data={student}
-          onClose={handleClose}
-          isEdit={isEditMode}
-          homeworkId={selectedHomework?.id}
-          hasPrevious={selectedIndex > 0}
-          hasNext={selectedIndex >= 0 && selectedIndex < normalizedData.length - 1}
-          onPrevious={() => moveStudent(-1)}
-          onNext={() => moveStudent(1)}
-          selectedClass={selectedClass}
-          selectedSubject={selectedSubject}
-          selectedHomework={selectedHomework}
-          hasRubricAssessment={hasRubricAssessment}
-          isSelectedInPerson={isSelectedInPerson}
-          ensureInPersonSubmissionId={ensureInPersonSubmissionId}
-        />}
-        </EvaluationSubmissionDetail>
-      </CustomDialog>
+        {(student, isEditing) => (
+          <AssignGrade
+            key={student.studentId}
+            data={student}
+            onClose={handleClose}
+            isEdit={isEditing}
+            homeworkId={selectedHomework?.id}
+            hasPrevious={selectedIndex > 0}
+            hasNext={selectedIndex >= 0 && selectedIndex < normalizedData.length - 1}
+            onPrevious={() => moveStudent(-1)}
+            onNext={() => moveStudent(1)}
+            selectedClass={selectedClass}
+            selectedSubject={selectedSubject}
+            selectedHomework={selectedHomework}
+            hasRubricAssessment={hasRubricAssessment}
+            isSelectedInPerson={isSelectedInPerson}
+            ensureInPersonSubmissionId={ensureInPersonSubmissionId}
+          />
+        )}
+      </EvaluationSubmissionDetail>
     </Box>
   );
 };

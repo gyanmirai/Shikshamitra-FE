@@ -32,6 +32,11 @@ describe('getExamStatusCategory and isExamGradingCompleted', () => {
     expect(getExamStatusCategory({ examName: 'Term 1', resultPublished: true })).toBe('COMPLETED');
     expect(isExamGradingCompleted({ examName: 'One day exam', examStatus: 'Completed', gradingStatus: 'Completed', resultAvailable: true })).toBe(true);
   });
+
+  it('respects explicit result availability, including missing results and recorded zeroes', () => {
+    expect(isExamGradingCompleted({ examName: 'Missing result', gradingStatus: 'Completed', resultAvailable: false, percentage: 0 })).toBe(false);
+    expect(isExamGradingCompleted({ examName: 'Recorded zero', resultAvailable: true, percentage: 0 })).toBe(true);
+  });
 });
 
 describe('getParsedExamDetails', () => {

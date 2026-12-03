@@ -10,6 +10,7 @@ import { isRowEvaluationDisabled } from './evaluationWorkspaceUi';
 type Props = {
   row: IData;
   canAdd: boolean;
+  hasRubric?: boolean;
   taskSubmissionType?: number | string | null;
   onView: (row: IData) => void;
   onEdit: (row: IData) => void;
@@ -19,6 +20,7 @@ type Props = {
 export default function EvaluationRowActions({
   row,
   canAdd,
+  hasRubric,
   taskSubmissionType,
   onView,
   onEdit,
@@ -26,6 +28,10 @@ export default function EvaluationRowActions({
 }: Props) {
   const name = String(row.studentName || 'student');
   const disabled = isRowEvaluationDisabled(row, taskSubmissionType);
+  const reviewed = Number(row.status) === 4;
+  const actionLabel = reviewed
+    ? hasRubric ? 'Review evaluation' : 'Edit feedback'
+    : 'Evaluate submission';
   const actions: AdaptiveThreeDotsAction[] = [
     {
       id: 'view',
@@ -37,8 +43,8 @@ export default function EvaluationRowActions({
   if (canAdd) {
     actions.push({
       id: 'evaluate',
-      label: `${Number(row.status) === 4 ? 'Edit feedback' : 'Evaluate submission'} for ${name}`,
-      icon: Number(row.status) === 4 ? GlobalIcons.edit : 'solar:clipboard-check-bold',
+      label: `${actionLabel} for ${name}`,
+      icon: reviewed && !hasRubric ? GlobalIcons.edit : 'solar:clipboard-check-bold',
       disabled,
       tooltip: disabled
         ? 'Evaluation is available after the student submits their work.'
