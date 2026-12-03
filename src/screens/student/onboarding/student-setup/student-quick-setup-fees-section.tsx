@@ -55,11 +55,7 @@ export default function StudentQuickSetupFeesSection({
               </Label>
             )}
             <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-              {state.hasError
-                ? 'Review fees'
-                : state.collectionDeferred
-                  ? 'Collection deferred from Admissions'
-                  : state.structureName || 'Not assigned'}
+              {state.hasError ? 'Review fees' : state.structureName || 'Not assigned'}
             </Typography>
           </Stack>
         )

@@ -31,6 +31,8 @@ export type RecordChange = {
   policyVersionId?: string | null;
   section: RecordSection;
   action: string;
+  isDivisionChange?: boolean;
+  isRollNumberChange?: boolean;
   reason: string;
   status: string;
   concurrencyStamp: string;
@@ -70,12 +72,49 @@ export type CreateRecordChange = {
   effectiveAt?: string;
   correctsChangeId?: string;
 };
+export type StudentDivisionChangeOptions = {
+  academicYearId: string;
+  standardName: string;
+  divisionId: string;
+  rollNumber: number | null;
+  snapshot: string;
+  divisions: { id: string; name: string }[];
+};
+export type CreateStudentDivisionChange = {
+  studentId: string;
+  divisionId: string;
+  reason: string;
+  expectedSnapshot: string;
+  clientKey: string;
+};
+export type CreateEnrolledRollNumberChange = {
+  studentId: string;
+  academicYearId: string;
+  standardId: string;
+  divisionId: string;
+  expectedRollNumber: number;
+  rollNumber: number;
+  reason: string;
+  clientKey: string;
+};
 const changesTag = [{ type: studentType.student, id: 'RECORDS-CHANGES' }];
 const refreshTags = [
   ...changesTag,
   { type: studentType.student, id: 'MODULE-DASHBOARD-records' },
   { type: studentType.student, id: 'RECORDS-DIRECTORY' },
   { type: studentType.student, id: 'LIST' },
+];
+const appliedPlacementOnboardingTags = [
+  studentOnboardingType.rollNumberBatch,
+  { type: studentOnboardingType.onboardingCaseList, id: 'LIST' },
+  studentOnboardingType.onboardingCaseDetail,
+];
+const appliedPlacementTags = (studentId: string) => [
+  ...refreshTags,
+  { type: studentType.student, id: `RECORDS-DETAILS-${studentId}` },
+  { type: studentType.student, id: `RECORDS-PROFILE-${studentId}` },
+  { type: studentType.student, id: `RECORDS-SNAPSHOT-${studentId}-placement` },
+  ...appliedPlacementOnboardingTags,
 ];
 export const studentRecordChangesApi = api.injectEndpoints({
   endpoints: (builder) => ({
@@ -139,6 +178,38 @@ export const studentRecordChangesApi = api.injectEndpoints({
         ...(section === 'placement' ? [studentOnboardingType.rollNumberBatch] : []),
       ],
     }),
+    getStudentDivisionChangeOptions: builder.query<StudentDivisionChangeOptions, string>({
+      query: (studentId) => `/students/records/changes/students/${studentId}/division-change`,
+      transformResponse: (
+        response: StudentDivisionChangeOptions | { data?: StudentDivisionChangeOptions }
+      ) => unwrapRecordsResult(response),
+      providesTags: (_result, _error, studentId) => [
+        { type: studentType.student, id: `RECORDS-SNAPSHOT-${studentId}-placement` },
+        studentOnboardingType.rollNumberBatch,
+      ],
+    }),
+    createStudentDivisionChange: builder.mutation<RecordChange, CreateStudentDivisionChange>({
+      query: ({ studentId, ...body }) => ({
+        url: `/students/records/changes/students/${studentId}/division-change`,
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (response: RecordChange | { data?: RecordChange }) =>
+        unwrapRecordsResult(response),
+      invalidatesTags: (result, error, { studentId }) =>
+        error ? [] : result?.status === 'Applied' ? appliedPlacementTags(studentId) : changesTag,
+    }),
+    createEnrolledRollNumberChange: builder.mutation<RecordChange, CreateEnrolledRollNumberChange>({
+      query: ({ studentId, ...body }) => ({
+        url: `/students/records/changes/students/${studentId}/roll-number-change`,
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (response: RecordChange | { data?: RecordChange }) =>
+        unwrapRecordsResult(response),
+      invalidatesTags: (result, error, { studentId }) =>
+        error ? [] : result?.status === 'Applied' ? appliedPlacementTags(studentId) : changesTag,
+    }),
     createStudentRecordChange: builder.mutation<RecordChange, CreateRecordChange>({
       query: (body) => ({ url: '/students/records/changes', method: 'POST', body }),
       transformResponse: (response: RecordChange | { data?: RecordChange }) =>
@@ -176,20 +247,26 @@ export const studentRecordChangesApi = api.injectEndpoints({
       invalidatesTags: (result, error) =>
         error
           ? []
-          : [
-              studentType.student,
-              ...(result?.section === 'photo' && result.status === 'Applied'
-                ? [studentPhotoTag(result.studentId)]
-                : []),
-              ...(result?.section === 'gr-number' && result.status === 'Applied'
-                ? [
-                    { type: studentOnboardingType.onboardingCaseList, id: 'LIST' },
-                    studentOnboardingType.onboardingCaseDetail,
-                    { type: studentOnboardingType.onboardingAnalytics, id: 'SUMMARY' },
-                    { type: studentOnboardingType.onboardingIdentifierSeries, id: 'GR-PREVIEWS' },
-                  ]
-                : []),
-            ],
+          : (result?.isDivisionChange || result?.isRollNumberChange) && result.status !== 'Applied'
+            ? changesTag
+            : [
+                studentType.student,
+                ...((result?.isDivisionChange || result?.isRollNumberChange) &&
+                result.status === 'Applied'
+                  ? appliedPlacementOnboardingTags
+                  : []),
+                ...(result?.section === 'photo' && result.status === 'Applied'
+                  ? [studentPhotoTag(result.studentId)]
+                  : []),
+                ...(result?.section === 'gr-number' && result.status === 'Applied'
+                  ? [
+                      { type: studentOnboardingType.onboardingCaseList, id: 'LIST' },
+                      studentOnboardingType.onboardingCaseDetail,
+                      { type: studentOnboardingType.onboardingAnalytics, id: 'SUMMARY' },
+                      { type: studentOnboardingType.onboardingIdentifierSeries, id: 'GR-PREVIEWS' },
+                    ]
+                  : []),
+              ],
     }),
   }),
 });
@@ -199,6 +276,9 @@ export const {
   useGetStudentRecordChangesQuery,
   useGetStudentRecordChangeQuery,
   useGetStudentRecordSnapshotQuery,
+  useGetStudentDivisionChangeOptionsQuery,
+  useCreateStudentDivisionChangeMutation,
+  useCreateEnrolledRollNumberChangeMutation,
   useCreateStudentRecordChangeMutation,
   useDecideStudentRecordChangeMutation,
 } = studentRecordChangesApi;

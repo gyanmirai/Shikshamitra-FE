@@ -8,7 +8,6 @@ import { it, vi, expect, describe } from 'vitest';
 import { mapOnboardingCaseToItem } from './student-onboarding-model';
 import {
   runStudentSetupAssignment,
-  getGrAutoUnavailableReason,
   getStudentSetupAssignmentValue,
   getStudentSetupRollAutoTargets,
   type StudentSetupAssignmentType,
@@ -93,28 +92,19 @@ const makeServices = (current = makeCase()) => ({
 });
 
 describe('Student Setup assignment orchestration', () => {
-  it('explains why an active student without a GR number cannot use Auto in Student Setup', () => {
-    const active = mapOnboardingCaseToItem(makeCase({ status: 4, studentEnrollmentId: 'active' }));
-    const assigned = mapOnboardingCaseToItem(makeCase({ grNumber: 'GR-0001' }));
+  it('allows manual changes to assigned, unlocked GR reservations before enrollment', () => {
+    const assigned = makeCase({ grNumber: 'GR-0001', grNumberLocked: false });
+    const eligible = (item: StudentOnboardingCase) =>
+      getStudentSetupAssignmentEligibility(mapOnboardingCaseToItem(item), 'gr-number', 'manual', 'both')
+        .eligible;
 
-    expect(getGrAutoUnavailableReason([assigned, active], 'both')).toBe(
-      'Students without a GR number on this page are already enrolled or their setup is closed.'
-    );
-  });
-
-  it('distinguishes assigned students from a manual-only policy', () => {
-    const assigned = mapOnboardingCaseToItem(makeCase({ grNumber: 'GR-0001' }));
-    const pending = mapOnboardingCaseToItem(makeCase());
-    expect(getGrAutoUnavailableReason([assigned], 'both')).toBe(
-      'Everyone on this page already has a GR number.'
-    );
-    expect(getGrAutoUnavailableReason([assigned, pending], 'manual')).toBe(
-      'The school rule requires manual GR entry.'
-    );
+    expect(eligible(assigned)).toBe(true);
+    expect(eligible({ ...assigned, grNumberLocked: true })).toBe(false);
+    expect(eligible({ ...assigned, status: 4, studentEnrollmentId: 'enrollment-1' })).toBe(false);
   });
 
   it.each(['automatic', 'manual'] as const)(
-    'blocks %s GR assignment without Division in the shared tab flow',
+    'saves %s GR without Division in the shared tab flow',
     async (mode) => {
       const current = makeCase({ divisionId: null });
       const services = makeServices(current);
@@ -125,7 +115,7 @@ describe('Student Setup assignment orchestration', () => {
           mode,
           'both'
         ).eligible
-      ).toBe(false);
+      ).toBe(true);
       const [result] = await runStudentSetupAssignment({
         type: 'gr-number',
         mode,
@@ -133,9 +123,34 @@ describe('Student Setup assignment orchestration', () => {
         services,
         items: [workItem(current, { value: 'GR-0002' })],
       });
-      expect(result.status).toBe('failed');
-      expect(services.getSeries).not.toHaveBeenCalled();
-      expect(services.assignGr).not.toHaveBeenCalled();
+      expect(result.status).toBe('saved');
+      expect(services.getSeries).toHaveBeenCalledWith(current.id);
+      expect(services.assignGr).toHaveBeenCalledWith({
+        id: current.id,
+        concurrencyStamp: current.concurrencyStamp,
+        numberSeriesId: 'series-1',
+        ...(mode === 'manual' ? { manualValue: 'GR-0002' } : {}),
+      });
+      expect(services.setPlacement).not.toHaveBeenCalled();
+    }
+  );
+  it.each(['automatic', 'manual'] as const)(
+    'blocks %s Roll assignment without Division in the shared tab flow',
+    async (mode) => {
+      const current = makeCase({ divisionId: null });
+      const services = makeServices(current);
+      const [result] = await runStudentSetupAssignment({
+        type: 'roll-number',
+        mode,
+        services,
+        items: [workItem(current, { value: 7 })],
+      });
+      expect(result).toMatchObject({
+        status: 'failed',
+        message: 'Assign a division before assigning a Roll number.',
+      });
+      expect(services.previewRoll).not.toHaveBeenCalled();
+      expect(services.assignRoll).not.toHaveBeenCalled();
     }
   );
   it('includes linked completed cases in page Roll Auto without bypassing server enrollment checks', () => {

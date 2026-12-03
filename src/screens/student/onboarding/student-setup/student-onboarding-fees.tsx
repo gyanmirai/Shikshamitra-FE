@@ -5,16 +5,16 @@ import type { Ref } from 'react';
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
 import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
-import { fDateTime, formatStr } from 'src/utils/format-time';
+import { Box, Stack, Button, Typography } from '@mui/material';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useRef, useState, useEffect, useImperativeHandle } from 'react';
-import { Box, Stack, Button, Skeleton, Typography } from '@mui/material';
 import {
   useGetStudentOnboardingCaseQuery,
   useGetStudentOnboardingFeeStructureQuery,
@@ -22,6 +22,7 @@ import {
   useConfirmStudentOnboardingFeeStructureMutation,
 } from 'src/redux/student/onboarding/student-onboarding-api';
 
+import { StudentSetupLoadingFields } from './student-setup-loading';
 import OnboardingFinanceAssignment from './onboarding-finance-assignment';
 import { AdmissionFeeHeads } from '../../admissions/fee-selection/admission-fee-selection-summary';
 import AdmissionFeeCollectionPanel from '../../admissions/fee-selection/admission-fee-collection-panel';
@@ -40,7 +41,6 @@ export type StudentOnboardingFeesState = {
   structureName?: string;
   confirmed?: boolean;
   hasError?: boolean;
-  collectionDeferred?: boolean;
 };
 
 export default function StudentOnboardingFees({
@@ -48,15 +48,23 @@ export default function StudentOnboardingFees({
   canManage,
   editorRef,
   onStateChange,
+  onConfirmationErrorChange,
   disabled: externallyDisabled = false,
   compact = false,
+  showInlineHelp = true,
+  formId,
+  showAdmissionFeesOnly = false,
 }: {
   caseId: string;
   canManage: boolean;
   editorRef?: Ref<StudentOnboardingFeesHandle>;
   onStateChange?: (state: StudentOnboardingFeesState) => void;
+  onConfirmationErrorChange?: (caseId: string, hasError: boolean) => void;
   disabled?: boolean;
   compact?: boolean;
+  showInlineHelp?: boolean;
+  formId?: string;
+  showAdmissionFeesOnly?: boolean;
 }) {
   const pendingSave = useRef(false);
   const [saveRequested, setSaveRequested] = useState(false);
@@ -90,6 +98,7 @@ export default function StudentOnboardingFees({
   const candidates = useGetStudentOnboardingFeeCandidatesQuery(caseId, {
     skip: !canLoadCandidates,
   });
+  const awaitingCandidates = canLoadCandidates && !candidates.currentData && !candidates.isError;
   const structures = lockedSnapshot
     ? [lockedSnapshot]
     : !canLoadCandidates && feeState?.selection
@@ -118,6 +127,7 @@ export default function StudentOnboardingFees({
       structureId: Yup.string().required('Choose a published fee structure.'),
     }),
     onSubmit: async () => {
+      if (formId && !canSave) return;
       try {
         await save();
       } catch {
@@ -138,6 +148,7 @@ export default function StudentOnboardingFees({
   const loading =
     !caseState ||
     !feeState ||
+    awaitingCandidates ||
     item.isFetching ||
     selection.isFetching ||
     (canLoadCandidates && candidates.isFetching);
@@ -216,7 +227,8 @@ export default function StudentOnboardingFees({
       setSavedDraft({ source: feeState, values: form.values });
       form.resetForm({ values: form.values });
       form.setStatus(undefined);
-      if (!compact)
+      onConfirmationErrorChange?.(caseId, false);
+      if (!compact || formId)
         shikshaMitraToast.success({ message: 'Fee structure confirmed for onboarding.' });
       return true;
     } catch (error) {
@@ -224,6 +236,7 @@ export default function StudentOnboardingFees({
         (error instanceof Error ? error.message : parseApiProblemDetail(error).detail) ||
         'The fee structure could not be confirmed. Refresh and retry.';
       form.setStatus(error instanceof Yup.ValidationError ? undefined : message);
+      if (!(error instanceof Yup.ValidationError)) onConfirmationErrorChange?.(caseId, true);
       throw error;
     } finally {
       pendingSave.current = false;
@@ -240,7 +253,6 @@ export default function StudentOnboardingFees({
       canSave,
       structureName: feeState?.selection?.structureName,
       confirmed: confirmedUnchanged,
-      collectionDeferred: Boolean(feeState?.feeCollectionDeferral),
       hasError: Boolean(
         readError || form.status || (form.touched.structureId && form.errors.structureId)
       ),
@@ -252,7 +264,6 @@ export default function StudentOnboardingFees({
     canSave,
     onStateChange,
     feeState?.selection?.structureName,
-    feeState?.feeCollectionDeferral,
     confirmedUnchanged,
     readError,
     form.status,
@@ -274,20 +285,20 @@ export default function StudentOnboardingFees({
         Fee structures could not be loaded.
       </StudentFeedback>
     );
-  if (!caseState || !feeState || (!lockedSnapshot && candidates.isLoading))
+  if (!caseState || !feeState || awaitingCandidates) {
+    if (showAdmissionFeesOnly) return null;
     return (
       <FormSectionCard
         title="Fee Structure"
         icon="mdi:file-document-outline"
         sx={{ boxShadow: 'none' }}
       >
-        <Stack role="status" aria-label="Loading fee structures">
-          <Skeleton height={32} width="60%" />
-          <Skeleton variant="rounded" height={40} />
-        </Stack>
+        <StudentSetupLoadingFields label="Loading fee structures" />
       </FormSectionCard>
     );
+  }
   const hasEnrollment = Boolean(caseState.studentEnrollmentId) || caseState.status === 5;
+  if (showAdmissionFeesOnly && !feeState.selection && !readError) return null;
   const disabled =
     externallyDisabled ||
     busy ||
@@ -305,6 +316,7 @@ export default function StudentOnboardingFees({
         applicationId={caseState.applicationId}
         stretch
         showStageNotices={false}
+        showInlineHelp={showInlineHelp}
         feeSummaryElement={feeSummaryElement}
         onOpenChange={setCollectionOpen}
         disabled={
@@ -337,21 +349,7 @@ export default function StudentOnboardingFees({
       <Label color="success">Fee structure confirmed</Label>
     ) : undefined;
   return (
-    <Stack spacing={compact ? 1 : 1.5} component="form" onSubmit={form.handleSubmit}>
-      {feeState.feeCollectionDeferral && (
-        <Stack spacing={0.5}>
-          <Label color="warning" sx={{ alignSelf: 'flex-end' }}>
-            Collection deferred from Admissions
-          </Label>
-          <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-            {feeState.feeCollectionDeferral.reason}
-          </Typography>
-          <Typography variant="caption" color="text.secondary">
-            Deferred{' '}
-            {fDateTime(feeState.feeCollectionDeferral.deferredAt, formatStr.split.dateTime)}
-          </Typography>
-        </Stack>
-      )}
+    <Stack id={formId} spacing={compact ? 1 : 1.5} component="form" onSubmit={form.handleSubmit}>
       {readError && (
         <StudentFeedback
           notificationKey="STU-0997"
@@ -367,7 +365,7 @@ export default function StudentOnboardingFees({
         </StudentFeedback>
       )}
       <AdmissionPaymentDisclosure
-        title="Fee Structure"
+        title={showAdmissionFeesOnly ? 'Admission Fee Structure' : 'Fee Structure'}
         icon="mdi:file-document-outline"
         help="Review the fee structure, collection details, policies, and fee dates."
         defaultExpanded={!pinnedSelection}
@@ -390,7 +388,7 @@ export default function StudentOnboardingFees({
                 type="button"
                 size="small"
                 variant="outlined"
-                startIcon={<Iconify icon="mdi:file-document-outline" width={16} />}
+                startIcon={<Iconify icon={GlobalIcons.edit} width={18} />}
                 disabled={disabled}
                 onClick={() => {
                   setChangingStructure(true);
@@ -423,8 +421,9 @@ export default function StudentOnboardingFees({
                     variant="body2"
                     color={form.touched.structureId ? 'error.main' : 'text.secondary'}
                   >
-                    No published fee structure matches this student&apos;s academic year and Class.
-                    Ask Finance to publish the matching structure.
+                    {canLoadCandidates
+                      ? 'No published fee structure matches this student’s academic year and class. Ask Finance to publish the matching structure.'
+                      : 'No fee structure has been saved for this student.'}
                   </Typography>
                   {canLoadCandidates && (
                     <Button
@@ -581,7 +580,7 @@ export default function StudentOnboardingFees({
           {form.status}
         </StudentFeedback>
       )}
-      {caseState.studentId && hasEnrollment && confirmedUnchanged && (
+      {!showAdmissionFeesOnly && caseState.studentId && hasEnrollment && confirmedUnchanged && (
         <OnboardingFinanceAssignment
           student={caseState}
           disabled={externallyDisabled || busy || readError}

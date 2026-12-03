@@ -267,10 +267,14 @@ export const studentOnboardingApi = api.injectEndpoints({
       }
     >({
       query: (body) => ({ url: '/student/onboarding/identifier-locks', method: 'POST', body }),
-      invalidatesTags: [
-        studentOnboardingType.onboardingCaseDetail,
-        studentOnboardingType.onboardingCaseList,
-      ],
+      invalidatesTags: (_result, error) =>
+        error
+          ? []
+          : [
+              studentOnboardingType.onboardingCaseDetail,
+              studentOnboardingType.onboardingCaseList,
+              { type: studentOnboardingType.onboardingFilterOptions, id: 'LIST' },
+            ],
     }),
     getStudentOnboardingFeeStructure: builder.query<AdmissionFeeSelection, string>({
       query: (id) => `/student/onboarding/${id}/fee-structure`,
@@ -880,12 +884,12 @@ export const studentOnboardingApi = api.injectEndpoints({
       ) => unwrap(response),
       invalidatesTags: (_result, error) => (error ? [] : numberingSettingsTags),
     }),
-    deleteStudentGrNumberRule: builder.mutation<
+    deleteStudentNumberingRule: builder.mutation<
       StudentOnboardingSettingsRecord,
-      { ruleId: string; academicYearId?: string; concurrencyStamp: string }
+      { kind: 'gr' | 'roll'; ruleId: string; academicYearId?: string; concurrencyStamp: string }
     >({
-      query: ({ ruleId, ...params }) => ({
-        url: `/student/onboarding/settings/gr-number-rules/${encodeURIComponent(ruleId)}`,
+      query: ({ kind, ruleId, ...params }) => ({
+        url: `/student/onboarding/settings/${kind}-number-rules/${encodeURIComponent(ruleId)}`,
         method: 'DELETE',
         params,
       }),
@@ -1091,7 +1095,7 @@ export const {
   useGetStudentOnboardingSettingsQuery,
   useSaveStudentOnboardingSettingsMutation,
   useDeleteStudentOnboardingSettingsMutation,
-  useDeleteStudentGrNumberRuleMutation,
+  useDeleteStudentNumberingRuleMutation,
   useGetStudentIdentifierSeriesQuery,
   useGetStudentGrNumberPreviewsQuery,
   useCreateStudentIdentifierSeriesMutation,

@@ -97,8 +97,6 @@ export default function AdmissionApplicationDetailScreen({
   initialView = 'journey',
   onDrawerExited,
   returnTo,
-  openAssessmentBooking,
-  onAssessmentBookingOpened,
 }: {
   applicationId?: string;
   onClose?: () => void;
@@ -107,8 +105,6 @@ export default function AdmissionApplicationDetailScreen({
   initialView?: WorkspaceView['view'];
   onDrawerExited?: () => void;
   returnTo?: string;
-  openAssessmentBooking?: boolean;
-  onAssessmentBookingOpened?: () => void;
 } = {}) {
   const isDrawer = presentation === 'drawer';
   const { closing: drawerClosing, closeAfterExit, onExited } = useStudentDrawerExit();
@@ -124,14 +120,6 @@ export default function AdmissionApplicationDetailScreen({
     searchParams.get('returnTo') ??
     (isDrawer ? studentPaths.enrollment.pipeline : null);
   const [workspace, setWorkspace] = useState<WorkspaceView>({ view: initialView });
-  const [assessmentBookingOpened, setAssessmentBookingOpened] = useState(false);
-  useEffect(() => {
-    if (!openAssessmentBooking) setAssessmentBookingOpened(false);
-  }, [openAssessmentBooking]);
-  const handleAssessmentBookingOpened = () => {
-    setAssessmentBookingOpened(true);
-    onAssessmentBookingOpened?.();
-  };
   const detail = useApplicationDetail(
     applicationId ?? params.id,
     workspace.view === 'journey' ? workspace.stageId : undefined,
@@ -777,6 +765,8 @@ export default function AdmissionApplicationDetailScreen({
       else detail.advance();
     }
   };
+  const assessmentStageWorkspace =
+    workspace.view === 'journey' && selectedStage?.assessmentEnabled && selectedStage.status < 2;
   const renderManagedStages = () =>
     application && (
       <ApplicationManagedStages
@@ -785,6 +775,7 @@ export default function AdmissionApplicationDetailScreen({
         workflow={workflow}
         selectedStage={selectedStage}
         documentHeaderActions={documentStageWorkspace ? stageHeaderActions : undefined}
+        assessmentHeaderActions={assessmentStageWorkspace ? stageHeaderActions : undefined}
         paymentHeaderActions={completedPaymentStage ? stageHeaderActions : undefined}
         showStageTitle={false}
         canAdvance={detail.canAdvance && canLeaveFeeEditor && !historical && selectedCurrentStage}
@@ -792,8 +783,6 @@ export default function AdmissionApplicationDetailScreen({
         showCompletionAction={false}
         onReadinessChange={onStageReadinessChange}
         onOpenAssessments={(url) => leaveGuard.requestNavigation(() => router.push(url))}
-        openAssessmentBooking={openAssessmentBooking && !assessmentBookingOpened}
-        onAssessmentBookingOpened={handleAssessmentBookingOpened}
         onFeeSelectionStateChange={setFeeEditorState}
         onDeferFeeCollection={async (reason) => {
           if (!canLeaveFeeEditor || historical || !selectedCurrentStage || !detail.canAdvance)
@@ -1211,7 +1200,10 @@ export default function AdmissionApplicationDetailScreen({
               )}
               historySelected={workspace.view === 'history'}
               leadingActions={
-                (completedFormStage || documentStageWorkspace || completedPaymentStage) && (
+                (completedFormStage ||
+                  documentStageWorkspace ||
+                  completedPaymentStage ||
+                  assessmentStageWorkspace) && (
                   <Stack
                     component="fieldset"
                     ref={setStageHeaderActions}

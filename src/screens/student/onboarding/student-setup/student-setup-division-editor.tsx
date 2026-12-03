@@ -3,43 +3,49 @@
 import { Stack, Button } from '@mui/material';
 import CustomSelect from 'src/components/custom-select';
 import ShakingTextField from 'src/components/shaking-text-field';
+import { StudentFeedback } from 'src/components/student-feedback';
 import { useGetStudentOnboardingPlacementOptionsQuery } from 'src/redux/student/onboarding/student-onboarding-api';
 
-/** Filter options describe the worklist, not all legal placements. Use the case's live choices. */
+/** Worklist choices are scoped to the row's class. The placement command validates capacity. */
 export default function StudentSetupDivisionEditor({
   caseId,
   currentDivisionId,
   studentName,
+  classDivisions,
+  autoFocus,
   value,
   disabled,
   onChange,
   onBlur,
   error,
-  helperText,
 }: {
   caseId: string;
   currentDivisionId?: string | null;
   studentName: string;
+  classDivisions?: { id: string; name: string }[];
+  autoFocus?: boolean;
   value: string;
   disabled: boolean;
   onChange: (value: string | number) => void;
   onBlur: () => void;
   error: boolean;
-  helperText?: string;
 }) {
   const divisions = useGetStudentOnboardingPlacementOptionsQuery(caseId, {
+    skip: classDivisions !== undefined,
     refetchOnMountOrArgChange: true,
   });
   return (
-    <Stack spacing={0.5} sx={{ minWidth: 180 }}>
-      <ShakingTextField error={error || divisions.isError}>
+    <Stack spacing={0.5} sx={{ minWidth: 0 }}>
+      <ShakingTextField error={error || divisions.isError} animateOnError={false}>
         <CustomSelect
+          fullWidth
           label="Division"
+          autoFocus={autoFocus}
           multiple={false}
           value={value}
           labelKey="name"
           valueKey="id"
-          options={divisions.currentData ?? []}
+          options={classDivisions ?? divisions.currentData ?? []}
           size="small"
           disabledValues={(divisions.currentData ?? [])
             .filter((division) => division.isFull && division.id !== currentDivisionId)
@@ -51,13 +57,21 @@ export default function StudentSetupDivisionEditor({
           isLoading={divisions.isFetching}
           disabled={disabled || divisions.isFetching || divisions.isError}
           error={error || divisions.isError}
-          helperText={divisions.isError ? 'Could not load available divisions.' : helperText}
         />
       </ShakingTextField>
       {divisions.isError && (
-        <Button size="small" variant="text" disabled={disabled} onClick={() => divisions.refetch()}>
-          Retry divisions
-        </Button>
+        <StudentFeedback
+          notificationKey="STU-1045"
+          presentation="toast"
+          severity="error"
+          toastAction={
+            <Button size="small" disabled={disabled} onClick={() => divisions.refetch()}>
+              Retry divisions
+            </Button>
+          }
+        >
+          Could not load available divisions.
+        </StudentFeedback>
       )}
     </Stack>
   );

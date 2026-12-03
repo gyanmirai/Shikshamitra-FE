@@ -5,9 +5,12 @@ import { GlobalIcons } from 'src/utils/icons';
 import { shikshaMitraToast } from 'src/components/toast';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
 import { act, render, screen, within, waitFor, fireEvent } from '@testing-library/react';
+import { useStudentDrawerExit } from 'src/screens/student/components/use-student-drawer-exit';
 
 import StudentSetupDrawer from './student-setup-drawer';
 import { studentOnboardingTestData } from './student-onboarding-test-fixtures';
+
+import type { StudentOnboardingFeesState } from './student-onboarding-fees';
 
 const mocks = vi.hoisted(() => ({
   activationPreview: {
@@ -39,6 +42,7 @@ const mocks = vi.hoisted(() => ({
   refetchCapturedFields: vi.fn(),
   feesRendered: vi.fn(),
   detailsCaseId: undefined as string | undefined,
+  detailsEnrollmentId: undefined as string | undefined,
 }));
 
 vi.mock('src/components/iconify', () => ({
@@ -74,7 +78,15 @@ vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
   useGetStudentOnboardingCaseQuery: () => ({
     currentData:
       mocks.detailsCaseId && mocks.capturedFieldsAvailable
-        ? { id: mocks.detailsCaseId, events: [], capturedStudentFields: mocks.capturedFields }
+        ? {
+            id: mocks.detailsCaseId,
+            academicYearId: 'year-1',
+            academicYearName: '2026–27',
+            studentId: 'student-1',
+            studentEnrollmentId: mocks.detailsEnrollmentId,
+            events: [],
+            capturedStudentFields: mocks.capturedFields,
+          }
         : mocks.caseEvents
           ? { id: 'case-1', applicantId: 'applicant-1', events: mocks.caseEvents }
           : undefined,
@@ -94,10 +106,38 @@ vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
   useReviewStudentOnboardingRequirementsMutation: () => [vi.fn(), { isLoading: false }],
 }));
 vi.mock('./student-onboarding-workflow-documents', () => ({ default: () => null }));
+vi.mock('./onboarding-finance-assignment', () => ({
+  default: ({ variant }: { variant: string }) => <div>Finance assignment {variant}</div>,
+}));
 vi.mock('./student-onboarding-fees', () => ({
-  default: () => {
+  default: ({
+    formId,
+    onStateChange,
+  }: {
+    formId?: string;
+    onStateChange?: (state: StudentOnboardingFeesState) => void;
+  }) => {
     mocks.feesRendered();
-    return null;
+    return (
+      <form id={formId} aria-label="Fee structure editor">
+        <button
+          type="button"
+          onClick={() =>
+            onStateChange?.({ dirty: true, busy: false, loading: false, canSave: true })
+          }
+        >
+          Change fee selection
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            onStateChange?.({ dirty: true, busy: true, loading: false, canSave: false })
+          }
+        >
+          Start fee save
+        </button>
+      </form>
+    );
   },
 }));
 vi.mock('./student-onboarding-portal-accounts', () => ({
@@ -148,6 +188,144 @@ beforeEach(async () => {
 });
 
 describe('Student Setup drawer readiness UI', () => {
+  it('uses the Finance assignment section for an enrolled Fees task', () => {
+    mocks.detailsCaseId = student.id;
+    mocks.detailsEnrollmentId = 'enrollment-1';
+    try {
+      render(<StudentSetupDrawer open canManage presentation="task" taskView="fees"
+        academicYearId="year-1" student={{ ...student, status: 'completed', source: 'onboarding-case' }} onClose={vi.fn()} />);
+      expect(screen.getByText('Finance assignment section')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Confirm fee structure' })).not.toBeInTheDocument();
+      expect(screen.queryByText('Completed')).not.toBeInTheDocument();
+    } finally {
+      mocks.detailsEnrollmentId = undefined;
+    }
+  });
+
+  it('opens the dedicated Fees editor with a concise header and a guarded footer', async () => {
+    const onClose = vi.fn();
+    mocks.detailsCaseId = student.id;
+    function FeesDrawer() {
+      const exit = useStudentDrawerExit();
+      return (
+        <StudentSetupDrawer
+          open={!exit.closing}
+          exiting={exit.closing}
+          onExited={exit.onExited}
+          canManage
+          presentation="task"
+          taskView="fees"
+          academicYearId="year-1"
+          student={{ ...student, source: 'onboarding-case' }}
+          onClose={() => exit.closeAfterExit(onClose)}
+        />
+      );
+    }
+    render(<FeesDrawer />);
+
+    const drawer = screen.getByRole('dialog', { name: 'Fees' });
+    expect(within(drawer).queryByText(student.studentName)).not.toBeInTheDocument();
+    expect(within(drawer).queryByText('2026–27')).not.toBeInTheDocument();
+    expect(within(drawer).queryByRole('tablist')).toBeNull();
+    const confirm = within(drawer).getByRole('button', { name: 'Confirm fee structure' });
+    expect(confirm).toBeDisabled();
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Change fee selection' }));
+    expect(confirm).toBeEnabled();
+    expect(confirm).toHaveAttribute(
+      'form',
+      within(drawer).getByRole('form', { name: 'Fee structure editor' }).id
+    );
+
+    fireEvent.keyDown(within(drawer).getByRole('heading', { name: 'Fees' }), { key: 'Escape' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(confirm).toBeEnabled();
+
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Close Fees' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(drawer).toHaveAttribute('inert');
+    expect(within(drawer).getByText('Change fee selection')).toBeInTheDocument();
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  });
+
+  it('locks the dedicated Fees editor close controls while saving', () => {
+    const onClose = vi.fn();
+    mocks.detailsCaseId = student.id;
+    render(
+      <StudentSetupDrawer
+        open
+        canManage
+        presentation="task"
+        taskView="fees"
+        academicYearId="year-1"
+        student={{ ...student, source: 'onboarding-case' }}
+        onClose={onClose}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start fee save' }));
+    expect(screen.getByRole('button', { name: 'Close Fees' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Confirm fee structure' })).toBeDisabled();
+    fireEvent.keyDown(screen.getByRole('heading', { name: 'Fees' }), { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('opens the dedicated App Login editor without onboarding workflow actions', () => {
+    const onClose = vi.fn();
+    mocks.detailsCaseId = student.id;
+    render(
+      <StudentSetupDrawer
+        open
+        canManage
+        presentation="task"
+        taskView="credentials"
+        academicYearId="year-1"
+        student={{ ...student, source: 'onboarding-case' }}
+        onClose={onClose}
+      />
+    );
+
+    const drawer = screen.getByRole('dialog', { name: 'App Login' });
+    expect(within(drawer).queryByText(student.studentName)).not.toBeInTheDocument();
+    expect(within(drawer).queryByText('2026–27')).not.toBeInTheDocument();
+    expect(within(drawer).queryByRole('tablist')).toBeNull();
+    expect(within(drawer).queryByRole('button', { name: 'Activate Student' })).toBeNull();
+    expect(
+      within(drawer).getByRole('button', { name: 'Simulate credential request' })
+    ).toBeVisible();
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Close App Login' }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['fees', 'year-2', 'Switch to 2026–27 to continue'],
+    ['credentials', 'year-2', 'Switch to 2026–27 to continue'],
+    ['fees', undefined, 'Select an academic year to open this task'],
+  ] as const)(
+    'keeps the %s editor unavailable for academic selection %s',
+    (taskView, academicYearId, guidance) => {
+      mocks.detailsCaseId = student.id;
+      render(
+        <StudentSetupDrawer
+          open
+          canManage
+          presentation="task"
+          taskView={taskView}
+          academicYearId={academicYearId}
+          student={{ ...student, source: 'onboarding-case' }}
+          onClose={vi.fn()}
+        />
+      );
+
+      expect(screen.getByRole('alert')).toHaveTextContent(guidance);
+      expect(screen.queryByRole('form', { name: 'Fee structure editor' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Simulate credential request' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Confirm fee structure' })).toBeNull();
+    }
+  );
+
   it('explains in Fees help that fee assignment and payment do not block activation', async () => {
     render(
       <StudentSetupDrawer

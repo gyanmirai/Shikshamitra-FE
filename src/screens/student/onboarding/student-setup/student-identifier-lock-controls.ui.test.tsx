@@ -1,5 +1,10 @@
+import type { ReactElement } from 'react';
+
 import { it, vi, expect, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
+import { createTheme } from 'src/theme/create-theme';
+import { defaultSettings } from 'src/components/settings/config-settings';
+import { render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import StudentIdentifierLockControls from './student-identifier-lock-controls';
 
@@ -17,21 +22,49 @@ vi.mock('src/components/toast', () => ({
     success: vi.fn(),
   },
 }));
-vi.mock('src/components/customDialog', () => ({
-  default: ({ open, children }: { open: boolean; children: React.ReactNode }) =>
-    open ? <div role="dialog">{children}</div> : null,
-  DialogScrollContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
 beforeEach(() => {
   mocks.save.mockReset();
   mocks.save.mockReturnValue({ unwrap: () => Promise.resolve() });
 });
-it('preserves an unsaved unlock reason until staff explicitly discards it', async () => {
-  render(
+const renderControls = (element: ReactElement) =>
+  render(<ThemeProvider theme={createTheme(defaultSettings)}>{element}</ThemeProvider>);
+
+it.each([
+  { isLocked: false, action: 'Lock', details: /next available number/i },
+  { isLocked: true, action: 'Unlock', details: /numbering rules/i },
+])('puts $action details behind a named help button', async ({ isLocked, action, details }) => {
+  renderControls(
     <StudentIdentifierLockControls
       academicYearId="year"
       divisionId="5-a"
       identifierType="gr"
+      isLocked={isLocked}
+      canLock
+      canUnlock
+    />
+  );
+  fireEvent.click(screen.getByRole('button', { name: action }));
+  const dialog = within(screen.getByRole('dialog', { name: `${action} GR Numbers` }));
+  expect(dialog.queryByText(details)).not.toBeInTheDocument();
+  expect(dialog.getByText('Applies to the entire division.')).toBeVisible();
+  fireEvent.click(dialog.getByRole('button', { name: `${action} GR Numbers information` }));
+  expect(await screen.findByRole('tooltip')).toHaveTextContent(details);
+  if (isLocked) {
+    const reason = dialog.getByRole('textbox', { name: /Unlock reason/i });
+    expect(reason.tagName).toBe('TEXTAREA');
+    expect(reason).toBeRequired();
+  } else {
+    expect(dialog.queryByRole('textbox')).not.toBeInTheDocument();
+  }
+});
+
+it('preserves an unsaved unlock reason until staff explicitly discards it', async () => {
+  renderControls(
+    <StudentIdentifierLockControls
+      academicYearId="year"
+      divisionId="5-a"
+      identifierType="gr"
+      isLocked
       canLock
       canUnlock
     />
@@ -54,34 +87,37 @@ it('blocks duplicate lock submissions before the mutation loading state rerender
         resolveSave = resolve;
       }),
   });
-  render(
+  renderControls(
     <StudentIdentifierLockControls
       academicYearId="year"
       divisionId="5-a"
       identifierType="roll"
+      isLocked={false}
       canLock
       canUnlock={false}
     />
   );
   fireEvent.click(screen.getByRole('button', { name: 'Lock' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Lock' });
+  fireEvent.click(confirm);
   await waitFor(() => expect(mocks.save).toHaveBeenCalledOnce());
-  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  fireEvent.click(confirm);
   await waitFor(() => expect(mocks.save).toHaveBeenCalledOnce());
   resolveSave();
 });
 it('locks only the selected identifier for students in the selected Division', async () => {
-  render(
+  renderControls(
     <StudentIdentifierLockControls
       academicYearId="year"
       divisionId="5-a"
       identifierType="gr"
+      isLocked={false}
       canLock
       canUnlock={false}
     />
   );
   fireEvent.click(screen.getByRole('button', { name: 'Lock' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Lock' }));
   await waitFor(() =>
     expect(mocks.save).toHaveBeenCalledWith({
       academicYearId: 'year',
@@ -93,24 +129,26 @@ it('locks only the selected identifier for students in the selected Division', a
   );
 });
 it('requires an unlock reason and respects the unlock permission', async () => {
-  render(
+  renderControls(
     <StudentIdentifierLockControls
       academicYearId="year"
       divisionId="5-a"
       identifierType="roll"
+      isLocked
       canLock
       canUnlock
     />
   );
   fireEvent.click(screen.getByRole('button', { name: 'Unlock' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
-  const validation = await screen.findByText('Explain why these numbers need to be unlocked.');
+  const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Unlock' });
+  fireEvent.click(confirm);
+  const validation = await screen.findByText('Unlock reason is required.');
   expect(validation.querySelector('svg, [data-icon]')).toBeNull();
   expect(mocks.save).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText(/Unlock reason/), {
     target: { value: 'Correct assigned Roll numbers' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  fireEvent.click(confirm);
   await waitFor(() =>
     expect(mocks.save).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -121,50 +159,60 @@ it('requires an unlock reason and respects the unlock permission', async () => {
     )
   );
 });
-it('requires a selected Division and hides unauthorized changes', () => {
-  render(
+it('disables Lock until the selected Division lock state is known', () => {
+  renderControls(
     <StudentIdentifierLockControls
       academicYearId="year"
+      divisionId="5-a"
       identifierType="gr"
-      canLock={false}
+      canLock
       canUnlock={false}
     />
   );
   expect(screen.getByRole('button', { name: 'Lock' })).toBeDisabled();
-  expect(screen.queryByRole('button', { name: 'Unlock' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('menu')).not.toBeInTheDocument();
 });
 it.each(['gr', 'roll'] as const)(
-  'keeps %s locking available while hiding Unlock without the server admin capability',
+  'disables %s Unlock without the server admin capability',
   (identifierType) => {
-    render(
+    renderControls(
       <StudentIdentifierLockControls
         academicYearId="year"
         divisionId="5-a"
         identifierType={identifierType}
+        isLocked
         canLock
         canUnlock={false}
       />
     );
-    expect(screen.getByRole('button', { name: 'Lock' })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: 'Unlock' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Unlock' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Lock' })).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   }
 );
 
 it.each(['gr', 'roll'] as const)(
-  'keeps both %s lock actions compact for an authorized admin',
+  'shows a single red-outline %s action for the current Division lock state',
   (identifierType) => {
-    render(
+    const controls = (isLocked: boolean) => (
       <StudentIdentifierLockControls
         academicYearId="year"
         divisionId="5-a"
         identifierType={identifierType}
+        isLocked={isLocked}
         canLock
         canUnlock
       />
     );
-    ['Lock', 'Unlock'].forEach((name) => {
-      expect(screen.getByRole('button', { name })).toHaveClass('MuiButton-sizeSmall');
-    });
+    const { rerender } = renderControls(controls(false));
+    expect(screen.getByRole('button', { name: 'Lock' })).toHaveClass(
+      'MuiButton-sizeSmall',
+      'MuiButton-outlinedError'
+    );
+    expect(screen.queryByRole('button', { name: 'Unlock' })).not.toBeInTheDocument();
+    rerender(<ThemeProvider theme={createTheme(defaultSettings)}>{controls(true)}</ThemeProvider>);
+    expect(screen.queryByRole('button', { name: 'Lock' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Unlock' })).toBeEnabled();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   }
 );

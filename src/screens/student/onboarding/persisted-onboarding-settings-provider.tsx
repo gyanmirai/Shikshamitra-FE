@@ -18,7 +18,7 @@ import {
 } from 'src/screens/student/setup/embedding';
 import {
   useGetStudentOnboardingSettingsQuery,
-  useDeleteStudentGrNumberRuleMutation,
+  useDeleteStudentNumberingRuleMutation,
   useSaveStudentOnboardingSettingsMutation,
   useDeleteStudentOnboardingSettingsMutation,
 } from 'src/redux/student/onboarding/student-onboarding-api';
@@ -105,7 +105,7 @@ export function PersistedOnboardingSettingsProvider({ children }: { children: Re
   const records = settingsQuery.currentData;
   const [saveSettings] = useSaveStudentOnboardingSettingsMutation();
   const [deleteSettings] = useDeleteStudentOnboardingSettingsMutation();
-  const [deleteGrNumberRule] = useDeleteStudentGrNumberRuleMutation();
+  const [deleteNumberingRule] = useDeleteStudentNumberingRuleMutation();
   const recordsRef = useRef(new Map<string, StudentOnboardingSettingsRecord>());
 
   useEffect(() => {
@@ -207,15 +207,16 @@ export function PersistedOnboardingSettingsProvider({ children }: { children: Re
     [canDelete, deleteSettings]
   );
 
-  const removeGrNumberRule = useCallback(async (scope: OnboardingConfigurationScope, ruleId: string) => {
-    if (!canDelete) throw new Error('Delete permission is required to remove a GR series.');
+  const removeNumberingRule = useCallback(async (kind: 'gr' | 'roll', scope: OnboardingConfigurationScope, ruleId: string) => {
+    if (!canDelete) throw new Error('Delete permission is required to remove a numbering rule.');
     const scopeAcademicYearId = scope.level === 'academic-year' ? scope.academicYearId : undefined;
     const recordKey = getRecordKey(scopeAcademicYearId);
     const currentRecord = recordsRef.current.get(recordKey);
     if ((scope.level === 'academic-year' && !scopeAcademicYearId) || !currentRecord) {
-      throw new Error('Refresh the settings before deleting a GR series.');
+      throw new Error('Refresh the settings before deleting a numbering rule.');
     }
-    const updated = await deleteGrNumberRule({
+    const updated = await deleteNumberingRule({
+      kind,
       ruleId,
       academicYearId: scopeAcademicYearId ?? undefined,
       concurrencyStamp: currentRecord.concurrencyStamp,
@@ -224,7 +225,7 @@ export function PersistedOnboardingSettingsProvider({ children }: { children: Re
     if (!configuration) throw new Error('Could not load the updated settings. Refresh the page.');
     recordsRef.current.set(recordKey, updated);
     return configuration;
-  }, [canDelete, deleteGrNumberRule]);
+  }, [canDelete, deleteNumberingRule]);
 
   const isLoading = settingsQuery.isLoading || (!records && !settingsQuery.isError);
   const isInvalid = records?.some((record) => !parseConfiguration(record));
@@ -284,7 +285,7 @@ export function PersistedOnboardingSettingsProvider({ children }: { children: Re
       initialOverrides={initialState.initialOverrides}
       onPersist={persist}
       onRemoveOverride={removeOverride}
-      onDeleteGrNumberRule={removeGrNumberRule}
+      onDeleteNumberingRule={removeNumberingRule}
       scopeRecords={initialState.scopeRecords}
     >
       {children}

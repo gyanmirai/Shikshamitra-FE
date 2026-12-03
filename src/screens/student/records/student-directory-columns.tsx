@@ -134,8 +134,8 @@ export const buildDirectoryColumns = ({
     isSort: false,
     isFilter: false,
     align: 'left',
-    minWidth: compact ? 160 : 184,
-    width: compact ? 160 : 184,
+    minWidth: compact ? 160 : 144,
+    width: compact ? 160 : 144,
     cellSx: compact ? { px: 1 } : undefined,
     headerSx: compact ? { px: 1 } : undefined,
     sticky: true,
@@ -150,7 +150,14 @@ export const buildDirectoryColumns = ({
           directActionLimit={2}
           collapseOnOverflow={false}
           placement="right-top"
-          sx={{ justifyContent: 'flex-end' }}
+          sx={{
+            justifyContent: 'flex-end',
+            gap: { xs: 0.5, sm: 1 },
+            '& .MuiIconButton-root': {
+              width: { xs: 44, sm: 30 },
+              height: { xs: 44, sm: 30 },
+            },
+          }}
         />
       );
     },

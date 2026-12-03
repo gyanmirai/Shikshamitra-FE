@@ -1,7 +1,8 @@
 import type { StudentDirectoryOptions } from 'src/redux/student/records/student-records-types';
 
-import { Box } from '@mui/material';
+import { Box, InputAdornment } from '@mui/material';
 import CustomSelect from 'src/components/custom-select';
+import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 
 import { studentAcademicFilterRowSx } from '../student-academic-filter-layout';
 
@@ -26,9 +27,11 @@ export default function StudentDirectoryAcademicFilters({
 }: Props) {
   const mediums = options?.mediums.filter((item) => item.parentId === scope.board) ?? [];
   const classes = options?.standards.filter((item) => item.parentId === scope.medium) ?? [];
+  const hasSingleClass = scope.classes.length === 1;
   const divisions = (options?.divisions ?? []).filter(
-    (item) => scope.classes.length === 1 && item.parentId === scope.classes[0]
+    (item) => hasSingleClass && item.parentId === scope.classes[0]
   );
+  const showDivisionHelp = !disabled && !isLoading && scope.ready && !hasSingleClass;
   return (
     <Box sx={studentAcademicFilterRowSx}>
       <CustomSelect
@@ -62,7 +65,7 @@ export default function StudentDirectoryAcademicFilters({
       />
       <CustomSelect
         label="Class"
-        value={scope.classes.length === 1 ? scope.classes[0] : ALL}
+        value={hasSingleClass ? scope.classes[0] : ALL}
         options={[{ id: ALL, name: 'All Classes' }, ...classes]}
         labelKey="name"
         valueKey="id"
@@ -79,7 +82,17 @@ export default function StudentDirectoryAcademicFilters({
         labelKey="name"
         valueKey="id"
         isLoading={isLoading}
-        disabled={disabled || !scope.medium || scope.classes.length !== 1}
+        disabled={disabled || !scope.medium || !hasSingleClass}
+        endAdornment={
+          showDivisionHelp ? (
+            <InputAdornment position="end" sx={{ mr: 2.5 }}>
+              <InfoTooltipIcon
+                label="Division filter help"
+                title="Select one class to filter by division."
+              />
+            </InputAdornment>
+          ) : undefined
+        }
         onChange={(value) => onChange({ division: value === ALL ? undefined : String(value) })}
       />
     </Box>

@@ -504,7 +504,7 @@ it('returns from a named policy to visible full charge and sends only null to pr
   );
 });
 
-it('requires a joining date before collecting fees and keeps deferral available', () => {
+it.each([true, false])('requires a joining date and allows deferral with inline help %s', (showInlineHelp) => {
   const current = editableDate();
   mocks.joiningDate.mockReturnValue({
     currentData: {
@@ -529,6 +529,7 @@ it('requires a joining date before collecting fees and keeps deferral available'
 
   renderPanel({
     stretch: true,
+    showInlineHelp,
     footerAction: <button type="button">Collect later in Onboarding</button>,
   });
 
@@ -922,6 +923,36 @@ it('explains full-charge treatment when no academic-year default is configured',
 
   expect(screen.getByText(/No active default proration policy is configured/)).toBeVisible();
   expect(screen.getByText(/existing full-charge treatment/)).toBeVisible();
+});
+
+it('moves routine Fees drawer notes to the existing help controls', async () => {
+  const current = editableDate();
+  const lockReason =
+    'Fees have already been prepared. Ask Finance to review a joining date correction.';
+  mocks.joiningDate.mockReturnValue({
+    ...mocks.joiningDate.mock.results.at(-1)?.value,
+    currentData: { ...current, isLocked: true, canEdit: false, canPreview: false, lockReason },
+  });
+  mocks.summary.mockReturnValue({
+    currentData: { ...summary, proration: null, prorationPolicy: null },
+    isLoading: false,
+    isFetching: false,
+    isError: false,
+    refetch: mocks.refetch,
+  });
+  renderPanel({ stretch: true, showStageNotices: false, showInlineHelp: false });
+
+  expect(screen.queryByText(lockReason)).not.toBeInTheDocument();
+  expect(screen.queryByText(/No active default proration policy/)).not.toBeInTheDocument();
+  expect(screen.getByRole('spinbutton', { name: 'Day' })).toHaveAttribute('aria-readonly', 'true');
+  const user = userEvent.setup();
+  await user.hover(screen.getByRole('button', { name: 'About Actual Joining Date' }));
+  expect(await screen.findByRole('tooltip')).toHaveTextContent(lockReason);
+  await user.unhover(screen.getByRole('button', { name: 'About Actual Joining Date' }));
+  await user.hover(screen.getByRole('button', { name: 'Fee Collection Information' }));
+  await waitFor(() =>
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/full-charge treatment|Full fees apply/)
+  );
 });
 
 it.each(['summary', 'selection'])(

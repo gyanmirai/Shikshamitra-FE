@@ -122,19 +122,52 @@ describe('quick academic save', () => {
       expect(services.getCase).toHaveBeenCalledOnce();
     }
   );
-  it('rejects identifier assignment before any writes when division is missing', async () => {
+  it.each(['automatic', 'manual'] as const)(
+    'saves %s GR on its own when division is missing',
+    async (grMode) => {
+      const { services, initial, order } = fixture({ divisionId: null });
+      const onSaved = vi.fn();
+      const saved = await saveQuickAcademic({
+        baseline: initial,
+        values: {
+          ...quickAcademicInitialValues(initial, 'both'),
+          grMode,
+          grValue: grMode === 'manual' ? 'GR-007' : '',
+        },
+        grPolicy: 'both',
+        services,
+        onSaved,
+      });
+      expect(saved).toMatchObject({
+        divisionId: null,
+        grNumber: grMode === 'automatic' ? '001' : 'GR-007',
+        rollNumber: null,
+      });
+      expect(order).toEqual(['get:v1', 'gr:v1']);
+      expect(onSaved.mock.calls.map(([field]) => field)).toEqual(['gr']);
+    }
+  );
+  it('rejects a manual Roll draft before writes when division is missing', async () => {
     const { services, initial } = fixture({ divisionId: null });
     await expect(
       saveQuickAcademic({
         baseline: initial,
-        values: quickAcademicInitialValues(initial, 'both'),
+        values: {
+          ...quickAcademicInitialValues(initial, 'both'),
+          rollMode: 'manual',
+          rollValue: '7',
+        },
         grPolicy: 'both',
         services,
         onSaved: vi.fn(),
       })
-    ).rejects.toThrow('Select a division before assigning GR or roll numbers.');
+    ).rejects.toMatchObject({
+      path: 'divisionId',
+      message: 'Select a division before assigning a roll number.',
+    });
     expect(services.assignGr).not.toHaveBeenCalled();
     expect(services.assignRoll).not.toHaveBeenCalled();
+    expect(services.previewRoll).not.toHaveBeenCalled();
     expect(services.setPlacement).not.toHaveBeenCalled();
   });
   it('saves division, GR, then previews and saves Roll using fresh dependent stamps', async () => {

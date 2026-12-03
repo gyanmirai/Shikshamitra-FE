@@ -27,7 +27,7 @@ export type PipelineRowSelection = {
 
 export function buildAdmissionPipelineColumns(
   applicationUrl: (id: string) => string,
-  onOpen?: (id: string, assessmentAction?: 'book') => void,
+  onOpen?: (id: string) => void,
   selection?: PipelineRowSelection,
   onPrint?: (id: string) => void,
   onOpenHistory?: (id: string) => void

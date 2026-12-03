@@ -14,7 +14,7 @@ import { pipelineActionLabel } from './admission-pipeline-row-content';
 type Props = {
   row: AdmissionPipelineItem;
   applicationUrl: (id: string) => string;
-  onOpen?: (id: string, assessmentAction?: 'book') => void;
+  onOpen?: (id: string) => void;
   onPrint?: (id: string) => void;
   onOpenHistory?: (id: string) => void;
 };
@@ -42,26 +42,23 @@ export function AdmissionPipelineRowActions({
   onOpenHistory,
 }: Props) {
   const label = pipelineActionLabel(row);
-  const bookAssessment = row.stageType === 2 && row.assessmentAction === 'book';
   const reference = formatAdmissionReference(row.applicationNumber);
   const icon =
     row.stageType === 0
       ? 'mdi:account-search-outline'
       : row.stageType === 1
         ? 'mdi:clipboard-check-outline'
-        : bookAssessment
-          ? 'mdi:calendar-plus-outline'
-          : row.stageType === 2 && row.assessmentAction === 'view'
-            ? 'mdi:calendar-check-outline'
-            : row.stageType === 4
-              ? 'mdi:wallet-outline'
-              : row.stageType === 5
-                ? 'mdi:file-document-check-outline'
-                : row.stageType === 12
-                  ? 'mdi:calendar-clock-outline'
-                  : row.stageType === 7
-                    ? 'mdi:school-outline'
-                    : 'mdi:arrow-right-circle-outline';
+        : row.stageType === 2 && row.assessmentAction
+          ? GlobalIcons.eye
+          : row.stageType === 4
+            ? 'mdi:wallet-outline'
+            : row.stageType === 5
+              ? 'mdi:file-document-check-outline'
+              : row.stageType === 12
+                ? 'mdi:calendar-clock-outline'
+                : row.stageType === 7
+                  ? 'mdi:school-outline'
+                  : 'mdi:arrow-right-circle-outline';
   return (
     <Box
       sx={{
@@ -81,12 +78,7 @@ export function AdmissionPipelineRowActions({
           component={Link}
           href={applicationUrl(row.id)}
           aria-label={`${label} ${reference}`}
-          onClick={(event) =>
-            followPipelineLink(
-              event,
-              onOpen && (() => (bookAssessment ? onOpen(row.id, 'book') : onOpen(row.id)))
-            )
-          }
+          onClick={(event) => followPipelineLink(event, onOpen && (() => onOpen(row.id)))}
           sx={{ color: 'text.secondary' }}
         >
           <Iconify icon={icon} width={16} aria-hidden />

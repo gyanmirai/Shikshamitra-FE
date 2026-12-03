@@ -35,6 +35,8 @@ import { PROFILE_SECTIONS } from './student-record-profile-model';
 import { useStudentDrawerExit } from '../components/use-student-drawer-exit';
 
 function changeSectionLabel(change: RecordChange) {
+  if (change.isDivisionChange) return 'Division';
+  if (change.isRollNumberChange) return 'Roll number';
   return change.section === 'registration-form'
     ? 'Registration form'
     : change.section === 'custom-details'

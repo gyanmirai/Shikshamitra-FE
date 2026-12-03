@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { IColumn, TableExportRequest } from 'src/components/customizabaleTable/types';
 import type { useGetStudentRecordsDirectoryQuery } from 'src/redux/student/records/student-records-api';
 import type {
@@ -32,6 +33,7 @@ type Props = {
   population: 'Active' | 'Former';
   academicYearReady: boolean;
   academicOptionsLoading?: boolean;
+  academicOptionsError?: ReactNode;
   academicContextMessage?: string;
   profileHref: (studentId: string) => string;
   rowActions?: DirectoryRowActions;
@@ -62,6 +64,7 @@ export default function StudentDirectoryTable({
   population,
   academicYearReady,
   academicOptionsLoading = false,
+  academicOptionsError,
   academicContextMessage = 'Select an academic year to view students.',
   profileHref,
   rowActions,
@@ -218,17 +221,19 @@ export default function StudentDirectoryTable({
       }
       errorContent={
         !academicYearReady && !academicOptionsLoading ? (
-          <StudentFeedback notificationKey="STU-0851" presentation="inline" severity="info">
-            {academicContextMessage}
-          </StudentFeedback>
-        ) : query.isError ? (
+          (academicOptionsError ?? (
+            <StudentFeedback notificationKey="STU-0851" presentation="inline" severity="info">
+              {academicContextMessage}
+            </StudentFeedback>
+          ))
+        ) : academicYearReady && query.isError ? (
           <StudentFeedback
             notificationKey="STU-0852"
-            presentation="persistent"
+            presentation={accessDenied ? 'inline' : 'toast'}
             severity={accessDenied ? 'warning' : 'error'}
-            action={
+            toastAction={
               !accessDenied ? (
-                <Button color="inherit" onClick={() => query.refetch()}>
+                <Button size="small" color="inherit" onClick={() => query.refetch()}>
                   Retry
                 </Button>
               ) : undefined
@@ -236,7 +241,7 @@ export default function StudentDirectoryTable({
           >
             {accessDenied
               ? 'You do not have access to these student records.'
-              : 'Student records could not be loaded. Your filters have been kept.'}
+              : 'Could not load student records.'}
           </StudentFeedback>
         ) : undefined
       }

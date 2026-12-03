@@ -1,3 +1,5 @@
+import type { AlertProps } from '@mui/material/Alert';
+
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { vi, it, expect, describe, beforeEach } from 'vitest';
@@ -24,6 +26,13 @@ const mocks = vi.hoisted(() => ({
   options: {} as any,
   documentRequest: null as any,
   exportDirectory: vi.fn(),
+  errorToast: vi.fn(
+    (_options: { message: React.ReactNode; alertProps: (id: string) => AlertProps }) => 'toast-id'
+  ),
+  dismissToast: vi.fn(),
+}));
+vi.mock('src/components/toast', () => ({
+  shikshaMitraToast: { error: mocks.errorToast, dismiss: mocks.dismissToast, warning: vi.fn() },
 }));
 vi.mock('./use-student-directory-export', () => ({
   useStudentDirectoryExport: () => mocks.exportDirectory,
@@ -35,6 +44,9 @@ vi.mock('./student-directory-documents', () => ({
   },
 }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => <span /> }));
+vi.mock('src/redux/student/records/student-record-photo-api', () => ({
+  useGetStudentRecordPhotoQuery: () => ({}),
+}));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mocks.push }),
   usePathname: () => '/student/records/directory',
@@ -79,9 +91,10 @@ vi.mock('src/components/custom-select', () => ({
     labelKey = 'label',
     valueKey = 'value',
     disabled,
+    endAdornment,
   }: any) => (
-    <label htmlFor={label}>
-      {label}
+    <div>
+      <label htmlFor={label}>{label}</label>
       <select
         id={label}
         aria-label={label}
@@ -95,7 +108,8 @@ vi.mock('src/components/custom-select', () => ({
           </option>
         ))}
       </select>
-    </label>
+      {endAdornment}
+    </div>
   ),
 }));
 vi.mock('./legacy-record-entry', () => ({
@@ -387,6 +401,10 @@ describe('Student List workspace', () => {
     expect(screen.queryByRole('link', { name: 'Riya Shah' })).not.toBeInTheDocument();
     expect(screen.queryByText(/No active students/)).not.toBeInTheDocument();
     expect(mocks.table.data).toEqual([]);
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    const notice = mocks.errorToast.mock.lastCall![0];
+    expect(notice.message).toBe('Could not load student records.');
+    render(<>{notice.alertProps('toast-id').action}</>);
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(mocks.query.refetch).toHaveBeenCalledOnce();
   });
@@ -507,8 +525,32 @@ describe('Student List workspace', () => {
     render(<StudentDirectory />);
     expect(screen.getByLabelText('Board')).toBeDisabled();
     expect(screen.getByRole('link', { name: 'Riya Shah' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Retry filters' })).not.toBeInTheDocument();
+    const notice = mocks.errorToast.mock.lastCall![0];
+    expect(notice.message).toBe('Could not load academic filters.');
+    render(<>{notice.alertProps('toast-id').action}</>);
     fireEvent.click(screen.getByRole('button', { name: 'Retry filters' }));
     expect(mocks.options.refetch).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a cold filter failure distinct from an empty or unconfigured list', () => {
+    mocks.options.currentData = undefined;
+    mocks.options.isError = true;
+    const { rerender } = render(<StudentDirectory />);
+    expect(mocks.queryOptions.skip).toBe(true);
+    expect(
+      screen.queryByText('Choose an available board and medium to view students.')
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/No active students/)).not.toBeInTheDocument();
+
+    mocks.options.isError = false;
+    mocks.options.isFetching = true;
+    rerender(
+      <ThemeProvider theme={createTheme(defaultSettings)}>
+        <StudentDirectory />
+      </ThemeProvider>
+    );
+    expect(screen.getByText('Loading student rows')).toBeVisible();
   });
 
   it('uses single academic selectors with an explicit All classes option and dependent Division', () => {
@@ -521,6 +563,7 @@ describe('Student List workspace', () => {
     expect(screen.getByLabelText('Division')).not.toHaveAttribute('multiple');
     expect(screen.getByRole('option', { name: 'All Classes' })).toBeVisible();
     expect(screen.getByLabelText('Division')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Division filter help' })).toBeEnabled();
     expect(mocks.input).toMatchObject({ boardId: 'board-1', mediumId: 'medium-1' });
   });
 
@@ -535,6 +578,7 @@ describe('Student List workspace', () => {
     render(<StudentDirectory />);
     const division = screen.getByLabelText('Division');
     expect(division).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Division filter help' })).not.toBeInTheDocument();
     expect(
       within(division)
         .getAllByRole('option')

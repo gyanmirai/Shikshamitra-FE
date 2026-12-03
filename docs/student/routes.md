@@ -145,6 +145,7 @@ The heading is Student List and its description uses the shared information tool
 Student-name and View actions are native profile links, so modifier-click and opening another tab work.
 Back to Student List removes only profile-specific `student`, `view`, `section` and `tab` state.
 Other existing service views remain accessible through the profile's Related menu.
+**Change division** opens a drawer from the placement summary on Overview. Legacy Changes & Approvals links with `mode=new&section=placement` show the request list with guidance and a profile link when available.
 The list's authorized historical-entry action and Finance-owned fee-structure assignment remain available with their existing guards.
 
 ## Menu ownership

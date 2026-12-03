@@ -148,7 +148,7 @@ The proration selector represents the valid no-policy state with a non-empty dis
 
 `admission-fee-collection-api.ts` adapts the Finance-owned admission application summary, prepare, collect-form and collection endpoints. Reads do not prepare dues. Only Collect Fees submits preparation; the shared Finance form receives an application adapter and explicit academic year, without inventing a Student ID or navigating to Finance. Mutations invalidate application, fee-selection, Finance collection/receipt and Onboarding caches. Receipt access remains independently gated. Successful fee-selection saves also invalidate the same application's Finance collection tag, refreshing its summary and any cached collection form. Failed saves do not refresh Finance as though a new selection was accepted. Payment's Refresh action refreshes the selection and the visible collection summary together; collection remains gated by the Finance response.
 
-Workflow advance accepts `deferFeeCollection: true` with the required trimmed `reason`, expected stage, application stamp and idempotency key. Fee-selection reads include `hasRecordedFeePayment` and nullable `feeCollectionDeferral` (stage, reason, actor and timestamp), which is also displayed in Onboarding Fees. Finalization follows the existing decision path. See the [backend collection contract](../../../Shikshamitra-BE/docs/modules/finance/references/admission-fee-collection.md).
+Workflow advance accepts `deferFeeCollection: true` with the required trimmed `reason`, expected stage, application stamp and idempotency key. Fee-selection reads include `hasRecordedFeePayment` and nullable `feeCollectionDeferral` (stage, reason, actor and timestamp). Onboarding Fees uses the saved selection and shared loading fields while the relevant reads resolve. Finalization follows the existing decision path. See the [backend collection contract](../../../Shikshamitra-BE/docs/modules/finance/references/admission-fee-collection.md).
 
 ## Subject-wise Assessment clients
 
@@ -312,6 +312,8 @@ Profile details mount only for Overview, Details and History; documents and rela
 History queries run only for Overview/History with exact Changes View access.
 Reads use matching `currentData` and suppress failed results, keeping first-load and refetch states local to their owning table or panel.
 
+`student-division-change-dialog.tsx` loads the contextual division options from `student-record-changes-api.ts` when the dialog opens. The options must match the selected academic year. The client sends the selected division, reason, snapshot and a stable key for an unchanged retry. Pending submissions refresh change history. Applied changes also refresh Student Profile, placement snapshots, directory, roll-number data and the Onboarding case list and details.
+
 The profile consumes the returned frozen Registration definition rather than fetching the latest school form.
 `StudentRecordDetails` keeps immutable original answers separate from current values and returns field codes, source IDs, differences and allowed editing capability.
 Inquiry answers are not fetched into this profile.
@@ -421,9 +423,10 @@ lookup options and fallback wording for unavailable historical options.
 The client unwraps the shared `Result<T>` response and invalidates case/list/analytics or related operational tags after commands.
 The list sends `enteredToday` and task filters to the server before pagination, including Fees and Credentials.
 Placement, student/owner text operators, Roll comparisons/ranges and whitelisted table sorting are also server-side before counting and paging.
+Setup Status uses the repeated `statuses` filter and the `SetupStatus` sort so grouped lifecycle labels remain consistent across pages. The cancelled worklist uses `status=5`.
 `use-student-setup-assignment.ts` uses the existing lazy case/series reads without preferring cached values, then the independent placement/GR/Roll mutations.
 `student-setup-assignment-model.ts` refreshes and finishes each case before the next, commits the exact server Roll preview, and surfaces per-row results without automatic failure retries.
-The Manual Division editor reads each case's placement-options endpoint because worklist filter choices omit valid empty divisions.
+Division task filters use `includeUnassignedDivisions` to combine one named division with its unassigned class rows. The Division, GR Number and Roll Number worklists use `unassignedDivisionOnly` when showing unplaced students. The inline Division editor uses the selected class's scoped division options, including empty divisions. The bulk destination drawer reads current capacity once, and the placement command enforces capacity on every save.
 Assignment responses update the visible row immediately, including a Roll cleared by a placement change; new list data supersedes temporary responses without replacing unsaved drafts.
 Activation also invalidates the Student Records directory tag so the newly activated student becomes discoverable without stale cached rows.
 
@@ -452,10 +455,10 @@ The main `/student/student-i-card` route mounts the I-Card Assignment roster, wi
 
 `persisted-onboarding-settings-provider.tsx` loads and saves versioned configuration through `/api/student/onboarding/settings/configurations`, preserving school/year scope and concurrency stamps. Load or schema failures block editing with Retry; they do not silently substitute defaults. Portal Access saves only the two account-requirement flags while retaining saved delivery preferences and archived profile metadata. The backend derives pending-case requirements from admission evidence and resolves published academic numbering rules independently of archived readiness profiles. Successful settings writes invalidate settings, case list/detail and analytics subscriptions.
 
-GR series Delete uses the capability returned with the current settings record and submits the record's scope and concurrency stamp to `/api/student/onboarding/settings/gr-number-rules/{ruleId}`. A successful response replaces that scope's configuration and invalidates numbering lookups.
+Numbering rule Delete uses the matching eligibility fields returned with the current settings record. It submits the record's scope and concurrency stamp to `/api/student/onboarding/settings/gr-number-rules/{ruleId}` or `/api/student/onboarding/settings/roll-number-rules/{ruleId}`. A successful response replaces that scope's configuration and invalidates numbering lookups. A conflict refreshes settings before the action can be retried.
 
 The provider keeps a route-specific shared breadcrumb/header visible during initial load, a year change, request failure or invalid saved configuration, while keeping editable child settings unmounted.
-Identifier Unlock visibility additionally requires the filter-options response's server-derived `canUnlockIdentifiers` capability; absent/false capability or a failed scope lookup hides Unlock.
+The GR and Roll controls use the selected Division's filter-options lock flags and refetch those options after a successful mutation. Unlock requires the server-derived `canUnlockIdentifiers` capability. Actions are disabled while the lock state is unavailable.
 The backend computes this capability from Onboarding Add/Update (the Repair alias); the command separately checks the selected division scope. The frontend does not infer action access from role names.
 
 The case client owns GET/POST portal-account links and credential-email status/request operations.

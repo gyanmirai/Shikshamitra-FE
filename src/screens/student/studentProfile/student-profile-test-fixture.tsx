@@ -21,6 +21,8 @@ import Document from './document';
 import { StudentProfileView } from './student-profile-view';
 import { StudentProfileDataBoundary } from './student-profile-data-boundary';
 
+import type { ProfileAcademicYearContext } from './student-profile-data-boundary';
+
 const profileNavigation = vi.hoisted(() => ({
   query: '',
   listeners: new Set<() => void>(),
@@ -68,8 +70,9 @@ beforeEach(() => {
   profileNavigation.query = '';
   profileNavigation.push.mockClear();
   mswServer.use(
-    http.get('*/api/students/records/:studentId/photo', () =>
-      new HttpResponse(null, { status: 404 })
+    http.get(
+      '*/api/students/records/:studentId/photo',
+      () => new HttpResponse(null, { status: 404 })
     ),
     http.get(profileDetailsPath, ({ params }) =>
       HttpResponse.json({
@@ -157,7 +160,8 @@ const createProfileTestStore = () =>
 const stores: ReturnType<typeof createProfileTestStore>[] = [];
 export function renderStudentProfile(
   studentId = profileStudentId,
-  permissions = ['Students.Records.StudentList.View', 'Students.Admissions.Documents.View']
+  permissions = ['Students.Records.StudentList.View', 'Students.Admissions.Documents.View'],
+  academicYearContext?: ProfileAcademicYearContext
 ) {
   clearCachedAuthSession();
   mswServer.use(http.get('*/api/auth/session', () => HttpResponse.json(null)));
@@ -174,9 +178,14 @@ export function renderStudentProfile(
   const view = render(
     <Provider store={store}>
       <ThemeProvider theme={createTheme(defaultSettings)}>
-        <StudentProfileDataBoundary studentId={studentId}>
+        <StudentProfileDataBoundary studentId={studentId} academicYearContext={academicYearContext}>
           {(student, refetch) => (
-            <StudentProfileView student={student} refetch={refetch} sections={sections} />
+            <StudentProfileView
+              student={student}
+              refetch={refetch}
+              sections={sections}
+              academicYearContext={academicYearContext}
+            />
           )}
         </StudentProfileDataBoundary>
       </ThemeProvider>

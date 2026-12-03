@@ -7,6 +7,7 @@ export type StudentOnboardingListInput = {
   dashboardQueue?: import('src/utils/student-dashboard-drilldown').OnboardingDashboardQueue;
   search?: string;
   status?: StudentOnboardingStatus;
+  statuses?: StudentOnboardingStatus[];
   studentNameFilter?: string;
   studentNameOperator?: 'contains' | 'equals' | 'startsWith' | 'endsWith';
   ownerNameFilter?: string;
@@ -25,6 +26,9 @@ export type StudentOnboardingListInput = {
   standardId?: string;
   standardIds?: string[];
   divisionIds?: string[];
+  includeUnassignedDivisions?: boolean;
+  unassignedDivisionOnly?: boolean;
+  useCurrentPlacement?: boolean;
   assignedToUserId?: string;
   overdueOnly?: boolean;
   unassignedOnly?: boolean;
@@ -45,7 +49,10 @@ export type StudentOnboardingFilterOptions = {
   boards: StudentOnboardingFilterOption[];
   mediums: StudentOnboardingFilterOption[];
   standards: StudentOnboardingFilterOption[];
-  divisions: StudentOnboardingFilterOption[];
+  divisions: (StudentOnboardingFilterOption & {
+    grNumberLocked?: boolean;
+    rollNumberLocked?: boolean;
+  })[];
 };
 
 export type StudentOnboardingAnalytics = {
@@ -83,7 +90,18 @@ export type StudentOnboardingEvent = {
   occurredAt: string;
 };
 
+export type StudentOnboardingCurrentEnrollment = {
+  academicYearId: string;
+  standardId: string;
+  standardName: string;
+  divisionId: string;
+  divisionName: string;
+  rollNumber?: number | null;
+  rollNumberLocked: boolean;
+};
+
 export type StudentOnboardingCase = {
+  currentEnrollment?: StudentOnboardingCurrentEnrollment | null;
   portalAccountOwners?: StudentPortalAccountOwner[] | null;
   admissionRoute?: string;
   capturedStudentFields?: Array<{ key: string; label: string; value: string }>;
@@ -254,6 +272,8 @@ export type StudentOnboardingSettingsRecord = {
   configurationJson: string;
   deletableGrNumberRuleIds?: string[] | null;
   grNumberRuleDeleteBlockReasons?: Record<string, 'InUse' | 'DependentVersion'> | null;
+  deletableRollNumberRuleIds?: string[] | null;
+  rollNumberRuleDeleteBlockReasons?: Record<string, 'InUse' | 'DependentVersion'> | null;
 };
 
 export type SaveStudentOnboardingSettings = Pick<

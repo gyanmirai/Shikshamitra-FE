@@ -406,9 +406,14 @@ export function StudentProfileOverview({
                 {changes.slice(0, 3).map((change) => (
                   <Stack key={change.id} spacing={0.5}>
                     <Typography variant="body2">
-                      {change.section === 'custom-details' || change.section === 'registration-form'
-                        ? 'Student details'
-                        : change.section.replace(/-/g, ' ')}{' '}
+                      {change.isRollNumberChange
+                        ? 'Roll number'
+                        : change.isDivisionChange
+                        ? 'Division'
+                        : change.section === 'custom-details' ||
+                            change.section === 'registration-form'
+                          ? 'Student details'
+                          : change.section.replace(/-/g, ' ')}{' '}
                       change
                     </Typography>
                     <Stack direction="row" spacing={1} alignItems="center">

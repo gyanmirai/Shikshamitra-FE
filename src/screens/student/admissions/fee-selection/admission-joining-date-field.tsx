@@ -30,10 +30,10 @@ const joiningDateTip =
 const PAST_DUE_DATE_NOTICE =
   'Some configured due dates are in the past. Assignment preserves those dates; it does not assess a late fee.';
 
-function JoiningDateAdornment({ children, ...props }: InputAdornmentProps) {
+function JoiningDateAdornment({ children, title = joiningDateTip, ...props }: InputAdornmentProps) {
   return (
     <InputAdornment {...props}>
-      <InfoTooltipIcon label="About Actual Joining Date" title={joiningDateTip} />
+      <InfoTooltipIcon label="About Actual Joining Date" title={title} />
       {children}
     </InputAdornment>
   );
@@ -45,6 +45,7 @@ export function AdmissionJoiningDateField({
   compact = false,
   floatingLabel = false,
   hidePastDueDateNotice = false,
+  showInlineHelp = true,
   onDateCommit,
 }: {
   controller: ReturnType<typeof useAdmissionJoiningDate>;
@@ -52,6 +53,7 @@ export function AdmissionJoiningDateField({
   compact?: boolean;
   floatingLabel?: boolean;
   hidePastDueDateNotice?: boolean;
+  showInlineHelp?: boolean;
   onDateCommit?: (value: Dayjs | null) => void;
 }) {
   const fieldId = useId();
@@ -93,6 +95,7 @@ export function AdmissionJoiningDateField({
     );
   const readOnly = state.isLocked || !state.canEdit;
   const readOnlyReason = state.lockReason || 'This joining date is read-only.';
+  const compactTip = readOnly && !showInlineHelp ? readOnlyReason : joiningDateTip;
   return (
     <Stack spacing={compact ? 0.5 : 1} sx={skeletonReducedMotionSx}>
       {!floatingLabel && (
@@ -110,7 +113,7 @@ export function AdmissionJoiningDateField({
             label="About Actual Joining Date"
             title={
               compact
-                ? joiningDateTip
+                ? compactTip
                 : readOnly
                   ? state.lockReason ||
                     'Registration and Onboarding share this saved joining date. An authorized user can confirm it before fees are prepared.'
@@ -189,6 +192,7 @@ export function AdmissionJoiningDateField({
             disabled={disabled || query.isFetching || controller.saving}
             slotProps={{
               ...(onDateCommit && { actionBar: { actions: [] } }),
+              ...(compact && floatingLabel && { inputAdornment: { title: compactTip } }),
               textField: {
                 id: fieldId,
                 ...(!floatingLabel && { InputProps: { 'aria-labelledby': `${fieldId}-label` } }),
@@ -200,7 +204,7 @@ export function AdmissionJoiningDateField({
                 helperText:
                   error ||
                   (compact
-                    ? readOnly
+                    ? readOnly && showInlineHelp
                       ? readOnlyReason
                       : undefined
                     : value === null

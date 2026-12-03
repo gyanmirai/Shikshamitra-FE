@@ -794,6 +794,55 @@ it('offers missing-email editing only with recipient capability and management p
   expect(screen.queryByRole('button', { name: 'Add email' })).not.toBeInTheDocument();
   expect(screen.getByText(/No email is saved for this student/)).toBeVisible();
 });
+it('keeps Add email available in the App Login drawer without repeating missing-email guidance', () => {
+  setRecipients([{ ...studentRecipient, email: null, canSend: false, canEditEmail: true }]);
+  panel({ taskDrawer: true });
+
+  expect(screen.getByRole('button', { name: 'Add email' })).toBeEnabled();
+  [
+    'Choose who should receive their own login details.',
+    'Email needed',
+    'Add an email before sending login details.',
+    'Each selected person receives a separate email using their own saved login.',
+  ].forEach((copy) => expect(screen.queryByText(copy)).not.toBeInTheDocument());
+  expect(sendButton()).toBeDisabled();
+});
+it('keeps the recipient email fields and shows one activation warning in the App Login drawer', () => {
+  setRecipients(
+    [studentRecipient, fatherRecipient].map((recipient) => ({
+      ...recipient,
+      canEditEmail: true,
+      canSend: false,
+      blockedReason: 'The student must be actively enrolled in the school.',
+    }))
+  );
+  panel({ taskDrawer: true, student: { ...student, studentEnrollmentId: null } });
+
+  expect(studentEmail()).toHaveValue(studentRecipient.email);
+  expect(parentEmail()).toHaveValue(fatherRecipient.email);
+  expect(screen.queryByText('Email saved')).not.toBeInTheDocument();
+  expect(
+    screen.queryByText(
+      /must be active before login details|activate the student before sending login details/i
+    )
+  ).not.toBeInTheDocument();
+  expect(shikshaMitraToast.warning).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ message: 'Activate the student before sending login details.' })
+  );
+
+  selectStudent();
+  selectAdult();
+  confirm();
+  expect(sendButton()).toBeDisabled();
+  expect(mocks.send).not.toHaveBeenCalled();
+  expect(shikshaMitraToast.warning).toHaveBeenCalledTimes(1);
+
+  const parent = screen.getByRole('group', { name: 'Parent / guardian login' });
+  const updateEmail = within(parent).getByRole('button', { name: 'Update Father email' });
+  expect(updateEmail).toHaveTextContent(/^$/);
+  fireEvent.click(updateEmail);
+  expect(screen.getByRole('dialog', { name: 'Edit father email' })).toBeVisible();
+});
 it('shows one current policy blocker without a settings-enabling action', () => {
   setRecipients([
     {
@@ -846,7 +895,10 @@ it('retains readable emails during refresh and prohibits stale sends', () => {
   mocks.query.isFetching = true;
   panel();
   expect(studentEmail()).toHaveValue('jay@example.test');
-  expect(screen.getByRole('form', { name: 'Send credentials' })).toHaveAttribute('aria-busy', 'true');
+  expect(screen.getByRole('form', { name: 'Send credentials' })).toHaveAttribute(
+    'aria-busy',
+    'true'
+  );
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   selectStudent();
   expect(sendButton()).toBeDisabled();

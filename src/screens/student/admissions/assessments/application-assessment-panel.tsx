@@ -1,9 +1,10 @@
 import type { AdmissionApplicationStage } from 'src/redux/student/admissions/admission-applications-api';
 import type { ManagedApplicationAssessment } from 'src/redux/student/admissions/admission-assessment-types';
 
-import { Iconify } from 'src/components/iconify';
+import { createPortal } from 'react-dom';
+import { GlobalIcons } from 'src/utils/icons';
+import { useRef, useState, useCallback } from 'react';
 import { EmptyContent } from 'src/components/empty-content';
-import { useRef, useState, useEffect, useCallback } from 'react';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { skeletonReducedMotionSx } from 'src/theme/styles/skeleton';
 import { Box, Card, Stack, Button, Typography, CircularProgress } from '@mui/material';
@@ -18,6 +19,7 @@ import { AssessmentAttemptHistory } from './assessment-attempt-history';
 import { useAssessmentPermissions } from './use-assessment-permissions';
 import { assessmentPassRuleLabels } from './assessment-subject-results';
 import { AssessmentAttemptWorkspace } from './assessment-attempt-workspace';
+import { AdmissionFormToolbarIcon } from '../form-print/admission-form-toolbar-icon';
 import { AssessmentPipelineBookingDialog } from './assessment-pipeline-booking-dialog';
 import { useApplicationStageReadiness } from '../application-detail/application-stage-readiness';
 import { ApplicationAssessmentSkeleton } from '../application-detail/application-workspace-skeleton';
@@ -36,8 +38,7 @@ type Props = {
   showStageTitle?: boolean;
   showCompletionAction?: boolean;
   onReadinessChange?: ApplicationStageReadinessHandler;
-  openAssessmentBooking?: boolean;
-  onAssessmentBookingOpened?: () => void;
+  refreshHeaderActions?: HTMLElement | null;
 };
 
 export function ApplicationAssessmentPanel({
@@ -51,8 +52,7 @@ export function ApplicationAssessmentPanel({
   showStageTitle = true,
   showCompletionAction = true,
   onReadinessChange,
-  openAssessmentBooking,
-  onAssessmentBookingOpened,
+  refreshHeaderActions,
 }: Props) {
   const permissions = useAssessmentPermissions();
   const query = useGetApplicationAssessmentQuery(
@@ -60,9 +60,13 @@ export function ApplicationAssessmentPanel({
     { skip: !permissions.view }
   );
   const [action, setAction] = useState<AssessmentAction | null>(null);
-  const [startedAssessment, setStartedAssessment] = useState<ManagedApplicationAssessment | null>(null);
-  const { start, startingStageId } = useStartAssessment(`${applicationId}:${stage.id}:${stage.status}`, permissions);
-  const bookingOpened = useRef(false);
+  const [startedAssessment, setStartedAssessment] = useState<ManagedApplicationAssessment | null>(
+    null
+  );
+  const { start, startingStageId } = useStartAssessment(
+    `${applicationId}:${stage.id}:${stage.status}`,
+    permissions
+  );
   const refreshPending = useRef(false);
   const [quickState, setQuickState] = useState({ dirty: false, busy: false });
   const onQuickStateChange = useCallback((next: typeof quickState) => {
@@ -80,7 +84,8 @@ export function ApplicationAssessmentPanel({
     />
   );
   const initialLoading = !assessment && (query.isLoading || query.isFetching);
-  const controlsBusy = query.isFetching || advancing || Boolean(action) || quickState.busy || !!startingStageId;
+  const controlsBusy =
+    query.isFetching || advancing || Boolean(action) || quickState.busy || !!startingStageId;
   const assessmentActionsDisabled = controlsBusy || query.isError || quickState.dirty;
   const openAction = (next: AssessmentAction) => {
     if (next === 'book' && assessment?.policy?.schedulingEnabled === false) {
@@ -96,25 +101,11 @@ export function ApplicationAssessmentPanel({
   const canWaive = Boolean(assessment && permissions.waive && canWaiveAssessment(assessment));
   const showCompactActions =
     compact && assessment?.assessmentEnabled && assessment.policy && stage.status === 1;
-  const canOpenBooking = Boolean(
-    permissions.view &&
-    permissions.book &&
-    stage.status === 1 &&
-    assessment?.assessmentEnabled &&
-    assessment.policy?.schedulingEnabled &&
-    assessment.canBook &&
-    !assessmentActionsDisabled
-  );
-  useEffect(() => {
-    if (!openAssessmentBooking) {
-      bookingOpened.current = false;
-      return;
-    }
-    if (!canOpenBooking || bookingOpened.current) return;
-    bookingOpened.current = true;
-    setAction('book');
-    onAssessmentBookingOpened?.();
-  }, [canOpenBooking, openAssessmentBooking, onAssessmentBookingOpened]);
+  const showWaiveAction = showCompactActions && !assessment.attempts.length && canWaive;
+  const showBookAction = showCompactActions && assessment.canBook && permissions.book;
+  const inlineRefresh = refreshHeaderActions === undefined;
+  const showInlineActions =
+    permissions.view && (inlineRefresh || showWaiveAction || showBookAction);
   const refresh = async () => {
     if (controlsBusy || refreshPending.current) return;
     refreshPending.current = true;
@@ -124,6 +115,19 @@ export function ApplicationAssessmentPanel({
       refreshPending.current = false;
     }
   };
+  const refreshButton = permissions.view && (
+    <AdmissionFormToolbarIcon
+      label="Refresh"
+      tooltip="Refresh assessment"
+      icon={GlobalIcons.refresh}
+      loading={Boolean(assessment) && query.isFetching}
+      loadingIndicator={
+        <CircularProgress size={14} color="inherit" aria-label="Refreshing Assessment" />
+      }
+      disabled={controlsBusy}
+      onClick={refresh}
+    />
+  );
   // The summary and controls provide routine guidance; retain actionable blockers.
   const blockers =
     assessment?.blockers.filter(
@@ -146,70 +150,80 @@ export function ApplicationAssessmentPanel({
   const policy = assessment?.policy;
   const showPassMarkInAttempt = Boolean(
     compact &&
-      policy?.scoringEnabled &&
-      !assessment?.effectiveProfile &&
-      assessment?.attempts.some((attempt) => !attempt.effectiveProfile)
+    policy?.scoringEnabled &&
+    !assessment?.effectiveProfile &&
+    assessment?.attempts.some((attempt) => !attempt.effectiveProfile)
   );
-  const summary = permissions.view && !initialLoading && assessment?.assessmentEnabled && policy && (
-    <Box
-      component="dl"
-      sx={
-        compact
-          ? { m: 0, minWidth: 0, display: 'flex', flexWrap: 'wrap', gap: 2 }
-          : {
-              m: 0,
-              p: 1.5,
-              border: 1,
-              borderColor: 'divider',
-              borderRadius: 1.5,
-              display: 'grid',
-              gridTemplateColumns: {
-                xs: 'repeat(2, minmax(0, 1fr))',
-                md: 'repeat(4, minmax(0, 1fr))',
-              },
-              gap: 1.5,
+  const summary = permissions.view &&
+    !initialLoading &&
+    assessment?.assessmentEnabled &&
+    policy &&
+    (!compact || (policy.scoringEnabled && !showPassMarkInAttempt)) && (
+      <Box
+        component="dl"
+        sx={
+          compact
+            ? { m: 0, minWidth: 0, display: 'flex', flexWrap: 'wrap', gap: 2 }
+            : {
+                m: 0,
+                p: 1.5,
+                border: 1,
+                borderColor: 'divider',
+                borderRadius: 1.5,
+                display: 'grid',
+                gridTemplateColumns: {
+                  xs: 'repeat(2, minmax(0, 1fr))',
+                  md: 'repeat(4, minmax(0, 1fr))',
+                },
+                gap: 1.5,
+              }
+        }
+      >
+        {[
+          ...(compact
+            ? []
+            : [
+                ['Session booking', policy.schedulingEnabled ? 'Required' : 'Not required'],
+                ['Attendance', policy.attendanceRequired ? 'Required' : 'Not required'],
+              ]),
+          ...(showPassMarkInAttempt
+            ? []
+            : [
+                [
+                  policy.scoringEnabled ? 'Pass mark' : 'Result',
+                  assessment.effectiveProfile
+                    ? assessmentPassRuleLabels[assessment.effectiveProfile.passRule]
+                    : policy.scoringEnabled
+                      ? `${policy.passingMarks} / ${policy.totalMarks}`
+                      : 'Pass or fail',
+                ],
+              ]),
+          ...(compact
+            ? []
+            : [['Attempts', `${assessment.attempts.length} of ${policy.maxAttempts}`]]),
+        ].map(([label, value]) => (
+          <Box
+            key={label}
+            sx={
+              compact
+                ? { minWidth: 0, display: 'flex', gap: 0.5, alignItems: 'baseline' }
+                : { minWidth: 0 }
             }
-      }
-    >
-      {[
-        ...(compact
-          ? []
-          : [
-              ['Session booking', policy.schedulingEnabled ? 'Required' : 'Not required'],
-              ['Attendance', policy.attendanceRequired ? 'Required' : 'Not required'],
-            ]),
-        ...(showPassMarkInAttempt
-          ? []
-          : [
-              [
-                policy.scoringEnabled ? 'Pass mark' : 'Result',
-                assessment.effectiveProfile
-                  ? assessmentPassRuleLabels[assessment.effectiveProfile.passRule]
-                  : policy.scoringEnabled
-                    ? `${policy.passingMarks} / ${policy.totalMarks}`
-                    : 'Pass or fail',
-              ],
-            ]),
-        ['Attempts', `${assessment.attempts.length} of ${policy.maxAttempts}`],
-      ].map(([label, value]) => (
-        <Box
-          key={label}
-          sx={
-            compact
-              ? { minWidth: 0, display: 'flex', gap: 0.5, alignItems: 'baseline' }
-              : { minWidth: 0 }
-          }
-        >
-          <Typography component="dt" variant={compact ? 'body2' : 'caption'} color="text.secondary">
-            {label}
-          </Typography>
-          <Typography component="dd" variant="body2" fontWeight={600} sx={{ m: 0 }}>
-            {value}
-          </Typography>
-        </Box>
-      ))}
-    </Box>
-  );
+          >
+            <Typography
+              component="dt"
+              variant={compact ? 'body2' : 'caption'}
+              color="text.secondary"
+            >
+              {label}
+            </Typography>
+            <Typography component="dd" variant="body2" fontWeight={600} sx={{ m: 0 }}>
+              {value}
+            </Typography>
+          </Box>
+        ))}
+      </Box>
+    );
   return (
     <Card
       aria-busy={query.isFetching}
@@ -219,47 +233,30 @@ export function ApplicationAssessmentPanel({
         ...skeletonReducedMotionSx,
       }}
     >
+      {refreshHeaderActions && createPortal(refreshButton, refreshHeaderActions)}
       <Stack spacing={1.5} sx={fillEmpty ? { flexGrow: 1 } : undefined}>
-        <Stack
-          direction="row"
-          alignItems="center"
-          gap={1}
-          flexWrap="wrap"
-          useFlexGap
-        >
-          {showStageTitle && (
-            <Typography variant={compact ? 'subtitle1' : 'h6'} sx={{ overflowWrap: 'anywhere' }}>
-              {stage.name}
-            </Typography>
-          )}
-          {compact && summary}
-          {permissions.view && (
-            <Stack
-              role="group"
-              aria-label="Assessment Actions"
-              direction="row"
-              spacing={1}
-              useFlexGap
-              flexWrap="wrap"
-              alignItems="center"
-              justifyContent="flex-end"
-              sx={{ marginInlineStart: 'auto', minWidth: 0, maxWidth: 1 }}
-            >
-              <Button
-                size="small"
-                variant="outlined"
-                startIcon={<Iconify icon="mdi:refresh" width={16} />}
-                loading={Boolean(assessment) && query.isFetching}
-                loadingPosition="start"
-                loadingIndicator={
-                  <CircularProgress size={14} color="inherit" aria-label="Refreshing Assessment" />
-                }
-                disabled={controlsBusy}
-                onClick={refresh}
+        {(showStageTitle || (compact && summary) || showInlineActions) && (
+          <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap" useFlexGap>
+            {showStageTitle && (
+              <Typography variant={compact ? 'subtitle1' : 'h6'} sx={{ overflowWrap: 'anywhere' }}>
+                {stage.name}
+              </Typography>
+            )}
+            {compact && summary}
+            {showInlineActions && (
+              <Stack
+                role="group"
+                aria-label="Assessment Actions"
+                direction="row"
+                spacing={1}
+                useFlexGap
+                flexWrap="wrap"
+                alignItems="center"
+                justifyContent="flex-end"
+                sx={{ marginInlineStart: 'auto', minWidth: 0, maxWidth: 1 }}
               >
-                Refresh
-              </Button>
-              {showCompactActions && !assessment.attempts.length && canWaive && (
+                {inlineRefresh && refreshButton}
+                {showWaiveAction && (
                   <Button
                     size="small"
                     variant="outlined"
@@ -269,20 +266,21 @@ export function ApplicationAssessmentPanel({
                     Waive Assessment
                   </Button>
                 )}
-              {showCompactActions && assessment.canBook && permissions.book && (
-                <Button
-                  size="small"
-                  variant="contained"
-                  disabled={assessmentActionsDisabled}
-                  loading={!!startingStageId}
-                  onClick={() => openAction('book')}
-                >
-                  {assessment.policy?.schedulingEnabled ? 'Book slot' : 'Start Assessment'}
-                </Button>
-              )}
-            </Stack>
-          )}
-        </Stack>
+                {showBookAction && (
+                  <Button
+                    size="small"
+                    variant="contained"
+                    disabled={assessmentActionsDisabled}
+                    loading={!!startingStageId}
+                    onClick={() => openAction('book')}
+                  >
+                    {assessment.policy?.schedulingEnabled ? 'Book slot' : 'Start Assessment'}
+                  </Button>
+                )}
+              </Stack>
+            )}
+          </Stack>
+        )}
         {!permissions.view ? (
           <StudentFeedback notificationKey="STU-0231" presentation="inline" severity="info">
             Assessment access is required to view bookings and results. Contact an admissions
@@ -341,7 +339,11 @@ export function ApplicationAssessmentPanel({
                   assessment={{ ...assessment, policy: assessment.policy }}
                   emptyContent={emptyAttempts}
                   disabled={
-                    query.isError || query.isFetching || advancing || Boolean(action) || !!startingStageId
+                    query.isError ||
+                    query.isFetching ||
+                    advancing ||
+                    Boolean(action) ||
+                    !!startingStageId
                   }
                   readOnly={stage.status !== 1}
                   onAction={openAction}
