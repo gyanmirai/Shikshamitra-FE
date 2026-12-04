@@ -379,6 +379,7 @@ Only attendance changes through the date field, with the selected date retained 
 All other module summaries remain current even when attendance shows a historical date.
 During a date change, the current-work summaries stay visible and the attendance chart waits for the selected date.
 If that date fails to load, the current-work summaries are marked stale and the date field stays available for recovery.
+When the overview succeeds but attendance is unavailable, the dashboard announces that state after the date changes.
 Obsolete staff-filter and chart-view URL keys are removed with a dismissible explanation.
 Scoped onboarding shows Unavailable with its backend explanation and no shortcut.
 Unavailable and failed summaries do not display zero, while real empty results do.

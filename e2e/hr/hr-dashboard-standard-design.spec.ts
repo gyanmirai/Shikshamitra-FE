@@ -868,6 +868,20 @@ test.describe('HR module overview dashboard', () => {
     await expect(page.getByText('No saved payroll records for this month.')).toBeVisible();
   });
 
+  test('date updates announce unavailable attendance after a partial response', async ({
+    page,
+  }) => {
+    await mockDashboard(page, { failSections: true });
+    await page.goto('/hr/dashboard?date=2026-10-01');
+    await expect(
+      page.getByText('Attendance summary is unavailable. Refresh to retry.')
+    ).toBeVisible();
+    await page.getByLabel('Attendance date', { exact: true }).fill('2026-09-30');
+    await expect(page.getByRole('status', { name: 'HR dashboard updates' })).toHaveText(
+      'Attendance date updated. Data is unavailable.'
+    );
+  });
+
   test('attendance trend is accessible without extra controls @accessibility', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await mockDashboard(page);

@@ -86,12 +86,18 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
   useEffect(() => {
     if (pendingDate !== state.date || overview.isFetching) return;
     setAnnouncement(
-      overview.isError
+      overview.isError || currentData?.attendanceState !== 'Available'
         ? 'Attendance date updated. Data is unavailable.'
         : `Attendance updated for ${formatSchoolDate(state.date)}.`
     );
     setPendingDate(null);
-  }, [pendingDate, state.date, overview.isFetching, overview.isError]);
+  }, [
+    pendingDate,
+    state.date,
+    overview.isFetching,
+    overview.isError,
+    currentData?.attendanceState,
+  ]);
 
   const selectDate = (date: string) => {
     const next = new URLSearchParams(params.toString());
