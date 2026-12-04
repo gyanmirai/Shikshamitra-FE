@@ -57,6 +57,28 @@ test('guided salary setup retains drafts, invalidates previews and recovers from
   expect(errors).toEqual([]);
 });
 
+test('routes a failed school PF settings read back to its retry in guided salary setup', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const next = page.getByRole('button', { name: 'Next', exact: true });
+  await page.getByLabel('Monthly salary', { exact: true }).fill('18000');
+  await next.click();
+  await next.click();
+  await expect(page.getByRole('button', { name: 'Preview salary', exact: true })).toBeEnabled();
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture:school-pf-error')));
+  await expect(page.getByRole('button', { name: 'Preview salary', exact: true })).toBeDisabled();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'School PF settings could not be loaded' })
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Review statutory deductions', exact: true }).click();
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(page.getByText('School PF settings could not be loaded.')).toHaveCount(0);
+  await next.click();
+  await page.getByRole('button', { name: 'Preview salary', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Save salary', exact: true })).toBeEnabled();
+});
+
 test('template basis choices invalidate the server preview and settings explain task ownership', async ({
   page,
 }) => {

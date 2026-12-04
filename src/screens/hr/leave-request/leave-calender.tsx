@@ -11,6 +11,7 @@ import { alpha, useTheme } from '@mui/material/styles';
 import CustomDialog from 'src/components/customDialog';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
+import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { usePopover, CustomPopover } from 'src/components/custom-popover';
@@ -19,17 +20,6 @@ import {
   getLeaveStatusColor,
   getLeaveStatusLabel,
 } from 'src/screens/hr/leave-request/leave-status.utils';
-import {
-  Box,
-  Chip,
-  Stack,
-  Divider,
-  TableRow,
-  MenuList,
-  MenuItem,
-  TableCell,
-  Typography,
-} from '@mui/material';
 import {
   useGetLeaveRequestByIdQuery,
   useLazyGetLeaveCalendarQuery,
@@ -40,8 +30,21 @@ import {
   resolveLeaveRequestDetailLabels,
 } from 'src/screens/hr/leave-request/leave-calender.utils';
 import {
+  Box,
+  Chip,
+  Stack,
+  Button,
+  Divider,
+  TableRow,
+  MenuList,
+  MenuItem,
+  TableCell,
+  Typography,
+} from '@mui/material';
+import {
   getLeaveAttachmentLabel,
   buildLeaveAttachmentDownloadUrl,
+  parseApiDateWithoutTimezoneShift,
   formatLeaveCalendarDateForDisplay,
 } from 'src/screens/hr/leave-request/leave-request.utils';
 import {
@@ -68,6 +71,8 @@ const LeaveCalender = () => {
   const [calendarTotalCount, setCalendarTotalCount] = useState(0);
   const [isCalendarLoading, setIsCalendarLoading] = useState(false);
   const [calendarCapReached, setCalendarCapReached] = useState(false);
+  const [calendarLoadFailed, setCalendarLoadFailed] = useState(false);
+  const [calendarAttempt, setCalendarAttempt] = useState(0);
   const [triggerCalendarQuery] = useLazyGetLeaveCalendarQuery();
 
   const onDatesSet = useCallback((arg: DatesSetArg) => {
@@ -84,6 +89,7 @@ const LeaveCalender = () => {
     let isActive = true;
 
     const loadCalendarData = async () => {
+      setCalendarLoadFailed(false);
       if (!currentYear?.id || !calendarVisibleRange) {
         setCalendarItems([]);
         setCalendarTotalCount(0);
@@ -153,6 +159,7 @@ const LeaveCalender = () => {
         setCalendarItems([]);
         setCalendarTotalCount(0);
         setCalendarCapReached(false);
+        setCalendarLoadFailed(true);
       } finally {
         if (isActive) {
           setIsCalendarLoading(false);
@@ -165,7 +172,7 @@ const LeaveCalender = () => {
     return () => {
       isActive = false;
     };
-  }, [calendarVisibleRange, currentYear?.id, triggerCalendarQuery]);
+  }, [calendarVisibleRange, currentYear?.id, triggerCalendarQuery, calendarAttempt]);
 
   useEffect(() => {
     if (
@@ -192,10 +199,11 @@ const LeaveCalender = () => {
           const plainDesc = desc.replace(/<[^>]+>/g, '');
           return {
             ...i,
-            start: i.startDate,
-            end: i.endDate,
+            start: parseApiDateWithoutTimezoneShift(i.startDate).format('YYYY-MM-DD'),
+            // FullCalendar expects an exclusive end for all-day events; leave dates are inclusive.
+            end: parseApiDateWithoutTimezoneShift(i.endDate).add(1, 'day').format('YYYY-MM-DD'),
             color,
-            allDay: false,
+            allDay: true,
             employeeCode: i.employeeCode,
             textColor: color,
             title: `${paidType} [${i.employeeName ?? i.name ?? ''}] ${i.status ?? ''}`,
@@ -219,6 +227,23 @@ const LeaveCalender = () => {
 
   return (
     <Box sx={{ height: '100%' }}>
+      {calendarLoadFailed && (
+        <HrNotice
+          severity="error"
+          sx={{ mb: 1 }}
+          action={
+            <Button
+              color="inherit"
+              size="small"
+              onClick={() => setCalendarAttempt((attempt) => attempt + 1)}
+            >
+              Retry
+            </Button>
+          }
+        >
+          Leave calendar could not be loaded.
+        </HrNotice>
+      )}
       <CommonCalender
         data={calendarData}
         isLoading={isCalendarLoading}
@@ -245,7 +270,11 @@ const LeaveCalender = () => {
             titleFormat: { day: '2-digit', month: 'long', year: 'numeric' }, // 18 June 2025
           },
         }}
-        allDaySlot={false}
+        editable={false}
+        droppable={false}
+        selectable={false}
+        eventResizableFromStart={false}
+        eventInteractive
         viewOptions={[
           { value: 'dayGridMonth', label: 'Month', icon: 'mingcute:calendar-month-line' },
           { value: 'timeGridWeek', label: 'Week', icon: 'mingcute:calendar-week-line' },

@@ -228,8 +228,20 @@ export const payslipApi = api.injectEndpoints({
         method: 'PUT',
         body: layout,
       }),
+      async onQueryStarted({ target }, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(
+            payslipApi.util.updateQueryData('getPayrollRegisterLayouts', undefined, (draft) => {
+              draft[target] = data;
+            })
+          );
+        } catch {
+          // A rejected write preserves the last confirmed layout.
+        }
+      },
       invalidatesTags: (_, error, { target }) =>
-        error ? [] : target === 'school' ? [registerLayoutsTag, payslipSettingsTag] : [registerLayoutsTag],
+        !error && target === 'school' ? [payslipSettingsTag] : [],
     }),
     getPayslipSettings: builder.query<PayslipSettings, void>({
       query: () => '/payroll/payslip-settings',

@@ -202,7 +202,6 @@ export default function SalaryDocumentsWorkspace({
       await layouts.refetch();
       throw error;
     }
-    await layouts.refetch().unwrap();
     setLayoutSource(target);
     setEditedColumns(undefined);
   };

@@ -2,6 +2,7 @@
 import path from 'node:path';
 import * as XLSX from 'xlsx';
 import { test, expect, type Page } from '@playwright/test';
+import type { ReportTemplate } from 'src/redux/hr/hrReportingWorkspaceApi';
 // Browser steps and file preparation must execute sequentially in this acceptance workflow.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
@@ -130,8 +131,10 @@ test('all accessible starters execute through the same validated preview pipelin
   const auth = await headers(page);
   const response = await page.request.get(`${api}/api/hr/reports/library`, { headers: auth });
   expect(response.ok()).toBeTruthy();
-  const starters = (await response.json()).filter((item: { isBuiltIn: boolean }) => item.isBuiltIn);
-  expect(starters).toHaveLength(20);
+  const library: ReportTemplate[] = await response.json();
+  const starters = library.filter((item) => item.isBuiltIn);
+  expect(starters).toHaveLength(18);
+  expect(starters.map((item) => item.definition.dataSource)).not.toContain('performance');
   for (const template of starters) {
     const choices = await page.request.get(
       `${api}/api/hr/reports/workspace-options?dataset=${template.definition.dataSource}`,

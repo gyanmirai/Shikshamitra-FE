@@ -70,6 +70,7 @@ function seedAcademicYear(page: Page) {
           auth: JSON.stringify({
             user: {
               sub: 'paid-unpaid-user-e2e',
+              tenantid: 'paid-unpaid-school-e2e',
               name: 'Paid Unpaid HR User',
               role: 'hr-manager',
             },
@@ -120,6 +121,8 @@ const grantedPermissions = [
   'ShikshaMitra.Module.HR.AttendanceManagement',
   'ShikshaMitra.Module.HR.LeaveManagement',
   'HR.LeaveManagement.Setting.LeavePolicy',
+  'HR.LeaveManagement.Setting.LeavePolicy.View',
+  'HR.LeaveManagement.Setting.LeavePolicy.Add',
   'HR.LeaveManagement.LeaveCenter',
   'HR.Policies.View',
   'HR.Policies.Add',
@@ -129,15 +132,37 @@ const grantedPermissions = [
 
 async function installPermissionRoutes(page: Page) {
   failOnUnauthorizedApiLeak(page);
+  await page.route('**/api/communication/notifications/me/unread-count**', (route) =>
+    fulfillJson(route, { unreadCount: 0 })
+  );
+  await page.route('**/api/institute-setup/school-identity/branding/logo', (route) =>
+    route.fulfill({ status: 404 })
+  );
+  await page.route('**/api/multi-tenancy/tenants/paid-unpaid-school-e2e', (route) =>
+    fulfillJson(route, { id: 'paid-unpaid-school-e2e', name: 'Paid Unpaid Test School' })
+  );
   await page.route('**/api/auth/session**', (route) =>
     fulfillJson(route, {
       accessToken: 'paid-unpaid-token-e2e',
       expires: '2099-01-01T00:00:00.000Z',
       profile: {
         sub: 'paid-unpaid-user-e2e',
+        tenantid: 'paid-unpaid-school-e2e',
         name: 'Paid Unpaid HR User',
         role: 'hr-manager',
       },
+    })
+  );
+  await page.route('**/api/host/session-context**', (route) =>
+    fulfillJson(route, {
+      accountMode: 'tenant',
+      tenantId: 'paid-unpaid-school-e2e',
+      setupCompleted: true,
+      canManageSetup: false,
+      canViewTenants: false,
+      canCreateTenants: false,
+      canUpdateTenants: false,
+      canManageTenantStatus: false,
     })
   );
   await page.route('**/api/abp/application-configuration**', (route) =>
@@ -162,7 +187,11 @@ async function installPermissionRoutes(page: Page) {
     fulfillJson(route, { items: [], totalCount: 0 })
   );
   await page.route('**/api/app/user-scope/user-scope-hierarchy**', (route) =>
-    fulfillJson(route, { isAdmin: true, accessibleHierarchy: [] })
+    fulfillJson(route, {
+      userId: 'paid-unpaid-user-e2e',
+      isAdmin: true,
+      accessibleHierarchy: [],
+    })
   );
   await page.route('**/permission-management/permissions?**', (route) =>
     fulfillJson(route, {
@@ -186,7 +215,7 @@ async function installLeavePolicyRoutes(
     throw new Error(`HR leave type endpoint should not be called: ${route.request().url()}`);
   });
 
-  await page.route('**/api/app/academic-year?**', (route) =>
+  await page.route('**/api/app/academic-year**', (route) =>
     fulfillJson(route, { items: [academicYear], totalCount: 1 })
   );
 
@@ -231,7 +260,7 @@ async function installLeaveCenterRoutes(
     throw new Error(`HR leave type endpoint should not be called: ${route.request().url()}`);
   });
 
-  await page.route('**/api/app/academic-year?**', (route) =>
+  await page.route('**/api/app/academic-year**', (route) =>
     fulfillJson(route, { items: [academicYear], totalCount: 1 })
   );
   await page.route('**/api/employees/me', (route) => fulfillJson(route, employee));
@@ -347,7 +376,7 @@ test.describe('HR paid/unpaid leave policy workflow', () => {
     await expect(policyDialog.getByText(/Rule Buckets/i)).toBeVisible();
     await expect(policyDialog.getByRole('heading', { name: /^Paid leave rule$/i })).toBeVisible();
     await expect(policyDialog.getByRole('heading', { name: /^Unpaid leave rule$/i })).toBeVisible();
-    await expect(policyDialog.getByLabel(/Entitlement/i)).toBeVisible();
+    await expect(policyDialog.getByRole('combobox', { name: 'Entitlement' })).toBeVisible();
     await expect(policyDialog.getByRole('checkbox', { name: /Encashable/i })).toHaveCount(1);
 
     await policyDialog
@@ -388,7 +417,7 @@ test.describe('HR paid/unpaid leave policy workflow', () => {
     const submitLeaveRequest = async (paidType: 'Paid' | 'Unpaid', reason: string) => {
       await page.getByRole('button', { name: /^Apply Leave$/i }).click();
       const requestDialog = page.getByRole('dialog');
-      await requestDialog.getByRole('combobox', { name: /Employee \*/i }).fill(employee.fullName);
+      await requestDialog.getByRole('combobox', { name: /Staff \*/i }).fill(employee.fullName);
       await page.getByRole('option', { name: new RegExp(employee.fullName, 'i') }).click();
       await expect(requestDialog.getByText(/Effective leave policy/i)).toBeVisible();
       await selectDialogComboboxOption(requestDialog, 1, new RegExp(`^${paidType}$`, 'i'));
@@ -410,5 +439,70 @@ test.describe('HR paid/unpaid leave policy workflow', () => {
     expect(state.unpaidForm).toContain('name="reason"\r\n\r\nFamily emergency');
     expect(`${state.paidForm}${state.unpaidForm}`).not.toContain('leaveTypeId');
     expect(`${state.paidForm}${state.unpaidForm}`).not.toContain('leaveTypeMasterId');
+  });
+
+  test('retries a failed leave calendar read', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await installLeaveCenterRoutes(page, {});
+    let requests = 0;
+    await page.route('**/api/leave-management/calendar?**', async (route) => {
+      requests += 1;
+      if (requests === 1) {
+        await route.fulfill({ status: 503, json: { error: { message: 'Unavailable' } } });
+        return;
+      }
+
+      await fulfillJson(route, { totalCount: 0, items: [] });
+    });
+
+    await page.goto('/hr/leave-center?tab=my-requests', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'View Calendar' }).click();
+    const loadError = page
+      .getByRole('alert')
+      .filter({ hasText: 'Leave calendar could not be loaded' });
+    await expect(loadError).toBeVisible();
+    await page.getByRole('button', { name: 'Retry' }).click();
+    await expect.poll(() => requests).toBe(2);
+    await expect(loadError).toHaveCount(0);
+  });
+
+  test('shows the inclusive leave dates as read-only calendar entries', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.clock.setFixedTime(new Date('2026-12-04T08:00:00Z'));
+    await installLeaveCenterRoutes(page, {});
+    await page.route('**/api/leave-management/calendar?**', async (route) => {
+      await fulfillJson(route, {
+        totalCount: 1,
+        items: [
+          {
+            id: 'leave-calendar-e2e',
+            employeeId: employee.id,
+            employeeName: employee.fullName,
+            paidType: 'Paid',
+            status: 'APPROVED',
+            startDate: '2026-12-02T00:00:00',
+            endDate: '2026-12-03T00:00:00',
+          },
+        ],
+      });
+    });
+
+    await page.goto('/hr/leave-center?tab=my-requests', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'View Calendar' }).click();
+    const calendarEvent = page.locator('.fc-event').filter({ hasText: employee.fullName });
+    await expect(calendarEvent).toBeVisible();
+    const editableBeforeViewChange = (await calendarEvent.getAttribute('class'))?.includes(
+      'fc-event-draggable'
+    );
+
+    await page.getByRole('button', { name: 'Agenda', exact: true }).click();
+    await expect(page.locator('.fc-list-day[data-date="2026-12-02"]')).toBeVisible();
+    await expect(page.locator('.fc-list-day[data-date="2026-12-03"]')).toBeVisible();
+    expect(editableBeforeViewChange).toBe(false);
+
+    await page.getByRole('button', { name: 'Week', exact: true }).click();
+    await expect(page.locator('.fc-timegrid .fc-daygrid-body .fc-event')).toContainText(
+      employee.fullName
+    );
   });
 });

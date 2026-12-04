@@ -56,10 +56,11 @@ async function hasAccessToken(page: Page) {
 async function login(page: Page, email: string, password: string) {
   await waitForBackend(page);
   await page.goto('/login', { waitUntil: 'domcontentloaded', timeout: 90_000 });
-  await expect(page.getByLabel('School Code')).toBeVisible({ timeout: 60_000 });
-  await page.getByLabel('School Code').fill(process.env.E2E_TENANT || 'DDVS');
-  await page.getByLabel('Email / Username').fill(email);
-  await page.getByLabel('Password').fill(password);
+  const schoolCode = page.getByLabel('School code', { exact: true });
+  await expect(schoolCode).toBeVisible({ timeout: 60_000 });
+  await schoolCode.fill(process.env.E2E_TENANT || 'DDVS');
+  await page.getByLabel('Email or username', { exact: true }).fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
 
   const signInButton = page.getByRole('button', { name: /Sign In/i });
   await expect(signInButton).toBeEnabled({ timeout: 30_000 });

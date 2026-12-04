@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import { emptyStatutoryProfile } from 'src/redux/hr/statutory-profile-api';
 
 export { hasStatutoryNumber, emptyStatutoryProfile } from 'src/redux/hr/statutory-profile-api';
@@ -10,6 +11,26 @@ export {
   useCalculateSalaryTemplateMutation,
   useGetEmployeeActivationReadinessQuery,
 } from '../onboarding-salary-harness/mock-hooks';
+
+const schoolPfManagement = { isHandledExternally: false };
+export function useGetSchoolPfManagementQuery() {
+  const [isError, setError] = useState(false);
+
+  useEffect(() => {
+    const fail = () => setError(true);
+    window.addEventListener('fixture:school-pf-error', fail);
+    return () => window.removeEventListener('fixture:school-pf-error', fail);
+  }, []);
+
+  return {
+    currentData: isError ? undefined : schoolPfManagement,
+    isError,
+    refetch: () => {
+      setError(false);
+      return { unwrap: async () => schoolPfManagement };
+    },
+  };
+}
 
 const profile = {
   employeeId: 'synthetic-staff',

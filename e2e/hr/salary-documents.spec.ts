@@ -123,6 +123,49 @@ test('keeps the personal payroll register column order after reloading', async (
   await expect(table.getByRole('button', { name: 'Sort by PF', exact: true })).toHaveCount(0);
 });
 
+test('retains a confirmed register layout if the layout reader goes offline', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  let savedCount = 0;
+  let savedStamp = 'personal-1';
+  await page.route('**/payroll/register-layouts', async (route) => {
+    if (savedCount > 0) {
+      await route.fulfill({ status: 503, json: {} });
+      return;
+    }
+    await route.fulfill({
+      json: {
+        school: { columns: ['pf', 'pt'] },
+        personal: { columns: ['pf', 'pt'], concurrencyStamp: savedStamp },
+        canManageSchool: false,
+      },
+    });
+  });
+  await page.route('**/payroll/register-layouts/personal', async (route) => {
+    const input = route.request().postDataJSON();
+    expect(input.concurrencyStamp).toBe(savedStamp);
+    savedCount += 1;
+    savedStamp = `personal-${savedCount + 1}`;
+    await route.fulfill({ json: { ...input, concurrencyStamp: savedStamp } });
+  });
+
+  await page.goto('/?view=register&month=2026-10');
+  await page.getByRole('button', { name: 'Columns', exact: true }).click();
+  const controls = page.getByRole('dialog', { name: 'Payroll register columns' });
+  const save = controls.getByRole('button', { name: 'Save personal layout' });
+  await expect(controls.getByText('Personal layout', { exact: true })).toBeVisible();
+  await controls.getByRole('checkbox', { name: 'PF', exact: true }).uncheck();
+  await save.click();
+  await expect(controls.getByText('Personal layout', { exact: true })).toBeVisible();
+  await expect(controls.getByRole('checkbox', { name: 'PF', exact: true })).not.toBeChecked();
+  await expect(save).toBeDisabled();
+
+  await controls.getByRole('checkbox', { name: 'PT', exact: true }).uncheck();
+  await save.click();
+  await expect(controls.getByText('Personal layout', { exact: true })).toBeVisible();
+  await expect(save).toBeDisabled();
+  expect(savedCount).toBe(2);
+});
+
 [
   [390, 844],
   [768, 1024],

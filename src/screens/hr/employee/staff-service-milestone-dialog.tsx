@@ -9,6 +9,8 @@ import type {
 import { useState } from 'react';
 import CustomDialog from 'src/components/customDialog';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
+import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
+import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 import {
   Alert,
   Stack,
@@ -34,7 +36,7 @@ type Props = {
 };
 
 export default function StaffServiceMilestoneDialog({ employeeId, original, onClose }: Props) {
-  const [draft, setDraft] = useState({
+  const initialDraft = {
     type: original?.type ?? (1 as ServiceMilestoneType),
     historical: original?.historical ?? false,
     joiningDate: original?.joiningDate ?? '',
@@ -51,10 +53,19 @@ export default function StaffServiceMilestoneDialog({ employeeId, original, onCl
     correctionReason: '',
     documentId: '',
     documentVersionId: original?.documentVersionId ?? '',
-  });
+  };
+  const [draft, setDraft] = useState(initialDraft);
   const [requestId] = useState(() => crypto.randomUUID());
   const [error, setError] = useState('');
   const [recordMilestone, save] = useRecordStaffServiceMilestoneMutation();
+  const dirty = (Object.keys(initialDraft) as (keyof typeof initialDraft)[]).some(
+    (field) => draft[field] !== initialDraft[field]
+  );
+  const { requestNavigation, confirmation } = useUnsavedNavigation(dirty, {
+    blockNavigation: save.isLoading,
+    renderConfirmation: renderUnsavedConfirmation,
+  });
+  const close = () => requestNavigation(onClose);
   const documentList = useGetStaffServiceDocumentsQuery(employeeId);
   const versions = useGetStaffServiceEvidenceVersionsQuery(
     { employeeId, documentId: draft.documentId },
@@ -97,14 +108,14 @@ export default function StaffServiceMilestoneDialog({ employeeId, original, onCl
     }
   };
 
-  return (
+  const dialog = (
     <CustomDialog
       open
       hasForm={false}
       title={original ? 'Correct service milestone' : 'Record service milestone'}
-      handleClose={() => {
-        if (!save.isLoading) onClose();
-      }}
+      handleClose={close}
+      disableClose={save.isLoading}
+      guardUnsavedChanges={false}
     >
       <Stack component="form" onSubmit={submit} sx={{ overflow: 'hidden' }}>
         <DialogContent sx={{ minHeight: 0, flex: '1 1 auto', pt: '16px !important' }}>
@@ -304,7 +315,7 @@ export default function StaffServiceMilestoneDialog({ employeeId, original, onCl
           </Stack>
         </DialogContent>
         <DialogActions sx={{ borderTop: 1, borderColor: 'divider' }}>
-          <Button onClick={onClose} disabled={save.isLoading}>
+          <Button onClick={close} disabled={save.isLoading}>
             Cancel
           </Button>
           <Button
@@ -318,5 +329,12 @@ export default function StaffServiceMilestoneDialog({ employeeId, original, onCl
         </DialogActions>
       </Stack>
     </CustomDialog>
+  );
+
+  return (
+    <>
+      {dialog}
+      {confirmation}
+    </>
   );
 }

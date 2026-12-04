@@ -209,11 +209,11 @@ export default function OperationalDashboardModules({
       )}
       {visible.leave && (
         <ModuleCard
-          title="Leave approvals"
+          title="Pending leave"
           icon="mdi:calendar-check-outline"
           state={data?.leaveState}
           count={data?.leave?.pendingRequests}
-          label="requests awaiting a decision"
+          label="visible pending requests"
         >
           <Stack spacing={0.75} alignItems="flex-start">
             {leaveCue && (
@@ -223,8 +223,8 @@ export default function OperationalDashboardModules({
             )}
             <Typography variant="body2" color="text.secondary">
               {data?.leave?.pendingRequests === 0
-                ? 'No requests awaiting a decision.'
-                : 'Current requests within your permitted approval scope.'}
+                ? 'No pending requests in your scope.'
+                : 'Open Leave Center to see which requests you can review.'}
             </Typography>
           </Stack>
         </ModuleCard>

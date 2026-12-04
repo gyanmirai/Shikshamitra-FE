@@ -110,6 +110,15 @@ async function mockDashboard(
 ) {
   const permissions = options.permissions || fullPermissions;
   const has = (name: string) => permissions.includes(name);
+  await page.route('**/api/communication/notifications/me/unread-count**', (route) =>
+    route.fulfill({ json: { unreadCount: 0 } })
+  );
+  await page.route('**/api/institute-setup/school-identity/branding/logo', (route) =>
+    route.fulfill({ status: 404 })
+  );
+  await page.route('**/api/multi-tenancy/tenants/hr-dashboard-test-tenant', (route) =>
+    route.fulfill({ json: { id: 'hr-dashboard-test-tenant', name: 'HR Dashboard Test School' } })
+  );
   // Keep the dashboard fixture independent of the real school's setup readiness.
   await page.route('**/api/hr/setup-readiness**', (route) =>
     route.fulfill({
@@ -277,6 +286,7 @@ async function mockDashboard(
         asOfDate: '2026-10-05',
         generatedAt: '2026-10-05T05:50:00Z',
         scopeLabel: 'Staff in your assigned scope',
+        hrSetupReady: true,
         capabilities: {
           canViewAttendance: has('HR.AttendanceAndLeave.Dashboard.View'),
           canViewStaff: has('HR.AttendanceAndLeave.AttendanceTracking.View'),
@@ -381,7 +391,12 @@ test.describe('HR module overview dashboard', () => {
       await expect(attendance.locator('.highcharts-series')).toHaveCount(1);
       const header = await page.getByTestId('hr-dashboard-header').boundingBox();
       const modules = await page.getByTestId('hr-module-overview').boundingBox();
-      expect(modules!.y - header!.y - header!.height).toBeLessThanOrEqual(8);
+      const setupNotice = await page
+        .getByRole('status')
+        .filter({ has: page.getByRole('button', { name: 'Check HR setup' }) })
+        .boundingBox();
+      expect(setupNotice!.y - header!.y - header!.height).toBeLessThanOrEqual(8);
+      expect(modules!.y - setupNotice!.y - setupNotice!.height).toBeLessThanOrEqual(8);
       if (width >= 1200) expect(header!.height).toBeLessThanOrEqual(82);
       await secondaryCardsAlign(page, width);
       await noOverflow(page);
@@ -480,7 +495,10 @@ test.describe('HR module overview dashboard', () => {
         });
         try {
           await page.goto('/hr/dashboard');
-          await expect(page.getByRole('status')).toHaveText('Loading dashboard…');
+          await expect(page.getByRole('status', { name: 'HR dashboard updates' })).toHaveText(
+            'Loading dashboard…'
+          );
+          await expect(page.getByText('Checking saved HR setup status…')).toBeVisible();
           await expect(page.getByRole('button', { name: 'Refresh HR dashboard' })).toHaveText(
             'Loading…'
           );
@@ -493,11 +511,20 @@ test.describe('HR module overview dashboard', () => {
             'true'
           );
           await expect(page.getByTestId('payroll-skeleton')).toHaveAttribute('aria-hidden', 'true');
-          const regions = page.getByTestId('hr-dashboard-shell').getByRole('region');
-          for (const region of await regions.all())
-            await expect(region).toHaveAttribute('aria-busy', 'true');
+          const shell = page.getByTestId('hr-dashboard-shell');
+          const regionNames = [
+            'Workforce',
+            'Pending leave',
+            'Onboarding',
+            'Seven-day staff attendance',
+            'Payroll progress',
+          ];
+          const regions = regionNames.map((name) =>
+            shell.getByRole('region', { name, exact: true })
+          );
+          for (const region of regions) await expect(region).toHaveAttribute('aria-busy', 'true');
           const loadingHeights = await Promise.all(
-            (await regions.all()).map((region) =>
+            regions.map((region) =>
               region.evaluate((element) => element.getBoundingClientRect().height)
             )
           );
@@ -526,18 +553,17 @@ test.describe('HR module overview dashboard', () => {
           await expect(
             page.getByRole('region', { name: 'Workforce' }).getByText('126', { exact: true })
           ).toBeVisible();
-          for (const region of await regions.all())
-            await expect(region).toHaveAttribute('aria-busy', 'false');
+          for (const region of regions) await expect(region).toHaveAttribute('aria-busy', 'false');
           const loadedHeights = await Promise.all(
-            (await regions.all()).map((region) =>
+            regions.map((region) =>
               region.evaluate((element) => element.getBoundingClientRect().height)
             )
           );
           loadedHeights.forEach((height, index) =>
             expect(
               Math.abs(height - loadingHeights[index]),
-              `region ${index}: loading ${loadingHeights[index]}, loaded ${height}`
-            ).toBeLessThanOrEqual(index === 5 ? 44 : 32)
+              `${regionNames[index]}: loading ${loadingHeights[index]}, loaded ${height}`
+            ).toBeLessThanOrEqual(regionNames[index] === 'Payroll progress' ? 44 : 32)
           );
           await expect(page.getByTestId('attendance-skeleton')).toHaveCount(0);
           await expect(page.getByTestId('payroll-skeleton')).toHaveCount(0);
@@ -602,7 +628,7 @@ test.describe('HR module overview dashboard', () => {
         });
         await page.goto('/hr/dashboard');
         await expect(page.locator('html')).toHaveAttribute('data-mui-color-scheme', mode);
-        for (const title of ['Workforce', 'Leave approvals', 'Onboarding'])
+        for (const title of ['Workforce', 'Pending leave', 'Onboarding'])
           await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
         await expect(page.getByRole('heading', { name: 'Appraisals', exact: true })).toHaveCount(0);
         await expect(
@@ -650,7 +676,7 @@ test.describe('HR module overview dashboard', () => {
           .analyze();
         expect(accessibility.violations).toEqual([]);
         if (width === 390) {
-          const leave = await page.getByRole('region', { name: 'Leave approvals' }).boundingBox();
+          const leave = await page.getByRole('region', { name: 'Pending leave' }).boundingBox();
           expect(leave!.y).toBeLessThan(844);
         }
         await page.screenshot({
@@ -686,6 +712,35 @@ test.describe('HR module overview dashboard', () => {
     await page.getByLabel('Attendance date', { exact: true }).fill('2026-10-01');
     await expect(page).toHaveURL(/date=2026-10-01/);
     await expect(workforce.getByText('126', { exact: true })).toBeVisible();
+  });
+
+  test('a failed attendance date keeps the date control and other summaries usable @critical', async ({
+    page,
+  }) => {
+    await mockDashboard(page);
+    await page.route('**/api/hr/dashboard/overview?**', (route) =>
+      new URL(route.request().url()).searchParams.get('date') === '2026-09-30'
+        ? route.fulfill({ status: 503, json: {} })
+        : route.fallback()
+    );
+    await page.goto('/hr/dashboard?date=2026-10-01');
+    const date = page.getByLabel('Attendance date', { exact: true });
+    const workforce = page.getByRole('region', { name: 'Workforce' });
+    const attendance = page.getByRole('region', { name: 'Seven-day staff attendance' });
+    await expect(attendance.getByText('/ 126 staff present')).toBeVisible();
+
+    await date.fill('2026-09-30');
+    await expect(page.getByText(/Stale · Updated/)).toBeVisible();
+    await expect(workforce.getByText('126', { exact: true })).toBeVisible();
+    await expect(
+      attendance.getByText('Attendance summary is unavailable. Refresh to retry.')
+    ).toBeVisible();
+    await expect(date).toHaveValue('2026-09-30');
+    await expect(attendance.getByText('/ 126 staff present')).toHaveCount(0);
+
+    await date.fill('2026-09-29');
+    await expect(page).toHaveURL(/date=2026-09-29/);
+    await expect(attendance.getByText('/ 126 staff present')).toBeVisible();
   });
 
   test('retired table filters are explained and removed without changing date', async ({
@@ -759,9 +814,7 @@ test.describe('HR module overview dashboard', () => {
       page.getByText('Onboarding summary requires school-wide HR access.')
     ).toBeVisible();
     await expect(page.getByRole('link', { name: 'Open Onboarding' })).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'Leave approvals', exact: true })).toHaveCount(
-      0
-    );
+    await expect(page.getByRole('heading', { name: 'Pending leave', exact: true })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Appraisals', exact: true })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Add Staff' })).toHaveCount(0);
   });
