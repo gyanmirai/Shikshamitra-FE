@@ -104,11 +104,11 @@ it('shows the duration and asks for confirmation before deleting an unused slot'
   expect(screen.getByRole('cell', { name: '1 hr 30 min' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Page description' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Edit slot Morning interview' })).toBeEnabled();
-  fireEvent.click(screen.getByRole('button', { name: 'Delete slot Morning interview' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Delete Morning interview' }));
   const confirmation = within(screen.getByRole('dialog', { name: 'Delete Assessment Slot?' }));
   expect(confirmation.getByText(/Morning interview/)).toBeVisible();
   expect(mocks.deleteSlot).not.toHaveBeenCalled();
-  fireEvent.click(confirmation.getByRole('button', { name: /^Delete slot$/ }));
+  fireEvent.click(confirmation.getByRole('button', { name: /^Delete$/ }));
   await waitFor(() =>
     expect(mocks.deleteSlot).toHaveBeenCalledExactlyOnceWith({
       id: slot.id,
@@ -122,7 +122,7 @@ it('disables deletion when the slot is attached and never calls delete', () => {
     currentData: { items: [{ ...slot, canDelete: false }], totalCount: 1 },
   });
   mount();
-  const remove = screen.getByRole('button', { name: 'Delete slot Morning interview' });
+  const remove = screen.getByRole('button', { name: 'Delete Morning interview' });
   expect(remove).toBeDisabled();
   fireEvent.click(remove);
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -138,9 +138,9 @@ it('shows short Edit help while keeping the row name available to assistive tech
 
 it('shows short Delete help while keeping the row name available to assistive technology', async () => {
   mount();
-  const remove = screen.getByRole('button', { name: 'Delete slot Morning interview' });
+  const remove = screen.getByRole('button', { name: 'Delete Morning interview' });
   fireEvent.mouseOver(remove.parentElement!);
-  expect(await screen.findByRole('tooltip')).toHaveTextContent(/^Delete slot$/);
+  expect(await screen.findByRole('tooltip')).toHaveTextContent(/^Delete$/);
 });
 
 it('keeps a duplicate-name error beside Slot name and leaves the dialog open', async () => {
@@ -170,12 +170,23 @@ it('refreshes the available actions if another user attaches the slot before del
     unwrap: () => Promise.reject(Object.assign(new Error('Slot linked'), { status: 409 })),
   });
   mount();
-  fireEvent.click(screen.getByRole('button', { name: 'Delete slot Morning interview' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Delete Morning interview' }));
   const confirmation = screen.getByRole('dialog', { name: 'Delete Assessment Slot?' });
-  fireEvent.click(within(confirmation).getByRole('button', { name: 'Delete slot' }));
+  fireEvent.click(within(confirmation).getByRole('button', { name: 'Delete' }));
 
   await waitFor(() => expect(mocks.refetch).toHaveBeenCalledOnce());
   await waitFor(() => expect(confirmation).not.toBeInTheDocument());
+});
+
+it('keeps the slot name header and cells sticky on the left', () => {
+  mount();
+
+  const header = screen.getByRole('columnheader', { name: 'Slot name' });
+  const row = screen.getByRole('row', { name: /Morning interview/ });
+  const nameCell = within(row).getByRole('cell', { name: 'Morning interview' });
+
+  expect(header).toHaveStyle({ position: 'sticky', left: '0px' });
+  expect(nameCell).toHaveStyle({ position: 'sticky', left: '0px' });
 });
 
 it('creates a reusable slot using only its name, assessment type, and times', async () => {
@@ -241,7 +252,7 @@ it('shows slot details in the table without making the row open a dialog', () =>
   mocks.canDelete = false;
   mount();
   expect(screen.queryByRole('button', { name: 'Create Slot' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: /Delete slot/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument();
   const row = screen.getByRole('row', { name: /Morning interview/ });
   expect(within(row).getByText('Morning interview')).toBeVisible();
   fireEvent.click(within(row).getByText('Morning interview'));

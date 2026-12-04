@@ -128,7 +128,11 @@ export default function AdjustmentForm({
     >
       <Scrollbar fillContent sx={{ flex: 1, minHeight: 0 }}>
         <Box sx={{ p: 2, minWidth: 0 }}>
-          <FormBusyRegion busy={formik.isSubmitting} label="Submitting adjustment…">
+          <FormBusyRegion
+            busy={formik.isSubmitting}
+            label="Submitting adjustment…"
+            showOverlay={false}
+          >
             <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
               <Stack spacing={2}>
                 {!hideStudentInfoForm && (
@@ -226,7 +230,7 @@ export default function AdjustmentForm({
           variant="contained"
           size="small"
           loading={formik.isSubmitting}
-          disabled={!canSubmitAdjustment}
+          disabled={formik.isSubmitting || !canSubmitAdjustment}
           startIcon={<Iconify icon={GlobalIcons.submit} />}
         >
           Submit

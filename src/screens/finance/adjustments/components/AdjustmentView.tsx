@@ -19,8 +19,8 @@ import { useGetFeeAdjustmentQuery } from 'src/redux/finance/adjustments/adjustme
 import { Box, Alert, Stack, Drawer, Button, Skeleton, DialogActions } from '@mui/material';
 
 import { AdjustmentStatusEnum } from '../enums/adjustment.enum';
-import AdjustmentSourceFeeLines from './AdjustmentSourceFeeLines';
 import { useFinancePermissions } from '../../hooks/useFinancePermissions';
+import AdjustmentSourceFeeLines from './AdjustmentSourceFeeLines';
 import FinancePolicyDrawerHeader from '../../policies/components/FinancePolicyDrawerHeader';
 import {
   ADJUSTMENT_STATUS_COLORS,
@@ -182,6 +182,7 @@ export default function AdjustmentView({
               )}
               <FormSectionCard
                 title="Student Information"
+                collapsible
                 sx={{ containerType: 'inline-size', minWidth: 0 }}
                 icon={GlobalIcons.assigned}
                 descriptionTooltip="Student identity and academic details associated with this adjustment request."
@@ -194,6 +195,7 @@ export default function AdjustmentView({
               </FormSectionCard>
               <FormSectionCard
                 title="Adjustment Information"
+                collapsible
                 sx={{ containerType: 'inline-size', minWidth: 0 }}
                 icon={GlobalIcons.notebook}
                 descriptionTooltip="The recorded request, applied balance, remaining balance and remarks. A remaining amount may be applied in a later batch."
@@ -208,6 +210,7 @@ export default function AdjustmentView({
               {Boolean(detail.targetAllocations?.length) && (
                 <FormSectionCard
                   title="Applied Allocations"
+                  collapsible
                   icon={GlobalIcons.history}
                   descriptionTooltip="Recorded applications of this adjustment, including each target installment, batch and application date."
                 >
@@ -231,6 +234,7 @@ export default function AdjustmentView({
                 detail.rejectionReason) && (
                 <FormSectionCard
                   title="Review Information"
+                  collapsible
                   sx={{ containerType: 'inline-size', minWidth: 0 }}
                   icon={GlobalIcons.clock}
                   descriptionTooltip="The reviewer, review date and notes recorded for this adjustment."
@@ -269,15 +273,6 @@ export default function AdjustmentView({
           gap: 1,
         }}
       >
-        <Button
-          variant="outlined"
-          color="inherit"
-          size="small"
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-          onClick={onClose}
-        >
-          Close
-        </Button>
         {showReject &&
           mayDecide &&
           access.canReject &&

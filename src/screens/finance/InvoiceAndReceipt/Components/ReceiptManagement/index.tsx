@@ -192,6 +192,7 @@ const ReceiptManagement = () => {
         minWidth: 150,
         maxWidth: 200,
         sticky: true,
+        stickyOnMobile: false,
         render: (value, row) => (row.grNo ? `${value} (${row.grNo})` : value),
       },
       {
@@ -238,17 +239,6 @@ const ReceiptManagement = () => {
         render: (value) => value ?? '—',
       },
       {
-        cellSx: { textAlign: 'right' as const },
-        id: 'totalPaidAmount',
-        label: 'Paid Amount',
-        align: 'left',
-        width: 120,
-        minWidth: 100,
-        filterType: 'number',
-        maxWidth: 160,
-        render: (value) => formatNumber(value ?? 0, 'INR'),
-      },
-      {
         id: 'receiptDate',
         label: 'Receipt Date',
         align: 'left',
@@ -260,6 +250,19 @@ const ReceiptManagement = () => {
           const d = new Date(value);
           return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString('en-IN');
         },
+      },
+      {
+        id: 'totalPaidAmount',
+        label: 'Paid Amount',
+        align: 'right',
+        cellSx: { fontVariantNumeric: 'tabular-nums' },
+        width: 144,
+        minWidth: 136,
+        maxWidth: 144,
+        filterType: 'number',
+        sticky: true,
+        stickyPosition: 'right',
+        render: (value) => formatNumber(value ?? 0, 'INR'),
       },
     ],
     []
@@ -347,7 +350,6 @@ const ReceiptManagement = () => {
         })}
         tableId="fee-receipts"
         tableTitle="Receipts"
-        exportLabel="Export current page"
         columns={columns}
         data={tableData}
         isLoading={isReceiptListLoading || (isReceiptListFetching && !currentData)}

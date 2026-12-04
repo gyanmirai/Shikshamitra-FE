@@ -99,6 +99,13 @@ it('waits for a successful save before resetting or closing and locks Cancel whi
   await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
   expect(onCancel).not.toHaveBeenCalled();
   expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  const submitButton = screen.getByRole('button', { name: 'Submit' });
+  expect(submitButton).toBeDisabled();
+  expect(submitButton.querySelector('[role="progressbar"]')).not.toBeNull();
+  expect(screen.getByRole('status', { name: 'Submitting adjustment…' })).toHaveStyle({
+    width: '1px',
+    height: '1px',
+  });
   await act(async () => finish());
   await waitFor(() => expect(onCancel).toHaveBeenCalledTimes(1));
 });

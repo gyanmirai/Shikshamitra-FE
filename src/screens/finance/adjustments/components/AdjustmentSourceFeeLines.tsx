@@ -28,6 +28,7 @@ export default function AdjustmentSourceFeeLines({ lines }: { lines: FeeAdjustme
   return (
     <FormSectionCard
       title="Source Fee Lines"
+      collapsible
       icon={GlobalIcons.receiptIcon}
       descriptionTooltip="Fee installments included in the request, with their paid, adjustable and requested amounts."
     >

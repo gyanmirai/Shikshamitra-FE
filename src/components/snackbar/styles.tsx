@@ -56,9 +56,11 @@ export const StyledToaster = styled(Toaster)(({ theme }) => {
     width: 'min(420px, calc(100vw - 32px))',
     [`& .${toasterClasses.toast}`]: {
       gap: 10,
-      width: '100%',
+      width: 'fit-content',
       maxWidth: 'min(420px, calc(100vw - 32px))',
       minHeight: 52,
+      height: 'auto',
+      boxSizing: 'border-box',
       display: 'flex',
       position: 'absolute',
       borderRadius: 12,

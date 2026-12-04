@@ -59,7 +59,9 @@
     ".artifacts/finance-none-browser-next/types/**/*.ts",
     ".artifacts/finance-none-browser-next/dev/types/**/*.ts",
     ".next/local-login-turbo/types/**/*.ts",
-    ".next/local-login-turbo/dev/types/**/*.ts"
+    ".next/local-login-turbo/dev/types/**/*.ts",
+    "build/local-preview/types/**/*.ts",
+    "build/local-preview/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",
