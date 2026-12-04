@@ -48,7 +48,8 @@ export const useScheduleExamListQuery = (input: ScheduleExamListQueryInput) => {
     // Effective status is time-derived on the server. Polling refreshes tab membership,
     // counters, and row badges even when no user interaction causes a new request.
     options: SCHEDULE_EXAM_LIST_QUERY_OPTIONS,
+    popupConfig: { error: false },
   });
 
-  return { query, params };
+  return { query: { ...query, data: query.currentData }, params };
 };

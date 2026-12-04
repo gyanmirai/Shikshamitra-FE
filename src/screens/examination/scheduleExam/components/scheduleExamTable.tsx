@@ -364,6 +364,17 @@ const ScheduledExamTable: React.FC<IScheduledExamTableProps> = ({
       effectiveStatus: row.status,
     }));
   }, [getExams?.data?.items]);
+  const isInitialLoading = getExams?.isLoading || (getExams?.isFetching && !getExams?.data);
+  const isRefreshing = getExams?.isFetching && Boolean(getExams?.data) && !getExams?.isError;
+  const accessDenied = [401, 403].includes(getExams?.error?.status);
+  const examListError = getExams?.isError ? (
+    <Alert
+      severity={accessDenied ? 'warning' : 'error'}
+      action={!accessDenied && <Button size="small" color="inherit" onClick={() => getExams.refetch()}>Retry</Button>}
+    >
+      {accessDenied ? 'You do not have access to these exams.' : 'Scheduled exams could not be loaded.'}
+    </Alert>
+  ) : undefined;
 
   const insightMetrics = buildScheduleExamInsightMetrics({
     summary:
@@ -523,7 +534,9 @@ const ScheduledExamTable: React.FC<IScheduledExamTableProps> = ({
         <CustomizableTable
           tableId="schedule-exam-table"
           tableTitle="Scheduled Exams"
-          isLoading={getExams?.isLoading || getExams?.isFetching}
+          isLoading={isInitialLoading}
+          isRefreshing={isRefreshing}
+          errorContent={examListError}
           serverSidePagination
           totalCount={getExams?.data?.totalCount ?? tableData.length}
           page={Math.max(0, (page ?? 1) - 1)}
@@ -544,13 +557,13 @@ const ScheduledExamTable: React.FC<IScheduledExamTableProps> = ({
               <Box component="span">
                 {activeStatus === examScheduledStatus.Ongoing
                   ? 'No exams are ongoing right now'
-                  : 'Exam Data Not Found'}
+                  : `No ${EXAM_STATUS_META[tabs.value as examScheduledStatus]?.label.toLowerCase() ?? 'scheduled'} exams match these filters.`}
               </Box>
               {activeStatus === examScheduledStatus.Ongoing ? (
                 <Typography variant="caption" color="text.secondary">
                   Published exams appear here automatically during their scheduled time.
                 </Typography>
-              ) : (
+              ) : canAdd && tabs.value === examScheduledStatus.Pending ? (
                 <Button
                   type="button"
                   size="small"
@@ -563,7 +576,7 @@ const ScheduledExamTable: React.FC<IScheduledExamTableProps> = ({
                 >
                   Create exam
                 </Button>
-              )}
+              ) : null}
             </Box>
           }
           columns={[
@@ -758,7 +771,9 @@ const ScheduledExamTable: React.FC<IScheduledExamTableProps> = ({
       ) : (
         <CustomizableTable
           tableId="schedule-exam-table"
-          isLoading={getExams?.isLoading || getExams?.isFetching}
+          isLoading={isInitialLoading}
+          isRefreshing={isRefreshing}
+          errorContent={examListError}
           noDataText={
             <Box
               component="span"
@@ -769,7 +784,7 @@ const ScheduledExamTable: React.FC<IScheduledExamTableProps> = ({
                 gap: 0.5,
               }}
             >
-              <Box component="span">Exam Data Not Found</Box>
+              <Box component="span">No scheduled exams match these filters.</Box>
               {canAdd && (
                 <Button
                   type="button"
