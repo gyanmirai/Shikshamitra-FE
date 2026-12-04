@@ -40,6 +40,8 @@ const columns: IColumn[] = [
     id: 'name',
     label: 'Slot name',
     minWidth: 200,
+    sticky: true,
+    stickyPosition: 'left',
     isSort: false,
     render: (value) => <TableOverflowText variant="subtitle2">{String(value)}</TableOverflowText>,
   },
@@ -157,8 +159,8 @@ export default function AdmissionAssessmentSlotsScreen() {
           showDeleteIcon={canDelete}
           editLabel={`Edit slot ${slot.name}`}
           editTooltip="Edit slot"
-          deleteLabel={`Delete slot ${slot.name}`}
-          deleteTooltip="Delete slot"
+          deleteLabel={`Delete ${slot.name}`}
+          deleteTooltip="Delete"
           disableDeleteIcon={slot.canDelete !== true}
           deleteDisabledReason={
             slot.canDelete === false
@@ -287,7 +289,7 @@ export default function AdmissionAssessmentSlotsScreen() {
               startIcon={<Iconify icon={GlobalIcons.delete} />}
               onClick={removeSlot}
             >
-              Delete slot
+              Delete
             </Button>
           }
         />

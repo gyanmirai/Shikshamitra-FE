@@ -294,14 +294,7 @@ const ReceiptPreviewDialog: React.FC<ReceiptPreviewDialogProps> = ({ receiptId, 
         >
           Download PDF
         </Button>
-        <Button
-          variant="outlined"
-          size="small"
-          onClick={onClose}
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-        >
-          Close
-        </Button>
+
       </DialogActions>
     </CustomDialog>
   );

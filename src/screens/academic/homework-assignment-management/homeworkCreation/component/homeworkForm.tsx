@@ -1175,13 +1175,13 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
               <Button
                 type="button"
                 variant="contained"
-                color="warning"
+                color={submitModeRef.current === 'publish' ? 'inherit' : 'warning'}
                 size="small"
                 startIcon={<Iconify icon={GlobalIcons.submit} />}
                 onClick={() => resolveOverride(true)}
               >
                 {submitModeRef.current === 'publish'
-                  ? 'Publish homework'
+                  ? 'Publish'
                   : submitModeRef.current === 'schedule'
                     ? 'Schedule homework'
                     : 'Save homework'}

@@ -18,6 +18,37 @@ const WarningToastAlert = styled(Alert)({
   },
 });
 
+const getToastAlertSx = (permissionDenied = false): AlertProps['sx'] => ({
+  display: 'flex',
+  alignItems: 'center',
+  width: 'fit-content',
+  maxWidth: '100%',
+  minHeight: 52,
+  boxSizing: 'border-box',
+  '& .MuiAlert-message': {
+    flex: '0 1 auto',
+    width: 'auto',
+    minWidth: 0,
+    maxWidth: '100%',
+    overflowWrap: 'anywhere',
+  },
+  '& .MuiAlert-action': {
+    alignItems: 'center',
+    ...(permissionDenied && {
+      '& button': { minWidth: 44, minHeight: 44 },
+    }),
+  },
+});
+
+const toastLayout = {
+  style: {
+    width: 'fit-content',
+    maxWidth: 'min(420px, calc(100vw - 32px))',
+    minHeight: 52,
+    height: 'auto',
+  },
+};
+
 type ToastOptions<Message = React.ReactNode> = {
   message: Message;
   alertProps?: AlertProps | ((t: string | number) => AlertProps);
@@ -56,19 +87,7 @@ export const shikshaMitraToast = {
             onClose={() => {
               toast.dismiss(t);
             }}
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              width: '100%',
-              '& .MuiAlert-message': { minWidth: 0, overflowWrap: 'anywhere' },
-              '& .MuiAlert-action': {
-                alignItems: 'center',
-                ...(permissionDenied && {
-                  '& button': { minWidth: 44, minHeight: 44 },
-                }),
-              },
-            }}
+            sx={getToastAlertSx(permissionDenied)}
             {...alertProps}
           >
             {permissionDenied && <AlertTitle>Access required</AlertTitle>}
@@ -78,6 +97,7 @@ export const shikshaMitraToast = {
       },
       {
         toasterId,
+        ...toastLayout,
         ...(permissionDenied && {
           id: `permission:${toasterId ? `${toasterId}:` : ''}${String(resolvedMessage)}`,
           duration: 10000,
@@ -97,22 +117,14 @@ export const shikshaMitraToast = {
           onClose={() => {
             toast.dismiss(t);
           }}
-          sx={{
-            alignItems: 'center',
-            '& .MuiAlert-message': {
-              width: '100%',
-            },
-            '& .MuiAlert-action': {
-              alignItems: 'center',
-            },
-          }}
+          sx={getToastAlertSx()}
           {...alertProps}
         >
           {message}
         </Alert>
       );
     };
-    return toast.custom(render, { toasterId });
+    return toast.custom(render, { toasterId, ...toastLayout });
   },
   info: ({
     message,
@@ -131,21 +143,14 @@ export const shikshaMitraToast = {
           onClose={() => {
             toast.dismiss(t);
           }}
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            '& .MuiAlert-action': {
-              alignItems: 'center',
-            },
-          }}
+          sx={getToastAlertSx()}
           {...alertProps}
         >
           {resolvedMessage}
         </Alert>
       );
     };
-    return toast.custom(render, { toasterId });
+    return toast.custom(render, { toasterId, ...toastLayout });
   },
   warning: ({ message, alertProps, toasterId }: ToastOptions) => {
     const render = (t: string | number) => {
@@ -159,19 +164,14 @@ export const shikshaMitraToast = {
           onClose={() => {
             toast.dismiss(t);
           }}
-          sx={{
-            alignItems: 'center', // ✅ aligns icon, content, and close icon vertically
-            '& .MuiAlert-action': {
-              alignItems: 'center', // ✅ specifically targets the close icon wrapper
-            },
-          }}
+          sx={getToastAlertSx()}
           {...alertProps}
         >
           {message}
         </WarningToastAlert>
       );
     };
-    return toast.custom(render, { toasterId });
+    return toast.custom(render, { toasterId, ...toastLayout });
   },
 
   promise: (

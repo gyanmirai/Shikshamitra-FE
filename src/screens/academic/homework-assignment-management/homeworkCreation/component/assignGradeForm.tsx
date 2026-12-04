@@ -546,19 +546,7 @@ const AssignGrade: React.FC<IAssignGradeProps> = ({
               {data?.feedback ? 'Update' : 'Submit'}
             </LoadingButton>
           </>
-        ) : (
-          <Button
-            variant="outlined"
-            color="inherit"
-            onClick={() => {
-              onClose(null, false);
-            }}
-            size="small"
-            startIcon={<Iconify icon={GlobalIcons.cancel} />}
-          >
-            Close
-          </Button>
-        )}
+        ) : null}
       </DialogActions>
     </BackPopUpChecked>
   );
