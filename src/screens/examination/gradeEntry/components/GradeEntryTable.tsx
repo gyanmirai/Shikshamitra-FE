@@ -1,11 +1,12 @@
 import type { LabelColor } from 'src/components/label';
 
 import { Label } from 'src/components/label';
-import { useMemo, useState, useEffect, useCallback } from 'react';
+import { useResponsive } from 'src/hooks/use-responsive';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { Box, Select, Checkbox, MenuItem, TextField, Typography, FormControl } from '@mui/material';
+import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { useGetExamMarksQuery } from 'src/redux/academicAPI/ExaminationApi/RecordMarksApi/recordMarksApi';
+import { Box, Alert, Button, Select, Checkbox, MenuItem, TextField, Typography, FormControl } from '@mui/material';
 import {
   ExamGradeStatusType,
   ExamGradeStatusColor,
@@ -13,12 +14,17 @@ import {
   AttendanceStatusOptions,
 } from 'src/enums/grade-entry-status';
 
+import { GradeEntryLateAdmission } from './GradeEntryLateAdmission';
+
 import type { IExamMarkItem, IGradeEntryTableProps, IExamMarksWorkflowFlags } from '../type';
 
 const GRADE_PLACEHOLDER = '-';
 
 interface ExtendedGradeEntryTableProps extends IGradeEntryTableProps {
-  onRowsChange?: (rows: IExamMarkItem[]) => void;
+  onRowsChange?: (rows: IExamMarkItem[], editedRows: IExamMarkItem[]) => void;
+  onClearSelection?: () => void;
+  resetEdits?: boolean;
+  rosterPending?: number;
   bulkEditRequest?: {
     id: number;
     studentIds: string[];
@@ -35,25 +41,31 @@ const GradeEntryTable = ({
   divisionId,
   subjectId,
   examId,
-  isLocked = false,
+  isLocked: workflowLocked = false,
   onAllAssignedChange,
   onDirtyChange,
   onStatsChange,
   onWorkflowFlagsChange,
   onRowsChange,
+  onClearSelection,
   bulkEditRequest,
+  resetEdits = false,
+  rosterPending,
 }: ExtendedGradeEntryTableProps) => {
   const allParamsReady = !!(examId && classId && divisionId && subjectId);
+  const pinColumns = useResponsive('up', 'md');
 
-  const [query, setQuery] = useState<{ page: number; pageSize: number }>({
-    page: 1,
-    pageSize: 100, // Show all or larger chunk for fast inline entry
-  });
+  const [query, setQuery] = useState({ page: 1, pageSize: 100, search: '' });
+  const [searchTerm, setSearchTerm] = useState('');
+  const appliedBulkRequest = useRef<number>(undefined);
 
   const {
-    data: gradingData,
+    currentData: gradingData,
     isLoading,
     isFetching,
+    isError,
+    error,
+    refetch,
   } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetExamMarksQuery,
@@ -62,11 +74,14 @@ const GradeEntryTable = ({
       SubjectId: subjectId,
       DivisionId: divisionId,
       StandardId: classId,
-      ...query,
+      Page: query.page,
+      PageSize: query.pageSize,
+      Search: query.search || undefined,
     },
     options: {
       skip: !allParamsReady,
     },
+    popupConfig: { error: false },
   });
 
   const targetData = useMemo(() => {
@@ -93,45 +108,61 @@ const GradeEntryTable = ({
     return rowsById;
   }, [apiRows]);
 
-  // Local state for inline edits
-  const [localRows, setLocalRows] = useState<IExamMarkItem[]>([]);
+  const [editedRows, setEditedRows] = useState<Record<string, IExamMarkItem>>({});
+  const localRows = useMemo(
+    () => apiRows.map((row) => (row.lateEnrollmentDate ? row : (editedRows[row.studentId] ?? row))),
+    [apiRows, editedRows]
+  );
+  const markableRows = useMemo(() => localRows.filter((row) => !row.lateEnrollmentDate), [localRows]);
+  const pendingRows = useMemo(
+    () => markableRows.filter((row) => Boolean(editedRows[row.studentId])),
+    [editedRows, markableRows]
+  );
+  const eligibleCount = targetData?.eligibleCount ?? targetData?.totalCount ?? markableRows.length;
+  const selectedCount = markableRows.filter((row) => selectedStudents.includes(row.studentId)).length;
+  const hasEdits = pendingRows.length > 0;
+  const isSearchPending = searchTerm !== query.search;
+  const isLocked = workflowLocked || isError || isSearchPending;
 
   useEffect(() => {
-    setLocalRows(apiRows);
-  }, [apiRows]);
+    if (resetEdits) setEditedRows({});
+  }, [resetEdits]);
 
-  /**
-   * Memoization Justification:
-   * - Keeps the saved-row comparison stable for the all-assigned effect dependency list.
-   * - Prevents the effect from re-running solely because the helper function was recreated.
-   * - The helper is also reused by several table render callbacks in this frequently edited grid.
-   */
   const isRowModified = useCallback(
-    (row: IExamMarkItem) => {
-      const savedRow = savedRowsByStudentId.get(row.studentId);
-      if (!savedRow) return false;
+    (row: IExamMarkItem) => !!editedRows[row.studentId],
+    [editedRows]
+  );
 
-      return (
-        (row.marks ?? null) !== (savedRow.marks ?? null) ||
-        (row.attendanceStatus ?? null) !== (savedRow.attendanceStatus ?? null) ||
-        (row.feedback ?? '') !== (savedRow.feedback ?? '')
-      );
+  useEffect(() => {
+    onRowsChange?.(isError ? [] : markableRows, pendingRows);
+  }, [isError, markableRows, onRowsChange, pendingRows]);
+
+  const storeEdits = useCallback(
+    (edits: Record<string, IExamMarkItem>, row: IExamMarkItem) => {
+      const saved = savedRowsByStudentId.get(row.studentId);
+      if (
+        saved &&
+        (row.marks ?? null) === (saved.marks ?? null) &&
+        (row.attendanceStatus ?? 0) === (saved.attendanceStatus ?? 0) &&
+        (row.feedback ?? '') === (saved.feedback ?? '')
+      ) {
+        delete edits[row.studentId];
+      } else {
+        edits[row.studentId] = row;
+      }
     },
     [savedRowsByStudentId]
   );
 
   useEffect(() => {
-    if (onRowsChange) {
-      onRowsChange(localRows);
-    }
-  }, [localRows, onRowsChange]);
-
-  useEffect(() => {
-    if (!bulkEditRequest) return;
+    if (!bulkEditRequest || appliedBulkRequest.current === bulkEditRequest.id) return;
+    appliedBulkRequest.current = bulkEditRequest.id;
     const selectedIds = new Set(bulkEditRequest.studentIds);
-    setLocalRows((prev) => {
-      const nextRows = prev.map((row) => {
-        if (!selectedIds.has(row.studentId)) return row;
+    setEditedRows((previous) => {
+      const edits = { ...previous };
+      apiRows.forEach((apiRow) => {
+        if (apiRow.lateEnrollmentDate || !selectedIds.has(apiRow.studentId)) return;
+        const row = previous[apiRow.studentId] ?? apiRow;
         const next = { ...row };
 
         if (bulkEditRequest.action === 'attendance') {
@@ -170,11 +201,11 @@ const GradeEntryTable = ({
           next.status = 0;
         }
 
-        return next;
+        storeEdits(edits, next);
       });
-      return nextRows;
+      return edits;
     });
-  }, [bulkEditRequest, onRowsChange]);
+  }, [apiRows, bulkEditRequest, storeEdits]);
 
   // Handle cell edit
   const handleCellEdit = (
@@ -182,43 +213,42 @@ const GradeEntryTable = ({
     field: 'marks' | 'feedback' | 'attendanceStatus',
     value: any
   ) => {
-    const nextRows = localRows.map((row) => {
-      if (row.studentId !== studentId) return row;
+    const row = markableRows.find((item) => item.studentId === studentId);
+    if (!row || isLocked) return;
+    const updatedRow = { ...row, [field]: value };
 
-      const updatedRow = { ...row, [field]: value };
-
-      // If marks are edited, automatically calculate grade and status preview
-      if (field === 'marks' || field === 'attendanceStatus') {
-        if (field === 'marks' && value !== null) {
-          const rawVal = Number(value);
-          updatedRow.marks =
-            updatedRow.totalMarks != null
-              ? Math.min(Math.max(0, rawVal), updatedRow.totalMarks)
-              : Math.max(0, rawVal);
-          if (updatedRow.attendanceStatus == null) {
-            updatedRow.attendanceStatus = 0; // Default to Present when marks are entered
-          }
-        }
-        const isPresent = updatedRow.attendanceStatus === 0;
-        if (isPresent && updatedRow.marks !== null) {
-          const pct = (updatedRow.marks / updatedRow.totalMarks) * 100;
-          updatedRow.grade =
-            pct >= 90 ? 'A+' : pct >= 80 ? 'A' : pct >= 70 ? 'B+' : pct >= 60 ? 'B' : 'C';
-          updatedRow.status = 1; // Assigned
-        } else if (!isPresent) {
-          updatedRow.marks = null;
-          updatedRow.grade = '—';
-          updatedRow.status = 1; // Attendance status saved counts as assigned
-        } else {
-          updatedRow.status = 0; // Pending
+    // If marks are edited, automatically calculate grade and status preview
+    if (field === 'marks' || field === 'attendanceStatus') {
+      if (field === 'marks' && value !== null) {
+        const rawVal = Number(value);
+        updatedRow.marks =
+          updatedRow.totalMarks != null
+            ? Math.min(Math.max(0, rawVal), updatedRow.totalMarks)
+            : Math.max(0, rawVal);
+        if (updatedRow.attendanceStatus == null) {
+          updatedRow.attendanceStatus = 0; // Default to Present when marks are entered
         }
       }
+      const isPresent = updatedRow.attendanceStatus === 0;
+      if (isPresent && updatedRow.marks !== null) {
+        const pct = (updatedRow.marks / updatedRow.totalMarks) * 100;
+        updatedRow.grade =
+          pct >= 90 ? 'A+' : pct >= 80 ? 'A' : pct >= 70 ? 'B+' : pct >= 60 ? 'B' : 'C';
+        updatedRow.status = 1; // Assigned
+      } else if (!isPresent) {
+        updatedRow.marks = null;
+        updatedRow.grade = '—';
+        updatedRow.status = 1; // Attendance status saved counts as assigned
+      } else {
+        updatedRow.status = 0; // Pending
+      }
+    }
 
-      return updatedRow;
+    setEditedRows((previous) => {
+      const next = { ...previous };
+      storeEdits(next, updatedRow);
+      return next;
     });
-    setLocalRows(nextRows);
-    onRowsChange?.(nextRows);
-    onDirtyChange?.(!isLocked && nextRows.some((row) => isRowModified(row)));
   };
 
   // Keyboard navigation
@@ -227,7 +257,7 @@ const GradeEntryTable = ({
     studentId: string,
     colType: 'marks' | 'remarks'
   ) => {
-    const studentIds = localRows.map((r) => r.studentId);
+    const studentIds = markableRows.map((r) => r.studentId);
     const currentIndex = studentIds.indexOf(studentId);
 
     if (e.key === 'Enter' || e.key === 'ArrowDown') {
@@ -263,19 +293,36 @@ const GradeEntryTable = ({
     }
   };
 
-  // Notify parent whether all students have marks assigned
   useEffect(() => {
     if (!onAllAssignedChange) return;
-    const allAssigned = localRows.length > 0 && localRows.every((item) => item.status === 1);
+    const hasEntireRoster = !query.search && markableRows.length === eligibleCount;
+    const newlyAssigned = pendingRows.filter(
+      (row) => row.status === 1 && savedRowsByStudentId.get(row.studentId)?.status !== 1
+    ).length;
+    const allAssigned =
+      !isError &&
+      !isSearchPending &&
+      markableRows.length > 0 &&
+      markableRows.every((row) => row.status === 1) &&
+      (hasEntireRoster || rosterPending === newlyAssigned);
     onAllAssignedChange(allAssigned);
-  }, [localRows, onAllAssignedChange]);
+  }, [
+    markableRows,
+    isError,
+    isSearchPending,
+    query.search,
+    eligibleCount,
+    pendingRows,
+    savedRowsByStudentId,
+    rosterPending,
+    onAllAssignedChange,
+  ]);
 
   // Notify parent whether any row has unsaved modifications
   useEffect(() => {
     if (!onDirtyChange) return;
-    const hasUnsavedChanges = !isLocked && localRows.some((row) => isRowModified(row));
-    onDirtyChange(hasUnsavedChanges);
-  }, [localRows, isLocked, isRowModified, onDirtyChange]);
+    onDirtyChange(hasEdits);
+  }, [hasEdits, onDirtyChange]);
 
   // Emit workflow flags to parent
   useEffect(() => {
@@ -305,9 +352,10 @@ const GradeEntryTable = ({
   // Compute and emit analytics stats
   useEffect(() => {
     if (!onStatsChange) return;
-    const assigned = localRows.filter((item) => item.status === 1 && item.marks != null);
-    const totalCount = targetData?.totalCount ?? localRows.length;
-    const pendingCount = totalCount - assigned.length;
+    const assignedRows = markableRows.filter((item) => item.status === 1);
+    const assigned = assignedRows.filter((item) => item.marks != null);
+    const totalCount = eligibleCount;
+    const pendingCount = totalCount - assignedRows.length;
 
     if (assigned.length === 0) {
       onStatsChange({
@@ -348,35 +396,61 @@ const GradeEntryTable = ({
       pendingCount,
       totalCount,
     });
-  }, [localRows, targetData, onStatsChange]);
+  }, [markableRows, eligibleCount, onStatsChange]);
+
+  const accessDenied = error?.status === 401 || error?.status === 403;
 
   return (
     <CustomizableTable
       tableId="grade-entry-table"
       tableTitle="Student Exam Grades"
-      noDataText={<>Students Data Not Found For Grading</>}
-      totalCount={gradingData?.totalCount}
-      isLoading={isLoading || isFetching}
+      noDataText="No eligible students for this exam and division."
+      totalCount={targetData?.totalCount}
+      isLoading={isLoading || isSearchPending || (isFetching && !targetData)}
+      isRefreshing={isFetching && Boolean(targetData) && !isError}
+      errorContent={isError && (
+        <Alert
+          severity={accessDenied ? 'warning' : 'error'}
+          action={
+            !accessDenied && (
+              <Button size="small" color="inherit" onClick={() => refetch()}>
+                Retry
+              </Button>
+            )
+          }
+        >
+          {accessDenied
+            ? 'You do not have access to this exam roster.'
+            : 'The exam roster could not be loaded.'}
+        </Alert>
+      )}
+      wrapperProps={{ sx: { flex: 1, minHeight: 0 } }}
+      tableContainerProps={{ sx: { height: { xs: 'auto', md: 1 } } }}
+      exportDisabled={localRows.length === 0}
+      searchTerm={searchTerm}
+      searchFieldProps={{
+        placeholder: 'Search name, GR number or roll number',
+        inputProps: { 'aria-label': 'Search exam roster' },
+        disabled: hasEdits,
+      }}
       columns={[
         {
           id: 'select',
-          sticky: true,
+          sticky: pinColumns,
           isSort: false,
           stickyPosition: 'left',
           label: (
             <Checkbox
               slotProps={{ input: { 'aria-label': 'Select all students on this page' } }}
               size="small"
-              disabled={isLocked}
-              checked={selectedStudents.length === localRows.length && localRows.length > 0}
-              indeterminate={
-                selectedStudents.length > 0 && selectedStudents.length < localRows.length
-              }
+              disabled={isLocked || markableRows.length === 0}
+              checked={selectedCount === markableRows.length && markableRows.length > 0}
+              indeterminate={selectedCount > 0 && selectedCount < markableRows.length}
               onChange={(e) => {
                 if (isLocked) {
                   return;
                 }
-                localRows.forEach((row) => {
+                markableRows.forEach((row) => {
                   const isSelected = selectedStudents.includes(row.studentId);
                   if (e.target.checked && !isSelected) {
                     handleSelectStudent(row.studentId);
@@ -393,12 +467,12 @@ const GradeEntryTable = ({
             <Checkbox
               slotProps={{ input: { 'aria-label': `Select ${row.studentName} (${row.grNo})` } }}
               size="small"
-              disabled={isLocked}
-              checked={selectedStudents.includes(row.studentId)}
+              disabled={isLocked || Boolean(row.lateEnrollmentDate)}
+              checked={!row.lateEnrollmentDate && selectedStudents.includes(row.studentId)}
               onClick={(e) => e.stopPropagation()}
               onChange={(e) => {
                 e.stopPropagation();
-                if (!isLocked) {
+                if (!isLocked && !row.lateEnrollmentDate) {
                   handleSelectStudent(row.studentId);
                 }
               }}
@@ -407,8 +481,8 @@ const GradeEntryTable = ({
         },
         {
           id: 'studentName',
-          label: 'Student Name/Gr No.',
-          sticky: true,
+          label: 'Student name / GR number',
+          sticky: pinColumns,
           stickyPosition: 'left',
           minWidth: 180,
           align: 'left',
@@ -417,13 +491,21 @@ const GradeEntryTable = ({
               <Typography variant="body2" fontWeight={600}>
                 {value}
               </Typography>
-              <Typography variant="caption" color="text.secondary">
-                ({row.grNo})
-              </Typography>
+              {row.grNo && (
+                <Typography variant="caption" color="text.secondary">
+                  ({row.grNo})
+                </Typography>
+              )}
+              {row.lateEnrollmentDate && (
+                <GradeEntryLateAdmission
+                  id={`grade-entry-late-${row.studentId}`}
+                  enrollmentDate={row.lateEnrollmentDate}
+                />
+              )}
             </Box>
           ),
         },
-        { id: 'rollNo', label: 'Roll No.', minWidth: 90, align: 'left' },
+        { id: 'rollNo', label: 'Roll number', minWidth: 90, align: 'left' },
         {
           id: 'attendanceStatus',
           label: 'Attendance',
@@ -433,8 +515,11 @@ const GradeEntryTable = ({
             <FormControl size="small" sx={{ minWidth: 110 }}>
               <Select
                 inputProps={{ 'aria-label': `Attendance for ${row.studentName} (${row.grNo})` }}
-                value={value ?? 0}
-                disabled={isLocked}
+                value={row.lateEnrollmentDate && row.status === 0 ? '' : (value ?? 0)}
+                disabled={isLocked || Boolean(row.lateEnrollmentDate)}
+                SelectDisplayProps={{
+                  'aria-describedby': row.lateEnrollmentDate ? `grade-entry-late-${row.studentId}` : undefined,
+                }}
                 onChange={(e) =>
                   handleCellEdit(row.studentId, 'attendanceStatus', Number(e.target.value))
                 }
@@ -451,25 +536,26 @@ const GradeEntryTable = ({
         },
         {
           id: 'totalMarks',
-          label: 'Total Marks',
+          label: 'Total marks',
           align: 'left',
           minWidth: 100,
         },
         {
           id: 'marks',
-          label: 'Obtained Marks',
+          label: 'Obtained marks',
           align: 'left',
           minWidth: 130,
           render: (value, row) => {
-            const isAbsent = row.attendanceStatus !== 0;
+            const isAbsent = (row.attendanceStatus ?? 0) !== 0;
             return (
               <TextField
                 size="small"
                 type="number"
-                disabled={isLocked || isAbsent}
+                disabled={isLocked || isAbsent || Boolean(row.lateEnrollmentDate)}
                 value={value === null ? '' : value}
                 inputProps={{
                   'aria-label': `Obtained marks for ${row.studentName} (${row.grNo})`,
+                  'aria-describedby': row.lateEnrollmentDate ? `grade-entry-late-${row.studentId}` : undefined,
                   min: 0,
                   max: row.totalMarks,
                   style: { padding: '4px 8px', fontSize: '13px' },
@@ -516,21 +602,21 @@ const GradeEntryTable = ({
         },
         {
           id: 'feedback',
-          label: 'Remarks / Feedback',
+          label: 'Remarks',
           minWidth: 220,
-          render: (value, row) => {
-            const isAbsent = row.attendanceStatus !== 0;
+          render: (_value, row) => {
+            const isAbsent = (row.attendanceStatus ?? 0) !== 0;
             return (
               <TextField
                 size="small"
-                disabled={isLocked || isAbsent}
-                placeholder="Feedback remarks..."
-                value={value || ''}
+                disabled={isLocked || isAbsent || Boolean(row.lateEnrollmentDate)}
+                value={row.feedback ?? ''}
                 inputProps={{
                   style: { padding: '4px 8px', fontSize: '13px' },
                   'data-student-id': row.studentId,
                   'data-col-type': 'remarks',
                   'aria-label': `Feedback for ${row.studentName} (${row.grNo})`,
+                  'aria-describedby': row.lateEnrollmentDate ? `grade-entry-late-${row.studentId}` : undefined,
                 }}
                 onChange={(e) => handleCellEdit(row.studentId, 'feedback', e.target.value)}
                 onKeyDown={(e) => handleKeyDown(e, row.studentId, 'remarks')}
@@ -549,15 +635,16 @@ const GradeEntryTable = ({
           label: 'Status',
           align: 'left',
           minWidth: 90,
-          sticky: true,
+          sticky: pinColumns,
           stickyPosition: 'right',
           filterType: 'enum',
           enumOptions: ExamGradeStatusOptions,
           render(value: ExamGradeStatusType, row) {
+            if (row.lateEnrollmentDate) return <Label color="info">Late admission</Label>;
             if (isRowModified(row as IExamMarkItem)) {
               return (
                 <Label color="warning" variant="soft">
-                  Unsaved Changes
+                  Unsaved changes
                 </Label>
               );
             }
@@ -567,25 +654,46 @@ const GradeEntryTable = ({
         },
         {
           id: 'actions',
-          label: 'Action',
+          label: 'Actions',
           minWidth: 50,
-          sticky: true,
+          sticky: pinColumns,
           stickyPosition: 'right',
           align: 'left',
           isFilter: false,
           isSort: false,
           render(value, row) {
-            return actions({ row, isLocked });
+            return row.lateEnrollmentDate ? '—' : actions({ row, isLocked });
           },
         },
       ]}
       data={localRows}
+      rowProps={(row) => row.lateEnrollmentDate ? {
+        hover: false,
+        sx: {
+          bgcolor: (theme) =>
+            `color-mix(in srgb, ${theme.vars.palette.info.main} 10%, ${theme.vars.palette.background.paper})`,
+          '& > .MuiTableCell-root': { bgcolor: 'inherit' },
+        },
+      } : {}}
       serverSidePagination
+      serverSideSearch
+      page={query.page - 1}
+      rowsPerPage={query.pageSize}
+      rowsPerPageOptions={[10, 25, 50, 100]}
+      maxServerRowsPerPage={100}
+      paginationDisabled={hasEdits || searchTerm !== query.search}
+      onSearchInputChange={(value) => {
+        if (hasEdits) return;
+        onClearSelection?.();
+        setSearchTerm(value);
+      }}
+      onServerSearch={(value) => {
+        if (hasEdits || value === query.search) return;
+        setQuery((previous) => ({ ...previous, page: 1, search: value }));
+      }}
       onServerPagination={(page, rowPerPage) => {
-        setQuery({
-          page,
-          pageSize: rowPerPage,
-        });
+        onClearSelection?.();
+        setQuery((previous) => ({ ...previous, page, pageSize: rowPerPage }));
       }}
     />
   );

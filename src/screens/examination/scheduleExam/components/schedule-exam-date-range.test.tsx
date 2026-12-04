@@ -114,15 +114,16 @@ describe('exam list and preview date range', () => {
       expect(screen.getByLabelText('Date Range')).toBeVisible();
       const row = screen.getByRole('row', { name: /11th ENG exam _9/ });
       expect(within(row).getByText(label, { exact: true })).toBeVisible();
-      fireEvent.click(within(row).getByRole('button', { name: 'View' }));
+      fireEvent.keyDown(row, { key: 'Enter' });
 
-      const heading = await screen.findByRole('heading', { name: exam.examName });
+      const preview = await screen.findByRole('dialog', { name: 'Exam Preview' });
+      const heading = await within(preview).findByRole('heading', { name: exam.examName });
       const header = heading.closest('header');
       expect(header).not.toBeNull();
       expect(within(header!).getByText(label, { exact: true })).toBeVisible();
       await screen.findByText('English', { exact: true });
-      expect(screen.getAllByText('06:00 PM – 06:40 PM')).toHaveLength(subjects.length);
-      expect(screen.getAllByText('40 min')).toHaveLength(subjects.length);
+      expect(within(preview).getAllByText('06:00 PM – 06:40 PM')).toHaveLength(subjects.length);
+      expect(within(preview).getAllByText('· 40 min')).toHaveLength(subjects.length);
       expect(within(header!).getByText(label, { exact: true })).toBeVisible();
       unmount();
       store.dispatch(api.util.resetApiState());
