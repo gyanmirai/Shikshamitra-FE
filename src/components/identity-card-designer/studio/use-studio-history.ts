@@ -5,17 +5,17 @@ import { sameLayout, redoHistory, undoHistory, createHistory, commitHistory } fr
 import type { StudioHistory } from './history';
 import type { IdentityCardLayout } from '../types';
 
-export type StudioHistoryOptions = {
-  layout: IdentityCardLayout;
-  onLayoutChange: (next: IdentityCardLayout) => void;
+export type StudioHistoryOptions<Layout = IdentityCardLayout> = {
+  layout: Layout;
+  onLayoutChange: (next: Layout) => void;
   disabled?: boolean;
 };
 
-export function useStudioHistory({ layout, onLayoutChange, disabled }: StudioHistoryOptions) {
+export function useStudioHistory<Layout>({ layout, onLayoutChange, disabled }: StudioHistoryOptions<Layout>) {
   const [history, setHistory] = useState(() => createHistory(layout));
   const current = useRef(history);
   const observed = useRef(layout);
-  const echoes = useRef<IdentityCardLayout[]>([]);
+  const echoes = useRef<Layout[]>([]);
 
   useEffect(() => {
     if (observed.current === layout) return;
@@ -31,7 +31,7 @@ export function useStudioHistory({ layout, onLayoutChange, disabled }: StudioHis
     setHistory(current.current);
   }, [layout]);
 
-  function apply(next: StudioHistory) {
+  function apply(next: StudioHistory<Layout>) {
     if (disabled || next === current.current) return;
     current.current = next;
     echoes.current = [...echoes.current, next.present].slice(-100);
@@ -42,7 +42,7 @@ export function useStudioHistory({ layout, onLayoutChange, disabled }: StudioHis
   return {
     layout: history.present,
     read: () => current.current.present,
-    commit: (next: IdentityCardLayout) => apply(commitHistory(current.current, next)),
+    commit: (next: Layout) => apply(commitHistory(current.current, next)),
     undo: () => apply(undoHistory(current.current)),
     redo: () => apply(redoHistory(current.current)),
     canUndo: !disabled && history.past.length > 0,

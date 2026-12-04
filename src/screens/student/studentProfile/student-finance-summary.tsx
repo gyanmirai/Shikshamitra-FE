@@ -1,22 +1,55 @@
+import type { ComponentProps } from 'react';
 import type { StudentFeeDetailsDto } from 'src/redux/feeCollection/feeCollection';
 
 import { GlobalIcons } from 'src/utils/icons';
+import { getSemanticTextStyles } from 'src/theme/styles';
 import { EmptyContent } from 'src/components/empty-content';
 import { financePermissions } from 'src/constants/finance-menu';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
+import { DetailField, DetailSection } from 'src/components/detail-view';
 import { Box, Alert, Stack, Button, Skeleton, Typography } from '@mui/material';
 import { useAssignmentDetailsQuery } from 'src/redux/finance/studentFeeAssignment';
-import { DetailField, DetailSection } from 'src/screens/finance/components/detail-view';
 import { useFinancePermissions } from 'src/screens/finance/hooks/useFinancePermissions';
 
 import { formatFeeDetailsAmount as money } from './student-fee-format';
 
 type StudentYear = { studentId: string; academicYearId: string };
 
-function AssignedFeeStructure({ context }: { context: StudentYear }) {
+function FeeSummaryField(props: ComponentProps<typeof DetailField>) {
+  return (
+    <DetailField
+      {...props}
+      layout="inline"
+      labelAppearance="standard"
+      labelTypographyProps={{
+        variant: 'body2',
+        color: 'text.primary',
+        fontWeight: 'fontWeightMedium',
+      }}
+    />
+  );
+}
+
+function FeeCardLoading({ label, rows }: { label: string; rows: number }) {
+  return (
+    <Stack role="status" aria-label={label} spacing={1}>
+      {Array.from({ length: rows }, (_, index) => (
+        <Skeleton key={index} width={index % 2 === 0 ? '70%' : '45%'} />
+      ))}
+    </Stack>
+  );
+}
+
+function AssignedFeeStructure({
+  context,
+  loading = false,
+}: {
+  context: StudentYear;
+  loading?: boolean;
+}) {
   const access = useFinancePermissions(financePermissions.fees.structureAssign);
   const query = useAssignmentDetailsQuery(context, {
-    skip: !access.canView,
+    skip: !access.canView || loading,
     refetchOnMountOrArgChange: true,
   });
 
@@ -31,8 +64,8 @@ function AssignedFeeStructure({ context }: { context: StudentYear }) {
     assignment.academicYearId === context.academicYearId;
   let content;
 
-  if (query.isFetching) {
-    content = <Skeleton width="70%" role="status" aria-label="Loading assigned fee structure" />;
+  if (loading || query.isFetching || query.isUninitialized) {
+    content = <FeeCardLoading label="Loading assigned fee structure" rows={2} />;
   } else if (query.isError) {
     const { errorCode } = parseApiProblemDetail(query.error);
     const status = 'status' in query.error ? query.error.status : undefined;
@@ -61,11 +94,11 @@ function AssignedFeeStructure({ context }: { context: StudentYear }) {
   ) {
     content = (
       <Stack spacing={0.5}>
-        <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
+        <Typography variant="subtitle1" sx={{ overflowWrap: 'anywhere' }}>
           {assignment.structureName}
         </Typography>
         {'structureRevision' in assignment && typeof assignment.structureRevision === 'number' && (
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="body2" color="text.secondary">
             Revision {assignment.structureRevision}
           </Typography>
         )}
@@ -87,18 +120,19 @@ export function StudentFinanceSummary({
   details,
 }: {
   context: StudentYear;
-  details: StudentFeeDetailsDto;
+  details?: StudentFeeDetailsDto;
 }) {
-  const overview = details.feeOverview;
-  const pendingCharges = details.charges?.filter((charge) => charge.pendingAmount > 0) ?? [];
+  const overview = details?.feeOverview;
+  const pendingCharges = details?.charges?.filter((charge) => charge.pendingAmount > 0) ?? [];
   const hasActivity =
-    details.feeHeads.length ||
-    details.charges?.length ||
-    details.payments?.length ||
-    details.concessions?.length ||
-    Object.values(overview).some((value) => typeof value === 'number' && value !== 0);
+    details &&
+    (details.feeHeads.length ||
+      details.charges?.length ||
+      details.payments?.length ||
+      details.concessions?.length ||
+      Object.values(details.feeOverview).some((value) => typeof value === 'number' && value !== 0));
 
-  if (!hasActivity) {
+  if (details && !hasActivity) {
     return (
       <Stack spacing={2}>
         <AssignedFeeStructure context={context} />
@@ -107,19 +141,21 @@ export function StudentFinanceSummary({
     );
   }
 
-  const principalRows = [
-    { label: 'Total fees', value: money(overview.totalFee) },
-    { label: 'Concession', value: money(-(overview.concessionAmount ?? 0)) },
-    ...(overview.adjustmentCreditAmount
-      ? [{ label: 'Adjustment credits', value: money(-overview.adjustmentCreditAmount) }]
-      : []),
-    { label: 'Fees after deductions', value: money(overview.netFee), subtotal: true },
-    { label: 'Paid so far', value: money(-overview.paidFee) },
-  ];
+  const principalRows = overview
+    ? [
+        { label: 'Total fees', value: money(overview.totalFee) },
+        { label: 'Concession', value: money(-(overview.concessionAmount ?? 0)) },
+        ...(overview.adjustmentCreditAmount
+          ? [{ label: 'Adjustment credits', value: money(-overview.adjustmentCreditAmount) }]
+          : []),
+        { label: 'Fees after deductions', value: money(overview.netFee), subtotal: true },
+        { label: 'Paid so far', value: money(-overview.paidFee), paid: overview.paidFee > 0 },
+      ]
+    : [];
   const otherAmounts = [
-    { label: 'Refunded fees', value: overview.refundedAmount },
-    { label: 'Excess fees paid', value: overview.overpaymentAmount },
-    { label: 'Fees in reconciliation', value: overview.reconciliationAmount },
+    { label: 'Refunded fees', value: overview?.refundedAmount },
+    { label: 'Excess fees paid', value: overview?.overpaymentAmount },
+    { label: 'Fees in reconciliation', value: overview?.reconciliationAmount },
   ].filter(({ value }) => value != null && value !== 0);
 
   return (
@@ -140,69 +176,93 @@ export function StudentFinanceSummary({
           icon={GlobalIcons.paymentSummary}
           helpText="School fees after concessions and adjustment credits. Paid so far includes payments applied to school fees. Additional charges are shown separately."
         >
-          <Stack spacing={1.5}>
-            {principalRows.map(({ label, value, subtotal }) => (
-              <Box
-                key={label}
-                sx={subtotal ? { pt: 1.5, borderTop: 1, borderColor: 'divider' } : undefined}
-              >
-                <DetailField
-                  layout="inline"
-                  label={label}
-                  value={subtotal ? <strong>{value ?? '—'}</strong> : value}
-                />
-              </Box>
-            ))}
-            <Box sx={{ bgcolor: 'background.neutral', borderRadius: 1, px: 1.5, py: 1 }}>
-              <Stack
-                direction="row"
-                alignItems="baseline"
-                justifyContent="space-between"
-                spacing={1}
-              >
-                <Typography variant="subtitle1">Pending fees</Typography>
-                <Typography
-                  variant="h6"
-                  sx={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}
+          {overview ? (
+            <Stack spacing={1.5}>
+              {principalRows.map(({ label, value, subtotal, paid }) => (
+                <Box
+                  key={label}
+                  sx={subtotal ? { pt: 1.5, borderTop: 1, borderColor: 'divider' } : undefined}
                 >
-                  {money(overview.pendingFee) ?? '—'}
-                </Typography>
-              </Stack>
-              {overview.overdueFee != null && overview.overdueFee > 0 && (
-                <Typography variant="caption" color="text.secondary">
-                  Includes {money(overview.overdueFee)} overdue.
-                </Typography>
-              )}
-            </Box>
-          </Stack>
+                  <FeeSummaryField
+                    label={label}
+                    value={
+                      paid ? (
+                        <Box
+                          component="span"
+                          sx={(theme) => ({
+                            ...getSemanticTextStyles(theme, 'success'),
+                            fontWeight: 'fontWeightSemiBold',
+                          })}
+                        >
+                          {value}
+                        </Box>
+                      ) : subtotal ? (
+                        <strong>{value ?? '—'}</strong>
+                      ) : (
+                        value
+                      )
+                    }
+                  />
+                </Box>
+              ))}
+              <Box sx={{ bgcolor: 'background.neutral', borderRadius: 1, px: 1.5, py: 1 }}>
+                <Stack
+                  direction="row"
+                  alignItems="baseline"
+                  justifyContent="space-between"
+                  spacing={1}
+                >
+                  <Typography variant="subtitle1">Pending fees</Typography>
+                  <Typography
+                    variant="h6"
+                    sx={(theme) => ({
+                      textAlign: 'right',
+                      fontVariantNumeric: 'tabular-nums',
+                      ...(overview.pendingFee > 0 && getSemanticTextStyles(theme, 'warning')),
+                    })}
+                  >
+                    {money(overview.pendingFee) ?? '—'}
+                  </Typography>
+                </Stack>
+                {overview.overdueFee != null && overview.overdueFee > 0 && (
+                  <Typography variant="body2" color="text.secondary">
+                    Includes {money(overview.overdueFee)} overdue.
+                  </Typography>
+                )}
+              </Box>
+            </Stack>
+          ) : (
+            <FeeCardLoading label="Loading school fees" rows={5} />
+          )}
         </DetailSection>
         <Stack spacing={2}>
-          <AssignedFeeStructure context={context} />
+          <AssignedFeeStructure context={context} loading={!details} />
           <DetailSection
             title="Additional charges"
             icon={GlobalIcons.receiptIcon}
             helpText="Approved charges and late fees still outstanding after payments and waivers."
           >
-            {pendingCharges.length ? (
+            {!details ? (
+              <FeeCardLoading label="Loading additional charges" rows={1} />
+            ) : pendingCharges.length ? (
               <Stack spacing={1}>
                 {pendingCharges.map((charge) => (
-                  <DetailField
+                  <FeeSummaryField
                     key={charge.chargeId}
-                    layout="inline"
                     label={charge.name}
                     value={money(charge.pendingAmount)}
                   />
                 ))}
               </Stack>
             ) : (
-              <DetailField layout="inline" label="Pending charges" value={money(0)} />
+              <FeeSummaryField label="Pending charges" value={money(0)} />
             )}
           </DetailSection>
           {otherAmounts.length > 0 && (
             <DetailSection title="Other fee activity" icon={GlobalIcons.history}>
               <Stack spacing={1}>
                 {otherAmounts.map(({ label, value }) => (
-                  <DetailField key={label} layout="inline" label={label} value={money(value)} />
+                  <FeeSummaryField key={label} label={label} value={money(value)} />
                 ))}
               </Stack>
             </DetailSection>

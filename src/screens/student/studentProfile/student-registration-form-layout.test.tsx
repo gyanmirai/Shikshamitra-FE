@@ -121,6 +121,30 @@ it('uses a vertical stepper on desktop and keeps it in place between steps', asy
   );
 });
 
+it('keeps the desktop steps and fields in separate scroll regions above the actions', () => {
+  useResponsive.mockReturnValue(true);
+  const source = createSource();
+  render(
+    <StudentRegistrationFormFields
+      studentId="student"
+      source={source}
+      values={source.currentValues}
+      bounded
+    />
+  );
+
+  const steps = screen.getByRole('navigation', { name: 'Form Steps' });
+  const fields = screen.getByRole('region', { name: 'Registration form fields' });
+  const next = screen.getByRole('button', { name: 'Next' });
+  expect(steps.querySelector('.simplebar-content-wrapper')).toContainElement(
+    screen.getByRole('list', { name: 'Student registration form steps' })
+  );
+  expect(fields).toHaveClass('simplebar-content-wrapper');
+  expect(fields).toContainElement(screen.getByLabelText('Student name'));
+  expect(fields).not.toContainElement(steps);
+  expect(fields).not.toContainElement(next);
+});
+
 it('omits hidden steps and returns to an available step when a rule hides the active one', async () => {
   const source = createSource();
   source.definition!.sections[1].stepVisibilityRuleJson = JSON.stringify({

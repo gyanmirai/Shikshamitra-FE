@@ -56,6 +56,11 @@ export function AdmissionPaymentTotals({
     label: balanceLabel,
   } = getAdmissionFeeBalance(summary, preview, usesDatePreview, variableAmountsReady);
   const hasProration = !needsVariableAmounts && reduction != null && reduction > 0;
+  const hasRefund = summary.confirmedReceivedAmount != null && (summary.refundedAmount ?? 0) > 0;
+  const credits = [
+    { label: 'Concessions', value: summary.concessionAmount, deduction: true },
+    { label: 'Adjustment credits', value: summary.adjustmentCreditAmount, deduction: true },
+  ].filter(({ value }) => (value ?? 0) > 0);
   const amounts: { label: string; value: number | null | undefined; deduction?: boolean }[] = [
     { label: 'Full-year fees', value: needsVariableAmounts ? null : (fullYear ?? scheduled) },
     ...(hasProration && hasServicePeriodReduction
@@ -76,11 +81,23 @@ export function AdmissionPaymentTotals({
       : hasServicePeriodReduction && !needsVariableAmounts
         ? [{ label: 'Total fees', value: adjusted }]
         : []),
-    {
-      label: 'Confirmed payments',
-      value: summary.confirmedPaidAmount,
-      deduction: showBreakdown && summary.confirmedPaidAmount > 0,
-    },
+    ...(!usesDatePreview && !needsVariableAmounts ? credits : []),
+    ...(hasRefund
+      ? [
+          { label: 'Confirmed payments received', value: summary.confirmedReceivedAmount },
+          { label: 'Refunds paid', value: summary.refundedAmount, deduction: true },
+          { label: 'Net payments retained', value: summary.confirmedPaidAmount },
+        ]
+      : [
+          {
+            label:
+              summary.confirmedReceivedAmount == null && summary.hasPaymentEvidence
+                ? 'Net confirmed payments'
+                : 'Confirmed payments',
+            value: summary.confirmedPaidAmount,
+            deduction: showBreakdown && summary.confirmedPaidAmount > 0,
+          },
+        ]),
     { label: showBreakdown ? balanceLabel : 'Fee balance', value: balance },
   ];
 
@@ -149,6 +166,11 @@ export function AdmissionPaymentTotals({
           </Box>
         ))}
       </Box>
+      {hasRefund && (
+        <Typography variant="body2" color="text.secondary">
+          Refunds reduce the amount retained. Paid fees stay settled.
+        </Typography>
+      )}
       {needsVariableAmounts && canEnterVariableAmounts && onShowVariableAmounts ? (
         <Button
           type="button"

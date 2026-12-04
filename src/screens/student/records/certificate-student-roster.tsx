@@ -1,10 +1,14 @@
 import type { IColumn } from 'src/components/customizabaleTable/types';
-import type { StudentDirectoryItem } from 'src/redux/student/records/student-records-types';
+import type {
+  StudentDirectoryItem,
+  StudentDirectoryInput,
+} from 'src/redux/student/records/student-records-types';
 
 import { GlobalIcons } from 'src/utils/icons';
+import { EmptyContent } from 'src/components/empty-content';
+import { Box, Paper, Button, Typography } from '@mui/material';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { Box, Paper, Stack, Button, Typography } from '@mui/material';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import {
@@ -12,9 +16,10 @@ import {
   useGetStudentRecordsDirectoryOptionsQuery,
 } from 'src/redux/student/records/student-records-api';
 
-import { directoryScope } from './student-directory-scope';
 import { directoryStudentName } from './student-directory-columns';
 import { recordsQueryUrl, positivePageValue } from './records-url-state';
+import { useStudentDirectoryExport } from './use-student-directory-export';
+import { directoryScope, UNFILTERED_PLACEMENT } from './student-directory-scope';
 import StudentDirectoryAcademicFilters from './student-directory-academic-filters';
 import {
   directoryTableFilters,
@@ -29,6 +34,8 @@ type Props = {
   historyHref: (studentId: string) => string;
 };
 
+const rosterTitle = 'Certificate student roster';
+
 export default function CertificateStudentRoster({
   academicYearId,
   canGenerateForStudent,
@@ -39,7 +46,8 @@ export default function CertificateStudentRoster({
   const pathname = usePathname();
   const params = useSearchParams();
   const options = useGetStudentRecordsDirectoryOptionsQuery({ academicYearId });
-  const scope = directoryScope(new URLSearchParams(params.toString()), options.currentData);
+  const academicOptions = options.currentData;
+  const scope = directoryScope(new URLSearchParams(params.toString()), academicOptions, true);
   const ready = scope.ready && !options.isError;
   const page = positivePageValue(params.get('page'), 0, 100000);
   const pageSize = Math.max(10, positivePageValue(params.get('pageSize'), 25, 100));
@@ -50,24 +58,36 @@ export default function CertificateStudentRoster({
       ? sort
       : undefined;
   const columnFilters = directoryColumnFilters(params.get('columnFilters')).filter(
-    ({ column }) => column === 'name' || column === 'grNumber' || column === 'rollNo'
+    ({ column }) => column !== 'status'
   );
-  const query = useGetStudentRecordsDirectoryQuery(
-    {
-      academicYearId,
-      boardId: scope.board || undefined,
-      mediumId: scope.medium || undefined,
-      standardId: scope.classes[0],
-      divisionId: scope.divisions[0],
-      population: 'All',
-      includeActiveStudentList: true,
-      skipCount: page * pageSize,
-      maxResultCount: pageSize,
-      search: search.trim() || undefined,
-      sorting,
-      columnFilters: columnFilters.length ? columnFilters : undefined,
-    },
-    { skip: !ready }
+  const input: StudentDirectoryInput = {
+    academicYearId,
+    boardId: scope.board || undefined,
+    mediumId: scope.medium || undefined,
+    standardId: scope.classes[0],
+    divisionId: scope.divisions[0],
+    population: 'All',
+    includeActiveStudentList: true,
+    skipCount: page * pageSize,
+    maxResultCount: pageSize,
+    search: search.trim() || undefined,
+    sorting,
+    columnFilters: columnFilters.length ? columnFilters : undefined,
+  };
+  const query = useGetStudentRecordsDirectoryQuery(input, { skip: !ready });
+  const exportRoster = useStudentDirectoryExport(
+    input,
+    [
+      [
+        'Academic year',
+        academicOptions?.academicYears?.find((item) => item.id === academicYearId)?.name,
+      ],
+      ['Board', academicOptions?.boards.find((item) => item.id === scope.board)?.name],
+      ['Medium', academicOptions?.mediums.find((item) => item.id === scope.medium)?.name],
+      ['Class', academicOptions?.standards.find((item) => item.id === input.standardId)?.name],
+      ['Division', academicOptions?.divisions.find((item) => item.id === input.divisionId)?.name],
+    ].flatMap(([label, name]) => (name ? [`${label}: ${name}`] : [])),
+    rosterTitle
   );
   const update = (changes: Record<string, string | number | undefined>) => {
     const current = params.toString();
@@ -86,63 +106,130 @@ export default function CertificateStudentRoster({
     update({
       board: scope.board,
       medium: scope.medium,
-      class: undefined,
+      class: UNFILTERED_PLACEMENT,
       division: undefined,
-      columnFilters: undefined,
       page: undefined,
     });
-  const rows = ready && !query.isError ? (query.currentData?.items ?? []) : [];
+  const requestFailed = options.isError || query.isError;
+  const updateAcademicFilters = (changes: Record<string, string | undefined>) => {
+    const next = { ...changes };
+    if (
+      Object.hasOwn(changes, 'class') &&
+      !Object.hasOwn(changes, 'board') &&
+      !Object.hasOwn(changes, 'medium')
+    ) {
+      next.class ??= UNFILTERED_PLACEMENT;
+    }
+    if (Object.hasOwn(changes, 'division') && !Object.hasOwn(changes, 'class')) {
+      next.division ??= UNFILTERED_PLACEMENT;
+    }
+    update({ ...next, page: undefined });
+  };
+  const result = ready && !requestFailed ? query.currentData : undefined;
+  const rows = result?.items ?? [];
   const loadingOptions = options.isLoading || (options.isFetching && !options.currentData);
-  const hasClassFilters = !!(params.get('class') || params.get('division'));
-  const needsReset = !!options.currentData && !scope.ready && !!scope.board && !!scope.medium;
+  const isLoading = loadingOptions || (ready && (query.isLoading || (query.isFetching && !result)));
+  const hasClassFilters = scope.classes.length > 0 || scope.divisions.length > 0;
+  const pageUnavailable =
+    !!result && page > 0 && rows.length === 0 && page * pageSize >= result.totalCount;
+  const totalCount = pageUnavailable ? undefined : result?.totalCount;
+  const resetAcademicFilters = (
+    <Button size="small" variant="outlined" color="inherit" onClick={resetScope}>
+      Clear filters
+    </Button>
+  );
+  let recoveryContent;
+  if (!isLoading && options.currentData && !scope.ready) {
+    const canReset = Boolean(scope.board && scope.medium);
+    recoveryContent = (
+      <EmptyContent
+        title={
+          canReset
+            ? 'Some academic filters are unavailable in this year.'
+            : scope.board
+              ? 'No mediums are available for this board.'
+              : 'No boards are available for this academic year.'
+        }
+        action={canReset ? resetAcademicFilters : undefined}
+        slotProps={{ img: { maxWidth: { xs: 88, sm: 192 } } }}
+      />
+    );
+  } else if (pageUnavailable) {
+    recoveryContent = (
+      <EmptyContent
+        title="There are no students on this page."
+        slotProps={{ img: { maxWidth: { xs: 88, sm: 192 } } }}
+        action={
+          <Button
+            size="small"
+            variant="outlined"
+            color="inherit"
+            onClick={() => update({ page: undefined })}
+          >
+            First page
+          </Button>
+        }
+      />
+    );
+  }
   const columns: IColumn[] = [
+    {
+      id: 'name',
+      label: 'Student',
+      minWidth: 180,
+      rowHeader: true,
+      filterType: 'string',
+      isFilter: true,
+      isSort: true,
+      render: (_, row) => (
+        <Typography
+          component="span"
+          variant="body2"
+          sx={{ fontWeight: 'fontWeightSemiBold', overflowWrap: 'anywhere' }}
+        >
+          {directoryStudentName(row as StudentDirectoryItem)}
+        </Typography>
+      ),
+    },
     {
       id: 'grNumber',
       label: 'GR number',
       minWidth: 115,
       filterType: 'string',
+      isFilter: true,
       isSort: true,
-      render: (value, row) => value || (row.grNo ?? '—'),
+      render: (_, row) => row.grNumber || (row.grNo ?? '—'),
+      exportValue: (_, row) => row.grNumber || (row.grNo ?? null),
     },
     {
-      id: 'name',
-      label: 'Student name',
-      minWidth: 180,
-      rowHeader: true,
+      id: 'classDivision',
+      label: 'Class / Division',
+      minWidth: 150,
       filterType: 'string',
-      isSort: true,
-      render: (_, row) => directoryStudentName(row as StudentDirectoryItem),
+      isFilter: true,
+      isSort: false,
+      render: (_, row) => [row.standardName, row.divisionName].filter(Boolean).join(' / ') || '—',
     },
     {
       id: 'rollNo',
       label: 'Roll number',
       filterType: 'number',
+      isFilter: true,
       isSort: false,
-      render: (value) => value ?? '—',
-    },
-    {
-      id: 'standardName',
-      label: 'Class',
-      isFilter: false,
-      isSort: false,
-      render: (value) => value || '—',
-    },
-    {
-      id: 'divisionName',
-      label: 'Division',
-      isFilter: false,
-      isSort: false,
-      render: (value) => value || '—',
+      render: (_, row) => row.rollNo ?? '—',
     },
     {
       id: 'actions',
       label: 'Actions',
+      align: 'left',
       isSort: false,
       isFilter: false,
       sticky: true,
       stickyPosition: 'right',
       width: 112,
       minWidth: 112,
+      cellSx: { px: { xs: 1, sm: 2 } },
+      headerSx: { px: { xs: 1, sm: 2 } },
       excludeFromExport: true,
       render: (_, row) => {
         const student = row as StudentDirectoryItem;
@@ -153,21 +240,30 @@ export default function CertificateStudentRoster({
             directActionLimit={2}
             collapseOnOverflow={false}
             placement="right-top"
-            sx={{ justifyContent: 'flex-end' }}
+            sx={{
+              justifyContent: 'flex-start',
+              gap: { xs: 0.5, sm: 1 },
+              '& .MuiIconButton-root': {
+                width: { xs: 44, sm: 30 },
+                height: { xs: 44, sm: 30 },
+              },
+            }}
             actions={[
               ...(canGenerateForStudent(student)
                 ? [
                     {
                       id: 'generate-certificate',
-                      label: `Generate certificate for ${name}`,
-                      icon: GlobalIcons.documentIcon,
+                      label: 'Generate certificate',
+                      ariaLabel: `Generate certificate for ${name}`,
+                      icon: 'mdi:certificate-outline',
                       onClick: () => onGenerate(student),
                     },
                   ]
                 : []),
               {
                 id: 'certificate-history',
-                label: `View certificate history for ${name}`,
+                label: 'View certificate history',
+                ariaLabel: `View certificate history for ${name}`,
                 icon: GlobalIcons.history,
                 href: historyHref(student.studentId),
               },
@@ -186,13 +282,24 @@ export default function CertificateStudentRoster({
           options={options.currentData}
           isLoading={loadingOptions}
           disabled={options.isError || loadingOptions}
-          onChange={(changes) => update({ ...changes, page: undefined })}
+          includeAllClasses={false}
+          includeAllDivisions={false}
+          onChange={updateAcademicFilters}
         />
       </Paper>
-      <Box sx={{ flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' }}>
+      <Box
+        sx={{
+          flex: 1,
+          minHeight: 0,
+          minWidth: 0,
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
         <CustomizableTable
           tableId="student-certificate-roster"
-          tableTitle="Students"
+          tableTitle={rosterTitle}
           columns={columns}
           data={rows}
           isSearch
@@ -207,7 +314,10 @@ export default function CertificateStudentRoster({
           }}
           isFilter={false}
           showColumns
-          showExport={false}
+          showExport
+          exportScope="all"
+          onExport={exportRoster}
+          exportDisabled={!result?.totalCount || pageUnavailable}
           showFullScreen
           isPagination
           serverSidePagination
@@ -224,7 +334,9 @@ export default function CertificateStudentRoster({
           page={page}
           rowsPerPage={pageSize}
           rowsPerPageOptions={[10, 25, 50, 100]}
-          totalCount={ready && !query.isError ? (query.currentData?.totalCount ?? 0) : 0}
+          totalCount={totalCount}
+          paginationMode={totalCount === undefined ? 'unknown' : 'known'}
+          paginationDisabled={totalCount === undefined}
           sorts={
             sorting
               ? [
@@ -247,13 +359,10 @@ export default function CertificateStudentRoster({
               pageSize: nextSize,
             })
           }
-          isLoading={
-            loadingOptions ||
-            (ready && (query.isLoading || (query.isFetching && !query.currentData)))
-          }
-          isRefreshing={ready && query.isFetching && !!query.currentData && !query.isError}
+          isLoading={isLoading}
+          isRefreshing={query.isFetching && !!result}
           errorContent={
-            options.isError || query.isError ? (
+            requestFailed ? (
               <StudentFeedback
                 notificationKey={
                   options.isError
@@ -276,38 +385,12 @@ export default function CertificateStudentRoster({
                   ? 'Academic filters could not be loaded.'
                   : 'The student roster could not be loaded.'}
               </StudentFeedback>
-            ) : undefined
+            ) : (
+              recoveryContent
+            )
           }
-          noDataText={
-            <Stack component="span" alignItems="center" spacing={1} sx={{ color: 'text.primary' }}>
-              <Typography component="span" variant="body2">
-                {needsReset
-                  ? 'Some academic filters are unavailable in this year.'
-                  : !ready
-                    ? 'Choose an available board and medium to view students.'
-                    : page > 0
-                      ? 'There are no students on this page.'
-                      : search.trim()
-                        ? 'No students match your search in the selected academic filters.'
-                        : 'No students match the selected academic filters.'}
-              </Typography>
-              {(needsReset || hasClassFilters) && (
-                <Button size="small" variant="outlined" color="inherit" onClick={resetScope}>
-                  Clear filters
-                </Button>
-              )}
-              {ready && page > 0 && (
-                <Button
-                  size="small"
-                  variant="outlined"
-                  color="inherit"
-                  onClick={() => update({ page: undefined })}
-                >
-                  First page
-                </Button>
-              )}
-            </Stack>
-          }
+          noDataText="No students match the selected academic filters."
+          emptyAction={hasClassFilters ? resetAcademicFilters : undefined}
           wrapperProps={{ sx: { height: 1 } }}
           tableContainerProps={{ sx: { height: 1 }, 'aria-label': 'Certificate student roster' }}
         />

@@ -38,6 +38,30 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+it('reads the requested receipt page for the application without overriding year or student scope', async () => {
+  mswServer.use(
+    http.get(`${path}/receipts`, ({ request }) => {
+      expect(Object.fromEntries(new URL(request.url).searchParams)).toEqual({
+        skipCount: '10',
+        maxResultCount: '10',
+      });
+      return HttpResponse.json({ items: [{ receiptNumber: 'FEE-OLDER' }], totalCount: 11 });
+    })
+  );
+  const page = store.dispatch(
+    admissionFeeCollectionApi.endpoints.getAdmissionFeeReceiptPage.initiate({
+      applicationId: 'application-1',
+      skipCount: 10,
+      maxResultCount: 10,
+    })
+  );
+  await expect(page.unwrap()).resolves.toEqual({
+    items: [{ receiptNumber: 'FEE-OLDER' }],
+    totalCount: 11,
+  });
+  page.unsubscribe();
+});
+
 it('keeps summary/form reads separate from explicit prepare and forwards the same idempotency key without a fake Student identifier', async () => {
   const requests: { method: string; pathname: string; body: unknown }[] = [];
   const capture = async ({ request }: { request: Request }) => {

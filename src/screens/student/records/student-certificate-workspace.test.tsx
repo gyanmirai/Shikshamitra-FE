@@ -11,11 +11,18 @@ const state = vi.hoisted(() => ({
   deferNavigation: false,
   nextUrl: '',
   rosterQuery: vi.fn(),
+  tableProps: vi.fn(),
+  exportHook: vi.fn(),
+  exportRoster: vi.fn(),
   selectionQuery: vi.fn(),
   rosterFetching: false,
   rosterError: false,
+  rosterEmpty: false,
   optionsLoading: false,
   optionsError: false,
+  noClasses: false,
+  noDivisions: false,
+  legacyGrOnly: false,
   masked: false,
   isCurrentAcademicYear: undefined as boolean | undefined,
   student: {
@@ -54,42 +61,69 @@ vi.mock('react-redux', () => ({
       },
     }),
 }));
+vi.mock('./use-student-directory-export', () => ({
+  useStudentDirectoryExport: (...args: unknown[]) => {
+    state.exportHook(...args);
+    return state.exportRoster;
+  },
+}));
 vi.mock('src/components/iconify', () => ({ Iconify: () => <span /> }));
 vi.mock('src/components/custom-breadcrumbs', () => ({
-  CustomBreadcrumbs: ({ heading, action }: any) => (
+  CustomBreadcrumbs: ({ heading, action, links }: any) => (
     <header>
       <h1>{heading}</h1>
+      {links.map(
+        ({ name, href }: any) =>
+          href && (
+            <a key={name} href={href}>
+              {name}
+            </a>
+          )
+      )}
       {action}
     </header>
   ),
 }));
 vi.mock('src/components/custom-select', () => ({
-  default: ({ label, value, options, onChange, disabled }: any) => (
-    <select
-      aria-label={label}
-      value={value}
-      disabled={disabled}
-      onChange={(event) => onChange(event.target.value)}
-    >
-      {options.map((option: any) => (
-        <option value={option.id} key={option.id}>
-          {option.name}
-        </option>
-      ))}
-    </select>
+  default: ({ label, value, options, onChange, disabled, helperText, endAdornment }: any) => (
+    <>
+      <select
+        aria-label={label}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        {value === '' && <option value="" hidden />}
+        {options.map((option: any) => (
+          <option value={option.id} key={option.id}>
+            {option.name}
+          </option>
+        ))}
+      </select>
+      {endAdornment}
+      {helperText && <span>{helperText}</span>}
+    </>
   ),
 }));
 vi.mock('src/components/adaptive-three-dots-actions', () => ({
   default: ({ actions }: any) =>
     actions.map((action: any) =>
       action.href ? (
-        <a key={action.id} href={action.href} aria-label={action.ariaLabel ?? action.label}>
+        <a
+          key={action.id}
+          href={action.href}
+          aria-label={action.ariaLabel ?? action.label}
+          title={action.label}
+          data-icon={action.icon}
+        >
           <span aria-hidden />
         </a>
       ) : (
         <button
           key={action.id}
           aria-label={action.ariaLabel ?? action.label}
+          title={action.label}
+          data-icon={action.icon}
           type="button"
           disabled={action.disabled}
           onClick={action.onClick}
@@ -100,45 +134,58 @@ vi.mock('src/components/adaptive-three-dots-actions', () => ({
     ),
 }));
 vi.mock('src/components/customizabaleTable', () => ({
-  default: ({
-    data,
-    columns,
-    isLoading,
-    isSearch,
-    searchTerm,
-    searchFieldProps,
-    onServerSearch,
-    noDataText,
-    errorContent,
-    onServerPagination,
-  }: any) => (
-    <section aria-label="Student roster">
-      {isSearch && (
-        <input
-          {...searchFieldProps.inputProps}
-          value={searchTerm}
-          onChange={(event) => onServerSearch(event.target.value)}
-        />
-      )}
-      <button onClick={() => onServerPagination(2, 25)} type="button">
-        Next page
-      </button>
-      {errorContent ||
-        (isLoading ? (
-          <div>Loading students</div>
-        ) : data.length ? (
-          data.map((row: any) => (
-            <div key={row.studentId}>
-              {columns.map((column: any) => (
-                <div key={column.id}>{column.render?.(row[column.id], row) ?? row[column.id]}</div>
-              ))}
-            </div>
-          ))
-        ) : (
-          noDataText
-        ))}
-    </section>
-  ),
+  default: (props: any) => {
+    state.tableProps(props);
+    const {
+      data,
+      columns,
+      isLoading,
+      isSearch,
+      searchTerm,
+      searchFieldProps,
+      onServerSearch,
+      noDataText,
+      emptyAction,
+      errorContent,
+      filters,
+      onServerPagination,
+    } = props;
+    return (
+      <section aria-label="Student roster">
+        {isSearch && (
+          <input
+            {...searchFieldProps.inputProps}
+            value={searchTerm}
+            onChange={(event) => onServerSearch(event.target.value)}
+          />
+        )}
+        <button onClick={() => onServerPagination(2, 25)} type="button">
+          Next page
+        </button>
+        {errorContent ||
+          (isLoading ? (
+            <div>Loading students</div>
+          ) : data.length ? (
+            data.map((row: any) => (
+              <div key={row.studentId}>
+                {columns.map((column: any) => (
+                  <div key={column.id}>
+                    {column.render ? column.render(row[column.id] ?? '-', row) : row[column.id]}
+                  </div>
+                ))}
+              </div>
+            ))
+          ) : searchTerm || filters.length ? (
+            <span>No results found</span>
+          ) : (
+            <>
+              {noDataText}
+              {emptyAction}
+            </>
+          ))}
+      </section>
+    );
+  },
 }));
 vi.mock('src/components/student-feedback', () => ({
   StudentFeedback: ({ presentation, children }: any) => (
@@ -169,8 +216,12 @@ vi.mock('src/redux/student/records/student-records-api', () => ({
               { id: 'medium-1', name: 'English', parentId: 'board-1' },
               { id: 'medium-2', name: 'Gujarati', parentId: 'board-2' },
             ],
-            standards: [{ id: 'class-5', name: 'Class 5', parentId: 'medium-1' }],
-            divisions: [{ id: 'division-a', name: 'A', parentId: 'class-5' }],
+            standards: state.noClasses
+              ? []
+              : [{ id: 'class-5', name: 'Class 5', parentId: 'medium-1' }],
+            divisions: state.noDivisions
+              ? []
+              : [{ id: 'division-a', name: 'A', parentId: 'class-5' }],
           },
     isLoading: state.optionsLoading,
     isError: state.optionsError,
@@ -179,7 +230,11 @@ vi.mock('src/redux/student/records/student-records-api', () => ({
   useGetStudentRecordsDirectoryQuery: (input: any, options: any) => {
     const isLookup = Object.hasOwn(input, 'studentId');
     (isLookup ? state.selectionQuery : state.rosterQuery)(input, options);
-    const scopedStudent = { ...state.student, isCurrentAcademicYear: state.isCurrentAcademicYear };
+    const scopedStudent = {
+      ...state.student,
+      isCurrentAcademicYear: state.isCurrentAcademicYear,
+      ...(state.legacyGrOnly ? { grNumber: null, grNo: 42 } : {}),
+    };
     const student = state.masked
       ? {
           ...scopedStudent,
@@ -194,7 +249,9 @@ vi.mock('src/redux/student/records/student-records-api', () => ({
         options.skip || (!isLookup && state.rosterFetching)
           ? undefined
           : {
-              items: !isLookup || input.studentId === student.studentId ? [student] : [],
+              items: (isLookup ? input.studentId === student.studentId : !state.rosterEmpty)
+                ? [student]
+                : [],
               totalCount: 1,
             },
       isFetching: !isLookup && state.rosterFetching,
@@ -213,16 +270,27 @@ beforeEach(() => {
   state.nextUrl = '';
   state.rosterFetching = false;
   state.rosterError = false;
+  state.rosterEmpty = false;
   state.optionsLoading = false;
   state.optionsError = false;
+  state.noClasses = false;
+  state.noDivisions = false;
+  state.legacyGrOnly = false;
   state.masked = false;
   state.isCurrentAcademicYear = undefined;
   state.rosterQuery.mockClear();
+  state.tableProps.mockClear();
+  state.exportHook.mockClear();
   state.selectionQuery.mockClear();
 });
 
 it('shows table search, dependent academic filters and icon-only student actions', () => {
   render(<StudentCertificateWorkspace />);
+  expect(screen.queryByRole('link', { name: 'Student Records' })).not.toBeInTheDocument();
+  expect(state.tableProps.mock.lastCall?.[0].columns[0]).toMatchObject({
+    id: 'name',
+    rowHeader: true,
+  });
   expect(
     within(screen.getByRole('region', { name: 'Student roster' })).getByRole('textbox', {
       name: 'Search certificate students',
@@ -230,17 +298,155 @@ it('shows table search, dependent academic filters and icon-only student actions
   ).toBeInTheDocument();
   expect(screen.getByRole('combobox', { name: 'Board' })).toHaveValue('board-1');
   expect(screen.getByRole('combobox', { name: 'Medium' })).toHaveValue('medium-1');
-  expect(screen.getByRole('combobox', { name: 'Class' })).toBeEnabled();
-  expect(screen.getByRole('combobox', { name: 'Division' })).toBeDisabled();
+  expect(screen.getByRole('combobox', { name: 'Class' })).toHaveValue('class-5');
+  expect(screen.getByRole('combobox', { name: 'Division' })).toHaveValue('division-a');
+  expect(state.rosterQuery).toHaveBeenLastCalledWith(
+    expect.objectContaining({ standardId: 'class-5', divisionId: 'division-a' }),
+    { skip: false }
+  );
   expect(screen.getByText('Ravi Shah')).toBeInTheDocument();
+  expect(screen.getByText('Class 5 / A')).toBeInTheDocument();
   expect(
     screen.getByRole('button', { name: 'Generate certificate for Ravi Shah' })
   ).toHaveTextContent('');
   expect(
+    screen.getByRole('button', { name: 'Generate certificate for Ravi Shah' })
+  ).toHaveAttribute('title', 'Generate certificate');
+  expect(
+    screen.getByRole('button', { name: 'Generate certificate for Ravi Shah' })
+  ).toHaveAttribute('data-icon', 'mdi:certificate-outline');
+  expect(
     screen.getByRole('link', { name: 'View certificate history for Ravi Shah' })
   ).toHaveTextContent('');
+  expect(
+    screen.getByRole('link', { name: 'View certificate history for Ravi Shah' })
+  ).toHaveAttribute('title', 'View certificate history');
+  expect(
+    screen.getByRole('link', { name: 'View certificate history for Ravi Shah' })
+  ).toHaveAttribute('data-icon', 'mdi:history');
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(screen.queryByText(/History for/)).not.toBeInTheDocument();
+});
+
+it('lists only configured classes and divisions and clears each filter independently', () => {
+  state.params = 'class=class-5&division=division-a&search=Ravi&page=2';
+  const view = render(<StudentCertificateWorkspace />);
+  const classSelect = screen.getByRole('combobox', { name: 'Class' });
+  const divisionSelect = screen.getByRole('combobox', { name: 'Division' });
+  expect(
+    within(classSelect)
+      .getAllByRole('option')
+      .map((option) => option.textContent)
+  ).toEqual(['Class 5']);
+  expect(
+    within(divisionSelect)
+      .getAllByRole('option')
+      .map((option) => option.textContent)
+  ).toEqual(['A']);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Clear division filter' }));
+  view.rerender(<StudentCertificateWorkspace />);
+  expect(state.rosterQuery).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      standardId: 'class-5',
+      divisionId: undefined,
+      search: 'Ravi',
+      skipCount: 0,
+    }),
+    { skip: false }
+  );
+
+  fireEvent.change(divisionSelect, { target: { value: 'division-a' } });
+  view.rerender(<StudentCertificateWorkspace />);
+  expect(new URLSearchParams(state.params).get('division')).toBe('division-a');
+  fireEvent.click(screen.getByRole('button', { name: 'Clear class filter' }));
+  view.rerender(<StudentCertificateWorkspace />);
+  expect(state.rosterQuery).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      standardId: undefined,
+      divisionId: undefined,
+      search: 'Ravi',
+      skipCount: 0,
+    }),
+    { skip: false }
+  );
+  expect(divisionSelect).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Division filter help' })).toBeEnabled();
+});
+
+it('exports the entire matching certificate roster with the shared Columns and Export tools', () => {
+  state.params = 'search=Ravi&page=2&sort=name%20desc';
+  render(<StudentCertificateWorkspace />);
+  const [query] = state.rosterQuery.mock.lastCall!;
+  expect(state.exportHook).toHaveBeenLastCalledWith(
+    query,
+    expect.any(Array),
+    'Certificate student roster'
+  );
+  expect(state.tableProps.mock.lastCall?.[0]).toMatchObject({
+    showColumns: true,
+    showExport: true,
+    exportScope: 'all',
+    onExport: state.exportRoster,
+  });
+});
+
+it('shows a saved legacy GR and the standard placeholder for a missing roll number', () => {
+  state.legacyGrOnly = true;
+  render(<StudentCertificateWorkspace />);
+  expect(screen.getByText('42')).toBeVisible();
+  expect(screen.getByText('—')).toBeVisible();
+});
+
+it('uses the server-backed Class / Division column filter and preserves criteria during academic recovery', () => {
+  const criteria = [{ column: 'classDivision', operator: 'contains', value: 'Class 5' }];
+  const params = new URLSearchParams({
+    class: 'removed-class',
+    search: 'Ravi',
+    page: '2',
+    columnFilters: JSON.stringify(criteria),
+  });
+  state.params = params.toString();
+  const view = render(<StudentCertificateWorkspace />);
+  fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+  view.rerender(<StudentCertificateWorkspace />);
+  expect(state.rosterQuery).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      standardId: undefined,
+      search: 'Ravi',
+      skipCount: 0,
+      columnFilters: criteria,
+    }),
+    { skip: false }
+  );
+  expect(state.tableProps.mock.lastCall?.[0].columns).toContainEqual(
+    expect.objectContaining({ id: 'classDivision', isFilter: true, filterType: 'string' })
+  );
+});
+
+it('offers first-page recovery before the general filtered empty state', () => {
+  state.params = 'class=class-5&search=Ravi&page=3';
+  state.rosterEmpty = true;
+  const view = render(<StudentCertificateWorkspace />);
+  fireEvent.click(screen.getByRole('button', { name: 'First page' }));
+  view.rerender(<StudentCertificateWorkspace />);
+  expect(state.rosterQuery).toHaveBeenLastCalledWith(
+    expect.objectContaining({ standardId: 'class-5', search: 'Ravi', skipCount: 0 }),
+    { skip: false }
+  );
+});
+
+it('explains unavailable class and division options', () => {
+  state.noClasses = true;
+  const view = render(<StudentCertificateWorkspace />);
+  expect(screen.getByText('No classes are configured for this medium.')).toBeVisible();
+  expect(screen.getByRole('combobox', { name: 'Class' })).toBeDisabled();
+  state.noClasses = false;
+  state.noDivisions = true;
+  state.params = 'class=class-5';
+  view.rerender(<StudentCertificateWorkspace />);
+  expect(screen.getByText('No divisions are configured for this class.')).toBeVisible();
+  expect(screen.getByRole('combobox', { name: 'Division' })).toBeDisabled();
 });
 
 it('searches within the selected academic scope and returns to the first page', () => {
@@ -396,6 +602,11 @@ it('withholds rows during loading, invalid scope and request failure', () => {
   state.rosterError = true;
   view.rerender(<StudentCertificateWorkspace />);
   expect(screen.getByRole('alert')).toHaveTextContent('The student roster could not be loaded.');
+  expect(state.tableProps.mock.lastCall?.[0]).toMatchObject({
+    paginationMode: 'unknown',
+    paginationDisabled: true,
+    totalCount: undefined,
+  });
   expect(screen.queryByText('Ravi Shah')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Generate certificate/ })).not.toBeInTheDocument();
 });

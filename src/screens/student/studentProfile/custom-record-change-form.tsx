@@ -255,7 +255,12 @@ export function CustomRecordChangeForm({
         You do not have access to change these school details.
       </StudentFeedback>
     );
-  const FormContent = direct ? Scrollbar : Box;
+  const bounded =
+    direct &&
+    details.registrationSources.length === 1 &&
+    details.registrationSources[0].definition?.layoutType === 1;
+  const scrollWholeForm = direct && !bounded;
+  const FormContent = scrollWholeForm ? Scrollbar : Box;
   return (
     <Box
       id={formId}
@@ -277,8 +282,22 @@ export function CustomRecordChangeForm({
         fillContent={direct}
         flattenFieldset={direct}
       >
-        <FormContent {...(direct && { fillContent: true })}>
-          <Stack spacing={2} sx={direct ? { p: { xs: 1.5, sm: 2 }, flex: '1 0 auto' } : undefined}>
+        <FormContent
+          {...(scrollWholeForm && { fillContent: true })}
+          sx={
+            bounded
+              ? { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }
+              : undefined
+          }
+        >
+          <Stack
+            spacing={2}
+            sx={
+              direct
+                ? { p: { xs: 1.5, sm: 2 }, flex: bounded ? 1 : '1 0 auto', minHeight: 0 }
+                : undefined
+            }
+          >
             {!confirmSave && saveError}
             {form.submitCount > 0 && Object.keys(form.errors).length > 0 && (
               <StudentFeedback notificationKey="STU-0736" presentation="inline" severity="error">
@@ -313,7 +332,10 @@ export function CustomRecordChangeForm({
                 const values = sourceValues(form.values, source);
                 if (direct)
                   return (
-                    <Stack key={source.formInstanceId} sx={{ flex: '1 0 auto', minWidth: 0 }}>
+                    <Stack
+                      key={source.formInstanceId}
+                      sx={{ flex: bounded ? 1 : '1 0 auto', minHeight: 0, minWidth: 0 }}
+                    >
                       {source.differences
                         .filter(
                           (difference) =>
@@ -348,6 +370,7 @@ export function CustomRecordChangeForm({
                         studentId={studentId}
                         source={source}
                         values={values}
+                        bounded={bounded}
                         editing
                         busy={busy}
                         initialSectionId={initialSections?.[source.formInstanceId]}

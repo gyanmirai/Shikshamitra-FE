@@ -6,8 +6,8 @@ import type {
 } from 'src/redux/student/records/student-records-types';
 
 import { useDispatch } from 'react-redux';
-import { formatStudentName } from 'src/utils/format-student-name';
 import { useRef, useEffect, useCallback } from 'react';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { exportTable } from 'src/components/customizabaleTable/table-export';
 import { studentRecordsApi } from 'src/redux/student/records/student-records-api';
 
@@ -17,7 +17,8 @@ const nonDataColumns = new Set(['actions', 'selection', 'checkbox']);
 /** Export the complete server-filtered directory, independently of row selection and paging. */
 export function useStudentDirectoryExport(
   input: StudentDirectoryInput,
-  context: string[] = []
+  context: string[] = [],
+  tableTitle = 'Student List'
 ): (request: TableExportRequest) => Promise<void> {
   const dispatch = useDispatch<AppDispatch>();
   const currentInput = useRef(input);
@@ -114,7 +115,7 @@ export function useStudentDirectoryExport(
             classDivision:
               [student.standardName, student.divisionName].filter(Boolean).join(' / ') || '—',
           })),
-          tableTitle: 'Student List',
+          tableTitle,
           context: [
             ...capturedContext,
             `Population: ${captured.population ?? 'Active'}`,
@@ -130,6 +131,6 @@ export function useStudentDirectoryExport(
         signal?.removeEventListener('abort', cancel);
       }
     },
-    [dispatch]
+    [dispatch, tableTitle]
   );
 }

@@ -5,8 +5,6 @@ import type { StudentDirectoryItem } from 'src/redux/student/records/student-rec
 
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
-import { useRouter } from 'next/navigation';
-import { studentPaths } from 'src/constants/student-menu';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { Button, Typography, DialogActions } from '@mui/material';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
@@ -106,27 +104,11 @@ function DirectoryDocuments({
         onClose={onClose}
       />
     );
-  return <DirectoryCertificateFlow request={request} onClose={onClose} />;
-}
-
-function DirectoryCertificateFlow({
-  request,
-  onClose,
-}: {
-  request: DirectoryDocumentRequest;
-  onClose: () => void;
-}) {
-  const router = useRouter();
   return (
     <CertificateGenerationDrawer
       students={request.students}
       academicYearId={request.academicYearId}
       onClose={onClose}
-      onViewHistory={(studentId) => {
-        onClose();
-        const params = new URLSearchParams({ student: studentId, year: request.academicYearId });
-        router.push(`${studentPaths.records.certificates}?${params.toString()}`);
-      }}
     />
   );
 }

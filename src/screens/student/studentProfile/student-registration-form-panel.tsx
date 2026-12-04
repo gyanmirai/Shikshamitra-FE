@@ -83,6 +83,8 @@ export function StudentRegistrationFormPanel({
       : undefined;
   const denied = status === 401 || status === 403;
   const preparing = canEdit && (refreshing || (!ready && snapshot.isFetching));
+  const bounded = sources?.length === 1 && sources[0].definition?.layoutType === 1;
+  const ReadOnlyContent = bounded ? Stack : Scrollbar;
   const guard = useUnsavedNavigation(canEdit && dirty, {
     push: router.push,
     blockNavigation: busy || refreshing,
@@ -117,6 +119,7 @@ export function StudentRegistrationFormPanel({
           studentId={details.studentId}
           source={source}
           values={source.currentValues}
+          bounded={bounded}
           initialSectionId={currentSections.current[source.formInstanceId]}
         />
       ) : (
@@ -188,13 +191,17 @@ export function StudentRegistrationFormPanel({
               }}
             />
           ) : (
-            <Scrollbar
-              fillContent
+            <ReadOnlyContent
+              {...(!bounded && { fillContent: true })}
               role={preparing ? 'group' : undefined}
               aria-busy={preparing || undefined}
               aria-label={preparing ? 'Loading editable student form' : undefined}
+              sx={bounded ? { flex: 1, minHeight: 0 } : undefined}
             >
-              <Stack spacing={2} sx={{ p: { xs: 1.5, sm: 2 }, flex: '1 0 auto' }}>
+              <Stack
+                spacing={2}
+                sx={{ p: { xs: 1.5, sm: 2 }, flex: bounded ? 1 : '1 0 auto', minHeight: 0 }}
+              >
                 {canEdit && denied && (
                   <StudentFeedback notificationKey="STU-0778" presentation="inline" severity="info">
                     These details are no longer editable with your current access.
@@ -202,7 +209,7 @@ export function StudentRegistrationFormPanel({
                 )}
                 {readOnlyForms}
               </Stack>
-            </Scrollbar>
+            </ReadOnlyContent>
           )}
         </Stack>
       </Paper>

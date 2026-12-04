@@ -408,7 +408,7 @@ describe('AdmissionFeeSelectionPanel', () => {
     const footer = within(screen.getByLabelText('Payment Actions'));
     expect(footer.getByText('Total fees')).toBeVisible();
     expect(await footer.findByText('Enter remaining fee amounts')).toBeVisible();
-    expect(screen.getByText('110,000 assigned', { exact: false })).toBeVisible();
+    expect(screen.getByText('1,10,000 assigned', { exact: false })).toBeVisible();
     expect(screen.getByText('₹ 5,000–₹ 10,000 / month')).toBeVisible();
     expect(screen.queryByText('Aug 2026')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'View monthly breakdown for School Fees' }));
@@ -439,7 +439,7 @@ describe('AdmissionFeeSelectionPanel', () => {
     expect(schoolDates).toHaveAttribute('data-max', '2027-04-30');
     expect(schoolDates).toHaveValue('2026-07-01 to 2027-04-30');
     fireEvent.change(schoolDates, { target: { value: '2026-08-01 to 2026-10-31' } });
-    expect(screen.queryByText('110,000 assigned', { exact: false })).not.toBeInTheDocument();
+    expect(screen.queryByText('1,10,000 assigned', { exact: false })).not.toBeInTheDocument();
     expect(await screen.findByText('30,000 assigned', { exact: false })).toBeVisible();
     const schoolPeriod = expect.objectContaining({
       feeHeadId: 'school-fees',
