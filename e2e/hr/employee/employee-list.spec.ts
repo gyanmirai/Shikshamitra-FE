@@ -1,7 +1,7 @@
 /* eslint-disable import/no-extraneous-dependencies */
 import { test, expect } from '@playwright/test';
 
-import { employeeColumns, testIds } from './selectors';
+import { testIds, employeeColumns } from './selectors';
 import {
   table,
   firstDataRow,
