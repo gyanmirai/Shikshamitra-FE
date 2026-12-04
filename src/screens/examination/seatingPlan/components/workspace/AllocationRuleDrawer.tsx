@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { alpha, useTheme } from '@mui/material/styles';
+import CustomTooltip from 'src/components/custom-tooltip';
 import {
   Box,
   Chip,
@@ -14,8 +16,6 @@ import {
   IconButton,
   LinearProgress,
 } from '@mui/material';
-import CustomTooltip from 'src/components/custom-tooltip';
-import { GlobalIcons } from 'src/utils/icons';
 
 import type { AllocationStrategy, SeatingAllocationRules } from '../../types';
 
@@ -174,7 +174,7 @@ export default function AllocationRuleDrawer({ open, rules, onClose, onPreview, 
             {preview ? 'Allocation Ready' : 'Configure rules to automatically seat students'}
           </Typography>
         </Box>
-        <IconButton size="small" onClick={handleClose}>
+        <IconButton size="small" aria-label="Close allocation rules" onClick={handleClose}>
           <Iconify icon="mdi:close" width={18} />
         </IconButton>
       </Box>

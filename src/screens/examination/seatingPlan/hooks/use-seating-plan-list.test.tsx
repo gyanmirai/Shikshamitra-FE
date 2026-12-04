@@ -33,7 +33,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('src/redux/customQueryAndMutation', () => ({
   default: (args: unknown) => {
     mocks.request(args);
-    return { data: { items: [] }, isLoading: false, isFetching: false };
+    return { currentData: { items: [] }, isLoading: false, isFetching: false };
   },
 }));
 vi.mock('src/redux/academicAPI/ExaminationApi/ScheduleExamApi/seat-allocationApi', () => ({

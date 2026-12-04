@@ -17,6 +17,7 @@ import type { SeatingPlanListRow } from '../../types';
 interface Props {
   rows: SeatingPlanListRow[];
   isLoading?: boolean;
+  isRefreshing?: boolean;
   canAdd: boolean;
   emptyState: ReactNode;
   onPreview: (row: SeatingPlanListRow) => void;
@@ -26,6 +27,7 @@ interface Props {
 export default function SeatingPlanMobileList({
   rows,
   isLoading,
+  isRefreshing,
   canAdd,
   emptyState,
   onPreview,
@@ -44,7 +46,12 @@ export default function SeatingPlanMobileList({
   if (rows.length === 0) return emptyState;
 
   return (
-    <Stack component="section" aria-label="Examination seating plans" spacing={1}>
+    <Stack
+      component="section"
+      aria-label="Examination seating plans"
+      aria-busy={isRefreshing || undefined}
+      spacing={1}
+    >
       {rows.map((row) => {
         const action = getSeatingPlanPrimaryAction(row.status);
         const progress = Math.min(100, Math.max(0, row.progress));
@@ -102,7 +109,8 @@ export default function SeatingPlanMobileList({
                     color="inherit"
                     startIcon={<Iconify icon={action.icon} />}
                     onClick={() => onPrimaryAction(row)}
-                    sx={{ minHeight: 44 }}
+                    size="small"
+                    aria-label={`${action.label} for ${row.examName}`}
                   >
                     {action.label}
                   </Button>
@@ -112,7 +120,8 @@ export default function SeatingPlanMobileList({
                   variant="outlined"
                   startIcon={<Iconify icon="mdi:eye-outline" />}
                   onClick={() => onPreview(row)}
-                  sx={{ minHeight: 44 }}
+                  size="small"
+                  aria-label={`Preview seating for ${row.examName}`}
                 >
                   Preview details
                 </Button>

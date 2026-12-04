@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Box, Stack } from '@mui/material';
+import { Alert, Button } from '@mui/material';
 import { useResponsive } from 'src/hooks/use-responsive';
 import { academicPaths } from 'src/constants/academic-menu';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -13,6 +13,9 @@ import type { SeatingPlanListRow } from '../../types';
 interface Props {
   rows: SeatingPlanListRow[];
   isLoading?: boolean;
+  isRefreshing?: boolean;
+  isError?: boolean;
+  onRetry: () => void;
   canAdd: boolean;
   isFiltered: boolean;
   onClearFilter: () => void;
@@ -23,6 +26,9 @@ interface Props {
 export default function SeatingPlanTable({
   rows,
   isLoading,
+  isRefreshing,
+  isError,
+  onRetry,
   canAdd,
   isFiltered,
   onClearFilter,
@@ -34,11 +40,27 @@ export default function SeatingPlanTable({
     <SeatingPlanEmptyState isFiltered={isFiltered} onClearFilter={onClearFilter} />
   );
 
+  const loadError = isError ? (
+    <Alert
+      severity="error"
+      action={
+        <Button size="small" color="inherit" onClick={onRetry}>
+          Retry
+        </Button>
+      }
+    >
+      Could not load seating plans.
+    </Alert>
+  ) : undefined;
+
   if (isMobile) {
+    if (loadError) return loadError;
+
     return (
       <SeatingPlanMobileList
         rows={rows}
         isLoading={isLoading}
+        isRefreshing={isRefreshing}
         canAdd={canAdd}
         emptyState={emptyState}
         onPreview={onRowClick}
@@ -52,46 +74,31 @@ export default function SeatingPlanTable({
       tableId="seating-plan-table"
       tableTitle="Examination seating plans"
       noDataText={
-        <Stack alignItems="center" spacing={0.5}>
-          <Box component="span">
-            {isFiltered ? 'No seating plans match this status' : 'Seating Plan Data Not Found'}
-          </Box>
-          {isFiltered ? (
-            <Box
-              component="button"
-              type="button"
-              onClick={onClearFilter}
-              sx={{
-                border: 0,
-                p: 0,
-                bgcolor: 'transparent',
-                color: 'primary.main',
-                font: 'inherit',
-                fontWeight: 600,
-                cursor: 'pointer',
-                '&:hover': { textDecoration: 'underline' },
-              }}
-            >
-              Clear status filter
-            </Box>
-          ) : (
-            <Box
-              component={Link}
-              href={academicPaths.examination.schedule}
-              sx={{
-                color: 'primary.main',
-                fontWeight: 600,
-                textDecoration: 'none',
-                '&:hover': { textDecoration: 'underline' },
-              }}
-            >
-              Open examination schedule
-            </Box>
-          )}
-        </Stack>
+        isFiltered ? 'No seating plans match this status' : 'No exams are ready for seating'
+      }
+      emptyAction={
+        isFiltered ? (
+          <Button size="small" variant="outlined" onClick={onClearFilter}>
+            Clear status filter
+          </Button>
+        ) : (
+          <Button
+            component={Link}
+            href={academicPaths.examination.schedule}
+            size="small"
+            variant="outlined"
+          >
+            Open examination schedule
+          </Button>
+        )
       }
       isLoading={isLoading}
-      handleRowClick={(row) => onRowClick(row as SeatingPlanListRow)}
+      isRefreshing={isRefreshing}
+      errorContent={loadError}
+      getRowAction={(row) => ({
+        label: `Preview seating for ${row.examName}`,
+        onClick: () => onRowClick(row as SeatingPlanListRow),
+      })}
       columns={buildSeatingPlanColumns(canAdd, onPrimaryAction)}
       data={rows}
       wrapperProps={{

@@ -6,6 +6,7 @@ import { useSelector } from 'react-redux';
 import { varAlpha } from 'src/theme/styles';
 import { Label } from 'src/components/label';
 import { alpha } from '@mui/material/styles';
+import Skeleton from '@mui/material/Skeleton';
 import { GlobalIcons } from 'src/utils/icons';
 import { useReactToPrint } from 'react-to-print';
 import { Iconify } from 'src/components/iconify';
@@ -350,11 +351,12 @@ export default function QuestionPaperScreen() {
     options: { skip: !academicYearId },
   });
 
-  const { data: papers, isLoading: isFetching } = useQueryAndMutation({
+  const { currentData: papers, isFetching, error: papersError, refetch: retryPapers } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetQuestionPapersQuery,
     params: { academicYearId, page: 1, pageSize: 50 },
     options: { skip: !academicYearId },
+    popupConfig: { error: false },
   });
 
   const { data: paperSettings } = useQueryAndMutation({
@@ -364,11 +366,17 @@ export default function QuestionPaperScreen() {
     options: { skip: !academicYearId },
   });
 
-  const { data: preview, isLoading: previewLoading } = useQueryAndMutation({
+  const {
+    currentData: preview,
+    isFetching: previewLoading,
+    isError: previewError,
+    refetch: retryPreview,
+  } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetPaperPreviewQuery,
     params: { paperId: previewPaperId },
     options: { skip: !previewPaperId },
+    popupConfig: { error: false },
   });
 
   const { data: previewDetails } = useQueryAndMutation({
@@ -867,7 +875,10 @@ export default function QuestionPaperScreen() {
           tableTitle="School Question Papers"
           columns={paperColumns}
           data={filteredPapers}
-          isLoading={isFetching}
+          isLoading={isFetching && !papers}
+          isRefreshing={isFetching && Boolean(papers)}
+          error={papersError}
+          onRetry={retryPapers}
           wrapperProps={{ sx: { flex: 1, minHeight: 0 } }}
           tableContainerProps={{ sx: { height: '100%' } }}
           noDataText="No question papers found"
@@ -877,7 +888,16 @@ export default function QuestionPaperScreen() {
         />
       ) : (
         <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
-          {filteredPapers.length === 0 ? (
+          {papersError ? (
+            <Alert severity="error" action={<Button color="inherit" size="small" onClick={retryPapers}>Retry</Button>}>
+              Could not load question papers.
+            </Alert>
+          ) : isFetching && !papers ? (
+            <Stack spacing={1} aria-label="Loading question papers" aria-busy>
+              <Skeleton variant="rounded" height={120} />
+              <Skeleton variant="rounded" height={120} />
+            </Stack>
+          ) : filteredPapers.length === 0 ? (
             <EmptyContent title="No question papers found" sx={{ minHeight: 320 }} />
           ) : (
             <Stack direction="row" flexWrap="wrap" useFlexGap spacing={1.5}>
@@ -954,6 +974,8 @@ export default function QuestionPaperScreen() {
         printHtml={preview?.printHtml}
         sections={previewSections}
         isLoading={previewLoading}
+        isError={previewError}
+        onRetry={retryPreview}
         onClose={() => {
           setPreviewDrawerOpen(false);
           setPreviewPaperId(null);
@@ -963,18 +985,20 @@ export default function QuestionPaperScreen() {
       <CustomDialog
         open={Boolean(previewPaperId) && !previewDrawerOpen}
         handleClose={() => setPreviewPaperId(null)}
-        title={
-          <Stack direction="row" spacing={1} alignItems="center">
-            <Iconify icon="mdi:eye-outline" color="primary.main" width={22} />
-            <Typography variant="h6" fontWeight={700}>
-              Question Paper Print Preview
-            </Typography>
-          </Stack>
-        }
+        title="Question Paper Print Preview"
+        titleInfo="Review the print layout before printing or saving a PDF."
         maxWidth="lg"
         hasForm={false}
+        guardUnsavedChanges={false}
       >
         <DialogScrollContent sx={{ p: 0 }}>
+          {previewError ? (
+            <Alert severity="error" sx={{ m: 2 }} action={<Button size="small" color="inherit" onClick={retryPreview}>Retry</Button>}>
+              Could not load the print preview.
+            </Alert>
+          ) : previewLoading ? (
+            <Skeleton variant="rounded" height={520} sx={{ m: 2 }} aria-label="Loading print preview" />
+          ) : preview?.printHtml ? (
           <Scrollbar sx={{ maxHeight: 600, p: 3 }}>
             <Box
               ref={printRef}
@@ -988,27 +1012,26 @@ export default function QuestionPaperScreen() {
                 minHeight: 520,
                 boxShadow: (t) => `0 4px 20px 0 ${alpha(t.palette.grey[500], 0.1)}`,
               }}
-              dangerouslySetInnerHTML={{
-                __html:
-                  preview?.printHtml ||
-                  '<p style="text-align:center;padding:50px;color:#888;">Generating official print preview document…</p>',
-              }}
+              dangerouslySetInnerHTML={{ __html: preview.printHtml }}
             />
           </Scrollbar>
+          ) : (
+            <EmptyContent title="No print preview is available" />
+          )}
         </DialogScrollContent>
         <DialogActions sx={{ px: 3, py: 1.5, borderTop: '1px solid', borderColor: 'divider' }}>
-          <Button variant="outlined" color="inherit" onClick={() => setPreviewPaperId(null)}>
+          <Button size="small" variant="outlined" color="inherit" onClick={() => setPreviewPaperId(null)}>
             Close
           </Button>
           <Button
             variant="contained"
             color="primary"
             size="small"
-            disabled={previewLoading && !preview?.printHtml}
+            disabled={previewLoading || previewError || !preview?.printHtml}
             onClick={() => handlePrint()}
             startIcon={<Iconify icon="mdi:printer-outline" />}
           >
-            Print / Download PDF
+            Print or save PDF
           </Button>
         </DialogActions>
       </CustomDialog>

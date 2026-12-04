@@ -20,6 +20,7 @@ import {
 import QuizPortal from '../quizPortal';
 import QuizTable from './components/activeQuizTable';
 import AddNewQuiz from './components/quizFormComponent';
+import { useExaminationDiscardGuard } from '../../use-examination-discard-guard';
 
 const ActiveQuiz = () => {
   const { currentMedium } = useSelector((state: RootState) => state.globalState);
@@ -64,17 +65,19 @@ const ActiveQuiz = () => {
     deleteQuizDialog.onTrue();
   };
 
-  const handleClose = (_e: any, isSubmit?: boolean) => {
-    if (isSubmit || (isChanges && window.confirm('Are u sure to leave this page ?'))) {
-      addQuizDialog.onFalse();
-      setEditData(null);
-      setOpen(false);
-      dispatch(setIsChanges(false));
-    } else if (!isChanges) {
-      setOpen(false);
-      setEditData(null);
-      addQuizDialog.onFalse();
-    }
+  const closeForm = () => {
+    addQuizDialog.onFalse();
+    setEditData(null);
+    setOpen(false);
+    dispatch(setIsChanges(false));
+  };
+  const formClose = useExaminationDiscardGuard(
+    addQuizDialog.value && isChanges,
+    'Your unsaved changes to this quiz will be lost.'
+  );
+  const handleClose = (_event?: unknown, submitted?: boolean) => {
+    if (submitted) closeForm();
+    else formClose.requestNavigation(closeForm);
   };
 
   return (
@@ -123,18 +126,24 @@ const ActiveQuiz = () => {
         maxWidth="lg"
         open={addQuizDialog.value}
         handleClose={() => handleClose(null, false)}
-        title={editData ? 'Update Quiz' : 'New Quiz'}
+        title={editData ? 'Edit Quiz' : 'Add Quiz'}
+        titleInfo="Set up the quiz and manage its questions."
+        hasForm={false}
+        guardUnsavedChanges={false}
       >
         <AddNewQuiz dialog={addQuizDialog} onClose={handleClose} editData={editData} />
       </CustomDialog>
+
+      {formClose.confirmation}
 
       <ConfirmDialog
         open={deleteQuizDialog.value}
         onClose={() => {
           deleteQuizDialog.onFalse();
         }}
-        title="Delete"
-        content="Are you sure you want to Delete Quiz?"
+        title="Delete Quiz?"
+        icon="error"
+        content="This removes the selected quiz from the quiz list."
         action={
           <Button
             startIcon={<Iconify icon={GlobalIcons.delete} />}

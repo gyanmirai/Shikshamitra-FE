@@ -18,6 +18,7 @@ import CustomSelect from 'src/components/custom-select';
 import CancelButton from 'src/components/cancel-button';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
+import { EmptyContent } from 'src/components/empty-content';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { academicPermissions } from 'src/constants/academic-menu';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -35,12 +36,22 @@ import {
   TimetableSettingsSummaryCards,
 } from 'src/components/timetable-settings-summary-cards/TimetableSettingsSummaryCards';
 import {
+  useGetResultHeaderQuery,
+  useFreezeResultMutation,
+  usePublishResultMutation,
+  useGenerateResultMutation,
+  useGetResultReadinessQuery,
+  useGetStudentResultDetailsQuery,
+} from 'src/redux/academicAPI/ExaminationApi/ResultApi/resultApi';
+import {
   Box,
   Card,
+  Alert,
   Stack,
   Button,
   Divider,
   Tooltip,
+  Skeleton,
   TextField,
   Accordion,
   IconButton,
@@ -51,14 +62,6 @@ import {
   AccordionSummary,
   AccordionDetails,
 } from '@mui/material';
-import {
-  useGetResultHeaderQuery,
-  useFreezeResultMutation,
-  usePublishResultMutation,
-  useGenerateResultMutation,
-  useGetResultReadinessQuery,
-  useGetStudentResultDetailsQuery,
-} from 'src/redux/academicAPI/ExaminationApi/ResultApi/resultApi';
 
 import { buildStudentResultDocumentTitle } from './resultPrintUtils';
 import { getExamMonthRange, getDefaultExamMonth } from '../exam-month-filter';
@@ -365,11 +368,12 @@ export function StudentDetailsDialog({
 }: StudentDialogProps) {
   const studentId = row?.StudentId || row?.studentId || '';
   const printRef = useRef<HTMLDivElement>(null);
-  const { data, isLoading } = useQueryAndMutation({
+  const { currentData: data, isFetching, isError, refetch } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetStudentResultDetailsQuery,
     params: { examId, studentId },
     options: { skip: !open || !examId || !studentId },
+    popupConfig: { error: false },
   });
   const printDocumentTitle = buildStudentResultDocumentTitle(
     data?.studentName,
@@ -593,47 +597,35 @@ export function StudentDetailsDialog({
 
   if (!row) return null;
 
-  if (isLoading || !data) {
+  if (!data || isError) {
+    const isLoadingDetails = isFetching && !isError;
     return (
       <CustomDialog
         open={open}
         handleClose={onClose}
-        title={
-          <Box
-            display="flex"
-            flexDirection="row"
-            gap={1}
-            alignItems="center"
-            component="span"
-            sx={{ fontWeight: 'normal' }}
-          >
-            <Box component="span" sx={{ fontWeight: 700, fontSize: '1.15rem' }}>
-              Loading Result Details
-            </Box>
-            <CustomTooltip
-              arrow
-              placement="right"
-              title="Fetching detailed student result card and marks performance breakdown."
-            >
-              <Iconify
-                icon={GlobalIcons.info}
-                sx={{ cursor: 'pointer' }}
-                color="info.main"
-                width={16}
-                height={16}
-              />
-            </CustomTooltip>
-          </Box>
-        }
-        maxWidth="xs"
+        title="Student Result"
+        titleInfo="Review the student's marks and result for this exam."
+        maxWidth="lg"
         hasForm={false}
+        guardUnsavedChanges={false}
       >
-        <DialogScrollContent sx={{ p: 3, textAlign: 'center' }}>
-          <Typography variant="body2" color="text.secondary" mb={2}>
-            Loading student result details...
-          </Typography>
-          <LinearProgress />
+        <DialogScrollContent>
+          {isLoadingDetails ? (
+            <Stack spacing={2} aria-busy aria-label="Loading student result">
+              <Skeleton variant="rounded" height={88} />
+              <Skeleton variant="rounded" height={180} />
+            </Stack>
+          ) : isError ? (
+            <Alert severity="error" action={<Button size="small" color="inherit" onClick={refetch}>Retry</Button>}>
+              Could not load the student result.
+            </Alert>
+          ) : (
+            <EmptyContent title="No result is available for this student" />
+          )}
         </DialogScrollContent>
+        <DialogActions>
+          <CancelButton buttonText="Close" onClick={onClose} />
+        </DialogActions>
       </CustomDialog>
     );
   }
@@ -1221,7 +1213,7 @@ export function StudentDetailsDialog({
             <CustomizableTable
               tableTitle="Student Subject Results"
               tableId="student-subject-results-table"
-              isLoading={isLoading}
+              isRefreshing={isFetching}
               noDataText="No subject marks details available."
               columns={subjectColumns}
               data={subjects}
@@ -1421,14 +1413,6 @@ const ResultCreation = (_props: TabComponentType) => {
     setPreviewResult(null);
   }, [monthOptions]);
 
-  // Auto-load results when all filters are selected
-  useEffect(() => {
-    if (classes && division && examId) {
-      handleLoadResults();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [examId]);
-
   // ─── Exams dropdown ────────────────────────────────────────────────────
   const {
     data: examData,
@@ -1451,13 +1435,14 @@ const ResultCreation = (_props: TabComponentType) => {
 
   // ─── Preview API ───────────────────────────────────────────────────────
   const [previewResult, setPreviewResult] = useState<PreviewData | null>(null);
+  const latestPreviewRequest = useRef<string | null>(null);
 
-  const [previewReport, { isLoading: isPreviewLoading }] = useQueryAndMutation<
+  const [previewReport, { isLoading: isPreviewLoading, error: previewError, reset: resetPreviewReport }] = useQueryAndMutation<
     typeof usePreviewAcademicReportMutation
   >({
     type: 'mutation',
     currentQueryAndMutation: usePreviewAcademicReportMutation,
-    popupConfig: { error: true, errorMessage: 'Failed to load results. Please try again.' },
+    popupConfig: { error: false },
   });
 
   const allFiltersSet = !!(classes && division && examId);
@@ -1507,20 +1492,30 @@ const ResultCreation = (_props: TabComponentType) => {
     popupConfig: { error: true, errorMessage: 'Failed to freeze result.' },
   });
 
+  // The table keeps the previous preview during a same-scope refresh.
   const handleLoadResults = useCallback(async () => {
     if (!allFiltersSet) return;
-    try {
-      const result = await (previewReport as any)({
-        reportType: ExamReportApiTypeMap[ExamReportTitle.ResultWithAllSubjectList],
-        page: 1,
-        pageSize: 500,
-        filters: { classIds: [classes], divisionIds: [division], examId },
-      });
-      if (result?.data) setPreviewResult(result.data as PreviewData);
-    } catch {
-      // handled by popupConfig
+    const request = previewReport({
+      reportType: ExamReportApiTypeMap[ExamReportTitle.ResultWithAllSubjectList],
+      page: 1,
+      pageSize: 500,
+      filters: { classIds: [classes], divisionIds: [division], examId },
+    });
+    latestPreviewRequest.current = request.requestId;
+    const result = await request;
+    if (result.data && latestPreviewRequest.current === request.requestId) {
+      setPreviewResult(result.data as PreviewData);
     }
   }, [allFiltersSet, previewReport, classes, division, examId]);
+
+  useEffect(() => {
+    resetPreviewReport();
+    setPreviewResult(null);
+    handleLoadResults();
+    return () => {
+      latestPreviewRequest.current = null;
+    };
+  }, [handleLoadResults, resetPreviewReport]);
 
   const handleGenerate = useCallback(async () => {
     if (!canGenerate || !allFiltersSet) return;
@@ -1731,6 +1726,7 @@ const ResultCreation = (_props: TabComponentType) => {
       render: (_: any, row: any) => (
         <Tooltip title="View full result">
           <IconButton
+            aria-label={`View result for ${row.StudentName || row.studentName || 'student'}`}
             size="small"
             onClick={() => handleViewStudent(row)}
             sx={{
@@ -1802,7 +1798,7 @@ const ResultCreation = (_props: TabComponentType) => {
 
   // ─── Render ────────────────────────────────────────────────────────────
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, minWidth: 0 }}>
       {/* Breadcrumbs */}
       <CustomBreadcrumbs
         sx={{ mb: 1 }}
@@ -2115,22 +2111,13 @@ const ResultCreation = (_props: TabComponentType) => {
         tableTitle="Results"
         tableId="result-creation-table"
         noDataText={
-          !allFiltersSet ? (
-            <Box display="flex" flexDirection="column" alignItems="center" gap={1} py={4}>
-              <Typography variant="body2" color="text.disabled">
-                Select class, division and exam to view results
-              </Typography>
-            </Box>
-          ) : (
-            <Box display="flex" flexDirection="column" alignItems="center" gap={1} py={4}>
-              <Typography variant="body2" color="text.disabled">
-                No results found for the selected filters.
-              </Typography>
-            </Box>
-          )
+          allFiltersSet ? 'No results found for the selected filters' : 'Select a class, division, and exam to view results'
         }
         totalCount={previewResult?.totalCount}
-        isLoading={isPreviewLoading}
+        isLoading={isPreviewLoading && !previewResult}
+        isRefreshing={isPreviewLoading && Boolean(previewResult)}
+        error={allFiltersSet ? previewError : undefined}
+        onRetry={handleLoadResults}
         columns={tableColumns.length > 0 ? tableColumns : placeholderColumns}
         data={tableData as any[]}
       />

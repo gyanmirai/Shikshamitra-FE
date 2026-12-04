@@ -30,7 +30,7 @@ export function GuidedSeatingPageShell({
   return (
     <Box sx={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
       <CustomBreadcrumbs
-        heading={isPublished ? 'Published seating' : 'Seating plan workspace'}
+        heading={isPublished ? 'Published Seating' : 'Seating Plan Workspace'}
         description={
           isPublished
             ? 'Inspect the final room and seat assignments for this examination.'
@@ -41,8 +41,8 @@ export function GuidedSeatingPageShell({
         links={[
           { name: 'Academics', href: academicPaths.dashboard },
           { name: 'Examination' },
-          { name: 'Seating plan', href: listUrl },
-          { name: isPublished ? 'Published seating' : 'Guided setup' },
+          { name: 'Seating Plan', href: listUrl },
+          { name: isPublished ? 'Published Seating' : 'Guided Setup' },
         ]}
       />
       {children}

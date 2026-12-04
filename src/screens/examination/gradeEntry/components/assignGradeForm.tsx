@@ -9,11 +9,11 @@ import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
-import { useId, useRef, useMemo, useState } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { FormSectionCard } from 'src/components/form-section-card';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { useId, useRef, useMemo, useState, useEffect } from 'react';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 import { useGetGradeScalingByIdQuery } from 'src/redux/academicAPI/ExaminationApi/examSetting/grade-scalling-api';
 import { useUpdateStudentMarksMutation } from 'src/redux/academicAPI/ExaminationApi/RecordMarksApi/recordMarksApi';
@@ -98,12 +98,13 @@ const QUICK_TEMPLATES = [
   'Can Do Better. With focused preparation and consistent effort, improvement is expected.',
 ];
 
-const AssignGrade: React.FC<IAssignGradeProps> = ({
+const AssignGrade: React.FC<IAssignGradeProps & { onBusyChange?: (busy: boolean) => void }> = ({
   onClose,
   data,
   className,
   divisionName,
-}: IAssignGradeProps) => {
+  onBusyChange,
+}: IAssignGradeProps & { onBusyChange?: (busy: boolean) => void }) => {
   const attendanceLabelId = useId();
   const marksInputRef = useRef<HTMLInputElement>(null);
   const templateBtnRef = useRef<HTMLButtonElement>(null);
@@ -198,6 +199,12 @@ const AssignGrade: React.FC<IAssignGradeProps> = ({
       }
     },
   });
+
+  const isBusy = isUpdateLoading || formik.isSubmitting;
+  useEffect(() => {
+    onBusyChange?.(isBusy);
+    return () => onBusyChange?.(false);
+  }, [isBusy, onBusyChange]);
 
   const totalMarks = Number(formik.values.totalMarks) || 0;
   const marksValue = Number(formik.values.marks);
@@ -578,6 +585,7 @@ const AssignGrade: React.FC<IAssignGradeProps> = ({
               variant="outlined"
               color="inherit"
               startIcon={<Iconify icon={GlobalIcons.cancel} />}
+              disabled={isBusy}
               onClick={() => onClose?.(null, false)}
             >
               Cancel
@@ -585,7 +593,8 @@ const AssignGrade: React.FC<IAssignGradeProps> = ({
             <LoadingButton
               size="small"
               variant="contained"
-              loading={isUpdateLoading}
+              loading={isBusy}
+              color="inherit"
               onClick={(e: any) => formik.handleSubmit(e)}
               startIcon={
                 <Iconify
@@ -595,7 +604,7 @@ const AssignGrade: React.FC<IAssignGradeProps> = ({
                 />
               }
             >
-              {data?.marks ? 'Update' : 'Submit'}
+              Submit
             </LoadingButton>
           </DialogActions>
         </Box>

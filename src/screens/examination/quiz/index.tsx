@@ -4,10 +4,10 @@ import type { RootState } from 'src/redux/store';
 
 import React, { useState } from 'react';
 import { Iconify } from 'src/components/iconify';
-import { Box, Card, Button } from '@mui/material';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useSelector, useDispatch } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
+import { Box, Card, Alert, Button } from '@mui/material';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { useConfirmWithUndo } from 'src/hooks/useConfirmWithUndo';
@@ -16,6 +16,7 @@ import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import quizTableData from 'src/json/academic/examination/quizTableData.json';
 
 import QuizPortal from '../quizManagement/quizPortal';
+import { useExaminationDiscardGuard } from '../use-examination-discard-guard';
 import QuizTable from '../quizManagement/activeQuiz/components/activeQuizTable';
 import AddNewQuiz from '../quizManagement/activeQuiz/components/quizFormComponent';
 
@@ -79,19 +80,20 @@ const QuizManagement = (props: TabComponentType) => {
    * @param _e - Event object (unused)
    * @param isSubmit - Boolean indicating if form was submitted successfully
    */
-  const handleClose = (_e: any, isSubmit?: boolean) => {
-    if (isSubmit || (isChanges && window.confirm('Are you sure to leave this page?'))) {
-      setOpen(false);
-      addNewQuiz.onFalse();
-      viewResultDialog.onFalse();
-      dispatch(setIsChanges(false));
-      setSelectedQuiz(null);
-    } else if (!isChanges) {
-      setOpen(false);
-      addNewQuiz.onFalse();
-      setSelectedQuiz(null);
-      viewResultDialog.onFalse();
-    }
+  const closeForm = () => {
+    setOpen(false);
+    addNewQuiz.onFalse();
+    viewResultDialog.onFalse();
+    setSelectedQuiz(null);
+    dispatch(setIsChanges(false));
+  };
+  const formClose = useExaminationDiscardGuard(
+    open && isChanges,
+    'Your unsaved changes to this quiz will be lost.'
+  );
+  const handleClose = (_event?: unknown, submitted?: boolean) => {
+    if (submitted) closeForm();
+    else formClose.requestNavigation(closeForm);
   };
 
   return attemptQuizDialog.value ? (
@@ -171,6 +173,7 @@ const QuizManagement = (props: TabComponentType) => {
         />
       )}
 
+      <Alert severity="info" sx={{ mb: 1 }}>The quiz list uses sample records.</Alert>
       {open ? (
         <Card sx={{ height: '100%', boxShadow: 'var(--shadows-4)', mt: 2 }}>
           <AddNewQuiz
@@ -210,13 +213,16 @@ const QuizManagement = (props: TabComponentType) => {
         />
       )}
 
+      {formClose.confirmation}
+
       <ConfirmDialog
         open={deleteDialog.value}
         onClose={() => {
           deleteDialog.onFalse();
           setSelectedQuiz(null);
         }}
-        title="Delete"
+        title="Delete Quiz?"
+        icon="error"
         content={
           <>
             Are you sure you want to delete the quiz <strong>{selectedQuiz?.quizTitle}</strong>?
@@ -231,7 +237,7 @@ const QuizManagement = (props: TabComponentType) => {
               handleDelete(selectedQuiz?.id);
             }}
           >
-            Yes
+            Delete quiz
           </Button>
         }
       />

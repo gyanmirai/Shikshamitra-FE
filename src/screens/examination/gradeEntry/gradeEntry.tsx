@@ -67,6 +67,7 @@ import GradeEntryTable from './components/GradeEntryTable';
 import { GradeEntryInsights } from './components/GradeEntryInsights';
 import { BulkGradeEntryToolbar } from './components/BulkGradeEntryToolbar';
 import { GradeEntryReviewDialog } from './components/GradeEntryReviewDialog';
+import { useExaminationDiscardGuard } from '../use-examination-discard-guard';
 import { GradeEntryToolbarActions } from './components/GradeEntryToolbarActions';
 import { ImportMarksPreviewDialog } from './components/ImportMarksPreviewDialog';
 import {
@@ -89,7 +90,6 @@ const GradeEntry = (props: TabComponentType) => {
     permissions,
     `${academicPermissions.examination.recordMarks}.Add`
   );
-  const dialog = useBoolean();
   const { searchParams } = props;
 
   const [subject, setSubject] = useState(searchParams?.subject ? searchParams?.subject : '');
@@ -292,7 +292,6 @@ const GradeEntry = (props: TabComponentType) => {
 
   const viewSubmissionDialog = useBoolean();
   const publishMarksDialog = useBoolean();
-  const bulkGradeDialog = useBoolean();
 
   // Review & Verification Workflow Dialogs
   const importMarksDialog = useBoolean();
@@ -693,27 +692,20 @@ const GradeEntry = (props: TabComponentType) => {
   const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
   const dispatch = useDispatch();
 
-  const handleClose = (_e: any, isSubmit?: boolean) => {
-    const resetState = () => {
-      setTimeout(() => {
-        setSelectedStudent(null);
-        dispatch(setIsChanges(false));
-      }, 200);
-    };
-
-    if (isSubmit || (isChanges && window.confirm('Are you sure you want to leave this page?'))) {
-      viewSubmissionDialog.onFalse();
-      dialog.onFalse();
-      bulkGradeDialog.onFalse();
-      resetState();
-    } else if (!isChanges) {
-      viewSubmissionDialog.onFalse();
-      dialog.onFalse();
-      bulkGradeDialog.onFalse();
-      setTimeout(() => {
-        setSelectedStudent(null);
-      }, 200);
-    }
+  const [isStudentFormBusy, setIsStudentFormBusy] = useState(false);
+  const closeStudentForm = () => {
+    viewSubmissionDialog.onFalse();
+    setSelectedStudent(null);
+    dispatch(setIsChanges(false));
+  };
+  const studentFormClose = useExaminationDiscardGuard(
+    viewSubmissionDialog.value && isChanges,
+    'Your unsaved marks and feedback for this student will be lost.',
+    viewSubmissionDialog.value && isStudentFormBusy
+  );
+  const handleClose = (_event?: unknown, submitted?: boolean) => {
+    if (submitted) closeStudentForm();
+    else studentFormClose.requestNavigation(closeStudentForm);
   };
 
   const actions = useCallback(
@@ -726,7 +718,7 @@ const GradeEntry = (props: TabComponentType) => {
             placement="left"
           >
             <span>
-              <IconButton size="small" disabled>
+              <IconButton size="small" disabled aria-label={`Marks locked for ${row.studentName}`}>
                 <Iconify icon="solar:lock-bold" width={18} sx={{ color: 'text.disabled' }} />
               </IconButton>
             </span>
@@ -1092,39 +1084,12 @@ const GradeEntry = (props: TabComponentType) => {
         {/* Dialogs and drawers */}
         <CustomDialog
           open={canManageMarks && viewSubmissionDialog.value}
-          handleClose={() => {
-            viewSubmissionDialog.onFalse();
-            setTimeout(() => {
-              setSelectedStudent(null);
-            }, 200);
-          }}
-          title={
-            <Box
-              display="flex"
-              flexDirection="row"
-              gap={1}
-              alignItems="center"
-              component="span"
-              sx={{ fontWeight: 'normal' }}
-            >
-              <Box component="span" sx={{ fontWeight: 700, fontSize: '1.15rem' }}>
-                {selectedStudent?.status === 1 ? 'Update Marks' : 'Assign Marks'}
-              </Box>
-              <CustomTooltip
-                arrow
-                placement="right"
-                title="Enter or update the marks and feedback remarks for the selected student."
-              >
-                <Iconify
-                  icon={GlobalIcons.info}
-                  sx={{ cursor: 'pointer' }}
-                  color="info.main"
-                  width={16}
-                  height={16}
-                />
-              </CustomTooltip>
-            </Box>
-          }
+          handleClose={() => handleClose()}
+          hasForm={false}
+          guardUnsavedChanges={false}
+          disableClose={isStudentFormBusy}
+          title={selectedStudent?.status === 1 ? 'Update Marks' : 'Assign Marks'}
+          titleInfo="Enter attendance, marks, and feedback for the selected student."
           maxWidth="sm"
         >
           <AssignGrade
@@ -1132,8 +1097,10 @@ const GradeEntry = (props: TabComponentType) => {
             className={allClass.find((item) => item.id === classes)?.name}
             divisionName={allDivision.find((item) => item.id === division)?.name}
             onClose={handleClose}
+            onBusyChange={setIsStudentFormBusy}
           />
         </CustomDialog>
+        {studentFormClose.confirmation}
 
         <ImportMarksPreviewDialog
           open={canManageMarks && importMarksDialog.value}
@@ -1360,7 +1327,7 @@ const GradeEntry = (props: TabComponentType) => {
           maxWidth="xs"
           hasForm={false}
         >
-          <DialogScrollContent onSubmit={handleRequestChanges}>
+          <DialogScrollContent>
             <TextField
               id="reviewer-note-input"
               name="reviewer-note"
@@ -1437,7 +1404,7 @@ const GradeEntry = (props: TabComponentType) => {
           maxWidth="xs"
           hasForm={false}
         >
-          <DialogScrollContent onSubmit={handleUnlockMarks}>
+          <DialogScrollContent>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2, pt: 1 }}>
               Are you sure you want to unlock published marks? Provide an unlock reason for audit
               trail:
@@ -1485,12 +1452,16 @@ const GradeEntry = (props: TabComponentType) => {
         <ConfirmDialog
           open={Boolean(pendingFilterSwitch)}
           onClose={() => setPendingFilterSwitch(null)}
-          title="Unsaved Changes Detected"
-          content="You have unsaved changes in this page. Switching the filter scope will discard all unsaved edits. Do you want to proceed?"
+          title="Discard Unsaved Changes?"
+          icon="warning"
+          cancelText="Keep editing"
+          content="Changing the selection will discard unsaved marks in this table."
           action={
             <Button
               variant="contained"
               color="error"
+              size="small"
+              startIcon={<Iconify icon={GlobalIcons.delete} /> }
               onClick={() => {
                 if (pendingFilterSwitch) {
                   applyFilter(pendingFilterSwitch.type, pendingFilterSwitch.value);
@@ -1498,7 +1469,7 @@ const GradeEntry = (props: TabComponentType) => {
                 }
               }}
             >
-              Discard & Switch
+              Discard changes
             </Button>
           }
         />
@@ -1508,7 +1479,8 @@ const GradeEntry = (props: TabComponentType) => {
           onClose={() => {
             publishMarksDialog.onFalse();
           }}
-          title="Publish Marks"
+          title="Publish Marks?"
+          icon="warning"
           content={
             <>
               Are you sure you want to publish marks for{' '}
@@ -1524,7 +1496,7 @@ const GradeEntry = (props: TabComponentType) => {
               startIcon={<Iconify icon={GlobalIcons.publish} />}
               onClick={handlePublishMarks}
             >
-              Publish & Lock
+              Publish and lock
             </LoadingButton>
           }
         />
