@@ -8,10 +8,11 @@ import { useMemo, useState, useEffect } from 'react';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { Box, Paper, Stack, Button, Typography } from '@mui/material';
+import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { studentPaths, studentPermissions } from 'src/constants/student-menu';
+import { CustomDateRangePicker } from 'src/components/custom-date-range-picker';
 import {
   useGetStudentBirthdaysQuery,
   useGetStudentBirthdayOptionsQuery,
@@ -20,13 +21,14 @@ import {
 import { directoryScope } from './student-directory-scope';
 import { birthdayColumns } from './student-birthday-columns';
 import { recordsQueryUrl, positivePageValue } from './records-url-state';
-import StudentBirthdayPeriodFilter from './student-birthday-period-filter';
 import StudentDirectoryAcademicFilters from './student-directory-academic-filters';
 import {
+  parseBirthdayDate,
   readBirthdayPeriod,
-  formatBirthdayDate,
+  birthdayPresetDates,
   birthdaySchoolClock,
   getBirthdayDateRange,
+  birthdayDateShortcuts,
 } from './student-birthday-filters';
 
 const PAGE_SIZES = [10, 25, 50, 100];
@@ -222,12 +224,11 @@ export default function StudentBirthdays() {
     feedback = <Typography role="status">Choose a valid date range to view birthdays.</Typography>;
   }
 
-  const rangeLabel =
-    roster?.startDate === roster?.endDate
-      ? formatBirthdayDate(roster?.startDate, 'ddd, DD MMM YYYY')
-      : [roster?.startDate, roster?.endDate]
-          .map((date) => formatBirthdayDate(date, 'DD MMM YYYY'))
-          .join(' – ');
+  const referenceDate = parseBirthdayDate(isCustom ? schoolDay : roster?.schoolDate ?? schoolDay);
+  const pickerDates =
+    isCustom || !referenceDate ? customRange.dates : birthdayPresetDates(period, referenceDate);
+  const loadingRoster = ready && !roster && !query.isError;
+  const refreshingRoster = Boolean(roster && (query.isFetching || options.isFetching));
 
   return (
     <Box
@@ -251,35 +252,45 @@ export default function StudentBirthdays() {
           { name: 'Birthday' },
         ]}
       />
-      <Paper variant="outlined" sx={{ p: 1, borderRadius: 2, flexShrink: 0 }}>
+      <Paper
+        variant="outlined"
+        role="group"
+        aria-label="Birthday filters"
+        sx={{ p: 1, borderRadius: 2, flexShrink: 0 }}
+      >
         <StudentDirectoryAcademicFilters
           scope={scope}
           options={visibleOptions}
+          includeAllDivisions={false}
           isLoading={bootingOptions || resetForYear}
           disabled={
-            !canView || !academicYearId || options.isError || bootingOptions || resetForYear
+            restricted || !academicYearId || options.isError || bootingOptions || resetForYear
           }
           onChange={(changes) => update({ ...changes, page: undefined })}
-        />
+        >
+          <Box sx={{ flex: { sm: '0 1 248px' }, minWidth: 0 }}>
+            <CustomDateRangePicker
+              label="Birthday dates"
+              dateFormat="DD/MM/YYYY"
+              referenceDate={referenceDate ?? undefined}
+              value={pickerDates}
+              showShortcuts
+              shortcuts={referenceDate ? birthdayDateShortcuts(referenceDate) : undefined}
+              error={isCustom && Boolean(customRange.error)}
+              helperText={isCustom ? customRange.error : undefined}
+              disabled={restricted || !academicYearId}
+              onChange={([start, end]) =>
+                update({
+                  period: 'custom',
+                  startDate: start?.isValid() ? start.format('YYYY-MM-DD') : undefined,
+                  endDate: end?.isValid() ? end.format('YYYY-MM-DD') : undefined,
+                  page: undefined,
+                })
+              }
+            />
+          </Box>
+        </StudentDirectoryAcademicFilters>
       </Paper>
-      <StudentBirthdayPeriodFilter
-        period={period}
-        dates={customRange.dates}
-        error={customRange.error}
-        schoolDate={roster?.schoolDate ?? schoolDay}
-        rangeLabel={roster ? rangeLabel : undefined}
-        disabled={restricted || !academicYearId}
-        onPeriodChange={(value) =>
-          update({ period: value === 'today' ? undefined : value, page: undefined })
-        }
-        onDateChange={([start, end]) =>
-          update({
-            startDate: start?.isValid() ? start.format('YYYY-MM-DD') : undefined,
-            endDate: end?.isValid() ? end.format('YYYY-MM-DD') : undefined,
-            page: undefined,
-          })
-        }
-      />
       <Box
         sx={{
           display: 'flex',
@@ -326,10 +337,8 @@ export default function StudentBirthdays() {
             })
           }
           externalFiltersActive={scopeSelected}
-          isLoading={
-            bootingOptions || resetForYear || clampingPage || (ready && !roster && query.isFetching)
-          }
-          isRefreshing={Boolean(roster && query.isFetching)}
+          isLoading={!restricted && (bootingOptions || resetForYear || clampingPage || loadingRoster)}
+          isRefreshing={refreshingRoster}
           errorContent={feedback}
           noDataText={
             page > 0 ? (

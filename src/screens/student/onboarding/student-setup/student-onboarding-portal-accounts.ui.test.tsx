@@ -10,6 +10,7 @@ import { shikshaMitraToast } from 'src/components/toast';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
 import { act, render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
+import { studentOnboardingTestData } from './student-onboarding-test-fixtures';
 import StudentOnboardingPortalAccounts from './student-onboarding-portal-accounts';
 
 import type { StudentOnboardingItem } from './student-onboarding-model';
@@ -145,7 +146,8 @@ vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
   useGetStudentCredentialEmailsQuery: mocks.legacyEmails,
 }));
 
-const student = {
+const student: StudentOnboardingItem = {
+  ...studentOnboardingTestData[0],
   id: 'case-1',
   studentId: 'student-1',
   studentName: 'Jay Patel',
@@ -153,7 +155,8 @@ const student = {
   studentEnrollmentId: 'enrollment-1',
   backendStatus: 3,
   concurrencyStamp: 'list-stamp',
-} as StudentOnboardingItem;
+  readinessItems: [],
+};
 const studentRecipient: StudentCredentialsRecipient = {
   accountType: 'student',
   relationship: 'self',
@@ -478,8 +481,8 @@ it('uses the combined activation UI and refreshes recipient eligibility before s
   ).not.toBeInTheDocument();
   selectStudent();
   expect(
-    screen.getByText('Selected people receive login details after activation.')
-  ).toBeInTheDocument();
+    screen.queryByText('Selected people receive login details after activation.')
+  ).not.toBeInTheDocument();
 
   let result: StudentCredentialSendSummary | undefined;
   await act(async () => {
@@ -514,9 +517,14 @@ it('explains the activation prerequisite once while preserving the blocked send 
   selectStudent();
   selectAdult();
   confirm();
-  expect(screen.getAllByText('Use Save & Activate first, then send login details.')).toHaveLength(
-    1
+  expect(
+    screen.queryByText('Use Save & Activate first, then send login details.')
+  ).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Why sending login details is disabled')).toHaveAttribute(
+    'title',
+    'Activate the student in Student Setup before sending login details.'
   );
+  expect(shikshaMitraToast.warning).not.toHaveBeenCalled();
   expect(
     screen.queryByText('The student must be active before login details can be sent.')
   ).not.toBeInTheDocument();
@@ -525,9 +533,11 @@ it('explains the activation prerequisite once while preserving the blocked send 
 });
 it('shows compact column labels and asks for parent consent only after selecting that recipient', () => {
   panel({ compact: true });
-  ['Recipient', 'Email', 'Status', 'Actions'].forEach((label) => {
-    expect(screen.getByText(label, { exact: true })).toBeInTheDocument();
+  const table = screen.getByRole('table', { name: 'Login recipients' });
+  ['Recipient', 'Role', 'Email', 'Actions'].forEach((label) => {
+    expect(within(table).getByRole('columnheader', { name: label })).toBeVisible();
   });
+  expect(within(table).getByRole('cell', { name: 'Father' })).toBeVisible();
   expect(
     screen.queryByRole('checkbox', { name: /I confirm .* may access/ })
   ).not.toBeInTheDocument();
@@ -568,7 +578,7 @@ it('links an exact adult with Records App Access Off and blocks selection and re
   };
   setRecipients([studentRecipient, fatherWithAccessOff, motherRecipient]);
   panel({ compact: true });
-  const parent = within(screen.getByRole('group', { name: 'Parent / guardian login' }));
+  const parent = within(screen.getByRole('rowgroup', { name: 'Parent / guardian login' }));
   expect(parent.getByText('Access Off', { exact: true })).toBeVisible();
   expect(parent.getByRole('link', { name: 'Manage in Student Records' })).toHaveAttribute(
     'href',
@@ -608,7 +618,7 @@ it.each([false, true])(
       },
     ]);
     panel({ compact: true, onSelectionStateChange: selected });
-    const parent = within(screen.getByRole('group', { name: 'Parent / guardian login' }));
+    const parent = within(screen.getByRole('rowgroup', { name: 'Parent / guardian login' }));
     expect(parent.getByText('Parent login needs review')).toBeVisible();
     expect(
       parent.getByText(
@@ -798,7 +808,7 @@ it('keeps Add email available in the App Login drawer without repeating missing-
   setRecipients([{ ...studentRecipient, email: null, canSend: false, canEditEmail: true }]);
   panel({ taskDrawer: true });
 
-  expect(screen.getByRole('button', { name: 'Add email' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Add Student email' })).toBeEnabled();
   [
     'Choose who should receive their own login details.',
     'Email needed',
@@ -807,7 +817,7 @@ it('keeps Add email available in the App Login drawer without repeating missing-
   ].forEach((copy) => expect(screen.queryByText(copy)).not.toBeInTheDocument());
   expect(sendButton()).toBeDisabled();
 });
-it('keeps the recipient email fields and shows one activation warning in the App Login drawer', () => {
+it('shows separate recipient roles and explains activation only in the drawer Send tooltip', () => {
   setRecipients(
     [studentRecipient, fatherRecipient].map((recipient) => ({
       ...recipient,
@@ -818,30 +828,112 @@ it('keeps the recipient email fields and shows one activation warning in the App
   );
   panel({ taskDrawer: true, student: { ...student, studentEnrollmentId: null } });
 
-  expect(studentEmail()).toHaveValue(studentRecipient.email);
-  expect(parentEmail()).toHaveValue(fatherRecipient.email);
+  const table = screen.getByRole('table', { name: 'Login recipients' });
+  const studentRow = within(table).getByRole('row', { name: 'Student login' });
+  const parent = within(table).getByRole('row', { name: 'Parent / guardian login' });
+  expect(within(table).getByRole('columnheader', { name: 'Role' })).toBeVisible();
+  expect(within(studentRow).getByRole('cell', { name: 'Student' })).toBeVisible();
+  expect(within(studentRow).getByRole('cell', { name: studentRecipient.email! })).toBeVisible();
+  expect(within(parent).getByRole('cell', { name: 'Father' })).toBeVisible();
+  expect(within(parent).getByRole('cell', { name: fatherRecipient.email! })).toBeVisible();
+  expect(screen.getByLabelText('Why sending login details is disabled')).toHaveAttribute(
+    'title',
+    'Activate the student in Student Setup before sending login details.'
+  );
   expect(screen.queryByText('Email saved')).not.toBeInTheDocument();
   expect(
     screen.queryByText(
       /must be active before login details|activate the student before sending login details/i
     )
   ).not.toBeInTheDocument();
-  expect(shikshaMitraToast.warning).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ message: 'Activate the student before sending login details.' })
-  );
+  expect(shikshaMitraToast.warning).not.toHaveBeenCalled();
 
   selectStudent();
   selectAdult();
-  confirm();
-  expect(sendButton()).toBeDisabled();
+  expect(
+    screen.queryByRole('checkbox', { name: /I confirm .* may access/ })
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Grant app access and send login details' })
+  ).toBeDisabled();
   expect(mocks.send).not.toHaveBeenCalled();
-  expect(shikshaMitraToast.warning).toHaveBeenCalledTimes(1);
+  expect(shikshaMitraToast.warning).not.toHaveBeenCalled();
 
-  const parent = screen.getByRole('group', { name: 'Parent / guardian login' });
   const updateEmail = within(parent).getByRole('button', { name: 'Update Father email' });
   expect(updateEmail).toHaveTextContent(/^$/);
   fireEvent.click(updateEmail);
   expect(screen.getByRole('dialog', { name: 'Edit father email' })).toBeVisible();
+});
+it('shows the selection guidance until an eligible recipient is selected', async () => {
+  panel({ taskDrawer: true });
+  const trigger = screen.getByLabelText('Why sending login details is disabled');
+  expect(trigger).toHaveAttribute('tabindex', '0');
+
+  fireEvent.mouseOver(trigger);
+  expect(await screen.findByRole('tooltip')).toHaveTextContent(
+    'Select at least one recipient to send login details.'
+  );
+
+  selectStudent();
+  expect(sendButton()).toBeEnabled();
+  expect(screen.queryByLabelText('Why sending login details is disabled')).not.toBeInTheDocument();
+  expect(mocks.send).not.toHaveBeenCalled();
+});
+it('names the missing roll number when it is the next setup task', () => {
+  setRecipients([
+    {
+      ...studentRecipient,
+      canSend: false,
+      blockedReason: 'The student must be actively enrolled in the school.',
+    },
+  ]);
+  panel({
+    taskDrawer: true,
+    student: {
+      ...student,
+      studentEnrollmentId: null,
+      rollNo: null,
+      readinessItems: [
+        {
+          key: 'roll_number',
+          label: 'Roll number',
+          detail: 'A roll number is required.',
+          status: 'pending',
+          blocking: true,
+          owner: 'Onboarding',
+        },
+      ],
+    },
+  });
+  expect(screen.getByLabelText('Why sending login details is disabled')).toHaveAttribute(
+    'title',
+    'Assign a roll number, then select Save & Activate in Student Setup.'
+  );
+});
+it('authorizes the saved parent only through the explicit drawer action', async () => {
+  panel({ taskDrawer: true });
+  selectAdult();
+  const grantAndSend = screen.getByRole('button', {
+    name: 'Grant app access and send login details',
+  });
+  expect(grantAndSend).toBeEnabled();
+
+  fireEvent.submit(screen.getByRole('form', { name: 'Send credentials' }));
+  expect(mocks.send).not.toHaveBeenCalled();
+
+  fireEvent.click(grantAndSend);
+  await waitFor(() =>
+    expect(mocks.send).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        id: student.id,
+        accountType: 'guardian',
+        relationship: 'father',
+        expectedEmail: fatherRecipient.email,
+        concurrencyStamp: 'workspace-stamp',
+        confirmRecipientAccess: true,
+      })
+    )
+  );
 });
 it('shows one current policy blocker without a settings-enabling action', () => {
   setRecipients([

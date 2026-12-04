@@ -1,3 +1,11 @@
+export const academicProfileQueryReset = {
+  academicSection: undefined,
+  academicSubject: undefined,
+  academicSubjectContext: undefined,
+};
+
+export const financeProfileQueryReset = { financeSection: undefined };
+
 export function positivePageValue(raw: string | null, fallback: number, maximum: number) {
   const value = Number(raw);
   return raw !== null && Number.isInteger(value) && value >= 0 && value <= maximum

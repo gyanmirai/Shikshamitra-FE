@@ -30,7 +30,6 @@ export type StudentRecordProfile = {
   }[];
   recordsAccess?: 'Full' | 'Summary';
   entrySource?: 'ActivatedOnboarding' | 'CompletedOnboarding' | 'LegacyOverride' | 'Provisioning';
-  placementEditable?: boolean;
   maskedFields?: string[];
   enrollmentHistory?: {
     id: string;

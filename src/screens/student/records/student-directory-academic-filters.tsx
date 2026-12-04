@@ -1,7 +1,10 @@
+import type { ReactNode } from 'react';
 import type { StudentDirectoryOptions } from 'src/redux/student/records/student-records-types';
 
-import { Box, InputAdornment } from '@mui/material';
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
+import { Box, Tooltip, IconButton, InputAdornment } from '@mui/material';
 import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 
 import { studentAcademicFilterRowSx } from '../student-academic-filter-layout';
@@ -15,6 +18,8 @@ type Props = {
   options?: StudentDirectoryOptions;
   isLoading: boolean;
   disabled: boolean;
+  includeAllDivisions?: boolean;
+  children?: ReactNode;
   onChange: (changes: Record<string, string | undefined>) => void;
 };
 
@@ -23,6 +28,8 @@ export default function StudentDirectoryAcademicFilters({
   options,
   isLoading,
   disabled,
+  includeAllDivisions = true,
+  children,
   onChange,
 }: Props) {
   const mediums = options?.mediums.filter((item) => item.parentId === scope.board) ?? [];
@@ -32,6 +39,8 @@ export default function StudentDirectoryAcademicFilters({
     (item) => hasSingleClass && item.parentId === scope.classes[0]
   );
   const showDivisionHelp = !disabled && !isLoading && scope.ready && !hasSingleClass;
+  const selectedDivision = scope.divisions.length === 1 ? scope.divisions[0] : '';
+  const showClearDivision = !includeAllDivisions && Boolean(selectedDivision) && !disabled && !isLoading;
   return (
     <Box sx={studentAcademicFilterRowSx}>
       <CustomSelect
@@ -77,8 +86,9 @@ export default function StudentDirectoryAcademicFilters({
       />
       <CustomSelect
         label="Division"
-        value={scope.divisions.length === 1 ? scope.divisions[0] : ALL}
-        options={[{ id: ALL, name: 'All Divisions' }, ...divisions]}
+        value={selectedDivision || (includeAllDivisions ? ALL : '')}
+        options={includeAllDivisions ? [{ id: ALL, name: 'All Divisions' }, ...divisions] : divisions}
+        noOptionsMessage="No divisions available"
         labelKey="name"
         valueKey="id"
         isLoading={isLoading}
@@ -91,10 +101,24 @@ export default function StudentDirectoryAcademicFilters({
                 title="Select one class to filter by division."
               />
             </InputAdornment>
+          ) : showClearDivision ? (
+            <InputAdornment position="end" sx={{ mr: 2.5 }}>
+              <Tooltip title="Clear division filter" describeChild>
+                <IconButton
+                  size="small"
+                  aria-label="Clear division filter"
+                  onMouseDown={(event) => event.stopPropagation()}
+                  onClick={() => onChange({ division: undefined })}
+                >
+                  <Iconify icon={GlobalIcons.cancel} width={16} />
+                </IconButton>
+              </Tooltip>
+            </InputAdornment>
           ) : undefined
         }
         onChange={(value) => onChange({ division: value === ALL ? undefined : String(value) })}
       />
+      {children}
     </Box>
   );
 }

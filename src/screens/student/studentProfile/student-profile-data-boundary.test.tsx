@@ -68,7 +68,8 @@ it('loads the protected profile and passes its canonical GUID to both real Docum
     })
   );
   renderStudentProfile();
-  expect(screen.getByRole('status')).toHaveTextContent('Loading student profile');
+  expect(screen.getByRole('status', { name: 'Loading student profile' })).toBeVisible();
+  expect(screen.queryByText(/Loading student profile/)).not.toBeInTheDocument();
   expect(screen.queryByRole('tab', { name: 'Documents' })).not.toBeInTheDocument();
   expect(await screen.findByText('Aanya Patel')).toBeInTheDocument();
   expect(screen.getAllByText('GR-2026-00123').length).toBeGreaterThan(0);

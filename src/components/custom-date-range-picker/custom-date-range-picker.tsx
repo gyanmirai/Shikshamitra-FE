@@ -68,8 +68,7 @@ export function CustomDateRangePicker(props: DateRangePickerProps) {
     startDate,
     endDate,
     inputs,
-    onChangeStartDate,
-    onChangeEndDate,
+    onSelectRange,
     onInputChange,
     onCalendarSelect,
     onHoverDate,
@@ -123,10 +122,7 @@ export function CustomDateRangePicker(props: DateRangePickerProps) {
         <ShortcutPanel
           shortcuts={shortcuts}
           selectedRange={[startDate, endDate]}
-          onSelectRange={(range) => {
-            onChangeStartDate(range[0]);
-            onChangeEndDate(range[1]);
-          }}
+          onSelectRange={onSelectRange}
         />
       )}
 

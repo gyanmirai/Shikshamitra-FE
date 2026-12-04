@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
+import type { DateRangePickerProps } from 'src/components/custom-date-range-picker';
 import type { ICustomizableTableProps } from 'src/components/customizabaleTable/types';
 
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { vi, it, expect, describe, beforeEach } from 'vitest';
 import { studentPermissions } from 'src/constants/student-menu';
-import { render, screen, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
+import { render, screen, within, fireEvent } from '@testing-library/react';
 
 import StudentBirthdays from './student-birthdays';
 
@@ -22,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   queryInput: {} as Record<string, unknown>,
   querySkip: false,
   refetch: vi.fn(),
+  toastInfo: vi.fn(),
   toastError: vi.fn(
     (_payload: { message: ReactNode; alertProps: (id: string) => { action: ReactNode } }) =>
       'toast-id'
@@ -43,7 +45,7 @@ vi.mock('react-redux', () => ({
 }));
 
 vi.mock('src/components/toast', () => ({
-  shikshaMitraToast: { error: mocks.toastError, dismiss: vi.fn() },
+  shikshaMitraToast: { error: mocks.toastError, info: mocks.toastInfo, dismiss: vi.fn() },
 }));
 
 vi.mock('src/routes/components', () => ({
@@ -77,14 +79,18 @@ vi.mock('src/components/custom-breadcrumbs', () => ({
   ),
 }));
 
-vi.mock('./student-directory-academic-filters', () => ({
-  default: () => <div>Academic filters</div>,
-}));
-
 vi.mock('src/components/custom-date-range-picker', () => ({
-  CustomDateRangePicker: ({ label, helperText }: { label: string; helperText?: string }) => (
+  CustomDateRangePicker: ({ label, helperText, value, shortcuts, onChange }: DateRangePickerProps) => (
     <div>
       {label} {helperText}
+      <output aria-label="Selected birthday range">
+        {value?.map((date) => date?.format('YYYY-MM-DD')).join(' to ')}
+      </output>
+      {shortcuts?.map((shortcut) => (
+        <button type="button" key={shortcut.label} onClick={() => onChange?.(shortcut.getValue())}>
+          {shortcut.label}
+        </button>
+      ))}
     </div>
   ),
 }));
@@ -107,21 +113,25 @@ vi.mock('src/components/customizabaleTable', () => ({
       <button type="button" onClick={() => props.onServerSearch?.('Diya')}>
         Search Diya
       </button>
+      {props.isRefreshing && <span>Refreshing birthdays</span>}
       {props.errorContent ||
         (props.isLoading
           ? 'Loading birthdays'
           : props.data.map((row) => (
-              <div key={row.id}>{props.columns[0].render?.(row.studentName, row)}</div>
+              <div key={row.id}>
+                {props.columns[0].render?.(row.studentName, row)}
+                {props.columns.find((column) => column.id === 'actions')?.render?.(null, row)}
+              </div>
             )))}
     </section>
   ),
 }));
 
 const options = {
-  boards: [{ id: 'board1' }],
-  mediums: [{ id: 'medium1', parentId: 'board1' }],
-  standards: [{ id: 'class1', parentId: 'medium1' }],
-  divisions: [{ id: 'division1', parentId: 'class1' }],
+  boards: [{ id: 'board1', name: 'CBSE' }],
+  mediums: [{ id: 'medium1', name: 'English', parentId: 'board1' }],
+  standards: [{ id: 'class1', name: 'Class 1', parentId: 'medium1' }],
+  divisions: [{ id: 'division1', name: 'A', parentId: 'class1' }],
 };
 
 const roster = {
@@ -178,11 +188,90 @@ describe('Student Birthday workspace', () => {
       skipCount: 0,
       maxResultCount: 25,
     });
-    expect(screen.getByRole('button', { name: 'Today' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('Wed, 25 Nov 2026')).toBeVisible();
+    expect(screen.getByText('Birthday dates')).toBeVisible();
+    expect(screen.getByLabelText('Selected birthday range')).toHaveTextContent(
+      '2026-11-25 to 2026-11-25'
+    );
+    expect(screen.queryByText(/Birthday period|All Divisions/)).toBeNull();
     expect(screen.queryByRole('link', { name: 'Diya Patel' })).toBeNull();
     expect(screen.queryByRole('link', { name: /^Student$/ })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Student Records' })).toBeNull();
+  });
+
+  it('keeps all filters in one group with Birthday dates last', () => {
+    renderBirthdays();
+
+    const filters = within(screen.getByRole('group', { name: 'Birthday filters' }));
+    const division = filters.getByRole('combobox', { name: 'Division' });
+    const birthdayDates = filters.getByText('Birthday dates');
+    expect(filters.getAllByRole('combobox')).toEqual([
+      filters.getByRole('combobox', { name: 'Board' }),
+      filters.getByRole('combobox', { name: 'Medium' }),
+      filters.getByRole('combobox', { name: 'Class' }),
+      division,
+    ]);
+    expect(division.compareDocumentPosition(birthdayDates)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('applies tomorrow as a school calendar date and clears paging', () => {
+    mocks.params.set('page', '1');
+    mocks.query.currentData = { ...roster, totalCount: 60 };
+    renderBirthdays();
+    fireEvent.click(screen.getByRole('button', { name: 'Tomorrow' }));
+    expect(pushedParams().get('period')).toBe('custom');
+    expect(pushedParams().get('startDate')).toBe('2026-11-26');
+    expect(pushedParams().get('endDate')).toBe('2026-11-26');
+    expect(pushedParams().has('page')).toBe(false);
+  });
+
+  it('uses the current school day for shortcuts even when the selected custom results are older', () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-25T18:30:00Z'));
+    mocks.params = new URLSearchParams({
+      year: 'year1',
+      period: 'custom',
+      startDate: '2026-11-25',
+      endDate: '2026-11-25',
+    });
+
+    try {
+      renderBirthdays();
+      fireEvent.click(screen.getByRole('button', { name: 'Tomorrow' }));
+      expect(pushedParams().get('startDate')).toBe('2026-11-27');
+      expect(pushedParams().get('endDate')).toBe('2026-11-27');
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it('shows skeleton states for both initial reads and keeps valid rows during refresh', () => {
+    mocks.options = { isFetching: true };
+    const view = renderBirthdays();
+    expect(screen.queryByRole('combobox', { name: 'Board' })).not.toBeInTheDocument();
+    expect(screen.getByText('Loading birthdays')).toBeVisible();
+    expect(mocks.querySkip).toBe(true);
+    view.unmount();
+
+    mocks.options = { currentData: options };
+    mocks.query = { isLoading: true, isFetching: true };
+    const initial = renderBirthdays();
+    expect(screen.getByText('Loading birthdays')).toBeVisible();
+    expect(screen.queryByText('Diya Patel')).toBeNull();
+    initial.unmount();
+
+    mocks.query = { currentData: roster, isFetching: true };
+    renderBirthdays();
+    expect(screen.getByText('Refreshing birthdays')).toBeVisible();
+    expect(screen.getByText('Diya Patel')).toBeVisible();
+  });
+
+  it('shows Coming soon for a birthday wish without trying to send it', () => {
+    renderBirthdays();
+    fireEvent.click(screen.getByRole('button', { name: /Send birthday wish to Diya Patel/ }));
+    expect(mocks.toastInfo).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Birthday wishes are coming soon.' })
+    );
+    expect(mocks.push).not.toHaveBeenCalled();
+    expect(mocks.refetch).not.toHaveBeenCalled();
   });
 
   it('opens only profiles allowed by both the actual permission and the server row', () => {

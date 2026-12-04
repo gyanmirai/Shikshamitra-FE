@@ -1,13 +1,12 @@
 import type { ReactNode } from 'react';
 import type { IdCard } from 'src/redux/student/records/student-record-documents-api';
 
-import { useRef, useState, useEffect } from 'react';
+import { useState } from 'react';
 import CustomSelect from 'src/components/custom-select';
 import { Box, Stack, Button, Typography } from '@mui/material';
 import { StudentFeedback } from 'src/components/student-feedback';
-import { useGetRecordIdPhotoQuery } from 'src/redux/student/records/student-record-documents-api';
 
-import { StudentCardPreview } from './components/student-card-preview';
+import { StudentRecordICardPreview } from './components/student-record-icard-preview';
 import StudentAssignmentDrawer from '../onboarding/student-setup/student-assignment-drawer';
 
 type Props = {
@@ -150,58 +149,15 @@ export default function StudentICardAssignmentPreview({
         >
           {cards.map((card) => (
             <Box component="li" key={card.studentId}>
-              <PreviewCard card={card} studentName={getStudentName(card)} />
+              <StudentRecordICardPreview card={card} studentName={getStudentName(card)} />
             </Box>
           ))}
         </Stack>
       ) : (
         <Box sx={{ maxWidth: 480, mx: 'auto', minWidth: 0 }}>
-          <PreviewCard key={currentCard.studentId} card={currentCard} eagerPhoto />
+          <StudentRecordICardPreview key={currentCard.studentId} card={currentCard} eagerPhoto />
         </Box>
       )}
     </StudentAssignmentDrawer>
-  );
-}
-
-function PreviewCard({
-  card,
-  studentName,
-  eagerPhoto = false,
-}: {
-  card: IdCard;
-  studentName?: string;
-  eagerPhoto?: boolean;
-}) {
-  const preview = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
-  const hasPhoto = Boolean(card.hasPhoto && card.templateSnapshot.showPhoto);
-
-  useEffect(() => {
-    const element = preview.current;
-    if (!element || eagerPhoto || !hasPhoto || typeof IntersectionObserver === 'undefined')
-      return undefined;
-
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [eagerPhoto, hasPhoto]);
-
-  const { currentData } = useGetRecordIdPhotoQuery(card.studentId, {
-    skip: !hasPhoto || !(eagerPhoto || visible),
-  });
-
-  return (
-    <Stack spacing={1} ref={preview}>
-      {studentName && (
-        <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
-          {studentName}
-        </Typography>
-      )}
-      <StudentCardPreview
-        template={card.templateSnapshot}
-        card={card}
-        photoUrl={currentData?.imageData}
-      />
-    </Stack>
   );
 }

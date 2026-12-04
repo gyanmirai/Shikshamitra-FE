@@ -41,9 +41,12 @@ it('supports a bare legacy applicant link without creating an open redirect', ()
   );
 });
 
-it('preserves an Assessment-origin standalone return instead of moving its filters to Pipeline', () => {
+it('opens the drawer over Assessments with the original filters', () => {
   state.params.set('returnTo', '/student/admissions/assessments?assessmentSession=session-1');
   render(<AdmissionPipelineWorkspaceRoute />);
-  expect(screen.getByText('Standalone workspace')).toBeInTheDocument();
-  expect(state.replace).not.toHaveBeenCalled();
+  expect(screen.queryByText('Standalone workspace')).not.toBeInTheDocument();
+  expect(state.replace).toHaveBeenCalledWith(
+    '/student/admissions/assessments?assessmentSession=session-1&application=application-1',
+    { scroll: false }
+  );
 });

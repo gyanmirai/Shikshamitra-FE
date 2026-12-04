@@ -48,6 +48,7 @@ import { AdmissionDialogTitle } from './admission-dialog-title';
 import { ADMISSION_DATE_FORMAT } from './admission-date-formats';
 import { useAdmissionUnsavedChanges } from './use-admission-unsaved-changes';
 import { AdmissionSiblingFamilyMatch } from './admission-sibling-family-match';
+import { getApplicationWorkspaceUrl } from './application-detail/application-return-url';
 
 type Props = { open: boolean; academicYearId: string; onClose: () => void };
 type FormValues = {
@@ -233,7 +234,7 @@ function DirectRegistrationDrawer({ academicYearId, onClose }: Omit<Props, 'open
         closeAfterExit(() => {
           formik.resetForm();
           onClose();
-          router.push(`${studentPaths.enrollment.applications}/${application.id}`);
+          router.push(getApplicationWorkspaceUrl(application.id, studentPaths.enrollment.pipeline));
         });
       } catch (error) {
         shikshaMitraToast.error({

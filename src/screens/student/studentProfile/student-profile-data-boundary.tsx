@@ -50,8 +50,7 @@ export function StudentProfileDataBoundary({
     return (
       <>
         {header}
-        <Stack spacing={2} sx={{ p: 2 }} role="status">
-          <Typography>Loading student profile…</Typography>
+        <Stack spacing={2} sx={{ p: 2 }} role="status" aria-label="Loading student profile">
           <Skeleton variant="rounded" height={84} />
           <Skeleton variant="rounded" height={44} />
           <Grid container spacing={1.5}>

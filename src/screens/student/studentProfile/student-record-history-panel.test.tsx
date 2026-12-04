@@ -6,8 +6,10 @@ import { vi, it, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { defaultSettings } from 'src/components/settings/config-settings';
 import { act, render, screen, within, waitFor } from '@testing-library/react';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 
 import { StudentRecordHistoryPanel } from './student-record-history-panel';
 import { customSource, customStudentId } from './student-custom-details-test-fixture';
@@ -84,18 +86,26 @@ const change: RecordChange = {
 };
 type Props = Parameters<typeof StudentRecordHistoryPanel>[0];
 
-function renderAudit(overrides: Partial<Props> = {}) {
-  return render(
+function auditElement(overrides: Partial<Props> = {}) {
+  return (
     <ThemeProvider theme={createTheme(defaultSettings)}>
-      <StudentRecordHistoryPanel
-        student={student}
-        changes={[change]}
-        sources={[source]}
-        canReadChanges
-        {...overrides}
-      />
+      <LocalizationProvider dateAdapter={AdapterDayjs}>
+        <StudentRecordHistoryPanel
+          student={student}
+          changes={[change]}
+          sources={[source]}
+          canReadChanges
+          dateFilter={null}
+          onDateFilterChange={vi.fn()}
+          {...overrides}
+        />
+      </LocalizationProvider>
     </ThemeProvider>
   );
+}
+
+function renderAudit(overrides: Partial<Props> = {}) {
+  return render(auditElement(overrides));
 }
 
 function renderToastAction() {
@@ -115,7 +125,7 @@ beforeEach(() => {
   diff.isLoading = false;
 });
 
-it('shows a newest-first read-only audit timeline without an enrollment table or page redirects', () => {
+it('shows a newest-first audit table with aligned dates, actors and statuses', () => {
   const older = {
     ...change,
     id: 'older',
@@ -126,33 +136,34 @@ it('shows a newest-first read-only audit timeline without an enrollment table or
     reason: 'Older family correction',
   };
   renderAudit({ changes: [older, change] });
-  const timeline = screen.getByRole('list', { name: 'Student record audit history' });
-  const events = within(timeline).getAllByRole('listitem');
-  expect(within(events[0]).getByText('Registration form updated')).toBeVisible();
-  expect(within(events[1]).getByText('Pending')).toBeVisible();
-  expect(within(events[1]).getByText('Not applied')).toBeVisible();
-  expect(screen.getAllByText(/Submitted by Anita Shah/)).toHaveLength(2);
-  expect(screen.getByText('All academic years · Newest first')).toBeVisible();
+  const table = screen.getByRole('table', { name: 'Student record audit history table' });
+  const [, newest, earlier] = within(table).getAllByRole('row');
+  expect(within(table).getByRole('columnheader', { name: 'Date & time' })).toBeVisible();
+  expect(within(table).getByRole('columnheader', { name: 'Reason' })).toBeVisible();
+  expect(within(table).queryByRole('columnheader', { name: 'Actions' })).not.toBeInTheDocument();
+  expect(within(newest).getByText('Registration form updated')).toBeVisible();
+  expect(within(earlier).getByText('Pending')).toBeVisible();
+  expect(within(earlier).getByRole('cell', { name: 'Older family correction' })).toBeVisible();
+  expect(within(table).getAllByText('Anita Shah')).toHaveLength(2);
   expect(screen.queryByText('Enrollment history')).not.toBeInTheDocument();
-  expect(screen.queryByRole('table')).not.toBeInTheDocument();
   expect(screen.queryAllByRole('link')).toHaveLength(0);
   expect(query.read).toHaveBeenCalledWith('', { skip: true });
 });
 
-it('offers keyboard-accessible audit scope help while retaining the saved timeline', async () => {
+it('offers keyboard-accessible audit scope help while retaining the audit table', async () => {
   renderAudit();
   expect(screen.getByRole('heading', { name: 'Audit History' })).toBeVisible();
-  const timeline = screen.getByRole('list', { name: 'Student record audit history' });
+  const table = screen.getByRole('table', { name: 'Student record audit history table' });
   const help = screen.getByRole('button', { name: 'Audit History information' });
   await userEvent.keyboard('{Tab}');
   act(() => help.focus());
   expect(help).toHaveFocus();
   expect(await screen.findByRole('tooltip')).toHaveTextContent(
-    'Student record changes across academic years, with their recorded status, actor and dates.'
+    'Student record changes from all academic years, newest first.'
   );
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
-  expect(screen.getByRole('list', { name: 'Student record audit history' })).toBe(timeline);
+  expect(screen.getByRole('table', { name: 'Student record audit history table' })).toBe(table);
   expect(query.read).toHaveBeenCalledWith('', { skip: true });
 });
 
@@ -163,7 +174,7 @@ it('uses history placeholders only before the current page has entries', () => {
   loading.unmount();
 
   renderAudit({ isFetching: true });
-  expect(screen.getByRole('list', { name: 'Student record audit history' })).toBeVisible();
+  expect(screen.getByRole('table', { name: 'Student record audit history table' })).toBeVisible();
   expect(screen.queryByLabelText('Loading record changes')).not.toBeInTheDocument();
   expect(
     screen.getByRole('button', { name: 'View Registration form change history' })
@@ -171,12 +182,11 @@ it('uses history placeholders only before the current page has entries', () => {
   expect(query.read).toHaveBeenLastCalledWith('', { skip: true });
 });
 
-it('lazily shows source-bound before and after values with actor and reason inside the profile', async () => {
+it('opens source-bound before and after values from a click anywhere in a history row', async () => {
   renderAudit();
   expect(diff.read).toHaveBeenLastCalledWith(undefined, [source]);
-  await userEvent.click(
-    screen.getByRole('button', { name: 'View Registration form change history' })
-  );
+  const row = screen.getByRole('row', { name: 'Open Registration form updated' });
+  await userEvent.click(within(row).getByRole('cell', { name: 'Anita Shah' }));
   const dialog = screen.getByRole('dialog', { name: 'Record Change History' });
   const title = within(dialog).getByRole('heading', { name: 'Record Change History' });
   const help = within(dialog).getByRole('button', { name: 'Record Change History information' });
@@ -184,6 +194,9 @@ it('lazily shows source-bound before and after values with actor and reason insi
   await userEvent.hover(help);
   expect(await screen.findByRole('tooltip')).toHaveTextContent(/reason and field changes/i);
   expect(within(dialog).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+  expect(within(dialog).getByRole('heading', { name: 'Registration form' })).toBeVisible();
+  expect(within(dialog).getByRole('heading', { name: 'Reason' })).toBeVisible();
+  expect(within(dialog).getByRole('heading', { name: 'Field Changes' })).toBeVisible();
   expect(within(dialog).getByText('Anita Shah')).toBeVisible();
   expect(within(dialog).getByText('Verified with guardian')).toBeVisible();
   expect(within(dialog).getByText('Blood group')).toBeVisible();
@@ -196,6 +209,15 @@ it('lazily shows source-bound before and after values with actor and reason insi
     within(dialog).getByRole('button', { name: 'Close record change history' })
   );
   await waitFor(() => expect(query.read).toHaveBeenLastCalledWith('', { skip: true }));
+  await waitFor(() => expect(row).toHaveFocus());
+});
+
+it('opens the same drawer when Enter is pressed on the focused row', async () => {
+  renderAudit();
+  const row = screen.getByRole('row', { name: 'Open Registration form updated' });
+  act(() => row.focus());
+  await userEvent.keyboard('{Enter}');
+  expect(screen.getByRole('dialog', { name: 'Record Change History' })).toBeVisible();
 });
 
 it('masks payloads and reasons while preserving permitted audit attribution', async () => {
@@ -209,6 +231,7 @@ it('masks payloads and reasons while preserving permitted audit attribution', as
   const dialog = screen.getByRole('dialog');
   expect(within(dialog).getByText('These details are restricted by school policy.')).toBeVisible();
   expect(within(dialog).getByText('Anita Shah')).toBeVisible();
+  expect(within(dialog).queryByRole('heading', { name: 'Field Changes' })).not.toBeInTheDocument();
   expect(within(dialog).queryByText('Blood group')).not.toBeInTheDocument();
 });
 
@@ -265,16 +288,7 @@ it('allows dismissal during detail loading without displaying data from the clos
 
   query.currentData = change;
   query.isFetching = false;
-  view.rerender(
-    <ThemeProvider theme={createTheme(defaultSettings)}>
-      <StudentRecordHistoryPanel
-        student={student}
-        changes={[change]}
-        sources={[source]}
-        canReadChanges
-      />
-    </ThemeProvider>
-  );
+  view.rerender(auditElement());
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(query.read).toHaveBeenLastCalledWith('', { skip: true });
   expect(diff.read).toHaveBeenLastCalledWith(undefined, [source]);
@@ -291,16 +305,7 @@ it('reports detail read failures as a toast', async () => {
   const closeButton = within(dialog).getByRole('button', { name: 'Close record change history' });
   query.isFetching = false;
   query.isError = true;
-  view.rerender(
-    <ThemeProvider theme={createTheme(defaultSettings)}>
-      <StudentRecordHistoryPanel
-        student={student}
-        changes={[change]}
-        sources={[source]}
-        canReadChanges
-      />
-    </ThemeProvider>
-  );
+  view.rerender(auditElement());
   expect(toast.error).toHaveBeenCalledWith(
     expect.objectContaining({ message: 'This audit entry could not be loaded.' })
   );
@@ -337,7 +342,9 @@ it('reports a label lookup error as a toast without displaying a partial diff', 
 
 it('requests zero-based server pages so older history remains reachable', async () => {
   const onPageChange = vi.fn();
-  renderAudit({ totalCount: 60, pageSize: 25, page: 0, onPageChange });
+  const changes = Array.from({ length: 25 }, (_, index) => ({ ...change, id: `change-${index}` }));
+  renderAudit({ changes, totalCount: 60, pageSize: 25, page: 0, onPageChange });
+  expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(26);
   expect(screen.getByText('1–25 of 60 entries')).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Go to page 2' }));
   expect(onPageChange).toHaveBeenCalledWith(1);

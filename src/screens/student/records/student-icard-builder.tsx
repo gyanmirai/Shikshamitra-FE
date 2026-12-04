@@ -1,6 +1,7 @@
 'use client';
 
-import type { IColumn } from 'src/components/customizabaleTable/types';
+import type { IData, IColumn } from 'src/components/customizabaleTable/types';
+import type { AssignedICardRequest } from 'src/redux/student/records/student-icard-assignment-api';
 import type {
   IdCard,
   IdCardTemplate,
@@ -16,6 +17,7 @@ import { formatStudentName } from 'src/utils/format-student-name';
 import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
+import { ConfirmDialog } from 'src/components/confirm-dialog';
 import CustomStepper from 'src/components/custom-stepper';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -25,6 +27,13 @@ import { getIdentityCardSheetLayout } from 'src/components/identity-card-designe
 import { FormSectionCard, FormSectionHeader } from 'src/components/form-section-card';
 import { CardPhotoAction } from 'src/components/identity-card-designer/photo-editor/card-photo-action';
 import { useCardPhotoEdits } from 'src/components/identity-card-designer/photo-editor/use-card-photo-edits';
+import {
+  isICardAssignmentConflict,
+  useIssueAssignedICardsMutation,
+  useExportAssignedICardsMutation,
+  usePreviewAssignedICardsMutation,
+  useGetICardAssignmentClassesQuery,
+} from 'src/redux/student/records/student-icard-assignment-api';
 import {
   useGetStudentRecordsDirectoryQuery,
   useGetStudentRecordsDirectoryOptionsQuery,
@@ -119,7 +128,6 @@ export default function StudentICardBuilder({
   initialTemplate,
   initialStudents,
   initialAcademicScope,
-  lockAcademicScope = false,
   academicYearId: openerAcademicYearId,
   contextInvalid = false,
   onBusyChange,
@@ -130,7 +138,6 @@ export default function StudentICardBuilder({
   initialTemplate?: IdCardTemplate | null;
   initialStudents?: StudentDirectoryItem[];
   initialAcademicScope?: StudentICardAcademicScope;
-  lockAcademicScope?: boolean;
   academicYearId?: string;
   contextInvalid?: boolean;
   onBusyChange?: (busy: boolean) => void;
@@ -163,7 +170,7 @@ export default function StudentICardBuilder({
   const [hydrationPage, setHydrationPage] = useState(0);
   const [identityUploading, setIdentityUploading] = useState(false);
   const templateQuery = useGetRecordIdTemplateQuery(undefined, {
-    skip: initialTemplate !== undefined,
+    skip: directoryMode || initialTemplate !== undefined,
   });
   const optionsQuery = useGetStudentRecordsDirectoryOptionsQuery(
     academicYearId ? { academicYearId } : {}
@@ -174,9 +181,12 @@ export default function StudentICardBuilder({
   const [previewCards, previewState] = usePreviewRecordIdsMutation();
   const [exportCards, exportState] = useExportRecordIdsMutation();
   const [issueCards, issueState] = useIssueRecordIdsMutation();
+  const [previewAssignedCards, assignedPreviewState] = usePreviewAssignedICardsMutation();
+  const [exportAssignedCards, assignedExportState] = useExportAssignedICardsMutation();
+  const [issueAssignedCards, assignedIssueState] = useIssueAssignedICardsMutation();
   const [loadRecordPhoto] = useLazyGetRecordIdPhotoQuery();
   const [template, setTemplate] = useState<IdCardTemplate | null>(() =>
-    initialTemplate === undefined ? null : initialTemplate === null
+    directoryMode ? defaultTemplate : initialTemplate === undefined ? null : initialTemplate === null
       ? createStudentICardTemplate() : normalizeTemplate(initialTemplate)
   );
   const [savedTemplateJson, setSavedTemplateJson] = useState(() => JSON.stringify(
@@ -237,6 +247,8 @@ export default function StudentICardBuilder({
     )
   );
   const [previews, setPreviews] = useState<IdCard[]>([]);
+  const [reviewAssignment, setReviewAssignment] = useState<AssignedICardRequest>();
+  const [confirmIssue, setConfirmIssue] = useState(false);
   const [previewStudentId, setPreviewStudentId] = useState(initialSelection[0]?.studentId ?? '');
   const [sheetPage, setSheetPage] = useState(0);
   const [error, setError] = useState('');
@@ -270,7 +282,10 @@ export default function StudentICardBuilder({
     updateState.isLoading ||
     previewState.isLoading ||
     exportState.isLoading ||
-    issueState.isLoading;
+    issueState.isLoading ||
+    assignedPreviewState.isLoading ||
+    assignedExportState.isLoading ||
+    assignedIssueState.isLoading;
   const templateName = template?.name ?? '';
   const schoolName = template?.schoolName ?? '';
   const templateNameError = templateNameTouched && !templateName.trim();
@@ -396,6 +411,17 @@ export default function StudentICardBuilder({
     mediumOptions.some((item) => item.id === scope.mediumIds[0]) &&
     (!scope.standardIds.length || classOptions.some((item) => item.id === scope.standardIds[0])) &&
     (!scope.divisionIds.length || divisionOptions.some((item) => item.id === scope.divisionIds[0]));
+  const [boardId] = scope.boardIds;
+  const [mediumId] = scope.mediumIds;
+  const [standardId] = scope.standardIds;
+  const canLoadAssignment =
+    directoryMode && !contextInvalid && Boolean(academicYearId && boardId && mediumId && standardId) &&
+    initialSelection.every((student) => student.standardId === standardId);
+  const assignmentQuery = useGetICardAssignmentClassesQuery(
+    { academicYearId: academicYearId ?? '', boardId, mediumId, standardId, skipCount: 0, maxResultCount: 1 },
+    { skip: !canLoadAssignment, refetchOnMountOrArgChange: true }
+  );
+  const assignment = assignmentQuery.currentData?.items.find((item) => item.standardId === standardId);
   const directory = useGetStudentRecordsDirectoryQuery(
     {
       population: 'Active',
@@ -405,13 +431,23 @@ export default function StudentICardBuilder({
       search: search.trim() || undefined,
       ...scope,
     },
-    { skip: step < 2 || contextInvalid || selectionRestricted || !scopeReady }
+    { skip: directoryMode || step < 2 || contextInvalid || selectionRestricted || !scopeReady }
   );
-  const rows = selectionRestricted || !scopeReady ? [] : (directory.currentData?.items ?? []);
+  const rows = directoryMode ? initialSelection
+    : selectionRestricted || !scopeReady ? [] : (directory.currentData?.items ?? []);
   const selectedIds = Object.keys(selected);
   const selectedRows = Object.values(selected).filter((student): student is StudentDirectoryItem =>
     Boolean(student)
   );
+  const assignmentRequest: AssignedICardRequest | undefined =
+    canLoadAssignment && academicYearId && !assignmentQuery.isError && !assignmentQuery.isFetching &&
+    assignment?.templateId && assignment.concurrencyStamp && assignment.templateConcurrencyStamp
+      ? {
+          academicYearId, standardId, studentIds: selectedIds,
+          concurrencyStamp: assignment.concurrencyStamp,
+          templateConcurrencyStamp: assignment.templateConcurrencyStamp,
+        }
+      : undefined;
   const photoRecords: IdentityCardPhotoRecord[] = contextInvalid || selectionRestricted ? [] : selectedRows
     .filter((student) => student.hasPhoto && !student.maskedFields.includes('Identity'))
     .map((student) => ({
@@ -440,6 +476,7 @@ export default function StudentICardBuilder({
     template?.cardsPerPage ?? 8, template?.orientation === 'Vertical' ? 9 : 10
   ));
   const sheetCount = Math.max(1, Math.ceil(selectedRows.length / cardsPerSheet));
+  const printPageCount = sheetCount * (template?.backSideEnabled && configuredPrintSettings?.sideMode === 'both' ? 2 : 1);
   const currentSheetPage = Math.min(sheetPage, sheetCount - 1);
   const sheetStudents = selectedRows.slice(
     currentSheetPage * cardsPerSheet,
@@ -476,7 +513,7 @@ export default function StudentICardBuilder({
     issueKey.current = '';
   };
   const changeScope = (patch: Partial<Scope>) => {
-    if (lockAcademicScope || selectionRestricted) return;
+    if (directoryMode || selectionRestricted) return;
     setSelectionChanged(true);
     setScope({ ...scope, ...patch });
     setPage(0);
@@ -494,7 +531,7 @@ export default function StudentICardBuilder({
     patch: (value: string[]) => Partial<Scope>,
     enabled = true
   ) =>
-    lockAcademicScope ? (
+    directoryMode ? (
       <TextField
         fullWidth
         size="small"
@@ -644,6 +681,21 @@ export default function StudentICardBuilder({
       return null;
     }
   };
+  const reportAssignmentConflict = (failure: unknown) => {
+    if (!directoryMode || !isICardAssignmentConflict(failure)) return false;
+    if (parseApiProblemDetail(failure).errorCode === 'Students:Records:IdAssignmentAlreadyIssued') {
+      setError('At least one selected student already has a valid I-Card. Use I-Card Assignment to issue only students who still need a card.');
+    } else {
+      setReviewAssignment(undefined);
+      setPreviews([]);
+      setCompleted([]);
+      setStep(firstStep);
+      issueKey.current = '';
+      assignmentQuery.refetch();
+      setError('The class template or student roster changed. Check your selection and review the cards again.');
+    }
+    return true;
+  };
   const preview = async (templateId = template?.id ?? undefined) => {
     if (contextInvalid || selectionRestricted) return false;
     const { generation } = latestContext.current;
@@ -657,24 +709,37 @@ export default function StudentICardBuilder({
       );
       return false;
     }
+    if (directoryMode && !assignmentRequest) return false;
     try {
-      const cards = await previewCards({
-        studentIds: selectedIds,
-        templateId,
-      }).unwrap();
+      const cards = await (assignmentRequest
+        ? previewAssignedCards(assignmentRequest)
+        : previewCards({ studentIds: selectedIds, templateId })).unwrap();
       if (!isCurrentContext(generation)) return false;
-      setPreviews(cards);
-      if (directoryMode && cards[0]?.templateSnapshot) {
-        setTemplate((current) => ({
-          ...normalizeTemplate(cards[0].templateSnapshot, current ?? defaultTemplate),
-          cardsPerPage: current?.cardsPerPage ?? cards[0].templateSnapshot.cardsPerPage,
-        }));
+      if (assignmentRequest) {
+        const orderedCards = assignmentRequest.studentIds.map((id) =>
+          cards.find((card) => card.studentId === id)
+        );
+        if (!orderedCards.every((card): card is IdCard => Boolean(card?.templateSnapshot))) {
+          setError('A card preview could not be loaded for every selected student. Review your selection and try again.');
+          return false;
+        }
+        const printTemplate = normalizeTemplate(orderedCards[0].templateSnapshot);
+        const printSettings = getStudentICardPrintSettings(printTemplate);
+        setTemplate(printTemplate.schemaVersion === 2
+          ? applyStudentICardDesign(printTemplate, getStudentICardLayout(printTemplate), {
+              ...printSettings, pageSize: 'A4', margin: Math.max(5, printSettings.margin),
+            })
+          : printTemplate);
+        setPreviews(orderedCards);
+        setReviewAssignment(assignmentRequest);
         setSheetPage(0);
+      } else {
+        setPreviews(cards);
       }
       setError('');
       return true;
-    } catch {
-      if (isCurrentContext(generation))
+    } catch (failure) {
+      if (isCurrentContext(generation) && !reportAssignmentConflict(failure))
         setError('Cards could not be previewed. Check student access and try again.');
       return false;
     }
@@ -719,7 +784,7 @@ export default function StudentICardBuilder({
     setStep((current) => Math.min(current + 1, steps.length - 1));
   };
   const exportPdf = async () => {
-    if (contextInvalid || selectionRestricted || !template || !selectedIds.length) return;
+    if (contextInvalid || selectionRestricted || !template || !selectedIds.length || (directoryMode && !reviewAssignment)) return;
     const { generation } = latestContext.current;
     if (selectedIds.length > 100 || selectedRows.length !== selectedIds.length) {
       setError(
@@ -731,25 +796,26 @@ export default function StudentICardBuilder({
     if (!saved || (!directoryMode && saved.selectionRestricted) || !isCurrentContext(generation))
       return;
     try {
-      const pdf = await exportCards({
-        studentIds: selectedIds,
+      const settings = {
         ...(photoEdits.length ? { photoEdits } : {}),
         cardsPerPage: template.cardsPerPage,
-        templateId: saved.id ?? undefined,
-      }).unwrap();
+      };
+      const pdf = await (reviewAssignment
+        ? exportAssignedCards({ ...reviewAssignment, ...settings })
+        : exportCards({ studentIds: selectedIds, templateId: saved.id ?? undefined, ...settings })).unwrap();
       if (!isCurrentContext(generation)) return;
       if (!pdf.size || (pdf.type && !pdf.type.includes('pdf'))) throw new Error('Invalid PDF');
       downloadRecordPdf(pdf, `Student-I-Cards-${new Date().toISOString().slice(0, 10)}.pdf`);
       shikshaMitraToast.success({ message: 'I-Card PDF downloaded.' });
     } catch (failure: unknown) {
       const problem = parseApiProblemDetail(failure);
-      if (isCurrentContext(generation))
+      if (isCurrentContext(generation) && !reportAssignmentConflict(failure))
         setError(problem.errorCode === 'ShikshaMitra:IdentityCard:InvalidConfiguration'
           ? problem.detail : 'Bulk PDF could not be exported. Check student access and retry.');
     }
   };
   const issue = async () => {
-    if (contextInvalid || selectionRestricted || !selectedIds.length) return;
+    if (contextInvalid || selectionRestricted || !selectedIds.length || (directoryMode && !reviewAssignment)) return;
     const { generation } = latestContext.current;
     if (selectedIds.length > 100 || selectedRows.length !== selectedIds.length) {
       setError(
@@ -762,24 +828,29 @@ export default function StudentICardBuilder({
       return;
     try {
       issueKey.current ||= crypto.randomUUID();
-      await issueCards({
-        studentIds: selectedIds,
+      const details = {
         ...(photoEdits.length ? { photoEdits } : {}),
         idempotencyKey: issueKey.current,
-        templateId: saved.id ?? undefined,
-      }).unwrap();
+      };
+      await (reviewAssignment
+        ? issueAssignedCards({ ...reviewAssignment, ...details })
+        : issueCards({ studentIds: selectedIds, templateId: saved.id ?? undefined, ...details })).unwrap();
       if (!isCurrentContext(generation)) return;
+      setConfirmIssue(false);
       shikshaMitraToast.success({
         message: 'I-Cards issued. Select a student to view history.',
       });
       onIssued();
-    } catch {
-      if (isCurrentContext(generation))
-        setError('Cards could not be issued. You can retry without creating duplicates.');
+    } catch (failure) {
+      if (isCurrentContext(generation)) {
+        setConfirmIssue(false);
+        if (!reportAssignmentConflict(failure))
+          setError('Cards could not be issued. You can retry without creating duplicates.');
+      }
     }
   };
 
-  if (initialTemplate === undefined && templateQuery.isError)
+  if (!directoryMode && initialTemplate === undefined && templateQuery.isError)
     return (
       <StudentFeedback
         notificationKey="STU-0863"
@@ -792,13 +863,13 @@ export default function StudentICardBuilder({
     );
 
   const columns: IColumn[] = [
-    {
+    ...(directoryMode ? [] : [{
       id: 'select',
       label: '',
       isSort: false,
       isFilter: false,
       minWidth: 50,
-      render: (_value, data) => {
+      render: (_value: unknown, data: IData) => {
         const row = data as StudentDirectoryItem;
         return (
           <Checkbox
@@ -814,7 +885,7 @@ export default function StudentICardBuilder({
           />
         );
       },
-    },
+    }]),
     {
       id: 'firstName',
       label: 'Student',
@@ -955,12 +1026,12 @@ export default function StudentICardBuilder({
             {step === 2 && (
               <Stack spacing={2}>
                 <FormSectionHeader
-                  title="Choose Students"
+                  title={directoryMode ? 'Selected Students' : 'Choose Students'}
                   icon={GlobalIcons.assigned}
                   titleTypographyProps={{ fontWeight: 600 }}
                   descriptionTooltip={
-                    lockAcademicScope
-                      ? 'Academic filters come from Student List and stay read-only for bulk printing. Choose which students to include below.'
+                    directoryMode
+                      ? 'Only students selected in Student List are included. To change the selection, return to Student List.'
                       : 'Choose one board and medium. All Classes and All Divisions keep those filters open; choose a class to enable Division.'
                   }
                 />
@@ -980,7 +1051,7 @@ export default function StudentICardBuilder({
                     save design changes.
                   </Typography>
                 )}
-                {!singleScope && !lockAcademicScope && (
+                {!singleScope && !directoryMode && (
                   <Typography role="status" variant="body2" color="text.secondary">
                     Saved filters contain multiple selections. Choose one board, medium, class or
                     division to update the student scope. Saved students are retained until you
@@ -1033,7 +1104,18 @@ export default function StudentICardBuilder({
                     )}
                   </Grid>
                 </Grid>
-                <Stack
+                {directoryMode ? (
+                  <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>
+                    <Typography variant="body2">
+                      {selectedIds.length} {selectedIds.length === 1 ? 'student' : 'students'} selected
+                    </Typography>
+                    {assignment?.templateName && !assignmentQuery.isError && (
+                      <Typography variant="body2" color="text.secondary">
+                        Template: {assignment.templateName}
+                      </Typography>
+                    )}
+                  </Stack>
+                ) : <Stack
                   direction={{ xs: 'column', sm: 'row' }}
                   spacing={1}
                   alignItems={{ sm: 'center' }}
@@ -1059,8 +1141,23 @@ export default function StudentICardBuilder({
                       : 'Select page'}
                   </Button>
                   <Typography variant="body2">{selectedIds.length}/100 selected</Typography>
-                </Stack>
-                {directory.isError && (
+                </Stack>}
+                {directoryMode && !contextInvalid && (
+                  assignmentQuery.isError ? (
+                    <StudentFeedback notificationKey="icard-print-assignment" severity="error" presentation="toast">
+                      The class I-Card template could not be loaded.
+                    </StudentFeedback>
+                  ) : !canLoadAssignment ? (
+                    <Typography variant="body2" color="text.secondary">
+                      Select students from one class to print I-Cards.
+                    </Typography>
+                  ) : !assignmentQuery.isFetching && !assignmentRequest && (
+                    <Typography variant="body2" color="text.secondary">
+                      Assign a template to this class in I-Card Assignment to continue.
+                    </Typography>
+                  )
+                )}
+                {!directoryMode && directory.isError && (
                   <StudentFeedback
                     notificationKey="STU-0866"
                     presentation="toast"
@@ -1074,16 +1171,16 @@ export default function StudentICardBuilder({
                   tableId="student-icard-builder-selection"
                   columns={columns}
                   data={rows}
-                  isLoading={directory.isFetching}
+                  isLoading={!directoryMode && directory.isFetching}
                   isSearch={false}
                   isFilter={false}
                   isPagination={false}
                   isShowedDense={false}
-                  noDataText="No active students match these selections."
-                  wrapperProps={{ sx: { minHeight: 280 } }}
+                  noDataText={directoryMode ? 'No students were selected.' : 'No active students match these selections.'}
+                  wrapperProps={directoryMode ? undefined : { sx: { minHeight: 280 } }}
                   tableContainerProps={{ sx: { maxHeight: 360 } }}
                 />
-                <Stack direction="row" justifyContent="flex-end" alignItems="center" spacing={1}>
+                {!directoryMode && <Stack direction="row" justifyContent="flex-end" alignItems="center" spacing={1}>
                   <Typography variant="caption">
                     {directory.currentData?.totalCount ?? 0} matching students
                   </Typography>
@@ -1103,7 +1200,7 @@ export default function StudentICardBuilder({
                   >
                     Next
                   </Button>
-                </Stack>
+                </Stack>}
               </Stack>
             )}
             {step === 3 && (
@@ -1118,7 +1215,7 @@ export default function StudentICardBuilder({
                     <Button
                       size="small"
                       variant="outlined"
-                      disabled={busy || contextInvalid}
+                      disabled={busy || contextInvalid || (directoryMode && !assignmentRequest)}
                       onClick={() => preview()}
                       startIcon={<Iconify icon={GlobalIcons.refresh} width={18} />}
                     >
@@ -1227,8 +1324,8 @@ export default function StudentICardBuilder({
                     )}
                     <Typography variant="body2">
                       {selectedRows.length} {selectedRows.length === 1 ? 'card' : 'cards'} selected
-                      · {sheetCount * (template.backSideEnabled && configuredPrintSettings?.sideMode === 'both' ? 2 : 1)}{' '}
-                      {cardSizedOutput ? 'card-sized PDF pages' : 'A4 pages'}
+                      {' · '}{printPageCount} {cardSizedOutput ? 'card-sized PDF' : 'A4'}{' '}
+                      {printPageCount === 1 ? 'page' : 'pages'}
                     </Typography>
                     <TextField
                       size="small"
@@ -1265,6 +1362,7 @@ export default function StudentICardBuilder({
                           size="small"
                           variant="contained"
                           startIcon={<Iconify icon={GlobalIcons.download} width={18} />}
+                          loading={assignedExportState.isLoading}
                           disabled={busy || contextInvalid || !selectedRows.length}
                           onClick={exportPdf}
                         >
@@ -1280,7 +1378,7 @@ export default function StudentICardBuilder({
                           variant="outlined"
                           startIcon={<Iconify icon={GlobalIcons.assigned} width={18} />}
                           disabled={busy || contextInvalid || !selectedRows.length}
-                          onClick={issue}
+                          onClick={directoryMode ? () => setConfirmIssue(true) : issue}
                         >
                           Issue cards
                         </Button>
@@ -1437,7 +1535,8 @@ export default function StudentICardBuilder({
             <Button
               size={isDesigner ? 'small' : undefined}
               variant="contained"
-              disabled={busy || contextInvalid || (step === 2 && selectionRestricted)}
+              loading={directoryMode && step === 2 && (assignmentQuery.isFetching || assignedPreviewState.isLoading)}
+              disabled={busy || contextInvalid || (step === 2 && (selectionRestricted || (directoryMode && !assignmentRequest)))}
               onClick={advance}
             >
               Next
@@ -1449,6 +1548,21 @@ export default function StudentICardBuilder({
           )}
         </Stack>
       </Stack>
+      {directoryMode && (
+        <ConfirmDialog
+          open={confirmIssue && !contextInvalid}
+          title="Issue I-Cards?"
+          icon="info"
+          bodyBusy={assignedIssueState.isLoading}
+          onClose={() => setConfirmIssue(false)}
+          content={`Issue numbered I-Cards for ${selectedIds.length} ${selectedIds.length === 1 ? 'student' : 'students'}?`}
+          action={
+            <Button size="small" variant="contained" color="inherit" loading={assignedIssueState.isLoading} onClick={issue}>
+              Issue cards
+            </Button>
+          }
+        />
+      )}
     </Paper>
   );
 }

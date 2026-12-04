@@ -137,7 +137,7 @@ The heading is Student List and its description uses the shared information tool
 | ----------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
 | Student List            | `population`, `board`, `medium`, `class`, `division`, `search`, `sort`, `page`, `pageSize` | Server query and table controls restore their list context               |
 | Student Profile         | `student=<id>`                                                                             | Protected identity read precedes Overview-first profile rendering        |
-| Primary profile views   | `view=overview`, `details`, `documents`, `history`                                         | Real tab links retain the Student and list context                       |
+| Primary profile views   | `view=overview`, `details`, `documents`, `attendance`, `academic`, `finance`, `history`   | Real tab links retain the Student and list context                       |
 | Legacy admission view   | `view=admission`                                                                           | Resolves to Details; there is no separate Admission & Onboarding tab     |
 | Legacy detail bookmarks | `view=details&section=<section>`, `tab=general` and existing structured-section values     | Resolve to the retained Registration form in Details                     |
 | School exit             | Contextual drawer on `/student/profile`; pending exit review from `/student/records/transitions` | Uses exact Transitions View/Add and server stage capabilities; the retained status-correction URL remains available independently |
@@ -145,7 +145,7 @@ The heading is Student List and its description uses the shared information tool
 Student-name and View actions are native profile links, so modifier-click and opening another tab work.
 Back to Student List removes only profile-specific `student`, `view`, `section` and `tab` state.
 Other existing service views remain accessible through the profile's Related menu.
-**Change division** opens a drawer from the placement summary on Overview. Legacy Changes & Approvals links with `mode=new&section=placement` show the request list with guidance and a profile link when available.
+Division changes are available from **Onboarding → Student Setup → Division** for eligible students. Legacy Changes & Approvals links with `mode=new&section=placement` show the request list and direct staff to Student Setup.
 The list's authorized historical-entry action and Finance-owned fee-structure assignment remain available with their existing guards.
 
 ## Menu ownership
@@ -191,6 +191,8 @@ Managed document verification is embedded in the Applicant 360 page; it has no s
 Retained admission evidence appears in the existing `/student/profile` **Documents** tab through `src/screens/student/studentProfile/document.tsx`. Viewing requires `Students.Records.StudentList.View` and `Students.Admissions.Documents.View`; downloading also requires `Students.Admissions.Documents.Download`. Student-scoped backend authorization remains mandatory.
 
 The existing `/student/profile?student={id}` entry resolves the protected record profile through `student-profile-data-boundary.tsx` before rendering `student-profile-view.tsx`. Loading, failure with Retry, and invalid identity responses are handled before tabs mount. This adds no navigation route; the Documents tab uses the canonical Student GUID returned by the profile read.
+
+Open Academic under the same profile route with `view=academic`. The nested `academicSection` value selects `timetable`, `subject-performance`, `learning-tasks`, or `exams`. Subject Performance links to a subject-filtered Examination panel in the same enrollment context. Switching students or leaving Academic clears its tab and drilldown parameters.
 
 Do not describe an Admissions page as visible navigation unless its route and permission are present in `src/constants/student-menu.ts`.
 The Applicant 360 and application detail pages are deep-linked detail surfaces and should be reached from the corresponding Applicant or Application list.

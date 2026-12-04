@@ -11,16 +11,29 @@ import { GenderType } from 'src/enums/gender';
 import { Iconify } from 'src/components/iconify';
 import { RouterLink } from 'src/routes/components';
 import calculateAge from 'src/utils/calculate-age';
-import { fDate, formatStr } from 'src/utils/format-time';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { FormSectionCard } from 'src/components/form-section-card';
+import { fDate, fDateTime, formatStr } from 'src/utils/format-time';
+import { DetailGrid, DetailField } from 'src/components/detail-view';
 import { studentPaths, studentPermissions } from 'src/constants/student-menu';
-import { Box, Alert, Stack, Button, Divider, Skeleton, Typography } from '@mui/material';
+import {
+  Box,
+  Stack,
+  Button,
+  Divider,
+  TableRow,
+  Skeleton,
+  TableCell,
+  Typography,
+} from '@mui/material';
 
+import { StudentProfileAddress } from './student-profile-address';
 import { StudentProfileAppAccess } from './student-profile-app-access';
 import { profileOverviewContacts } from './student-profile-overview-model';
-import { StudentParentsContactDialog } from './student-parents-contact-dialog';
+import { StudentProfileSummaryTable } from './student-profile-summary-table';
+import AdmissionApplicationDetailScreen from '../admissions/admission-application-detail';
+import { loadApplicationDecisionCard } from '../admissions/application-detail/application-workspace-panels';
 
 export function ProfileValues({
   values,
@@ -63,6 +76,7 @@ export function ProfileValues({
 
 export function EnrollmentMilestones({ student }: { student: StudentRecordProfile }) {
   const permissions = useSelector((state: RootState) => state.auth.permissions);
+  const [openApplicationId, setOpenApplicationId] = useState<string | null>(null);
   const journey =
     student.admissionOnboarding?.find((item) => item.academicYearId === student.academicYearId) ??
     student.admissionOnboarding?.[0];
@@ -103,6 +117,7 @@ export function EnrollmentMilestones({ student }: { student: StudentRecordProfil
       icon={GlobalIcons.admissionStudent}
       title="Admission & Onboarding"
       descriptionTooltip="Linked admission, enrollment activation and portal credential status for this student."
+      actionFullWidthOnMobile
       action={
         <Stack
           direction="row"
@@ -110,6 +125,7 @@ export function EnrollmentMilestones({ student }: { student: StudentRecordProfil
           useFlexGap
           flexWrap="wrap"
           alignItems="baseline"
+          justifyContent="flex-end"
           sx={{ minWidth: 0 }}
         >
           <Typography variant="body2" color="text.secondary">
@@ -121,8 +137,10 @@ export function EnrollmentMilestones({ student }: { student: StudentRecordProfil
         </Stack>
       }
     >
-      <Divider />
-      <Stack spacing={1} divider={<Divider />}>
+      <StudentProfileSummaryTable
+        label="Admission & Onboarding"
+        columns={['Milestone', 'Status', 'Date']}
+      >
         {[
           {
             label: 'Admission finalized',
@@ -141,52 +159,32 @@ export function EnrollmentMilestones({ student }: { student: StudentRecordProfil
             status: credentialsLabel,
           },
         ].map((item) => (
-          <Box
-            key={item.label}
-            sx={{
-              minWidth: 0,
-              display: 'grid',
-              gridTemplateColumns: {
-                xs: 'minmax(0, 1fr) auto',
-                sm: 'minmax(0, 1fr) auto minmax(86px, auto)',
-              },
-              columnGap: 1,
-              rowGap: 0.5,
-              alignItems: 'center',
-            }}
-          >
-            <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+          <TableRow key={item.label}>
+            <TableCell component="th" scope="row" sx={{ width: '100%' }}>
               {item.label}
-            </Typography>
-            <Label
-              color={
-                item.status === 'Failed'
-                  ? 'error'
-                  : item.status === 'Not required' || item.status === 'Unavailable'
-                    ? 'default'
-                    : item.ready
-                      ? 'success'
-                      : 'warning'
-              }
-            >
-              {item.status ?? (item.ready ? 'Completed' : 'Pending')}
-            </Label>
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              sx={{
-                gridColumn: { xs: '1 / -1', sm: 'auto' },
-                justifySelf: 'end',
-                textAlign: 'right',
-              }}
-            >
+            </TableCell>
+            <TableCell sx={{ whiteSpace: 'nowrap' }}>
+              <Label
+                color={
+                  item.status === 'Failed'
+                    ? 'error'
+                    : item.status === 'Not required' || item.status === 'Unavailable'
+                      ? 'default'
+                      : item.ready
+                        ? 'success'
+                        : 'warning'
+                }
+              >
+                {item.status ?? (item.ready ? 'Completed' : 'Pending')}
+              </Label>
+            </TableCell>
+            <TableCell sx={{ whiteSpace: 'nowrap', color: 'text.secondary' }}>
               {item.date ? fDate(item.date, formatStr.split.date) : '—'}
-            </Typography>
-          </Box>
+            </TableCell>
+          </TableRow>
         ))}
-      </Stack>
-      <Divider />
-      <Stack direction={{ xs: 'column', lg: 'row' }} spacing={2} alignItems={{ lg: 'center' }}>
+      </StudentProfileSummaryTable>
+      <Stack spacing={1}>
         {journey.activatedAt && journey.credentialsStatus === 'Pending' && (
           <StudentFeedback
             notificationKey="STU-0761"
@@ -214,21 +212,17 @@ export function EnrollmentMilestones({ student }: { student: StudentRecordProfil
             </Stack>
           </StudentFeedback>
         )}
-        <Stack
-          direction="row"
-          spacing={1}
-          useFlexGap
-          flexWrap="wrap"
-          justifyContent="flex-end"
-          sx={{ ml: 'auto', flexShrink: 0 }}
-        >
+        <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" justifyContent="flex-end">
           {canAdmission && (
             <Button
               size="small"
               color="inherit"
-              component={RouterLink}
               variant="outlined"
-              href={studentPaths.enrollment.decisionWorkspace(journey.applicationId)}
+              onClick={() => {
+                setOpenApplicationId(journey.applicationId);
+                // Start loading the decision panel alongside the linked application's requests.
+                loadApplicationDecisionCard().catch(() => undefined);
+              }}
             >
               View Admission
             </Button>
@@ -248,6 +242,14 @@ export function EnrollmentMilestones({ student }: { student: StudentRecordProfil
           )}
         </Stack>
       </Stack>
+      {canAdmission && openApplicationId && (
+        <AdmissionApplicationDetailScreen
+          key={openApplicationId}
+          applicationId={openApplicationId}
+          presentation="drawer"
+          onClose={() => setOpenApplicationId(null)}
+        />
+      )}
     </FormSectionCard>
   );
 }
@@ -261,6 +263,8 @@ export function StudentProfileOverview({
   canReadChanges = true,
   detailsLoading = false,
   detailsError = false,
+  academicYear,
+  historyHref,
 }: {
   student: StudentRecordProfile;
   details?: StudentRecordDetails;
@@ -270,113 +274,171 @@ export function StudentProfileOverview({
   canReadChanges?: boolean;
   detailsLoading?: boolean;
   detailsError?: boolean;
+  academicYear?: { id?: string | null; name?: string | null };
+  historyHref: string;
 }) {
   const permissions = useSelector((state: RootState) => state.auth.permissions);
-  const [contactsOpen, setContactsOpen] = useState(false);
-  const [contactResult, setContactResult] = useState<string | null>(null);
-  const family = details?.structuredSections.find((section) => section.section === 'family');
-  const canManageContacts =
-    !detailsLoading &&
-    !detailsError &&
-    details?.recordsAccess === 'Full' &&
-    family?.canEdit === true &&
-    !family.isMasked &&
-    hasGrantedPermission(permissions, 'Students.Records.Changes.View') &&
-    hasGrantedPermission(permissions, 'Students.Records.Changes.Add');
   const birthDate = student.dateOfBirth ? new Date(student.dateOfBirth) : null;
   const validBirthDate = birthDate && !Number.isNaN(birthDate.getTime());
+  const yearName =
+    student.enrollmentHistory?.find((item) => item.academicYearId === student.academicYearId)
+      ?.academicYearName ??
+    (academicYear?.id === student.academicYearId || !student.academicYearId
+      ? academicYear?.name
+      : undefined);
+  const personalFields = [
+    {
+      label: 'Date of birth',
+      value: validBirthDate ? fDate(student.dateOfBirth, formatStr.split.date) : null,
+    },
+    {
+      label: 'Age',
+      value: validBirthDate && birthDate <= new Date() ? calculateAge(student.dateOfBirth!) : null,
+    },
+    { label: 'Gender', value: student.gender != null ? GenderType[student.gender] : null },
+    { label: 'Academic year', value: yearName },
+  ];
+  const contacts = new Map(
+    profileOverviewContacts(details).map(({ label, value }) => [label, value])
+  );
+  const mainContact = contacts.get('Main contact');
+  const relationship = contacts.get('Relationship');
+  const address = contacts.get('Address');
+  const contactFields = [
+    {
+      label: 'Main school contact',
+      icon: GlobalIcons.studentProfile,
+      value: mainContact,
+      secondary: relationship === mainContact ? undefined : relationship,
+    },
+    { label: 'Phone', icon: 'mdi:phone-outline', value: contacts.get('Phone') },
+    { label: 'Email', icon: GlobalIcons.email, value: contacts.get('Email') },
+    {
+      label: 'Address',
+      icon: 'mdi:map-marker-outline',
+      value:
+        address && address !== 'Restricted' ? (
+          <StudentProfileAddress key={address} address={address} />
+        ) : (
+          address
+        ),
+    },
+  ];
   return (
-    <Stack spacing={2} sx={{ minWidth: 0 }}>
+    <Stack spacing={1.5} sx={{ minWidth: 0 }}>
+      <FormSectionCard
+        aria-label="Student Details"
+        icon={GlobalIcons.studentProfile}
+        title="Student Details"
+        descriptionTooltip="Saved personal, academic and family contact information."
+        sx={{ minWidth: 0, containerType: 'inline-size' }}
+      >
+        <Box sx={{ py: 1.25, px: 1.5, borderRadius: 1, bgcolor: 'background.neutral' }}>
+          <DetailGrid desktopColumns={4} desktopMinWidth={680}>
+            {personalFields.map(({ label, value }) => (
+              <Box
+                key={label}
+                sx={{
+                  minWidth: 0,
+                  '@container (min-width: 680px)': {
+                    '& + &': {
+                      pl: 1.5,
+                      borderInlineStart: '1px solid',
+                      borderColor: 'divider',
+                    },
+                  },
+                }}
+              >
+                <DetailField label={label} value={value} labelAppearance="standard" />
+              </Box>
+            ))}
+          </DetailGrid>
+        </Box>
+        {(!detailsError || details) && (
+          <Stack spacing={1}>
+            <Typography component="h3" variant="subtitle2">
+              Parents & Contact
+            </Typography>
+            <Box
+              role={detailsLoading ? 'status' : undefined}
+              aria-label={detailsLoading ? 'Loading parents and contact details' : undefined}
+            >
+              <DetailGrid desktopColumns={4} desktopMinWidth={680}>
+                {contactFields.map(({ label, icon, value, secondary }) =>
+                  detailsLoading ? (
+                    <Stack key={label} direction="row" spacing={1} aria-hidden>
+                      <Skeleton variant="rounded" width={20} height={20} />
+                      <Stack spacing={0.25} sx={{ flex: 1 }}>
+                        <Skeleton width="48%" height={16} />
+                        <Skeleton width="72%" height={22} />
+                      </Stack>
+                    </Stack>
+                  ) : (
+                    <Stack
+                      direction="row"
+                      key={label}
+                      spacing={1}
+                      sx={{
+                        minWidth: 0,
+                        '@container (min-width: 680px)': {
+                          '& + &': {
+                            pl: 1.5,
+                            borderInlineStart: '1px solid',
+                            borderColor: 'divider',
+                          },
+                        },
+                      }}
+                    >
+                      <Box
+                        sx={{
+                          p: 0.75,
+                          borderRadius: 1,
+                          color: 'text.secondary',
+                          bgcolor: 'background.neutral',
+                          flexShrink: 0,
+                          alignSelf: 'flex-start',
+                          display: 'flex',
+                        }}
+                      >
+                        <Iconify aria-hidden icon={icon} width={18} />
+                      </Box>
+                      <DetailField
+                        label={label}
+                        value={value}
+                        secondary={secondary}
+                        labelAppearance="standard"
+                      />
+                    </Stack>
+                  )
+                )}
+              </DetailGrid>
+            </Box>
+          </Stack>
+        )}
+      </FormSectionCard>
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
-          gap: 2,
-          alignItems: 'stretch',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 400px), 1fr))',
+          gap: 1.5,
+          '& > *': { minWidth: 0 },
         }}
       >
-        <FormSectionCard
-          aria-label="Student Details"
-          icon={GlobalIcons.studentProfile}
-          title="Student Details"
-          descriptionTooltip="Saved date of birth, calculated age and gender for this student."
-          sx={{ minWidth: 0 }}
-        >
-          <Divider />
-          <ProfileValues
-            inlineLabels
-            values={[
-              {
-                label: 'Date of birth',
-                value: validBirthDate ? fDate(student.dateOfBirth, formatStr.split.date) : null,
-              },
-              {
-                label: 'Age',
-                value:
-                  validBirthDate && birthDate <= new Date()
-                    ? calculateAge(student.dateOfBirth!)
-                    : null,
-              },
-              {
-                label: 'Gender',
-                value: student.gender != null ? GenderType[student.gender] : null,
-              },
-            ]}
-          />
-        </FormSectionCard>
-        <FormSectionCard
-          aria-label="Parents & Contact"
-          icon={GlobalIcons.family}
-          title="Parents & Contact"
-          descriptionTooltip="Saved parents, optional other guardian and the main school contact. App access is managed separately."
-          sx={{ minWidth: 0 }}
-          action={
-            canManageContacts ? (
-              <Button
-                size="small"
-                color="inherit"
-                startIcon={<Iconify icon={GlobalIcons.edit} />}
-                onClick={() => {
-                  setContactResult(null);
-                  setContactsOpen(true);
-                }}
-              >
-                Manage contacts
-              </Button>
-            ) : undefined
-          }
-        >
-          <Divider />
-          {detailsLoading ? (
-            <Stack role="status" aria-label="Loading parents and contact details" spacing={1}>
-              {['80%', '60%', '50%'].map((width) => (
-                <Skeleton key={width} width={width} height={24} />
-              ))}
-            </Stack>
-          ) : detailsError && !details ? null : (
-            <ProfileValues inlineLabels values={profileOverviewContacts(details)} />
+        {student.recordsAccess === 'Full' &&
+          student.status === 6 &&
+          !student.maskedFields?.includes('Identity') &&
+          hasGrantedPermission(permissions, studentPermissions.records.appAccess) && (
+            <StudentProfileAppAccess
+              key={student.studentId}
+              studentId={student.studentId}
+              canManage={hasGrantedPermission(
+                permissions,
+                studentPermissions.records.manageAppAccess
+              )}
+            />
           )}
-          {contactResult && (
-            <Alert severity={contactResult.endsWith('review.') ? 'info' : 'success'}>
-              {contactResult}
-            </Alert>
-          )}
-        </FormSectionCard>
+        <EnrollmentMilestones student={student} />
       </Box>
-      {student.recordsAccess === 'Full' &&
-        student.status === 6 &&
-        !student.maskedFields?.includes('Identity') &&
-        hasGrantedPermission(permissions, studentPermissions.records.appAccess) && (
-          <StudentProfileAppAccess
-            key={student.studentId}
-            studentId={student.studentId}
-            canManage={hasGrantedPermission(
-              permissions,
-              studentPermissions.records.manageAppAccess
-            )}
-          />
-        )}
-      <EnrollmentMilestones student={student} />
       <FormSectionCard
         aria-label="Recent Changes"
         icon={GlobalIcons.history}
@@ -390,58 +452,93 @@ export function StudentProfileOverview({
                 ? 'Record change history is not available with your current access.'
                 : 'No record changes are available.'}
             </Typography>
+          ) : canReadChanges && !changesError && changes.length > 0 ? (
+            <Button
+              size="small"
+              color="inherit"
+              component={RouterLink}
+              href={historyHref}
+              startIcon={<Iconify icon={GlobalIcons.history} />}
+            >
+              View full history
+            </Button>
           ) : undefined
         }
       >
-        {canReadChanges && !changesError && (changesLoading || changes.length > 0) && (
-          <>
-            <Divider />
-            {changesLoading ? (
-              <Stack role="status" aria-label="Loading recent changes">
-                <Skeleton height={40} />
-                <Skeleton height={40} />
-              </Stack>
-            ) : (
-              <Stack spacing={1.5}>
-                {changes.slice(0, 3).map((change) => (
-                  <Stack key={change.id} spacing={0.5}>
-                    <Typography variant="body2">
-                      {change.isRollNumberChange
-                        ? 'Roll number'
-                        : change.isDivisionChange
-                        ? 'Division'
-                        : change.section === 'custom-details' ||
-                            change.section === 'registration-form'
-                          ? 'Student details'
-                          : change.section.replace(/-/g, ' ')}{' '}
-                      change
-                    </Typography>
-                    <Stack direction="row" spacing={1} alignItems="center">
-                      <Label color={change.status === 'Applied' ? 'success' : 'default'}>
-                        {change.status}
-                      </Label>
-                      <Typography variant="caption" color="text.secondary">
-                        {fDate(change.appliedAt ?? change.creationTime, formatStr.split.date)}
-                      </Typography>
-                    </Stack>
-                  </Stack>
-                ))}
-              </Stack>
-            )}
-          </>
-        )}
+        {canReadChanges &&
+          !changesError &&
+          (changesLoading || changes.length > 0) &&
+          (changesLoading ? (
+            <Stack role="status" aria-label="Loading recent changes">
+              <Skeleton height={32} />
+              <Skeleton height={32} />
+              <Skeleton height={32} />
+            </Stack>
+          ) : (
+            <StudentProfileSummaryTable
+              label="Recent Changes"
+              columns={['Change', 'Status', 'Date & time']}
+            >
+              {changes.slice(0, 3).map((change) => {
+                const section = change.isRollNumberChange
+                  ? 'Roll number'
+                  : change.isDivisionChange
+                    ? 'Division'
+                    : change.section === 'custom-details' || change.section === 'registration-form'
+                      ? 'Student details'
+                      : change.section === 'family'
+                        ? 'Family details'
+                        : change.section.replace(/-/g, ' ');
+                const icon =
+                  change.section === 'photo'
+                    ? 'mdi:image-outline'
+                    : change.section === 'family'
+                      ? GlobalIcons.family
+                      : GlobalIcons.edit;
+                const statusColor =
+                  change.status === 'Applied'
+                    ? 'success'
+                    : change.status === 'Pending' || change.status === 'Conflict'
+                      ? 'warning'
+                      : change.status === 'Rejected'
+                        ? 'error'
+                        : 'default';
+                return (
+                  <TableRow key={change.id}>
+                    <TableCell component="th" scope="row" sx={{ width: '45%' }}>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <Iconify
+                          aria-hidden
+                          icon={icon}
+                          width={16}
+                          sx={{ color: 'text.secondary', flexShrink: 0 }}
+                        />
+                        <Box
+                          component="span"
+                          sx={{
+                            '&::first-letter': { textTransform: 'uppercase' },
+                            display: 'block',
+                          }}
+                        >
+                          {section} change
+                        </Box>
+                      </Stack>
+                    </TableCell>
+                    <TableCell>
+                      <Label color={statusColor}>{change.status}</Label>
+                    </TableCell>
+                    <TableCell sx={{ color: 'text.secondary' }}>
+                      {fDateTime(
+                        change.appliedAt ?? change.creationTime,
+                        formatStr.split.dateTime
+                      ) ?? '—'}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </StudentProfileSummaryTable>
+          ))}
       </FormSectionCard>
-      {contactsOpen && details && (
-        <StudentParentsContactDialog
-          studentId={student.studentId}
-          details={details}
-          onClose={() => setContactsOpen(false)}
-          onSubmitted={(message) => {
-            setContactsOpen(false);
-            setContactResult(message);
-          }}
-        />
-      )}
     </Stack>
   );
 }

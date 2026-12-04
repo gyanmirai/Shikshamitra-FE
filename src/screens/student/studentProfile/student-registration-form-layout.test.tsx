@@ -1,13 +1,20 @@
 import type { ComponentProps } from 'react';
 import type { FormSlider } from 'src/components/form-slider';
 
-import { it, vi, expect } from 'vitest';
+import { it, vi, expect, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 import { StudentRegistrationFormFields } from './student-registration-form-fields';
 import { customField, customSource, customSection } from './student-custom-details-test-fixture';
 
+const { useResponsive } = vi.hoisted(() => ({ useResponsive: vi.fn(() => false) }));
+
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
+vi.mock('src/hooks/use-responsive', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('src/hooks/use-responsive')>()),
+  useResponsive,
+}));
+afterEach(() => useResponsive.mockReturnValue(false));
 vi.mock('src/components/form-slider', () => ({
   FormSlider: ({ children, appear, isBackClick }: ComponentProps<typeof FormSlider>) => (
     <div data-testid="form-slide" data-appear={appear} data-backwards={isBackClick}>
@@ -73,6 +80,9 @@ it('uses configured steps and renders only the selected step, preserving saved v
     'aria-current',
     'step'
   );
+  expect(screen.getByRole('list', { name: 'Student registration form steps' })).toHaveClass(
+    'MuiStepper-horizontal'
+  );
   expect(screen.queryByLabelText('Father name')).not.toBeInTheDocument();
   expect(screen.getByTestId('form-slide')).toHaveAttribute('data-appear', 'false');
   const nextButton = screen.getByRole('button', { name: 'Next' });
@@ -87,6 +97,28 @@ it('uses configured steps and renders only the selected step, preserving saved v
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(screen.getByLabelText('Student name')).toHaveValue('Aanya');
   expect(screen.getByTestId('form-slide')).toHaveAttribute('data-backwards', 'true');
+});
+
+it('uses a vertical stepper on desktop and keeps it in place between steps', async () => {
+  useResponsive.mockReturnValue(true);
+  const source = createSource();
+  render(
+    <StudentRegistrationFormFields
+      studentId="student"
+      source={source}
+      values={source.currentValues}
+    />
+  );
+  const steps = screen.getByRole('list', { name: 'Student registration form steps' });
+  expect(steps).toHaveClass('MuiStepper-vertical');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Family Details' }));
+  expect(await screen.findByLabelText('Father name')).toHaveValue('Ramesh');
+  expect(steps).toHaveClass('MuiStepper-vertical');
+  expect(screen.getByRole('button', { name: 'Family Details' })).toHaveAttribute(
+    'aria-current',
+    'step'
+  );
 });
 
 it('omits hidden steps and returns to an available step when a rule hides the active one', async () => {
@@ -241,7 +273,7 @@ it('validates intervening sections when jumping forward and opens the invalid st
   );
 });
 
-it('attaches section actions and footer to rendered repeatable rows when edge rows are hidden', () => {
+it('shows the visible repeatable row when the first and last rows are hidden', () => {
   const source = customSource(
     [
       customSection(
@@ -268,11 +300,7 @@ it('attaches section actions and footer to rendered repeatable rows when edge ro
       studentId="student"
       source={source}
       values={source.currentValues}
-      sectionAction={() => <button type="button">Section action</button>}
-      sectionFooter={() => <input aria-label="Section reason" />}
     />
   );
   expect(screen.getByLabelText('Note')).toHaveValue('Visible row');
-  expect(screen.getAllByRole('button', { name: 'Section action' })).toHaveLength(1);
-  expect(screen.getAllByLabelText('Section reason')).toHaveLength(1);
 });

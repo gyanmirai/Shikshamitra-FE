@@ -30,6 +30,7 @@ import {
 import RecordsStudentPicker from './records-student-picker';
 import RollAssignmentControl from './roll-assignment-control';
 import ReturningInquiryIntake from './returning-inquiry-intake';
+import { getApplicationWorkspaceUrl } from '../admissions/application-detail/application-return-url';
 import {
   buildReturningInquiry,
   emptyReturningInquiry,
@@ -269,7 +270,7 @@ export default function ReturningStudentForm() {
             `${studentPaths.enrollment.inquiries}?inquiryId=${encodeURIComponent(result.admissionInquiryId)}`
           );
         else if (result.admissionApplicationId && canViewApplications)
-          router.push(`${studentPaths.enrollment.applications}/${result.admissionApplicationId}`);
+          router.push(getApplicationWorkspaceUrl(result.admissionApplicationId, null));
         else
           router.push(
             `${studentPaths.records.transitions}?view=${result.renewalCaseId ? 'renewals' : 'history'}`

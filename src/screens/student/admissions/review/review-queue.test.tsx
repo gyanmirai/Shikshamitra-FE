@@ -127,10 +127,10 @@ it('loads server pages, resets pagination when filters change, and links the rea
   renderReviewUi(<AdmissionReviewsScreen />, ['View']);
   expect(await screen.findByRole('link', { name: 'APP-0' })).toHaveAttribute(
     'href',
-    '/student/admissions/applications/application-1'
+    '/student/admissions/pipeline?application=application-1'
   );
   await user.click(screen.getByRole('button', { name: 'Go to next page' }));
-  expect(await screen.findByRole('link', { name: 'APP-20' })).toBeInTheDocument();
+  expect(await screen.findByRole('link', { name: 'APP-25' })).toBeInTheDocument();
   await user.click(screen.getByRole('checkbox', { name: 'Overdue Only' }));
   await waitFor(() => expect(reads.at(-1)).toMatchObject({ skipCount: '0', overdueOnly: 'true' }));
   await user.click(screen.getByRole('checkbox', { name: 'Assigned to Me' }));
@@ -142,7 +142,7 @@ it('loads server pages, resets pagination when filters change, and links the rea
       boardId: 'board-1',
       mediumId: 'medium-1',
       skipCount: '0',
-      maxResultCount: '20',
+      maxResultCount: '25',
     })
   );
 }, 15000);

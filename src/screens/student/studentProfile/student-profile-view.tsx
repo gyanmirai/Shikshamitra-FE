@@ -1,3 +1,4 @@
+import type { Dayjs } from 'dayjs';
 import type { RootState } from 'src/redux/store';
 import type { UseTabsReturn } from 'src/hooks/use-tabs';
 import type { ReactElement, ComponentType } from 'react';
@@ -5,18 +6,24 @@ import type { StudentRecordProfile } from 'src/redux/student/student-profile-typ
 
 import { useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
+import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { RouterLink } from 'src/routes/components';
 import { Scrollbar } from 'src/components/scrollbar';
 import { CustomTabs } from 'src/components/custom-tabs';
+import { useResponsive } from 'src/hooks/use-responsive';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
-import { recordsQueryUrl } from 'src/screens/student/records/records-url-state';
 import { Box, Tab, Menu, Stack, Paper, Button, Skeleton, MenuItem } from '@mui/material';
 import { useGetStudentRecordDetailsQuery } from 'src/redux/student/records/student-record-details-api';
 import { useGetStudentRecordChangesQuery } from 'src/redux/student/records/student-record-changes-api';
+import {
+  recordsQueryUrl,
+  financeProfileQueryReset,
+  academicProfileQueryReset,
+} from 'src/screens/student/records/records-url-state';
 
 import { StudentProfileHeader } from './student-profile-header';
 import { StudentGrNumberAction } from './student-gr-number-dialog';
@@ -24,7 +31,6 @@ import { StudentProfileOverview } from './student-profile-overview';
 import { LEGACY_PROFILE_SECTIONS } from './student-record-profile-model';
 import { StudentProfilePhotoAction } from './student-profile-photo-action';
 import { StudentRecordHistoryPanel } from './student-record-history-panel';
-import { StudentDivisionChangeAction } from './student-division-change-dialog';
 import { StudentRegistrationFormPanel } from './student-registration-form-panel';
 
 import type { ProfileAcademicYearContext } from './student-profile-data-boundary';
@@ -49,18 +55,18 @@ type Props = {
   onFormEditingChange?: (editing: boolean) => void;
   onNavigationGuardChange?: (requestNavigation: ((proceed: () => void) => void) | null) => void;
 };
-const PRIMARY = [
-  { value: 'overview', label: 'Overview' },
-  { value: 'details', label: 'Details' },
-  { value: 'documents', label: 'Documents' },
-  { value: 'history', label: 'History' },
+const START_TABS = [
+  { value: 'overview', label: 'Overview', icon: <Iconify icon={GlobalIcons.dashboard} /> },
+  { value: 'details', label: 'Details', icon: <Iconify icon={GlobalIcons.studentProfile} /> },
+  { value: 'documents', label: 'Documents', icon: <Iconify icon={GlobalIcons.documentIcon} /> },
 ];
-const PRIMARY_ICONS: Record<string, string> = {
-  overview: GlobalIcons.dashboard,
-  details: GlobalIcons.studentProfile,
-  documents: GlobalIcons.documentIcon,
-  history: GlobalIcons.history,
+const HISTORY_TAB = {
+  value: 'history',
+  label: 'History',
+  icon: <Iconify icon={GlobalIcons.history} />,
 };
+const PROFILE_TABS = [...START_TABS, HISTORY_TAB];
+const MAIN_MODULES = ['attendance', 'academic', 'finance'];
 export function StudentProfileView({
   student,
   refetch,
@@ -73,6 +79,7 @@ export function StudentProfileView({
   const params = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
+  const desktop = useResponsive('up', 'lg');
   const currentYear = useSelector((state: RootState) => state.globalState.currentYear);
   const profileAcademicYearId = academicYearContext ? academicYearContext.id : currentYear?.id;
   const permissions = useSelector((state: RootState) => state.auth.permissions);
@@ -87,14 +94,22 @@ export function StudentProfileView({
           : legacyTab;
   const requestedView = params.get('view') ?? legacyView ?? 'overview';
   const requested = requestedView === 'admission' ? 'details' : requestedView;
-  const view = [...PRIMARY, ...sections].some((item) => item.value === requested)
+  const view = [...PROFILE_TABS, ...sections].some((item) => item.value === requested)
     ? requested
     : 'overview';
-  const related = sections.filter(
-    (item) => !PRIMARY.some((primary) => primary.value === item.value) && item.value !== 'dashboard'
+  const modules = sections.filter(
+    (item) => !PROFILE_TABS.some((tab) => tab.value === item.value) && item.value !== 'dashboard'
   );
+  const primaryTabs = [
+    ...START_TABS,
+    ...modules.filter((item) => MAIN_MODULES.includes(item.value)),
+    HISTORY_TAB,
+  ];
+  const related = modules.filter((item) => !MAIN_MODULES.includes(item.value));
+  const selectedTab = primaryTabs.find((item) => item.value === view);
   const [relatedAnchor, setRelatedAnchor] = useState<HTMLElement | null>(null);
   const [historyPage, setHistoryPage] = useState(0);
+  const [historyDate, setHistoryDate] = useState<Dayjs | null>(null);
   const canViewChanges = hasGrantedPermission(permissions, 'Students.Records.Changes.View');
   const canChangePhoto =
     canViewChanges &&
@@ -111,18 +126,6 @@ export function StudentProfileView({
     student.grNo == null &&
     !student.maskedFields?.includes('Identity') &&
     [student.firstName, student.middleName, student.lastName].some((name) => name?.trim());
-  const canChangeDivision =
-    view === 'overview' &&
-    canViewChanges &&
-    hasGrantedPermission(permissions, 'Students.Records.Changes.Add') &&
-    student.recordsAccess === 'Full' &&
-    student.placementEditable === true &&
-    student.status === 6 &&
-    Boolean(student.standardId && student.divisionId && student.academicYearId) &&
-    (!profileAcademicYearId || profileAcademicYearId === student.academicYearId) &&
-    student.enrollmentHistory?.some(
-      (enrollment) => enrollment.isActive && enrollment.academicYearId === student.academicYearId
-    );
   const detailsQuery = useGetStudentRecordDetailsQuery(
     {
       studentId: student.studentId,
@@ -142,11 +145,16 @@ export function StudentProfileView({
     detailsQuery.currentData?.studentId === student.studentId && !detailsAccessDenied
       ? detailsQuery.currentData
       : undefined;
+  const historyStart = view === 'history' ? historyDate?.startOf('day') : undefined;
   const changes = useGetStudentRecordChangesQuery(
     {
       studentId: student.studentId,
       maxResultCount: 25,
       skipCount: view === 'history' ? historyPage * 25 : 0,
+      ...(historyStart && {
+        createdFrom: historyStart.toISOString(),
+        createdBefore: historyStart.add(1, 'day').toISOString(),
+      }),
     },
     { skip: !canViewChanges || !['overview', 'history'].includes(view) }
   );
@@ -157,6 +165,8 @@ export function StudentProfileView({
       section: undefined,
       tab: undefined,
       edit: undefined,
+      ...(nextView !== 'academic' && academicProfileQueryReset),
+      ...(nextView !== 'finance' && financeProfileQueryReset),
     });
   const tabs = useMemo<UseTabsReturn>(
     () => ({
@@ -173,6 +183,8 @@ export function StudentProfileView({
                   : String(value),
             tab: undefined,
             edit: undefined,
+            ...(value !== 'academic' && academicProfileQueryReset),
+            ...(value !== 'finance' && financeProfileQueryReset),
           }),
           { scroll: false }
         );
@@ -183,6 +195,8 @@ export function StudentProfileView({
             view: String(next),
             tab: undefined,
             edit: undefined,
+            ...(next !== 'academic' && academicProfileQueryReset),
+            ...(next !== 'finance' && financeProfileQueryReset),
           }),
           { scroll: false }
         ),
@@ -190,9 +204,12 @@ export function StudentProfileView({
     [view, router, pathname, params]
   );
   const Documents = documents ?? sections.find((item) => item.value === 'documents')?.component;
-  const Related = related.find((item) => item.value === view)?.component;
+  const Module = modules.find((item) => item.value === view)?.component;
   const loadingDetails = detailsQuery.isLoading || (detailsQuery.isFetching && !details);
-  const ProfilePanel = view === 'documents' ? Box : Scrollbar;
+  const fillsProfilePanel =
+    ['details', 'documents', 'history', 'attendance'].includes(view) ||
+    (desktop && ['academic', 'finance'].includes(view));
+  const ProfilePanel = fillsProfilePanel ? Box : Scrollbar;
   const detailsSkeleton = (
     <Stack spacing={1.5} aria-label="Loading student details">
       <Skeleton variant="rounded" height={180} />
@@ -211,16 +228,6 @@ export function StudentProfileView({
         grNumberAction={
           canAssignGrNumber && <StudentGrNumberAction key={student.studentId} student={student} />
         }
-        divisionAction={
-          canChangeDivision &&
-          student.academicYearId && (
-            <StudentDivisionChangeAction
-              key={`${student.studentId}-${student.academicYearId}`}
-              studentId={student.studentId}
-              academicYearId={student.academicYearId}
-            />
-          )
-        }
       />
       <Paper
         variant="outlined"
@@ -235,22 +242,23 @@ export function StudentProfileView({
         }}
       >
         <CustomTabs
-          value={PRIMARY.some((item) => item.value === view) ? view : false}
+          value={selectedTab?.value ?? false}
           guardUnsavedChanges={false}
           variant="scrollable"
           scrollButtons="auto"
           allowScrollButtonsMobile
           aria-label="Student profile tabs"
+          slotProps={{ scroller: { py: 0.5 } }}
           sx={{ minWidth: 0, flex: 1 }}
         >
-          {PRIMARY.map((item) => (
+          {primaryTabs.map((item) => (
             <Tab
               key={item.value}
               id={`student-profile-tab-${item.value}`}
               component={RouterLink}
               href={viewHref(item.value)}
               value={item.value}
-              icon={<Iconify icon={PRIMARY_ICONS[item.value]} width={20} />}
+              icon={item.icon}
               iconPosition="start"
               label={item.label}
               aria-controls={`student-profile-panel-${item.value}`}
@@ -266,7 +274,7 @@ export function StudentProfileView({
               aria-haspopup="menu"
               aria-expanded={Boolean(relatedAnchor)}
               endIcon={<Iconify icon={GlobalIcons.expandMore} />}
-              sx={{ flexShrink: 0, m: 1, alignSelf: { xs: 'flex-end', sm: 'center' } }}
+              sx={{ flexShrink: 0, mx: 1, my: 0.5, alignSelf: { xs: 'flex-end', sm: 'center' } }}
             >
               {related.find((item) => item.value === view)?.label ?? 'Related modules'}
             </Button>
@@ -274,19 +282,19 @@ export function StudentProfileView({
               anchorEl={relatedAnchor}
               open={Boolean(relatedAnchor)}
               onClose={() => setRelatedAnchor(null)}
+              slotProps={{ list: { disabledItemsFocusable: true } }}
             >
               {related.map((item) => (
                 <MenuItem
                   key={item.value}
-                  component={RouterLink}
-                  href={viewHref(item.value)}
-                  selected={view === item.value}
-                  onClick={() => setRelatedAnchor(null)}
+                  disabled
+                  sx={{ gap: 1, '&.Mui-disabled': { opacity: 1, color: 'text.secondary' } }}
                 >
                   {item.icon}
-                  <Box component="span" sx={{ ml: 1 }}>
+                  <Box component="span" sx={{ flex: 1 }}>
                     {item.label}
                   </Box>
+                  <Label sx={{ flexShrink: 0 }}>Coming soon</Label>
                 </MenuItem>
               ))}
             </Menu>
@@ -303,7 +311,7 @@ export function StudentProfileView({
         sx={{
           flex: 1,
           minHeight: 0,
-          ...(view === 'documents' && {
+          ...(fillsProfilePanel && {
             overflow: 'hidden',
             display: 'flex',
             flexDirection: 'column',
@@ -314,12 +322,10 @@ export function StudentProfileView({
           role="tabpanel"
           id={`student-profile-panel-${view}`}
           aria-busy={detailsQuery.isFetching && ['overview', 'details', 'history'].includes(view)}
-          aria-labelledby={
-            PRIMARY.some((item) => item.value === view) ? `student-profile-tab-${view}` : undefined
-          }
+          aria-labelledby={selectedTab ? `student-profile-tab-${selectedTab.value}` : undefined}
           sx={{
             minWidth: 0,
-            ...(view === 'documents' && {
+            ...(fillsProfilePanel && {
               height: 1,
               display: 'flex',
               flexDirection: 'column',
@@ -327,7 +333,7 @@ export function StudentProfileView({
             }),
           }}
         >
-          <Stack spacing={2} sx={view === 'documents' ? { flex: 1, minHeight: 0 } : undefined}>
+          <Stack spacing={2} sx={fillsProfilePanel ? { flex: 1, minHeight: 0 } : undefined}>
             {detailsQuery.isError && ['overview', 'details', 'history'].includes(view) && (
               <StudentFeedback
                 notificationKey="STU-0764"
@@ -358,24 +364,25 @@ export function StudentProfileView({
                 canReadChanges={canViewChanges}
                 detailsLoading={loadingDetails}
                 detailsError={detailsQuery.isError}
+                academicYear={academicYearContext ?? currentYear}
+                historyHref={viewHref('history')}
               />
             )}
             {view === 'details' &&
-              (loadingDetails
-                ? detailsSkeleton
-                : details && (
-                    <StudentRegistrationFormPanel
-                      key={details.studentId}
-                      details={details}
-                      requestEdit={params.get('edit') === 'details'}
-                      onEditingChange={onFormEditingChange}
-                      onNavigationGuardChange={onNavigationGuardChange}
-                      onSaved={() => {
-                        refetch();
-                        detailsQuery.refetch();
-                      }}
-                    />
-                  ))}
+              (loadingDetails ? (
+                detailsSkeleton
+              ) : details ? (
+                <StudentRegistrationFormPanel
+                  key={details.studentId}
+                  details={details}
+                  onEditingChange={onFormEditingChange}
+                  onNavigationGuardChange={onNavigationGuardChange}
+                  onSaved={() => {
+                    refetch();
+                    detailsQuery.refetch();
+                  }}
+                />
+              ) : null)}
             {view === 'documents' && Documents && (
               <Documents student={student} tabs={tabs} refetch={refetch} />
             )}
@@ -394,6 +401,11 @@ export function StudentProfileView({
                 isLoading={changes.isLoading || (changes.isFetching && !changes.currentData)}
                 isError={changes.isError}
                 isFetching={changes.isFetching}
+                dateFilter={historyDate}
+                onDateFilterChange={(next) => {
+                  setHistoryDate(next);
+                  setHistoryPage(0);
+                }}
                 onRetry={() => changes.refetch()}
                 page={historyPage}
                 pageSize={25}
@@ -401,7 +413,7 @@ export function StudentProfileView({
                 onPageChange={setHistoryPage}
               />
             )}
-            {Related && <Related student={student} tabs={tabs} refetch={refetch} />}
+            {Module && <Module student={student} tabs={tabs} refetch={refetch} />}
           </Stack>
         </Box>
       </ProfilePanel>

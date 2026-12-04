@@ -1,12 +1,12 @@
 import { Provider } from 'react-redux';
 import { api } from 'src/redux/service';
 import { mswServer } from 'src/test/mswServer';
+import { http, delay, HttpResponse } from 'msw';
 import { configureStore } from '@reduxjs/toolkit';
-import { http, HttpResponse } from 'msw';
-import { act, render, screen, cleanup, waitFor } from '@testing-library/react';
+import { vi, it, expect, afterEach } from 'vitest';
 import auth, { setPermissions } from 'src/redux/auth/authSlice';
 import { clearCachedAuthSession } from 'src/redux/session-cache';
-import { vi, it, expect, afterEach } from 'vitest';
+import { act, render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 
 import StudentPhotoAvatar from './student-photo-avatar';
 
@@ -29,19 +29,25 @@ function setup({
   lazy = false,
   copies = 1,
   status = 200,
+  showPhotoSkeleton = false,
+  responseDelay = 0,
 }: {
   granted?: boolean;
   hasPhoto?: boolean;
   lazy?: boolean;
   copies?: number;
   status?: number;
+  showPhotoSkeleton?: boolean;
+  responseDelay?: number;
 } = {}) {
   const response = vi.fn(
-    () =>
-      new HttpResponse(status === 200 ? new Uint8Array([137, 80, 78, 71]) : null, {
+    async () => {
+      if (responseDelay) await delay(responseDelay);
+      return new HttpResponse(status === 200 ? new Uint8Array([137, 80, 78, 71]) : null, {
         status,
         headers: { 'Content-Type': 'image/png' },
-      })
+      });
+    }
   );
   mswServer.use(
     http.get('*/api/auth/session', () => HttpResponse.json(null)),
@@ -58,6 +64,7 @@ function setup({
           hasPhoto={hasPhoto}
           alt="Aanya Patel"
           lazy={lazy}
+          showPhotoSkeleton={showPhotoSkeleton}
         >
           AP
         </StudentPhotoAvatar>
@@ -73,11 +80,23 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it.each(['load', 'error'] as const)('keeps the photo skeleton through image %s', async (event) => {
+  setup({ showPhotoSkeleton: true, responseDelay: 100 });
+  expect(screen.getByRole('status', { name: 'Loading student photo' })).toBeInTheDocument();
+  const image = await screen.findByAltText('Aanya Patel');
+  expect(screen.getByRole('status', { name: 'Loading student photo' })).toBeInTheDocument();
+  fireEvent[event](image);
+  expect(screen.queryByRole('status', { name: 'Loading student photo' })).toBeNull();
+  if (event === 'load') expect(screen.getByRole('img', { name: 'Aanya Patel' })).toBeVisible();
+  else expect(screen.getByText('AP')).toBeVisible();
+});
+
 it.each([{ granted: false }, { hasPhoto: false }])(
   'keeps initials and skips requesting the photo for %o',
   (options) => {
-    const { store } = setup(options);
+    const { store } = setup({ ...options, showPhotoSkeleton: true });
     expect(screen.getByText('AP')).toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Loading student photo' })).toBeNull();
     expect(Object.keys(store.getState().api.queries)).toHaveLength(0);
   }
 );

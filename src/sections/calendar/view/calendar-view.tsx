@@ -4,11 +4,11 @@
 import Calendar from '@fullcalendar/react'; // => request placed at the top
 import type { ICalendarEvent, ICalendarFilters } from 'src/types/calendar';
 
+import { useRef, useMemo } from 'react';
 import listPlugin from '@fullcalendar/list';
 // eslint-disable-next-line import/no-duplicates
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
-import { useRef, useMemo, useEffect } from 'react';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import timelinePlugin from '@fullcalendar/timeline';
 import interactionPlugin from '@fullcalendar/interaction';
@@ -61,7 +61,6 @@ export function CalendarView() {
     onSelectRange,
     onClickEvent,
     onResizeEvent,
-    onInitialView,
     //
     openForm,
     // onOpenForm,
@@ -74,10 +73,6 @@ export function CalendarView() {
   } = useCalendar();
 
   const currentEvent = useEvent(events, selectEventId, selectedRange, openForm);
-
-  useEffect(() => {
-    onInitialView();
-  }, [onInitialView]);
 
   const canReset =
     filters.state.colors.length > 0 || (!!filters.state.startDate && !!filters.state.endDate);

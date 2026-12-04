@@ -641,6 +641,16 @@ Population and saved-register doughnuts, class-strength bars and admissions work
 
 The legacy intake setup Restore hook is no longer mounted; its server mutation is retired. The lifecycle contract is owned by [backend Student APIs](../../../Shikshamitra-BE/docs/modules/student/api.md).
 
+## Student Profile Academic
+
+`student-profile-academic-api.ts` reads `/students/records/{studentId}/academic/{section}` using the selected profile academic year. Homework and exam lists use server paging. Task and exam details load only after a staff member opens a row. The client checks the returned student and year before showing data and resets page, filters, and open details when that context changes.
+
+Only the selected Academic section subscribes to data. Exact Academic View grants and full profile access gate subscriptions. The [backend Student API](../../../Shikshamitra-BE/docs/modules/student/api.md#student-profile-academic-reads) owns enrollment scope, publication and result access rules.
+
+## Student Profile Finance
+
+The Finance tab reads the existing Finance fee-details query using the Student Profile student and academic year. The three views share its result and show data only for the current query key. Full Student Records access and `Finance.Fees.FeeCollections.View` gate the read. `Finance.Fees.StructureAssign.View` independently gates the saved structure name and revision. `Finance.Fees.InvoiceReceipt.View` gates saved receipt preview and download. The [Finance API](../../../Shikshamitra-BE/docs/modules/finance/api.md#staff-collection-pending-balances) owns fee and charge balances.
+
 ## Portal account owner profiles
 
 Credentials uses one `getStudentOnboardingCredentials` workspace query at `/student/onboarding/{id}/credentials` for current legal recipients, saved email, permission/readiness feedback, delivery status and case concurrency stamp.

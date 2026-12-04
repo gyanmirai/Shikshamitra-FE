@@ -6,6 +6,7 @@ import {
   formatBirthdayDate,
   birthdaySchoolClock,
   getBirthdayDateRange,
+  birthdayDateShortcuts,
 } from './student-birthday-filters';
 
 describe('student birthday filters', () => {
@@ -15,6 +16,24 @@ describe('student birthday filters', () => {
     expect(readBirthdayPeriod('next7Days')).toBe('next7Days');
     expect(readBirthdayPeriod('thisMonth')).toBe('thisMonth');
     expect(readBirthdayPeriod('custom')).toBe('custom');
+  });
+
+  it('builds school-calendar shortcuts across year and leap-month boundaries', () => {
+    const december = birthdayDateShortcuts(parseBirthdayDate('2027-12-31')!);
+    const january = birthdayDateShortcuts(parseBirthdayDate('2028-01-31')!);
+    const formatRange = ({ getValue }: (typeof december)[number]) =>
+      getValue().map((date) => date?.format('YYYY-MM-DD'));
+
+    expect(december.map(({ label }) => label)).toEqual([
+      'Today',
+      'Tomorrow',
+      'Next 7 days',
+      'This month',
+      'Next month',
+    ]);
+    expect(formatRange(december[1])).toEqual(['2028-01-01', '2028-01-01']);
+    expect(formatRange(december[2])).toEqual(['2028-01-01', '2028-01-07']);
+    expect(formatRange(january[4])).toEqual(['2028-02-01', '2028-02-29']);
   });
 
   it('accepts only real, explicitly date-only calendar values', () => {

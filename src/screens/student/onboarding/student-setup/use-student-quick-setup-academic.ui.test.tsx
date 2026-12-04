@@ -220,18 +220,16 @@ it.each([3, 4] as const)(
 function Harness({
   canManage = true,
   disabled = false,
-  compact = false,
   overview = false,
 }: {
   canManage?: boolean;
   disabled?: boolean;
-  compact?: boolean;
   overview?: boolean;
 }) {
   const editor = useStudentQuickSetupAcademic({ caseId: 'case', canManage, disabled });
   return (
     <ThemeProvider theme={createTheme(defaultSettings)}>
-      <StudentQuickSetupAcademic editor={editor} compact={compact} overview={overview} />
+      <StudentQuickSetupAcademic editor={editor} overview={overview} />
     </ThemeProvider>
   );
 }
@@ -249,12 +247,38 @@ it('shows the matched GR series and the backend roll rule before assigning numbe
     }),
   }));
   render(<Harness />);
-  const gr = screen.getByRole('group', { name: 'GR number assignment method' });
-  const roll = screen.getByRole('group', { name: 'Roll number assignment method' });
+  const table = screen.getByRole('table', { name: 'Class & Numbers' });
+  const gr = within(table).getByRole('group', { name: 'GR number assignment method' });
+  const roll = within(table).getByRole('group', { name: 'Roll number assignment method' });
   fireEvent.click(within(gr).getByRole('button', { name: 'Auto' }));
   fireEvent.click(within(roll).getByRole('button', { name: 'Auto' }));
   expect(screen.getByText('Series: GR')).toBeVisible();
-  expect(await screen.findByText('Rule: CBSE · English · Class 1')).toBeVisible();
+  await waitFor(() =>
+    expect(within(table).getByRole('textbox', { name: 'Roll number' })).toHaveValue('7')
+  );
+  fireEvent.click(within(table).getAllByRole('button', { name: 'Roll number rule' })[0]);
+  expect(await screen.findByRole('tooltip')).toHaveTextContent('Rule: CBSE · English · Class 1');
+  expect(mocks.gr).not.toHaveBeenCalled();
+  expect(mocks.roll).not.toHaveBeenCalled();
+});
+
+it('renders accessible icon-only mode buttons and changes only the chosen number', async () => {
+  render(<Harness />);
+  expect(screen.getByRole('combobox', { name: 'Division' })).toHaveAccessibleDescription(
+    '19 seats available'
+  );
+  const gr = screen.getByRole('group', { name: 'GR number assignment method' });
+  const roll = screen.getByRole('group', { name: 'Roll number assignment method' });
+  const grManual = within(gr).getByRole('button', { name: 'Manual' });
+  const rollAuto = within(roll).getByRole('button', { name: 'Auto' });
+
+  expect(grManual).toHaveTextContent(/^$/);
+  expect(rollAuto).toHaveTextContent(/^$/);
+  await act(async () => fireEvent.click(grManual));
+  expect(grManual).toHaveAttribute('aria-pressed', 'true');
+  expect(rollAuto).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('textbox', { name: 'GR number' })).not.toHaveAttribute('readonly');
+  expect(screen.getByRole('textbox', { name: 'Roll number' })).toHaveAttribute('readonly');
   expect(mocks.gr).not.toHaveBeenCalled();
   expect(mocks.roll).not.toHaveBeenCalled();
 });
@@ -284,8 +308,8 @@ it('uses rules for an unsaved division without reusing an old GR preview or requ
       </ThemeProvider>
     );
     expect(screen.getByText('Series: Division B GR')).toBeVisible();
-    expect(screen.getByText('Rule: Division B roll rule')).toBeVisible();
-    expect(screen.queryByText('Rule: Division A roll rule')).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Roll number rule' })[0]);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Rule: Division B roll rule');
     expect(screen.getByRole('textbox', { name: 'GR number' })).toHaveValue('Next available on save');
     expect(mocks.preview).not.toHaveBeenCalled();
     expect(mocks.place).not.toHaveBeenCalled();
@@ -317,7 +341,7 @@ it('shows one actionable GR limit message without a generic load toast or an ava
 
 it('shows readable academic values and opens the existing editor without saving', async () => {
   mocks.caseQuery.currentData = makeCase({ grNumber: '001', rollNumber: 3 });
-  render(<Harness compact overview />);
+  render(<Harness overview />);
   const edit = await screen.findByRole('button', { name: 'Edit Class & Numbers' });
   expect(screen.queryByRole('textbox', { name: 'GR number' })).not.toBeInTheDocument();
   expect(screen.getByText('001')).toBeVisible();
@@ -330,16 +354,16 @@ it('shows readable academic values and opens the existing editor without saving'
 
 it('shows an unassigned roll number as missing in a closed setup overview', async () => {
   mocks.caseQuery.currentData = makeCase({ status: 4, grNumber: '001', rollNumber: null });
-  render(<Harness compact overview />);
-  expect(await screen.findByText('GR number')).toBeVisible();
-  const roll = screen.getByText('Roll number').parentElement!;
+  render(<Harness overview />);
+  const table = await screen.findByRole('table', { name: 'Class & Numbers' });
+  const roll = within(table).getAllByRole('cell')[3];
   expect(within(roll).getByText('Not assigned')).toBeVisible();
   expect(within(roll).queryByText('0')).not.toBeInTheDocument();
 });
 
 it('offers compact number edit actions without assigning until the existing save', async () => {
   mocks.caseQuery.currentData = makeCase({ grNumber: '001', rollNumber: 3 });
-  render(<Harness compact />);
+  render(<Harness />);
   fireEvent.click(await screen.findByRole('button', { name: 'Change roll number' }));
   expect(await screen.findByRole('textbox', { name: 'Roll number' })).not.toHaveAttribute(
     'readonly'
@@ -351,7 +375,7 @@ it('offers compact number edit actions without assigning until the existing save
 
 it('does not offer compact edits for closed cases', async () => {
   mocks.caseQuery.currentData = makeCase({ grNumber: '001', rollNumber: 3, status: 4 });
-  render(<Harness compact />);
+  render(<Harness />);
   expect(await screen.findByRole('textbox', { name: 'Roll number' })).toHaveValue('3');
   expect(screen.queryByRole('button', { name: 'Change roll number' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Change GR number' })).not.toBeInTheDocument();
@@ -387,7 +411,7 @@ it('keeps zero and plain prerequisite guidance when no division is selected', as
 
 it('allows either GR method and keeps Roll methods disabled without a division', async () => {
   mocks.caseQuery.currentData = makeCase({ divisionId: null });
-  render(<Harness compact />);
+  render(<Harness />);
   const gr = await screen.findByRole('group', { name: 'GR number assignment method' });
   const roll = screen.getByRole('group', { name: 'Roll number assignment method' });
   expect(within(gr).getByRole('button', { name: 'Auto' })).toBeEnabled();
@@ -405,7 +429,7 @@ it('allows either GR method and keeps Roll methods disabled without a division',
 
 it('allows assigned GR edits and disables assigned Roll edits when division is missing', async () => {
   mocks.caseQuery.currentData = makeCase({ divisionId: null, grNumber: '001', rollNumber: 3 });
-  render(<Harness compact />);
+  render(<Harness />);
   expect(await screen.findByRole('button', { name: 'Change GR number' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Change roll number' })).toBeDisabled();
 });

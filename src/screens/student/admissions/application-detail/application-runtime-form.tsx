@@ -35,6 +35,7 @@ import { isAdmissionSiblingField } from '../admission-sibling-runtime-field';
 import { mergeInquiryContextSections } from '../inquiry-context-presentation';
 import { AdmissionSectionFields } from '../components/admission-section-fields';
 import { dependentAdmissionFieldValues } from '../admission-field-dependencies';
+import { getSavedRegistrationStepIds } from './application-registration-progress';
 import { waitForAdmissionValidationPaint } from '../admission-validation-feedback';
 import { AdmissionFormToolbarIcon } from '../form-print/admission-form-toolbar-icon';
 import { AdmissionFormStepNavigation } from '../components/admission-form-step-navigation';
@@ -358,8 +359,15 @@ export function ApplicationRuntimeFormCore({
     });
     return () => cancelAnimationFrame(frame);
   }, [reviewSectionId, reviewSectionNeedsScroll]);
+  const restoredStepIds = useMemo(
+    () =>
+      isStepper && !publicMode && !correctionMode && form.status !== 1
+        ? getSavedRegistrationStepIds(form, visibleSteps, displayValues, contextFieldIds)
+        : undefined,
+    [isStepper, publicMode, correctionMode, form, visibleSteps, displayValues, contextFieldIds]
+  );
   const completedSteps = visibleSteps.flatMap((step, index) =>
-    (form.status === 1 || savedStepIds.includes(step.id)) &&
+    (form.status === 1 || savedStepIds.includes(step.id) || restoredStepIds?.has(step.id)) &&
     !step.sections.some(
       ({ section }) =>
         invalidCodes.has(section.code) ||

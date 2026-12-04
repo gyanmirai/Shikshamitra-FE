@@ -28,5 +28,5 @@ export function useAssessmentWorkbench() {
     },
     [router, href]
   );
-  return { state, href, update };
+  return { state, href, update, linkedApplicationId: params.get('application') };
 }
