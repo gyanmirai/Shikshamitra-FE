@@ -1,3 +1,5 @@
+import type { PersistConfig } from 'redux-persist';
+
 import { setupListeners } from '@reduxjs/toolkit/query';
 import { configureStore, combineReducers } from '@reduxjs/toolkit';
 import createWebStorage from 'redux-persist/lib/storage/createWebStorage';
@@ -19,7 +21,15 @@ const storage =
         removeItem: (_key: string) => Promise.resolve(),
       };
 
-const persistConfig = {
+const reducers = combineReducers({
+  auth: authReducer,
+  globalState: globalStateReducer,
+  confirmPopup: confirmPopupReducer,
+  [api.reducerPath]: api.reducer,
+  [openLibraryApi.reducerPath]: openLibraryApi.reducer,
+});
+
+const persistConfig: PersistConfig<ReturnType<typeof reducers>> = {
   key: 'root',
   storage,
   whitelist: ['globalState'],
@@ -35,14 +45,6 @@ const persistConfig = {
     ),
   ],
 };
-
-const reducers = combineReducers({
-  auth: authReducer,
-  globalState: globalStateReducer,
-  confirmPopup: confirmPopupReducer,
-  [api.reducerPath]: api.reducer,
-  [openLibraryApi.reducerPath]: openLibraryApi.reducer,
-});
 
 const store = configureStore({
   reducer: persistReducer(persistConfig, reducers),

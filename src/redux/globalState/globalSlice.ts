@@ -2,9 +2,12 @@ import { createSlice } from '@reduxjs/toolkit';
 
 import { clearUser } from '../auth/authSlice';
 
+const initialSelection = { currentYear: {}, currentBoard: {}, currentMedium: {} };
+const initialState: typeof initialSelection & { academicYearReady?: boolean } = initialSelection;
+
 const globalStateSlice = createSlice({
   name: 'globalState',
-  initialState: { currentYear: {}, currentBoard: {}, currentMedium: {}, academicYearReady: false },
+  initialState,
   reducers: {
     setCurrentYear: (state, action) => {
       state.currentYear = action.payload;
