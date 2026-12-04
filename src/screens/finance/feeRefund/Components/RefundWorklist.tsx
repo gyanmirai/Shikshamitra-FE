@@ -7,20 +7,21 @@ import type { FeeRefundRequestDto } from 'src/redux/finance/RefundManagement/fee
 import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
 import { fDate } from 'src/utils/format-time';
+import { useSearchParams } from 'next/navigation';
 import { formatNumber } from 'src/utils/formate_number';
+import { Box, Tab, Tabs, Typography } from '@mui/material';
 import React, { useMemo, useState, useEffect } from 'react';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { financePermissions } from 'src/constants/finance-menu';
-import { Box, Tab, Tabs, Typography } from '@mui/material';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { FeeRefundStatusType } from 'src/enums/feeRefund-status-type';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import FinanceListActionRow from 'src/screens/finance/components/FinanceListActionRow';
 import FinanceListFilterRow from 'src/screens/finance/components/FinanceListFilterRow';
-import { feeReviewActionStyles } from 'src/screens/finance/components/feeReviewActionStyles';
 import { useFinanceReviewFilter } from 'src/screens/finance/hooks/useFinanceReviewFilter';
 import { useFinanceStatusCounts } from 'src/screens/finance/hooks/useFinanceStatusCounts';
 import { useGetFeeRefundsQuery } from 'src/redux/finance/RefundManagement/feeRefundManage';
+import { feeReviewActionStyles } from 'src/screens/finance/components/feeReviewActionStyles';
 import { useFinanceAcademicFilters } from 'src/screens/finance/hooks/useFinanceAcademicFilters';
 import FinanceClassDivisionFilter from 'src/screens/finance/components/FinanceClassDivisionFilter';
 import FinanceAcademicContextFilter from 'src/screens/finance/components/FinanceAcademicContextFilter';
@@ -36,6 +37,12 @@ const STATUSES = [
   { value: FeeRefundStatusType.Rejected, label: 'Rejected', color: 'error' },
   { value: FeeRefundStatusType.Failed, label: 'Failed', color: 'error' },
 ] as const;
+
+const linkedStatuses = new Map([
+  ['approved', FeeRefundStatusType.Approved],
+  ['completed', FeeRefundStatusType.Processed],
+  ['failed', FeeRefundStatusType.Failed],
+]);
 
 const historicalLabels: Record<number, string> = {
   0: 'Submitted',
@@ -115,7 +122,10 @@ export default function RefundWorklist({
   onReplace,
   onReturn,
 }: WorklistProps) {
-  const [status, setStatus] = useState<FeeRefundStatusType>(FeeRefundStatusType.Pending);
+  const searchParams = useSearchParams();
+  const linkedStatus = linkedStatuses.get(searchParams?.get('status') ?? '') ?? FeeRefundStatusType.Pending;
+  const [selection, setSelection] = useState({ linkedStatus, status: linkedStatus });
+  const status = selection.linkedStatus === linkedStatus ? selection.status : linkedStatus;
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(20);
   const [search, setSearch] = useState('');
@@ -129,12 +139,13 @@ export default function RefundWorklist({
   const { refundActions } = financePermissions.fees;
   const can = (permission: string) => hasGrantedPermission(permissions, permission);
   const canReview = can(refundActions.approve) || can(refundActions.reject);
-  const awaitingMyReview = useFinanceReviewFilter(canReview);
+  const awaitingMyReview = useFinanceReviewFilter(canReview && status === FeeRefundStatusType.Pending);
   useEffect(() => {
     setPage(0);
   }, [
     currentYear?.id,
     awaitingMyReview,
+    status,
     filters.filterPayload?.educationMediumId,
     filters.filterPayload?.standardId,
     filters.filterPayload?.divisionId,
@@ -204,7 +215,7 @@ export default function RefundWorklist({
         <Tabs
           value={status}
           onChange={(_, value) => {
-            setStatus(value);
+            setSelection({ linkedStatus, status: value });
             setPage(0);
             setColumnFilters((current) => current.filter((filter) => filter.column !== 'status'));
           }}

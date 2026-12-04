@@ -77,6 +77,8 @@ export default function AdjustmentForm({
     { studentId: String(formik.values.studentId), academicYearId: currentYear?.id ?? '', replacingAdjustmentId },
     { skip: !formik.values.studentId || !currentYear?.id }
   );
+  const totalAdjustable =
+    eligibility.isFetching || eligibility.isError ? undefined : eligibility.currentData?.totalAdjustable;
   const selectedMonths = useMemo(
     () => formik.values.feeHeadRefunds.flatMap((head) => head.months),
     [formik.values.feeHeadRefunds]
@@ -170,6 +172,25 @@ export default function AdjustmentForm({
                   title="Fee Installments"
                   icon={GlobalIcons.receiptIcon}
                   descriptionTooltip="Select the installments to adjust and enter the amount to deduct from each pending balance."
+                  actionFullWidthOnMobile
+                  action={
+                    totalAdjustable != null && (
+                      <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'right' }}>
+                        Total adjustable{' '}
+                        <Box
+                          component="span"
+                          sx={{
+                            color: 'text.primary',
+                            fontWeight: 600,
+                            fontVariantNumeric: 'tabular-nums',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {formatNumber(totalAdjustable, 'INR', { fractionDigits: 2 })}
+                        </Box>
+                      </Typography>
+                    )
+                  }
                 >
                   {mixedSources && (
                     <Alert severity="info" sx={{ mb: 1.5 }}>

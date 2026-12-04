@@ -30,6 +30,7 @@ export function CustomDateRangePicker(props: DateRangePickerProps) {
     mode: modeProp,
     calendars: calendarsProp,
     singleInput = true, // Default to single input as requested
+    calendarIconPosition,
     shortcuts,
     showShortcuts,
     // Validation
@@ -221,6 +222,7 @@ export function CustomDateRangePicker(props: DateRangePickerProps) {
         endDate={inputs[1]}
         onOpen={handleOpen}
         singleInput={singleInput}
+        calendarIconPosition={calendarIconPosition}
         label={label}
         name={name}
         startLabel={startLabel}

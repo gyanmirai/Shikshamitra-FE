@@ -2,6 +2,7 @@ import type { RootState } from 'src/redux/store';
 import type { CheckboxProps } from '@mui/material/Checkbox';
 import type { IData, IParams } from 'src/components/customizabaleTable/types';
 
+import Link from 'next/link';
 import { useSelector } from 'react-redux';
 import { useState, useEffect } from 'react';
 import { Label } from 'src/components/label';
@@ -14,9 +15,12 @@ import { financePaths, financePermissions } from 'src/constants/finance-menu';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { Stack, Alert, Paper, Button, Checkbox, Typography } from '@mui/material';
 import { useAssignmentStudentsQuery } from 'src/redux/finance/studentFeeAssignment';
-import { serializeFinanceTableFilters } from 'src/screens/finance/components/financeTableQuery';
 import FinanceClassDivisionFilter from 'src/screens/finance/components/FinanceClassDivisionFilter';
 import FinanceAcademicContextFilter from 'src/screens/finance/components/FinanceAcademicContextFilter';
+import {
+  serializeFinanceTableFilters,
+  unassignedFeeStructureFilter,
+} from 'src/screens/finance/components/financeTableQuery';
 import {
   ALL_CLASS_OPTION,
   ALL_DIVISION_OPTION,
@@ -50,7 +54,8 @@ export default function FeeStructureAssignTable({
   onHistory,
   onBulkAssign,
   feeHeadId,
-}: IFeeStructureTableProps & { feeHeadId?: string }) {
+  unassignedOnly,
+}: IFeeStructureTableProps & { feeHeadId?: string; unassignedOnly?: boolean }) {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const { permissions } = useSelector((state: RootState) => state.auth);
   const canView = hasGrantedPermission(
@@ -93,6 +98,7 @@ export default function FeeStructureAssignTable({
   const scope = JSON.stringify([
     currentYear?.id,
     feeHeadId,
+    unassignedOnly,
     standardId,
     divisionId,
     context.selectedBoard,
@@ -111,7 +117,10 @@ export default function FeeStructureAssignTable({
       boardId: context.selectedBoard,
       educationMediumId: context.selectedMedium,
       search,
-      filters: serializeFinanceTableFilters(filters),
+      filters: serializeFinanceTableFilters([
+        ...filters,
+        ...(unassignedOnly ? [unassignedFeeStructureFilter] : []),
+      ]),
       sortBy: sorts[0]?.column,
       sortOrder: sorts[0]?.direction,
       skipCount: (page - 1) * pageSize,
@@ -159,6 +168,18 @@ export default function FeeStructureAssignTable({
   );
   return (
     <Stack sx={{ flex: 1, minHeight: 0, gap: 1 }}>
+      {unassignedOnly && (
+        <Alert
+          severity="info"
+          action={
+            <Button component={Link} size="small" color="inherit" href={financePaths.fees.structureAssign}>
+              Clear filter
+            </Button>
+          }
+        >
+          Showing students without a fee structure
+        </Alert>
+      )}
       {feeHeadId && (
         <Alert
           severity="info"

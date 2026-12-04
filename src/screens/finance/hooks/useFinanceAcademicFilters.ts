@@ -57,7 +57,11 @@ export interface UseFinanceAcademicFiltersResult {
 
 export function useFinanceAcademicFilters({
   includeWorkContext = true,
-}: { includeWorkContext?: boolean } = {}): UseFinanceAcademicFiltersResult {
+  initialScope,
+}: {
+  includeWorkContext?: boolean;
+  initialScope?: { boardId: string; mediumId: string; classId?: string; divisionId?: string };
+} = {}): UseFinanceAcademicFiltersResult {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const hierarchyLoading = useSelector(
     (state: RootState) =>
@@ -215,15 +219,24 @@ export function useFinanceAcademicFilters({
     const board = boards.find((item) => item.id === selectedBoard);
 
     if (yearChanged || !board) {
-      const firstBoard = boards[0];
+      const requestedBoard = boards.find((item) => item.id === initialScope?.boardId);
+      const requestedMedium = requestedBoard?.educationMediums?.find(
+        (medium) => medium.id === initialScope?.mediumId
+      );
+      const firstBoard = requestedMedium && requestedBoard ? requestedBoard : boards[0];
       setSelectedBoardState(firstBoard.id);
-      setSelectedMediumState(firstBoard.educationMediums?.[0]?.id ?? '');
-      resetClassAndDivision();
+      setSelectedMediumState(requestedMedium?.id ?? firstBoard.educationMediums?.[0]?.id ?? '');
+      setSelectedStandardIdState(
+        requestedMedium ? (initialScope?.classId ?? ALL_CLASS_OPTION.id) : ALL_CLASS_OPTION.id
+      );
+      setSelectedDivisionIdState(
+        requestedMedium && initialScope?.classId ? (initialScope.divisionId ?? ALL_DIVISION_OPTION.id) : ALL_DIVISION_OPTION.id
+      );
     } else if (!board.educationMediums?.some((medium) => medium.id === selectedMedium)) {
       setSelectedMediumState(board.educationMediums?.[0]?.id ?? '');
       resetClassAndDivision();
     }
-  }, [currentYear?.id, boards, selectedBoard, selectedMedium, resetClassAndDivision]);
+  }, [currentYear?.id, boards, selectedBoard, selectedMedium, initialScope, resetClassAndDivision]);
 
   const filterPayload = useMemo<FinanceAcademicFilterPayload | null>(() => {
     if (!isReady) return null;

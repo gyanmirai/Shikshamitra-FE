@@ -68,6 +68,16 @@ describe('manual date range entry', () => {
     expect(screen.getByTestId('stored-range')).toHaveTextContent('["2026-06-07","2026-06-13"]');
   });
 
+  it('opens the calendar from a leading icon before the text input', async () => {
+    renderPicker({ calendarIconPosition: 'start' });
+    const input = screen.getByRole('textbox', { name: 'Installment dates' });
+    const trigger = screen.getByRole('button', { name: 'Open calendar for Installment dates' });
+    expect(trigger.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    fireEvent.click(trigger);
+    expect(await screen.findByRole('dialog')).toBeVisible();
+  });
+
   it('preserves a draft when the parent recreates an equivalent controlled date tuple', async () => {
     renderPicker();
     fireEvent.click(screen.getByRole('button', { name: 'Open calendar for Installment dates' }));

@@ -1,7 +1,6 @@
 import { Box, Stack, Typography } from '@mui/material';
 import { formatNumber } from 'src/utils/formate_number';
 import { DetailField } from 'src/screens/finance/components/detail-view';
-import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 
 type FeeOverviewProps = {
   total: number;
@@ -28,9 +27,6 @@ export default function FeeOverview({
   overpayment = 0,
   adjustment = 0,
 }: FeeOverviewProps) {
-  const helpText =
-    'Net fee is principal after concessions and adjustment credits. Paid fee excludes refunds and excess payments. Pending includes future and overdue installments. Additional charges are listed separately.';
-
   const amounts = [
     { label: 'Total fee', value: total },
     { label: 'Concession', value: concession },
@@ -47,48 +43,44 @@ export default function FeeOverview({
       spacing={1}
       sx={{ minWidth: 0, containerType: 'inline-size' }}
     >
-      <Stack direction="row" alignItems="flex-start" spacing={0.5}>
-        <Box
-          sx={{
-            display: 'grid',
-            flex: 1,
-            minWidth: 0,
-            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-            gap: 1,
-            '@container (min-width: 344px)': {
-              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-            },
-            '@container (min-width: 565px)': {
-              gridTemplateColumns: 'repeat(6, minmax(0, 1fr))',
-            },
-          }}
-        >
-          {amounts.map(({ label, value, tone }) => (
-            <DetailField
-              key={label}
-              label={label}
-              value={
-                value == null ? null : (
-                  <Typography
-                    variant="subtitle1"
-                    component="span"
-                    sx={(theme) => ({
-                      fontVariantNumeric: 'tabular-nums',
-                      ...(tone && {
-                        color: `${tone}.dark`,
-                        ...theme.applyStyles('dark', { color: `${tone}.light` }),
-                      }),
-                    })}
-                  >
-                    {formatNumber(value, 'INR')}
-                  </Typography>
-                )
-              }
-            />
-          ))}
-        </Box>
-        <InfoTooltipIcon title={helpText} label="Fee Overview information" />
-      </Stack>
+      <Box
+        sx={{
+          display: 'grid',
+          minWidth: 0,
+          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+          gap: 1,
+          '@container (min-width: 344px)': {
+            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+          },
+          '@container (min-width: 565px)': {
+            gridTemplateColumns: 'repeat(6, minmax(0, 1fr))',
+          },
+        }}
+      >
+        {amounts.map(({ label, value, tone }) => (
+          <DetailField
+            key={label}
+            label={label}
+            value={
+              value == null ? null : (
+                <Typography
+                  variant="subtitle1"
+                  component="span"
+                  sx={(theme) => ({
+                    fontVariantNumeric: 'tabular-nums',
+                    ...(tone && {
+                      color: `${tone}.dark`,
+                      ...theme.applyStyles('dark', { color: `${tone}.light` }),
+                    }),
+                  })}
+                >
+                  {formatNumber(value, 'INR')}
+                </Typography>
+              )
+            }
+          />
+        ))}
+      </Box>
       {(adjustment > 0 || refunded > 0 || overpayment > 0) && (
         <Stack
           direction="row"

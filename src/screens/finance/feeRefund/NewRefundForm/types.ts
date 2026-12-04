@@ -31,5 +31,6 @@ export interface IMonthItem {
 export interface IFeeHeadPayment {
   feeHeadId: string;
   feeHeadName: string;
+  totalAdjustable?: number;
   items: IMonthItem[];
 }

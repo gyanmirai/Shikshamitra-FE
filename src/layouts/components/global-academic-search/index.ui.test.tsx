@@ -78,14 +78,14 @@ describe('Global academic context confirmation', () => {
     mocks.currentYear = mocks.years.items[0];
   });
 
-  it('initializes an empty academic context while the Finance Dashboard selector is hidden', async () => {
+  it('initializes an empty academic context on the Finance Dashboard', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-17T12:00:00Z'));
     try {
       mocks.pathname = '/finance/dashboard';
       mocks.currentYear = {};
-      const view = render(<GlobalAcademicSearch hidden />);
-      expect(view.container).toBeEmptyDOMElement();
+      render(<GlobalAcademicSearch />);
+      expect(screen.getByRole('combobox', { name: 'Academic Year' })).toBeVisible();
       await waitFor(() =>
         expect(mocks.dispatch).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -97,6 +97,25 @@ describe('Global academic context confirmation', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('updates the shared academic year after confirmation on the Finance Dashboard', async () => {
+    mocks.pathname = '/finance/dashboard';
+    mocks.confirm.mockResolvedValueOnce(true);
+    render(<GlobalAcademicSearch />);
+    const selector = screen.getByRole('combobox', { name: 'Academic Year' });
+    expect(selector).toHaveValue('2026-2027');
+    fireEvent.mouseDown(selector);
+    fireEvent.click(await screen.findByRole('option', { name: '2027-2028' }));
+
+    await waitFor(() =>
+      expect(mocks.dispatch).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'globalState/setCurrentYear',
+          payload: expect.objectContaining(mocks.years.items[1]),
+        })
+      )
+    );
   });
 
   it.each(['/academic/curriculumSubjects', '/student/setup', '/student/setup/'])(

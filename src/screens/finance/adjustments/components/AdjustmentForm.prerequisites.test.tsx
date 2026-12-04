@@ -48,6 +48,21 @@ it('does not reuse a paid source from the previous student during a scope transi
     />
   );
   expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+  expect(screen.queryByText(/total adjustable/i)).not.toBeInTheDocument();
+});
+
+it('shows the current student’s total adjustable balance before selecting installments', () => {
+  state.eligibility = { currentData: { totalAdjustable: 1250.75, feeHeads: [] } };
+  render(
+    <AdjustmentForm
+      hideStudentInfoForm
+      initialData={{ studentId: 'student' }}
+      onSubmit={vi.fn()}
+      onCancel={vi.fn()}
+    />
+  );
+  expect(screen.getByText(/total adjustable/i)).toHaveTextContent('₹ 1,250.75');
+  expect(screen.getByText('No installments selected')).toBeInTheDocument();
 });
 
 it('permits every outstanding installment to be selected even on legacy eligibility responses', () => {

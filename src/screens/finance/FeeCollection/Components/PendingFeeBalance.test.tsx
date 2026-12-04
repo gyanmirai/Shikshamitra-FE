@@ -1,6 +1,6 @@
 import React from 'react';
 import { it, vi, expect, describe } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 
 import { FeeSummaryCard } from './StudentFeeDetail';
 import FeeOverview from './ViewDetailsComponent/FeeOverviewDetails';
@@ -26,16 +26,13 @@ describe('Pending fee balance meaning', () => {
     expect(screen.getByText('Overdue Fees').parentElement).toHaveTextContent('₹ 3,306');
   });
 
-  it('explains that the fee overview pending amount covers all unpaid installments', async () => {
+  it('shows the unpaid balance in the fee overview without an info button', () => {
     render(
       <FeeOverview total={43000} paid={13224} pending={29776} overdue={3306} concession={0} />
     );
 
     expect(screen.getByText('Pending').parentElement).toHaveTextContent('₹ 29,776');
-    fireEvent.click(screen.getByRole('button', { name: 'Fee Overview information' }));
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Pending includes future and overdue installments.'
-    );
+    expect(screen.queryByRole('button', { name: 'Fee Overview information' })).not.toBeInTheDocument();
   });
 
   it('uses the server balance after noncash credits rather than total minus paid', () => {

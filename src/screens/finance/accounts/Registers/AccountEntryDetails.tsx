@@ -10,6 +10,7 @@ import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { Box, Stack, Alert, Button, Skeleton, DialogActions } from '@mui/material';
 import { PaymentMethod, PaymentMethodLabels } from 'src/enums/finance-payment-method';
 import { useGetAccountsActivityDetailQuery } from 'src/redux/finance/accountsActivityApi';
+import CashDepositReceiptsTable from 'src/screens/finance/components/CashDepositReceiptsTable';
 import { DetailGrid, DetailField, DetailSection } from 'src/screens/finance/components/detail-view';
 
 function methodLabel(method?: string) {
@@ -86,7 +87,13 @@ export default function AccountEntryDetails({
                   value={formatNumber(data.amount, 'INR')}
                 />
                 <DetailField
-                  label={data.sourceStatus === 'Awaiting payout' ? 'Request date' : 'Payment date'}
+                  label={
+                    data.source === 'Cash deposit'
+                      ? 'Deposit date'
+                      : data.sourceStatus === 'Awaiting payout'
+                        ? 'Request date'
+                        : 'Payment date'
+                  }
                   value={fDateTime(data.occurredAt)}
                 />
                 <DetailField label="Category" value={data.categoryName} />
@@ -94,13 +101,31 @@ export default function AccountEntryDetails({
                 <DetailField label="School bank account" value={data.bankLabel} />
                 {data.counterparty && (
                   <DetailField
-                    label={data.source === 'Income' ? 'Received from' : 'Paid to'}
+                    label={
+                      data.source === 'Cash deposit'
+                        ? 'Depositor'
+                        : data.source === 'Income'
+                          ? 'Received from'
+                          : 'Paid to'
+                    }
                     value={data.counterparty}
                   />
                 )}
                 {data.notes && <DetailField fullWidth label="Notes" value={data.notes} />}
               </DetailGrid>
             </DetailSection>
+            {!!data.depositReceipts?.length && (
+              <DetailSection
+                icon="mdi:receipt-text-outline"
+                title="Receipts in This Deposit"
+                helpText="Each amount is the portion of that receipt included in this deposit."
+              >
+                <CashDepositReceiptsTable
+                  receipts={data.depositReceipts}
+                  tableId="income-deposit-receipts"
+                />
+              </DetailSection>
+            )}
             {data.studentId && (
               <DetailSection icon="mdi:account-school-outline" title="Student details">
                 <DetailGrid>

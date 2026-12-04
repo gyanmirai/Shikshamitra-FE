@@ -27,18 +27,41 @@ Active Fee Structure editor, typed client and browser checks: [workspace impleme
 
 ## Dashboard presentation
 
-The exact Finance Dashboard grant protects the menu and route. The administrator presentation
-starts with the activity date controls and metric cards, followed by the cheque summary,
-Payment Methods, Daily Collections, Outstanding Fees by Class, and Needs Attention.
-Session roles select the dashboard presentation. The backend applies the school, academic year,
-user scope, and source permissions to every result.
+The exact Finance Dashboard grant protects the menu and route. Admin and IT Administrator
+sessions open the existing admin dashboard. On that screen, activity and balance cards come
+first, followed by Needs Attention, the class balance table, Daily Collections, and Payment Methods.
+The activity date range updates confirmed activity and charts. Fee balances, actionable reviews,
+and open payouts cover the selected academic year. The upcoming fees card uses unpaid fees due
+over the next 30 days, bounded by the academic year. Accounts Net Movement retains the API's
+confirmed Accounts income less expenses. Paid-refund totals are unavailable in the dashboard
+activity response. The missing-assignment count uses the scoped Structure Assignment list total.
 
-The date picker and its presets refresh the dashboard within the selected academic year.
-Collections use receipt dates, balances use the due dates of current unpaid fees and charges, and
-open requests use submission dates. The global academic selector remains available on other Finance pages.
-The class table aligns headers to the left and numeric cells to the right. Board and medium
-narrows the searchable Class selector. The scope controls, search, and column filters apply
-to the same authorized rows used by the embedded table and its export.
+Cards and review rows open the owning submodule when the user has its exact view grant.
+Approval work uses the existing reviewer filter. Payout and completed refund links open the
+corresponding Refunds status. The class table starts with the largest overdue balances and
+retains its board, medium, class, search, filter, and export controls. Class links open Collections
+with the board, medium, class, and an overdue or outstanding balance filter. The assignment link
+opens the unassigned-students filter in Structure Assignment.
+The role dashboard at the same route opens for Principal, Finance Officer, Cashier, Accountant,
+Teacher and equivalent configured role names. Role determines the first section. Exact Finance
+view and action grants determine which sections and links render. The backend enforces the
+user's academic scope. Unsupported roles see an availability message.
+
+The global Academic Year selector in the application header sets the year for all dashboard views,
+as it does for Collections. Role dashboards save fee scope and activity dates against that year in
+the URL and restore them within the signed-in browser session. Date presets sit above the filter
+card, which contains the activity date picker followed by Board, Medium, Class and Division
+filters drawn from authorized fee payer options. The filters apply to fee balances and fee
+activity. Accounts totals and approval queues use the caller's applicable academic scope for the
+year. Class and board/medium columns stay in view when scrolling the class balance table
+horizontally. On narrow screens, only the class is pinned. The class export requires Finance
+Reports access.
+
+Finance Officer fee position shows the overdue share of outstanding principal and the current
+aging totals for 1–30, 31–60, 61–90, and 91+ days within the selected fee scope. The Overdue
+Fees card opens the existing scoped Collections view when that scope is supported there.
+Accounts-Only Net Movement shows confirmed Accounts income less confirmed Accounts expenses.
+
 See the [Finance Dashboard API](../../../Shikshamitra-BE/docs/modules/finance/api.md#finance-dashboard).
 
 ## Active menu routes

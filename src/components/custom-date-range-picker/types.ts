@@ -68,6 +68,8 @@ export interface DateRangePickerProps extends DateRangeValidationProps {
 
   // Inputs
   singleInput?: boolean;
+  /** Position of the calendar trigger when using a single range input. */
+  calendarIconPosition?: 'start' | 'end';
   label?: string;
   startLabel?: string;
   endLabel?: string;

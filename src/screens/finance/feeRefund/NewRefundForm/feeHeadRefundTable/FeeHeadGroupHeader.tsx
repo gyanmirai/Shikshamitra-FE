@@ -45,6 +45,7 @@ const FeeHeadGroupHeader: React.FC<FeeHeadGroupHeaderProps> = ({
   onApplyInAll,
 }): React.ReactElement => {
   const isAdj = mode === 'adjustment';
+  const adjustableSummaryId = React.useId();
   const refundableItems = feeHead.items.filter((i) => i.refundable > 0);
   const selectableItems = refundableItems.filter(
     (item) =>
@@ -110,6 +111,7 @@ const FeeHeadGroupHeader: React.FC<FeeHeadGroupHeaderProps> = ({
           <ButtonBase
             type="button"
             aria-label={(isOpen ? 'Collapse ' : 'Expand ') + feeHead.feeHeadName}
+            aria-describedby={isAdj ? adjustableSummaryId : undefined}
             aria-expanded={isOpen}
             aria-controls={contentId}
             onClick={onExpandToggle}
@@ -149,7 +151,27 @@ const FeeHeadGroupHeader: React.FC<FeeHeadGroupHeaderProps> = ({
                 minWidth: 0,
               }}
             >
-              <Typography component="span" variant="body2" color="text.secondary">
+              <Typography
+                id={isAdj ? adjustableSummaryId : undefined}
+                component="span"
+                variant="body2"
+                color="text.secondary"
+                sx={isAdj ? { textAlign: 'right' } : undefined}
+              >
+                {isAdj && feeHead.totalAdjustable != null && (
+                  <Box
+                    component="span"
+                    sx={{
+                      color: 'text.primary',
+                      fontWeight: 600,
+                      fontVariantNumeric: 'tabular-nums',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {formatNumber(feeHead.totalAdjustable, 'INR', { fractionDigits: 2 })}
+                  </Box>
+                )}
+                {isAdj && feeHead.totalAdjustable != null && ' · '}
                 {refundableItems.length} {isAdj ? 'adjustable' : 'refundable'}
               </Typography>
               {refundableItems.length === 0 && (
@@ -167,6 +189,7 @@ const FeeHeadGroupHeader: React.FC<FeeHeadGroupHeaderProps> = ({
                   variant="body2"
                   sx={{ fontVariantNumeric: 'tabular-nums' }}
                 >
+                  {isAdj && 'Adjustment '}
                   {formatNumber(totalRefundInput, 'INR', {
                     fractionDigits: mode === 'adjustment' ? 2 : 0,
                   })}

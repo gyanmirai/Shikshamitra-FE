@@ -206,8 +206,8 @@ latest payment and scrolls within its
 section, with sticky column headers. Fee Breakdown opens by default. Concessions, Additional
 Charges, and Adjustments are available when the scoped response contains matching data.
 Adjustments shows applied credits from the fee overview and fee-head breakdown.
-Each section has adjacent help. Fee Breakdown, Additional Charges and Payment History use local
-typed header filters over their complete loaded detail arrays. Identity columns stay left and
+Payment History and the fee detail tabs have adjacent help. Fee Breakdown, Additional Charges and
+Payment History use local typed header filters over their complete loaded detail arrays. Identity columns stay left and
 status stays right on desktop; right pins release on phones to leave the amounts reachable.
 Payment methods use the shared enum labels. Receipt downloads use saved receipt document IDs
 from the detail response and require the exact InvoiceReceipt View permission. Uncached PDFs

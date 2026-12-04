@@ -134,6 +134,7 @@ const FeeHeadRefundTable: React.FC<FeeHeadRefundTableProps> = ({
           ? 'paid-late-fees'
           : 'paid-charges'),
       feeHeadName: fh.feeHeadName,
+      totalAdjustable: 'totalAdjustable' in fh ? fh.totalAdjustable : undefined,
       items: fh.months.map((m): IMonthItem => {
         const monthIndex = typeof m.month === 'number' ? m.month : 0;
         const monthName = FeeMonth[monthIndex] ?? `Month ${m.month}`;
