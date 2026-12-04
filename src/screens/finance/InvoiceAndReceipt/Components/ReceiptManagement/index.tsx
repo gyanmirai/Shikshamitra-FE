@@ -203,7 +203,10 @@ const ReceiptManagement = () => {
         width: 140,
         minWidth: 140,
         maxWidth: 200,
-        render: (value, row) => row.receiptKindLabel || FEE_RECEIPT_KIND_LABELS[value as FeeReceiptKind] || '—',
+        render: (value, row) => {
+          const label = row.receiptKindLabel || FEE_RECEIPT_KIND_LABELS[value as FeeReceiptKind] || '—';
+          return label.replace(/^(Provisional )?Receipt \(([^)]+)\)$/, '$1$2 Receipt');
+        },
       },
       {
         id: 'paymentMethodLabel',

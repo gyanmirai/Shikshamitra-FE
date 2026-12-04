@@ -13,6 +13,7 @@ import type {
 } from 'src/redux/student/records/student-records-types';
 
 import dayjs from 'dayjs';
+import { formatStudentName } from 'src/utils/format-student-name';
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
 import { useSelector } from 'react-redux';
@@ -55,7 +56,7 @@ import {
 import CertificatePreviewDialog from './components/certificate-preview-dialog';
 
 const nameOf = (student: StudentDirectoryItem) =>
-  [student.firstName, student.middleName, student.lastName].filter(Boolean).join(' ') ||
+  formatStudentName(student.firstName, student.middleName, student.lastName) ||
   'Restricted identity';
 
 const firstAcademicScope = (

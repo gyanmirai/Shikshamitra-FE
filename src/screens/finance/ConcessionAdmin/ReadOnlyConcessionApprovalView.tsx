@@ -7,8 +7,9 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { formatNumber } from 'src/utils/formate_number';
 import { shikshaMitraToast } from 'src/components/toast';
-import { useRef, useMemo, useState, useEffect } from 'react';
+import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { LoadingButton } from 'src/components/loading-button';
+import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { DetailField } from 'src/screens/finance/components/detail-view';
@@ -21,20 +22,25 @@ import {
 } from 'src/redux/finance/ConcessionManagement/concessionManagementApi';
 
 import { concessionErrorMessage } from '../Concession/Components/concessionValueValidation';
+import ConcessionRefundPaymentFields from '../Concession/Components/ConcessionRefundPaymentFields';
+import {
+  concessionApprovalSuccessMessage,
+  emptyConcessionRefundPayment,
+  getConcessionRefundPaymentCommand,
+  requiresConcessionRefundPayment,
+  requiresFreshConcessionApproval,
+  isConcessionApprovalOutcomeUnknown,
+  unknownConcessionApprovalMessage,
+} from '../Concession/Components/concessionRefundPayment';
+
+import type { CashRefundRoutingValues } from '../feeRefund/Components/CashRefundRouting';
 import { concessionInstallmentLabel } from '../Concession/Components/concessionInstallmentLabel';
 
 import type { IFeeHeadApprovalViewProps } from './type';
 
 const money = (value: number) => formatNumber(value, 'INR');
 
-type ApprovalReview = Pick<
-  ConcessionApprovalPreview,
-  | 'requestConcurrencyStamp'
-  | 'previewFingerprint'
-  | 'totalApprovedAmount'
-  | 'refundRequestAmount'
-  | 'autoCreateRefund'
-> & { requestId: string };
+type ApprovalReview = ConcessionApprovalPreview & { requestId: string };
 
 const breakdownColumns: IColumn[] = (
   [
@@ -116,9 +122,14 @@ export default function ReadOnlyConcessionApprovalView({
     null
   );
   const [message, setMessage] = useState('');
+  const [approvalUncertain, setApprovalUncertain] = useState(false);
+  const [refundDraft, setRefundDraft] = useState(emptyConcessionRefundPayment);
+  const setCashRouting = useCallback((values: CashRefundRoutingValues | null) => {
+    setRefundDraft((current) => ({ ...current, expenseCategoryId: values?.expenseCategoryId }));
+  }, []);
   const [actionError, setActionError] = useState<string | null>(null);
   const actionInFlight = useRef(false);
-  const commandKey = useRef('');
+  const command = useRef<{ payload: string; run: () => Promise<void> } | null>(null);
   const changed = (context?.feeHeadGroups ?? []).some((group) => group.hasChangedSinceSubmission);
   const benefitBlocker = context?.benefitBlocker;
   const isBusy = pendingAction !== null;
@@ -133,6 +144,9 @@ export default function ReadOnlyConcessionApprovalView({
     review.previewFingerprint === context?.previewFingerprint
       ? review
       : null;
+  const requiresRefund = requiresConcessionRefundPayment(reviewedImpact);
+  const refundPayment = getConcessionRefundPaymentCommand(reviewedImpact, refundDraft);
+  const refreshCash = refundDraft.method === 'Cash' && reviewedImpact?.canFundCashRefund === false;
   const breakdownRows = useMemo(
     () =>
       (context?.feeHeadGroups ?? []).flatMap<IData>((group) => {
@@ -161,58 +175,84 @@ export default function ReadOnlyConcessionApprovalView({
   }, [benefitBlocker]);
 
   const handleAction = async () => {
-    if (!context || benefitBlocker || isError || changed || isFetching || actionInFlight.current)
+    const replay = approvalUncertain ? command.current : null;
+    if (actionInFlight.current) return;
+    if (
+      !replay &&
+      (!context ||
+        benefitBlocker ||
+        isError ||
+        changed ||
+        isFetching ||
+        (!refreshCash && requiresRefund && !refundPayment))
+    )
       return;
-    const { requestConcurrencyStamp, previewFingerprint } = context;
     actionInFlight.current = true;
-    setPendingAction(reviewedImpact ? 'approval' : 'preview');
+    setPendingAction(replay || (reviewedImpact && !refreshCash) ? 'approval' : 'preview');
     setActionError(null);
     try {
-      if (!reviewedImpact) {
-        const { totalApprovedAmount, refundRequestAmount, autoCreateRefund } =
-          await previewApproval({
-            concessionRequestId: requestId,
-            body: { requestConcurrencyStamp, previewFingerprint },
-          }).unwrap();
-        setReview({
-          requestId,
-          requestConcurrencyStamp,
-          previewFingerprint,
-          totalApprovedAmount,
-          refundRequestAmount,
-          autoCreateRefund,
-        });
+      if (replay) {
+        await replay.run();
         return;
       }
-      const result = await approve({
-        studentConcessionTypeRequestId: requestId,
-        body: {
-          message: message.trim() || undefined,
-          requestConcurrencyStamp,
-          previewFingerprint,
-          idempotencyKey: (commandKey.current ||= window.crypto.randomUUID()),
-        },
-      }).unwrap();
-      const { refundRequests } = result;
-      let successMessage = 'Concession approved successfully.';
-      if (refundRequests.length > 0) {
-        const refund = refundRequests.length === 1 ? 'refund is' : 'refunds are';
-        successMessage = refundRequests.every((request) => request.status === 'Approved')
-          ? `Concession approved. The linked ${refund} ready for payout.`
-          : `Concession approved. The linked ${refund} available in Refunds.`;
+      if (!context) return;
+      const { requestConcurrencyStamp, previewFingerprint } = context;
+      if (!reviewedImpact || refreshCash) {
+        const preview = await previewApproval({
+          concessionRequestId: requestId,
+          body: { requestConcurrencyStamp, previewFingerprint },
+        }).unwrap();
+        setRefundDraft(emptyConcessionRefundPayment);
+        setReview({ ...preview, requestId, requestConcurrencyStamp, previewFingerprint });
+        return;
       }
-      shikshaMitraToast.success({ message: successMessage });
-      onBack();
+
+      const body = {
+        message: message.trim() || undefined,
+        requestConcurrencyStamp,
+        previewFingerprint,
+        ...(refundPayment && { refundPayment }),
+      };
+      const payload = JSON.stringify(body);
+      if (command.current?.payload !== payload) {
+        const idempotencyKey = window.crypto.randomUUID();
+        command.current = {
+          payload,
+          run: async () => {
+            const result = await approve({
+              studentConcessionTypeRequestId: requestId,
+              body: { ...body, idempotencyKey },
+            }).unwrap();
+            shikshaMitraToast.success({
+              message: concessionApprovalSuccessMessage(result?.refundRequests),
+            });
+            onBack();
+          },
+        };
+      }
+      await command.current.run();
     } catch (error) {
-      setReview(null);
-      const detail = concessionErrorMessage(
-        error,
-        reviewedImpact
-          ? 'Could not approve this concession. Review the impact again and retry.'
-          : 'Could not check the financial impact. Try reviewing the impact again.'
-      );
-      setPendingAction('refresh');
-      await refetch();
+      const attemptingApproval = Boolean(replay || (reviewedImpact && !refreshCash));
+      const uncertain = attemptingApproval && isConcessionApprovalOutcomeUnknown(error);
+      setApprovalUncertain(uncertain);
+      const detail = uncertain
+        ? unknownConcessionApprovalMessage
+        : concessionErrorMessage(
+            error,
+            attemptingApproval
+              ? 'Could not approve this concession. Review the impact again and retry.'
+              : 'Could not check the financial impact. Try reviewing the impact again.'
+          );
+      if (
+        !uncertain &&
+        (!attemptingApproval ||
+          requiresFreshConcessionApproval(parseApiProblemDetail(error).errorCode))
+      ) {
+        setReview(null);
+        setRefundDraft(emptyConcessionRefundPayment);
+        setPendingAction('refresh');
+        await refetch();
+      }
       setActionError(detail);
       shikshaMitraToast.error({ message: detail });
     } finally {
@@ -243,7 +283,7 @@ export default function ReadOnlyConcessionApprovalView({
           color="inherit"
           startIcon={<Iconify icon={GlobalIcons.back} />}
           onClick={onBack}
-          disabled={isBusy}
+          disabled={isBusy || approvalUncertain}
         >
           Back
         </Button>
@@ -320,7 +360,7 @@ export default function ReadOnlyConcessionApprovalView({
             <TextField
               size="small"
               fullWidth
-              disabled={isBusy}
+              disabled={isBusy || approvalUncertain}
               label="Approval note"
               helperText="Optional"
               multiline
@@ -361,10 +401,20 @@ export default function ReadOnlyConcessionApprovalView({
                 tableContainerProps={{ sx: { height: 'auto' } }}
               />
             </FormSectionCard>
+            {reviewedImpact && requiresRefund && (
+              <ConcessionRefundPaymentFields
+                impact={reviewedImpact}
+                approvedAmount={reviewedImpact.totalApprovedAmount}
+                value={refundDraft}
+                onChange={setRefundDraft}
+                onCashRoutingChange={setCashRouting}
+                disabled={isBusy || isFetching || approvalUncertain}
+              />
+            )}
           </Stack>
         )}
       </Box>
-      {context && (
+      {(context || approvalUncertain) && (
         <Stack
           component="footer"
           direction={{ xs: 'column', sm: 'row' }}
@@ -405,11 +455,9 @@ export default function ReadOnlyConcessionApprovalView({
                       {money(reviewedImpact.totalApprovedAmount)}
                     </Typography>
                   </Stack>
-                  {reviewedImpact.refundRequestAmount > 0 && (
+                  {!reviewedImpact.autoCreateRefund && reviewedImpact.refundRequestAmount > 0 && (
                     <Typography variant="caption" component="div" color="text.secondary">
-                      {reviewedImpact.autoCreateRefund
-                        ? `${money(reviewedImpact.refundRequestAmount)} in linked refunds will be created on approval.`
-                        : `${money(reviewedImpact.refundRequestAmount)} refund. After approval, create its linked refund requests manually.`}
+                      {`${money(reviewedImpact.refundRequestAmount)} refund. After approval, create its linked refund requests manually.`}
                     </Typography>
                   )}
                 </Box>
@@ -426,13 +474,29 @@ export default function ReadOnlyConcessionApprovalView({
             }
             variant="contained"
             size="small"
-            disabled={changed || isLoading || isFetching || isError || Boolean(benefitBlocker)}
+            disabled={
+              !approvalUncertain &&
+              (changed ||
+                isLoading ||
+                isFetching ||
+                isError ||
+                Boolean(benefitBlocker) ||
+                (!refreshCash && requiresRefund && !refundPayment))
+            }
             loading={isBusy}
             loadingPosition="start"
             sx={{ flexShrink: 0 }}
             onClick={handleAction}
           >
-            {reviewedImpact ? 'Confirm approval' : 'Review impact'}
+            {refreshCash
+              ? 'Refresh amount'
+              : approvalUncertain
+                ? 'Retry approval'
+                : reviewedImpact
+                  ? requiresRefund && refundDraft.method === 'Cash'
+                    ? 'Approve and pay cash'
+                    : 'Confirm approval'
+                  : 'Review impact'}
           </LoadingButton>
         </Stack>
       )}

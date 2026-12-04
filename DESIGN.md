@@ -881,11 +881,13 @@ When a screen needs filters above a table, implement the pattern locally with th
 The reference pattern is used in the employee workflow at `src/screens/hr/i-card/index.tsx` immediately before `CustomizableTable`.
 
 Fees lists use the Receipts width of 180 pixels for Board, Medium, Class, and Division dropdowns
-at desktop sizes. On Charges, Refunds, Concessions, and Adjustments, use
+at desktop sizes. On Refunds, Concessions, and Adjustments, use
 `src/screens/finance/components/FinanceListFilterRow.tsx` to place the permitted creation action
 at the right edge of the filters. The filters wrap and the action moves below them on narrow
-screens. Keep lifecycle tabs in their own row below the filters, and keep Search, Columns and
-Export in `CustomizableTable`.
+screens. Keep lifecycle tabs in their own row below the filters. On Charges, group the Due Date
+picker immediately after Charge Category and place the permitted **+ Charge** action at the
+right edge of the lifecycle row using `FinanceListActionRow`. Keep Search, Columns and Export
+in `CustomizableTable`.
 
 **Configuration**
 

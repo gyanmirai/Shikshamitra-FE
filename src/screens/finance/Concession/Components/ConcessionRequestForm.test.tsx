@@ -41,7 +41,7 @@ const state = vi.hoisted(() => ({
   loadStudents: vi.fn(),
   contextArgs: vi.fn(),
   contextRefetch: vi.fn(),
-  year: { id: 'year', boards: [] },
+  year: { id: 'year', name: '2026-2027', boards: [] },
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('next-auth/react', () => ({
@@ -85,7 +85,10 @@ vi.mock('@mui/material', async (importOriginal) => {
       </div>
     ),
     Skeleton: () => null,
-    TextField: () => null,
+    TextField: (props: React.ComponentProps<typeof material.TextField>) =>
+      props.name === 'beneficiaryName' || props.name === 'upiId' ? (
+        <material.TextField {...props} />
+      ) : null,
     Autocomplete: () => null,
   };
 });
@@ -131,8 +134,8 @@ vi.mock('src/components/custom-select', () => ({
     >
       <option value="">Select</option>
       {options.map((option: any) => (
-        <option key={option.id} value={option.id}>
-          {option.name}
+        <option key={option.id ?? option.value} value={option.id ?? option.value}>
+          {option.name ?? option.label}
         </option>
       ))}
     </select>
@@ -439,7 +442,9 @@ describe('concession creation selectors', () => {
     renderCreateForm();
     const { data } = await state.studentPicker.fetchOptions('', 1);
     const { container } = render(
-      <ul>{state.studentPicker.renderOption({ key: data[0].studentId, role: 'option' }, data[0])}</ul>
+      <ul>
+        {state.studentPicker.renderOption({ key: data[0].studentId, role: 'option' }, data[0])}
+      </ul>
     );
 
     const option = container.querySelector('[role="option"]');
@@ -495,11 +500,7 @@ describe('concession request steps', () => {
       { documentId: 'proof', documentName: 'Proof', isRequired: true },
     ];
     renderForm();
-    const submit = await screen.findByRole(
-      'button',
-      { name: 'Submit' },
-      { timeout: 5000 }
-    );
+    const submit = await screen.findByRole('button', { name: 'Submit' }, { timeout: 5000 });
     expect(submit).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Upload proof' }));
@@ -513,21 +514,13 @@ describe('concession request steps', () => {
     state.detail.submittedDocuments = [{ documentId: 'proof', url: '/draft/proof.pdf', status: 1 }];
     renderForm();
     const user = userEvent.setup();
-    const submit = await screen.findByRole(
-      'button',
-      { name: 'Submit' },
-      { timeout: 5000 }
-    );
+    const submit = await screen.findByRole('button', { name: 'Submit' }, { timeout: 5000 });
     expect(submit).toBeEnabled();
     await user.click(screen.getByRole('button', { name: 'Fail replacement' }));
     expect(submit).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Back' }));
     await user.click(screen.getByRole('button', { name: 'Supporting documents' }));
-    const resumedSubmit = await screen.findByRole(
-      'button',
-      { name: 'Submit' },
-      { timeout: 5000 }
-    );
+    const resumedSubmit = await screen.findByRole('button', { name: 'Submit' }, { timeout: 5000 });
     expect(resumedSubmit).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Keep previous document' }));
     expect(resumedSubmit).toBeEnabled();
@@ -535,11 +528,7 @@ describe('concession request steps', () => {
 
   it('returns to concession details if the server changes the preview before submission', async () => {
     renderForm();
-    const submit = await screen.findByRole(
-      'button',
-      { name: 'Submit' },
-      { timeout: 5000 }
-    );
+    const submit = await screen.findByRole('button', { name: 'Submit' }, { timeout: 5000 });
     state.preview = { ...state.preview, previewFingerprint: 'changed-preview' };
     fireEvent.click(submit);
     expect(await screen.findByText(/Eligible fees changed/)).toBeVisible();
@@ -570,9 +559,7 @@ describe('concession request update concurrency', () => {
 
   it('keeps the financial preview when only supporting documents change', async () => {
     renderForm();
-    expect(
-      await screen.findByRole('button', { name: 'Submit' }, { timeout: 5000 })
-    ).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Submit' }, { timeout: 5000 })).toBeEnabled();
     const previews = state.previewRequest.mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: 'Upload proof' }));
     await act(async () => {
@@ -783,9 +770,7 @@ describe('concession request update concurrency', () => {
 
   it('passes the edited request ID to eligibility and preview so the server can exclude that request', async () => {
     renderForm();
-    expect(
-      await screen.findByRole('button', { name: 'Submit' }, { timeout: 5000 })
-    ).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Submit' }, { timeout: 5000 })).toBeEnabled();
     expect(state.contextArgs).toHaveBeenLastCalledWith(
       expect.objectContaining({ requestId: 'request' })
     );
@@ -855,11 +840,7 @@ describe('concession request update concurrency', () => {
 
   it('updates a valid fixed-policy request with the reviewed stamp and submits the saved stamp', async () => {
     renderForm();
-    const submit = await screen.findByRole(
-      'button',
-      { name: 'Submit' },
-      { timeout: 5000 }
-    );
+    const submit = await screen.findByRole('button', { name: 'Submit' }, { timeout: 5000 });
     await waitFor(() => expect(submit).toBeEnabled());
     fireEvent.click(submit);
     await waitFor(() => expect(state.submit).toHaveBeenCalled());
@@ -922,6 +903,68 @@ describe('concession request update concurrency', () => {
     expect(dialog).not.toBeInTheDocument();
     expect(state.close).toHaveBeenCalledWith(null, true);
   });
+
+  it('collects refund recipient details when submitting an administrator draft for auto-approval', async () => {
+    state.role = 'admin';
+    state.preview = {
+      ...state.preview,
+      willAutoApprove: true,
+      autoCreateRefund: true,
+      refundRequestAmount: 100,
+      allowedRefundMethods: ['UPI', 'Cheque'],
+      concessionPolicyName: 'School fee concession policy',
+      refundPreviewFingerprint: 'refund-sources',
+      refundSources: [{ receiptId: 'receipt', receiptNumber: 'FIN-2026-000090', amount: 100 }],
+    };
+    state.submit.mockReturnValue({ unwrap: async () => ({ data: { status: 1 } }) });
+    renderForm();
+    const submit = await screen.findByRole(
+      'button',
+      { name: 'Submit and approve' },
+      { timeout: 5000 }
+    );
+    await waitFor(() => expect(submit).toBeEnabled());
+    fireEvent.click(submit);
+
+    const dialog = await screen.findByRole('dialog', { name: 'Submit and Approve Concession?' });
+    const confirm = within(dialog).getByRole('button', { name: 'Submit and approve' });
+    const details = within(dialog).getByRole('region', { name: 'Concession Details' });
+    expect(details).toBeVisible();
+    expect(within(details).getByText('2026-2027')).toBeVisible();
+    expect(within(details).getByText('Test concession')).toBeVisible();
+    expect(within(details).getByText('School fee concession policy')).toBeVisible();
+    const refund = within(dialog).getByRole('region', { name: 'Refund Payment' });
+    expect(within(refund).getByText('FIN-2026-000090')).toBeVisible();
+    expect(within(refund).getByText('Applied to outstanding fees')).toBeVisible();
+    expect(within(refund).getByText('Amount to refund')).toBeVisible();
+    expect(confirm).toBeDisabled();
+    const method = within(refund).getByRole('combobox', { name: /refund method/i });
+    expect(within(method).getByRole('option', { name: 'Cheque' })).toBeInTheDocument();
+    fireEvent.change(method, {
+      target: { value: 'UPI' },
+    });
+    fireEvent.change(within(dialog).getByLabelText(/student.*parent name/i), {
+      target: { value: 'Anita Rao' },
+    });
+    fireEvent.change(within(dialog).getByLabelText(/UPI ID/i), {
+      target: { value: 'anita@okaxis' },
+    });
+    expect(confirm).toBeEnabled();
+    fireEvent.click(confirm);
+
+    await waitFor(() =>
+      expect(state.submit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          refundPayment: {
+            method: 'UPI',
+            paymentDetails: { beneficiaryName: 'Anita Rao', upiId: 'anita@okaxis' },
+            previewFingerprint: 'refund-sources',
+          },
+        })
+      )
+    );
+    expect(state.update.mock.calls[0][0]).not.toHaveProperty('refundPayment');
+  }, 60000);
 
   it('shows approval failure in the confirmation and allows retry with the saved draft stamp', async () => {
     state.role = 'admin';
@@ -1037,9 +1080,7 @@ describe('concession request update concurrency', () => {
       },
     }));
     renderForm();
-    expect(
-      await screen.findByRole('button', { name: 'Submit' }, { timeout: 5000 })
-    ).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Submit' }, { timeout: 5000 })).toBeEnabled();
     await user.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent('installments or balances changed')
@@ -1050,9 +1091,7 @@ describe('concession request update concurrency', () => {
       'step'
     );
     await user.click(screen.getByRole('button', { name: 'Supporting documents' }));
-    await user.click(
-      await screen.findByRole('button', { name: 'Submit' }, { timeout: 5000 })
-    );
+    await user.click(await screen.findByRole('button', { name: 'Submit' }, { timeout: 5000 }));
     await waitFor(() => expect(state.update).toHaveBeenCalledTimes(2));
     expect(state.update.mock.calls[1][0].concurrencyStamp).toBe('saved-stamp');
     await waitFor(() => expect(state.close).toHaveBeenCalledWith(null, true));

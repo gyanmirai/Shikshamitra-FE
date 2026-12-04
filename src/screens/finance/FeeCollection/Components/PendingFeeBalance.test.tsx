@@ -1,9 +1,10 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { it, vi, expect, describe } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
 
 import { FeeSummaryCard } from './StudentFeeDetail';
 import FeeOverview from './ViewDetailsComponent/FeeOverviewDetails';
+
 import type { IStudentFee } from './type';
 
 // Icons are unrelated to the balance contract; avoid external icon fetches in happy-dom.
@@ -25,13 +26,16 @@ describe('Pending fee balance meaning', () => {
     expect(screen.getByText('Overdue Fees').parentElement).toHaveTextContent('₹ 3,306');
   });
 
-  it('explains that the fee overview pending amount covers all unpaid installments', () => {
+  it('explains that the fee overview pending amount covers all unpaid installments', async () => {
     render(
       <FeeOverview total={43000} paid={13224} pending={29776} overdue={3306} concession={0} />
     );
 
-    expect(screen.getByText('Pending fee').parentElement).toHaveTextContent('₹ 29,776');
-    expect(screen.getByText('Includes future and overdue installments')).toBeVisible();
+    expect(screen.getByText('Pending').parentElement).toHaveTextContent('₹ 29,776');
+    fireEvent.click(screen.getByRole('button', { name: 'Fee Overview information' }));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Pending includes future and overdue installments.'
+    );
   });
 
   it('uses the server balance after noncash credits rather than total minus paid', () => {

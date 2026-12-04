@@ -7,10 +7,14 @@ export function AdmissionPaymentActionRow({
   children,
   selectedTotal,
   totalLabel = 'Selected fees',
+  calculating,
+  totalPendingMessage = 'Not calculated',
 }: {
   children: ReactNode;
   selectedTotal?: number | null;
   totalLabel?: string;
+  calculating?: boolean;
+  totalPendingMessage?: string;
 }) {
   const showTotal = selectedTotal !== undefined;
   return (
@@ -31,7 +35,11 @@ export function AdmissionPaymentActionRow({
             aria-atomic="true"
             sx={{ fontVariantNumeric: 'tabular-nums' }}
           >
-            {selectedTotal == null ? 'Not calculated' : formatNumber(selectedTotal, 'INR')}
+            {selectedTotal == null
+              ? calculating
+                ? 'Calculating…'
+                : totalPendingMessage
+              : formatNumber(selectedTotal, 'INR')}
           </Typography>
         </Stack>
       )}

@@ -3,6 +3,7 @@ import type { IColumn } from 'src/components/customizabaleTable/types';
 import type { Division, Standards, Organization } from 'src/types/school';
 
 import dayjs from 'dayjs';
+import { formatStudentName } from 'src/utils/format-student-name';
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
 import { GlobalIcons } from 'src/utils/icons';
@@ -274,7 +275,7 @@ const BonofiedForm = ({ onClose }: { onClose: (e: any, isSubmit: boolean) => voi
       validPlacement && !isError
         ? StudentsData?.items?.map((item: any) => ({
             ...item,
-            name: `${item.firstName} ${item.lastName} ${item.middleName}`,
+            name: formatStudentName(item.firstName, item.lastName, item.middleName),
           })) || []
         : [],
     [StudentsData?.items, validPlacement, isError]

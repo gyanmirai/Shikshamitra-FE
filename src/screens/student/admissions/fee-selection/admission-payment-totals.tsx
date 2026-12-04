@@ -41,21 +41,27 @@ export function AdmissionPaymentTotals({
   showBreakdown?: boolean;
   onShowVariableAmounts?: () => void;
 }) {
-  const fullYear = usesDatePreview
+  const scheduled = usesDatePreview
     ? preview?.scheduledAmount
-    : (summary.proration?.scheduledAmount ?? summary.totalAmount);
+    : (summary.scheduledFeeAmount ?? summary.proration?.scheduledAmount ?? summary.totalAmount);
+  const fullYear = usesDatePreview ? preview?.fullYearTotal : summary.fullYearTotal;
   const reduction = usesDatePreview
     ? preview?.reductionAmount
     : summary.proration?.admissionReduction;
   const adjusted = usesDatePreview ? preview?.totalAmount : summary.totalAmount;
+  const hasServicePeriodReduction = fullYear != null && scheduled != null && fullYear !== scheduled;
   const {
     needsVariableAmounts,
     value: balance,
     label: balanceLabel,
   } = getAdmissionFeeBalance(summary, preview, usesDatePreview, variableAmountsReady);
+  const hasProration = !needsVariableAmounts && reduction != null && reduction > 0;
   const amounts: { label: string; value: number | null | undefined; deduction?: boolean }[] = [
-    { label: 'Full-year fees', value: needsVariableAmounts ? null : fullYear },
-    ...(!needsVariableAmounts && reduction && reduction > 0
+    { label: 'Full-year fees', value: needsVariableAmounts ? null : (fullYear ?? scheduled) },
+    ...(hasProration && hasServicePeriodReduction
+      ? [{ label: 'Scheduled fees for service period', value: scheduled }]
+      : []),
+    ...(hasProration
       ? [
           {
             label: showBreakdown ? 'Joining-date reduction' : 'Joining date reduction',
@@ -67,7 +73,9 @@ export function AdmissionPaymentTotals({
             value: adjusted,
           },
         ]
-      : []),
+      : hasServicePeriodReduction && !needsVariableAmounts
+        ? [{ label: 'Total fees', value: adjusted }]
+        : []),
     {
       label: 'Confirmed payments',
       value: summary.confirmedPaidAmount,

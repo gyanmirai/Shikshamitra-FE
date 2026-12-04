@@ -9,6 +9,7 @@ import CustomSelect from 'src/components/custom-select';
 import { Grid, TextField, Autocomplete } from '@mui/material';
 import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { useLazyGetStudentsByDivisionQuery } from 'src/redux/student';
 import { useLazyGetClassByMediumQuery } from 'src/redux/class/classApi';
 import type { IAdjustmentFullFormValues } from '../types/adjustmentFormValues';
@@ -58,7 +59,7 @@ const AdjustmentGeneralInfoCard: React.FC<{
     () =>
       studentsData?.items?.map((item: any) => ({
         ...item,
-        name: `${item.firstName}${item.middleName ? ` ${item.middleName}` : ''} ${item.lastName}`,
+        name: formatStudentName(item.firstName, item.middleName, item.lastName),
       })) || [],
     [studentsData?.items]
   );

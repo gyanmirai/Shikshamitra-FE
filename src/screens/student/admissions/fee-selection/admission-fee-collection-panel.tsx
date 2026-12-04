@@ -76,6 +76,7 @@ type Props = {
   onShowVariableAmounts?: () => void;
   expectedStructureId?: string;
   initialDraft?: ConfirmedAdmissionAssignmentDraft;
+  closeOnSuccess?: boolean;
 };
 
 const REGISTRATION_JOINING_DATE_BLOCKER =
@@ -176,6 +177,7 @@ export default function AdmissionFeeCollectionPanel({
   onShowVariableAmounts,
   expectedStructureId,
   initialDraft,
+  closeOnSuccess,
 }: Props) {
   const router = useRouter();
   const permissions = useSelector((state: RootState) => state.auth.permissions);
@@ -199,12 +201,16 @@ export default function AdmissionFeeCollectionPanel({
     skip: !dialog.value || !access.canCollect,
     refetchOnMountOrArgChange: true,
   });
-  const close = useCallback(() => {
-    if (formBusy || collecting.isLoading) return;
-    dialog.onFalse();
-    setFormDirty(false);
-    onOpenChange?.(false);
-  }, [collecting.isLoading, dialog, formBusy, onOpenChange]);
+  const close = useCallback(
+    (submitted = false) => {
+      if (!submitted && (formBusy || collecting.isLoading)) return;
+      dialog.onFalse();
+      setFormBusy(false);
+      setFormDirty(false);
+      onOpenChange?.(false);
+    },
+    [collecting.isLoading, dialog, formBusy, onOpenChange]
+  );
   const closeGuard = useUnsavedNavigation(dialog.value && formDirty, {
     push: router.push,
     blockNavigation: dialog.value && (formBusy || collecting.isLoading),
@@ -399,8 +405,8 @@ export default function AdmissionFeeCollectionPanel({
       ? joiningDate.date &&
         joiningDate.state?.academicYearStartDate &&
         !joiningDate.prorationPolicyEligible
-        ? 'Full fees apply because the joining date is on or before the school start date.'
-        : 'No active default proration policy is configured for this academic year. Fees use the existing full-charge treatment.'
+        ? 'The joining date is on or before the school start date.'
+        : 'No active default proration policy is configured for this academic year. Fees follow the applicable service dates and published payment terms.'
       : undefined;
   const prorationPolicyNote = feeCalculationReady
     ? 'No joining-date reduction applies to this fee calculation.'
@@ -707,7 +713,11 @@ export default function AdmissionFeeCollectionPanel({
       disabled={editorDisabled}
       canCollect={access.canCollect}
       total={selectedTotal}
-      showSelectedFees={!pinSelectedTotal}
+      joiningDate={joiningDate.date}
+      preview={activePreview}
+      previewPending={joiningDate.previewPending}
+      showFullYear={false}
+      showSelectedFees={false}
     />
   ) : (
     !state.assignmentEditor &&
@@ -1086,9 +1096,10 @@ export default function AdmissionFeeCollectionPanel({
             student={null}
             academicYear={state.academicYear}
             collectionAdapter={adapter}
+            closeOnSuccess={closeOnSuccess}
             onBusyChange={setFormBusy}
             onDirtyChange={setFormDirty}
-            onCancel={(_event, submitted) => (submitted ? close() : requestClose())}
+            onCancel={(_event, submitted) => (submitted ? close(true) : requestClose())}
           />
         )}
       </CustomDialog>

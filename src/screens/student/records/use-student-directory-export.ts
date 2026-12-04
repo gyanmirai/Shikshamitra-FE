@@ -6,6 +6,7 @@ import type {
 } from 'src/redux/student/records/student-records-types';
 
 import { useDispatch } from 'react-redux';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { useRef, useEffect, useCallback } from 'react';
 import { exportTable } from 'src/components/customizabaleTable/table-export';
 import { studentRecordsApi } from 'src/redux/student/records/student-records-api';
@@ -108,7 +109,7 @@ export function useStudentDirectoryExport(
           rows: rows.map((student) => ({
             ...student,
             name:
-              [student.firstName, student.middleName, student.lastName].filter(Boolean).join(' ') ||
+              formatStudentName(student.firstName, student.middleName, student.lastName) ||
               'Restricted identity',
             classDivision:
               [student.standardName, student.divisionName].filter(Boolean).join(' / ') || '—',

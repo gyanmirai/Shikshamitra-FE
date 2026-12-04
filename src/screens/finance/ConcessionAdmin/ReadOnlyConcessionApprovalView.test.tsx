@@ -24,6 +24,14 @@ const mocks = vi.hoisted(() => ({
   refetch: vi.fn(),
 }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
+vi.mock('src/components/customizabaleTable', () => ({ default: () => null }));
+vi.mock('../feeRefund/Components/CashRefundRouting', () => ({
+  default: ({ onChange }: { onChange: (value: { expenseCategoryId: string }) => void }) => (
+    <button type="button" onClick={() => onChange({ expenseCategoryId: 'cash-expense' })}>
+      Use cash expense category
+    </button>
+  ),
+}));
 vi.mock('src/components/toast', () => ({
   shikshaMitraToast: { success: vi.fn(), error: vi.fn() },
 }));
@@ -82,12 +90,11 @@ describe('concession approval review', () => {
     expect(screen.queryByText('Concession to approve')).not.toBeInTheDocument();
 
     await act(async () =>
-      finishPreview({ totalApprovedAmount: 400, refundRequestAmount: 100, autoCreateRefund: true })
+      finishPreview({ totalApprovedAmount: 400, refundRequestAmount: 0, autoCreateRefund: true })
     );
     const status = within(screen.getByRole('status'));
     expect(status.getByText('Concession to approve')).toBeVisible();
     expect(status.getByText(/₹\s*400/)).toBeVisible();
-    expect(status.getByText(/₹\s*100 in linked refunds/)).toBeVisible();
     expect(screen.getByLabelText('Approval note')).toBeEnabled();
 
     const confirm = screen.getByRole('button', { name: 'Confirm approval' });
@@ -159,6 +166,8 @@ describe('concession approval review', () => {
         totalApprovedAmount: 400,
         refundRequestAmount: 100,
         autoCreateRefund: true,
+        allowedRefundMethods: ['Cheque'],
+        refundPreviewFingerprint: 'refund-fingerprint',
       }),
     });
     mocks.approve.mockReturnValue({
@@ -166,13 +175,93 @@ describe('concession approval review', () => {
     });
     render(<ReadOnlyConcessionApprovalView selectedItem={item} mode="Approve" onBack={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Review impact' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Confirm approval' }));
+    const confirm = await screen.findByRole('button', { name: 'Confirm approval' });
+    expect(confirm).toBeDisabled();
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: /refund method/i }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Cheque' }));
+    expect(confirm).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/student.*parent name/i), {
+      target: { value: 'Anita Rao' },
+    });
+    fireEvent.click(confirm);
+    expect(mocks.approve).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.objectContaining({
+          refundPayment: {
+            method: 'Cheque',
+            paymentDetails: { payeeName: 'Anita Rao' },
+            previewFingerprint: 'refund-fingerprint',
+          },
+        }),
+      })
+    );
     await waitFor(() =>
       expect(shikshaMitraToast.success).toHaveBeenCalledWith({
-        message: 'Concession approved. The linked refund is ready for payout.',
+        message: 'Concession approved. Record the payout in Approved refunds.',
       })
     );
   });
+  it('uses the approval action to confirm cash payout once the recipient and category are entered', async () => {
+    mocks.preview.mockReturnValue({
+      unwrap: async () => ({
+        totalApprovedAmount: 400,
+        refundRequestAmount: 100,
+        autoCreateRefund: true,
+        allowedRefundMethods: ['Cash'],
+        canCompleteCashRefund: true,
+        refundPreviewFingerprint: 'cash-refund-fingerprint',
+        academicYearId: 'year',
+      }),
+    });
+    mocks.approve.mockReturnValue({
+      unwrap: async () => ({ refundRequests: [{ method: 'Cash', status: 'Processed' }] }),
+    });
+    render(<ReadOnlyConcessionApprovalView selectedItem={item} mode="Approve" onBack={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Review impact' }));
+    fireEvent.mouseDown(await screen.findByRole('combobox', { name: /refund method/i }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Cash' }));
+    const approve = screen.getByRole('button', { name: 'Approve and pay cash' });
+    expect(approve).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/received by/i), { target: { value: 'Anita Rao' } });
+    expect(approve).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Use cash expense category' }));
+    expect(screen.queryByRole('checkbox', { name: /cash was handed/i })).not.toBeInTheDocument();
+    expect(approve).toBeEnabled();
+    fireEvent.click(approve);
+    expect(mocks.approve).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.objectContaining({
+          refundPayment: {
+            method: 'Cash',
+            paymentDetails: { receivedBy: 'Anita Rao' },
+            expenseCategoryId: 'cash-expense',
+            cashHandoverConfirmed: true,
+            previewFingerprint: 'cash-refund-fingerprint',
+          },
+        }),
+      })
+    );
+    await waitFor(() =>
+      expect(shikshaMitraToast.success).toHaveBeenCalledWith({
+        message: expect.stringContaining('Cash Management expenses'),
+      })
+    );
+  });
+
+  it('replays an uncertain approval with the original command and idempotency key', async () => {
+    mocks.approve.mockReturnValueOnce({
+      unwrap: async () => {
+        throw { status: 'FETCH_ERROR' };
+      },
+    });
+    render(<ReadOnlyConcessionApprovalView selectedItem={item} mode="Approve" onBack={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Review impact' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm approval' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry approval' }));
+    expect(mocks.approve.mock.calls).toHaveLength(2);
+    expect(mocks.approve.mock.calls[1]).toEqual(mocks.approve.mock.calls[0]);
+  });
+
   it('blocks approval for changed balances', () => {
     mocks.context = {
       data: {

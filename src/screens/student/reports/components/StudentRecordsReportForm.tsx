@@ -4,6 +4,7 @@ import type { RootState } from 'src/redux/store';
 import type { Division, Standards, Organization } from 'src/types/school';
 
 import dayjs from 'dayjs';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { toast } from 'sonner';
 import { useFormik } from 'formik';
 import { cloneDeep } from 'lodash';
@@ -462,7 +463,7 @@ const StudentRecordsReportForm = ({
       id: student.studentId,
       name:
         student.studentName ||
-        [student.firstName, student.middleName, student.lastName].filter(Boolean).join(' '),
+        formatStudentName(student.firstName, student.middleName, student.lastName),
     })) || [];
 
   useEffect(() => {

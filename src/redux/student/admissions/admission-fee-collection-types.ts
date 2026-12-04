@@ -55,6 +55,8 @@ export type AdmissionFeeCollectionSummary = {
   structureName: string;
   structureRevision: number;
   totalAmount: number | null;
+  fullYearTotal?: number | null;
+  scheduledFeeAmount?: number | null;
   confirmedPaidAmount: number;
   pendingVerificationAmount: number;
   outstandingAmount: number | null;

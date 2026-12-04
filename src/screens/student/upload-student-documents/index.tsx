@@ -3,6 +3,7 @@
 import type { RootState } from 'src/redux/store';
 
 import { LoadingButton } from '@mui/lab';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { useSelector } from 'react-redux';
 import { Upload } from 'src/components/upload';
 import { Iconify } from 'src/components/iconify';
@@ -84,7 +85,7 @@ const UploadStudentDocumentsScreen = () => {
         id: student.studentId,
         fullName:
           student.studentName ||
-          [student.firstName, student.middleName, student.lastName].filter(Boolean).join(' '),
+          formatStudentName(student.firstName, student.middleName, student.lastName),
         upload:
           uploadedCount !== undefined && requiredCount !== undefined
             ? `${uploadedCount}/${requiredCount} uploaded`

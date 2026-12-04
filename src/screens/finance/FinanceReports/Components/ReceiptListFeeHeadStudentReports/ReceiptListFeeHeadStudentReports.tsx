@@ -6,6 +6,7 @@ import type { ReceiptListFeeHeadStudentReportsTitle } from 'src/enums/receipt-li
 
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports
 import dayjs from 'dayjs';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { useFormik } from 'formik';
 import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
@@ -307,7 +308,7 @@ const ReceiptListFeeHeadStudentReports = ({ report }: { report: any }) => {
       { id: 'all', name: 'All' },
       ...(StudentsData?.items || []).map((s: any) => ({
         id: s.id,
-        name: `${s.firstName} ${s.lastName}`,
+        name: formatStudentName(s.firstName, s.lastName),
         grNo: s.grNo ?? s.grNumber,
         rollNo: s.rollNo,
       })),

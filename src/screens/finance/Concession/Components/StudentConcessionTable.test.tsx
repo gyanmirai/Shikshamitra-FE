@@ -32,6 +32,7 @@ vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 vi.mock('react-redux', () => ({
   useSelector: (select: any) =>
     select({
+      globalState: { currentYear: { id: 'year', name: '2026-2027' } },
       auth: {
         user: { sub: state.userId, role: state.role },
         permissions: Object.values(financePermissions.fees.concessionActions).map((name) => ({
@@ -419,8 +420,9 @@ describe('Concessions table query and actions', () => {
     expect(dialog.getByText('Asha Patel')).toBeVisible();
     const studentDetails = dialog.getByText('Student Details');
     const concessionType = dialog.getByText('Sibling Tuition Concession');
-    expect(concessionType.compareDocumentPosition(studentDetails) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(studentDetails.compareDocumentPosition(concessionType) & Node.DOCUMENT_POSITION_FOLLOWING)
       .toBeTruthy();
+    expect(dialog.getByText('2026-2027')).toBeVisible();
     expect(dialog.getByText('1001', { exact: true })).toBeVisible();
     expect(dialog.getByText('0', { exact: true })).toBeVisible();
     expect(dialog.getByText('Class 4 / B')).toBeVisible();

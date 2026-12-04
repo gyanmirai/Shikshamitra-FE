@@ -1,27 +1,34 @@
 'use client';
 
 import type { IParams } from 'src/components/customizabaleTable/types';
+import type { DateRange } from 'src/components/custom-date-range-picker';
 
 import { useTabs } from 'src/hooks/use-tabs';
 import { Label } from 'src/components/label';
 import { fDate } from 'src/utils/format-time';
 import { GlobalIcons } from 'src/utils/icons';
+import { skipToken } from '@reduxjs/toolkit/query';
 import { formatNumber } from 'src/utils/formate_number';
+import CustomSelect from 'src/components/custom-select';
 import React, { useMemo, useState, useEffect } from 'react';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { Box, Tab, Tabs, Alert, Button, Typography } from '@mui/material';
+import { CustomDateRangePicker } from 'src/components/custom-date-range-picker';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
-import { useGetChargesQuery } from 'src/redux/finance/ChargeManagement/chargeApi';
 import FinanceListActionRow from 'src/screens/finance/components/FinanceListActionRow';
 import FinanceListFilterRow from 'src/screens/finance/components/FinanceListFilterRow';
-import { feeReviewActionStyles } from 'src/screens/finance/components/feeReviewActionStyles';
 import { useFinanceReviewFilter } from 'src/screens/finance/hooks/useFinanceReviewFilter';
 import { useFinanceStatusCounts } from 'src/screens/finance/hooks/useFinanceStatusCounts';
+import { feeReviewActionStyles } from 'src/screens/finance/components/feeReviewActionStyles';
 import { ChargeWorkflowStatus, ChargeWorkflowStatusOptions } from 'src/enums/fee-charges-status';
 import { useChargePermissions } from 'src/screens/finance/ChargesManagement/useChargePermissions';
 import FinanceClassDivisionFilter from 'src/screens/finance/components/FinanceClassDivisionFilter';
 import FinanceAcademicContextFilter from 'src/screens/finance/components/FinanceAcademicContextFilter';
+import {
+  useGetChargesQuery,
+  useGetChargeCategoryOptionsQuery,
+} from 'src/redux/finance/ChargeManagement/chargeApi';
 import {
   useFinanceAcademicFilters,
   type UseFinanceAcademicFiltersResult,
@@ -32,6 +39,8 @@ import { serializeChargeTableFilters } from './chargeTableFilters';
 import type { IChargeData } from './type';
 
 const PENDING = ChargeWorkflowStatus.Pending;
+const ALL_CATEGORIES = { id: 'all', name: 'All Categories' };
+const EMPTY_DUE_DATES: DateRange = [null, null];
 
 const ChargesTable = ({
   onView,
@@ -85,12 +94,27 @@ const ChargesTable = ({
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [search, setSearch] = useState('');
+  const [category, setCategory] = useState<{ academicYearId: string; id: string }>();
+  const [dueDates, setDueDates] = useState<DateRange>(EMPTY_DUE_DATES);
   const [columnFilters, setColumnFilters] = useState<IParams['filters']>([]);
   const [sorts, setSorts] = useState<IParams['sorts']>([]);
   const serializedFilters = useMemo(
     () => serializeChargeTableFilters(columnFilters),
     [columnFilters]
   );
+
+  const academicYearId = filterPayload?.academicYearId;
+  const categoryOptions = useGetChargeCategoryOptionsQuery(academicYearId || skipToken);
+  const categoryId = category?.academicYearId === academicYearId ? category?.id : undefined;
+  const [dueFrom, dueTo] = dueDates;
+  const dueDateFrom = dueFrom?.startOf('day').toISOString();
+  const dueDateBefore = dueTo?.add(1, 'day').startOf('day').toISOString();
+  const hasChargeFilters = Boolean(categoryId || dueDateFrom || dueDateBefore);
+  const resetChargeFilters = () => {
+    setCategory(undefined);
+    setDueDates(EMPTY_DUE_DATES);
+    setPage(1);
+  };
 
   useEffect(() => {
     setSelectedTab(tabs.value);
@@ -109,7 +133,6 @@ const ChargesTable = ({
     filterPayload?.divisionId,
   ]);
 
-  // Fetch charge data — now passes standardId and divisionId to the backend
   const {
     currentData: chargesData,
     isLoading: chargesLoading,
@@ -120,7 +143,7 @@ const ChargesTable = ({
     type: 'query',
     currentQueryAndMutation: useGetChargesQuery,
     params: {
-      academicYearId: filterPayload?.academicYearId,
+      academicYearId,
       boardId: filterSelectedBoard,
       educationMediumId: filterSelectedMedium,
       standardId: filterPayload?.standardId,
@@ -130,6 +153,9 @@ const ChargesTable = ({
       page,
       pageSize,
       search: search || undefined,
+      chargeCategoryId: categoryId,
+      dueDateFrom,
+      dueDateBefore,
       filters: serializedFilters,
       sortBy: sorts[0]?.column,
       sortOrder: sorts[0]?.direction,
@@ -140,7 +166,6 @@ const ChargesTable = ({
     },
   });
 
-  // Tab counts from the API (scope-aware — already filtered by board/medium/class/division)
   const responseCounts = useMemo(
     () =>
       chargesData
@@ -162,6 +187,9 @@ const ChargesTable = ({
       filterPayload?.divisionId,
       awaitingMyReview,
       search,
+      categoryId,
+      dueDateFrom,
+      dueDateBefore,
       serializedFilters,
     ]),
     responseCounts
@@ -199,7 +227,7 @@ const ChargesTable = ({
 
   return (
     <>
-      <FinanceListFilterRow action={primaryAction}>
+      <FinanceListFilterRow>
         <FinanceAcademicContextFilter
           boards={boards}
           mediums={mediums}
@@ -219,8 +247,52 @@ const ChargesTable = ({
           onDivisionChange={setSelectedDivisionId}
           classesLoading={classesLoading}
         />
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, maxWidth: 1 }}>
+          <CustomSelect
+            label="Charge Category"
+            options={[ALL_CATEGORIES, ...(categoryOptions.currentData ?? [])]}
+            labelKey="name"
+            valueKey="id"
+            value={categoryId ?? ALL_CATEGORIES.id}
+            isLoading={categoryOptions.isFetching && !categoryOptions.currentData}
+            disabled={!academicYearId || !categoryOptions.currentData}
+            error={categoryOptions.isError}
+            onChange={(value) => {
+              if (!academicYearId || typeof value !== 'string') return;
+              setCategory(value === ALL_CATEGORIES.id ? undefined : { academicYearId, id: value });
+              setPage(1);
+            }}
+            formControlProps={{ sx: { width: 180, maxWidth: 1 } }}
+          />
+          <Box sx={{ width: 255, maxWidth: 1 }}>
+            <CustomDateRangePicker
+              label="Due Date"
+              dateFormat="DD/MM/YYYY"
+              placeholder="All dates"
+              value={dueDates}
+              onChange={(range) => {
+                setDueDates(range);
+                setPage(1);
+              }}
+              onClear={() => {
+                setDueDates(EMPTY_DUE_DATES);
+                setPage(1);
+              }}
+            />
+          </Box>
+        </Box>
+        {categoryOptions.isError && (
+          <Button size="small" onClick={() => categoryOptions.refetch()}>
+            Retry loading categories
+          </Button>
+        )}
+        {hasChargeFilters && (
+          <Button size="small" onClick={resetChargeFilters} sx={{ alignSelf: 'center' }}>
+            Clear charge filters
+          </Button>
+        )}
       </FinanceListFilterRow>
-      <FinanceListActionRow>
+      <FinanceListActionRow action={primaryAction}>
         <Tabs
           variant="scrollable"
           value={tabs.value}
@@ -283,8 +355,14 @@ const ChargesTable = ({
         }
         noDataText={
           <Box component="span" display="flex" flexDirection="column" alignItems="center" gap={1}>
-            <span>{awaitingMyReview ? 'No charges awaiting your review.' : 'No charges found.'}</span>
-            {!awaitingMyReview && permissions.canAdd && primaryAction}
+            {hasChargeFilters ? (
+              <span>No charges match the selected filters.</span>
+            ) : (
+              <>
+                <span>{awaitingMyReview ? 'No charges awaiting your review.' : 'No charges found.'}</span>
+                {!awaitingMyReview && permissions.canAdd && primaryAction}
+              </>
+            )}
           </Box>
         }
         columns={[

@@ -106,6 +106,7 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
     classesLoading,
   } = filters;
   const tabs = useTabs('pending');
+  const currentYear = useSelector((state: RootState) => state.globalState.currentYear);
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const actions = financePermissions.fees.concessionActions;
   const canApprove = hasGrantedPermission(permissions, actions.approve);
@@ -616,9 +617,14 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
 
       {canConfirmApproval && (
         <ConcessionApprovalDialog
+          academicYearId={filterPayload?.academicYearId}
+          academicYearName={
+            currentYear?.id === filterPayload?.academicYearId ? currentYear?.name : undefined
+          }
           requestId={approvalRequest.request.id}
           student={approvalRequest.request}
           concessionName={approvalRequest.request.concessionTypeName}
+          policyCode={approvalRequest.request.concessionPolicyCode}
           initialPreview={approvalRequest.preview}
           refreshPreview={() => prepareApproval(approvalRequest.request.id)}
           onClose={() => setApprovalRequest(null)}

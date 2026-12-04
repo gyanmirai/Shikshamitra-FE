@@ -2,7 +2,8 @@ import React from 'react';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
 import { act, render, screen, fireEvent } from '@testing-library/react';
 
-import BankAccountActivityDrawer from './BankAccountActivityDrawer';
+import { BankActivityDrawerShell } from './BankActivityDrawerShell';
+import BankAccountActivityContent from './BankAccountActivityContent';
 
 import type { IBankAccount } from './type';
 
@@ -53,7 +54,21 @@ vi.mock('src/components/custom-tabs', () => ({
   ),
 }));
 vi.mock('src/components/custom-select', () => ({
-  default: ({ label }: any) => <div>{label}</div>,
+  default: ({ label, value, options, onChange }: any) => (
+    <select
+      aria-label={label}
+      value={value}
+      onChange={(event) =>
+        onChange(options.find((option: any) => String(option.value) === event.target.value)?.value)
+      }
+    >
+      {options.map((option: any) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  ),
 }));
 vi.mock('src/components/custom-date-range-picker/custom-date-range-picker', () => ({
   CustomDateRangePicker: () => <div>Activity period</div>,
@@ -107,21 +122,22 @@ const page = () => ({
   },
   capabilities: { canAddIncome: true, canAddExpense: true, canDepositCash: true },
   summary: { incoming: 1200, outgoing: 200, net: 1000, pendingIncoming: 250, inTransit: 100 },
-  categories: [],
+  categories: [{ id: 'category-1', label: 'School category' }],
   methodBreakdown: [],
   items: [{ key: 'movement', reference: 'REF-1', canOpenSource: true }],
   totalCount: 1,
 });
-function show(props = {}) {
-  return render(
-    <BankAccountActivityDrawer
-      open
+function drawer({ open = true, academicYearId = 'year' } = {}) {
+  return (
+    <BankAccountActivityContent
+      open={open}
       bank={bank}
-      academicYearId="year"
-      onClose={vi.fn()}
-      {...props}
+      academicYearId={academicYearId}
     />
   );
+}
+function show(props = {}) {
+  return render(drawer(props));
 }
 beforeEach(() => {
   fixture.permissions = [{ name: 'Finance.Accounts.IncomeTracking.View', isGranted: true }];
@@ -143,15 +159,13 @@ describe('credit and debit bank activity drawer', () => {
     expect(moneyColumn.render(0)).toContain('0');
     expect(columns.find((column: any) => column.id === 'bankCreditAt').render('-')).toBe('—');
   });
-  it('uses a right drawer with exactly Credit and Debit peer tabs', () => {
+  it('uses the shared Income and Expense tabs for incoming and outgoing movements', () => {
     show();
-    expect(screen.getByRole('button', { name: 'Credit' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Debit' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Income' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Expense' })).toBeInTheDocument();
     ['Activity', 'Cash Deposits', 'Payment Breakdown', 'Account Details'].forEach((label) =>
       expect(screen.queryByRole('button', { name: label })).not.toBeInTheDocument()
     );
-    expect(fixture.shell).toMatchObject({ anchor: 'right', open: true });
-    expect(screen.getByRole('button', { name: 'School Bank information' })).toBeInTheDocument();
   });
   it('requests the selected direction on the server and keeps filters and pages independent', () => {
     show();
@@ -167,10 +181,10 @@ describe('credit and debit bank activity drawer', () => {
         ])
     );
     act(() => fixture.tables.at(-1).onServerPagination(3, 25));
-    fireEvent.click(screen.getByRole('button', { name: 'Debit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Expense' }));
     expect(fixture.calls.at(-1).args.query).toMatchObject({ direction: 'outgoing', page: 1 });
     expect(fixture.calls.at(-1).args.query.filters).toBeUndefined();
-    fireEvent.click(screen.getByRole('button', { name: 'Credit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Income' }));
     expect(fixture.calls.at(-1).args.query.page).toBe(3);
     expect(fixture.calls.at(-1).args.query.filters).toContain('fee');
   });
@@ -181,9 +195,9 @@ describe('credit and debit bank activity drawer', () => {
     expect(fixture.calls.at(-1).args.query.search).toBeUndefined();
     act(() => fixture.tables.at(-1).onServerSearch('needle'));
     expect(fixture.calls.at(-1).args.query.search).toBe('needle');
-    fireEvent.click(screen.getByRole('button', { name: 'Debit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Expense' }));
     expect(fixture.tables.at(-1).searchTerm).toBe('');
-    fireEvent.click(screen.getByRole('button', { name: 'Credit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Income' }));
     act(() => fixture.tables.at(-1).onSearchInputChange(''));
     expect(fixture.tables.at(-1).searchTerm).toBe('');
     act(() => fixture.tables.at(-1).onServerSearch(''));
@@ -215,7 +229,7 @@ describe('credit and debit bank activity drawer', () => {
   it('preserves every shared server table control and exports the selected direction', async () => {
     fixture.export.mockReturnValue({ unwrap: () => Promise.reject(new Error('test export')) });
     show();
-    fireEvent.click(screen.getByRole('button', { name: 'Debit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Expense' }));
     const table = fixture.tables.at(-1);
     expect(table).toMatchObject({
       serverSidePagination: true,
@@ -263,6 +277,34 @@ describe('credit and debit bank activity drawer', () => {
     show();
     expect(screen.queryByText('REF-1')).not.toBeInTheDocument();
   });
+  it('uses table skeletons for cached refreshes and uncached queries', () => {
+    fixture.response = { currentData: page(), isFetching: true };
+    const view = show();
+    expect(fixture.tables.at(-1)).toMatchObject({ isLoading: true, refreshIndicator: 'none' });
+    fixture.response = { data: page(), isFetching: true };
+    view.rerender(drawer());
+    expect(fixture.tables.at(-1)).toMatchObject({ isLoading: true, refreshIndicator: 'none', data: [] });
+  });
+  it.each([
+    ['Source', 'income', 'source', 'income'],
+    ['Payment method', '0', 'paymentMethod', 0],
+    ['Category', 'category-1', 'categoryId', 'category-1'],
+    ['Recognition status', '0', 'status', 0],
+  ])('shows All and clears the request filter for %s', (label, value, field, queryValue) => {
+    show();
+    const filters = screen.getByRole('button', { name: 'Filters' });
+    expect(filters).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(filters);
+    expect(filters).toHaveAttribute('aria-expanded', 'true');
+    const select = screen.getByRole('combobox', { name: label });
+    expect(select).toHaveValue('all');
+    fireEvent.change(select, { target: { value } });
+    expect(fixture.calls.at(-1).args.query[field]).toBe(queryValue);
+    fireEvent.change(select, { target: { value: 'all' } });
+    expect(select).toHaveDisplayValue('All');
+    expect(fixture.calls.at(-1).args.query[field]).toBeUndefined();
+    expect(fixture.calls.at(-1).args.query.page).toBe(1);
+  });
   it('keeps error and Retry state in the shared table', () => {
     fixture.response = { isError: true, error: { status: 500 }, data: page() };
     show();
@@ -289,7 +331,7 @@ describe('credit and debit bank activity drawer', () => {
     show();
     expect(screen.getByRole('button', { name: 'Add income' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Deposit cash' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Debit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Expense' }));
     expect(screen.getByRole('button', { name: 'Add expense' })).toBeDisabled();
   });
   it('opens the existing entries with bank context', () => {
@@ -297,13 +339,15 @@ describe('credit and debit bank activity drawer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add income' }));
     expect(fixture.push).toHaveBeenCalledWith(expect.stringContaining('bankAccountId=bank'));
     expect(screen.queryByRole('button', { name: 'Add expense' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Debit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Expense' }));
     expect(screen.getByRole('button', { name: 'Add expense' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Deposit cash' })).not.toBeInTheDocument();
   });
   it('uses one close path for the header, Escape and backdrop', () => {
     const close = vi.fn();
-    show({ onClose: close });
+    render(<BankActivityDrawerShell open bank={bank} academicYearName="2026–2027" onClose={close}>{drawer()}</BankActivityDrawerShell>);
+    expect(fixture.shell).toMatchObject({ anchor: 'right', open: true });
+    expect(screen.getByRole('button', { name: 'School Bank information' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Close School Bank' }));
     expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
     fixture.shell.onClose({}, 'escapeKeyDown');

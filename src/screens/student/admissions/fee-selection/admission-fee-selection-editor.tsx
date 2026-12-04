@@ -176,7 +176,7 @@ export function AdmissionFeeSelectionEditor({
     defaultToToday: true,
     draftStructureId,
     assignmentConfiguration: assignment?.configuration,
-    assignmentInputsReady: Boolean(assignment?.ready),
+    assignmentInputsReady: Boolean(assignment?.canQuote),
     variableFeeHeads: assignment?.variableFeeHeads,
   });
   const draftDirty =
@@ -391,7 +391,9 @@ export function AdmissionFeeSelectionEditor({
                       controller={assignment}
                       disabled={fieldsDisabled || draftQuery.isFetching || draftQuery.isError}
                       canCollect={canEditFinance && draftState?.canPreview === true}
-                      total={joiningDate.preview?.totalAmount}
+                      joiningDate={joiningDate.date}
+                      preview={joiningDate.preview}
+                      previewPending={joiningDate.previewPending}
                       showSelectedFees={!pinSelectedTotal}
                       lockOptionalSelection={false}
                       optionalError={optionalError}
@@ -509,8 +511,17 @@ export function AdmissionFeeSelectionEditor({
           {renderActions(
             <Box sx={{ width: 1, ...(!actionsElement && { mt: 'auto', pt: 1.5 }) }}>
               <AdmissionPaymentActionRow
+                totalLabel="Total fees"
+                calculating={joiningDate.previewPending}
+                totalPendingMessage={
+                  joiningDate.preview?.isPartial ? 'Enter remaining fee amounts' : undefined
+                }
                 selectedTotal={
-                  pinSelectedTotal ? (joiningDate.preview?.totalAmount ?? null) : undefined
+                  pinSelectedTotal
+                    ? joiningDate.preview?.isPartial
+                      ? null
+                      : (joiningDate.preview?.totalAmount ?? null)
+                    : undefined
                 }
               >
                 <Button

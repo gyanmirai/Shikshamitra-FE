@@ -209,6 +209,11 @@ Collection Policy Version History and its policy-specific Audit Trail both lazil
 
 The Charge Management client uses typed core contracts, sends academic year and server paging/search, and accepts batch workflow filters 0..3. List and detail consume `workflowStatus` rather than treating the stored approval `status` as the lifecycle. The four tab counts come from the server. Approval/rejection/void invalidates charge and collection details; collection/waiver and reconciliation decisions invalidate charge lists/details. Full timeline, preview/fingerprint, create idempotency and paid-charge correction contracts remain gaps. The route/client consolidation and cache requirements are in [Charge Management frontend flow](./references/charge-management-frontend-flow.md).
 
+The Charges list loads category options for the selected academic year and defaults to **All Categories**.
+The Due Date picker includes both selected days, using the same local calendar as the Due Date column.
+Category and due dates apply to every status tab and its total. **Clear charge filters** removes both
+selections while retaining search, academic scope, and the active tab.
+
 ## Backend contract source
 
 Income Categories, Expense Categories, and Bank Accounts are independent masters. Account Heads editors and lookups have been retired. Workflow selectors use `src/redux/finance/financeRoutingApi.ts` and `FinanceRoutingFields`, with the owning operation's permission and selected academic year. Options expose category labels and masked bank labels. Collection and refund changes invalidate the related Income/Expense register tags.
@@ -383,9 +388,9 @@ Bank, income-category and expense-category version clients accept either a legac
 The history hook requests 50 records per page and resets on selection/close; the shared history surfaces expose total-count navigation.
 Backend history/count semantics remain owned by the [Accounts read architecture](../../../Shikshamitra-BE/docs/modules/finance/architecture.md#accounts-read-boundaries).
 
-Bank Accounts opens its activity drawer on demand through a lazy import.
+Bank Accounts opens the drawer shell immediately and loads the activity content on demand.
 A saved bank outside the current list page resolves through the selected-detail endpoint and is checked against the active academic year.
-Changing years closes that selection; lookup failures support retry and clearing the saved selection.
+Changing years closes that selection. Lookup failures offer Retry in the drawer, and closing the drawer clears the saved selection.
 
 ## Fee settings and assignment read boundaries
 

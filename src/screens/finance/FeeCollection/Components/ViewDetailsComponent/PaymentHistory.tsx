@@ -4,10 +4,11 @@ import type {
   PaymentHistoryReceipt,
 } from 'src/redux/feeCollection/feeCollection';
 
-import { useRef, useState } from 'react';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { fDate } from 'src/utils/format-time';
+import { Box, Typography } from '@mui/material';
+import { useRef, useState, useEffect } from 'react';
 import { formatNumber } from 'src/utils/formate_number';
 import { shikshaMitraToast } from 'src/components/toast';
 import { DetailSection } from 'src/components/detail-view';
@@ -19,16 +20,45 @@ import { useDownloadReceiptPdfMutation } from 'src/redux/feeCollection/feeCollec
 import { useFinancePermissions } from 'src/screens/finance/hooks/useFinancePermissions';
 import { type PaymentMethod, PaymentMethodLabels } from 'src/enums/finance-payment-method';
 import {
+  FeeCollectionStatusType,
   feeInstallmentStatusLabel,
   FeeCollectionStatusOptions,
   FeeCollectionStatusTypeColors,
 } from 'src/enums/fee-collection-type';
 
-export default function PaymentHistory({ payments }: { payments?: PaymentHistoryItem[] }) {
+export default function PaymentHistory({
+  payments,
+  compact = false,
+}: {
+  payments?: PaymentHistoryItem[];
+  compact?: boolean;
+}) {
   const access = useFinancePermissions(financePermissions.fees.invoicesAndReceipts);
   const [downloadPdf] = useDownloadReceiptPdfMutation();
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const downloadLock = useRef(false);
+  const historyRef = useRef<HTMLDivElement>(null);
+  const [overflows, setOverflows] = useState(false);
+  const paymentCount = payments?.length ?? 0;
+  const statusLabel = (value: FeeCollectionStatusType) =>
+    compact && value === FeeCollectionStatusType.Reversed
+      ? 'Rejected'
+      : feeInstallmentStatusLabel(value);
+
+  useEffect(() => {
+    if (!compact) return undefined;
+    const viewport = historyRef.current?.querySelector('.simplebar-content-wrapper');
+    const content = viewport?.querySelector('.simplebar-content');
+    if (!viewport || !content) return undefined;
+
+    const measure = () => setOverflows(viewport.scrollHeight > viewport.clientHeight + 1);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(viewport);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [compact, paymentCount]);
 
   const downloadReceipt = async (receipt: PaymentHistoryReceipt) => {
     if (!access.canView || downloadLock.current) return;
@@ -59,8 +89,8 @@ export default function PaymentHistory({ payments }: { payments?: PaymentHistory
     {
       id: 'receiptNumber',
       label: 'Receipt number',
-      width: 180,
-      minWidth: 180,
+      width: compact ? 165 : 180,
+      minWidth: compact ? 150 : 180,
       sticky: true,
       stickyPosition: 'left',
       filterType: 'string',
@@ -69,44 +99,57 @@ export default function PaymentHistory({ payments }: { payments?: PaymentHistory
     {
       id: 'date',
       label: 'Date',
-      minWidth: 150,
+      minWidth: compact ? 115 : 150,
       filterType: 'date',
       isFilter: true,
       render: (value) => (value ? fDate(value, 'DD-MM-YYYY') : '—'),
     },
     {
-      id: 'amount',
-      label: 'Amount',
-      minWidth: 140,
-      filterType: 'number',
-      isFilter: true,
-      cellSx: { textAlign: 'right' },
-      render: (value: number) => formatNumber(value, 'INR'),
-    },
-    {
       id: 'paymentMethodLabel',
       label: 'Payment method',
-      minWidth: 180,
+      minWidth: compact ? 135 : 180,
       filterType: 'string',
       isFilter: true,
     },
     {
+      id: 'amount',
+      label: 'Amount',
+      minWidth: compact ? 104 : 140,
+      filterType: 'number',
+      isFilter: true,
+      align: 'right',
+      cellSx: { textAlign: 'right' },
+      render: (value: number) => formatNumber(value, 'INR'),
+    },
+    {
       id: 'status',
       label: 'Status',
-      width: 160,
-      minWidth: 160,
+      width: compact ? 144 : 160,
+      minWidth: compact ? 144 : 160,
       sticky: true,
       stickyPosition: 'right',
       stickyOnMobile: false,
       filterType: 'enum',
-      enumOptions: FeeCollectionStatusOptions,
+      enumOptions: compact
+        ? FeeCollectionStatusOptions.map((option) =>
+            option.value === FeeCollectionStatusType.Reversed
+              ? { ...option, label: statusLabel(option.value) }
+              : option
+          )
+        : FeeCollectionStatusOptions,
       isFilter: true,
       render: (value: PaymentHistoryItem['status']) =>
         value == null ? (
           '—'
         ) : (
-          <Label color={FeeCollectionStatusTypeColors[value] || 'default'}>
-            {feeInstallmentStatusLabel(value)}
+          <Label
+            color={
+              compact && value === FeeCollectionStatusType.Reversed
+                ? 'error'
+                : FeeCollectionStatusTypeColors[value] || 'default'
+            }
+          >
+            {statusLabel(value)}
           </Label>
         ),
     },
@@ -153,31 +196,48 @@ export default function PaymentHistory({ payments }: { payments?: PaymentHistory
 
   return (
     <DetailSection
-      helpText="Original collection amounts, dates, methods and current transaction status. Reversed transactions remain in history. Download the linked saved receipt documents from Actions."
+      helpText={
+        compact
+          ? 'Original collection amounts, dates, payment methods and status. Rejected payments remain in history. Use Actions to download linked receipts when available.'
+          : 'Original collection amounts, dates, methods and current transaction status. Reversed transactions remain in history. Download the linked saved receipt documents from Actions.'
+      }
       title="Payment History"
       icon="mdi:history"
+      contentSpacing={compact ? 1 : undefined}
+      sx={compact ? { p: 1 } : undefined}
     >
-      <CustomizableTable
-        tableId="student-receipt-details"
-        tableTitle="Payment History"
-        variant="embedded"
-        noDataText="No payments recorded."
-        isSearch={false}
-        isFilter
-        isPagination={false}
-        showToolbar={false}
-        isShowedDense={false}
-        wrapperProps={{ sx: { height: 'auto', flex: 'unset' } }}
-        tableContainerProps={{ sx: { height: 'auto' } }}
-        columns={columns}
-        data={(payments ?? []).map((payment) => ({
-          ...payment,
-          paymentMethodLabel:
-            [...new Set(payment.paymentMethods ?? [])]
-              .map((method) => PaymentMethodLabels[method as PaymentMethod] ?? 'Unknown method')
-              .join(', ') || 'Not recorded',
-        }))}
-      />
+      <Box ref={historyRef} sx={{ minWidth: 0 }}>
+        <CustomizableTable
+          tableId="student-receipt-details"
+          tableTitle="Payment History"
+          variant="embedded"
+          noDataText="No payments recorded."
+          isSearch={false}
+          isFilter
+          isPagination={false}
+          showToolbar={false}
+          isShowedDense={false}
+          wrapperProps={{ sx: { height: 'auto', flex: 'unset' } }}
+          tableContainerProps={{
+            sx: { height: 'auto', ...(compact && { maxHeight: 248 }) },
+          }}
+          columns={columns}
+          data={(payments ?? []).map((payment) => ({
+            ...payment,
+            id: payment.paymentId,
+            paymentMethodLabel:
+              [...new Set(payment.paymentMethods ?? [])]
+                .map((method) => PaymentMethodLabels[method as PaymentMethod] ?? 'Unknown method')
+                .join(', ') || 'Not recorded',
+          }))}
+        />
+      </Box>
+      {compact && paymentCount > 0 && (
+        <Typography variant="caption" color="text.secondary">
+          {paymentCount} {paymentCount === 1 ? 'payment' : 'payments'}
+          {overflows ? ' · Scroll for more payments' : ''}
+        </Typography>
+      )}
     </DetailSection>
   );
 }

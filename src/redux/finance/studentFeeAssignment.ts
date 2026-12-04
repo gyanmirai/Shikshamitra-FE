@@ -68,6 +68,7 @@ export interface AssignmentLine {
 }
 
 export interface AssignmentPreview {
+  fullYearTotal?: number | null;
   registrationJoiningDate?: string | null;
   chargeStartDate?: string;
   chargeEndDate?: string;

@@ -17,6 +17,7 @@ import { Editor } from 'src/components/editor';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
 import { formatStr } from 'src/utils/format-time';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { fileToBase64 } from 'src/utils/file-to-base64';
 import FileUploader from 'src/components/custom-upload';
@@ -941,11 +942,7 @@ const LeaveRequestForm = ({
                 <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                   <CustomTooltip
                     placement="top"
-                    title={
-                      student
-                        ? `${student?.firstName || ''} ${student?.lastName || ''}`.trim()
-                        : undefined
-                    }
+                    title={student ? formatStudentName(student.firstName, student.lastName) : undefined}
                   >
                     <PaginatedSearchSelect
                       key={`${organization}-${classes}-${division}`}
@@ -962,7 +959,7 @@ const LeaveRequestForm = ({
                           if (query) {
                             const lowerQuery = query.toLowerCase();
                             filteredItems = filteredItems.filter((item: any) =>
-                              `${item.firstName || ''} ${item.lastName || ''} ${item.middleName || ''}`
+                              formatStudentName(item.firstName, item.lastName, item.middleName)
                                 .toLowerCase()
                                 .includes(lowerQuery)
                             );
@@ -970,7 +967,7 @@ const LeaveRequestForm = ({
 
                           return {
                             data: filteredItems?.map((item: any) => ({
-                              label: `${item?.firstName || ''} ${item?.lastName || ''}`,
+                              label: formatStudentName(item.firstName, item.lastName),
                               id: item.studentId,
                               originalData: item,
                             })),
@@ -983,7 +980,7 @@ const LeaveRequestForm = ({
                       value={
                         student
                           ? {
-                              label: `${student.firstName || ''} ${student.lastName || ''}`,
+                              label: formatStudentName(student.firstName, student.lastName),
                               id: student.studentId as string,
                             }
                           : null

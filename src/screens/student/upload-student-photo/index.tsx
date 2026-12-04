@@ -3,6 +3,7 @@
 import type { RootState } from 'src/redux/store';
 
 import { useSelector } from 'react-redux';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { Iconify } from 'src/components/iconify';
 import React, { useState, useEffect } from 'react';
 import { useBoolean } from 'src/hooks/use-boolean';
@@ -71,7 +72,7 @@ const UploadStudentPhotoScreen = () => {
       id: student.studentId,
       fullName:
         student.studentName ||
-        [student.firstName, student.middleName, student.lastName].filter(Boolean).join(' '),
+        formatStudentName(student.firstName, student.middleName, student.lastName),
       upload: student.photoUrl ? 'Uploaded' : 'No photo on file',
     })) || [];
   const currentSelectedStudent =

@@ -150,6 +150,8 @@ the Codex in-app browser for the production bank screen/drawer and existing
 entry flows with synthetic APIs. Check 390x844, 768x1024, 1440x900 and short
 desktop layouts, both themes, keyboard/focus, both tabs, date/filter
 controls, source details, source/entry return and contained table scrolling.
+After cancelling Deposit cash, close the restored bank drawer and verify that the bank list
+remains visible with its previous search and page.
 `readonly` removes write capabilities and `fixtureError` simulates an activity
 request failure. This fixture verifies UI behavior; backend persistence and
 PostgreSQL query correctness require the backend suites.

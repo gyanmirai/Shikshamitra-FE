@@ -5,6 +5,7 @@ import type { RootState } from 'src/redux/store';
 import type { StudentLookupItem } from 'src/redux/student';
 import type {
   ConcessionDraftCommand,
+  ConcessionRefundImpact,
   ConcessionRequestDetail,
   ConcessionRequestContext,
   ConcessionRequestPreview,
@@ -64,6 +65,19 @@ import {
 } from 'src/redux/finance/ConcessionManagement/concessionManagementApi';
 
 import ConcessionDocumentList from './ConcessionDocumentList';
+import ConcessionApprovalSummary from './ConcessionApprovalSummary';
+import ConcessionRefundPaymentFields from './ConcessionRefundPaymentFields';
+import {
+  concessionApprovalSuccessMessage,
+  emptyConcessionRefundPayment,
+  getConcessionRefundPaymentCommand,
+  requiresConcessionRefundPayment,
+  requiresFreshConcessionApproval,
+  isConcessionApprovalOutcomeUnknown,
+  unknownConcessionApprovalMessage,
+} from './concessionRefundPayment';
+
+import type { CashRefundRoutingValues } from '../../feeRefund/Components/CashRefundRouting';
 import ConcessionPolicyFields from './ConcessionPolicyFields';
 import ValueEntryStep from './ConcessionSteps/ValueEntryStep';
 import RequestEnteredInstallments, {
@@ -310,12 +324,35 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
   const [adminConfirmation, setAdminConfirmation] = useState<{
     snapshot: string;
     studentName: string;
+    academicYearId?: string;
+    academicYearName?: string;
     amount: number;
-    autoCreateRefund: boolean;
+    refundImpact: ConcessionRefundImpact;
     concessionType: string;
     policyName: string;
   } | null>(null);
+  const [adminRefundDraft, setAdminRefundDraft] = useState(emptyConcessionRefundPayment);
+  const requiresAdminRefund = requiresConcessionRefundPayment(adminConfirmation?.refundImpact);
+  const refreshCash =
+    adminRefundDraft.method === 'Cash' &&
+    adminConfirmation?.refundImpact.canFundCashRefund === false;
+  const adminRefundPayment = getConcessionRefundPaymentCommand(
+    adminConfirmation?.refundImpact,
+    adminRefundDraft
+  );
+  const setCashRouting = useCallback((values: CashRefundRoutingValues | null) => {
+    setAdminRefundDraft((current) => ({
+      ...current,
+      expenseCategoryId: values?.expenseCategoryId,
+    }));
+  }, []);
   const confirmedAdminSnapshotRef = useRef<string | null>(null);
+  const pendingFinalSubmission = useRef<{
+    operation: 'create-submit' | 'submit-draft';
+    willAutoApprove: boolean;
+    run: () => Promise<{ data: ConcessionRequestDetail }>;
+  } | null>(null);
+  const [approvalUncertain, setApprovalUncertain] = useState(false);
   const submitInFlight = useRef(false);
   const [contextChange, setContextChange] = useState<{ apply: () => void; message: string } | null>(
     null
@@ -451,6 +488,41 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
     delete commandKeys.current[action];
   }, []);
 
+  const finishSubmission = (saved: ConcessionRequestDetail, expectedApproval: boolean) => {
+    if (expectedApproval && saved.status !== ConcessionRequestStatusEnum.APPROVED) {
+      shikshaMitraToast.warning({
+        message: 'Concession request is Pending. Automatic approval did not occur.',
+      });
+    } else {
+      shikshaMitraToast.success({
+        message:
+          saved.status === ConcessionRequestStatusEnum.APPROVED
+            ? concessionApprovalSuccessMessage(saved.refundRequests)
+            : 'Concession request submitted for approval.',
+      });
+    }
+    setAdminConfirmation(null);
+    onClose(null, true);
+  };
+
+  const sendFinalSubmission = async (
+    attempt: NonNullable<typeof pendingFinalSubmission.current>
+  ) => {
+    pendingFinalSubmission.current = attempt;
+    try {
+      const saved = await attempt.run();
+      pendingFinalSubmission.current = null;
+      setApprovalUncertain(false);
+      clearCommandKey(attempt.operation);
+      finishSubmission(saved.data, attempt.willAutoApprove);
+    } catch (error) {
+      const uncertain = isConcessionApprovalOutcomeUnknown(error);
+      if (!uncertain) pendingFinalSubmission.current = null;
+      setApprovalUncertain(uncertain);
+      throw error;
+    }
+  };
+
   // -- Formik ----------------------------------------------------------------
 
   const initialValues = useMemo(
@@ -535,23 +607,46 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
           return;
         }
 
+        const willAutoApprove = latestPreview.willAutoApprove ?? isAdminCreator;
+        if (confirmedAdminSnapshotRef.current && !willAutoApprove) {
+          setSubmitError('Automatic approval is unavailable. Review the request before submitting.');
+          return;
+        }
         const { concurrencyStamp, ...reviewedValues } = values;
+        const reviewYearId = latestPreview.academicYearId ?? currentYear?.id;
         const adminSnapshot = JSON.stringify({
           values: reviewedValues,
+          academicYearId: reviewYearId,
           fingerprint: latestPreview.previewFingerprint,
+          refundFingerprint: latestPreview.refundPreviewFingerprint,
+          cashPermission: latestPreview.canCompleteCashRefund,
+          cashAvailable: latestPreview.canFundCashRefund,
         });
-        if (isAdminCreator && confirmedAdminSnapshotRef.current !== adminSnapshot) {
+        if (willAutoApprove && confirmedAdminSnapshotRef.current !== adminSnapshot) {
+          setAdminRefundDraft(emptyConcessionRefundPayment);
           setAdminConfirmation({
             snapshot: adminSnapshot,
             studentName: values.studentName,
+            academicYearId: reviewYearId,
+            academicYearName: reviewYearId === currentYear?.id ? currentYear?.name : undefined,
             amount: latestPreview.totalConcessionAmount,
-            autoCreateRefund: selectedPolicy?.autoCreateRefund === true,
+            refundImpact: latestPreview,
             concessionType:
               requestContext?.concessionTypes.find(
                 (type) => type.concessionTypeId === values.concessionTypeId
               )?.name ?? 'Concession',
             policyName: latestPreview.concessionPolicyName,
           });
+          return;
+        }
+
+        const refundPayment = willAutoApprove
+          ? getConcessionRefundPaymentCommand(latestPreview, adminRefundDraft)
+          : undefined;
+        if (willAutoApprove && requiresConcessionRefundPayment(latestPreview) && !refundPayment) {
+          setSubmitError(
+            latestPreview.refundBlocker || 'Review the refund payment details before approving.'
+          );
           return;
         }
 
@@ -570,7 +665,6 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
           documents: buildDocumentCommand(values, requestContext),
         };
 
-        let savedStatus: number;
         if (isEditing) {
           const updateResult = await updateConcessionRequest({
             ...baseCommand,
@@ -581,47 +675,44 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
           // Retain the new stamp if submission fails after this draft save.
           await formik.setFieldValue('concurrencyStamp', updateResult.data.concurrencyStamp, false);
           clearCommandKey('update-draft');
-          const submitted = await submitConcessionRequest({
+          const body = {
             concessionRequestId: values.concessionRequestId,
             concurrencyStamp: updateResult.data.concurrencyStamp,
             previewFingerprint: latestPreview.previewFingerprint,
-            idempotencyKey: getCommandKey('submit-draft'),
-          }).unwrap();
-          savedStatus = submitted.data.status;
-          clearCommandKey('submit-draft');
+            ...(refundPayment && { refundPayment }),
+          };
+          const operation = 'submit-draft';
+          const idempotencyKey = getCommandKey(operation, JSON.stringify(body));
+          await sendFinalSubmission({
+            operation,
+            willAutoApprove,
+            run: () => submitConcessionRequest({ ...body, idempotencyKey }).unwrap(),
+          });
         } else {
-          const created = await createConcessionRequest({
+          const body = {
             ...baseCommand,
             previewFingerprint: latestPreview.previewFingerprint,
-            idempotencyKey: getCommandKey('create-submit'),
-          }).unwrap();
-          savedStatus = created.data.status;
-          clearCommandKey('create-submit');
-        }
-
-        if (isAdminCreator && savedStatus !== 1) {
-          shikshaMitraToast.warning({
-            message: 'Concession request is Pending. Automatic approval did not occur.',
-          });
-        } else {
-          shikshaMitraToast.success({
-            message:
-              savedStatus === 1
-                ? 'Concession request created and approved.'
-                : 'Concession request submitted for approval.',
+            ...(refundPayment && { refundPayment }),
+          };
+          const operation = 'create-submit';
+          const idempotencyKey = getCommandKey(operation, JSON.stringify(body));
+          await sendFinalSubmission({
+            operation,
+            willAutoApprove,
+            run: () => createConcessionRequest({ ...body, idempotencyKey }).unwrap(),
           });
         }
-        setAdminConfirmation(null);
-        onClose(null, true);
       } catch (err: any) {
-        const message = concessionErrorMessage(
-          err,
-          'Could not submit the concession request. Review the values and try again.'
-        );
+        const message = pendingFinalSubmission.current
+          ? unknownConcessionApprovalMessage
+          : concessionErrorMessage(
+              err,
+              'Could not submit the concession request. Review the values and try again.'
+            );
         setSubmitError(message);
         shikshaMitraToast.error({ message });
         const errorCode = parseApiProblemDetail(err).errorCode || '';
-        if (DETAIL_CONFLICTS.has(errorCode)) {
+        if (DETAIL_CONFLICTS.has(errorCode) || requiresFreshConcessionApproval(errorCode)) {
           setAdminConfirmation(null);
           setStepState({ scope: stepScope, active: 1, reached: 1 });
           refetchRequestContext();
@@ -1065,17 +1156,42 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
   };
 
   const submitFinal = async () => {
-    if (!canFinalize || isSaving || isUploadingDocuments || submitInFlight.current) return;
+    if (
+      (!canFinalize && !pendingFinalSubmission.current) ||
+      isSaving ||
+      isUploadingDocuments ||
+      submitInFlight.current
+    )
+      return;
     submitInFlight.current = true;
     try {
-      await formik.submitForm();
+      if (pendingFinalSubmission.current) {
+        formik.setSubmitting(true);
+        try {
+          await sendFinalSubmission(pendingFinalSubmission.current);
+        } catch (error) {
+          const message = pendingFinalSubmission.current
+            ? unknownConcessionApprovalMessage
+            : concessionErrorMessage(
+                error,
+                'Could not submit the concession request. Review the values and try again.'
+              );
+          setSubmitError(message);
+          shikshaMitraToast.error({ message });
+        } finally {
+          formik.setSubmitting(false);
+        }
+      } else {
+        await formik.submitForm();
+      }
     } finally {
       submitInFlight.current = false;
     }
   };
 
   const dismissAdminConfirmation = () => {
-    if (!isSaving && confirmedAdminSnapshotRef.current === null) setAdminConfirmation(null);
+    if (!isSaving && !approvalUncertain && confirmedAdminSnapshotRef.current === null)
+      setAdminConfirmation(null);
   };
 
   const handleSave = useCallback(async () => {
@@ -1510,7 +1626,11 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
         }}
         saveButtonLabel={isPendingEdit ? 'Save changes' : 'Save draft'}
         nextButtonLabel={activeStep === 1 ? 'Supporting documents' : 'Next'}
-        finalButtonLabel={isAdminCreator ? 'Submit and approve' : 'Submit'}
+        finalButtonLabel={
+          (authoritativePreview?.willAutoApprove ?? isAdminCreator)
+            ? 'Submit and approve'
+            : 'Submit'
+        }
         showFinalButton={Boolean(canSubmit)}
         disableSubmit={!canFinalize}
         saveButtonProps={{
@@ -1990,8 +2110,8 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                               typeDisabled={isSaving || isEditMode || feeStructureFetching}
                               policyError={Boolean(
                                 !feeStructureFetching &&
-                                  (touched.concessionPolicyId || formik.submitCount > 0) &&
-                                  errors.concessionPolicyId
+                                (touched.concessionPolicyId || formik.submitCount > 0) &&
+                                errors.concessionPolicyId
                               )}
                               typeError={Boolean(
                                 selectedTypeBenefitBlocker ||
@@ -2203,69 +2323,45 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
         }}
         hasForm={false}
         guardUnsavedChanges={false}
-        disableClose={isSaving}
+        disableClose={isSaving || approvalUncertain}
         handleClose={dismissAdminConfirmation}
       >
         <DialogScrollContent scrollBarProps={{ sx: { flexGrow: 0 } }}>
-          <Stack spacing={2.5}>
+          <Stack spacing={2}>
             {adminConfirmation && (
-              <FinanceDialogStudentDetails
-                student={{
-                  studentName: adminConfirmation.studentName,
-                  grNumber: values.selectedStudent?.grNo ?? student?.grNumber ?? student?.grNo,
-                  rollNumber: values.selectedStudent?.rollNo ?? student?.rollNo,
-                  standardName: values.selectedStudent?.standardName ?? student?.standardName,
-                  divisionName: values.selectedStudent?.divisionName ?? student?.divisionName,
-                }}
-              />
+              <>
+                <FinanceDialogStudentDetails
+                  student={{
+                    studentName: adminConfirmation.studentName,
+                    grNumber: values.selectedStudent?.grNo ?? student?.grNumber ?? student?.grNo,
+                    rollNumber: values.selectedStudent?.rollNo ?? student?.rollNo,
+                    standardName: values.selectedStudent?.standardName ?? student?.standardName,
+                    divisionName: values.selectedStudent?.divisionName ?? student?.divisionName,
+                  }}
+                />
+                <ConcessionApprovalSummary
+                  academicYear={adminConfirmation.academicYearName}
+                  concessionType={adminConfirmation.concessionType}
+                  policyName={adminConfirmation.policyName}
+                  amount={adminConfirmation.amount}
+                />
+                {requiresAdminRefund ? (
+                  <ConcessionRefundPaymentFields
+                    impact={adminConfirmation.refundImpact}
+                    academicYearId={adminConfirmation.academicYearId}
+                    approvedAmount={adminConfirmation.amount}
+                    value={adminRefundDraft}
+                    onChange={setAdminRefundDraft}
+                    onCashRoutingChange={setCashRouting}
+                    disabled={isSaving || approvalUncertain}
+                  />
+                ) : (
+                  <Typography variant="body2">
+                    Approval updates the student’s fee balance immediately.
+                  </Typography>
+                )}
+              </>
             )}
-            <Box
-              component="dl"
-              sx={{
-                m: 0,
-                display: 'grid',
-                gridTemplateColumns: { xs: '1fr', sm: '140px minmax(0, 1fr)' },
-                columnGap: 2,
-                rowGap: { xs: 0.5, sm: 1.5 },
-              }}
-            >
-              {[
-                ['Academic year', currentYear?.name || '—'],
-                ['Concession type', adminConfirmation?.concessionType || '—'],
-                ['Policy', adminConfirmation?.policyName || '—'],
-                ['Concession amount', formatNumber(adminConfirmation?.amount ?? 0, 'INR')],
-              ].map(([label, value]) => (
-                <React.Fragment key={label}>
-                  <Typography component="dt" variant="body2" color="text.secondary">
-                    {label}
-                  </Typography>
-                  <Typography
-                    component="dd"
-                    variant="body2"
-                    sx={{
-                      m: 0,
-                      mb: { xs: 1, sm: 0 },
-                      fontWeight: label === 'Concession amount' ? 700 : 500,
-                      overflowWrap: 'anywhere',
-                    }}
-                  >
-                    {value}
-                  </Typography>
-                </React.Fragment>
-              ))}
-            </Box>
-            <Stack spacing={1}>
-              <Typography variant="body2">
-                Confirming will automatically approve this request and update the student’s dues
-                immediately.
-              </Typography>
-              {adminConfirmation?.autoCreateRefund && (
-                <Typography variant="body2" color="text.secondary">
-                  Any refund generated by this approval will be approved automatically. Staff record
-                  the payout in Refunds.
-                </Typography>
-              )}
-            </Stack>
             {submitError && <Alert severity="error">{submitError}</Alert>}
           </Stack>
         </DialogScrollContent>
@@ -2279,7 +2375,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
             color="inherit"
             autoFocus
             startIcon={<Iconify icon={GlobalIcons.cancel} />}
-            disabled={isSaving}
+            disabled={isSaving || approvalUncertain}
             onClick={dismissAdminConfirmation}
           >
             Keep editing
@@ -2291,15 +2387,19 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
             variant="contained"
             loading={isSaving}
             loadingPosition="start"
+            disabled={
+              !approvalUncertain && !refreshCash && requiresAdminRefund && !adminRefundPayment
+            }
             onClick={async () => {
               if (
                 !adminConfirmation ||
-                !canFinalize ||
+                (!approvalUncertain &&
+                  ((!refreshCash && requiresAdminRefund && !adminRefundPayment) || !canFinalize)) ||
                 isSaving ||
                 confirmedAdminSnapshotRef.current !== null
               )
                 return;
-              confirmedAdminSnapshotRef.current = adminConfirmation.snapshot;
+              if (!refreshCash) confirmedAdminSnapshotRef.current = adminConfirmation.snapshot;
               try {
                 await submitFinal();
               } finally {
@@ -2307,7 +2407,13 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
               }
             }}
           >
-            Submit and approve
+            {refreshCash
+              ? 'Refresh amount'
+              : approvalUncertain
+                ? 'Retry approval'
+                : requiresAdminRefund && adminRefundDraft.method === 'Cash'
+                  ? 'Approve and pay cash'
+                  : 'Submit and approve'}
           </LoadingButton>
         </DialogActions>
       </CustomDialog>

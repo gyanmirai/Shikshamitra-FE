@@ -4,6 +4,7 @@ import type { RootState } from 'src/redux/store';
 import type { RecordSection } from 'src/redux/student/records/student-record-changes-api';
 
 import { useState } from 'react';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
@@ -154,7 +155,7 @@ export default function StudentRecordChanges() {
   const siblingNames = Object.fromEntries(
     (siblingChoices.currentData?.items ?? []).map((student) => [
       student.studentId,
-      [student.firstName, student.middleName, student.lastName].filter(Boolean).join(' ') ||
+      formatStudentName(student.firstName, student.middleName, student.lastName) ||
         'Restricted identity',
     ])
   );

@@ -128,6 +128,13 @@ it('withholds misleading amounts during an invalid allocation edit and blocks sa
   expect(onSave).not.toHaveBeenCalled();
 });
 
+it('shows twelve equal 10,000 installments for a 120,000 annual fee', () => {
+  setup({ amount: 120000 }, true);
+  const table = screen.getByRole('table', { name: 'Payment term installments table' });
+  expect(within(table).getAllByText('₹ 10,000')).toHaveLength(12);
+  expect(screen.getByText('Total amount: ₹ 120,000')).toBeTruthy();
+});
+
 it('shows locked details as read-only values and defers variable amounts to assignment', () => {
   const { onSave } = setup({ isVariable: true, amount: null }, true);
   expect(screen.getAllByText('Calculated during assignment')).toHaveLength(12);

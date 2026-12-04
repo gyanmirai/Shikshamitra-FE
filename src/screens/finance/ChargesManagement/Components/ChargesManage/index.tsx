@@ -294,12 +294,13 @@ const ChargesManagement = () => {
               permissions.canAdd ? (
                 <Button
                   startIcon={<Add />}
+                  aria-label="Add Charge"
                   variant="contained"
                   onClick={addChargeDialog.onTrue}
                   size="small"
                   sx={{ px: 4 }}
                 >
-                  Add Charge
+                  Charge
                 </Button>
               ) : undefined
             }

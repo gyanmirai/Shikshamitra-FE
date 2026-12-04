@@ -340,6 +340,7 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
         columns={columns}
         data={data || []}
         isLoading={isLoading}
+        refreshIndicator="none"
         error={error}
         onRetry={onRetry}
         serverSideFilter

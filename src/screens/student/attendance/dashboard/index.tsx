@@ -9,6 +9,7 @@ import type {
 } from 'src/redux/student/attendance-dashboard-types';
 
 import dayjs from 'dayjs';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
 import { useTheme } from '@mui/material/styles';
@@ -297,7 +298,7 @@ const DivisionOverview = ({ selectedDivision, selectedMonth }: any) => {
       ...student,
       name:
         student.studentName ||
-        [student.firstName, student.middleName, student.lastName].filter(Boolean).join(' '),
+        formatStudentName(student.firstName, student.middleName, student.lastName),
     })) || [];
   const attendanceHistoryArgs = useMemo(
     () =>
