@@ -41,6 +41,11 @@ export function StatutorySummary({ schemes }: { schemes: SalaryStatutorySummary[
       descriptionTooltip="Applicability and monthly employee and school contributions for each statutory scheme."
       sx={{ minWidth: 0 }}
     >
+      {schemes.length === 0 && (
+        <Typography variant="body2" color="text.secondary">
+          Statutory deduction details are unavailable.
+        </Typography>
+      )}
       <Stack spacing={2} divider={<Divider sx={{ borderStyle: 'dashed' }} />}>
         {schemes.map((scheme) => (
           <Box
@@ -159,10 +164,7 @@ function SalaryAmounts({
       sx={{
         m: 0,
         display: 'grid',
-        gridTemplateColumns: {
-          xs: 'repeat(2, minmax(0, 1fr))',
-          md: 'repeat(4, minmax(0, 1fr))',
-        },
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 184px), 1fr))',
         gap: 1.5,
       }}
     >
@@ -203,7 +205,6 @@ function SalaryAmounts({
               m: 0,
               mt: 'auto',
               fontVariantNumeric: 'tabular-nums',
-              overflowWrap: 'anywhere',
               ...(!loading &&
                 label === 'Estimated take-home' &&
                 value !== null && {

@@ -15,9 +15,11 @@ const Wizard = dynamic(() => import('./hr-setup-wizard'));
 
 export function HrSetupCoordinator({
   savedReady,
+  checkingSavedStatus,
   onChecked,
 }: {
   savedReady?: boolean | null;
+  checkingSavedStatus?: boolean;
   onChecked?: () => void;
 }) {
   const { user, loading, permissionsInitialized, permissions, sessionContext } = useSelector(
@@ -63,16 +65,22 @@ export function HrSetupCoordinator({
     <>
       <HrNotice
         action={
-          <Button size="small" variant="outlined" onClick={() => setOpenContext({ identity, yearId })}>
+          <Button
+            size="small"
+            variant="outlined"
+            onClick={() => setOpenContext({ identity, yearId })}
+          >
             Check HR setup
           </Button>
         }
       >
-        {savedReady === true
-          ? 'HR setup is complete.'
-          : savedReady === false
-            ? 'Your school has HR setup items remaining.'
-            : 'No current HR setup result for this academic year.'}
+        {checkingSavedStatus
+          ? 'Checking saved HR setup status…'
+          : savedReady === true
+            ? 'HR setup is complete.'
+            : savedReady === false
+              ? 'Your school has HR setup items remaining.'
+              : 'No current HR setup result for this academic year.'}
       </HrNotice>
       {open && (
         <Wizard

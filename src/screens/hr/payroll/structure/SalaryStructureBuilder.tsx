@@ -1028,13 +1028,21 @@ export function SalaryStructureBuilder({
   else if (amountInvalid) footerStatus = 'Enter an amount greater than zero';
   else if (monthlyAmount > 100000000) footerStatus = 'Monthly amount must not exceed 100,000,000';
   else if (!/^\d{4}-\d{2}$/.test(effectiveMonth)) footerStatus = 'Choose an effective month';
+  else if (pfManagementError) footerStatus = 'School PF settings could not be loaded';
+  else if (pfManagementUnavailable || pfManagementFetching)
+    footerStatus = 'Waiting for school PF settings';
+  else if (pfApplicable && pfRulesError) footerStatus = 'PF rules could not be loaded';
   else if (pfChoiceMissing)
     footerStatus =
       statutoryDraft?.pfChoice === null
         ? 'Choose whether to opt in or opt out of PF'
         : 'Review statutory details before previewing';
-  else if (pfApplicable && !pfRuleId) footerStatus = 'Choose a PF rule';
-  else if (esiInvalid)
+  else if (pfConfigurationInvalid) footerStatus = 'Choose a PF rule';
+  else if (esiMode === 'IN_PLATFORM' && esiPoliciesError)
+    footerStatus = 'ESIC policies could not be loaded';
+  else if (esiMode === 'IN_PLATFORM' && esiPoliciesFetching)
+    footerStatus = 'Waiting for ESIC policies';
+  else if (esiInvalid || esiConfigurationInvalid)
     footerStatus =
       esiMode === 'IN_PLATFORM'
         ? 'Choose an ESIC policy'
@@ -1063,7 +1071,11 @@ export function SalaryStructureBuilder({
     setFocusRequest({ section: 'preview' });
   };
   const reviewStatutory =
-    pfChoiceMissing || (pfApplicable && !pfRuleId) || esiInvalid || statutoryBlocked;
+    pfChoiceMissing ||
+    pfConfigurationInvalid ||
+    esiInvalid ||
+    esiConfigurationInvalid ||
+    statutoryBlocked;
   const salaryDetailsReady = Boolean(
     selectedVersion &&
     templateLookupReady &&

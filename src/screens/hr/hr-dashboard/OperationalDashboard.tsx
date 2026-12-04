@@ -54,7 +54,9 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
     refetchOnMountOrArgChange: true,
   });
   const accessDenied = isDashboardAccessError(overview.error);
-  const data = canView && !accessDenied ? overview.currentData : undefined;
+  const currentData = canView && !accessDenied ? overview.currentData : undefined;
+  // Only attendance depends on the selected date. The screen remounts when its access key changes.
+  const data = canView && !accessDenied ? (currentData ?? overview.data) : undefined;
   const visible = {
     workforce: granted(dashboardPermissions.employees) && data?.workforceState !== 'Forbidden',
     leave: granted(dashboardPermissions.leave) && data?.leaveState !== 'Forbidden',
@@ -84,12 +86,18 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
   useEffect(() => {
     if (pendingDate !== state.date || overview.isFetching) return;
     setAnnouncement(
-      overview.isError
+      overview.isError || currentData?.attendanceState !== 'Available'
         ? 'Attendance date updated. Data is unavailable.'
         : `Attendance updated for ${formatSchoolDate(state.date)}.`
     );
     setPendingDate(null);
-  }, [pendingDate, state.date, overview.isFetching, overview.isError]);
+  }, [
+    pendingDate,
+    state.date,
+    overview.isFetching,
+    overview.isError,
+    currentData?.attendanceState,
+  ]);
 
   const selectDate = (date: string) => {
     const next = new URLSearchParams(params.toString());
@@ -106,6 +114,8 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
     );
   };
   const loading = !data && overview.isFetching;
+  const attendanceLoading = !currentData && overview.isFetching;
+  const showPayroll = canViewPayroll && (loading || Boolean(data));
   const availableModules =
     Object.values(visible).some(Boolean) || canViewAttendance || canViewPayroll;
 
@@ -176,7 +186,8 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
       </Box>
       {canView && !accessDenied && (
         <HrSetupCoordinator
-          savedReady={data?.hrSetupReady}
+          savedReady={currentData?.hrSetupReady}
+          checkingSavedStatus={attendanceLoading}
           onChecked={overview.refetch}
         />
       )}
@@ -193,20 +204,13 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
           {overview.isError && (
             <Alert severity="warning">
               {data
-                ? 'Refresh failed. The last successful data remains visible and may be stale.'
+                ? 'The dashboard could not be updated. Any previously loaded summaries may be stale.'
                 : 'Dashboard data could not be loaded. Refresh to retry.'}
             </Alert>
           )}
           {!loading && !data ? null : (
             <>
               <OperationalDashboardModules data={data} visible={visible} />
-              <OperationalDashboardSecondary
-                data={data}
-                date={state.date}
-                onDate={selectDate}
-                canViewAttendance={canViewAttendance}
-                canViewPayroll={canViewPayroll}
-              />
               {data && !availableModules && (
                 <HrNotice role="alert" severity="info">
                   No HR summaries are available with your current permissions.
@@ -214,10 +218,24 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
               )}
             </>
           )}
+          {(canViewAttendance || showPayroll) && (
+            <OperationalDashboardSecondary
+              attendanceData={currentData}
+              attendanceLoading={attendanceLoading}
+              payroll={data?.payroll}
+              payrollState={data?.payrollState}
+              payrollLoading={loading}
+              date={state.date}
+              onDate={selectDate}
+              canViewAttendance={canViewAttendance}
+              canViewPayroll={showPayroll}
+            />
+          )}
         </>
       )}
       <Box
         role="status"
+        aria-label="HR dashboard updates"
         aria-live="polite"
         aria-atomic="true"
         sx={{

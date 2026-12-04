@@ -1,7 +1,7 @@
 Bundled critical UI icon attribution
 ====================================
 
-This application bundles a small selection of existing icons from the canonical Iconify collections API to avoid provider requests while rendering navigation and Finance.
+This application bundles a small selection of existing icons from the canonical Iconify collections to avoid provider requests while rendering navigation, Finance, and record actions.
 The SVG vectors are unchanged; only their selection and JSON container are bundled locally.
 Icon names remain owned by their respective collections.
 
@@ -21,7 +21,13 @@ Solar (solar)
 Author: 480 Design
 Source: https://www.figma.com/community/file/1166831539721848736
 License: CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
-Bundled icons: solar:buildings-2-outline, solar:shield-check-outline, solar:square-academic-cap-2-broken, solar:user-check-outline, solar:hamburger-menu-outline, solar:pin-bold, solar:export-bold, solar:eye-bold, solar:magnifer-linear, solar:maximize-square-3-outline
+Bundled icons: solar:buildings-2-outline, solar:shield-check-outline, solar:square-academic-cap-2-broken, solar:user-check-outline, solar:hamburger-menu-outline, solar:pin-bold, solar:export-bold, solar:eye-bold, solar:pen-bold, solar:magnifer-linear, solar:maximize-square-3-outline
+
+Carbon (carbon)
+Author: IBM
+Source: https://github.com/carbon-design-system/carbon/tree/main/packages/icons
+License: Apache 2.0 (full text below)
+Bundled icon: carbon:view-filled
 
 Clarity (clarity)
 Author: VMware
@@ -57,7 +63,7 @@ Eva Icons (eva)
 Author: Akveo
 Source: https://github.com/akveo/eva-icons/
 License: MIT — https://github.com/akveo/eva-icons/blob/master/LICENSE.txt
-Bundled icons: eva:arrow-ios-downward-fill, eva:arrow-ios-forward-fill
+Bundled icons: eva:arrow-ios-downward-fill, eva:arrow-ios-forward-fill, eva:more-vertical-fill
 
 Fluent UI System Icons (fluent)
 Author: Microsoft Corporation
@@ -794,7 +800,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Apache License 2.0 (referenced by the Pictogrammers icon license)
+Apache License 2.0 (Carbon and Pictogrammers icons)
 Source: https://www.apache.org/licenses/LICENSE-2.0.txt
 
 

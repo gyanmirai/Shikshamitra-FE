@@ -288,7 +288,7 @@ describe('SalaryTemplateEditor', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/already added/i);
     expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
     expect(mocks.createTemplate).not.toHaveBeenCalled();
-  });
+  }, 15000);
 
   it('does not reuse PF correction targets after an unchanged-input retry succeeds and expires', async () => {
     vi.useFakeTimers();

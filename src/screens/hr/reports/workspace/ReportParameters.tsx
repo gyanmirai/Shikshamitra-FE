@@ -52,6 +52,9 @@ export function ReportParameters({ design, value, onChange, disabled = false, fi
     search: debouncedSearch,
   });
   options?.staff.forEach((option) => selectedOptions.current.set(option.id, option));
+  const selectedStaff = value.employeeIds.map(
+    (id) => selectedOptions.current.get(id) || { id, label: 'Selected staff member' }
+  );
   const update = (patch: Partial<Parameters>) => onChange({ ...value, ...patch });
   const enabled = (name: string) => design.parameters.includes(name);
   const filterParameters: { key: string; condition: HrReportFilterCondition }[] = [];
@@ -182,18 +185,17 @@ export function ReportParameters({ design, value, onChange, disabled = false, fi
       )}
       {enabled('employeeIds') && (
         <Autocomplete
-          multiple
+          multiple={!salaryStatement}
           size="small"
           options={options?.staff || []}
           filterOptions={(x) => x}
-          value={value.employeeIds.map(
-            (id) => selectedOptions.current.get(id) || { id, label: 'Selected staff member' }
-          )}
+          value={salaryStatement ? (selectedStaff[0] ?? null) : selectedStaff}
           disabled={disabled}
           isOptionEqualToValue={(a, b) => a.id === b.id}
           getOptionLabel={(x) => x.label}
           onInputChange={(_, text) => setSearch(text)}
-          onChange={(_, staff) => {
+          onChange={(_, selected) => {
+            const staff = Array.isArray(selected) ? selected : selected ? [selected] : [];
             staff.forEach((option) => selectedOptions.current.set(option.id, option));
             update({ employeeIds: staff.map((s) => s.id) });
           }}
@@ -201,11 +203,8 @@ export function ReportParameters({ design, value, onChange, disabled = false, fi
             <TextField
               {...params}
               label="Staff"
-              placeholder={
-                design.dataSource === 'payroll_statement'
-                  ? 'Choose one staff member'
-                  : 'All authorized staff'
-              }
+              required={salaryStatement}
+              placeholder={salaryStatement ? 'Choose one staff member' : 'All authorized staff'}
               error={!!optionsError}
               helperText={
                 optionsError

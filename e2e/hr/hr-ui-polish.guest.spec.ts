@@ -113,12 +113,12 @@ test.describe('HR UI polish', () => {
       route: '/hr/setting',
       heading: 'Document Types',
       action: 'Add Document',
-      table: 'documents',
+      table: 'hr-document-settings',
     },
     {
       route: '/hr/attendance-setting/shiftManagement',
       heading: 'Work Shifts',
-      action: 'Add Shift',
+      action: 'Create work shift',
       table: 'hr-attendance-shift-management',
     },
   ]) {
@@ -139,29 +139,41 @@ test.describe('HR UI polish', () => {
 
   test('populated shifts scroll inside the table @visual', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 700 });
-    await page.route('**/api/hr/work-shifts', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          items: Array.from({ length: 25 }, (_, index) => ({
-            id: `shift-${index}`,
-            shiftName: `Morning shift ${index + 1}`,
-            startTime: '08:00:00',
-            endTime: '14:00:00',
-          })),
-          totalCount: 25,
-        }),
-      })
-    );
+    const shifts = Array.from({ length: 25 }, (_, index) => ({
+      id: `shift-${index}`,
+      shiftName: `Morning shift ${index + 1}`,
+      startTime: '08:00:00',
+      endTime: '14:00:00',
+    }));
+    await page.route('**/api/hr/work-shifts?**', (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      const start = Number(params.get('skipCount') ?? 0);
+      const size = Number(params.get('maxResultCount') ?? 20);
+      return route.fulfill({
+        json: { items: shifts.slice(start, start + size), totalCount: shifts.length },
+      });
+    });
     await page.goto('/hr/attendance-setting/shiftManagement');
     await expect(page.getByText('Morning shift 1', { exact: true })).toBeVisible();
     const table = page.getByTestId('hr-attendance-shift-management');
     const bounds = await table.boundingBox();
     expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(700);
-    await expect(page.getByRole('button', { name: 'Add Shift', exact: true })).toHaveCount(1);
-    const action = await page.getByRole('button', { name: 'Add Shift', exact: true }).boundingBox();
-    expect(Math.round(action!.height)).toBe(30);
+    const action = page.getByRole('button', { name: 'Create work shift', exact: true });
+    await expect(action).toHaveCount(1);
+    expect(Math.round((await action.boundingBox())!.height)).toBe(30);
+    const tableViewport = table.locator('.MuiTableContainer-root .simplebar-content-wrapper');
+    const heights = await tableViewport.evaluate((element) => ({
+      content: element.scrollHeight,
+      viewport: element.clientHeight,
+    }));
+    expect(heights.content).toBeGreaterThan(heights.viewport);
+    await tableViewport.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    await expect
+      .poll(() => tableViewport.evaluate((element) => element.scrollTop))
+      .toBeGreaterThan(0);
+    await expect(action).toBeInViewport();
     await noOverflow(page);
   });
 

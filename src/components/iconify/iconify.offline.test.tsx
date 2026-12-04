@@ -5,7 +5,7 @@ import { it, vi, expect, afterAll, describe, beforeAll } from 'vitest';
 
 import { Iconify } from './iconify';
 
-// Existing icons observed on the signed-in Finance landing page and its navigation.
+// Existing icons used by navigation, Finance, and record actions.
 // These names intentionally preserve legacy glyphs; new UI icons must use mdi:.
 const criticalIcons = [
   "lucide:landmark",
@@ -21,10 +21,12 @@ const criticalIcons = [
   "solar:pin-bold",
   "solar:export-bold",
   "solar:eye-bold",
+  "solar:pen-bold",
   "solar:magnifer-linear",
   "solar:maximize-square-3-outline",
   "clarity:building-line",
   "clarity:employee-line",
+  "carbon:view-filled",
   "fluent-mdl2:office-chat",
   "gis:route",
   "streamline-freehand:human-resources-businessman",
@@ -48,6 +50,7 @@ const criticalIcons = [
   "mdi:view-dashboard-outline",
   "eva:arrow-ios-downward-fill",
   "eva:arrow-ios-forward-fill",
+  "eva:more-vertical-fill",
   "fluent:filter-12-filled"
 ];
 
@@ -60,7 +63,7 @@ afterAll(() => {
 });
 
 describe('critical Iconify delivery', () => {
-  it('renders the existing navigation and finance icons without provider requests', async () => {
+  it('renders critical icons without provider requests', async () => {
     const { container } = render(
       <div>
         {criticalIcons.map((icon) => <Iconify key={icon} icon={icon} aria-label={icon} />)}

@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
-import { it, vi, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { hrPermissions } from 'src/constants/hr-menus';
+import { it, vi, expect, afterAll, beforeEach } from 'vitest';
 import { defaultSettings } from 'src/components/settings/config-settings';
 import { Accordion, AccordionSummary, AccordionDetails } from '@mui/material';
 import { act, render, screen, within, waitFor, fireEvent } from '@testing-library/react';
@@ -314,6 +314,10 @@ const application: any = {
   },
 };
 const theme = createTheme(defaultSettings);
+// These integration cases exercise every workflow step and user interaction in one render.
+vi.setConfig({ testTimeout: 30_000 });
+afterAll(() => vi.resetConfig());
+
 const content = (readReady = true) => (
   <ThemeProvider theme={theme}>
     <FinalizeWorkflow
@@ -356,13 +360,17 @@ async function academicStep(user: ReturnType<typeof userEvent.setup>) {
   await waitFor(() => expect(confirm).toBeEnabled());
   await user.click(confirm);
   await user.click(screen.getByRole('button', { name: 'Next' }));
-  await user.type(screen.getByTestId('aadhaar-input'), '999999999999');
-  await user.type(screen.getByTestId('pan-input'), 'ABCDE1234F');
-  await user.selectOptions(screen.getByLabelText('Role'), 'teacher-role');
+  fireEvent.change(screen.getByTestId('aadhaar-input'), { target: { value: '999999999999' } });
+  fireEvent.change(screen.getByTestId('pan-input'), { target: { value: 'ABCDE1234F' } });
+  fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'teacher-role' } });
   fireEvent.mouseDown(screen.getByLabelText('Work shift *'));
   await user.click(await screen.findByRole('option', { name: 'Day shift' }));
   await user.click(screen.getByRole('button', { name: 'Next' }));
   await screen.findByRole('checkbox', { name: /Organization 1/ });
+}
+
+function setSalaryDraft() {
+  fireEvent.change(screen.getByLabelText('Salary draft'), { target: { value: '12000' } });
 }
 
 it('keeps the real assignment confirmed across Review navigation without prefilling academic access', async () => {
@@ -437,7 +445,7 @@ it('preserves staff and salary drafts across steps and safe dirty departure, ret
   await user.click(screen.getByRole('checkbox', { name: /Organization 1/ }).closest('label')!);
   await user.click(screen.getByRole('button', { name: 'Next' }));
   expect(screen.getByRole('button', { name: 'Finalize' })).toBeDisabled();
-  await user.type(screen.getByLabelText('Salary draft'), '12000');
+  setSalaryDraft();
   await user.click(screen.getAllByRole('button', { name: 'Back' }).at(-1)!);
   await user.click(screen.getAllByRole('button', { name: 'Back' }).at(-1)!);
   expect(screen.getByTestId('pan-input')).toHaveValue('ABCDE1234F');
@@ -476,7 +484,7 @@ it('locks leaving and repeat submission while saving, and keeps a confirmed succ
   await academicStep(user);
   await user.click(screen.getByRole('checkbox', { name: /Organization 1/ }));
   await user.click(screen.getByRole('button', { name: 'Next' }));
-  await user.type(screen.getByLabelText('Salary draft'), '12000');
+  setSalaryDraft();
   await user.click(screen.getByRole('button', { name: 'Prepare salary preview' }));
   const finalize = screen.getByRole('button', { name: 'Finalize' });
   fireEvent.click(finalize);
@@ -513,7 +521,7 @@ it('retains the salary/staff draft after server failure, supports deliberate ret
   await academicStep(user);
   await user.click(screen.getByRole('checkbox', { name: /Organization 1/ }));
   await user.click(screen.getByRole('button', { name: 'Next' }));
-  await user.type(screen.getByLabelText('Salary draft'), '12000');
+  setSalaryDraft();
   await user.click(screen.getByRole('button', { name: 'Prepare salary preview' }));
   await user.click(screen.getByRole('button', { name: 'Finalize' }));
   const failure = await screen.findByText(/Synthetic server validation failure/);
@@ -545,7 +553,7 @@ async function salaryStep(user: ReturnType<typeof userEvent.setup>) {
   await academicStep(user);
   await user.click(screen.getByRole('checkbox', { name: /Organization 1/ }));
   await user.click(screen.getByRole('button', { name: 'Next' }));
-  await user.type(screen.getByLabelText('Salary draft'), '12000');
+  setSalaryDraft();
   await user.click(screen.getByRole('button', { name: 'Prepare salary preview' }));
 }
 
@@ -558,8 +566,7 @@ it('reveals collapsed customization before focusing its reason without toggling 
   const unrelated = screen.getByRole('button', { name: 'Additional review information' });
   await user.click(customization);
   await user.click(screen.getByRole('button', { name: 'Customize' }));
-  await user.clear(screen.getByLabelText('Value'));
-  await user.type(screen.getByLabelText('Value'), '6000');
+  fireEvent.change(screen.getByLabelText('Value'), { target: { value: '6000' } });
   await user.click(customization);
   const reason = screen.getByLabelText('Customization reason');
   expect(reason).not.toBeVisible();

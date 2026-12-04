@@ -139,7 +139,7 @@ const ThreeDotsActions = ({
               disabled={action.disabled || action.loading}
               loading={action.loading}
               aria-busy={action.loading || undefined}
-              sx={COMPACT_ACTION_BUTTON_SX}
+              sx={{ ...COMPACT_ACTION_BUTTON_SX, '& *': { pointerEvents: 'none' } }}
             >
               <Iconify
                 icon={action.icon}

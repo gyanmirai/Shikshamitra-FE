@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 
 const url = '**/api/employees/synthetic-staff/service-book';
 const entry = {
@@ -28,17 +28,17 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/auth/session', (route) =>
     route.fulfill({ json: { accessToken: 'synthetic' } })
   );
-  await page.route(url + '/clearance', (route) =>
+  await page.route(`${url}/clearance`, (route) =>
     route.fulfill({
       json: { loanStatus: 'Limited', outstandingLoans: 0, outstandingCustody: null },
     })
   );
-  await page.route(url + '/documents', (route) => route.fulfill({ json: [] }));
+  await page.route(`${url}/documents`, (route) => route.fulfill({ json: [] }));
 });
 
 test('keeps a recorded exit visible while ops status and clearance differ', async ({ page }) => {
-  await page.route(url + '?*', (route) => route.fulfill({ json: book }));
-  await page.route(url + '/inspection?*', (route) =>
+  await page.route(`${url}?*`, (route) => route.fulfill({ json: book }));
+  await page.route(`${url}/inspection?*`, (route) =>
     route.fulfill({ contentType: 'application/pdf', body: '%PDF-synthetic' })
   );
   await page.goto('/');
@@ -48,6 +48,7 @@ test('keeps a recorded exit visible while ops status and clearance differ', asyn
   await expect(page.getByText('Custody · Unavailable', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Inspection summary' }).click();
   await expect(page.getByText('Synthetic Staff · SB-104')).toBeVisible();
+  await expect(page.getByText(/Includes 1 milestone from this part/)).toBeVisible();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download PDF' }).click();
   expect((await download).suggestedFilename()).toBe('staff-service-summary.pdf');
@@ -55,12 +56,12 @@ test('keeps a recorded exit visible while ops status and clearance differ', asyn
 
 test('records a paper-backed milestone and reloads the chronology on success', async ({ page }) => {
   let saved = false;
-  await page.route(url + '?*', (route) =>
+  await page.route(`${url}?*`, (route) =>
     route.fulfill({
       json: { ...book, entries: saved ? [entry] : [] },
     })
   );
-  await page.route(url + '/milestones', async (route) => {
+  await page.route(`${url}/milestones`, async (route) => {
     const body = route.request().postDataJSON();
     expect(body.authority).toBe('School administrator');
     expect(body.paperReference).toBe('Paper book p. 10');
@@ -80,12 +81,67 @@ test('records a paper-backed milestone and reloads the chronology on success', a
   await expect(page.getByText('Paper reference · Paper book p. 10')).toBeVisible();
 });
 
-test('keeps an unsaved appointment visible after a rejected request on mobile', async ({ page }) => {
+test('pages a long chronology while keeping the inspection part complete', async ({ page }) => {
+  const entries = Array.from({ length: 26 }, (_, index) => ({
+    ...entry,
+    id: `milestone-${index + 1}`,
+    summary: `Synthetic milestone ${index + 1}`,
+  }));
+  await page.route(`${url}?*`, (route) => route.fulfill({ json: { ...book, entries } }));
+  await page.goto('/');
+
+  await expect(page.getByRole('article')).toHaveCount(25);
+  await expect(page.getByText('Milestones 1 to 25')).toBeVisible();
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect(page.getByRole('article')).toHaveCount(1);
+  await expect(page.getByText('Synthetic milestone 26')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled();
+
+  await page.getByRole('button', { name: 'Inspection summary' }).click();
+  await expect(page.getByText(/Includes 26 milestones from this part/)).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'close' }).click();
+  await page.getByRole('button', { name: 'Previous page' }).click();
+  await expect(page.getByText('Synthetic milestone 1', { exact: true })).toBeVisible();
+});
+
+test('protects a milestone draft on Cancel, Escape, and close', async ({ page }) => {
+  await page.route(`${url}?*`, (route) => route.fulfill({ json: book }));
+  await page.goto('/');
+  const record = page.getByRole('button', { name: 'Record milestone' });
+  await record.click();
+  const form = page.getByRole('dialog', { name: 'Record service milestone' });
+  const summary = form.getByLabel('Summary');
+  const confirmation = page.getByRole('dialog', { name: 'Discard Unsaved Changes?' });
+  await summary.fill('Unsaved appointment note');
+
+  await form.getByRole('button', { name: 'Cancel' }).click();
+  await expect(confirmation).toBeVisible({ timeout: 3000 });
+  await confirmation.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(summary).toHaveValue('Unsaved appointment note');
+
+  await page.keyboard.press('Escape');
+  await expect(confirmation).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(confirmation).toHaveCount(0);
+  await expect(summary).toHaveValue('Unsaved appointment note');
+
+  await form.getByRole('button', { name: 'close' }).click();
+  await confirmation.getByRole('button', { name: 'Discard changes' }).click();
+  await expect(form).toHaveCount(0);
+  await record.click();
+  await expect(summary).toHaveValue('');
+  await form.getByRole('button', { name: 'Cancel' }).click();
+  await expect(form).toHaveCount(0);
+});
+
+test('keeps an unsaved appointment visible after a rejected request on mobile', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.route(url + '?*', (route) =>
+  await page.route(`${url}?*`, (route) =>
     route.fulfill({ json: { ...book, lastWorkingDay: null, entries: [] } })
   );
-  await page.route(url + '/milestones', (route) =>
+  await page.route(`${url}/milestones`, (route) =>
     route.fulfill({ status: 400, json: { detail: 'Recording is paused.' } })
   );
   await page.goto('/');

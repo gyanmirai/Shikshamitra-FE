@@ -1,6 +1,7 @@
 import type { ReportTemplate } from 'src/redux/hr/hrReportingWorkspaceApi';
 
 import { vi, it, expect, afterEach } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { renderWithProviders } from 'src/test/test-utils';
@@ -44,7 +45,10 @@ vi.mock('src/redux/hr/hrReportingWorkspaceApi', () => ({
   useGetReportingOptionsQuery: () => ({
     data: {
       departments: [],
-      staff: [],
+      staff: [
+        { id: 'staff-a', label: 'Synthetic Staff A' },
+        { id: 'staff-b', label: 'Synthetic Staff B' },
+      ],
       sections: [],
       staffGroups: [],
       academicYears: [],
@@ -352,6 +356,40 @@ it('uses month boundaries for a salary statement range', async () => {
   });
   expect(screen.getByLabelText('From month')).toHaveValue('2026-08');
   expect(screen.getByLabelText('To month')).toHaveValue('2026-10');
+});
+
+it('requires one staff member and replaces the selection for a salary statement', async () => {
+  const user = userEvent.setup();
+  mocks.generate.mockImplementation(() => ({ unwrap: async () => ({ id: 'captured-run' }) }));
+  render(
+    <ReportGenerate
+      template={{
+        ...template,
+        definition: {
+          ...template.definition,
+          dataSource: 'payroll_statement',
+          parameters: ['period', 'employeeIds'],
+        },
+      }}
+    />
+  );
+
+  const generate = screen.getByRole('button', { name: 'Generate report' });
+  const staff = screen.getByRole('combobox', { name: /Staff/ });
+  expect(generate).toBeDisabled();
+  await user.click(staff);
+  await user.click(await screen.findByRole('option', { name: 'Synthetic Staff A' }));
+  expect(generate).toBeEnabled();
+  await user.keyboard('{ArrowDown}');
+  await user.click(await screen.findByRole('option', { name: 'Synthetic Staff B' }));
+  await user.click(generate);
+
+  expect(mocks.generate).toHaveBeenCalledOnce();
+  expect(mocks.generate).toHaveBeenCalledWith({
+    templateId: template.id,
+    revision: template.revision,
+    parameters: expect.objectContaining({ employeeIds: ['staff-b'] }),
+  });
 });
 
 it('surfaces archive failures on the management page instead of behind the dialog', async () => {
