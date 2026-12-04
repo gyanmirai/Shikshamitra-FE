@@ -644,6 +644,13 @@ test.describe('HR module overview dashboard', () => {
         );
         const rowPositions = new Set(moduleBounds.map((bounds) => Math.round(bounds!.y)));
         expect(rowPositions.size).toBe(width >= 1200 ? 1 : width >= 600 ? 2 : 3);
+        if (width >= 1200) {
+          const grid = await page.getByTestId('hr-module-overview').boundingBox();
+          const finalModule = moduleBounds.at(-1)!;
+          expect(Math.abs(grid!.x + grid!.width - finalModule.x - finalModule.width)).toBeLessThan(
+            2
+          );
+        }
         for (const module of await modules.all()) {
           expect(
             await module.evaluate((element) => element.scrollWidth <= element.clientWidth)
@@ -880,6 +887,22 @@ test.describe('HR module overview dashboard', () => {
     await expect(page.getByRole('status', { name: 'HR dashboard updates' })).toHaveText(
       'Attendance date updated. Data is unavailable.'
     );
+  });
+
+  test('empty payroll and attendance have meaningful desktop states', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await mockDashboard(page, { empty: true });
+    await page.goto('/hr/dashboard?date=2026-10-01');
+
+    const attendance = page.getByRole('region', { name: 'Seven-day staff attendance' });
+    await expect(attendance.getByText('No staff in scope for this period.')).toBeVisible();
+    await expect(attendance.getByText('1 Oct 2026', { exact: true })).toBeVisible();
+    await expect(attendance.locator('.highcharts-root')).toHaveCount(0);
+
+    const payroll = page.getByRole('region', { name: 'Payroll progress' });
+    await expect(payroll.getByText('No saved payroll records for this month.')).toBeVisible();
+    await expect(payroll.getByText('staff reviewed or locked')).toHaveCount(0);
+    await expect(payroll.getByText('No saved timestamp')).toHaveCount(0);
   });
 
   test('attendance trend is accessible without extra controls @accessibility', async ({ page }) => {

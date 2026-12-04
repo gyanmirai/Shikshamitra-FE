@@ -52,10 +52,9 @@ test.describe('HR Staff list', () => {
     await searchEmployee(page, `NO_MATCH_${Date.now()}`);
 
     await expect(table(page).getByText(/No results found for/)).toBeVisible();
-    await table(page)
-      .getByRole('button', { name: 'Clear search', exact: true })
-      .filter({ hasText: 'Clear search' })
-      .click();
+    const clear = table(page).getByRole('button', { name: 'Clear search', exact: true });
+    await expect(clear).toHaveCount(1);
+    await clear.click();
     await firstDataRow(page);
   });
 });

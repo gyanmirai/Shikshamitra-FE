@@ -116,7 +116,7 @@ for (const viewport of [
     await page.setViewportSize(viewport);
     const writes = await mockPayrollDocuments(page);
     await page.goto(payslipsPath);
-    const settingsLink = page.getByRole('link', { name: 'Payslip & statement settings', exact: true });
+    const settingsLink = page.getByRole('link', { name: 'Settings', exact: true });
     await expect(settingsLink).toHaveAttribute('href', settingsPath);
     await expect(page.getByRole('button', { name: 'Payslip settings', exact: true })).toHaveCount(
       0
@@ -170,6 +170,7 @@ for (const viewport of [
     const email = page.getByRole('switch', { name: emailLabel });
     await email.check();
     await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('Saved settings | Changes apply to new documents')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
     expect(writes).toHaveLength(1);
     expect(writes[0]).not.toHaveProperty('schoolName');
@@ -238,7 +239,14 @@ test('opens each payroll document from the sidebar and retains the payroll month
     page.getByRole('heading', { name: 'School Payroll Register', exact: true })
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Close HR navigation' })).toHaveCount(0);
-  await expect(page.getByLabel('Payroll month', { exact: true })).toHaveValue('2026-09');
+  const payrollMonth = page.getByRole('group', { name: 'Payroll month', exact: true });
+  await expect(payrollMonth.getByRole('spinbutton', { name: 'Month', exact: true })).toHaveText(
+    'September'
+  );
+  await expect(payrollMonth.getByRole('spinbutton', { name: 'Year', exact: true })).toHaveText(
+    '2026'
+  );
+  await expect(page.getByRole('button', { name: 'Find by employee', exact: true })).toHaveCount(0);
   await expect(page.getByRole('combobox', { name: 'Staff member', exact: true })).toHaveCount(0);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.reload();

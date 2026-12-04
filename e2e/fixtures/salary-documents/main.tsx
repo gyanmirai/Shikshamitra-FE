@@ -1,3 +1,5 @@
+import 'src/components/scrollbar/styles.css';
+
 import { Provider } from 'react-redux';
 import { api } from 'src/redux/service';
 import { createRoot } from 'react-dom/client';

@@ -222,7 +222,11 @@ export function StudentProfileView({
         student={student}
         photoAction={
           canChangePhoto && (
-            <StudentProfilePhotoAction key={student.studentId} studentId={student.studentId} />
+            <StudentProfilePhotoAction
+              key={student.studentId}
+              studentId={student.studentId}
+              hasPhoto={student.hasPhoto}
+            />
           )
         }
         grNumberAction={

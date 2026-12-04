@@ -90,7 +90,10 @@ export default function OperationalDashboardSecondary({
     tooltip: { shared: true, intersect: false },
   });
   const series = [{ name: 'Present', data: trend?.map((day) => day.present) ?? [] }];
+  const hasStaffInTrend = trend?.some((day) => day.staffCount > 0);
+  const hasRecordedPresence = trend?.some((day) => day.present > 0);
   const completed = payroll ? payroll.reviewedCount + payroll.lockedCount : 0;
+  const hasSavedPayroll = Boolean(payroll?.savedStaffCount);
   const payrollGuidance = getPayrollGuidance(payrollState, payroll);
   const sectionStyle = { p: 2, borderRadius: 2, minWidth: 0 };
 
@@ -141,6 +144,7 @@ export default function OperationalDashboardSecondary({
               type="date"
               size="small"
               value={date}
+              helperText={formatSchoolDate(date)}
               onChange={(event) => {
                 const { value } = event.target;
                 if (/^\d{4}-\d{2}-\d{2}$/.test(value) && value <= indiaToday()) onDate(value);
@@ -170,9 +174,17 @@ export default function OperationalDashboardSecondary({
                   / {formatCount(summary.staffCount)} staff present
                 </Typography>
               </Typography>
-              <Box sx={{ mt: 1 }} aria-hidden="true">
-                <Chart type="bar" series={series} options={chartOptions} height={210} />
-              </Box>
+              {hasRecordedPresence ? (
+                <Box sx={{ mt: 1 }} aria-hidden="true">
+                  <Chart type="bar" series={series} options={chartOptions} height={210} />
+                </Box>
+              ) : (
+                <Typography variant="body2" color="text.secondary" sx={{ my: 2 }}>
+                  {hasStaffInTrend
+                    ? 'No staff were recorded present during this period.'
+                    : 'No staff in scope for this period.'}
+                </Typography>
+              )}
               <Box
                 component="ul"
                 aria-label="Daily present staff counts"
@@ -252,7 +264,13 @@ export default function OperationalDashboardSecondary({
           aria-label="Payroll progress"
           aria-busy={payrollLoading}
           variant="outlined"
-          sx={{ ...sectionStyle, display: 'flex', flexDirection: 'column' }}
+          sx={{
+            ...sectionStyle,
+            display: 'flex',
+            flexDirection: 'column',
+            alignSelf:
+              payrollState === 'Available' && payroll && !hasSavedPayroll ? 'start' : 'stretch',
+          }}
         >
           <Stack spacing={1.5} useFlexGap sx={{ flex: 1 }}>
             <Stack direction="row" alignItems="center" spacing={1}>
@@ -279,83 +297,89 @@ export default function OperationalDashboardSecondary({
                     timeZone: 'Asia/Kolkata',
                   }).format(new Date(`${payroll.month}-01T00:00:00+05:30`))}
                 </Typography>
-                <Box>
-                  <Typography
-                    variant="h4"
-                    component="p"
-                    sx={{ fontVariantNumeric: 'tabular-nums' }}
-                  >
-                    {formatCount(completed)}{' '}
-                    <Typography component="span" variant="h6" color="text.secondary">
-                      of {formatCount(payroll.savedStaffCount)}
-                    </Typography>
-                  </Typography>
+                {!hasSavedPayroll ? (
                   <Typography variant="body2" color="text.secondary">
-                    staff reviewed or locked
+                    {payrollGuidance?.message}
                   </Typography>
-                </Box>
-                {payrollGuidance && (
-                  <Box
-                    sx={{
-                      minHeight: { xs: 72, sm: 50 },
-                      p: 1.5,
-                      borderRadius: 1,
-                      bgcolor: 'background.neutral',
-                    }}
-                  >
-                    {payrollGuidance.color === 'info' ? (
-                      <Label color="info" sx={{ color: 'text.primary' }}>
-                        Review pending
-                      </Label>
-                    ) : null}
-                    <Typography
-                      variant="body2"
-                      sx={{ mt: payrollGuidance.color === 'info' ? 0.5 : 0 }}
-                    >
-                      {payrollGuidance.message}
-                    </Typography>
-                  </Box>
-                )}
-                {payroll.savedStaffCount ? (
-                  <LinearProgress
-                    variant="determinate"
-                    value={(completed / payroll.savedStaffCount) * 100}
-                    aria-label="Saved payroll reviewed or locked"
-                    sx={{ height: 8, borderRadius: 1 }}
-                  />
-                ) : null}
-                <Box
-                  sx={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                    gap: 1.5,
-                    pt: 1.5,
-                    borderTop: 1,
-                    borderColor: 'divider',
-                  }}
-                >
-                  {[
-                    ['Reviewed', payroll.reviewedCount],
-                    ['Locked', payroll.lockedCount],
-                    ['Pending', payroll.pendingCount],
-                  ].map(([label, count]) => (
-                    <Box key={String(label)} sx={{ minWidth: 0 }}>
+                ) : (
+                  <>
+                    <Box>
                       <Typography
+                        variant="h4"
                         component="p"
-                        variant="h6"
-                        sx={{ fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}
+                        sx={{ fontVariantNumeric: 'tabular-nums' }}
                       >
-                        {formatCount(Number(count))}
+                        {formatCount(completed)}{' '}
+                        <Typography component="span" variant="h6" color="text.secondary">
+                          of {formatCount(payroll.savedStaffCount)}
+                        </Typography>
                       </Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {label}
+                      <Typography variant="body2" color="text.secondary">
+                        staff reviewed or locked
                       </Typography>
                     </Box>
-                  ))}
-                </Box>
+                    {payrollGuidance && (
+                      <Box
+                        sx={{
+                          minHeight: { xs: 72, sm: 50 },
+                          p: 1.5,
+                          borderRadius: 1,
+                          bgcolor: 'background.neutral',
+                        }}
+                      >
+                        {payrollGuidance.color === 'info' ? (
+                          <Label color="info" sx={{ color: 'text.primary' }}>
+                            Review pending
+                          </Label>
+                        ) : null}
+                        <Typography
+                          variant="body2"
+                          sx={{ mt: payrollGuidance.color === 'info' ? 0.5 : 0 }}
+                        >
+                          {payrollGuidance.message}
+                        </Typography>
+                      </Box>
+                    )}
+                    <LinearProgress
+                      variant="determinate"
+                      value={(completed / payroll.savedStaffCount) * 100}
+                      aria-label="Saved payroll reviewed or locked"
+                      sx={{ height: 8, borderRadius: 1 }}
+                    />
+                    <Box
+                      sx={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                        gap: 1.5,
+                        pt: 1.5,
+                        borderTop: 1,
+                        borderColor: 'divider',
+                      }}
+                    >
+                      {[
+                        ['Reviewed', payroll.reviewedCount],
+                        ['Locked', payroll.lockedCount],
+                        ['Pending', payroll.pendingCount],
+                      ].map(([label, count]) => (
+                        <Box key={String(label)} sx={{ minWidth: 0 }}>
+                          <Typography
+                            component="p"
+                            variant="h6"
+                            sx={{ fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}
+                          >
+                            {formatCount(Number(count))}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            {label}
+                          </Typography>
+                        </Box>
+                      ))}
+                    </Box>
+                  </>
+                )}
               </>
             )}
-            {(payrollLoading || (payrollState === 'Available' && payroll)) && (
+            {(payrollLoading || (payrollState === 'Available' && hasSavedPayroll)) && (
               <Stack
                 spacing={1.5}
                 sx={{ mt: 'auto', pt: 1.5, borderTop: 1, borderColor: 'divider' }}

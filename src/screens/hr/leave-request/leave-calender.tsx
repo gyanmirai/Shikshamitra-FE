@@ -226,11 +226,10 @@ const LeaveCalender = () => {
   }, [calendarData, currentDateClick]);
 
   return (
-    <Box sx={{ height: '100%' }}>
+    <Stack spacing={1} sx={{ flex: 1, minHeight: 0, minWidth: 0 }}>
       {calendarLoadFailed && (
         <HrNotice
           severity="error"
-          sx={{ mb: 1 }}
           action={
             <Button
               color="inherit"
@@ -253,10 +252,13 @@ const LeaveCalender = () => {
         }}
         initialView="dayGridMonth"
         formate="MMM YYYY"
+        height="100%"
         containerProps={{
           sx: {
-            height: '100%',
-            minHeight: '0',
+            display: 'flex',
+            flexDirection: 'column',
+            flex: 1,
+            minHeight: 0,
           },
         }}
         views={{
@@ -283,7 +285,7 @@ const LeaveCalender = () => {
         validRange={{ start: currentYear?.startDate, end: currentYear?.endDate }}
       />
       {calendarCapReached && (
-        <Typography variant="caption" color="warning.main" sx={{ display: 'block', mt: 1 }}>
+        <Typography variant="caption" color="warning.main">
           {selectedMediumStageId
             ? `Showing ${calendarData.length} filtered events from ${calendarItems.length} loaded of ${calendarTotalCount} total leave events for this view. Refine filters or date range to load remaining events.`
             : `Showing ${calendarData.length} of ${calendarTotalCount} leave events for this view. Refine filters or date range to load remaining events.`}
@@ -298,7 +300,7 @@ const LeaveCalender = () => {
             <CustomTooltip
               arrow
               placement="right"
-              title="Displays detailed information about the staffâ€™s leave request, including type, dates, reason, and approval status."
+              title="View staff leave dates, reason, and approval status."
             >
               <Iconify icon="lucide:info" sx={{ cursor: 'pointer' }} color="info.main" />
             </CustomTooltip>
@@ -339,7 +341,7 @@ const LeaveCalender = () => {
           ))}
         </MenuList>
       </CustomPopover>
-    </Box>
+    </Stack>
   );
 };
 

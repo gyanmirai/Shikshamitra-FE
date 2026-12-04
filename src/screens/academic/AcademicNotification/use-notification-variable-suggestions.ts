@@ -2,8 +2,6 @@ import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 
 import { useId, useState } from 'react';
 
-import type { TemplateVariable } from './notification-template-model';
-
 type VariableQuery = {
   start: number;
   end: number;
@@ -17,13 +15,18 @@ export function variableQueryAt(textBeforeCaret: string, end: number): VariableQ
   return { start: end - match[1].length - 1, end, query: match[1].toLowerCase() };
 }
 
-export function useNotificationVariableSuggestions(variables: TemplateVariable[], disabled: boolean) {
+export function useNotificationVariableSuggestions<T extends { key: string; label?: string }>(
+  variables: T[],
+  disabled: boolean
+) {
   const listId = useId();
   const [query, setQuery] = useState<VariableQuery | null>(null);
   const [index, setIndex] = useState(0);
   const open = !disabled && variables.length > 0 && query !== null;
   const matches = open
-    ? variables.filter(({ key }) => key.includes(query.query))
+    ? variables.filter(({ key, label }) =>
+        key.toLowerCase().includes(query.query) || label?.toLowerCase().includes(query.query)
+      )
     : [];
   const activeIndex = Math.min(index, matches.length - 1);
   const activeId = activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined;

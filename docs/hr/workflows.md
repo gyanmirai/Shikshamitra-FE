@@ -96,6 +96,7 @@ A missing allocation shows one scoped message, while loading, failed reads, and 
 My Requests owns the single searchable request/history table, including applied date, reason, status, existing request actions, and export.
 Submitted By, Organization, and Remarks remain available through Columns without crowding the default request view.
 View Calendar opens read-only Month, Week, and Agenda views with leave shown through its final day.
+The calendar uses the available desktop workspace height and scrolls within the calendar when needed.
 Failed calendar reads show a persistent Retry action for the currently visible date range.
 The staff-profile leave tab retains its existing employee-specific history.
 
@@ -370,9 +371,11 @@ The English-only `/hr/dashboard` requires the exact `HR.Dashboard.View` grant fo
 The shared HR heading and breadcrumbs remain visible during loading, empty results, failed reads, and refreshes.
 Workforce, Pending leave, Onboarding, and Appraisals form the primary module grid, followed by one seven-day attendance chart and saved payroll progress.
 Pending leave counts visible requests, while Leave Center determines which requests the viewer can review.
-The grid uses four columns on desktop, two on tablet, and one on mobile, with neutral leading icons, outlined MUI Paper surfaces, theme typography, and consistent section spacing.
+The grid fills the desktop row with the visible summaries, uses up to two columns on tablet, and uses one column on mobile.
 Module details use aligned labels and values without workflow buttons or footer links.
 The attendance date field sits beside the section heading, above a single Present-count chart and compact read-only daily counts.
+The field also spells out the selected date to disambiguate the browser's numeric date format.
+When the weekly series contains no present staff, the chart area distinguishes no recorded presence from an empty staff scope.
 Staff Directory and existing module workflows own detailed tables and decisions.
 Current scope, current IST date, and the backend generation timestamp appear above the grid.
 Only attendance changes through the date field, with the selected date retained in the URL.
@@ -386,6 +389,7 @@ Unavailable and failed summaries do not display zero, while real empty results d
 The selected date shows the full status breakdown, and a screen-reader list exposes present/total counts for all seven days.
 Attendance counts stay neutral, and overlapping review flags remain separate from status totals.
 Payroll progress uses saved counts, and its complete saved timestamp converts to IST before formatting.
+Months with no saved staff show the month and the empty-state message.
 Refresh performs a read, reserves progress space, and announces explicit results without announcing each background poll.
 Operational reads refresh every 60 seconds while focused, on focus return, and after relevant cache invalidations.
 Failed refreshes retain the last successful data with a stale label, while access denial clears displayed data.
@@ -542,6 +546,7 @@ A successful save remains successful if the subsequent refresh fails.
 Employee salary setup uses form-shaped skeletons while preserving the surrounding navigation and action layout.
 Background refreshes retain the existing form.
 If school PF or ESIC configuration prevents a salary preview, Review & Save points back to Statutory Setup to resolve or retry the affected control.
+A completed preview with missing statutory details labels them unavailable.
 Superseded payroll previews remain non-actionable and require recalculation and review through the existing payroll workflow.
 Payroll readiness displays Needs attention when the server reports an ESIC or compensation blocker, and Preview needs refresh for stale results.
 Readiness labels and monetary totals wrap without truncation on narrow screens.
@@ -780,6 +785,7 @@ Table search and column filters apply to the statement results, while the shared
 The table header shows period totals or displayed row totals when table criteria are active.
 School Payroll Register uses the shared full-height table with a single payroll month and refresh in the header.
 Use Columns in the table toolbar to apply the school or personal layout, select optional columns and reorder them.
+The chooser lists fixed columns above the scrollable optional fields.
 An authorized school-wide payslip settings manager can save the shared layout.
 Any authorized register reader can save a personal copy for the same school and reuse it across devices.
 A confirmed save applies the returned columns and revision immediately, so further edits can be saved even when refreshing layouts is temporarily unavailable.
@@ -960,6 +966,7 @@ The signed paper book is the official record.
 Historical entries support partial backfill and an optional earlier employment start date.
 Use **Correct** on the latest entry to record a reasoned correction and preserve the earlier entry.
 Closing a changed milestone form prompts you to keep editing or discard the draft.
+Chronology controls above the milestones display up to 25 records at a time.
 **Probation decisions** in Staff Directory lists recorded due dates for staff within the operator's scope.
 
 Upload eligible signed scans in Staff Documents first, then select the file and its version in the milestone.

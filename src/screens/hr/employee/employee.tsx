@@ -689,6 +689,15 @@ const HrEmployee = () => {
             rowsPerPage={employeeParams.pageSize}
             data={tableData || []}
             defaultSearchTerm={employeeParams.search}
+            searchFieldProps={
+              employeeParams.search &&
+              !isFetching &&
+              !tableError &&
+              !tableData?.length &&
+              !operationalTableProps.filters?.length
+                ? { InputProps: { endAdornment: null } }
+                : undefined
+            }
             {...operationalTableProps}
           />
           <CustomDialog

@@ -83,7 +83,7 @@ const details: StudentRecordDetails = {
 
 it('shows the stored student photo in the profile header', async () => {
   mswServer.use(
-    http.get(profilePath, () => HttpResponse.json({ data: studentProfile })),
+    http.get(profilePath, () => HttpResponse.json({ data: { ...studentProfile, hasPhoto: true } })),
     http.get('*/api/students/records/:studentId/photo', ({ params }) =>
       params.studentId === profileStudentId
         ? new HttpResponse(new Uint8Array([137, 80, 78, 71]), {

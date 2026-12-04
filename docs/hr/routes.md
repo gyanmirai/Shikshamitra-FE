@@ -78,6 +78,7 @@ unsaved forms; never expose record IDs, raw route segments, or duplicate destina
 
 The former appraisal workspace routes redirect to Performance Management.
 The landing screen resolves the available destination from the current exact actions.
+Staff with only School CPD setup or record access land on School CPD.
 
 Payroll Settings and Policies & Rules each have a task landing page.
 Self-service Dashboard / My Leave breadcrumbs keep their existing non-HR behavior.

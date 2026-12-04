@@ -1,5 +1,39 @@
 /* eslint-disable import/no-extraneous-dependencies, no-await-in-loop, no-restricted-syntax */
+import type { EsiPolicy, EsiPolicyVersionInput } from 'src/redux/hr/esi-policy-api';
+
 import { test, expect, type Page } from '@playwright/test';
+
+const statutorySettings = '/hr/payroll/setting/statutory-schemes';
+const esiPoliciesEndpoint = '/payroll/statutory-schemes/esi/policies';
+const esiBasicComponent = '22222222-2222-2222-2222-222222222222';
+const defaultEsiPolicy: EsiPolicy = {
+  id: 'default-esic',
+  name: 'Standard ESIC',
+  code: 'STANDARD_ESIC',
+  isDefault: true,
+  isArchived: false,
+  concurrencyStamp: 'policy-stamp',
+  versions: [
+    {
+      id: 'default-esic-v1',
+      schemeCode: 'ESI',
+      jurisdictionCode: 'IN-GJ',
+      version: 1,
+      effectiveFrom: '2026-10-01T00:00:00Z',
+      employeePercentage: 0.75,
+      employerPercentage: 3.25,
+      standardWageCeiling: 21000,
+      disabilityWageCeiling: 25000,
+      employeeShareDailyWageExemption: 176,
+      establishmentThreshold: 10,
+      exclusionCapPercentage: 50,
+      inKindCapPercentage: 15,
+      roundingPolicy: 'NextHigherRupee',
+      sourceUrl: 'https://example.test/esic',
+      sourceVerifiedOn: '2026-10-01',
+    },
+  ],
+};
 
 const year = {
   id: '11111111-1111-1111-1111-111111111111',
@@ -58,6 +92,7 @@ async function mockPayroll(
     pendingReview?: boolean;
     esiEnabled?: boolean;
     denyCalculation?: boolean;
+    academicYearResponse?: Promise<void>;
   } = {}
 ) {
   let esiVersion = {
@@ -73,6 +108,7 @@ async function mockPayroll(
       calculationBasis: 'CLASSIFIED_EARNINGS',
     },
   };
+  const esiPolicies = [defaultEsiPolicy];
   const reviewed = new Set<string>();
   const activity: {
     id: string;
@@ -87,7 +123,7 @@ async function mockPayroll(
       'persist:root',
       JSON.stringify({
         globalState: JSON.stringify({
-          currentYear: academicYear,
+          currentYear: academicYear ?? {},
           currentBoard: {},
           currentMedium: {},
         }),
@@ -95,7 +131,7 @@ async function mockPayroll(
       })
     );
     localStorage.setItem('onboarding_completed', 'true');
-  }, year);
+  }, options.academicYearResponse ? null : year);
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     let body: unknown = { items: [], totalCount: 0 };
@@ -129,7 +165,10 @@ async function mockPayroll(
           },
         ],
       };
-    else if (path.includes('academic-year')) body = { items: [year], totalCount: 1 };
+    else if (path.includes('academic-year')) {
+      await options.academicYearResponse;
+      body = { items: [year], totalCount: 1 };
+    }
     else if (path.endsWith('/hr/setup-readiness')) body = { isReady: true, checks: [] };
     else if (path.includes('user-scope-hierarchy'))
       body = { userId: 'payroll-ui-reviewer', isAdmin: true, accessibleHierarchy: [] };
@@ -167,9 +206,11 @@ async function mockPayroll(
         items: [
           {
             employeeId: 'pf-staff',
+            employeeCode: 'PF001',
             employeeName: 'PF Test Staff',
             applyPf: true,
             applyEsic: true,
+            pfNumberPresent: false,
             esicNumberPresent: true,
           },
         ],
@@ -177,6 +218,10 @@ async function mockPayroll(
       };
     } else if (path.endsWith('/payroll/run/approval-settings')) {
       body = { mode: 'Legacy', version: 0, approverId: null, allowSelfFinalization: false };
+    } else if (path.endsWith('/payroll/run/submissions')) {
+      body = [];
+    } else if (path.endsWith('/payroll/pf-rules/coverage')) {
+      body = { hasSchoolWideScope: true, history: [] };
     } else if (path.includes('/payroll/run/previews') || path.endsWith('/payroll/run/register')) {
       if (options.failReadiness) {
         status = 500;
@@ -264,12 +309,38 @@ async function mockPayroll(
         history: [esiVersion],
         current: esiVersion,
       };
+    } else if (path.endsWith(esiPoliciesEndpoint)) {
+      if (route.request().method() === 'POST') {
+        const payload = route.request().postDataJSON() as EsiPolicyVersionInput & {
+          name: string;
+          code: string;
+        };
+        const policy: EsiPolicy = {
+          id: 'created-esic',
+          name: payload.name,
+          code: payload.code,
+          isDefault: false,
+          isArchived: false,
+          concurrencyStamp: 'created-policy-stamp',
+          versions: [
+            {
+              ...payload,
+              id: 'created-esic-v1',
+              schemeCode: 'ESI',
+              jurisdictionCode: 'IN-GJ',
+              version: 1,
+            },
+          ],
+        };
+        esiPolicies.push(policy);
+        body = policy;
+      } else body = esiPolicies;
     } else if (path.endsWith('/esi/rule'))
       body = { employeePercentage: 0.75, employerPercentage: 3.25 };
     else if (path.endsWith('/esi/component-treatments'))
       body = [
         {
-          componentId: '22222222-2222-2222-2222-222222222222',
+          componentId: esiBasicComponent,
           componentName: 'School Basic',
           treatment: 'Included',
         },
@@ -304,7 +375,6 @@ async function mockPayroll(
         ],
         totalCount: 1,
       };
-    else if (path.includes('salary-templates') || path.includes('component-catalog')) body = [];
     await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
   });
 }
@@ -331,132 +401,107 @@ async function expectCompactActions(page: Page, root = 'main', hasActions = true
 }
 
 test.describe('Payroll interface consistency', () => {
-  test('ESIC Basic basis and documented rates reach preview and save together', async ({
+  test('ESIC policy saves independent wage bases, contribution rates, and policy source', async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     await mockPayroll(page, { esiEnabled: true });
-    await page.goto('/hr/payroll/setting/statutory-schemes');
-    await page.getByRole('combobox', { name: /^ESIC eligibility basis/ }).click();
+    await page.goto(statutorySettings);
+    await page.getByRole('tab', { name: 'ESIC Policies' }).click();
+    await page.getByRole('button', { name: 'Create policy' }).click();
+    const editor = page.getByRole('dialog', { name: 'Create ESIC Policy' });
+    await editor.getByRole('textbox', { name: 'Policy name' }).fill('Reviewed ESIC');
+    await editor.getByRole('textbox', { name: 'Policy code' }).fill('REVIEWED_ESIC');
+    await editor.getByText('Advanced calculation settings', { exact: true }).click();
+    const eligibility = editor.getByRole('combobox', { name: /^Eligibility basis/ });
+    const contribution = editor.getByRole('combobox', { name: /^Contribution basis/ });
+    await eligibility.click();
     await page.getByRole('option', { name: 'Gross salary', exact: true }).click();
-    await page.getByRole('combobox', { name: /^ESIC calculation basis/ }).click();
-    await page.getByRole('option', { name: 'Basic salary', exact: true }).click();
-    await expect(page.getByRole('combobox', { name: /^ESIC eligibility basis/ })).toHaveText(
-      'Gross salary'
-    );
-    await page.getByRole('combobox', { name: 'Basic salary component', exact: true }).click();
+    await expect(contribution).toHaveText('Classified earnings');
+    await contribution.click();
+    await page.getByRole('option', { name: 'Salary component', exact: true }).click();
+    await editor.getByRole('combobox', { name: 'Contribution component' }).click();
     await page.getByRole('option', { name: 'School Basic', exact: true }).click();
-    await page.getByRole('switch', { name: 'Use administrator rate override' }).check();
-    await page.getByLabel('Employee ESIC rate (%)', { exact: true }).fill('0.5');
-    await page.getByLabel('Employer ESIC rate (%)', { exact: true }).fill('4');
-    await page.getByLabel('Rate override reason', { exact: true }).fill('Synthetic policy review');
-    const previewRequest = page.waitForRequest(
-      (request) =>
-        request.url().includes('/esi/impact-preview') &&
-        Boolean(request.postDataJSON()?.configurationDraft?.calculationSettings?.evidenceReference)
-    );
-    await page
-      .getByLabel('Supporting evidence reference', { exact: true })
-      .fill('Synthetic policy reference');
-    expect(
-      (await previewRequest).postDataJSON().configurationDraft.calculationSettings
-    ).toMatchObject({
-      eligibilityBasis: 'GROSS',
-      calculationBasis: 'BASIC_COMPONENT',
-      employeePercentage: 0.5,
-      employerPercentage: 4,
-    });
+    await expect(eligibility).toHaveText('Gross salary');
+    await expect(editor.getByRole('combobox', { name: 'Eligibility component' })).toHaveCount(0);
+    await editor.getByRole('textbox', { name: 'Source URL' }).fill('https://example.test/esic/rules');
     const saved = page.waitForRequest(
-      (request) => request.method() === 'PUT' && request.url().includes('/esi/configuration')
+      (request) => request.method() === 'POST' && request.url().endsWith(esiPoliciesEndpoint)
     );
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-    expect((await saved).postDataJSON()).toMatchObject({
-      effectiveMonth: '2026-10',
-      calculationSettings: {
-        eligibilityBasis: 'GROSS',
-        calculationBasis: 'BASIC_COMPONENT',
-        basicComponentId: '22222222-2222-2222-2222-222222222222',
-        employeePercentage: 0.5,
-        employerPercentage: 4,
-        overrideReason: 'Synthetic policy review',
-        evidenceReference: 'Synthetic policy reference',
-      },
+    await editor.getByRole('button', { name: 'Submit', exact: true }).click();
+    const input = (await saved).postDataJSON();
+    expect(input).toMatchObject({
+      name: 'Reviewed ESIC',
+      code: 'REVIEWED_ESIC',
+      effectiveFrom: '2026-11-01T00:00:00.000Z',
+      sourceUrl: 'https://example.test/esic/rules',
+      employeePercentage: 0.75,
+      employerPercentage: 3.25,
     });
-    await expect(page.getByText('ESIC settings saved.', { exact: true })).toBeVisible();
-    await expectCompactActions(page);
+    expect(input.calculationSettings).toEqual({
+      eligibilityBasis: 'GROSS',
+      calculationBasis: 'COMPONENT',
+      eligibilityComponentId: null,
+      calculationComponentId: esiBasicComponent,
+    });
+    await expect(editor).toHaveCount(0);
+    await expect(page.getByRole('row', { name: /Reviewed ESIC/ })).toContainText('0.75%');
   });
 
-  test('ESIC calculation controls require ConfigureCalculation even for an administrator', async ({
+  test('ESIC school and policy edits require ConfigureCalculation even for an administrator', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 1440, height: 900 });
     await mockPayroll(page, { esiEnabled: true, denyCalculation: true });
-    await page.goto('/hr/payroll/setting/statutory-schemes');
-    await expect(page.getByLabel('ESIC eligibility basis', { exact: true })).toBeDisabled();
-    await expect(page.getByLabel('ESIC calculation basis', { exact: true })).toBeDisabled();
-    await expect(page.getByRole('switch', { name: 'Enable ESIC for payroll' })).toBeDisabled();
-    await expect(
-      page.getByRole('switch', { name: 'Use administrator rate override' })
-    ).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
-    await page.getByRole('button', { name: 'About ESIC salary bases' }).focus();
-    await expect(page.getByRole('tooltip')).toContainText(
-      'Other statutory inclusions and adjustments still apply'
-    );
-    expect(
-      await page.locator('body').evaluate((element) => element.scrollWidth <= window.innerWidth)
-    ).toBe(true);
+    await page.goto(statutorySettings);
+    const school = page.getByRole('tabpanel', { name: 'School settings' });
+    await expect(school.getByRole('switch', { name: 'Calculate ESIC in ShikshaMitra' })).toBeDisabled();
+    await expect(school.getByLabel('Changes effective from')).toBeDisabled();
+    await expect(school.getByLabel('ESIC registration number')).toBeDisabled();
+    await expect(school.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
+    await page.getByRole('tab', { name: 'ESIC Policies' }).click();
+    const policies = page.getByRole('tabpanel', { name: 'ESIC Policies' });
+    await expect(policies.getByRole('button', { name: 'Create policy' })).toHaveCount(0);
+    await expect(policies.getByRole('button', { name: 'New version of Standard ESIC' })).toHaveCount(0);
+    await policies.getByRole('button', { name: 'Standard ESIC', exact: true }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByRole('dialog')).toContainText('Standard ESIC');
   });
 
   for (const width of [390, 768, 1440]) {
-    test(`ESIC compact settings preserve independent bases and rates at ${width}px`, async ({
-      page,
-    }) => {
+    test(`ESIC school settings save the calculation mode at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await mockPayroll(page, { esiEnabled: true });
-      await page.goto('/hr/payroll/setting/statutory-schemes');
-      const enabled = page.getByRole('switch', { name: 'Enable ESIC for payroll' });
+      await page.goto(statutorySettings);
+      const enabled = page.getByRole('switch', { name: 'Calculate ESIC in ShikshaMitra' });
       await expect(enabled).toHaveAccessibleDescription(
-        'Activate statutory ESIC calculations for eligible employees in payroll.'
+        'Automatically calculate contributions for eligible staff.'
       );
-      await expect(page.getByText('Active', { exact: true })).toBeVisible();
+      await expect(enabled).toBeChecked();
+      await expect(
+        page.getByText(/Calculated automatically.*Employee 0\.75%.*School\s+3\.25%/)
+      ).toBeVisible();
+      await expect(page.getByLabel('ESIC registration number')).toBeVisible();
       await enabled.uncheck();
-      await expect(page.getByText('Inactive', { exact: true })).toBeVisible();
-      await enabled.check();
-      await expect(page.getByText('Active', { exact: true })).toBeVisible();
-      const basis = page.getByRole('combobox', { name: /^ESIC calculation basis/ });
-      const eligibility = page.getByRole('combobox', { name: /^ESIC eligibility basis/ });
-      await expect(basis).toHaveText('Included salary components');
-      await expect(page.getByText('Employee 0.75%', { exact: true })).toBeVisible();
-      await expect(page.getByText('Employer 3.25%', { exact: true })).toBeVisible();
-      await expect(page.getByLabel('Rate override reason', { exact: true })).toHaveCount(0);
-      await eligibility.click();
-      await page.getByRole('option', { name: 'Gross salary', exact: true }).click();
-      await expect(basis).toHaveText('Included salary components');
-      await basis.click();
-      await page.getByRole('option', { name: 'Basic salary', exact: true }).click();
-      await page.getByRole('combobox', { name: 'Basic salary component', exact: true }).click();
-      await page.getByRole('option', { name: 'School Basic', exact: true }).click();
-      await eligibility.click();
-      await page.getByRole('option', { name: 'Basic salary', exact: true }).click();
-      await expect(basis).toHaveText('Basic salary');
-      await expect(page.getByRole('combobox', { name: /^Basic salary component/ })).toHaveText(
-        'School Basic'
+      await expect(page.getByText('Unsaved changes', { exact: true })).toBeVisible();
+      await expect(page.getByLabel('ESIC registration number')).toHaveCount(0);
+      const saved = page.waitForRequest(
+        (request) => request.method() === 'PUT' && request.url().includes('/esi/configuration')
       );
-      await basis.click();
-      await page.getByRole('option', { name: 'Gross salary', exact: true }).click();
-      await expect(eligibility).toHaveText('Basic salary');
-      await expect(page.getByRole('combobox', { name: /^Basic salary component/ })).toHaveText(
-        'School Basic'
-      );
-      await eligibility.click();
-      await page.getByRole('option', { name: 'Gross salary', exact: true }).click();
-      await expect(basis).toHaveText('Gross salary');
-      await expect(page.getByRole('combobox', { name: /^Basic salary component/ })).toHaveCount(0);
-      expect(
-        await page.locator('body').evaluate((element) => element.scrollWidth <= window.innerWidth)
-      ).toBe(true);
-      await page.getByRole('button', { name: 'Save', exact: true }).scrollIntoViewIfNeeded();
-      await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeInViewport();
+      const save = page.getByRole('button', { name: 'Save', exact: true });
+      await save.scrollIntoViewIfNeeded();
+      await expect(save).toBeInViewport();
+      await save.click();
+      const input = (await saved).postDataJSON();
+      expect(input).toMatchObject({ enabled: false, concurrencyStamp: 'ui-stamp' });
+      expect(input.calculationSettings).toEqual({
+        eligibilityBasis: 'CLASSIFIED_EARNINGS',
+        calculationBasis: 'CLASSIFIED_EARNINGS',
+      });
+      await expect(page.getByText('Handled externally', { exact: true })).toBeVisible();
+      await page.reload();
+      await expect(enabled).not.toBeChecked();
+      await expect(page.getByText('Handled externally', { exact: true })).toBeVisible();
       await expectCompactActions(page);
     });
   }
@@ -467,7 +512,7 @@ test.describe('Payroll interface consistency', () => {
     ['/hr/payroll/dashboard', 'Payroll Dashboard'],
     ['/hr/payroll/run-payroll', 'Run Payroll'],
     ['/hr/payroll/payslip-generation', 'Monthly Payslips'],
-    ['/hr/payroll/structure', 'Payroll Structure'],
+    ['/hr/payroll/structure', 'Staff Salaries'],
     ['/hr/payroll/setting/earning-component', 'Earning Component'],
     ['/hr/payroll/setting/deduction-component', 'Deduction Component'],
     ['/hr/payroll/setting/pf', 'PF Rule'],
@@ -508,17 +553,18 @@ test.describe('Payroll interface consistency', () => {
 
   test('readiness blockers lead to salary setup and payroll policy workflows', async ({ page }) => {
     await mockPayroll(page);
-    await page.goto('/hr/payroll');
+    await page.goto(`/hr/payroll?month=${readiness.month}`);
     await expect(page.getByText('Missing salary structure (2)')).toBeVisible();
     await expect(page.getByText('Payroll policy issues (1)')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Review salary setup' })).toHaveAttribute(
-      'href',
-      '/hr/payroll/structure'
-    );
+    const salarySetup = page.getByRole('link', { name: 'Review salary setup' });
+    await expect(salarySetup).toHaveAttribute('href', `/hr/payroll/structure?month=${readiness.month}`);
     await expect(page.getByRole('link', { name: 'Review payroll policies' })).toHaveAttribute(
       'href',
       '/hr/payrollPolicies'
     );
+    await salarySetup.click();
+    await expect(page).toHaveURL(`/hr/payroll/structure?month=${readiness.month}`);
+    await expect(page.getByRole('heading', { name: 'Staff Salaries' })).toBeVisible();
   });
 
   test('review enables locking for a clean row and keeps a blocked row ineligible', async ({
@@ -558,6 +604,30 @@ test.describe('Payroll interface consistency', () => {
     await expect(history.getByText('Marked 1 as reviewed.')).toHaveCount(2);
   });
 
+  test('payroll checks wait for the academic year and open for the corrected month', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    let releaseAcademicYear = () => {};
+    const academicYearResponse = new Promise<void>((resolve) => {
+      releaseAcademicYear = resolve;
+    });
+    await mockPayroll(page, { academicYearResponse });
+    const checks = page.getByRole('button', { name: 'Payroll checks' });
+    try {
+      await page.goto('/hr/payroll/run-payroll?month=2026-04');
+      await expect(checks).toBeDisabled();
+      await expect(checks).toHaveAccessibleDescription('Select an academic year.');
+    } finally {
+      releaseAcademicYear();
+    }
+    await checks.click();
+    await expect(page).toHaveURL((url) => url.searchParams.get('month') === readiness.month);
+    const drawer = page.getByRole('dialog', { name: 'Payroll Checks' });
+    await expect(drawer.getByText(/October 2026.*2026-27/)).toBeVisible();
+    await expect(drawer.getByRole('button', { name: 'View registrations' })).toBeEnabled();
+  });
+
   for (const [width, height] of [
     [390, 844],
     [768, 1024],
@@ -574,6 +644,8 @@ test.describe('Payroll interface consistency', () => {
         }, scheme);
         await mockPayroll(page, { missingPfBasis: true });
         await page.goto('/hr/payroll/run-payroll?month=2026-10&previewRunId=ui-preview');
+        const staffRow = page.getByRole('row', { name: /PF Test Staff/ });
+        await expect(staffRow).toBeVisible();
         const registrations = page.getByRole('button', { name: 'View registrations' });
         await expect(registrations).toHaveCount(0);
         await page.getByRole('button', { name: 'Payroll checks' }).click();
@@ -585,10 +657,7 @@ test.describe('Payroll interface consistency', () => {
         await expect(registrations).toBeFocused();
         await page.keyboard.press('Escape');
         await expect(page.getByRole('dialog', { name: 'Payroll Checks' })).toHaveCount(0);
-        await page
-          .getByRole('row', { name: /PF Test Staff/ })
-          .getByRole('button', { name: 'View', exact: true })
-          .click();
+        await staffRow.getByRole('button', { name: 'View', exact: true }).click();
         const drawer = page.getByRole('dialog', { name: 'Staff Payroll Details' });
         await expect(drawer.getByText('Blocks locking')).toBeVisible();
         await expect(async () => {
@@ -688,18 +757,18 @@ test.describe('Payroll interface consistency', () => {
     await mockPayroll(page, { zeroTaxRange: true });
     await page.goto('/hr/payroll/setting/professional-tax');
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
-    await expect(page.locator('[role="dialog"] form')).toHaveCount(1);
-    await expect(page.getByLabel('From Salary', { exact: true })).toHaveValue('₹ 0');
-    await expect(page.getByLabel('Tax Amount', { exact: true })).toHaveValue('₹ 0');
+    const editor = page.getByRole('dialog', { name: 'Edit Tax Range' });
+    await expect(editor.getByRole('textbox', { name: 'From salary', exact: true })).toHaveValue('₹ 0');
+    await expect(editor.getByRole('textbox', { name: 'Tax amount', exact: true })).toHaveValue('₹ 0');
     const update = page.waitForRequest(
-      (request) => request.method() === 'PUT' && request.url().includes('/professional-taxes/')
+      (request) => request.method() === 'PUT' && request.url().endsWith('/professional-taxes/ui-tax')
     );
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await editor.getByRole('button', { name: 'Submit', exact: true }).click();
     expect((await update).postDataJSON()).toMatchObject({
       fromSalary: 0,
       toSalary: 12000,
       taxAmount: 0,
     });
-    await expect(page.getByRole('dialog')).not.toBeVisible();
+    await expect(editor).not.toBeVisible();
   });
 });

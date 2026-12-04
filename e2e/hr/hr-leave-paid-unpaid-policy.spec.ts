@@ -441,6 +441,43 @@ test.describe('HR paid/unpaid leave policy workflow', () => {
     expect(`${state.paidForm}${state.unpaidForm}`).not.toContain('leaveTypeMasterId');
   });
 
+  test('fits the leave calendar and its days column in a desktop workspace', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.clock.setFixedTime(new Date('2026-12-04T08:00:00Z'));
+    await installLeaveCenterRoutes(page, {});
+    await page.goto('/hr/leave-center?tab=my-requests', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('combobox', { name: 'Academic Year' })).toHaveValue(
+      academicYear.name
+    );
+    const panel = page.getByRole('tabpanel', { name: 'My Requests' });
+    const statusHeader = panel
+      .getByRole('columnheader')
+      .filter({ has: page.getByRole('button', { name: 'Sort by Status' }) });
+    await expect(statusHeader).toBeInViewport({ ratio: 0.95 });
+    const daysLabel = panel
+      .getByRole('button', { name: 'Sort by Total Days' })
+      .locator('.customizable-table-header-content');
+    await expect(daysLabel).toBeVisible();
+    const labelFit = await daysLabel.evaluate((element) => ({
+      clippedPixels: element.scrollWidth - element.clientWidth,
+      labelRight: element.getBoundingClientRect().right,
+    }));
+    const daysFilter = await panel.getByRole('button', { name: 'Filter Total Days' }).boundingBox();
+    const stickyStatus = await statusHeader.boundingBox();
+    await page.getByRole('button', { name: 'View Calendar' }).click();
+    const calendarBody = panel.locator('.fc-dayGridMonth-view .fc-scroller').last();
+    await expect(calendarBody).toBeVisible();
+    await expect.poll(async () => {
+      const panelBounds = await panel.boundingBox();
+      const bodyBounds = await calendarBody.boundingBox();
+      if (!panelBounds || !bodyBounds) return Number.POSITIVE_INFINITY;
+      return Math.abs(panelBounds.y + panelBounds.height - bodyBounds.y - bodyBounds.height);
+    }).toBeLessThan(24);
+    expect(labelFit.clippedPixels).toBeLessThanOrEqual(1);
+    expect(labelFit.labelRight).toBeLessThanOrEqual(stickyStatus!.x);
+    expect(daysFilter!.x + daysFilter!.width).toBeLessThanOrEqual(stickyStatus!.x);
+  });
+
   test('retries a failed leave calendar read', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await installLeaveCenterRoutes(page, {});

@@ -11,7 +11,7 @@ import { Scrollbar } from 'src/components/scrollbar';
 import { shikshaMitraToast } from 'src/components/toast';
 import { LoadingButton } from 'src/components/loading-button';
 import { StudentFeedback } from 'src/components/student-feedback';
-import { Box, Stack, Button, Skeleton, Typography, buttonClasses } from '@mui/material';
+import { Box, Stack, Button, Skeleton, buttonClasses } from '@mui/material';
 import {
   useActivateStudentOnboardingMutation,
   useLazyGetStudentOnboardingCaseQuery,
@@ -25,8 +25,8 @@ import StudentOnboardingFees from './student-onboarding-fees';
 import { mapOnboardingCaseToItem } from './student-onboarding-model';
 import StudentQuickSetupSection from './student-quick-setup-section';
 import { runStudentQuickSetupSave } from './student-quick-setup-save';
-import StudentPhotoAvatar from '../../components/student-photo-avatar';
 import StudentQuickSetupAcademic from './student-quick-setup-academic';
+import StudentIdentityCard from '../../components/student-identity-card';
 import StudentQuickSetupFeesSection from './student-quick-setup-fees-section';
 import { useStudentQuickSetupAcademic } from './use-student-quick-setup-academic';
 import StudentOnboardingPortalAccounts from './student-onboarding-portal-accounts';
@@ -466,109 +466,57 @@ export default function StudentQuickSetupPage({
         gap: 1,
       }}
     >
-      <Stack
-        component="header"
-        direction="row"
-        alignItems="center"
-        spacing={1}
-        useFlexGap
-        sx={{
-          p: 1.5,
-          display: 'grid',
-          gridTemplateColumns: { xs: '40px minmax(0, 1fr)', sm: '40px minmax(0, 1fr) auto' },
-          gap: 1,
-          bgcolor: 'background.paper',
-          border: 1,
-          borderColor: 'divider',
-          borderRadius: 2,
-          flexShrink: 0,
-        }}
-      >
-        <StudentPhotoAvatar
-          studentId={editor.permissionDenied ? undefined : activeStudent.studentId}
-          alt={activeStudent.studentName}
-          variant="rounded"
-          sx={{ bgcolor: 'action.selected', color: 'text.secondary' }}
-        >
-          {editor.permissionDenied
-            ? '—'
-            : activeStudent.studentName
-                .trim()
-                .split(/\s+/)
-                .slice(0, 2)
-                .map((name) => name.charAt(0))
-                .join('')}
-        </StudentPhotoAvatar>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography
-            ref={titleRef}
-            tabIndex={-1}
-            id="student-quick-setup-title"
-            component="h2"
-            variant="h6"
-            sx={{ overflowWrap: 'anywhere' }}
-          >
-            {editor.permissionDenied ? 'Student Setup' : activeStudent.studentName}
-          </Typography>
-          <Typography
-            variant="caption"
-            color="text.secondary"
-            sx={{ display: 'block', overflowWrap: 'anywhere' }}
-          >
-            {!editor.permissionDenied &&
-              [
+      <StudentIdentityCard
+        name={editor.permissionDenied ? 'Student Setup' : activeStudent.studentName}
+        studentId={editor.permissionDenied ? undefined : activeStudent.studentId}
+        avatarFallback={editor.permissionDenied ? '—' : undefined}
+        titleId="student-quick-setup-title"
+        titleRef={titleRef}
+        metadata={
+          editor.permissionDenied
+            ? undefined
+            : [
                 activeStudent.applicationNumber,
                 current?.academicYearName,
                 activeStudent.boardName,
                 activeStudent.mediumName,
               ]
                 .filter(Boolean)
-                .join(' · ')}
-          </Typography>
-        </Box>
-        {!editor.permissionDenied && (
-          <Stack
-            direction="row"
-            alignItems="center"
-            justifyContent="flex-end"
-            spacing={1}
-            useFlexGap
-            flexWrap="wrap"
-            sx={{
-              minWidth: 0,
-              gridColumn: { xs: '1 / -1', sm: 'auto' },
-              justifyContent: { xs: 'flex-start', sm: 'flex-end' },
-            }}
-          >
-            <Label color={status.color}>{status.label}</Label>
-            {enrolled && (
-              <Label color={onboardingStatus.color}>
-                {getStudentSetupStatusDisplayLabel(activeStudent.status)}
-              </Label>
-            )}
-            {enrolled && !cancelled && current?.status !== 4 && canManage && (
-              <LoadingButton
-                {...setupActionLoadingProps}
+                .join(' · ')
+        }
+        actions={
+          !editor.permissionDenied && (
+            <>
+              <Label color={status.color}>{status.label}</Label>
+              {enrolled && (
+                <Label color={onboardingStatus.color}>
+                  {getStudentSetupStatusDisplayLabel(activeStudent.status)}
+                </Label>
+              )}
+              {enrolled && !cancelled && current?.status !== 4 && canManage && (
+                <LoadingButton
+                  {...setupActionLoadingProps}
+                  size="small"
+                  variant="outlined"
+                  loading={saving === 'refresh'}
+                  disabled={busy || editor.loading || editor.readError || scopeChanged}
+                  onClick={checkCompletion}
+                >
+                  Check completion
+                </LoadingButton>
+              )}
+              <Button
                 size="small"
                 variant="outlined"
-                loading={saving === 'refresh'}
-                disabled={busy || editor.loading || editor.readError || scopeChanged}
-                onClick={checkCompletion}
+                onClick={onShowDetails}
+                disabled={busy || editor.loading || editor.readError}
               >
-                Check completion
-              </LoadingButton>
-            )}
-            <Button
-              size="small"
-              variant="outlined"
-              onClick={onShowDetails}
-              disabled={busy || editor.loading || editor.readError}
-            >
-              Details & History
-            </Button>
-          </Stack>
-        )}
-      </Stack>
+                Details & History
+              </Button>
+            </>
+          )
+        }
+      />
       <Scrollbar ref={bodyRef} sx={{ flex: 1, minHeight: 0 }}>
         <Stack spacing={1.5}>
           {editor.permissionDenied ? (

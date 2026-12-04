@@ -95,7 +95,8 @@ test('school payroll register groups its controls and filters the issued rows in
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
-test('keeps the personal payroll register column order after reloading', async ({ page }) => {
+test('keeps the personal payroll register column order after reloading', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?view=register&month=2026-10');
   const workspace = page.getByTestId('hr-school-payroll-register');
   const table = workspace.getByRole('table', { name: 'School payroll register Preview table' });
@@ -103,6 +104,18 @@ test('keeps the personal payroll register column order after reloading', async (
   await workspace.getByRole('button', { name: 'Columns', exact: true }).click();
   const controls = page.getByRole('dialog', { name: 'Payroll register columns' });
   await controls.getByRole('button', { name: 'Use school layout' }).click();
+  await expect(controls.getByText('Always included', { exact: true })).toBeVisible();
+  const optional = controls.getByRole('region', { name: 'Optional columns' });
+  await expect(optional.getByRole('checkbox', { name: 'Designation' })).toBeInViewport();
+  await expect(optional.getByRole('checkbox', { name: 'Staff code' })).toHaveCount(0);
+  await page.screenshot({
+    path: testInfo.outputPath('desktop-register-columns.png'),
+    animations: 'disabled',
+  });
+  await optional.focus();
+  await optional.press('End');
+  await expect.poll(() => optional.evaluate((region) => region.scrollTop)).toBeGreaterThan(0);
+  await optional.press('Home');
   await controls.getByRole('button', { name: 'Move PT up' }).click();
   const saved = page.waitForResponse(
     (response) =>

@@ -178,6 +178,9 @@ export default function OperationalDashboardModules({
     data?.appraisalState,
     data?.appraisal?.overdueCount
   );
+  const visibleCount = Object.values(visible).filter(Boolean).length;
+  if (!visibleCount) return null;
+
   return (
     <Box
       data-testid="hr-module-overview"
@@ -185,8 +188,8 @@ export default function OperationalDashboardModules({
         display: 'grid',
         gridTemplateColumns: {
           xs: 'minmax(0, 1fr)',
-          sm: 'repeat(2, minmax(0, 1fr))',
-          lg: 'repeat(4, minmax(0, 1fr))',
+          sm: `repeat(${Math.min(2, visibleCount)}, minmax(0, 1fr))`,
+          lg: `repeat(${visibleCount}, minmax(0, 1fr))`,
         },
         gap: 2,
       }}

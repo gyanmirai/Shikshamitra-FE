@@ -17,6 +17,7 @@ function renderActions(
   return render(
     <GradeEntryToolbarActions
       canManageMarks={canManageMarks}
+      canSaveDraft
       workflowStatus={workflowStatus}
       allMarksAssigned={allMarksAssigned}
       isSaveDraftLoading={false}
@@ -39,12 +40,13 @@ function renderActions(
 describe('GradeEntryToolbarActions', () => {
   it('keeps Review & Submit disabled until all marks are assigned', () => {
     const { rerender } = renderActions(false);
-    expect(screen.getByRole('button', { name: 'Save Draft' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Review & Submit' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Review & submit' })).toBeDisabled();
 
     rerender(
       <GradeEntryToolbarActions
         canManageMarks
+        canSaveDraft
         workflowStatus={GradeEntryWorkflowStatus.Draft}
         allMarksAssigned
         isSaveDraftLoading={false}
@@ -62,7 +64,7 @@ describe('GradeEntryToolbarActions', () => {
         onUnlock={vi.fn()}
       />
     );
-    expect(screen.getByRole('button', { name: 'Review & Submit' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Review & submit' })).toBeEnabled();
   });
 
   it.each([
@@ -79,7 +81,7 @@ describe('GradeEntryToolbarActions', () => {
   it('allows an authorized editor to save a draft', () => {
     const onSaveDraft = vi.fn();
     renderActions(true, true, GradeEntryWorkflowStatus.Draft, onSaveDraft);
-    fireEvent.click(screen.getByRole('button', { name: 'Save Draft' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     expect(onSaveDraft).toHaveBeenCalledOnce();
   });
 });

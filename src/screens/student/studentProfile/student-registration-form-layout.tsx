@@ -19,6 +19,7 @@ import {
 // The profile keeps its existing form owner and audited Save. Step navigation never saves.
 export function StudentRegistrationFormLayout({
   stepper,
+  bounded = false,
   sections,
   busy,
   errors = {},
@@ -30,6 +31,7 @@ export function StudentRegistrationFormLayout({
   onStepChange,
 }: {
   stepper: boolean;
+  bounded?: boolean;
   sections: AdmissionFormSection[];
   busy?: boolean;
   errors?: Record<string, string | undefined>;
@@ -49,6 +51,7 @@ export function StudentRegistrationFormLayout({
   const checkingRef = useRef(false);
   const handledValidation = useRef(0);
   const formRoot = useRef<HTMLDivElement>(null);
+  const fieldsScroll = useRef<HTMLDivElement>(null);
   const focusRequested = useRef(false);
   const focusStepId = useRef<string | undefined>(undefined);
   const steps = getAdmissionFormStepGroups(sections);
@@ -64,13 +67,20 @@ export function StudentRegistrationFormLayout({
   const previousStep = useRef(active?.id);
   useEffect(() => {
     if (previousStep.current !== active?.id && stepper && !focusRequested.current) {
-      const target = desktop
-        ? formRoot.current
-        : formRoot.current?.querySelector<HTMLElement>('[aria-current="step"]');
-      target?.scrollIntoView?.({ block: 'start', inline: 'nearest' });
+      if (bounded) {
+        if (fieldsScroll.current) fieldsScroll.current.scrollTop = 0;
+        formRoot.current
+          ?.querySelector<HTMLElement>('[aria-current="step"]')
+          ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      } else {
+        const target = desktop
+          ? formRoot.current
+          : formRoot.current?.querySelector<HTMLElement>('[aria-current="step"]');
+        target?.scrollIntoView?.({ block: 'start', inline: 'nearest' });
+      }
     }
     previousStep.current = active?.id;
-  }, [active?.id, desktop, stepper]);
+  }, [active?.id, bounded, desktop, stepper]);
   const invalidSteps = steps.map((step) =>
     step.sections.some(({ section }) =>
       Object.entries(errors).some(
@@ -145,19 +155,23 @@ export function StudentRegistrationFormLayout({
   };
   if (!active) return <EmptyContent title="No visible form fields" />;
   if (!stepper) return <Box ref={formRoot}>{children()}</Box>;
-  const StepNavigation = desktop ? Box : Scrollbar;
+  const StepNavigation = desktop && !bounded ? Box : Scrollbar;
+  const Fields = bounded ? Scrollbar : Box;
   return (
     <Stack
       ref={formRoot}
       direction={{ xs: 'column', lg: 'row' }}
       spacing={2}
-      sx={{ flex: '1 0 auto', minWidth: 0 }}
+      sx={{ flex: bounded ? 1 : '1 0 auto', minWidth: 0, minHeight: 0 }}
     >
       <Box
         component="nav"
         aria-label="Form Steps"
         sx={{
           minWidth: 0,
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column',
           py: { xs: 1, lg: 0 },
           flexShrink: 0,
           width: { lg: 250 },
@@ -179,7 +193,11 @@ export function StudentRegistrationFormLayout({
           },
         }}
       >
-        <StepNavigation>
+        <StepNavigation
+          {...((bounded || !desktop) && {
+            slotProps: { contentWrapper: { overscrollBehavior: 'contain' } },
+          })}
+        >
           <CustomStepper
             ariaLabel="Student registration form steps"
             steps={steps.map((step) => step.name)}
@@ -191,25 +209,33 @@ export function StudentRegistrationFormLayout({
           />
         </StepNavigation>
       </Box>
-      <Stack spacing={2} sx={{ flex: 1, minWidth: 0 }}>
-        <FormSlider
-          step={activeIndex}
-          stepKey={active.id}
-          steps={steps}
-          appear={selection.id === active.id && selection.backwards !== undefined}
-          isBackClick={selection.backwards === true}
-          containerProps={{
-            sx: { p: 0, height: 'auto', flex: '1 0 auto', minWidth: 0, overflowX: 'clip' },
-          }}
+      <Stack spacing={2} sx={{ flex: 1, minWidth: 0, minHeight: 0 }}>
+        <Fields
+          {...(bounded && {
+            ref: fieldsScroll,
+            ariaLabel: 'Registration form fields',
+            slotProps: { contentWrapper: { overscrollBehavior: 'contain' } },
+          })}
         >
-          <Box>{children(new Set(active.sections.map(({ section }) => section.id)))}</Box>
-        </FormSlider>
+          <FormSlider
+            step={activeIndex}
+            stepKey={active.id}
+            steps={steps}
+            appear={selection.id === active.id && selection.backwards !== undefined}
+            isBackClick={selection.backwards === true}
+            containerProps={{
+              sx: { p: 0, height: 'auto', flex: '1 0 auto', minWidth: 0, overflowX: 'clip' },
+            }}
+          >
+            <Box>{children(new Set(active.sections.map(({ section }) => section.id)))}</Box>
+          </FormSlider>
+        </Fields>
         <Stack
           direction="row"
           spacing={1}
           alignItems="center"
           justifyContent="space-between"
-          sx={{ borderTop: 1, borderColor: 'divider', pt: 2 }}
+          sx={{ flexShrink: 0, borderTop: 1, borderColor: 'divider', pt: 2 }}
         >
           <Button
             type="button"

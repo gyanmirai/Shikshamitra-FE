@@ -482,6 +482,7 @@ const RunPayroll = () => {
     },
     [academicYearEnd, academicYearStart]
   );
+  const canInspectPayroll = Boolean(academicYearId && month.isValid() && isMonthInAcademicYear(month));
 
   useEffect(() => {
     if (!academicYearId || !academicYearStart?.isValid() || !academicYearEnd?.isValid()) return;
@@ -1475,9 +1476,16 @@ const RunPayroll = () => {
           aria-label="Payroll actions"
           sx={{ ml: 'auto' }}
         >
+          {!canInspectPayroll ? (
+            <Typography variant="caption" color="text.secondary" id="payroll-inspection-guidance">
+              {academicYearId ? 'Select a payroll month.' : 'Select an academic year.'}
+            </Typography>
+          ) : null}
           <Button
             size="small"
             variant="outlined"
+            disabled={!canInspectPayroll}
+            aria-describedby={!canInspectPayroll ? 'payroll-inspection-guidance' : undefined}
             aria-haspopup="dialog"
             aria-expanded={readinessOpen}
             aria-controls="payroll-readiness-drawer"
@@ -1490,6 +1498,8 @@ const RunPayroll = () => {
             <LoadingButton
               size="small"
               variant="text"
+              disabled={!canInspectPayroll}
+              aria-describedby={!canInspectPayroll ? 'payroll-inspection-guidance' : undefined}
               aria-haspopup="dialog"
               aria-expanded={auditOpen}
               startIcon={<Iconify icon="solar:history-linear" />}

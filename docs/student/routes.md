@@ -111,6 +111,7 @@ Student Records links to the following workspaces. Record actions and Student Se
 | Settings → I-Card Templates | `/student/records/settings/i-card-templates` | `src/screens/student/records/student-icard-templates.tsx` | `Students.Records.StudentICard.View` |
 | Settings → Create House | `/student/records/settings/create-house` | `src/screens/student/house-management/index.tsx` in catalogue mode | `Students.Records.HouseManagement.View` |
 | Certificates     | `/student/certificates`   | `src/screens/student/records/student-certificate-workspace.tsx`, through the document screen | `Students.Records.Certificates.View`    |
+| Certificate Settings | `/student/records/settings/certificate-settings` | `src/screens/student/records/certificate-settings/` | `Students.Records.CertificateTemplates.View` |
 | Reports          | `/student/reports`        | `src/screens/student/reports/index.tsx`                                                      | `Students.Records.Reports.View`         |
 
 App Access opens within Student Profile Overview. Onboarding links to `/student/profile?student={id}&view=overview#student-app-access-{relationship}` for the selected Student, Father or Mother. The profile route uses Student List View and the card uses App Access View.
@@ -121,7 +122,7 @@ I-Card and Certificates use the persisted document APIs rather than the sample r
 
 I-Card Assignment shows the selected class roster on the page. Board, Medium, Class, Division, roster search and paging are URL-backed. The issued-card history remains available at `/student/student-i-card?view=issued` and through the retained `/student/records/documents` I-Card view. Its filters use current Student placement in the global academic year. **View templates** goes to the catalogue in Student Records Settings. **Create I-Card** in history opens I-Card Assignment.
 
-Certificates opens as a student search with no implicit selection. Explicit `student` and `year` query parameters restore a scoped selected student; `type` filters that student's all-type history. Student List row/bulk actions and the selected-student page action share `components/certificate-generation-drawer.tsx`, retaining the source students/year without another academic-selection form. A global-year change clears the usable context.
+Certificates opens the roster with the first available class and its first available division unless the URL specifies a selection or a cleared filter. Export includes all matching pages and the visible data columns. Explicit `student` and `year` query parameters restore a scoped selected student; `type` filters that student's all-type history. Student List row/bulk actions and the selected-student page action share `components/certificate-generation-drawer.tsx`, retaining the source students/year without another academic-selection form. A global-year change clears the usable context.
 **I-Card Templates** lists reusable designs with permission-gated View, Edit and Delete actions. Create and Edit open the Template and Designer steps for layout, fields and branding. Saving a design preserves existing assignments. Student selection and card commands belong to their operational workflows.
 
 ### Student List and profile navigation

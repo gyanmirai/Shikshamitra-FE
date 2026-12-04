@@ -102,6 +102,36 @@ beforeEach(() => {
   profileNavigation.query = '?view=finance&search=Kabir';
 });
 
+it('keeps the charges and assigned structure cards visible with scoped loading feedback', async () => {
+  mswServer.use(
+    http.get(feesPath, async () => {
+      await delay(350);
+      return feeResponse();
+    }),
+    http.get(assignmentPath, async () => {
+      await delay(200);
+      return HttpResponse.json({
+        studentId: student.studentId,
+        academicYearId: year,
+        structureName: 'Class fees',
+      });
+    })
+  );
+  renderProfileComponent(<Finance student={student} />, [collectionsView, structureView]);
+
+  const charges = screen.getByRole('heading', { name: 'Additional charges' }).closest('section')!;
+  const structure = screen
+    .getByRole('heading', { name: 'Assigned fee structure' })
+    .closest('section')!;
+  expect(within(charges).getByRole('status', { name: 'Loading additional charges' })).toBeVisible();
+  expect(within(charges).queryByText('Pending charges')).not.toBeInTheDocument();
+  expect(
+    within(structure).getByRole('status', { name: 'Loading assigned fee structure' })
+  ).toBeVisible();
+  expect(await within(charges).findByText('Late fee')).toBeVisible();
+  expect(await within(structure).findByText('Class fees')).toBeVisible();
+});
+
 it('shows the assigned structure and canonical fee statement for the profile year without a year subtitle', async () => {
   const reads = vi.fn(({ request }: { request: Request }) => {
     expect(new URL(request.url).searchParams.get('academicYearId')).toBe(year);

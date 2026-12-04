@@ -78,6 +78,7 @@ export const studentPaths = {
       access: '/student/records/settings/access',
       iCardTemplates: '/student/records/settings/i-card-templates',
       createHouse: '/student/records/settings/create-house',
+      certificateSettings: '/student/records/settings/certificate-settings',
     },
     studentList: '/student/profile',
     studentICard: '/student/student-i-card',
@@ -146,6 +147,7 @@ export const studentPermissions = {
       `${defaultStudentPermissionName}Records.HouseManagement.View`,
       `${defaultStudentPermissionName}Records.StudentICard.View`,
       `${defaultStudentPermissionName}Records.Certificates.View`,
+      `${defaultStudentPermissionName}Records.CertificateTemplates.View`,
       `${defaultStudentPermissionName}Records.Reports.View`,
     ],
     studentList: `${defaultStudentPermissionName}Records.StudentList.View`,
@@ -157,12 +159,15 @@ export const studentPermissions = {
     deleteHouseManagement: `${defaultStudentPermissionName}Records.HouseManagement.Delete`,
     studentICard: `${defaultStudentPermissionName}Records.StudentICard.View`,
     certificates: `${defaultStudentPermissionName}Records.Certificates.View`,
+    certificateTemplates: `${defaultStudentPermissionName}Records.CertificateTemplates.View`,
+    manageCertificateTemplates: `${defaultStudentPermissionName}Records.CertificateTemplates.Add`,
     reports: `${defaultStudentPermissionName}Records.Reports.View`,
     setting: `${defaultStudentPermissionName}Records.Settings.View`,
     settingsWorkspace: [
       `${defaultStudentPermissionName}Records.Settings.View`,
       `${defaultStudentPermissionName}Records.StudentICard.View`,
       `${defaultStudentPermissionName}Records.HouseManagement.View`,
+      `${defaultStudentPermissionName}Records.CertificateTemplates.View`,
     ],
     changes: `${defaultStudentPermissionName}Records.Changes.View`,
     transitions: `${defaultStudentPermissionName}Records.Transitions.View`,
@@ -392,6 +397,10 @@ const studentModule = () => ({
             { title: 'I-Card', permissionName: studentPermissions.records.studentICard },
             { title: 'Certificates', permissionName: studentPermissions.records.certificates },
             {
+              title: 'Certificate Settings',
+              permissionName: studentPermissions.records.certificateTemplates,
+            },
+            {
               title: 'Reports',
               permissionName: studentPermissions.records.reports,
               permissionChildren: [
@@ -463,6 +472,7 @@ const studentModule = () => ({
               permissionName: [
                 studentPermissions.records.studentICard,
                 studentPermissions.records.houseManagement,
+                studentPermissions.records.certificateTemplates,
               ],
               icon: menuIconView('mdi:cog-outline'),
               children: [
@@ -479,6 +489,13 @@ const studentModule = () => ({
                   _action: 'student-create-house',
                   permissionName: studentPermissions.records.houseManagement,
                   icon: menuIconView('mdi:home-plus-outline'),
+                },
+                {
+                  title: 'Certificate Settings',
+                  path: studentPaths.records.settingsSections.certificateSettings,
+                  _action: 'student-certificate-settings',
+                  permissionName: studentPermissions.records.certificateTemplates,
+                  icon: menuIconView('mdi:certificate-outline'),
                 },
               ],
             },

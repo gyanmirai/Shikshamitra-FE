@@ -21,6 +21,7 @@ test('guided salary setup retains drafts, invalidates previews and recovers from
   await expect(page.getByRole('button', { name: 'Save salary', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Preview salary', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Save salary', exact: true })).toBeEnabled();
+  await expect(page.getByText('Statutory deduction details are unavailable.')).toBeVisible();
   await page.getByRole('button', { name: 'Salary Details', exact: true }).click();
   await expect(page.getByLabel('Monthly salary', { exact: true })).toHaveValue('₹ 18,000');
   await page.getByLabel('Monthly salary', { exact: true }).fill('19000');

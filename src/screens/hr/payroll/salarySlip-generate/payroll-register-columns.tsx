@@ -2,9 +2,9 @@ import type { PayrollRegisterLayouts } from 'src/redux/hr/payslip-api';
 
 import { useState } from 'react';
 import { Iconify } from 'src/components/iconify';
+import { Scrollbar } from 'src/components/scrollbar';
 import { usePopover, CustomPopover } from 'src/components/custom-popover';
 import {
-  Box,
   Alert,
   Stack,
   Button,
@@ -47,8 +47,8 @@ export function PayrollRegisterColumns({
   const fields = new Map<string, string>(salaryDocumentFields);
   const optionalColumns = columns.filter((column) => !required.has(column));
   const displayOrder = [
-    ...columns,
-    ...salaryDocumentFields.map(([id]) => id).filter((id) => !selected.has(id)),
+    ...optionalColumns,
+    ...salaryDocumentFields.map(([id]) => id).filter((id) => !required.has(id) && !selected.has(id)),
   ];
 
   const save = async (target: 'personal' | 'school') => {
@@ -129,7 +129,11 @@ export function PayrollRegisterColumns({
               </Button>
             )}
           </Stack>
-          <Box sx={{ maxHeight: 288, overflowY: 'auto' }}>
+          <Typography variant="caption" color="text.secondary">
+            <strong>Always included</strong>{' '}
+            {mandatorySalaryDocumentColumns.map((id) => fields.get(id)).join(', ')}
+          </Typography>
+          <Scrollbar autoHide={false} ariaLabel="Optional columns" sx={{ maxHeight: 288, pr: 1 }}>
             {displayOrder.map((id) => {
               const label = fields.get(id);
               const index = optionalColumns.indexOf(id);
@@ -142,7 +146,7 @@ export function PayrollRegisterColumns({
                       <Checkbox
                         size="small"
                         checked={selected.has(id)}
-                        disabled={saving || required.has(id)}
+                        disabled={saving}
                         onChange={(_, checked) =>
                           onChange(
                             checked ? [...columns, id] : columns.filter((column) => column !== id)
@@ -174,7 +178,7 @@ export function PayrollRegisterColumns({
                 </Stack>
               );
             })}
-          </Box>
+          </Scrollbar>
           <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
             <Button
               size="small"

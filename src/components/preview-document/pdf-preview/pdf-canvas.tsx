@@ -1,12 +1,12 @@
 import { Iconify } from 'src/components/iconify';
 import { useRef, useState, useEffect } from 'react';
 import CustomSelect from 'src/components/custom-select';
-import { alpha, keyframes, useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import CustomTooltip from 'src/components/custom-tooltip';
+import { alpha, useTheme, keyframes } from '@mui/material/styles';
 import { Box, Stack, Alert, Button, Skeleton, IconButton, Typography } from '@mui/material';
 
 import { usePdfPage } from './use-pdf-page';
+import PdfZoomControls from './zoom-controls';
 
 import type { PdfPreviewReveal } from './find-pdf-preview-target';
 
@@ -187,44 +187,11 @@ export default function PdfCanvas({
         <Iconify icon="solar:arrow-right-bold" width={18} />
       </IconButton>
       {separateZoomControls ? (
-        <Stack
-          direction="row"
-          alignItems="center"
-          sx={{ border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper' }}
-        >
-          <CustomTooltip title="Zoom out">
-            <span>
-              <IconButton
-                aria-label="Zoom out"
-                disabled={zoomPercent <= 50 || ((pdf.loading || pdf.error) && !showRenderedPage)}
-                onClick={() => setZoomPercent((value) => Math.max(50, value - 25))}
-                sx={{ width: 44, height: 44 }}
-              >
-                <Iconify icon="mdi:minus" width={20} />
-              </IconButton>
-            </span>
-          </CustomTooltip>
-          <Button
-            size="small"
-            aria-label="Reset zoom"
-            disabled={(pdf.loading || pdf.error) && !showRenderedPage}
-            onClick={() => setZoomPercent(100)}
-          >
-            {zoomPercent}%
-          </Button>
-          <CustomTooltip title="Zoom in">
-            <span>
-              <IconButton
-                aria-label="Zoom in"
-                disabled={zoomPercent >= 300 || ((pdf.loading || pdf.error) && !showRenderedPage)}
-                onClick={() => setZoomPercent((value) => Math.min(300, value + 25))}
-                sx={{ width: 44, height: 44 }}
-              >
-                <Iconify icon="mdi:plus" width={20} />
-              </IconButton>
-            </span>
-          </CustomTooltip>
-        </Stack>
+        <PdfZoomControls
+          percent={zoomPercent}
+          onChange={setZoomPercent}
+          disabled={(pdf.loading || pdf.error) && !showRenderedPage}
+        />
       ) : (
         <Button
           size="small"

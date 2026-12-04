@@ -4,9 +4,9 @@ import type { Board, Medium } from 'src/types/school';
 import type { StudentRecordProfile } from 'src/redux/student/student-profile-types';
 
 import { useSelector } from 'react-redux';
-import { formatStudentName } from 'src/utils/format-student-name';
 import { Label } from 'src/components/label';
 import { Box, Paper, Stack, Typography } from '@mui/material';
+import { formatStudentName } from 'src/utils/format-student-name';
 
 import StudentPhotoAvatar from '../components/student-photo-avatar';
 
@@ -57,7 +57,9 @@ export function StudentProfileHeader({
       <StudentPhotoAvatar
         studentId={student.studentId}
         hasPhoto={
-          student.recordsAccess !== 'Summary' && !student.maskedFields?.includes('Identity')
+          student.hasPhoto === true &&
+          student.recordsAccess !== 'Summary' &&
+          !student.maskedFields?.includes('Identity')
         }
         alt={name}
         sx={{ width: 40, height: 40, bgcolor: 'background.neutral', color: 'text.secondary' }}

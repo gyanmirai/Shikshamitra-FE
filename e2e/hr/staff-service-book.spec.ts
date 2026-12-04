@@ -48,6 +48,7 @@ test('keeps a recorded exit visible while ops status and clearance differ', asyn
   await expect(page.getByText('Custody · Unavailable', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Inspection summary' }).click();
   await expect(page.getByText('Synthetic Staff · SB-104')).toBeVisible();
+  await expect(page.getByText(/Includes 1 milestone from this part/)).toBeVisible();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download PDF' }).click();
   expect((await download).suggestedFilename()).toBe('staff-service-summary.pdf');
@@ -78,6 +79,29 @@ test('records a paper-backed milestone and reloads the chronology on success', a
   await dialog.getByRole('button', { name: 'Record milestone' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText('Paper reference · Paper book p. 10')).toBeVisible();
+});
+
+test('pages a long chronology while keeping the inspection part complete', async ({ page }) => {
+  const entries = Array.from({ length: 26 }, (_, index) => ({
+    ...entry,
+    id: `milestone-${index + 1}`,
+    summary: `Synthetic milestone ${index + 1}`,
+  }));
+  await page.route(`${url}?*`, (route) => route.fulfill({ json: { ...book, entries } }));
+  await page.goto('/');
+
+  await expect(page.getByRole('article')).toHaveCount(25);
+  await expect(page.getByText('Milestones 1 to 25')).toBeVisible();
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect(page.getByRole('article')).toHaveCount(1);
+  await expect(page.getByText('Synthetic milestone 26')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled();
+
+  await page.getByRole('button', { name: 'Inspection summary' }).click();
+  await expect(page.getByText(/Includes 26 milestones from this part/)).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'close' }).click();
+  await page.getByRole('button', { name: 'Previous page' }).click();
+  await expect(page.getByText('Synthetic milestone 1', { exact: true })).toBeVisible();
 });
 
 test('protects a milestone draft on Cancel, Escape, and close', async ({ page }) => {

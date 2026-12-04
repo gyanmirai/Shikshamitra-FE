@@ -314,6 +314,8 @@ export default function StudentOnboardingFees({
       <AdmissionFeeCollectionPanel
         key={caseState.applicationId}
         applicationId={caseState.applicationId}
+        expectedStructureId={feeState.selection.structureId}
+        refreshing={saveRequested || saving.isLoading || selection.isFetching}
         stretch
         showStageNotices={false}
         showInlineHelp={showInlineHelp}

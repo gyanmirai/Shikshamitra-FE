@@ -11,6 +11,7 @@ const features = [
   'Records.HouseManagement',
   'Records.StudentICard',
   'Records.Certificates',
+  'Records.CertificateTemplates',
   'Records.Reports',
   'Records.Settings',
   'Records.Changes',
@@ -20,7 +21,12 @@ const features = [
   'Records.AppAccess',
   'IdentityCompliance',
 ];
-const viewAddFeatures = ['Records.Overrides', 'Records.GuardianAccess', 'Records.AppAccess'];
+const viewAddFeatures = [
+  'Records.Overrides',
+  'Records.GuardianAccess',
+  'Records.AppAccess',
+  'Records.CertificateTemplates',
+];
 const names = features.flatMap((feature) =>
   (viewAddFeatures.includes(feature) ? ['View', 'Add'] : ['View', 'Add', 'Delete']).map(
     (action) => `Students.${feature}.${action}`
@@ -74,6 +80,7 @@ describe('Student Records menu-aligned permission matrix', () => {
       'House Management',
       'I-Card',
       'Certificates',
+      'Certificate Settings',
       'Records reports',
       'Student reports',
       'Policy Settings',
