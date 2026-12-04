@@ -89,6 +89,9 @@ it('shows one status for each recipient and leaves a View-only user without upda
 
   const section = within(await screen.findByRole('region', { name: 'App Access' }));
   expect(await section.findByText('Raj Patel')).toBeVisible();
+  const table = within(section.getByRole('table', { name: 'App Access' }));
+  expect(table.getByRole('columnheader', { name: 'Role' })).toBeVisible();
+  expect(table.getByRole('rowheader', { name: 'Raj Patel' })).toBeVisible();
   expect(section.getByText('Rina Patel')).toBeVisible();
   expect(section.getByText('On', { exact: true })).toBeVisible();
   expect(section.getByText('Off', { exact: true })).toBeVisible();

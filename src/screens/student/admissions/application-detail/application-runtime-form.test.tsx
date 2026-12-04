@@ -359,6 +359,91 @@ function renderForm(overrides: Partial<Props> = {}) {
 }
 
 describe('application form step navigation', () => {
+  it('restores completion from saved draft answers when reopening on Address', async () => {
+    const resumeStepKey = 'registration-step-test:saved-draft';
+    window.localStorage.setItem(resumeStepKey, JSON.stringify('address'));
+    const sections = ['Student', 'Family', 'Address'].map((name, index) => {
+      const code = name.toLowerCase();
+      const row = section(code, `${name} details`, code, index);
+      return {
+        ...row,
+        stepName: name,
+        stepDisplayOrder: index,
+        fields: [{ ...row.fields[0], required: true }],
+      };
+    });
+    const savedAnswers = [
+      { fieldCode: 'student', valueJson: '"Saved student"' },
+      { fieldCode: 'family', valueJson: '"Saved guardian"' },
+    ];
+    const form = {
+      status: 0,
+      persistedValues: savedAnswers,
+      values: savedAnswers,
+      definition: { name: 'Registration', layoutType: 1, fieldsPerRow: 1, sections },
+    } as Props['form'];
+    const values = { student: 'Saved student', family: 'Saved guardian' };
+    const { rerenderForm } = renderForm({ compact: true, resumeStepKey, form, values });
+    expect(await screen.findByRole('textbox', { name: 'Address details answer' })).toBeVisible();
+    const step = (name: string) => screen.getByRole('button', { name }).closest('.MuiStep-root');
+    expect(step('Student')?.querySelector('.MuiStepIcon-root.Mui-completed')).not.toBeNull();
+    expect(step('Family')?.querySelector('.MuiStepIcon-root.Mui-completed')).not.toBeNull();
+    expect(step('Address')?.querySelector('.MuiStepIcon-root.Mui-completed')).toBeNull();
+
+    rerenderForm({ values: { ...values, family: 'Unsaved guardian edit' } });
+    expect(step('Student')?.querySelector('.MuiStepIcon-root.Mui-completed')).not.toBeNull();
+    expect(step('Family')?.querySelector('.MuiStepIcon-root.Mui-completed')).toBeNull();
+    window.localStorage.removeItem(resumeStepKey);
+  });
+
+  it('keeps a partial draft and a projected sibling answer incomplete', () => {
+    const student = section('student', 'Student details', 'student', 0);
+    const family = section('family', 'Family details', 'family', 1);
+    const saved = { fieldCode: 'student', valueJson: '"Saved student"' };
+    const projected = { fieldCode: 'family', valueJson: '"Suggested guardian"' };
+    renderForm({
+      compact: true,
+      form: {
+        status: 0,
+        persistedValues: [saved],
+        values: [saved, projected],
+        autoFilledFieldCodes: [projected.fieldCode],
+        definition: {
+          name: 'Registration',
+          layoutType: 1,
+          fieldsPerRow: 1,
+          sections: [
+            {
+              ...student,
+              stepName: 'Student',
+              stepDisplayOrder: 0,
+              fields: [
+                ...student.fields,
+                {
+                  ...student.fields[0],
+                  id: 'gender',
+                  code: 'gender',
+                  label: 'Gender',
+                  required: true,
+                },
+              ],
+            },
+            { ...family, stepName: 'Family', stepDisplayOrder: 1 },
+          ],
+        },
+      } as Props['form'],
+      values: { student: 'Saved student', family: 'Suggested guardian' },
+    });
+    ['Student', 'Family'].forEach((name) => {
+      expect(
+        screen
+          .getByRole('button', { name })
+          .closest('.MuiStep-root')
+          ?.querySelector('.MuiStepIcon-root.Mui-completed')
+      ).toBeNull();
+    });
+  });
+
   it('restores the last selected registration step by ID when the form is reopened', async () => {
     const resumeStepKey = 'registration-step-test:application-a';
     window.localStorage.removeItem(resumeStepKey);

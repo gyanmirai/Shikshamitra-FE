@@ -5,11 +5,9 @@ import { useFormik } from 'formik';
 import { useRouter } from 'next/navigation';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { RouterLink } from 'src/routes/components';
 import { useRef, useState, useEffect } from 'react';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
-import { studentPaths } from 'src/constants/student-menu';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
@@ -53,52 +51,6 @@ const divisionTargetErrors: Record<string, string> = {
 const placementChanged =
   'The student’s placement changed. Refresh the options and review the new placement.';
 const placementUnavailable = 'Division changes require an active, editable student enrollment.';
-
-export function StudentDivisionChangeAction({
-  studentId,
-  academicYearId,
-}: {
-  studentId: string;
-  academicYearId: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const [submittedRequest, setSubmittedRequest] = useState<RecordChange>();
-
-  return (
-    <Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap">
-      <Button
-        size="small"
-        aria-haspopup="dialog"
-        startIcon={<Iconify icon={GlobalIcons.edit} />}
-        onClick={() => setOpen(true)}
-      >
-        Change division
-      </Button>
-      {submittedRequest && submittedRequest.status !== 'Applied' && (
-        <Button
-          size="small"
-          component={RouterLink}
-          href={`${studentPaths.records.changes}?student=${encodeURIComponent(
-            studentId
-          )}&request=${encodeURIComponent(submittedRequest.id)}`}
-        >
-          View division change request
-        </Button>
-      )}
-      {open && (
-        <StudentDivisionChangeDialog
-          studentId={studentId}
-          academicYearId={academicYearId}
-          onClose={() => setOpen(false)}
-          onSubmitted={(change) => {
-            setSubmittedRequest(change);
-            setOpen(false);
-          }}
-        />
-      )}
-    </Stack>
-  );
-}
 
 export function StudentDivisionChangeDialog({
   studentId,

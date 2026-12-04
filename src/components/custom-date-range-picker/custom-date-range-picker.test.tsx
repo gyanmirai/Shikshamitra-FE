@@ -2,11 +2,11 @@ import dayjs from 'dayjs';
 import { useState } from 'react';
 import { vi, it, expect, describe } from 'vitest';
 import { ThemeProvider } from '@mui/material/styles';
-import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
-import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
-import { render, screen, fireEvent } from '@testing-library/react';
 import { createTheme } from 'src/theme/create-theme';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 
 import { CustomDateRangePicker } from './custom-date-range-picker';
 
@@ -54,6 +54,20 @@ function renderPicker(props: Partial<DateRangePickerProps> = {}) {
 }
 
 describe('manual date range entry', () => {
+  it('applies both ends of a shortcut range together', async () => {
+    renderPicker({
+      showShortcuts: true,
+      shortcuts: [
+        { label: 'Next 7 days', getValue: () => [dayjs('2026-06-07'), dayjs('2026-06-13')] },
+      ],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Open calendar for Installment dates' }));
+    fireEvent.click(await screen.findByText('Next 7 days'));
+    expect(screen.getByTestId('stored-range')).toHaveTextContent('[null,null]');
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(screen.getByTestId('stored-range')).toHaveTextContent('["2026-06-07","2026-06-13"]');
+  });
+
   it('preserves a draft when the parent recreates an equivalent controlled date tuple', async () => {
     renderPicker();
     fireEvent.click(screen.getByRole('button', { name: 'Open calendar for Installment dates' }));

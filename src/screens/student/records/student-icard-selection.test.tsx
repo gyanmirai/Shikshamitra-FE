@@ -172,6 +172,16 @@ vi.mock('src/redux/student/records/student-record-documents-api', () => ({
   useIssueRecordIdsMutation: () => [(input: unknown) => ({ unwrap: () => mocks.issue(input) }), {}],
   downloadRecordPdf: vi.fn(),
 }));
+vi.mock('src/redux/student/records/student-icard-assignment-api', () => ({
+  isICardAssignmentConflict: () => false,
+  useGetICardAssignmentClassesQuery: () => ({ currentData: { items: [{
+    standardId: 'class-1', templateId: 'class-template',
+    concurrencyStamp: 'class-stamp', templateConcurrencyStamp: 'template-stamp',
+  }] } }),
+  usePreviewAssignedICardsMutation: () => [(input: unknown) => ({ unwrap: () => mocks.preview(input) }), {}],
+  useExportAssignedICardsMutation: () => [vi.fn(), {}],
+  useIssueAssignedICardsMutation: () => [vi.fn(), {}],
+}));
 
 const scope = {
   boardIds: ['board-1'],
@@ -729,29 +739,27 @@ it('keeps opaque standalone assignments read-only without querying or inventing 
   expect(mocks.preview).not.toHaveBeenCalled();
 });
 
-it('keeps directory bulk printing independent of an opaque oldest-template assignment', async () => {
+it('uses the current class assignment for Student List printing even if the old template is restricted', async () => {
   mocks.legacy = { ...template, selection: null, selectionRestricted: true };
   render(
     wrap(
       <StudentICardBuilder
         onClose={vi.fn()}
         initialStudents={[students[0]]}
+        initialAcademicScope={scope}
         academicYearId="year-1"
       />
     )
   );
-  expect(await screen.findByText('1/100 selected')).toBeVisible();
-  // This fixture has a second directory page, so its first Next is pagination.
-  fireEvent.click(
-    screen
-      .getAllByRole('button', { name: 'Next' })
-      .filter((button) => !button.hasAttribute('disabled'))
-      .at(-1)!
-  );
+  expect(await screen.findByText('1 student selected')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   await waitFor(() =>
     expect(mocks.preview).toHaveBeenCalledWith({
       studentIds: ['student-1'],
-      templateId: 'template-1',
+      academicYearId: 'year-1',
+      standardId: 'class-1',
+      concurrencyStamp: 'class-stamp',
+      templateConcurrencyStamp: 'template-stamp',
     })
   );
   expect(mocks.legacySave).not.toHaveBeenCalled();

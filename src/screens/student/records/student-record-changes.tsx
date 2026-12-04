@@ -281,8 +281,8 @@ export default function StudentRecordChanges() {
               )
             }
           >
-            This placement editor has been retired. Use Change division on the student’s Profile
-            Overview to switch divisions within the same class.
+            This placement editor has been retired. To switch divisions within the same class, use
+            Change division in Onboarding → Student Setup → Division.
           </Alert>
         )}
         {duplicates ? (

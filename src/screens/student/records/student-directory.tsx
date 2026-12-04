@@ -21,11 +21,16 @@ import {
 
 import StudentDirectoryTable from './student-directory-table';
 import StudentDirectoryDocuments from './student-directory-documents';
-import { recordsQueryUrl, positivePageValue } from './records-url-state';
 import { useStudentDirectoryExport } from './use-student-directory-export';
 import { directoryColumnFilters } from './student-directory-column-filters';
 import StudentDirectoryAcademicFilters from './student-directory-academic-filters';
 import { directoryScope, directoryBulkScopeReady } from './student-directory-scope';
+import {
+  recordsQueryUrl,
+  positivePageValue,
+  financeProfileQueryReset,
+  academicProfileQueryReset,
+} from './records-url-state';
 
 import type { DirectoryRowActions } from './student-directory-columns';
 import type { DirectoryDocumentRequest } from './student-directory-documents';
@@ -188,8 +193,7 @@ export default function StudentDirectory({ rowActions }: Props) {
   };
   const openDocuments = (
     kind: DirectoryDocumentRequest['kind'],
-    students: StudentDirectoryItem[],
-    lockAcademicScope = false
+    students: StudentDirectoryItem[]
   ) => {
     if (
       !year ||
@@ -219,7 +223,6 @@ export default function StudentDirectory({ rowActions }: Props) {
           ),
         ],
       },
-      lockAcademicScope,
     });
   };
   const profileHref = useCallback(
@@ -229,6 +232,8 @@ export default function StudentDirectory({ rowActions }: Props) {
         medium: scope.medium || undefined,
         student: studentId,
         view: undefined,
+        ...academicProfileQueryReset,
+        ...financeProfileQueryReset,
         edit: undefined,
         section: undefined,
         tab: undefined,
@@ -305,6 +310,7 @@ export default function StudentDirectory({ rowActions }: Props) {
       <Paper variant="outlined" sx={{ p: 1, mb: 1, borderRadius: 2, flexShrink: 0 }}>
         <StudentDirectoryAcademicFilters
           scope={scope}
+          includeAllDivisions={false}
           options={options.currentData}
           isLoading={academicOptionsLoading}
           disabled={!year || options.isError}
@@ -331,7 +337,7 @@ export default function StudentDirectory({ rowActions }: Props) {
               color="inherit"
               size="small"
               disabled={query.isFetching}
-              onClick={() => openDocuments('id-card', selected, true)}
+              onClick={() => openDocuments('id-card', selected)}
             >
               Print I-Cards
             </Button>

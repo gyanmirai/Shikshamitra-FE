@@ -1,148 +1,120 @@
+'use client';
+
+import type { RootState } from 'src/redux/store';
 import type { StudentRecordProfile } from 'src/redux/student/student-profile-types';
+import type { StudentAcademicSection } from 'src/redux/student/records/student-profile-academic-api';
 
-import { useTabs } from 'src/hooks/use-tabs';
-import { Iconify } from 'src/components/iconify';
-import { Scrollbar } from 'src/components/scrollbar';
-import { Box, Card, Grid, Button } from '@mui/material';
+import { useEffect } from 'react';
+import { useSelector } from 'react-redux';
+import { GlobalIcons } from 'src/utils/icons';
+import { hasGrantedPermission } from 'src/utils/permissions';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
+import { recordsQueryUrl } from 'src/screens/student/records/records-url-state';
+import { academicPermissions, academicActionPermissions } from 'src/constants/academic-menu';
 
-import AcademicTimetable from './academicTimetable';
-import SubjectPerformance from './subjectPerformance';
-// import HomeworkAssignment from './homeworkAssignment';
-import ProfileExamination from './profileExamination';
-import MyProfileSubmission from './studentProfileHomeworkAssignment';
+import { StudentAcademicPanel } from './student-academic-panel';
+import { StudentProfileSectionLayout } from './student-profile-section-layout';
 
-const TABS = [
-  {
-    value: 'timetable',
-    label: 'Timetable',
-    icon: <Iconify icon="solar:calendar-date-outline" width={20} />,
-  },
-  {
-    value: 'subjectPerformace',
-    label: 'Subject Performance',
-    icon: <Iconify icon="solar:chart-2-outline" width={20} />,
-  },
-  {
-    value: 'homework/assignments',
-    label: 'Homework/Assignments',
-    icon: <Iconify icon="solar:notebook-outline" width={20} />,
-  },
-  {
-    value: 'examination',
-    label: 'Examination',
-    icon: <Iconify icon="solar:document-outline" width={20} />,
-  },
-];
+const tabs = [
+  { value: 'timetable', label: 'Timetable' },
+  { value: 'subject-performance', label: 'Subject Performance' },
+  { value: 'learning-tasks', label: 'Homework & Assignments' },
+  { value: 'exams', label: 'Examination' },
+] as const;
 
-const AcademicTabs = ({
-  student,
-  onOverview,
-}: {
-  student?: StudentRecordProfile;
-  onOverview?: () => void;
-}) => {
-  const tabs = useTabs('timetable');
-
-  return (
-    <Grid
-      container
-      spacing={1}
-      sx={{
-        mt: 0,
-        flexGrow: 1,
-        display: 'flex',
-        flexDirection: 'column',
-        height: 'calc(100vh - 280px)',
-        minHeight: '0',
-      }}
-    >
-      {/* Left Section - Navigation List */}
-      <Grid size={{ xs: 12, md: 4, lg: 2.3 }} sx={{ height: '100%' }}>
-        <Card sx={{ height: '100%', p: 1 }}>
-          <Box
-            sx={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 1,
-            }}
-          >
-            {TABS.map((tab) => {
-              const isSelected = tabs.value === tab.value;
-              return (
-                <Button
-                  key={tab.value}
-                  onClick={(e) => tabs.onChange(e, tab.value)}
-                  variant="text"
-                  color="inherit"
-                  startIcon={tab.icon}
-                  sx={{
-                    position: 'relative',
-                    justifyContent: 'flex-start',
-                    px: 2,
-                    py: 1.5,
-                    textAlign: 'left',
-                    backgroundColor: (theme) =>
-                      isSelected ? theme.palette.action.hover : 'transparent',
-                    color: isSelected ? 'inherit' : 'text.secondary',
-                    ...(isSelected
-                      ? {
-                          '&::before': {
-                            content: '""',
-                            position: 'absolute',
-                            left: '2px',
-                            top: '50%',
-                            transform: 'translateY(-50%)',
-                            width: '4px',
-                            height: '80%',
-                            borderLeft: (theme) =>
-                              isSelected ? `4px solid ${theme.palette.primary.main}` : 'none',
-                          },
-                        }
-                      : {}),
-                  }}
-                >
-                  {tab.label}
-                </Button>
-              );
-            })}
-          </Box>
-        </Card>
-      </Grid>
-
-      {/* Right Section - Content */}
-      <Grid size={{ xs: 12, md: 8, lg: 9.7 }} sx={{ height: '100%' }}>
-        <Box
-          sx={{
-            gap: 1,
-            height: '100%',
-            display: 'flex',
-            flexDirection: 'column',
-            minHeight: '0',
-          }}
-        >
-          <Card sx={{ p: 1, flexGrow: 1, height: '100%', overflow: 'hidden' }}>
-            <Scrollbar sx={{ height: '100%' }}>
-              <Box sx={{ p: 1, gap: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-                {tabs.value === 'timetable' && (
-                  <AcademicTimetable
-                    standardId={student?.standardId ?? undefined}
-                    divisionId={student?.divisionId ?? undefined}
-                  />
-                )}
-                {tabs.value === 'subjectPerformace' && (
-                  <SubjectPerformance onOverview={onOverview} />
-                )}
-                {tabs.value === 'homework/assignments' && (
-                  <MyProfileSubmission onOverview={onOverview} />
-                )}
-                {tabs.value === 'examination' && <ProfileExamination onOverview={onOverview} />}
-              </Box>
-            </Scrollbar>
-          </Card>
-        </Box>
-      </Grid>
-    </Grid>
-  );
+const icons = {
+  timetable: GlobalIcons.calendar,
+  'subject-performance': GlobalIcons.usage,
+  'learning-tasks': GlobalIcons.notebook,
+  exams: GlobalIcons.documentIcon,
 };
 
-export default AcademicTabs;
+const permissionsBySection = {
+  timetable: `${academicPermissions.timetable.management}.View`,
+  'subject-performance': academicActionPermissions.studentAcademic360,
+  'learning-tasks': `${academicPermissions.homework.learningTasks}.View`,
+  exams: `${academicPermissions.examination.schedule}.View`,
+};
+
+const help = {
+  timetable: 'The published weekly timetable for this student’s class and division.',
+  'subject-performance':
+    'Subject averages from released exam marks for the selected academic year.',
+  'learning-tasks': 'Published homework and assignments for the subjects taken by this student.',
+  exams: 'Scheduled papers and published result status for this student.',
+};
+
+const defaultTab = tabs[0];
+
+export default function AcademicTabs({ student }: { student?: StudentRecordProfile }) {
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const router = useRouter();
+  const permissions = useSelector((state: RootState) => state.auth.permissions);
+  const current =
+    tabs.find((tab) => tab.value === params.get('academicSection')) ??
+    tabs.find((tab) => hasGrantedPermission(permissions, permissionsBySection[tab.value])) ??
+    defaultTab;
+  const context = {
+    studentId: student?.studentId ?? '',
+    academicYearId: student?.academicYearId ?? '',
+    placementKey: `${student?.standardId ?? ''}:${student?.divisionId ?? ''}`,
+  };
+  const subjectContext = `${context.academicYearId}:${context.placementKey}`;
+  const requestedSubject = current.value === 'exams' ? params.get('academicSubject') : null;
+  const examSubject =
+    params.get('academicSubjectContext') === subjectContext
+      ? (requestedSubject ?? undefined)
+      : undefined;
+  useEffect(() => {
+    if (!requestedSubject || examSubject || !context.academicYearId) return;
+    router.replace(
+      recordsQueryUrl(pathname, params.toString(), {
+        academicSubject: undefined,
+        academicSubjectContext: undefined,
+      }),
+      { scroll: false }
+    );
+  }, [requestedSubject, examSubject, context.academicYearId, pathname, params, router]);
+  const canRead =
+    student?.recordsAccess === 'Full' &&
+    hasGrantedPermission(permissions, permissionsBySection[current.value]);
+  const canViewResults = hasGrantedPermission(
+    permissions,
+    `${academicPermissions.examination.resultCreation}.View`
+  );
+  const canOpenExamMarks =
+    canViewResults && hasGrantedPermission(permissions, permissionsBySection.exams);
+  const href = (section: StudentAcademicSection, subjectId?: string) =>
+    recordsQueryUrl(pathname, params.toString(), {
+      view: 'academic',
+      tab: undefined,
+      academicSection: section,
+      academicSubject: subjectId,
+      academicSubjectContext: subjectId ? subjectContext : undefined,
+    });
+
+  return (
+    <StudentProfileSectionLayout
+      idPrefix="student-academic"
+      label="Academic sections"
+      tabs={tabs.map((tab) => ({ ...tab, icon: icons[tab.value] }))}
+      current={current.value}
+      href={href}
+    >
+      <StudentAcademicPanel
+        key={`${context.studentId}:${subjectContext}:${current.value}:${examSubject ?? ''}`}
+        context={context}
+        section={current.value}
+        title={current.label}
+        icon={icons[current.value]}
+        descriptionTooltip={help[current.value]}
+        canRead={canRead}
+        canViewResults={canViewResults}
+        examSubject={examSubject}
+        examHref={canOpenExamMarks ? (subjectId) => href('exams', subjectId) : undefined}
+        clearExamSubject={() => router.replace(href('exams'), { scroll: false })}
+      />
+    </StudentProfileSectionLayout>
+  );
+}

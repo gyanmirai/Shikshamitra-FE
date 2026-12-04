@@ -1,21 +1,44 @@
 import type { StudentRecordDetails } from 'src/redux/student/records/student-record-details-api';
 
+import dayjs from 'dayjs';
 import { it, vi, expect } from 'vitest';
 import { mswServer } from 'src/test/mswServer';
 import { http, delay, HttpResponse } from 'msw';
 import userEvent from '@testing-library/user-event';
 import { shikshaMitraToast } from 'src/components/toast';
-import { act, screen, within, waitFor } from '@testing-library/react';
+import { fDateTime, formatStr } from 'src/utils/format-time';
+import { setCurrentYear } from 'src/redux/globalState/globalSlice';
+import { act, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import { profileOverviewContacts } from './student-profile-overview-model';
 import {
   profilePath,
   studentProfile,
   profileStudentId,
+  profileNavigation,
   profileDetailsPath,
   renderStudentProfile,
   renderProfileToastAction,
 } from './student-profile-test-fixture';
+
+vi.mock('../admissions/admission-application-detail', () => ({
+  default: ({
+    applicationId,
+    presentation,
+    onClose,
+  }: {
+    applicationId: string;
+    presentation: string;
+    onClose: () => void;
+  }) => (
+    <div role="dialog" aria-label="Admission application" data-presentation={presentation}>
+      {applicationId}
+      <button type="button" onClick={onClose}>
+        Close application
+      </button>
+    </div>
+  ),
+}));
 
 vi.hoisted(() => {
   process.env.NEXT_PUBLIC_API_URL = 'http://localhost:5000';
@@ -137,28 +160,201 @@ it('renders the approved overview with actual saved contacts and retains detail/
     ),
     http.get(profileDetailsPath, () => HttpResponse.json({ data: details }))
   );
-  renderStudentProfile();
+  const { dispatch } = renderStudentProfile();
+  act(() => {
+    dispatch(
+      setCurrentYear({
+        id: 'current-year',
+        name: '2026–2027',
+        boards: [
+          {
+            id: 'board',
+            name: 'CBSE',
+            educationMediums: [{ id: studentProfile.academicMediumId, name: 'English' }],
+          },
+        ],
+      })
+    );
+  });
   expect(await screen.findByText('guardian@example.test')).toBeVisible();
-  expect(screen.getByRole('region', { name: 'Academic context' })).toHaveTextContent(
-    'Approved historical entry'
+  const summary = screen.getByRole('region', { name: 'Student Details' });
+  expect(summary).not.toHaveTextContent('Record source');
+  expect(summary).not.toHaveTextContent('Personal & Academic');
+  expect(summary).not.toHaveTextContent('Approved historical entry');
+  expect(within(summary).getByText('Main school contact')).toBeVisible();
+  expect(within(summary).getByText('Other guardian')).toBeVisible();
+  expect(within(summary).getByText('Email').nextElementSibling).toHaveTextContent(
+    'guardian@example.test'
   );
   expect(screen.getByText('Date of birth').nextElementSibling).toHaveTextContent('01/04/2016');
   expect(screen.getByRole('region', { name: 'Student Details' })).toBeVisible();
   expect(screen.getByRole('region', { name: 'Admission & Onboarding' })).toBeVisible();
   expect(screen.getByRole('region', { name: 'Recent Changes' })).toBeVisible();
-  expect(screen.getAllByText('Meera Patel')).toHaveLength(2);
+  expect(within(summary).getByText('Meera Patel')).toBeVisible();
+  expect(within(summary).queryByText('Father name')).not.toBeInTheDocument();
   expect(screen.queryByText('student@example.test')).not.toBeInTheDocument();
   expect(
     screen.getByText('12 School Road, West Colony, Ahmedabad, Gujarat, 380015, India')
   ).toBeVisible();
-  expect(screen.getAllByText('GR number')).toHaveLength(1);
-  expect(screen.getAllByText('Roll number')).toHaveLength(1);
+  expect(screen.getByRole('region', { name: 'Student identity' })).toHaveTextContent(
+    /CBSE.*English.*GR-2026-00123.*Roll no\. 7.*Grade 5 · A/
+  );
+  expect(within(summary).getByRole('heading', { name: 'Parents & Contact' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Manage contacts' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Change division' })).not.toBeInTheDocument();
   expect(screen.getByRole('tab', { name: 'History' })).toHaveAttribute(
     'href',
     '/student/profile?view=history'
   );
   await userEvent.click(screen.getByRole('tab', { name: 'Details' }));
   expect(await screen.findByText('No Registration form available')).toBeVisible();
+});
+
+it('expands and collapses a clipped address directly with the pointer or keyboard', async () => {
+  const address = '12 School Road, West Colony, Ahmedabad, Gujarat, 380015, India';
+  const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(160);
+  const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(40);
+  const scrollHeight = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(60);
+  try {
+    mswServer.use(
+      http.get(profilePath, () => HttpResponse.json({ data: studentProfile })),
+      http.get(profileDetailsPath, () => HttpResponse.json({ data: details }))
+    );
+    renderStudentProfile();
+    const user = userEvent.setup();
+    const trigger = await screen.findByRole('button', { name: address });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Show more')).not.toBeInTheDocument();
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    act(() => trigger.focus());
+    await user.keyboard('{Enter}');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await user.hover(trigger);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(address);
+  } finally {
+    width.mockRestore();
+    height.mockRestore();
+    scrollHeight.mockRestore();
+  }
+});
+
+it('shows recent changes with timestamps and a shortcut to the existing History tab', async () => {
+  const changedAt = '2026-09-03T08:15:00Z';
+  mswServer.use(
+    http.get(profilePath, () => HttpResponse.json({ data: studentProfile })),
+    http.get('*/api/students/records/changes', () =>
+      HttpResponse.json({
+        data: {
+          totalCount: 1,
+          items: [{ id: 'change-1', section: 'photo', status: 'Applied', creationTime: changedAt }],
+        },
+      })
+    )
+  );
+  renderStudentProfile(profileStudentId, [
+    'Students.Records.StudentList.View',
+    'Students.Records.Changes.View',
+  ]);
+  const table = within(await screen.findByRole('table', { name: 'Recent Changes' }));
+  expect(table.getByRole('columnheader', { name: 'Date & time' })).toBeVisible();
+  expect(table.getByText(fDateTime(changedAt, formatStr.split.dateTime)!)).toBeVisible();
+  expect(screen.getByRole('link', { name: 'View full history' })).toHaveAttribute(
+    'href',
+    screen.getByRole('tab', { name: 'History' }).getAttribute('href')
+  );
+});
+
+it('filters audit history by date before paging and restores all dates when cleared', async () => {
+  const user = userEvent.setup();
+  const requests: URLSearchParams[] = [];
+  profileNavigation.query = '?view=history';
+  mswServer.use(
+    http.get(profilePath, () => HttpResponse.json({ data: studentProfile })),
+    http.get('*/api/students/records/changes', ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      requests.push(params);
+      return HttpResponse.json({
+        data: {
+          totalCount: params.has('createdFrom') ? 0 : 26,
+          items: params.has('createdFrom')
+            ? []
+            : [
+                {
+                  id: 'change-1',
+                  section: 'photo',
+                  status: 'Applied',
+                  creationTime: '2026-12-03T08:15:00Z',
+                },
+              ],
+        },
+      });
+    })
+  );
+  renderStudentProfile(profileStudentId, [
+    'Students.Records.StudentList.View',
+    'Students.Records.Changes.View',
+  ]);
+  await user.click(await screen.findByRole('button', { name: 'Go to page 2' }));
+  await waitFor(() => expect(requests.at(-1)?.get('skipCount')).toBe('25'));
+  expect(screen.queryByRole('button', { name: 'Choose month' })).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Choose date' }));
+  await user.click(await screen.findByRole('gridcell', { name: '15' }));
+  const date = dayjs().date(15).startOf('day');
+  expect(await screen.findByText('No record changes on this date')).toBeVisible();
+  expect(requests.at(-1)?.get('skipCount')).toBe('0');
+  expect(requests.at(-1)?.get('createdFrom')).toBe(date.toISOString());
+  expect(requests.at(-1)?.get('createdBefore')).toBe(date.add(1, 'day').toISOString());
+  await user.click(screen.getByRole('button', { name: 'Clear filter' }));
+  expect(await screen.findByText('Photo updated')).toBeVisible();
+});
+
+it('keeps the primary tabs navigable and disables coming soon modules', async () => {
+  mswServer.use(http.get(profilePath, () => HttpResponse.json({ data: studentProfile })));
+  const modules = ['Attendance', 'Academic', 'Finance', 'Communications'];
+  profileNavigation.query = '?view=finance&search=Riya';
+  renderStudentProfile(
+    profileStudentId,
+    undefined,
+    undefined,
+    modules.map((label) => ({
+      value: label.toLowerCase(),
+      label,
+      icon: <span />,
+      component: () => <p>{label} content</p>,
+    }))
+  );
+
+  expect(await screen.findByRole('tabpanel', { name: 'Finance' })).toHaveTextContent(
+    'Finance content'
+  );
+  expect(screen.getByRole('tab', { name: 'Finance' })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getAllByRole('tab').slice(-2)).toEqual([
+    screen.getByRole('tab', { name: 'Finance' }),
+    screen.getByRole('tab', { name: 'History' }),
+  ]);
+  expect(screen.getByRole('tab', { name: 'Academic' })).toHaveAttribute(
+    'href',
+    '/student/profile?view=academic&search=Riya'
+  );
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Related modules' }));
+  const menu = within(screen.getByRole('menu'));
+  expect(menu.getAllByRole('menuitem')).toHaveLength(1);
+  const communications = menu.getByRole('menuitem', { name: 'Communications Coming soon' });
+  expect(communications).toBeVisible();
+  expect(communications).toHaveAttribute('aria-disabled', 'true');
+  expect(communications).not.toHaveAttribute('href');
+  fireEvent.click(communications);
+  await user.keyboard('{ArrowDown}{Enter}');
+  expect(profileNavigation.push).not.toHaveBeenCalled();
+  expect(screen.getByRole('menu')).toBeVisible();
+  await user.keyboard('{Escape}');
+  await user.click(screen.getByRole('tab', { name: 'Attendance' }));
+  expect(await screen.findByRole('tabpanel', { name: 'Attendance' })).toHaveTextContent(
+    'Attendance content'
+  );
+  expect(screen.queryByText('Finance content')).not.toBeInTheDocument();
 });
 
 it('explains each saved overview section through keyboard-accessible help without changing student context', async () => {
@@ -171,8 +367,7 @@ it('explains each saved overview section through keyboard-accessible help withou
   const overview = screen.getByRole('tab', { name: 'Overview' });
   const user = userEvent.setup();
   const sections = [
-    ['Student Details', 'Saved date of birth, calculated age and gender for this student.'],
-    ['Parents & Contact', 'Saved parents, optional other guardian and the main school contact.'],
+    ['Student Details', 'Saved personal, academic and family contact information.'],
     [
       'Admission & Onboarding',
       'Linked admission, enrollment activation and portal credential status',
@@ -205,7 +400,7 @@ it('keeps a missing source and absent contact values empty instead of inventing 
   expect(screen.queryByText('Meera Patel')).not.toBeInTheDocument();
 });
 
-it('keeps the saved academic context in the identity header across profile tabs', async () => {
+it('shows the saved academic year in the summary rather than inferring the current year', async () => {
   mswServer.use(
     http.get(profilePath, () =>
       HttpResponse.json({
@@ -225,13 +420,15 @@ it('keeps the saved academic context in the identity header across profile tabs'
     )
   );
   renderStudentProfile();
-  const context = await screen.findByRole('region', { name: 'Academic context' });
-  expect(context).toHaveTextContent('2025–2026');
-  expect(context.closest('[role="tabpanel"]')).toBeNull();
+  const summary = await screen.findByRole('region', { name: 'Student Details' });
+  expect(summary).toHaveTextContent('2025–2026');
+  expect(screen.getByRole('region', { name: 'Student identity' })).not.toHaveTextContent(
+    '2025–2026'
+  );
   expect(screen.getAllByText('Academic year')).toHaveLength(1);
   await userEvent.click(screen.getByRole('tab', { name: 'Details' }));
   expect(await screen.findByText('No Registration form available')).toBeVisible();
-  expect(screen.getByRole('region', { name: 'Academic context' })).toHaveTextContent('2025–2026');
+  expect(screen.getByRole('region', { name: 'Student identity' })).toBeVisible();
 });
 
 it.each([
@@ -262,12 +459,25 @@ it.each([
   );
   renderStudentProfile(profileStudentId, ['Students.Records.StudentList.View', permission]);
   const activity = await screen.findByRole('region', { name: 'Admission & Onboarding' });
-  expect(within(activity).getByRole('link', { name: action })).toHaveAttribute(
-    'href',
-    expect.stringContaining(permission.includes('Onboarding') ? 'case=case-1' : 'application-1')
-  );
+  const milestones = within(activity).getByRole('table', { name: 'Admission & Onboarding' });
+  expect(within(milestones).getByRole('rowheader', { name: 'Enrollment activated' })).toBeVisible();
+  if (action === 'View Admission') {
+    await userEvent.click(within(activity).getByRole('button', { name: action }));
+    const drawer = screen.getByRole('dialog', { name: 'Admission application' });
+    expect(drawer).toHaveAttribute('data-presentation', 'drawer');
+    expect(drawer).toHaveTextContent('application-1');
+    expect(profileNavigation.push).not.toHaveBeenCalled();
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Close application' }));
+    expect(drawer).not.toBeInTheDocument();
+    expect(activity).toBeVisible();
+  } else {
+    expect(within(activity).getByRole('link', { name: action })).toHaveAttribute(
+      'href',
+      expect.stringContaining('case=case-1')
+    );
+  }
   expect(
-    within(activity).queryByRole('link', {
+    within(activity).queryByRole(action === 'View Admission' ? 'link' : 'button', {
       name: action === 'View Admission' ? 'Continue Onboarding' : 'View Admission',
     })
   ).not.toBeInTheDocument();

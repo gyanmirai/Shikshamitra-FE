@@ -6,6 +6,7 @@ import { Iconify } from 'src/components/iconify';
 import { useRef, useState, useEffect } from 'react';
 import { Scrollbar } from 'src/components/scrollbar';
 import { FormSlider } from 'src/components/form-slider';
+import { useResponsive } from 'src/hooks/use-responsive';
 import CustomStepper from 'src/components/custom-stepper';
 import { EmptyContent } from 'src/components/empty-content';
 import { Box, Stack, Button, Typography } from '@mui/material';
@@ -26,6 +27,7 @@ export function StudentRegistrationFormLayout({
   onValidateStep,
   children,
   initialSectionId,
+  onStepChange,
 }: {
   stepper: boolean;
   sections: AdmissionFormSection[];
@@ -36,7 +38,9 @@ export function StudentRegistrationFormLayout({
   onValidateStep?: (sectionIds: string[]) => Promise<boolean | string>;
   children: (sectionIds?: Set<string>) => ReactNode;
   initialSectionId?: string;
+  onStepChange?: (sectionId: string) => void;
 }) {
+  const desktop = useResponsive('up', 'lg');
   const [selection, setSelection] = useState<{ id?: string; backwards?: boolean }>(() => {
     const initialSection = sections.find((section) => section.id === initialSectionId);
     return { id: initialSection ? getSectionStepId(initialSection) : undefined };
@@ -53,15 +57,20 @@ export function StudentRegistrationFormLayout({
     steps.findIndex((step) => step.id === selection.id)
   );
   const active = steps[activeIndex];
+  const activeSectionId = active?.sections[0]?.section.id;
+  useEffect(() => {
+    if (stepper && activeSectionId) onStepChange?.(activeSectionId);
+  }, [activeSectionId, onStepChange, stepper]);
   const previousStep = useRef(active?.id);
   useEffect(() => {
     if (previousStep.current !== active?.id && stepper && !focusRequested.current) {
-      formRoot.current
-        ?.querySelector<HTMLElement>('[aria-current="step"]')
-        ?.scrollIntoView?.({ block: 'start', inline: 'nearest' });
+      const target = desktop
+        ? formRoot.current
+        : formRoot.current?.querySelector<HTMLElement>('[aria-current="step"]');
+      target?.scrollIntoView?.({ block: 'start', inline: 'nearest' });
     }
     previousStep.current = active?.id;
-  }, [active?.id, stepper]);
+  }, [active?.id, desktop, stepper]);
   const invalidSteps = steps.map((step) =>
     step.sections.some(({ section }) =>
       Object.entries(errors).some(
@@ -136,72 +145,96 @@ export function StudentRegistrationFormLayout({
   };
   if (!active) return <EmptyContent title="No visible form fields" />;
   if (!stepper) return <Box ref={formRoot}>{children()}</Box>;
+  const StepNavigation = desktop ? Box : Scrollbar;
   return (
-    <Stack ref={formRoot} spacing={2} sx={{ minWidth: 0 }}>
+    <Stack
+      ref={formRoot}
+      direction={{ xs: 'column', lg: 'row' }}
+      spacing={2}
+      sx={{ flex: '1 0 auto', minWidth: 0 }}
+    >
       <Box
         component="nav"
         aria-label="Form Steps"
         sx={{
           minWidth: 0,
-          py: 1,
-          borderBottom: 1,
+          py: { xs: 1, lg: 0 },
+          flexShrink: 0,
+          width: { lg: 250 },
+          borderBottom: { xs: 1, lg: 0 },
+          borderInlineEnd: (theme) => ({
+            lg: `1px solid ${(theme.vars ?? theme).palette.divider}`,
+          }),
           borderColor: 'divider',
-          '& .MuiStepper-root': { minWidth: steps.length * 100 },
-          '& .MuiStepLabel-label': { typography: 'caption' },
-          '& .MuiStepIcon-root.Mui-active': { color: 'primary.main' },
+          '& .MuiStepper-horizontal': { minWidth: steps.length * 100 },
+          '& .MuiStepper-horizontal .MuiStepLabel-label': { typography: 'caption' },
+          '& .MuiStepper-vertical .MuiStepLabel-label.Mui-active': {
+            color: 'primary.main',
+            fontWeight: 'fontWeightBold',
+          },
+          '& .MuiStepper-vertical .MuiStepConnector-root': { marginInlineStart: 2.75 },
+          '& .MuiStepper-vertical .MuiStepConnector-line': {
+            minHeight: (theme) => theme.spacing(5),
+            borderInlineStartWidth: 2,
+          },
         }}
       >
-        <Scrollbar sx={{ flexGrow: 0 }}>
+        <StepNavigation>
           <CustomStepper
             ariaLabel="Student registration form steps"
             steps={steps.map((step) => step.name)}
             activeStep={activeIndex}
+            orientation={desktop ? 'vertical' : 'horizontal'}
             stepStates={steps.map((_, index) => (invalidSteps[index] ? 'error' : 'pending'))}
             disabled={busy || checking}
             onStepClick={changeStep}
           />
-        </Scrollbar>
+        </StepNavigation>
       </Box>
-      <FormSlider
-        step={activeIndex}
-        stepKey={active.id}
-        steps={steps}
-        appear={selection.id === active.id && selection.backwards !== undefined}
-        isBackClick={selection.backwards === true}
-        containerProps={{ sx: { p: 0, height: 'auto', minWidth: 0, overflowX: 'clip' } }}
-      >
-        <Box>{children(new Set(active.sections.map(({ section }) => section.id)))}</Box>
-      </FormSlider>
-      <Stack
-        direction="row"
-        spacing={1}
-        alignItems="center"
-        justifyContent="space-between"
-        sx={{ borderTop: 1, borderColor: 'divider', pt: 2 }}
-      >
-        <Button
-          type="button"
-          color="inherit"
-          variant="outlined"
-          disabled={busy || checking || activeIndex === 0}
-          startIcon={<Iconify icon={GlobalIcons.back} />}
-          onClick={() => changeStep(activeIndex - 1)}
+      <Stack spacing={2} sx={{ flex: 1, minWidth: 0 }}>
+        <FormSlider
+          step={activeIndex}
+          stepKey={active.id}
+          steps={steps}
+          appear={selection.id === active.id && selection.backwards !== undefined}
+          isBackClick={selection.backwards === true}
+          containerProps={{
+            sx: { p: 0, height: 'auto', flex: '1 0 auto', minWidth: 0, overflowX: 'clip' },
+          }}
         >
-          Back
-        </Button>
-        <Typography variant="caption" color="text.secondary" aria-live="polite">
-          Step {activeIndex + 1} of {steps.length}
-        </Typography>
-        <Button
-          type="button"
-          color="inherit"
-          variant="outlined"
-          disabled={busy || checking || activeIndex === steps.length - 1}
-          endIcon={<Iconify icon={GlobalIcons.back} sx={{ transform: 'rotate(180deg)' }} />}
-          onClick={() => changeStep(activeIndex + 1)}
+          <Box>{children(new Set(active.sections.map(({ section }) => section.id)))}</Box>
+        </FormSlider>
+        <Stack
+          direction="row"
+          spacing={1}
+          alignItems="center"
+          justifyContent="space-between"
+          sx={{ borderTop: 1, borderColor: 'divider', pt: 2 }}
         >
-          Next
-        </Button>
+          <Button
+            type="button"
+            color="inherit"
+            variant="outlined"
+            disabled={busy || checking || activeIndex === 0}
+            startIcon={<Iconify icon={GlobalIcons.back} />}
+            onClick={() => changeStep(activeIndex - 1)}
+          >
+            Back
+          </Button>
+          <Typography variant="caption" color="text.secondary" aria-live="polite">
+            Step {activeIndex + 1} of {steps.length}
+          </Typography>
+          <Button
+            type="button"
+            color="inherit"
+            variant="outlined"
+            disabled={busy || checking || activeIndex === steps.length - 1}
+            endIcon={<Iconify icon={GlobalIcons.back} sx={{ transform: 'rotate(180deg)' }} />}
+            onClick={() => changeStep(activeIndex + 1)}
+          >
+            Next
+          </Button>
+        </Stack>
       </Stack>
     </Stack>
   );

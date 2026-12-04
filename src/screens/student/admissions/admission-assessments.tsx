@@ -68,7 +68,8 @@ export default function AdmissionAssessmentsScreen() {
   const listError = scopes.isError || applicants.isError;
   const retryList = scopes.isError ? scopes.refetch : applicants.refetch;
   const [details, setDetails] = useState<AssessmentRosterItem | null>(null);
-  const [applicationId, setApplicationId] = useState<string | null>(null);
+  const [selectedApplicationId, setApplicationId] = useState<string | null>(null);
+  const applicationId = workbench.linkedApplicationId || selectedApplicationId;
   const [viewingSlotId, setViewingSlotId] = useState<string | null>(null);
   const [action, setAction] = useState<{
     row: AssessmentRosterItem;
@@ -443,8 +444,11 @@ export default function AdmissionAssessmentsScreen() {
           key={applicationId}
           applicationId={applicationId}
           presentation="drawer"
-          returnTo={workbench.href({})}
-          onClose={() => setApplicationId(null)}
+          returnTo={workbench.href({ application: undefined })}
+          onClose={() => {
+            setApplicationId(null);
+            if (workbench.linkedApplicationId) updateWorkbench({ application: undefined }, true);
+          }}
         />
       )}
       {action?.action === 'continue' && (

@@ -26,6 +26,7 @@ export type AttendanceDaily = {
   status: number;
   late: boolean;
   halfDay: boolean;
+  hasApprovedLeave?: boolean;
   remarks?: string;
   expected: boolean;
   exclusionReason?: string;

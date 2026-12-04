@@ -45,6 +45,7 @@ export const buildDirectoryColumns = ({
           hasPhoto={!compact && row.hasPhoto && !row.maskedFields?.includes('Identity')}
           alt={directoryStudentName(row as StudentDirectoryItem)}
           lazy
+          showPhotoSkeleton={!compact}
           sx={{
             display: compact ? 'none' : 'flex',
             width: 32,
@@ -148,11 +149,12 @@ export const buildDirectoryColumns = ({
         <AdaptiveThreeDotsActions
           actions={actions}
           moreLabel={`More actions for ${directoryStudentName(row as StudentDirectoryItem)}`}
+          moreTooltip="More actions"
           directActionLimit={2}
           collapseOnOverflow={false}
           placement="right-top"
           sx={{
-            justifyContent: 'flex-end',
+            justifyContent: 'flex-start',
             gap: { xs: 0.5, sm: 1 },
             '& .MuiIconButton-root': {
               width: { xs: 44, sm: 30 },

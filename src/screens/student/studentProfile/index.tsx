@@ -16,8 +16,12 @@ import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import StudentDirectory from 'src/screens/student/records/student-directory';
 import SchoolExitDrawer from 'src/screens/student/records/school-exit-drawer';
 import { studentPaths, studentPermissions } from 'src/constants/student-menu';
-import { recordsQueryUrl } from 'src/screens/student/records/records-url-state';
 import { directoryStudentName } from 'src/screens/student/records/student-directory-columns';
+import {
+  recordsQueryUrl,
+  financeProfileQueryReset,
+  academicProfileQueryReset,
+} from 'src/screens/student/records/records-url-state';
 
 import Finance from './finance';
 import Library from './libraray';
@@ -133,6 +137,8 @@ export function StudentProfile() {
       edit: view === 'details' ? 'details' : undefined,
       section: undefined,
       tab: undefined,
+      ...academicProfileQueryReset,
+      ...financeProfileQueryReset,
     });
   const listHref = recordsQueryUrl(studentPaths.records.studentList, params.toString(), {
     student: undefined,
@@ -140,6 +146,8 @@ export function StudentProfile() {
     section: undefined,
     tab: undefined,
     edit: undefined,
+    ...academicProfileQueryReset,
+    ...financeProfileQueryReset,
   });
   if (studentId)
     return (
@@ -187,7 +195,8 @@ export function StudentProfile() {
                   ? [
                       {
                         id: 'edit-details',
-                        label: `Edit Details for ${directoryStudentName(row)}`,
+                        label: 'Edit Details',
+                        ariaLabel: `Edit Details for ${directoryStudentName(row)}`,
                         icon: GlobalIcons.edit,
                         href: profileActionHref(row.studentId, 'details'),
                       },
@@ -197,7 +206,8 @@ export function StudentProfile() {
                   ? [
                       {
                         id: 'attendance-history',
-                        label: `Attendance History for ${directoryStudentName(row)}`,
+                        label: 'Attendance History',
+                        ariaLabel: `Attendance History for ${directoryStudentName(row)}`,
                         icon: 'mdi:calendar-check-outline',
                         href: profileActionHref(row.studentId, 'attendance'),
                       },

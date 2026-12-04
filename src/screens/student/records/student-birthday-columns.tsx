@@ -1,8 +1,10 @@
 import type { IColumn } from 'src/components/customizabaleTable/types';
 
 import { RouterLink } from 'src/routes/components';
+import { shikshaMitraToast } from 'src/components/toast';
 import { studentPaths } from 'src/constants/student-menu';
 import { Link, Stack, Avatar, Typography } from '@mui/material';
+import ThreeDotsActions from 'src/components/three-dots-actions';
 
 import { recordsQueryUrl } from './records-url-state';
 import { formatBirthdayDate } from './student-birthday-filters';
@@ -80,6 +82,29 @@ export function birthdayColumns(canViewProfile: boolean): IColumn[] {
       isSort: false,
       render: (value: string) => (
         <time dateTime={value}>{formatBirthdayDate(value, 'DD MMM YYYY')}</time>
+      ),
+    },
+    {
+      id: 'actions',
+      label: 'Actions',
+      minWidth: 84,
+      sticky: true,
+      stickyPosition: 'right',
+      isFilter: false,
+      isSort: false,
+      render: (_, row) => (
+        <ThreeDotsActions
+          showThreeDots={false}
+          directActions={[
+            {
+              id: 'birthday-wish',
+              icon: 'mdi:bell-outline',
+              label: 'Send birthday wish (coming soon)',
+              ariaLabel: `Send birthday wish to ${row.studentName} (coming soon)`,
+              onClick: () => shikshaMitraToast.info({ message: 'Birthday wishes are coming soon.' }),
+            },
+          ]}
+        />
       ),
     },
   ];

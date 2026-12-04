@@ -149,6 +149,8 @@ export const studentRecordChangesApi = api.injectEndpoints({
         standardId?: string;
         divisionId?: string;
         status?: string;
+        createdFrom?: string;
+        createdBefore?: string;
         skipCount?: number;
         maxResultCount?: number;
       }

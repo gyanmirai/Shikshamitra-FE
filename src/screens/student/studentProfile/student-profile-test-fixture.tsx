@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { AlertProps } from '@mui/material';
 import type { StudentRecordProfile } from 'src/redux/student/student-profile-types';
 
@@ -13,9 +14,11 @@ import { createTheme } from 'src/theme/create-theme';
 import { render, cleanup } from '@testing-library/react';
 import globalState from 'src/redux/globalState/globalSlice';
 import auth, { setPermissions } from 'src/redux/auth/authSlice';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { clearCachedAuthSession } from 'src/redux/session-cache';
 import confirmPopup from 'src/redux/confirmPopup/confirmPopupSlice';
 import { defaultSettings } from 'src/components/settings/config-settings';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 
 import Document from './document';
 import { StudentProfileView } from './student-profile-view';
@@ -45,7 +48,7 @@ vi.mock('next/navigation', async () => {
           () => profileNavigation.query
         )
       ),
-    useRouter: () => ({ push: profileNavigation.push }),
+    useRouter: () => ({ push: profileNavigation.push, replace: profileNavigation.push }),
     usePathname: () => '/student/profile',
   };
 });
@@ -158,11 +161,7 @@ const createProfileTestStore = () =>
     middleware: (defaults) => defaults().concat(api.middleware),
   });
 const stores: ReturnType<typeof createProfileTestStore>[] = [];
-export function renderStudentProfile(
-  studentId = profileStudentId,
-  permissions = ['Students.Records.StudentList.View', 'Students.Admissions.Documents.View'],
-  academicYearContext?: ProfileAcademicYearContext
-) {
+export function renderProfileComponent(children: ReactNode, permissions: string[]) {
   clearCachedAuthSession();
   mswServer.use(http.get('*/api/auth/session', () => HttpResponse.json(null)));
   const store = createProfileTestStore();
@@ -178,24 +177,36 @@ export function renderStudentProfile(
   const view = render(
     <Provider store={store}>
       <ThemeProvider theme={createTheme(defaultSettings)}>
-        <StudentProfileDataBoundary studentId={studentId} academicYearContext={academicYearContext}>
-          {(student, refetch) => (
-            <StudentProfileView
-              student={student}
-              refetch={refetch}
-              sections={sections}
-              academicYearContext={academicYearContext}
-            />
-          )}
-        </StudentProfileDataBoundary>
+        <LocalizationProvider dateAdapter={AdapterDayjs}>{children}</LocalizationProvider>
       </ThemeProvider>
     </Provider>
   );
+  return { ...view, dispatch: store.dispatch, getState: store.getState };
+}
+
+export function renderStudentProfile(
+  studentId = profileStudentId,
+  permissions = ['Students.Records.StudentList.View', 'Students.Admissions.Documents.View'],
+  academicYearContext?: ProfileAcademicYearContext,
+  profileSections: Parameters<typeof StudentProfileView>[0]['sections'] = sections
+) {
+  const view = renderProfileComponent(
+    <StudentProfileDataBoundary studentId={studentId} academicYearContext={academicYearContext}>
+      {(student, refetch) => (
+        <StudentProfileView
+          student={student}
+          refetch={refetch}
+          sections={profileSections}
+          academicYearContext={academicYearContext}
+        />
+      )}
+    </StudentProfileDataBoundary>,
+    permissions
+  );
   return {
     ...view,
-    getState: store.getState,
     invalidateProfile: () => {
-      store.dispatch(
+      view.dispatch(
         api.util.invalidateTags([{ type: studentType.student, id: `RECORDS-PROFILE-${studentId}` }])
       );
     },

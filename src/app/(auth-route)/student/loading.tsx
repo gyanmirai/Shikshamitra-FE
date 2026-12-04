@@ -1,10 +1,11 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { Box, Paper, Skeleton, Stack, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
-import { ApplicationWorkspaceSkeleton } from 'src/screens/student/admissions/application-detail/application-workspace-skeleton';
-import OnboardingConfigurationSkeleton from 'src/screens/student/onboarding/onboarding-configuration-skeleton';
+import { studentPaths } from 'src/constants/student-menu';
 import { skeletonReducedMotionSx } from 'src/theme/styles/skeleton';
+import { Box, Paper, Stack, Table, Skeleton, TableRow, TableBody, TableCell, TableHead } from '@mui/material';
+import OnboardingConfigurationSkeleton from 'src/screens/student/onboarding/onboarding-configuration-skeleton';
+import { ApplicationWorkspaceSkeleton } from 'src/screens/student/admissions/application-detail/application-workspace-skeleton';
 
 function PageHeading({ width = 280 }: { width?: number }) {
   return <Stack spacing={0.5} sx={{ mb: 1 }}><Skeleton variant="text" width={width} height={32} /><Skeleton variant="text" width="min(100%, 440px)" height={24} /></Stack>;
@@ -18,20 +19,8 @@ function TablePageSkeleton({ columns = 6, rows = 8, filters = true }: { columns?
       <Paper variant="outlined" sx={{ overflow: 'hidden', flex: 1 }}>
         <Table size="small" aria-label="Student screen loading table">
           <TableHead><TableRow>{Array.from({ length: columns }, (_, index) => <TableCell key={index}><Skeleton width={`${55 + (index % 3) * 12}%`} /></TableCell>)}</TableRow></TableHead>
-          <TableBody>{Array.from({ length: rows }, (_, row) => <TableRow key={row}>{Array.from({ length: columns }, (_, column) => <TableCell key={column}><Skeleton width={`${60 + ((row + column) % 3) * 12}%`} /></TableCell>)}</TableRow>)}</TableBody>
+          <TableBody>{Array.from({ length: rows }, (_row, row) => <TableRow key={row}>{Array.from({ length: columns }, (_, column) => <TableCell key={column}><Skeleton width={`${60 + ((row + column) % 3) * 12}%`} /></TableCell>)}</TableRow>)}</TableBody>
         </Table>
-      </Paper>
-    </Stack>
-  );
-}
-
-function ReportPageSkeleton() {
-  return (
-    <Stack spacing={1} role="status" aria-label="Loading Student Reports" aria-busy sx={{ minWidth: 0, ...skeletonReducedMotionSx }}>
-      <Skeleton variant="rounded" width={280} height={40} />
-      <Skeleton variant="rounded" width={440} height={40} />
-      <Paper variant="outlined" sx={{ p: 2, display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 2 }}>
-        {Array.from({ length: 24 }, (_, index) => <Skeleton key={index} variant="rounded" height={18} sx={{ width: '100%' }} />)}
       </Paper>
     </Stack>
   );
@@ -71,8 +60,15 @@ export default function Loading() {
   const pathname = usePathname() ?? '/student';
   const path = pathname.replace(/\/$/, '');
 
-  if (path === '/student/reports' || path === '/student/records/reports') return <ReportPageSkeleton />;
-  if (path === '/student/profile' || path === '/student/records/directory') return <TablePageSkeleton columns={6} rows={10} filters />;
+  const { studentList, studentICard, certificates, reports } = studentPaths.records;
+
+  if (
+    path === '/student/records' ||
+    path.startsWith('/student/records/') ||
+    [studentList, studentICard, certificates, reports].includes(path)
+  ) {
+    return null;
+  }
   if (path === '/student/dashboard' || path === '/student/overview') return <DashboardSkeleton />;
   if (path === '/student/onboarding' || path === '/student/onboarding/setup') {
     return <OnboardingConfigurationSkeleton settings={false} embedded={false} />;
@@ -88,9 +84,7 @@ export default function Loading() {
   if (path.startsWith('/student/admissions')) return <TablePageSkeleton columns={5} rows={7} filters />;
   if (path.startsWith('/student/attendance/take-attendance')) return <TablePageSkeleton columns={7} rows={8} filters />;
   if (path.startsWith('/student/attendance/')) return <TablePageSkeleton columns={5} rows={7} filters />;
-  if (path.startsWith('/student/records/birthdays') || path.startsWith('/student/records/houses')) return <TablePageSkeleton columns={5} rows={8} filters />;
-  if (path.startsWith('/student/records/')) return <TablePageSkeleton columns={6} rows={7} filters />;
-  if (path === '/student/certificates' || path === '/student/student-i-card' || path === '/student/student-sibling') return <TablePageSkeleton columns={5} rows={8} filters />;
+  if (path === '/student/student-sibling') return <TablePageSkeleton columns={5} rows={8} filters />;
   if (path.startsWith('/student/upload-')) return <FormPageSkeleton />;
 
   return <TablePageSkeleton columns={4} rows={6} filters={false} />;

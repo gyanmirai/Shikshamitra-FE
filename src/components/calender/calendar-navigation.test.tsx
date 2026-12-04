@@ -10,8 +10,8 @@ import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 
 import CommonCalender from './index';
 
-function renderCalendar(props: Partial<React.ComponentProps<typeof CommonCalender>> = {}) {
-  return render(
+function calendarElement(props: Partial<React.ComponentProps<typeof CommonCalender>> = {}) {
+  return (
     <Provider store={store}>
       <ThemeProvider theme={createTheme(defaultSettings)}>
         <LocalizationProvider dateAdapter={AdapterDayjs}>
@@ -26,6 +26,10 @@ function renderCalendar(props: Partial<React.ComponentProps<typeof CommonCalende
       </ThemeProvider>
     </Provider>
   );
+}
+
+function renderCalendar(props?: Partial<React.ComponentProps<typeof CommonCalender>>) {
+  return render(calendarElement(props));
 }
 
 describe('shared calendar navigation', () => {
@@ -47,6 +51,17 @@ describe('shared calendar navigation', () => {
     expect(await screen.findByRole('button', { name: 'Next week' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Week' })).toHaveAttribute('aria-pressed', 'true');
     expect(datesSet.mock.lastCall?.[0].view.type).toBe('timeGridWeek');
+  });
+
+  it('switches an existing month to its agenda view when the configured view changes', async () => {
+    const event = { id: 'attendance', title: 'Present', start: '2026-10-15', allDay: true };
+    const datesSet = vi.fn();
+    const view = renderCalendar({ data: [event], datesSet });
+    expect(await screen.findByText('Present')).toBeVisible();
+    view.rerender(calendarElement({ data: [event], initialView: 'listMonth', datesSet }));
+    expect(await screen.findByRole('columnheader', { name: 'Event' })).toBeInTheDocument();
+    expect(datesSet.mock.lastCall?.[0].view.type).toBe('listMonth');
+    expect(datesSet.mock.lastCall?.[0].view.currentStart.getMonth()).toBe(9);
   });
 
   it('retains event selection and keyboard access to the date chooser', async () => {

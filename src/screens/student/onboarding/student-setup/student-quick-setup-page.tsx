@@ -620,7 +620,7 @@ export default function StudentQuickSetupPage({
                     flexDirection: 'column',
                   }}
                 >
-                  <StudentQuickSetupAcademic editor={editor} compact overview />
+                  <StudentQuickSetupAcademic editor={editor} overview />
                 </Box>
                 <Box
                   id="quick-setup-login"

@@ -1,10 +1,16 @@
+import { useState } from 'react';
 import { http, HttpResponse } from 'msw';
 import { mswServer } from 'src/test/mswServer';
 import { it, vi, expect, describe } from 'vitest';
 import { shikshaMitraToast } from 'src/components/toast';
 import { screen, within, waitFor, fireEvent } from '@testing-library/react';
 
-import { profilePath, studentProfile, renderStudentProfile } from './student-profile-test-fixture';
+import {
+  profilePath,
+  studentProfile,
+  renderStudentProfile,
+  renderProfileComponent,
+} from './student-profile-test-fixture';
 
 const year = 'ad400005-0000-4000-8000-000000000001';
 const divisionPath = '*/api/students/records/changes/students/:studentId/division-change';
@@ -17,7 +23,6 @@ const profile = {
   ...studentProfile,
   academicYearId: year,
   recordsAccess: 'Full',
-  placementEditable: true,
   enrollmentHistory: [{ id: 'enrollment', academicYearId: year, isActive: true }],
 };
 const options = {
@@ -40,7 +45,6 @@ function mockProfile(overrides = {}) {
 }
 
 async function fillDivisionRequest() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Change division' }));
   const drawer = within(await screen.findByRole('dialog', { name: 'Change Division' }));
   expect(await drawer.findByText('Grade 5')).toBeVisible();
   expect(drawer.getByText('7')).toBeVisible();
@@ -54,14 +58,36 @@ async function fillDivisionRequest() {
   return drawer;
 }
 
-describe('Student Profile division change', () => {
+async function renderDivisionDialog() {
+  const { StudentDivisionChangeDialog } = await import('./student-division-change-dialog');
+  const submitted = vi.fn();
+  function DivisionDialog() {
+    const [open, setOpen] = useState(true);
+    return (
+      open && (
+        <StudentDivisionChangeDialog
+          studentId={profile.studentId}
+          academicYearId={year}
+          onClose={() => setOpen(false)}
+          onSubmitted={(change) => {
+            submitted(change);
+            setOpen(false);
+          }}
+        />
+      )
+    );
+  }
+  renderProfileComponent(<DivisionDialog />, changesPermissions);
+  return submitted;
+}
+
+describe('Student Setup division change dialog', () => {
   it('explains missing alternate divisions with an info toast and a close-only dialog', async () => {
     const info = vi.spyOn(shikshaMitraToast, 'info').mockReturnValue('no-alternate-divisions');
     try {
       mockProfile();
       mswServer.use(http.get(divisionPath, () => HttpResponse.json({ ...options, divisions: [] })));
-      renderStudentProfile(studentProfile.studentId, changesPermissions);
-      fireEvent.click(await screen.findByRole('button', { name: 'Change division' }));
+      await renderDivisionDialog();
       const dialog = within(await screen.findByRole('dialog', { name: 'Change Division' }));
       expect(await dialog.findByText('Grade 5')).toBeVisible();
       expect(info).toHaveBeenCalledExactlyOnceWith({
@@ -77,7 +103,7 @@ describe('Student Profile division change', () => {
     }
   });
 
-  it('submits only a division, reason, and request safeguards, then links to pending review', async () => {
+  it('submits only a division, reason, and request safeguards and reports pending review', async () => {
     mockProfile();
     let submission: unknown;
     mswServer.use(
@@ -86,40 +112,35 @@ describe('Student Profile division change', () => {
         return HttpResponse.json({ id: 'pending-division', status: 'Pending' });
       })
     );
-    renderStudentProfile(studentProfile.studentId, changesPermissions);
+    const submitted = await renderDivisionDialog();
     const drawer = await fillDivisionRequest();
     fireEvent.click(drawer.getByRole('button', { name: 'Submit' }));
 
-    const request = await screen.findByRole('link', { name: 'View division change request' });
-    expect(request.getAttribute('href')).toContain('request=pending-division');
+    await waitFor(() =>
+      expect(submitted).toHaveBeenCalledWith({ id: 'pending-division', status: 'Pending' })
+    );
     expect(submission).toEqual({
       divisionId: 'division-b',
       reason: 'Balance the class groups',
       expectedSnapshot: 'placement-token',
       clientKey: expect.any(String),
     });
-    expect(screen.getByText('Grade 5 · A')).toBeVisible();
   });
 
-  it('refreshes the saved profile after an immediately applied change', async () => {
+  it('reports an immediately applied change to the caller', async () => {
     mockProfile();
-    let applied = false;
     mswServer.use(
-      http.get(profilePath, () =>
-        HttpResponse.json({
-          data: applied ? { ...profile, divisionId: 'division-b', divisionName: 'B' } : profile,
-        })
-      ),
-      http.post(divisionPath, () => {
-        applied = true;
-        return HttpResponse.json({ id: 'applied-division', status: 'Applied' });
-      })
+      http.post(divisionPath, () =>
+        HttpResponse.json({ id: 'applied-division', status: 'Applied' })
+      )
     );
-    renderStudentProfile(studentProfile.studentId, changesPermissions);
+    const submitted = await renderDivisionDialog();
     const drawer = await fillDivisionRequest();
     fireEvent.click(drawer.getByRole('button', { name: 'Submit' }));
 
-    expect(await screen.findByText('Grade 5 · B')).toBeVisible();
+    await waitFor(() =>
+      expect(submitted).toHaveBeenCalledWith({ id: 'applied-division', status: 'Applied' })
+    );
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Change Division' })).not.toBeInTheDocument()
     );
@@ -145,7 +166,7 @@ describe('Student Profile division change', () => {
           : HttpResponse.json({ id: 'division-after-refresh', status: 'Pending' });
       })
     );
-    renderStudentProfile(studentProfile.studentId, changesPermissions);
+    const submitted = await renderDivisionDialog();
     const drawer = await fillDivisionRequest();
     fireEvent.click(drawer.getByRole('button', { name: 'Submit' }));
     fireEvent.click(await drawer.findByRole('button', { name: 'Refresh options' }));
@@ -159,7 +180,9 @@ describe('Student Profile division change', () => {
     fireEvent.mouseDown(select);
     fireEvent.click(await screen.findByRole('option', { name: 'B' }));
     fireEvent.click(drawer.getByRole('button', { name: 'Submit' }));
-    expect(await screen.findByRole('link', { name: 'View division change request' })).toBeVisible();
+    await waitFor(() =>
+      expect(submitted).toHaveBeenCalledWith({ id: 'division-after-refresh', status: 'Pending' })
+    );
     expect(postedSnapshot).toBe('fresh-token');
   });
 
@@ -168,34 +191,27 @@ describe('Student Profile division change', () => {
     mswServer.use(
       http.get(divisionPath, () => HttpResponse.json({ ...options, academicYearId: 'other-year' }))
     );
-    renderStudentProfile(studentProfile.studentId, changesPermissions);
-    fireEvent.click(await screen.findByRole('button', { name: 'Change division' }));
+    await renderDivisionDialog();
     const drawer = within(await screen.findByRole('dialog', { name: 'Change Division' }));
     expect(await drawer.findByText(/current enrollment year/)).toBeVisible();
     expect(drawer.getByRole('button', { name: 'Submit' })).toBeDisabled();
     expect(drawer.queryByRole('combobox')).not.toBeInTheDocument();
   });
+});
 
-  it('hides the action when the selected profile year differs from the response year', async () => {
-    mockProfile();
-    renderStudentProfile(studentProfile.studentId, changesPermissions, { id: 'archived-year' });
-    expect(await screen.findByText('Grade 5 · A')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Change division' })).not.toBeInTheDocument();
-  });
-
-  it.each([
-    { overrides: { enrollmentHistory: [] }, permissions: changesPermissions },
-    { overrides: {}, permissions: changesPermissions.slice(0, 2) },
-    { overrides: {}, permissions: [changesPermissions[0], changesPermissions[2]] },
-    { overrides: { placementEditable: false }, permissions: changesPermissions },
-    { overrides: { status: 7 }, permissions: changesPermissions },
-  ])(
-    'hides the action when enrollment, placement access, or a grant is missing %#',
-    async ({ overrides, permissions }) => {
-      mockProfile(overrides);
-      renderStudentProfile(studentProfile.studentId, permissions);
-      expect(await screen.findByText('Grade 5 · A')).toBeVisible();
-      expect(screen.queryByRole('button', { name: 'Change division' })).not.toBeInTheDocument();
-    }
+it('shows placement in Student Profile without opening or requesting division-change options', async () => {
+  mockProfile();
+  const readOptions = vi.fn();
+  mswServer.use(
+    http.get(divisionPath, () => {
+      readOptions();
+      return HttpResponse.json({ data: options });
+    })
   );
+  renderStudentProfile(profile.studentId, changesPermissions);
+  expect(await screen.findByText('Grade 5 · A')).toBeVisible();
+  fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+  await screen.findByText('No Registration form available');
+  expect(screen.queryByRole('button', { name: 'Change division' })).not.toBeInTheDocument();
+  expect(readOptions).not.toHaveBeenCalled();
 });

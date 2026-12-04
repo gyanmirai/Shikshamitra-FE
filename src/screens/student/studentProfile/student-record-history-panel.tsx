@@ -1,36 +1,40 @@
+import type { Dayjs } from 'dayjs';
+import type { IColumn } from 'src/components/customizabaleTable/types';
 import type { StudentRecordProfile } from 'src/redux/student/student-profile-types';
 import type { RecordChange } from 'src/redux/student/records/student-record-changes-api';
 import type { RecordRegistrationSource } from 'src/redux/student/records/student-record-details-api';
 
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
-import { useId, useRef, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
+import { DatePicker } from '@mui/x-date-pickers';
 import { Scrollbar } from 'src/components/scrollbar';
 import { EmptyContent } from 'src/components/empty-content';
 import { fDateTime, formatStr } from 'src/utils/format-time';
 import { StudentFeedback } from 'src/components/student-feedback';
+import CustomizableTable from 'src/components/customizabaleTable';
 import { FormSectionCard } from 'src/components/form-section-card';
+import { useId, useRef, useMemo, useState, useCallback } from 'react';
 import { recordFieldLabel } from 'src/screens/student/records/record-diff';
 import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
+import DatePickerCalendarHeader from 'src/components/date-picker-calendar-header';
+import { DetailGrid, DetailField, DetailSection } from 'src/components/detail-view';
 import { useProfileChangeDiff } from 'src/screens/student/records/student-record-change-diff';
+import { TableOverflowText } from 'src/components/customizabaleTable/components/TableOverflowText';
 import { useGetStudentRecordChangeQuery } from 'src/redux/student/records/student-record-changes-api';
 import {
+  Box,
   Stack,
   Drawer,
   Button,
   Divider,
   Skeleton,
+  ButtonBase,
   IconButton,
   Pagination,
   Typography,
 } from '@mui/material';
-import {
-  ActivityHistoryTimeline,
-  ActivityHistorySkeleton,
-} from 'src/screens/student/components/activity-history-timeline';
 
-import { ProfileValues } from './student-profile-overview';
 import { PROFILE_SECTIONS } from './student-record-profile-model';
 import { useStudentDrawerExit } from '../components/use-student-drawer-exit';
 
@@ -47,10 +51,49 @@ function changeSectionLabel(change: RecordChange) {
 
 function changeStatusColor(status: string) {
   if (status === 'Applied') return 'success' as const;
-  if (status === 'Conflict') return 'warning' as const;
+  if (status === 'Conflict' || status === 'Pending') return 'warning' as const;
   if (status === 'Rejected') return 'error' as const;
   return 'default' as const;
 }
+
+const auditColumns: IColumn[] = [
+  {
+    id: 'reason',
+    label: 'Reason',
+    minWidth: 200,
+    render: (reason: string) => (
+      <TableOverflowText variant="body2" color="text.secondary" lines={2}>
+        {reason}
+      </TableOverflowText>
+    ),
+  },
+  {
+    id: 'occurredAt',
+    label: 'Date & time',
+    minWidth: 155,
+    render: (value: string) =>
+      Number.isFinite(Date.parse(value)) ? (
+        <Box
+          component="time"
+          dateTime={value}
+          sx={{ color: 'text.secondary', whiteSpace: 'nowrap' }}
+        >
+          {fDateTime(value, formatStr.split.dateTime)}
+        </Box>
+      ) : (
+        '—'
+      ),
+  },
+  { id: 'actor', label: 'Submitted by', minWidth: 135, cellSx: { overflowWrap: 'anywhere' } },
+  {
+    id: 'status',
+    label: 'Status',
+    width: 96,
+    sticky: true,
+    stickyPosition: 'right',
+    render: (status: string) => <Label color={changeStatusColor(status)}>{status}</Label>,
+  },
+];
 
 export function StudentRecordHistoryPanel({
   student,
@@ -61,6 +104,8 @@ export function StudentRecordHistoryPanel({
   isFetching = false,
   isError = false,
   onRetry,
+  dateFilter,
+  onDateFilterChange,
   page = 0,
   pageSize = 25,
   totalCount = changes.length,
@@ -74,14 +119,74 @@ export function StudentRecordHistoryPanel({
   isFetching?: boolean;
   isError?: boolean;
   onRetry?: () => void;
+  dateFilter: Dayjs | null;
+  onDateFilterChange: (value: Dayjs | null) => void;
   page?: number;
   pageSize?: number;
   totalCount?: number;
   onPageChange?: (page: number) => void;
 }) {
   const [selection, setSelection] = useState<{ studentId: string; changeId: string } | null>(null);
-  const trigger = useRef<HTMLButtonElement | null>(null);
+  const trigger = useRef<HTMLElement | null>(null);
   const exit = useStudentDrawerExit();
+  const { reopen } = exit;
+  const openChange = useCallback(
+    (changeId: string, opener: Element | null) => {
+      trigger.current = opener instanceof HTMLElement ? opener : null;
+      reopen();
+      setSelection({ studentId: student.studentId, changeId });
+    },
+    [reopen, student.studentId]
+  );
+  const columns = useMemo<IColumn[]>(
+    () => [
+      {
+        id: 'change',
+        label: 'Change',
+        minWidth: 220,
+        rowHeader: true,
+        render: (title: string, { id, section }) => (
+          <ButtonBase
+            tabIndex={-1}
+            disabled={isFetching}
+            aria-label={`View ${section} change history`}
+            aria-haspopup="dialog"
+            onClick={(event) => openChange(id, event.currentTarget.closest('tr'))}
+            sx={{
+              typography: 'subtitle2',
+              display: 'inline',
+              textAlign: 'start',
+              overflowWrap: 'anywhere',
+            }}
+          >
+            {title}
+          </ButtonBase>
+        ),
+      },
+      ...auditColumns,
+    ],
+    [isFetching, openChange]
+  );
+  const rows = useMemo(
+    () =>
+      changes
+        .map((change) => {
+          const section = changeSectionLabel(change);
+          return {
+            id: change.id,
+            change: `${section} ${change.status === 'Applied' ? 'updated' : 'change requested'}`,
+            reason: change.payloadMasked
+              ? 'Details restricted by school policy.'
+              : change.reason || 'No reason recorded',
+            occurredAt: change.creationTime,
+            actor: change.requestedByName ?? 'Staff member',
+            status: change.status,
+            section,
+          };
+        })
+        .sort((a, b) => (Date.parse(b.occurredAt) || 0) - (Date.parse(a.occurredAt) || 0)),
+    [changes]
+  );
   const selectedId =
     canReadChanges && selection?.studentId === student.studentId ? selection.changeId : null;
   const detail = useGetStudentRecordChangeQuery(selectedId ?? '', {
@@ -110,23 +215,43 @@ export function StudentRecordHistoryPanel({
         if (opener?.isConnected && trigger.current === null) opener.focus();
       });
     });
+  const loadingHistory = isLoading || (isFetching && !changes.length && !isError);
   return (
     <>
       {canReadChanges ? (
         <FormSectionCard
           icon={GlobalIcons.history}
           title="Audit History"
-          descriptionTooltip="Student record changes across academic years, with their recorded status, actor and dates."
+          descriptionTooltip="Student record changes from all academic years, newest first."
           titleTypographyProps={{ fontWeight: 600 }}
+          actionFullWidthOnMobile
           action={
-            <Typography variant="caption" color="text.secondary">
-              All academic years · Newest first
-            </Typography>
+            <DatePicker
+              label="Date"
+              format={formatStr.split.date}
+              views={['year', 'month', 'day']}
+              openTo="day"
+              slots={{ calendarHeader: DatePickerCalendarHeader }}
+              slotProps={{
+                textField: { size: 'small', sx: { width: { xs: 1, md: 220 } } },
+                field: { clearable: true },
+                openPickerButton: { 'aria-label': 'Choose date' },
+              }}
+              value={dateFilter}
+              onChange={(date, context) => {
+                if (!context.validationError && (context.source === 'field' || !date)) {
+                  onDateFilterChange(date);
+                }
+              }}
+              onAccept={(date, context) => {
+                if (!context.validationError) onDateFilterChange(date);
+              }}
+            />
           }
+          sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}
+          contentSx={{ flex: 1, minHeight: 0 }}
         >
-          {isLoading || (isFetching && !changes.length) ? (
-            <ActivityHistorySkeleton ariaLabel="Loading record changes" />
-          ) : isError ? (
+          {isError ? (
             <StudentFeedback
               notificationKey="STU-0771"
               presentation="toast"
@@ -141,50 +266,62 @@ export function StudentRecordHistoryPanel({
             >
               Record change history could not be loaded.
             </StudentFeedback>
-          ) : changes.length ? (
-            <ActivityHistoryTimeline
-              ariaLabel="Student record audit history"
-              items={changes.map((change) => {
-                const sectionLabel = changeSectionLabel(change);
-
-                return {
-                  id: change.id,
-                  title: `${sectionLabel} ${change.status === 'Applied' ? 'updated' : 'change requested'}`,
-                  occurredAt: change.creationTime,
-                  icon: 'mdi:pencil-outline',
-                  actor: `Submitted by ${change.requestedByName ?? 'Staff member'}`,
-                  description: change.payloadMasked
-                    ? 'Details restricted by school policy.'
-                    : change.reason || 'No reason recorded',
-                  details: change.appliedAt
-                    ? `Applied ${fDateTime(change.appliedAt, formatStr.split.dateTime)}`
-                    : 'Not applied',
-                  badge: <Label color={changeStatusColor(change.status)}>{change.status}</Label>,
-                  action: (
-                    <Button
-                      size="small"
-                      color="inherit"
-                      variant="outlined"
-                      disabled={isFetching}
-                      onClick={(event) => {
-                        trigger.current = event.currentTarget;
-                        exit.reopen();
-                        setSelection({ studentId: student.studentId, changeId: change.id });
-                      }}
-                      aria-label={`View ${sectionLabel} change history`}
-                      endIcon={<Iconify icon="mdi:chevron-right" />}
-                    >
-                      View changes
-                    </Button>
-                  ),
-                };
+          ) : loadingHistory || changes.length ? (
+            <CustomizableTable
+              tableId="student-record-audit-history"
+              tableTitle="Student record audit history"
+              variant="embedded"
+              columns={columns}
+              data={rows}
+              getRowAction={(row) => ({
+                label: `Open ${row.change}`,
+                onClick: () => openChange(row.id, document.activeElement),
+                disabled: isFetching,
               })}
+              rowProps={() => ({
+                onClick: (event) => {
+                  const textSelection = window.getSelection();
+                  if (
+                    textSelection &&
+                    !textSelection.isCollapsed &&
+                    event.currentTarget.contains(textSelection.anchorNode)
+                  ) {
+                    event.preventDefault();
+                  }
+                },
+              })}
+              showToolbar={false}
+              isPagination={false}
+              serverSidePagination
+              defaultRowsPerPage={4}
+              isShowedDense={false}
+              isLoading={loadingHistory}
+              isRefreshing={isFetching && !loadingHistory}
+              refreshIndicator="none"
+              tableContainerProps={{ sx: { height: 1 } }}
+              wrapperProps={{
+                sx: { flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' },
+                role: loadingHistory ? 'status' : undefined,
+                'aria-label': loadingHistory ? 'Loading record changes' : undefined,
+              }}
             />
           ) : (
             <EmptyContent
-              title="No record changes yet"
-              description="Profile edits and their recorded outcomes will appear here."
+              title={dateFilter ? 'No record changes on this date' : 'No record changes yet'}
+              description={
+                dateFilter
+                  ? 'Choose another date or clear the filter.'
+                  : 'Profile edits and their recorded outcomes will appear here.'
+              }
+              action={
+                dateFilter ? (
+                  <Button size="small" onClick={() => onDateFilterChange(null)}>
+                    Clear filter
+                  </Button>
+                ) : undefined
+              }
               filled
+              sx={{ flex: 1, minHeight: 0 }}
               slotProps={{ img: { maxWidth: 80 } }}
             />
           )}
@@ -289,42 +426,59 @@ export function StudentRecordHistoryPanel({
             )}
             {selected && (
               <>
-                <Stack direction="row" spacing={1} alignItems="center">
-                  <Typography variant="subtitle2" sx={{ flex: 1 }}>
-                    {changeSectionLabel(selected)}
-                  </Typography>
-                  <Label color={changeStatusColor(selected.status)}>{selected.status}</Label>
-                </Stack>
-                <ProfileValues
-                  values={[
-                    { label: 'Submitted by', value: selected.requestedByName ?? 'Staff member' },
-                    {
-                      label: 'Submitted on',
-                      value: fDateTime(selected.creationTime, formatStr.split.dateTime),
-                    },
-                    {
-                      label: 'Applied on',
-                      value: selected.appliedAt
-                        ? fDateTime(selected.appliedAt, formatStr.split.dateTime)
-                        : 'Not applied',
-                    },
-                  ]}
-                />
-                <Divider />
+                <DetailSection
+                  title={changeSectionLabel(selected)}
+                  icon={selected.section === 'photo' ? GlobalIcons.image : GlobalIcons.history}
+                  helpText="See who submitted the change and when it was applied."
+                  action={
+                    <Label color={changeStatusColor(selected.status)}>{selected.status}</Label>
+                  }
+                >
+                  <DetailGrid desktopColumns={2} desktopMinWidth={300}>
+                    <DetailField
+                      label="Submitted by"
+                      value={selected.requestedByName ?? 'Staff member'}
+                      labelAppearance="standard"
+                    />
+                    <DetailField
+                      label="Submitted on"
+                      value={fDateTime(selected.creationTime, formatStr.split.dateTime)}
+                      labelAppearance="standard"
+                    />
+                    <DetailField
+                      label="Applied on"
+                      value={
+                        selected.appliedAt
+                          ? fDateTime(selected.appliedAt, formatStr.split.dateTime)
+                          : 'Not applied'
+                      }
+                      labelAppearance="standard"
+                    />
+                  </DetailGrid>
+                </DetailSection>
                 {selected.payloadMasked ? (
                   <StudentFeedback notificationKey="STU-0776" presentation="inline" severity="info">
                     These details are restricted by school policy.
                   </StudentFeedback>
                 ) : (
                   <>
-                    <Stack spacing={0.5}>
-                      <Typography variant="subtitle2">Reason</Typography>
-                      <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                    <DetailSection
+                      title="Reason"
+                      icon={GlobalIcons.notebook}
+                      helpText="Shows the reason recorded when the change was submitted."
+                    >
+                      <Typography
+                        variant="body2"
+                        sx={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
+                      >
                         {selected.reason || 'No reason recorded'}
                       </Typography>
-                    </Stack>
-                    <Stack spacing={1}>
-                      <Typography variant="subtitle2">Field changes</Typography>
+                    </DetailSection>
+                    <DetailSection
+                      title="Field Changes"
+                      icon={GlobalIcons.edit}
+                      helpText="Compare the previous and updated values for each changed field."
+                    >
                       {loadingLabels && (
                         <Skeleton height={120} aria-label="Loading changed field labels" />
                       )}
@@ -349,17 +503,27 @@ export function StudentRecordHistoryPanel({
                             <Stack
                               key={diff.label + index}
                               spacing={1}
-                              sx={{ py: 1, borderBottom: 1, borderColor: 'divider' }}
+                              sx={
+                                index > 0
+                                  ? { pt: 1.5, borderTop: 1, borderColor: 'divider' }
+                                  : undefined
+                              }
                             >
                               <Typography variant="body2" sx={{ fontWeight: 'fontWeightSemiBold' }}>
                                 {diff.label}
                               </Typography>
-                              <ProfileValues
-                                values={[
-                                  { label: 'Before', value: diff.before },
-                                  { label: 'After', value: diff.after },
-                                ]}
-                              />
+                              <DetailGrid desktopColumns={2} desktopMinWidth={300}>
+                                <DetailField
+                                  label="Before"
+                                  value={diff.before}
+                                  labelAppearance="standard"
+                                />
+                                <DetailField
+                                  label="After"
+                                  value={diff.after}
+                                  labelAppearance="standard"
+                                />
+                              </DetailGrid>
                             </Stack>
                           ))
                         ) : (
@@ -367,17 +531,22 @@ export function StudentRecordHistoryPanel({
                             No changes recorded.
                           </Typography>
                         ))}
-                    </Stack>
+                    </DetailSection>
                   </>
                 )}
                 {selected.decisions.length > 0 && (
-                  <Stack spacing={1}>
-                    <Typography variant="subtitle2">Recorded decisions</Typography>
+                  <DetailSection
+                    title="Recorded Decisions"
+                    icon={GlobalIcons.prerequisites}
+                    helpText="See each reviewer’s decision and when it was recorded."
+                  >
                     {selected.decisions.map((decision, index) => (
                       <Stack
                         key={decision.actorId + index}
                         spacing={0.5}
-                        sx={{ py: 1, borderBottom: 1, borderColor: 'divider' }}
+                        sx={
+                          index > 0 ? { pt: 1.5, borderTop: 1, borderColor: 'divider' } : undefined
+                        }
                       >
                         <Typography variant="body2">{decision.decision}</Typography>
                         <Typography variant="caption" color="text.secondary">
@@ -391,7 +560,7 @@ export function StudentRecordHistoryPanel({
                         )}
                       </Stack>
                     ))}
-                  </Stack>
+                  </DetailSection>
                 )}
               </>
             )}

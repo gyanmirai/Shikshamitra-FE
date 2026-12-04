@@ -521,7 +521,7 @@ describe('Special direct-registration entry', () => {
       })
     );
     expect(state.success).toHaveBeenCalledOnce();
-    expect(state.push).toHaveBeenCalledWith('/student/admissions/applications/application-1');
+    expect(state.push).toHaveBeenCalledWith('/student/admissions/pipeline?application=application-1');
   });
   it('preserves data and RequestId on failed submit; never reports success for a missing application id', async () => {
     state.start.mockImplementation(() => ({ unwrap: async () => ({}) }));

@@ -18,6 +18,7 @@ import { hasGrantedPermission } from 'src/utils/permissions';
 import { LoadingButton } from 'src/components/loading-button';
 import { FormBusyRegion } from 'src/components/form-busy-region';
 import { StudentFeedback } from 'src/components/student-feedback';
+import { skeletonReducedMotionSx } from 'src/theme/styles/skeleton';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { useParams, usePathname, useSearchParams } from 'next/navigation';
@@ -189,6 +190,7 @@ export default function AdmissionApplicationDetailScreen({
     setPanelBusy((state) => (state.notes === busy ? state : { ...state, notes: busy }));
   }, []);
   const { applicationQuery, formQuery, workflowQuery } = detail;
+  const isLoading = applicationQuery.isLoading || workflowQuery.isLoading;
   const refetchApplication = applicationQuery.refetch;
   const refetchForm = formQuery.refetch;
   const formUninitialized = formQuery.isUninitialized;
@@ -289,6 +291,7 @@ export default function AdmissionApplicationDetailScreen({
   const decisionToasterId =
     isDrawer && decisionPrerequisite ? `${titleId}-decision-toast` : undefined;
   const showDecisionReview =
+    !isLoading &&
     workspace.view === 'journey' &&
     !decisionPrerequisite &&
     ((!historical && selectedStage?.stageType === 7 && selectedStage.isTerminalStage === true) ||
@@ -318,7 +321,7 @@ export default function AdmissionApplicationDetailScreen({
     !showDecisionReview &&
     !requiresForm &&
     selectedStage?.documentVerificationEnabled;
-  const boundedStageWorkspace = paymentWorkspace || registrationWorkspace;
+  const boundedStageWorkspace = !isLoading && (paymentWorkspace || registrationWorkspace);
   const parentRegistrationQuery =
     admissionParentRegistrationApi.endpoints.getParentRegistration.useQueryState(
       application?.id ?? '',
@@ -343,7 +346,6 @@ export default function AdmissionApplicationDetailScreen({
     // The rendered dynamic panel retains the framework's chunk-error recovery.
     if (requiresForm) loadApplicationRuntimeForm().catch(() => undefined);
   }, [requiresForm]);
-  const isLoading = applicationQuery.isLoading || workflowQuery.isLoading;
   const refreshingDetails = !isLoading && (applicationQuery.isFetching || workflowQuery.isFetching);
   const formLoading = requiresForm && !formQuery.isError && (formQuery.isLoading || !form);
   const applicationNotFound = isAdmissionApplicationNotFound(applicationQuery.error);
@@ -351,6 +353,11 @@ export default function AdmissionApplicationDetailScreen({
     applicationQuery.isError ||
     workflowQuery.isError ||
     (!isLoading && (!application || !workflow));
+  // Reveal the drawer identity with its workflow so an early response cannot move the body.
+  const headerPending = isDrawer && isLoading && !isError;
+  const headerApplication = headerPending ? undefined : application;
+  const academicContextPending =
+    isDrawer && canReadOfferingContext && !academicOffering && offeringContext.isFetching;
   const workspaceBusy =
     resumeBusy ||
     correctionDraft.busy ||
@@ -389,8 +396,9 @@ export default function AdmissionApplicationDetailScreen({
     )
       return;
     if (isDrawer) {
-      const { applications, assessments } = studentPaths.enrollment;
-      if (pathname === assessments || decisionWorkspace === (pathname === applications)) return;
+      const { applications, pipeline } = studentPaths.enrollment;
+      if (pathname !== applications && pathname !== pipeline) return;
+      if (decisionWorkspace === (pathname === applications)) return;
     }
     const destination = getApplicationWorkspaceUrl(
       application.id,
@@ -1062,12 +1070,19 @@ export default function AdmissionApplicationDetailScreen({
             borderColor: 'divider',
             flexShrink: 0,
             bgcolor: 'background.paper',
+            ...skeletonReducedMotionSx,
           }}
         >
           <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0 }}>
-            {application && (
+            {headerPending ? (
+              <Skeleton
+                aria-hidden
+                variant="circular"
+                sx={{ width: { xs: 44, sm: 52 }, height: { xs: 44, sm: 52 }, flexShrink: 0 }}
+              />
+            ) : headerApplication ? (
               <StudentPhotoAvatar
-                studentId={application.studentId}
+                studentId={headerApplication.studentId}
                 fallbackSrc={applicantPhoto}
                 alt=""
                 sx={{
@@ -1080,7 +1095,7 @@ export default function AdmissionApplicationDetailScreen({
                   fontWeight: 700,
                 }}
               >
-                {application.applicantName
+                {headerApplication.applicantName
                   ?.trim()
                   .split(/\s+/)
                   .slice(0, 2)
@@ -1088,7 +1103,7 @@ export default function AdmissionApplicationDetailScreen({
                   .join('')
                   .toUpperCase()}
               </StudentPhotoAvatar>
-            )}
+            ) : null}
             <Stack spacing={0.75} sx={{ minWidth: 0 }}>
               <Stack direction="row" spacing={1.5} alignItems="center" useFlexGap flexWrap="wrap">
                 <Typography
@@ -1097,9 +1112,18 @@ export default function AdmissionApplicationDetailScreen({
                   variant={isDrawer ? 'h6' : 'h4'}
                   sx={{ lineHeight: 1.2, overflowWrap: 'anywhere' }}
                 >
-                  {application?.applicantName ?? 'Application Details'}
+                  {headerApplication?.applicantName ?? 'Application Details'}
                 </Typography>
-                {application &&
+                {headerPending && (
+                  <Skeleton
+                    aria-hidden
+                    variant="rounded"
+                    width={80}
+                    height={24}
+                    sx={{ flexShrink: 0 }}
+                  />
+                )}
+                {headerApplication &&
                   (refreshingDetails ? (
                     <Skeleton
                       variant="rounded"
@@ -1111,50 +1135,75 @@ export default function AdmissionApplicationDetailScreen({
                     />
                   ) : (
                     <Label
-                      color={getAdmissionApplicationStatusColor(application.status)}
+                      color={getAdmissionApplicationStatusColor(headerApplication.status)}
                       sx={{ flexShrink: 0 }}
                     >
-                      {getAdmissionApplicationStatusLabel(application.status)}
+                      {getAdmissionApplicationStatusLabel(headerApplication.status)}
                     </Label>
                   ))}
               </Stack>
-              {application && (
+              {(headerPending || headerApplication) && (
                 <Stack
                   direction={{ xs: 'column', sm: 'row' }}
                   useFlexGap
-                  flexWrap="wrap"
+                  flexWrap={isDrawer ? 'nowrap' : 'wrap'}
                   alignItems={{ xs: 'flex-start', sm: 'center' }}
                   sx={{ minWidth: 0, columnGap: 2, rowGap: 0.25 }}
                 >
-                  <Stack
-                    role="group"
-                    aria-label="Application Reference"
-                    direction="row"
-                    spacing={0.5}
-                    alignItems="baseline"
-                    sx={{ minWidth: 0, maxWidth: 1 }}
-                  >
-                    <Typography variant="caption" color="text.secondary">
-                      Application
-                    </Typography>
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                      sx={{ overflowWrap: 'anywhere' }}
+                  {headerPending ? (
+                    <Skeleton
+                      aria-hidden
+                      variant="text"
+                      width={124}
+                      height="1.125rem"
+                      sx={{ maxWidth: 1 }}
+                    />
+                  ) : headerApplication ? (
+                    <Stack
+                      role="group"
+                      aria-label="Application Reference"
+                      direction="row"
+                      spacing={0.5}
+                      alignItems="baseline"
+                      sx={{ minWidth: 0, maxWidth: 1 }}
                     >
-                      {formatAdmissionReference(application.applicationNumber)}
-                    </Typography>
-                  </Stack>
-                  {academicContext.length > 0 && (
+                      <Typography variant="caption" color="text.secondary">
+                        Application
+                      </Typography>
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        noWrap={isDrawer}
+                        title={
+                          isDrawer
+                            ? formatAdmissionReference(headerApplication.applicationNumber)
+                            : undefined
+                        }
+                        sx={isDrawer ? undefined : { overflowWrap: 'anywhere' }}
+                      >
+                        {formatAdmissionReference(headerApplication.applicationNumber)}
+                      </Typography>
+                    </Stack>
+                  ) : null}
+                  {headerPending || academicContextPending ? (
+                    <Skeleton
+                      aria-hidden
+                      variant="text"
+                      width={144}
+                      height="1.375rem"
+                      sx={{ maxWidth: 1 }}
+                    />
+                  ) : academicContext.length > 0 ? (
                     <Stack
                       role="group"
                       aria-label="Application Academic Context"
                       direction="row"
                       spacing={0.75}
                       useFlexGap
-                      flexWrap="wrap"
+                      flexWrap={isDrawer ? 'nowrap' : 'wrap'}
                       sx={(theme) => ({
                         minWidth: 0,
+                        maxWidth: 1,
                         color: 'text.secondary',
                         '& > span + span::before': {
                           content: '"·"',
@@ -1167,13 +1216,15 @@ export default function AdmissionApplicationDetailScreen({
                           key={`${index}-${value}`}
                           variant="body2"
                           component="span"
-                          sx={{ overflowWrap: 'anywhere' }}
+                          noWrap={isDrawer}
+                          title={isDrawer ? value : undefined}
+                          sx={isDrawer ? undefined : { overflowWrap: 'anywhere' }}
                         >
                           {value}
                         </Typography>
                       ))}
                     </Stack>
-                  )}
+                  ) : null}
                 </Stack>
               )}
             </Stack>
@@ -1189,13 +1240,13 @@ export default function AdmissionApplicationDetailScreen({
           >
             <Box ref={setRegistrationStatus} sx={{ '&:empty': { display: 'none' } }} />
             <ApplicationWorkspaceActions
-              disabled={navigationLocked || isError || !application}
+              disabled={navigationLocked || isError || !headerApplication}
               closeDisabled={navigationLocked}
               canViewActivity={Boolean(
                 !isError &&
-                application &&
-                ((canViewApplicantNotes && application.applicantId) ||
-                  (application.inquiryId &&
+                headerApplication &&
+                ((canViewApplicantNotes && headerApplication.applicantId) ||
+                  (headerApplication.inquiryId &&
                     hasGrantedPermission(permissions, 'Students.Admissions.Applications.View')))
               )}
               historySelected={workspace.view === 'history'}
@@ -1273,11 +1324,9 @@ export default function AdmissionApplicationDetailScreen({
               }}
             >
               {isLoading && (
-                <Stack spacing={1.5} role="status" aria-label="Loading Application Details">
-                  <Skeleton height={56} />
-                  <Skeleton variant="rounded" height={48} />
-                  <Skeleton variant="rounded" height={200} />
-                </Stack>
+                <Box sx={{ p: { xs: 1.5, sm: 2 } }}>
+                  <ApplicationWorkspaceSkeleton label="Loading Application Details" />
+                </Box>
               )}
               {applicationNotFound && (
                 <StudentFeedback
@@ -1399,6 +1448,9 @@ export default function AdmissionApplicationDetailScreen({
             component="footer"
             sx={{
               p: 1.5,
+              ...(isDrawer && application?.status === 11 && {
+                minHeight: (theme) => `calc(31px + ${theme.spacing(3)})`,
+              }),
               borderTop: 1,
               borderColor: 'divider',
               bgcolor: 'background.paper',
@@ -1418,13 +1470,16 @@ export default function AdmissionApplicationDetailScreen({
             flexWrap="wrap"
             sx={{
               px: 1.5,
-              py: registrationWorkspace ? 1 : 1.5,
+              py: registrationWorkspace && !headerPending ? 1 : 1.5,
               borderTop: 1,
               borderColor: 'divider',
               bgcolor: 'background.paper',
               flexShrink: 0,
             }}
           >
+            {headerPending && (
+              <Skeleton aria-hidden animation={false} variant="rounded" width={100} height={30} />
+            )}
             {!isLoading &&
               !isError &&
               application &&

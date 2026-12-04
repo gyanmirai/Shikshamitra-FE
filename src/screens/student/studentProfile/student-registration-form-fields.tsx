@@ -1,5 +1,3 @@
-import type { ReactNode } from 'react';
-import type { AdmissionFormSection } from 'src/redux/student/admissions/admission-forms-api';
 import type { RecordRegistrationSource } from 'src/redux/student/records/student-record-details-api';
 
 import { GlobalIcons } from 'src/utils/icons';
@@ -36,9 +34,8 @@ export function StudentRegistrationFormFields({
   validationAttempt,
   validationPending,
   onValidateStep,
-  sectionAction,
-  sectionFooter,
   initialSectionId,
+  onStepChange,
 }: {
   studentId: string;
   source: RecordRegistrationSource;
@@ -51,9 +48,8 @@ export function StudentRegistrationFormFields({
   validationAttempt?: number;
   validationPending?: boolean;
   onValidateStep?: (sectionIds: string[]) => Promise<boolean | string>;
-  sectionAction?: (section: AdmissionFormSection) => ReactNode;
-  sectionFooter?: (section: AdmissionFormSection) => ReactNode;
   initialSectionId?: string;
+  onStepChange?: (sectionId: string) => void;
 }) {
   const editable = new Set(source.formEditableFieldCodes ?? []);
   const masked = new Set(source.formMaskedFieldCodes ?? []);
@@ -76,10 +72,8 @@ export function StudentRegistrationFormFields({
   const schemaSections = (source.definition?.sections ?? [])
     .filter(
       (section) =>
-        // Keep the active editor's header/actions reachable if its own condition hides the fields.
-        (editing && section.id === initialSectionId) ||
-        (isAdmissionRuleVisible(section.stepVisibilityRuleJson, profileRuleValues(values)) &&
-          isAdmissionRuleVisible(section.visibilityRuleJson, profileRuleValues(values)))
+        isAdmissionRuleVisible(section.stepVisibilityRuleJson, profileRuleValues(values)) &&
+        isAdmissionRuleVisible(section.visibilityRuleJson, profileRuleValues(values))
     )
     .sort(
       (a, b) =>
@@ -91,7 +85,9 @@ export function StudentRegistrationFormFields({
   });
 
   return (
-    <FormFieldSpacing>
+    <FormFieldSpacing
+      sx={{ display: 'flex', flexDirection: 'column', flex: '1 0 auto', minWidth: 0 }}
+    >
       <StudentRegistrationFormLayout
         stepper={source.definition?.layoutType === 1}
         sections={schemaSections}
@@ -101,25 +97,16 @@ export function StudentRegistrationFormFields({
         validationPending={validationPending}
         onValidateStep={onValidateStep}
         initialSectionId={initialSectionId}
+        onStepChange={onStepChange}
       >
         {(activeSectionIds) => {
           const renderedEntries = entries.filter(
             ({ section }) => !activeSectionIds || activeSectionIds.has(section.id)
           );
-          const footerSectionId = [
-            ...new Map(renderedEntries.map(({ section }) => [section.id, section])).values(),
-          ]
-            .filter((section) => Boolean(sectionFooter?.(section)))
-            .at(-1)?.id;
           return (
             <Stack spacing={2}>
               {renderedEntries.map((entry) => {
                 const { section, entryIndex, fields } = entry;
-                const renderedRows = renderedEntries.filter(
-                  (item) => item.section.id === section.id
-                );
-                const firstRendered = renderedRows[0] === entry;
-                const lastRendered = renderedRows.at(-1) === entry;
                 const row = profileSectionRowValues(section, values, entryIndex);
                 const count = Math.max(
                   0,
@@ -138,26 +125,23 @@ export function StudentRegistrationFormFields({
                     title={`${section.name}${entryIndex != null ? ` ${entryIndex + 1}` : ''}`}
                     descriptionTooltip={`Details retained from ${section.name} on the registration form.`}
                     action={
-                      <Stack direction="row" spacing={1} alignItems="center">
-                        {firstRendered && sectionAction?.(section)}
-                        {removable ? (
-                          <Button
-                            disabled={busy}
-                            onClick={() =>
-                              section.fields
-                                .filter((field) => editable.has(field.code))
-                                .forEach((field) =>
-                                  onChange?.(
-                                    field.code,
-                                    removeTypedRepeatableValue(values[field.code], entryIndex!)
-                                  )
+                      removable ? (
+                        <Button
+                          disabled={busy}
+                          onClick={() =>
+                            section.fields
+                              .filter((field) => editable.has(field.code))
+                              .forEach((field) =>
+                                onChange?.(
+                                  field.code,
+                                  removeTypedRepeatableValue(values[field.code], entryIndex!)
                                 )
-                            }
-                          >
-                            Remove entry
-                          </Button>
-                        ) : null}
-                      </Stack>
+                              )
+                          }
+                        >
+                          Remove entry
+                        </Button>
+                      ) : null
                     }
                   >
                     <Divider sx={{ borderStyle: 'dashed' }} />
@@ -248,7 +232,6 @@ export function StudentRegistrationFormFields({
                         );
                       }}
                     />
-                    {lastRendered && section.id === footerSectionId && sectionFooter?.(section)}
                   </FormSectionCard>
                 );
               })}

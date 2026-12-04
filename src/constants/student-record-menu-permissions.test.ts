@@ -26,6 +26,10 @@ const names = features.flatMap((feature) =>
     (action) => `Students.${feature}.${action}`
   )
 );
+const birthdayViewNames = [
+  'Students.Records.Birthdays.View',
+  'Students.Records.Birthdays.OfficeScope.View',
+];
 const studentListFeatures = [
   'Records.StudentList',
   'Records.Changes',
@@ -41,7 +45,7 @@ const catalogue = {
     {
       name: 'Students',
       displayName: 'Students',
-      permissions: names.map((name, i) => ({
+      permissions: [...names, ...birthdayViewNames].map((name, i) => ({
         name,
         displayName: name,
         isGranted: i % 2 === 0,
@@ -65,6 +69,8 @@ describe('Student Records menu-aligned permission matrix', () => {
     });
     expect(rows.filter((row) => !row.group).map((row) => row.title)).toEqual([
       'Student List',
+      'Birthday',
+      'Birthday office scope',
       'House Management',
       'I-Card',
       'Certificates',

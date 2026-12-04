@@ -6,6 +6,7 @@ import { mswServer } from 'src/test/mswServer';
 import { vi, it, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { act, screen, within, waitFor, fireEvent } from '@testing-library/react';
+import { studentRecordDetailsApi } from 'src/redux/student/records/student-record-details-api';
 
 import {
   customField,
@@ -51,11 +52,13 @@ let writes: {
 }[];
 let snapshotReads: number;
 let failure: boolean;
+let currentSnapshot: string;
 
 beforeEach(() => {
   writes = [];
   snapshotReads = 0;
   failure = false;
+  currentSnapshot = 'frozen-snapshot-1';
   source = customSource(
     [
       customSection(
@@ -84,18 +87,31 @@ beforeEach(() => {
     http.get(profilePath, () => HttpResponse.json({ data: studentProfile })),
     http.get(profileDetailsPath, () =>
       HttpResponse.json({
-        data: { ...customDetails([source]), studentId: profileStudentId, formSources: [source] },
+        data: {
+          ...customDetails([source]),
+          studentId: profileStudentId,
+          formSources: [source],
+          structuredSections: [
+            { section: 'family', hasData: true, isMasked: false, canEdit: true },
+          ],
+        },
       })
     ),
     http.get(snapshotPath, () => {
       snapshotReads += 1;
-      return HttpResponse.json({ ...customSnapshot([source]), section: 'registration-form' });
+      return HttpResponse.json({
+        ...customSnapshot([source]),
+        snapshot: currentSnapshot,
+        section: 'registration-form',
+      });
     }),
     http.put(formPath, async ({ request }) => {
       const body = (await request.json()) as (typeof writes)[number];
       writes.push(body);
-      if (failure) return HttpResponse.json({ detail: 'Save failed' }, { status: 409 });
+      if (failure || body.expectedSnapshot !== currentSnapshot)
+        return HttpResponse.json({ detail: 'Save failed' }, { status: 409 });
       source = { ...source, currentValues: body.payload.sources[0].values };
+      currentSnapshot = `snapshot-after-save-${writes.length}`;
       return HttpResponse.json({
         id: 'direct-save',
         status: 'Applied',
@@ -115,31 +131,83 @@ const open = async (permissions = grants) => {
 };
 const edit = async () => {
   await open();
-  await userEvent.click(screen.getByRole('button', { name: 'Edit Offering Registration fields' }));
   await waitFor(() => expect(screen.getByRole('textbox', { name: /Blood group/ })).toBeEnabled());
 };
 const set = (name: string, value: string) =>
   fireEvent.change(screen.getByRole('textbox', { name: new RegExp(name) }), { target: { value } });
+const openSaveConfirmation = async () => {
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  return screen.findByRole('dialog', { name: /Save Student Details/ });
+};
+const saveWithReason = async (reason: string) => {
+  const confirmation = await openSaveConfirmation();
+  fireEvent.change(within(confirmation).getByRole('textbox', { name: /Reason for change/ }), {
+    target: { value: reason },
+  });
+  await userEvent.click(within(confirmation).getByRole('button', { name: 'Save' }));
+};
+const expectCleanForm = async () => {
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog', { name: /Save Student Details/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Loading editable student form')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+  });
+};
 
-it('opens the existing editable form once from the Student List details shortcut', async () => {
-  profileNavigation.query = '?view=details&edit=details';
+it('shows actions only while the form differs from the saved values', async () => {
+  await edit();
+  await expectCleanForm();
+  set('Blood group', 'O+');
+  expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+  set('Blood group', 'B+');
+  await expectCleanForm();
+  expect(writes).toHaveLength(0);
+});
+
+it('can reload a changed server snapshot while the form has no edits', async () => {
+  profileNavigation.query = '?view=details';
+  const { dispatch } = renderStudentProfile(profileStudentId, grants);
+  await waitFor(() => expect(screen.getByRole('textbox', { name: /Blood group/ })).toBeEnabled());
+  source.currentValues = { ...source.currentValues, blood: 'AB+' };
+  currentSnapshot = 'updated-elsewhere';
+  await act(async () => {
+    await dispatch(
+      studentRecordDetailsApi.endpoints.getStudentRecordFormSnapshot.initiate(profileStudentId, {
+        forceRefetch: true,
+        subscribe: false,
+      })
+    );
+  });
+  await expectCleanForm();
+  await userEvent.click(await screen.findByRole('button', { name: 'Reload details' }));
+  await waitFor(() =>
+    expect(screen.getByRole('textbox', { name: /Blood group/ })).toHaveValue('AB+')
+  );
+  expect(writes).toHaveLength(0);
+});
+
+it('opens the Details form ready to edit without an Edit action or separate cards', async () => {
+  profileNavigation.query = '?view=details';
   renderStudentProfile(profileStudentId, grants);
   await waitFor(() => expect(screen.getByRole('textbox', { name: /Blood group/ })).toBeEnabled());
   expect(snapshotReads).toBe(1);
   expect(writes).toHaveLength(0);
-  await userEvent.click(screen.getByRole('button', { name: /^Cancel changes to / }));
+  expect(screen.queryByRole('button', { name: /^Edit Offering/ })).not.toBeInTheDocument();
   expect(
-    await screen.findByRole('button', { name: 'Edit Offering Registration fields' })
-  ).toBeVisible();
-  expect(screen.getByRole('textbox', { name: /Blood group/ })).toBeDisabled();
-  expect(snapshotReads).toBe(1);
+    screen.queryByRole('button', { name: `${source.formName} information` })
+  ).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Class / Division' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'School Contact' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Manage contacts' })).not.toBeInTheDocument();
   expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute(
     'href',
     '/student/profile?view=overview'
   );
 });
 
-it('keeps saved fields visible while the editable section snapshot loads', async () => {
+it('keeps saved fields visible while the editable form snapshot loads', async () => {
   let release!: () => void;
   const pending = new Promise<void>((resolve) => {
     release = resolve;
@@ -151,7 +219,6 @@ it('keeps saved fields visible while the editable section snapshot loads', async
     })
   );
   await open();
-  await userEvent.click(screen.getByRole('button', { name: 'Edit Offering Registration fields' }));
   try {
     const pendingForm = await screen.findByLabelText('Loading editable student form');
     expect(pendingForm).toHaveAttribute('aria-busy', 'true');
@@ -162,14 +229,14 @@ it('keeps saved fields visible while the editable section snapshot loads', async
     release();
   }
   await waitFor(() => expect(screen.getByRole('textbox', { name: /First name/ })).toBeEnabled());
-  expect(await screen.findByRole('button', { name: /^Save / })).toBeVisible();
+  await expectCleanForm();
 });
 
 it('does not fetch an editing snapshot from a shortcut without edit permission', async () => {
   profileNavigation.query = '?view=details&edit=details';
   renderStudentProfile(profileStudentId, ['Students.Records.StudentList.View']);
   expect(await screen.findByRole('textbox', { name: /Blood group/ })).toBeDisabled();
-  expect(screen.queryByRole('button', { name: /^Save / })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
   expect(snapshotReads).toBe(0);
 });
 
@@ -189,12 +256,12 @@ it('keeps a summary-only record read-only even with staff edit grants and an edi
   profileNavigation.query = '?view=details&edit=details';
   renderStudentProfile(profileStudentId, grants);
   expect(await screen.findByRole('textbox', { name: /Blood group/ })).toBeDisabled();
-  expect(screen.queryByRole('button', { name: /^Save / })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
   expect(snapshotReads).toBe(0);
 });
 
-it('renders original offering fields in their form order with protected fields read-only and no edit-time snapshot on viewing', async () => {
-  await open();
+it('renders original offering fields in their form order with protected fields read-only and no edit snapshot for viewers', async () => {
+  await open(grants.slice(0, 2));
   expect(screen.queryByRole('heading', { name: source.formName })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Edit Details' })).not.toBeInTheDocument();
   expect(screen.getByRole('textbox', { name: /First name/ })).toHaveValue('Aanya');
@@ -204,14 +271,14 @@ it('renders original offering fields in their form order with protected fields r
   expect(screen.queryByRole('link', { name: 'Request change' })).not.toBeInTheDocument();
 });
 
-it('explains the saved form section by keyboard without fetching an edit snapshot or changing answers', async () => {
-  await open();
-  const help = screen.getByRole('button', { name: `${source.formName} information` });
+it('keeps section-level help accessible while omitting the separate form info icon', async () => {
+  await open(grants.slice(0, 2));
+  const help = screen.getByRole('button', { name: 'Offering Registration fields information' });
   await userEvent.keyboard('{Tab}');
   act(() => help.focus());
   expect(help).toHaveFocus();
   expect(await screen.findByRole('tooltip')).toHaveTextContent(
-    'Saved responses from this registration form, with restricted fields controlled by your current record access.'
+    'Details retained from Offering Registration fields on the registration form.'
   );
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
@@ -256,16 +323,14 @@ it('clears and edits permitted dependent fields across sections while preserving
   );
   profileNavigation.query = '?view=details';
   renderStudentProfile(profileStudentId, grants);
-  await userEvent.click(await screen.findByRole('button', { name: 'Edit Country details' }));
   await waitFor(() => expect(screen.getByRole('textbox', { name: 'State' })).toBeEnabled());
   set('Country', 'Nepal');
   await waitFor(() => expect(screen.getByRole('textbox', { name: 'State' })).toHaveValue(''));
-  expect(screen.getByRole('textbox', { name: 'Unrelated note' })).toBeDisabled();
-  expect(screen.getAllByRole('textbox', { name: /Reason for change/ })).toHaveLength(1);
+  expect(screen.getByRole('textbox', { name: 'Unrelated note' })).toBeEnabled();
+  expect(screen.queryByRole('textbox', { name: /Reason for change/ })).not.toBeInTheDocument();
   set('State', 'Bagmati');
-  set('Reason for change', 'Corrected address');
-  await userEvent.click(screen.getByRole('button', { name: 'Save Region details' }));
-  expect(await screen.findByRole('button', { name: 'Edit Country details' })).toBeVisible();
+  await saveWithReason('Corrected address');
+  await expectCleanForm();
   expect(writes[0].payload.sources[0].values).toEqual({
     country: 'Nepal',
     state: 'Bagmati',
@@ -278,9 +343,8 @@ it('applies mapped and custom edits in one direct audited save, stays in Details
   await edit();
   set('First name', 'Anita');
   set('Blood group', 'O+');
-  set('Reason for change', 'Verified school correction');
-  await userEvent.click(screen.getByRole('button', { name: /^Save / }));
-  await screen.findByRole('button', { name: 'Edit Offering Registration fields' });
+  await saveWithReason('Verified school correction');
+  await expectCleanForm();
   expect(writes).toHaveLength(1);
   expect(writes[0]).toMatchObject({
     expectedSnapshot: 'frozen-snapshot-1',
@@ -290,6 +354,13 @@ it('applies mapped and custom edits in one direct audited save, stays in Details
   expect(writes[0].clientKey).toBeTruthy();
   expect(source.originalValues).toEqual(original);
   expect(screen.getByRole('textbox', { name: /Blood group/ })).toHaveValue('O+');
+  expect(screen.getByRole('textbox', { name: /Blood group/ })).toBeEnabled();
+  set('Blood group', 'AB+');
+  await saveWithReason('Verified second correction');
+  await expectCleanForm();
+  expect(writes[1].expectedSnapshot).toBe('snapshot-after-save-1');
+  expect(writes[1].clientKey).not.toBe(writes[0].clientKey);
+  expect(screen.getByRole('textbox', { name: /Blood group/ })).toHaveValue('AB+');
   expect(new URLSearchParams(profileNavigation.query).get('view')).toBe('details');
   expect(
     profileNavigation.push.mock.calls.every(([url]) => !url.includes('/records/changes'))
@@ -299,17 +370,24 @@ it('applies mapped and custom edits in one direct audited save, stays in Details
 it('validates fields and reason before making a direct save', async () => {
   await edit();
   set('First name', '');
-  await userEvent.click(screen.getByRole('button', { name: /^Save / }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await screen.findByText(/Review the highlighted fields/)).toBeVisible();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(writes).toHaveLength(0);
   set('First name', 'Anita');
   set('Blood group', 'O+');
-  await userEvent.click(screen.getByRole('button', { name: /^Save / }));
+  expect(screen.queryByRole('textbox', { name: /Reason for change/ })).not.toBeInTheDocument();
+  const confirmation = await openSaveConfirmation();
+  expect(writes).toHaveLength(0);
+  await userEvent.click(within(confirmation).getByRole('button', { name: 'Save' }));
   expect(await screen.findByText(/at least 3 characters/)).toBeVisible();
   expect(writes).toHaveLength(0);
+  await userEvent.click(within(confirmation).getByRole('button', { name: 'Keep editing' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: /First name/ })).toHaveValue('Anita');
 });
 
-it('edits and saves only the selected section, keeping other steps read-only and preserving their values', async () => {
+it('keeps both steps editable and preserves the current step after saving changes across them', async () => {
   const { fields } = source.definition!.sections[0];
   source.definition = {
     ...source.definition!,
@@ -342,32 +420,32 @@ it('edits and saves only the selected section, keeping other steps read-only and
   const original = structuredClone(source.originalValues);
   profileNavigation.query = '?view=details';
   renderStudentProfile(profileStudentId, grants);
+  await waitFor(() => expect(screen.getByRole('textbox', { name: /First name/ })).toBeEnabled());
+  set('First name', 'Anita');
   await userEvent.click(await screen.findByRole('button', { name: 'Health Details' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Edit Health details' }));
   await waitFor(() => expect(screen.getByRole('textbox', { name: /Blood group/ })).toBeEnabled());
   expect(screen.getByRole('button', { name: 'Health Details' })).toHaveAttribute(
     'aria-current',
     'step'
   );
   set('Blood group', '');
-  set('Reason for change', 'Verified school correction');
-  await userEvent.click(screen.getByRole('button', { name: 'Save Health details' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await screen.findByText(/Review the highlighted fields/)).toBeVisible();
   expect(writes).toHaveLength(0);
   await userEvent.click(screen.getByRole('button', { name: 'Student Profile' }));
-  expect(screen.getByRole('textbox', { name: /First name/ })).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'Edit Student identity' })).toBeDisabled();
+  expect(screen.getByRole('textbox', { name: /First name/ })).toBeEnabled();
+  expect(screen.getByRole('textbox', { name: /First name/ })).toHaveValue('Anita');
   await userEvent.click(screen.getByRole('button', { name: 'Health Details' }));
   set('Blood group', 'O+');
-  await userEvent.click(screen.getByRole('button', { name: 'Save Health details' }));
-  expect(await screen.findByRole('button', { name: 'Edit Health details' })).toBeVisible();
+  await saveWithReason('Verified school correction');
+  await expectCleanForm();
   expect(screen.getByRole('button', { name: 'Health Details' })).toHaveAttribute(
     'aria-current',
     'step'
   );
   expect(writes).toHaveLength(1);
   expect(writes[0].payload.sources[0].values).toMatchObject({
-    firstName: 'Aanya',
+    firstName: 'Anita',
     blood: 'O+',
     gr: 'GR-001',
   });
@@ -378,18 +456,23 @@ it('retains a failed draft and guards cancellation until discard is confirmed', 
   failure = true;
   await edit();
   set('Blood group', 'O+');
-  set('Reason for change', 'Verified correction');
-  await userEvent.click(screen.getByRole('button', { name: /^Save / }));
-  expect(await screen.findByText(/Your draft has been kept/)).toBeVisible();
+  await saveWithReason('Verified correction');
+  const saveConfirmation = screen.getByRole('dialog', { name: /Save Student Details/ });
+  expect(await within(saveConfirmation).findByText(/Your draft has been kept/)).toBeVisible();
+  expect(within(saveConfirmation).getByRole('textbox', { name: /Reason for change/ })).toHaveValue(
+    'Verified correction'
+  );
+  await userEvent.click(within(saveConfirmation).getByRole('button', { name: 'Keep editing' }));
   expect(screen.getByRole('textbox', { name: /Blood group/ })).toHaveValue('O+');
-  await userEvent.click(screen.getByRole('button', { name: /^Cancel changes to / }));
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   const confirmation = await screen.findByRole('dialog');
   await userEvent.click(within(confirmation).getByRole('button', { name: /Discard changes/ }));
   expect(screen.getByRole('textbox', { name: /Blood group/ })).toHaveValue('B+');
+  await waitFor(() => expect(screen.getByRole('textbox', { name: /Blood group/ })).toBeEnabled());
   expect(source.originalValues.blood).toBe('B+');
 });
 
-it('keeps section Save and Cancel reachable when an edit hides its own section', async () => {
+it('keeps Save and Cancel reachable when an edit hides its own section', async () => {
   source.definition!.sections[0].visibilityRuleJson = JSON.stringify({
     field: 'firstName',
     operator: 'equals',
@@ -397,9 +480,9 @@ it('keeps section Save and Cancel reachable when an edit hides its own section',
   });
   await edit();
   set('First name', 'Anita');
-  expect(await screen.findByText('No visible fields in this section.')).toBeVisible();
-  expect(screen.getByRole('button', { name: /^Save / })).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: /^Cancel changes to / }));
+  expect(await screen.findByText('No visible form fields')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Save' })).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   const confirmation = await screen.findByRole('dialog');
   await userEvent.click(within(confirmation).getByRole('button', { name: /Discard changes/ }));
   expect(screen.getByRole('textbox', { name: /First name/ })).toHaveValue('Aanya');
@@ -456,8 +539,7 @@ it('validates an unchanged visible field when a controller makes it required', a
   source.formEditableFieldCodes!.push('hasIllness', 'medicalNote');
   await edit();
   set('Has illness', 'Yes');
-  set('Reason for change', 'Corrected declared illness');
-  await userEvent.click(screen.getByRole('button', { name: /^Save / }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await screen.findByText(/Review the highlighted fields/)).toHaveTextContent(
     'Medical note'
   );
@@ -485,9 +567,8 @@ it('uses snapshot read-only dependencies for rendering and preserves hidden answ
   expect(screen.getByRole('textbox', { name: 'Read-only controller' })).toHaveValue('Hide');
   expect(screen.queryByRole('textbox', { name: 'Conditional note' })).not.toBeInTheDocument();
   set('First name', 'Anita');
-  set('Reason for change', 'Updated first name');
-  await userEvent.click(screen.getByRole('button', { name: /^Save / }));
-  await screen.findByRole('button', { name: 'Edit Offering Registration fields' });
+  await saveWithReason('Updated first name');
+  await expectCleanForm();
   expect(writes[0].payload.sources[0].values).toMatchObject({
     gate: 'Hide',
     note: 'Retained note',

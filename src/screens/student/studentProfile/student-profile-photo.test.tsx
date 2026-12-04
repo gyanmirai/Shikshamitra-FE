@@ -106,5 +106,5 @@ it('saves the framed photo as one audited change, reusing the staged file and ke
   });
   await user.click(screen.getByRole('tab', { name: 'History' }));
   expect(await screen.findByText('Updated school portrait')).toBeVisible();
-  expect(screen.getByText(/Submitted by QA Staff/)).toBeVisible();
+  expect(screen.getByRole('cell', { name: 'QA Staff' })).toBeVisible();
 }, 20000);

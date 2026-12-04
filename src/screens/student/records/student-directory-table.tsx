@@ -109,7 +109,6 @@ export default function StudentDirectoryTable({
               icon: 'mdi:certificate-outline',
               label: 'Generate Certificate',
               ariaLabel: `Generate Certificate for ${directoryStudentName(row)}`,
-              tooltip: `Generate Certificate for ${directoryStudentName(row)}`,
               onClick: () => onDocumentAction('certificate', [row]),
             },
           ]

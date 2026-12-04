@@ -567,7 +567,7 @@ describe('Student List workspace', () => {
     expect(mocks.input).toMatchObject({ boardId: 'board-1', mediumId: 'medium-1' });
   });
 
-  it('shows only the selected class divisions with plain labels and an All Divisions choice', () => {
+  it('shows only the selected class divisions with plain labels', () => {
     mocks.options.currentData.standards.push({
       id: 'class-2',
       name: 'Class 2',
@@ -583,7 +583,8 @@ describe('Student List workspace', () => {
       within(division)
         .getAllByRole('option')
         .map((option) => option.textContent)
-    ).toEqual(['All Divisions', 'A']);
+    ).toEqual(['A']);
+    expect(mocks.input.divisionId).toBeUndefined();
   });
 
   it('clears class, division and page when choosing All Classes while preserving other filters', () => {
@@ -595,7 +596,7 @@ describe('Student List workspace', () => {
     expect(pushedParams()).toEqual({ page: '0', search: 'Riya', population: 'Former' });
   });
 
-  it('clears the division when class changes and clears only division for All Divisions', () => {
+  it('clears the division when class changes or when the division filter is cleared', () => {
     mocks.params = new URLSearchParams('class=class-1&division=division-1&page=2');
     mocks.options.currentData.standards.push({
       id: 'class-2',
@@ -605,7 +606,7 @@ describe('Student List workspace', () => {
     render(<StudentDirectory />);
     fireEvent.change(screen.getByLabelText('Class'), { target: { value: 'class-2' } });
     expect(pushedParams()).toEqual({ class: 'class-2', page: '0' });
-    fireEvent.change(screen.getByLabelText('Division'), { target: { value: 'all' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear division filter' }));
     expect(pushedParams()).toEqual({ class: 'class-1', page: '0' });
   });
 
@@ -658,11 +659,10 @@ describe('Student List workspace', () => {
         standardIds: ['class-1'],
         divisionIds: ['division-1'],
       },
-      lockAcademicScope: true,
     });
   });
 
-  it('hides the selection column and clears bulk selection when returning to All Divisions', () => {
+  it('hides the selection column and clears bulk selection when the division filter is cleared', () => {
     mocks.permissions = [
       'Students.Records.Certificates.View',
       'Students.Records.Certificates.Add',
