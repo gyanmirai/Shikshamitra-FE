@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   options: [] as GlobalAcademicSearchOption[],
   selectedOption: null as GlobalAcademicSearchOption | null,
   currentYear: { id: 'year-a', name: '2026-2027' } as { id?: string; name?: string },
+  isLoading: false,
   years: {
     items: [
       { id: 'year-a', name: '2026-2027' },
@@ -56,7 +57,7 @@ vi.mock('src/redux/userScope/userScopeApi', () => ({
 vi.mock('src/redux/customQueryAndMutation', () => ({
   default: ({ currentQueryAndMutation }: { currentQueryAndMutation: string }) => ({
     data: currentQueryAndMutation === 'years' ? mocks.years : mocks.boards,
-    isLoading: false,
+    isLoading: mocks.isLoading,
   }),
 }));
 vi.mock('src/utils/driverBtnConfig', () => ({ setDriverNextEnabled: vi.fn() }));
@@ -76,6 +77,24 @@ describe('Global academic context confirmation', () => {
     mocks.options = [];
     mocks.selectedOption = null;
     mocks.currentYear = mocks.years.items[0];
+    mocks.isLoading = false;
+  });
+
+  it('resolves a yearless Student context only after the academic lookups finish', () => {
+    mocks.pathname = '/student/profile';
+    mocks.currentYear = {};
+    mocks.scope.isAdmin = false;
+    mocks.scope.accessibleHierarchy = [];
+    mocks.isLoading = true;
+    const view = render(<GlobalAcademicSearch />);
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+
+    mocks.isLoading = false;
+    view.rerender(<GlobalAcademicSearch />);
+    expect(mocks.dispatch).toHaveBeenCalledExactlyOnceWith({
+      type: 'globalState/academicYearResolved',
+      payload: undefined,
+    });
   });
 
   it('initializes an empty academic context while the Finance Dashboard selector is hidden', async () => {

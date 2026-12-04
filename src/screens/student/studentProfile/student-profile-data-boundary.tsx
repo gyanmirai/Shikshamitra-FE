@@ -3,11 +3,11 @@ import type { RootState } from 'src/redux/store';
 import type { StudentRecordProfile } from 'src/redux/student/student-profile-types';
 
 import { useSelector } from 'react-redux';
-import { formatStudentName } from 'src/utils/format-student-name';
 import { RouterLink } from 'src/routes/components';
 import { studentPaths } from 'src/constants/student-menu';
 import { useGetStudentByIdQuery } from 'src/redux/student';
 import { hasGrantedPermission } from 'src/utils/permissions';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { Grid, Stack, Button, Skeleton, Typography } from '@mui/material';
@@ -27,12 +27,15 @@ export function StudentProfileDataBoundary({
   academicYearContext,
 }: Props) {
   const currentYear = useSelector((state: RootState) => state.globalState.currentYear);
+  const academicYearReady = useSelector((state: RootState) => state.globalState.academicYearReady);
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canOnboarding = hasGrantedPermission(permissions, 'Students.Onboarding.View');
+  const waitingForAcademicYear =
+    !!studentId && !academicYearContext && !currentYear?.id && !academicYearReady;
   const query = useGetStudentByIdQuery(
     { studentId, academicYearId: academicYearContext ? academicYearContext.id : currentYear?.id },
     {
-      skip: !studentId,
+      skip: !studentId || waitingForAcademicYear,
       refetchOnMountOrArgChange: true,
       refetchOnFocus: true,
       refetchOnReconnect: true,
@@ -46,7 +49,7 @@ export function StudentProfileDataBoundary({
   const accessDenied = errorStatus === 401 || errorStatus === 403;
   const identityMatches =
     typeof student?.id === 'string' && student.id.toLowerCase() === studentId.toLowerCase();
-  if (query.isLoading || (query.isFetching && !student)) {
+  if (waitingForAcademicYear || query.isLoading || (query.isFetching && !student)) {
     return (
       <>
         {header}

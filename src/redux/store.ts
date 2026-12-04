@@ -1,7 +1,7 @@
 import { setupListeners } from '@reduxjs/toolkit/query';
-import { persistStore, persistReducer } from 'redux-persist';
 import { configureStore, combineReducers } from '@reduxjs/toolkit';
 import createWebStorage from 'redux-persist/lib/storage/createWebStorage';
+import { persistStore, persistReducer, createTransform } from 'redux-persist';
 
 import { api } from './service';
 import authReducer from './auth/authSlice';
@@ -23,6 +23,17 @@ const persistConfig = {
   key: 'root',
   storage,
   whitelist: ['globalState'],
+  transforms: [
+    createTransform(
+      ({ currentYear, currentBoard, currentMedium }: ReturnType<typeof globalStateReducer>) => ({
+        currentYear,
+        currentBoard,
+        currentMedium,
+      }),
+      (selection) => ({ ...selection, academicYearReady: false }),
+      { whitelist: ['globalState'] }
+    ),
+  ],
 };
 
 const reducers = combineReducers({
