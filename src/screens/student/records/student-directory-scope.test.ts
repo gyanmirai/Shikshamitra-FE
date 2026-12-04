@@ -35,6 +35,34 @@ describe('Student List academic and bulk scope', () => {
     });
   });
 
+  it('defaults the certificate placement and respects a saved selection or clear', () => {
+    expect(directoryScope(new URLSearchParams(), options, true)).toMatchObject({
+      classes: ['c1'],
+      divisions: ['d1'],
+      ready: true,
+    });
+    expect(directoryScope(new URLSearchParams('class=c2'), options, true)).toMatchObject({
+      classes: ['c2'],
+      divisions: ['d2'],
+      ready: true,
+    });
+    expect(
+      directoryScope(new URLSearchParams('class=c2&division=all'), options, true)
+    ).toMatchObject({
+      classes: ['c2'],
+      divisions: [],
+      ready: true,
+    });
+    expect(directoryScope(new URLSearchParams('class=all'), options, true)).toMatchObject({
+      classes: [],
+      divisions: [],
+      ready: true,
+    });
+    expect(directoryScope(new URLSearchParams('class=c2&division=d1'), options, true).ready).toBe(
+      false
+    );
+  });
+
   it('rejects legacy multiple selections without expanding to other boards', () => {
     const scope = directoryScope(
       new URLSearchParams('board=b1&medium=m1&class=c1,c2,c1,c3&division=d1,d2,d3'),

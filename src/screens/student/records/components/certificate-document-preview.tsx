@@ -1,13 +1,60 @@
 import type { CertificateResponse } from 'src/redux/student/records/student-record-documents-api';
 
 import { fDate, formatStr } from 'src/utils/format-time';
-import { Box, Stack, Paper, Typography } from '@mui/material';
+import { Box, Stack, Alert, Paper, Button, Skeleton, Typography } from '@mui/material';
+import { useGetRecordCertificateQuery } from 'src/redux/student/records/student-record-documents-api';
+
+import CertificatePdfPreview from './certificate-pdf-preview';
+
+function SavedCertificatePdf({ id, title }: { id: string; title: string }) {
+  const query = useGetRecordCertificateQuery(id);
+  if (query.currentData?.previewPdfBase64) {
+    return <CertificatePdfPreview pdfBase64={query.currentData.previewPdfBase64} title={title} />;
+  }
+  if (query.isFetching) return <Skeleton height={320} aria-label="Preparing certificate preview" />;
+  return (
+    <Alert
+      severity="error"
+      action={
+        query.isError && (
+          <Button size="small" color="inherit" onClick={() => query.refetch()}>
+            Retry
+          </Button>
+        )
+      }
+    >
+      The saved design preview is unavailable.
+    </Alert>
+  );
+}
 
 export default function CertificateDocumentPreview({
   certificate,
+  showPageText,
+  zoom = 1,
 }: {
   certificate: CertificateResponse;
+  showPageText?: boolean;
+  zoom?: number;
 }) {
+  const title = `Certificate preview for ${certificate.student.studentName}`;
+  if (certificate.previewPdfBase64) {
+    return (
+      <CertificatePdfPreview
+        pdfBase64={certificate.previewPdfBase64}
+        title={title}
+        showPageText={showPageText}
+      />
+    );
+  }
+  if (certificate.template.design) {
+    if (['cancelled', 'voided'].includes(certificate.status.toLowerCase())) {
+      return <Alert severity="info">This certificate has been voided.</Alert>;
+    }
+    if (certificate.certificateId)
+      return <SavedCertificatePdf id={certificate.certificateId} title={title} />;
+    return <Alert severity="error">The saved design preview is unavailable.</Alert>;
+  }
   const document = certificate?.template.document;
   const banner = certificate.branding?.bannerDataUrl;
   const logo = certificate.branding?.logoDataUrl;
@@ -26,7 +73,7 @@ export default function CertificateDocumentPreview({
   return (
     <Paper
       variant="outlined"
-      aria-label={`Certificate preview for ${certificate.student.studentName}`}
+      aria-label={title}
       sx={{
         p: { xs: 2, sm: 4 },
         bgcolor: 'common.white',
@@ -41,6 +88,7 @@ export default function CertificateDocumentPreview({
         flexDirection: 'column',
         overflowWrap: 'anywhere',
         colorScheme: 'light',
+        zoom,
       }}
     >
       {(banner || logo) && (

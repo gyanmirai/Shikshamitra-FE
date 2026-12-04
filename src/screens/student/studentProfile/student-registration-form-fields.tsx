@@ -26,6 +26,7 @@ export function StudentRegistrationFormFields({
   studentId,
   source,
   values,
+  bounded = false,
   editing = false,
   busy = false,
   errors = {},
@@ -40,6 +41,7 @@ export function StudentRegistrationFormFields({
   studentId: string;
   source: RecordRegistrationSource;
   values: Record<string, unknown>;
+  bounded?: boolean;
   editing?: boolean;
   busy?: boolean;
   errors?: Record<string, string | undefined>;
@@ -86,10 +88,17 @@ export function StudentRegistrationFormFields({
 
   return (
     <FormFieldSpacing
-      sx={{ display: 'flex', flexDirection: 'column', flex: '1 0 auto', minWidth: 0 }}
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        flex: bounded ? 1 : '1 0 auto',
+        minWidth: 0,
+        minHeight: 0,
+      }}
     >
       <StudentRegistrationFormLayout
         stepper={source.definition?.layoutType === 1}
+        bounded={bounded}
         sections={schemaSections}
         busy={busy}
         errors={errors}

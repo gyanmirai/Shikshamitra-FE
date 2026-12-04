@@ -32,20 +32,22 @@ it('saves the framed photo as one audited change, reusing the staged file and ke
   const user = userEvent.setup();
   const photoPath = '*/api/students/records/:studentId/photo';
   const changesPath = '*/api/students/records/changes';
+  const photoRequests: boolean[] = [];
   let uploads = 0;
   const changes: CreateRecordChange[] = [];
   let entry: Record<string, unknown> | null = null;
   mswServer.use(
     http.get(profilePath, () =>
-      HttpResponse.json({ data: { ...studentProfile, recordsAccess: 'Full' } })
+      HttpResponse.json({ data: { ...studentProfile, recordsAccess: 'Full', hasPhoto: !!entry } })
     ),
-    http.get(photoPath, () =>
-      entry
+    http.get(photoPath, () => {
+      photoRequests.push(!!entry);
+      return entry
         ? new HttpResponse(new Uint8Array([137, 80, 78, 71]), {
             headers: { 'Content-Type': 'image/png' },
           })
-        : new HttpResponse(null, { status: 404 })
-    ),
+        : new HttpResponse(null, { status: 404 });
+    }),
     http.get('*/api/students/records/changes/students/:studentId/snapshot/photo', () =>
       HttpResponse.json({ section: 'photo', snapshot: 'photo-version', data: { photoUrl: null } })
     ),
@@ -86,14 +88,13 @@ it('saves the framed photo as one audited change, reusing the staged file and ke
   await user.upload(input, new File(['original'], 'test.jpg', { type: 'image/jpeg' }));
   await user.click(await screen.findByRole('button', { name: 'Use framed photo' }));
   expect(uploads).toBe(0);
-  await user.type(
-    within(dialog).getByRole('textbox', { name: /Reason for change/ }),
-    'Updated school portrait'
-  );
+  await user.click(within(dialog).getByRole('textbox', { name: /Reason for change/ }));
+  await user.paste('Updated school portrait');
   await user.click(within(dialog).getByRole('button', { name: 'Save photo' }));
   expect(await within(dialog).findByText(/selected photo and reason are still here/)).toBeVisible();
   await user.click(within(dialog).getByRole('button', { name: 'Save photo' }));
   expect(await screen.findByRole('button', { name: 'Replace photo' })).toBeVisible();
+  expect(await screen.findByRole('img', { name: 'Aanya Patel' })).toBeVisible();
   expect(uploads).toBe(1);
   expect(changes).toHaveLength(2);
   expect(changes[1]).toEqual(changes[0]);
@@ -107,4 +108,5 @@ it('saves the framed photo as one audited change, reusing the staged file and ke
   await user.click(screen.getByRole('tab', { name: 'History' }));
   expect(await screen.findByText('Updated school portrait')).toBeVisible();
   expect(screen.getByRole('cell', { name: 'QA Staff' })).toBeVisible();
+  expect(photoRequests).toEqual([true]);
 }, 20000);

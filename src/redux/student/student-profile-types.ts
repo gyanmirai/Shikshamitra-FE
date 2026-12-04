@@ -16,6 +16,7 @@ export type StudentRecordProfile = {
   status: number;
   dateOfBirth: string | null;
   gender: number | null;
+  hasPhoto?: boolean;
   academicYearId?: string | null;
   admissionOnboarding?: {
     applicationId: string;

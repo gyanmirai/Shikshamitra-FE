@@ -9,11 +9,21 @@ export type DirectoryAcademicScope = {
 };
 
 const ids = (raw: string | null) => [...new Set((raw ?? '').split(',').filter(Boolean))];
+export const UNFILTERED_PLACEMENT = 'all';
 
 export function directoryScope(
   params: URLSearchParams,
-  options?: StudentDirectoryOptions
+  options?: StudentDirectoryOptions,
+  defaultToFirstPlacement = false
 ): DirectoryAcademicScope {
+  const placementIds = (key: 'class' | 'division', firstId?: string) => {
+    const saved = params.get(key);
+    if (defaultToFirstPlacement) {
+      if (saved === UNFILTERED_PLACEMENT) return [];
+      if (saved === null && firstId) return [firstId];
+    }
+    return ids(saved);
+  };
   const board =
     options?.boards.find((item) => item.id === params.get('board'))?.id ??
     options?.boards[0]?.id ??
@@ -22,23 +32,23 @@ export function directoryScope(
   const medium =
     mediums.find((item) => item.id === params.get('medium'))?.id ?? mediums[0]?.id ?? '';
   const standards = options?.standards.filter((item) => item.parentId === medium) ?? [];
-  const classes = ids(params.get('class')).filter((id) => standards.some((item) => item.id === id));
-  const divisions = ids(params.get('division')).filter((id) =>
-    options?.divisions.some(
-      (item) =>
-        item.id === id &&
-        standards.some((standard) => standard.id === item.parentId) &&
-        classes.length === 1 &&
-        item.parentId === classes[0]
-    )
+  const requestedClasses = placementIds('class', standards[0]?.id);
+  const classes = requestedClasses.filter((id) => standards.some((item) => item.id === id));
+  const scopedDivisions =
+    classes.length === 1
+      ? (options?.divisions ?? []).filter((item) => item.parentId === classes[0])
+      : [];
+  const requestedDivisions = placementIds('division', scopedDivisions[0]?.id);
+  const divisions = requestedDivisions.filter((id) =>
+    scopedDivisions.some((item) => item.id === id)
   );
   const validRequestedScope =
     (!params.get('board') || params.get('board') === board) &&
     (!params.get('medium') || params.get('medium') === medium) &&
     classes.length <= 1 &&
     divisions.length <= 1 &&
-    classes.length === ids(params.get('class')).length &&
-    divisions.length === ids(params.get('division')).length;
+    classes.length === requestedClasses.length &&
+    divisions.length === requestedDivisions.length;
   return {
     board,
     medium,

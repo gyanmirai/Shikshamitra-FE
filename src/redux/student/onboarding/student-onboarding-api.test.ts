@@ -4,6 +4,8 @@ import { mswServer } from 'src/test/mswServer';
 import { clearCachedAuthSession } from 'src/redux/session-cache';
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 import { createDocumentTestStore } from 'src/redux/student/admissions/document-test-fixture';
+import { admissionJoiningDateApi } from 'src/redux/student/admissions/admission-joining-date-api';
+import { admissionFeeCollectionApi } from 'src/redux/student/admissions/admission-fee-collection-api';
 
 import { studentOnboardingApi } from './student-onboarding-api';
 
@@ -297,6 +299,109 @@ describe('student onboarding API', () => {
     expect(body).toEqual({ concurrencyStamp: 'stamp', structureId: 'fee-1', optionalHeadIds: [] });
     expect(today).toBe('true');
   });
+
+  it.each(['structure', 'optional fee heads'])(
+    'previews the confirmed selection after changing the %s in Onboarding',
+    async (change) => {
+      const applicationId = 'application-1';
+      const previous = { structureId: 'fee-1', optionalHeadIds: [] as string[] };
+      const next =
+        change === 'structure'
+          ? { structureId: 'fee-2', optionalHeadIds: [] }
+          : { structureId: 'fee-1', optionalHeadIds: ['transport'] };
+      let saved = previous;
+      let otherReads = 0;
+      const reads = { summary: 0, date: 0 };
+      const collectionPath = '*/api/fee-collections/admission-applications';
+      const datePath = `*/api/student/enrollment/admissions/applications/${applicationId}/joining-date`;
+      const joiningDate = '2026-12-04';
+      mswServer.use(
+        http.get(`${collectionPath}/${applicationId}/summary`, () => {
+          reads.summary += 1;
+          return HttpResponse.json({
+            assignmentEditor: {
+              structure: {
+                id: saved.structureId,
+                heads: saved.optionalHeadIds.map((feeHeadId) => ({
+                  feeHeadId,
+                  isOptional: true,
+                  included: true,
+                })),
+              },
+            },
+          });
+        }),
+        http.get(`${collectionPath}/application-2/summary`, () => {
+          otherReads += 1;
+          return HttpResponse.json({});
+        }),
+        http.get(datePath, () => {
+          reads.date += 1;
+          return HttpResponse.json({ joiningDate, concurrencyStamp: `stamp-${reads.date}` });
+        }),
+        http.put('*/api/student/onboarding/case-1/fee-structure', () => {
+          saved = next;
+          return HttpResponse.json({ data: { applicationId, onboardingConfirmed: true } });
+        }),
+        http.post(`${datePath}/preview`, async ({ request }) => {
+          const body = (await request.json()) as {
+            expectedStructureId: string;
+            expectedOptionalHeadIds: string[];
+          };
+          if (
+            body.expectedStructureId !== saved.structureId ||
+            JSON.stringify(body.expectedOptionalHeadIds) !== JSON.stringify(saved.optionalHeadIds)
+          ) {
+            return HttpResponse.json(
+              {
+                errorCode: 'Finance:Assignment:StructureMismatch',
+                detail:
+                  "Select a published fee structure matching the student's class and academic year.",
+              },
+              { status: 400 }
+            );
+          }
+          return HttpResponse.json({ joiningDate, totalAmount: 1000 });
+        })
+      );
+
+      const collection = admissionFeeCollectionApi.endpoints.getAdmissionFeeCollectionSummary;
+      const dates = admissionJoiningDateApi.endpoints;
+      const summary = store.dispatch(collection.initiate(applicationId));
+      const other = store.dispatch(collection.initiate('application-2'));
+      const date = store.dispatch(dates.getAdmissionJoiningDate.initiate(applicationId));
+      await Promise.all([summary.unwrap(), other.unwrap(), date.unwrap()]);
+      await store
+        .dispatch(
+          studentOnboardingApi.endpoints.confirmStudentOnboardingFeeStructure.initiate({
+            id: 'case-1',
+            concurrencyStamp: 'case-stamp-1',
+            ...next,
+          })
+        )
+        .unwrap();
+      await Promise.all(store.dispatch(api.util.getRunningQueriesThunk()));
+
+      const editor = collection.select(applicationId)(store.getState()).data!.assignmentEditor!;
+      const preview = store.dispatch(
+        dates.previewAdmissionJoiningDate.initiate({
+          applicationId,
+          joiningDate,
+          variableFeeHeads: [],
+          expectedStructureId: editor.structure.id,
+          expectedOptionalHeadIds: editor.structure.heads.map((head) => head.feeHeadId),
+        })
+      );
+      await expect(preview.unwrap()).resolves.toMatchObject({ joiningDate, totalAmount: 1000 });
+      expect(reads).toEqual({ summary: 2, date: 2 });
+      expect(otherReads).toBe(1);
+      summary.unsubscribe();
+      date.unsubscribe();
+      other.unsubscribe();
+      preview.unsubscribe();
+    }
+  );
+
   it('loads active campus choices from the onboarding settings boundary', async () => {
     const campuses = [{ id: 'campus-north', code: 'N', name: 'North Campus' }];
     let requestPath = '';

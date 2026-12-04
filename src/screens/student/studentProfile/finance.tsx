@@ -70,6 +70,12 @@ export default function Finance({ student }: StudentTabsComponentType) {
     });
 
   const renderContent = () => {
+    if (current.value === 'summary' && canRead && hasContext && !denied && (details || loading))
+      return (
+        <Scrollbar>
+          <StudentFinanceSummary context={context} details={details} />
+        </Scrollbar>
+      );
     if (loading)
       return (
         <Stack
@@ -98,12 +104,6 @@ export default function Finance({ student }: StudentTabsComponentType) {
         >
           Fee details could not be loaded. Please try again.
         </Alert>
-      );
-    if (current.value === 'summary')
-      return (
-        <Scrollbar>
-          <StudentFinanceSummary context={context} details={details} />
-        </Scrollbar>
       );
     if (current.value === 'breakdown') return <StudentFeeBreakdown {...details} />;
     return <StudentFeePayments payments={details.payments} />;

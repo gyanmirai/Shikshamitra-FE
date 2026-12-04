@@ -1,13 +1,11 @@
 import { useRef, useEffect } from 'react';
 import { List, Paper, Popper, Typography, ListItemButton } from '@mui/material';
 
-import type { TemplateVariable } from '../notification-template-model';
-
 export function NotificationVariableSuggestions({ anchor, field, listId, matches, activeId, onInsert }: {
   anchor: HTMLElement;
-  field: 'Subject' | 'Message';
+  field: string;
   listId: string;
-  matches: TemplateVariable[];
+  matches: { key: string; label?: string }[];
   activeId?: string;
   onInsert: (key: string) => void;
 }) {
@@ -25,7 +23,7 @@ export function NotificationVariableSuggestions({ anchor, field, listId, matches
       <Paper elevation={8}>
         <List dense disablePadding id={listId} role="listbox" aria-label={`${field} variables`}
           sx={{ maxHeight: 224, overflowY: 'auto' }}>
-          {matches.map(({ key }, index) => {
+          {matches.map(({ key, label }, index) => {
             const id = `${listId}-${index}`;
             const selected = id === activeId;
             return (
@@ -33,7 +31,7 @@ export function NotificationVariableSuggestions({ anchor, field, listId, matches
                 role="option" aria-selected={selected} selected={selected} tabIndex={-1}
                 sx={{ minHeight: 44, overflowWrap: 'anywhere' }}
                 onMouseDown={(event) => event.preventDefault()} onClick={() => onInsert(key)}>
-                {key.replaceAll('_', ' ')}
+                {label ?? key.replaceAll('_', ' ')}
               </ListItemButton>
             );
           })}

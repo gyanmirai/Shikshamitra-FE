@@ -8,7 +8,12 @@ import type {
 import { api } from 'src/redux/service';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { studentAcademicFilterParams } from 'src/utils/student-academic-filter-query';
-import { studentType, organizationType, studentOnboardingType } from 'src/redux/tagTypes';
+import {
+  studentType,
+  organizationType,
+  financeModuleType,
+  studentOnboardingType,
+} from 'src/redux/tagTypes';
 
 import type {
   StudentOnboardingCase,
@@ -301,7 +306,12 @@ export const studentOnboardingApi = api.injectEndpoints({
       }),
       transformResponse: (response: Result<AdmissionFeeSelection> | AdmissionFeeSelection) =>
         unwrap(response),
-      invalidatesTags: (_result, _error, { id }) => caseTags(id, _error),
+      invalidatesTags: (result, error, { id }) => [
+        ...caseTags(id, error),
+        ...(result?.applicationId
+          ? [{ type: financeModuleType.feeCollection, id: result.applicationId }]
+          : []),
+      ],
     }),
     getStudentCredentialEmails: builder.query<StudentCredentialEmail[], string>({
       query: (id) => `/student/onboarding/${id}/credential-emails`,

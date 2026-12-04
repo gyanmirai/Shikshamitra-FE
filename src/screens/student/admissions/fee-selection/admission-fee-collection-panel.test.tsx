@@ -19,6 +19,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const mocks = vi.hoisted(() => ({
   summary: vi.fn(),
+  receiptPage: vi.fn(),
   form: vi.fn(),
   prepare: vi.fn(),
   prepareUnwrap: vi.fn(),
@@ -53,11 +54,17 @@ vi.mock('src/components/toast', () => ({
   },
 }));
 vi.mock('src/components/customizabaleTable', () => ({
-  default: ({ data }: { data: { receiptNumber: string }[] }) => (
+  default: ({ data, onServerPagination }: {
+    data: { receiptNumber: string }[];
+    onServerPagination?: (page: number, size: number) => void;
+  }) => (
     <div aria-label="Fee receipts">
       {data.map((row) => (
         <span key={row.receiptNumber}>{row.receiptNumber}</span>
       ))}
+      {onServerPagination && (
+        <button type="button" onClick={() => onServerPagination(1, 10)}>Next receipt page</button>
+      )}
     </div>
   ),
 }));
@@ -104,6 +111,7 @@ vi.mock('src/screens/finance/FeeCollection/FeeCollectionComponent/FeeCollectionF
 }));
 vi.mock('src/redux/student/admissions/admission-fee-collection-api', () => ({
   useGetAdmissionFeeCollectionSummaryQuery: mocks.summary,
+  useGetAdmissionFeeReceiptPageQuery: mocks.receiptPage,
   useGetAdmissionFeeCollectFormQuery: mocks.form,
   usePrepareAdmissionFeeCollectionMutation: () => [mocks.prepare, { isLoading: false }],
   useCollectAdmissionFeeMutation: () => [mocks.collect, { isLoading: false }],
@@ -134,6 +142,8 @@ const summary: AdmissionFeeCollectionSummary = {
   structureName: 'Class one fees',
   structureRevision: 2,
   totalAmount: 12000,
+  confirmedReceivedAmount: 4000,
+  refundedAmount: 0,
   confirmedPaidAmount: 4000,
   pendingVerificationAmount: 2000,
   outstandingAmount: 6000,
@@ -169,6 +179,7 @@ const renderPanel = (
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.receiptPage.mockReturnValue({ isFetching: false, isError: false });
   staffId = 'staff-1';
   permissions = Object.values(ADMISSION_FEE_COLLECTION_PERMISSIONS).map((name) => ({
     name,
@@ -1027,8 +1038,106 @@ it('uses server balances and separates unverified money instead of deriving tota
     screen.getByText('Charges and late fees are shown separately in the collection form.')
   ).toBeInTheDocument();
   expect(screen.getByText(/is awaiting Finance verification/)).toHaveTextContent('2,000');
+  expect(screen.queryByText('Refunds paid')).not.toBeInTheDocument();
   expect(mocks.prepare).not.toHaveBeenCalled();
 });
+
+it('labels the retained amount honestly when an older server has no separate refund figures', () => {
+  mocks.summary.mockReturnValue({
+    currentData: { ...summary, confirmedReceivedAmount: undefined, refundedAmount: undefined },
+    isFetching: false,
+  });
+  renderPanel({ stretch: true });
+  expect(screen.getByText('Net confirmed payments').nextElementSibling).toHaveTextContent('4,000');
+  expect(screen.queryByText('Refunds paid')).not.toBeInTheDocument();
+  expect(screen.getByText('Fee balance').nextElementSibling).toHaveTextContent('6,000');
+});
+
+it('shows applied concessions and adjustment credits with the Finance balance', () => {
+  mocks.summary.mockReturnValue({
+    currentData: { ...summary, concessionAmount: 1500, adjustmentCreditAmount: 2500, outstandingAmount: 2000 },
+    isFetching: false,
+  });
+  renderPanel({ stretch: true });
+  expect(screen.getByText('Concessions').nextElementSibling).toHaveTextContent('−₹1,500');
+  expect(screen.getByText('Adjustment credits').nextElementSibling).toHaveTextContent('−₹2,500');
+  expect(screen.getByText('Fee balance').nextElementSibling).toHaveTextContent('₹2,000');
+});
+
+it('loads full receipt history on demand and requests the next page for the same application', () => {
+  mocks.summary.mockReturnValue({
+    currentData: { ...summary, hasMoreReceipts: true },
+    isFetching: false,
+  });
+  mocks.receiptPage.mockReturnValue({
+    currentData: { items: [{ ...summary.receipts[0], receiptNumber: 'FEE-OLDER' }], totalCount: 11 },
+    isFetching: false,
+    isError: false,
+  });
+  renderPanel({ stretch: true });
+  expect(screen.getByText('Latest 10 receipts')).toBeVisible();
+  expect(mocks.receiptPage).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ skip: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'View all receipts' }));
+  expect(mocks.receiptPage).toHaveBeenLastCalledWith(
+    { applicationId: 'application-1', skipCount: 0, maxResultCount: 10 },
+    expect.objectContaining({ skip: false })
+  );
+  expect(screen.getByText('FEE-OLDER')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Next receipt page' }));
+  expect(mocks.receiptPage).toHaveBeenLastCalledWith(
+    { applicationId: 'application-1', skipCount: 10, maxResultCount: 10 },
+    expect.objectContaining({ skip: false })
+  );
+});
+
+it.each([false, true])(
+  'explains a refund without reopening paid fees (workspace=%s)',
+  (stretch) => {
+    mocks.summary.mockReturnValue({
+      currentData: {
+        ...summary,
+        fullYearTotal: 51000,
+        scheduledFeeAmount: 51000,
+        totalAmount: 51000,
+        confirmedReceivedAmount: 51000,
+        refundedAmount: 10500,
+        confirmedPaidAmount: 40500,
+        pendingVerificationAmount: 0,
+        outstandingAmount: 0,
+        isSettled: true,
+        canCollect: false,
+        feeHeads: [
+          {
+            feeHeadId: 'tuition',
+            feeHeadName: 'Tuition',
+            totalAmount: 51000,
+            paidAmount: 40500,
+            refundedAmount: 10500,
+            outstandingAmount: 0,
+            status: 'paid',
+          },
+        ],
+      },
+      isFetching: false,
+    });
+    renderPanel({ stretch });
+
+    expect(screen.getByText('Confirmed payments received').nextElementSibling).toHaveTextContent(
+      '₹51,000'
+    );
+    expect(screen.getByText('Refunds paid').nextElementSibling).toHaveTextContent('−₹10,500');
+    expect(screen.getByText('Net payments retained').nextElementSibling).toHaveTextContent(
+      '₹40,500'
+    );
+    expect(screen.getByText('Fee balance').nextElementSibling).toHaveTextContent('₹0');
+    expect(screen.queryByRole('button', { name: 'Collect Fees' })).not.toBeInTheDocument();
+
+    if (stretch) {
+      fireEvent.click(screen.getByRole('button', { name: 'Expand Fee Breakdown by Head' }));
+      expect(screen.getByText('Retained ₹40,500 · Refunded ₹10,500 · Balance ₹0')).toBeVisible();
+    }
+  }
+);
 
 it('shows the fee calculation in order beside the proration details', async () => {
   const date = editableDate();
@@ -1121,6 +1230,7 @@ it('shows the Finance breakdown when fee-head totals are available', () => {
           feeHeadName: 'Tuition',
           totalAmount: 12000,
           paidAmount: 4000,
+          refundedAmount: 0,
           outstandingAmount: 6000,
           status: 'pendingVerification',
         },
@@ -1281,6 +1391,7 @@ it('places the breakdown and receipts in an external summary without moving coll
           feeHeadName: 'Tuition',
           totalAmount: 12000,
           paidAmount: 4000,
+          refundedAmount: 0,
           outstandingAmount: 6000,
           status: 'pendingVerification',
         },
