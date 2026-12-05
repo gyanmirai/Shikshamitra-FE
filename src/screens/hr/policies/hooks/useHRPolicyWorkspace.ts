@@ -310,11 +310,10 @@ export function useHRPolicyWorkspace({
   const showAssignments = !embedded && tab === 'assignments';
   const showHolidayImpact = tab === 'holiday';
   const needsCalendarOptions =
-    embedded || showHolidayImpact || tab === 'payroll' || tab === 'attendance';
+    embedded || showHolidayImpact || tab === 'payroll' || drawer?.kind === 'attendance';
   const needsPayrollPolicies =
     embedded || showAssignments || showHolidayImpact || tab === 'payroll';
-  const needsAttendancePolicies =
-    embedded || showAssignments || showHolidayImpact || tab === 'attendance';
+  const needsAttendancePolicies = embedded || showAssignments || showHolidayImpact;
   const skipAssignments = !academicYearId || !showAssignments;
   const listArgs = { academicYearId, maxResultCount: 200, isArchived: false };
   const [assignmentPage, setAssignmentPage] = useState({ number: 1, size: 20 });
@@ -678,6 +677,9 @@ export function useHRPolicyWorkspace({
   const archivedPayrollCount = payroll.filter((item) => item.status === 'archived').length;
   const archivedAttendanceCount = attendance.filter((item) => item.status === 'archived').length;
   const activeCalendars = calendars.filter((item) => item.status === 'active');
+  const attendanceCalendarId =
+    attendanceForm.workCalendarPolicyId ||
+    (drawer?.kind === 'attendance' && drawer.mode === 'create' ? activeCalendars[0]?.id || '' : '');
   const activePayroll = payroll.filter((item) => item.status === 'active');
   const activeAttendance = attendance.filter((item) => item.status === 'active');
   const activeLeavePolicies = leavePolicies.filter(isActiveLeavePolicy);
@@ -903,7 +905,7 @@ export function useHRPolicyWorkspace({
         : null;
     return {
       academicYearId,
-      workCalendarPolicyId: formToSave.workCalendarPolicyId,
+      workCalendarPolicyId: attendanceCalendarId,
       name: formToSave.name.trim(),
       status: formToSave.status,
       isDefault: normalizeEditableDefault(formToSave.status, formToSave.isDefault),
@@ -926,7 +928,7 @@ export function useHRPolicyWorkspace({
       holidayWorkBehavior: formToSave.holidayWorkBehavior,
       payrollPreviewEnabled: formToSave.payrollPreviewEnabled,
     };
-  }, [academicYearId, attendanceForm]);
+  }, [academicYearId, attendanceCalendarId, attendanceForm]);
 
   // --- Diff checks ----------------------------------------------------------
   const calendarPayload = buildCalendarPayload();
@@ -1074,43 +1076,40 @@ export function useHRPolicyWorkspace({
     [activeCalendars, currentYear]
   );
 
-  const openAttendanceDrawer = useCallback(
-    (item?: AttendancePolicy) => {
-      setFormError('');
-      const nextForm = item
-        ? {
-            name: item.name,
-            status: toEditablePolicyStatus(item.status),
-            workCalendarPolicyId: item.workCalendarPolicyId,
-            isDefault: item.isDefault,
-            captureMode: item.captureMode || 'integrated',
-            fullDayThresholdPercentage: String(item.fullDayThresholdPercentage),
-            halfDayThresholdPercentage: String(item.halfDayThresholdPercentage),
-            absentThresholdPercentage: String(item.absentThresholdPercentage),
-            missingPunchBehavior: item.missingPunchBehavior,
-            manualCorrectionAllowed: item.manualCorrectionAllowed,
-            graceTime: String(item.graceTime),
-            maxLateAllowedPerMonth: String(item.maxLateAllowedPerMonth),
-            penaltyType: item.penaltyType,
-            penaltyCountThreshold: String(item.penaltyCountThreshold),
-            penaltyDeductionAmount:
-              item.penaltyDeductionAmount == null ? '' : String(item.penaltyDeductionAmount),
-            earlyExitEnabled: item.earlyExitEnabled,
-            earlyExitGraceTime: String(item.earlyExitGraceTime),
-            overtimeEnabled: item.overtimeEnabled,
-            overtimeRate: item.overtimeRate || '',
-            minOvertimeMinutes:
-              item.minOvertimeMinutes == null ? '' : String(item.minOvertimeMinutes),
-            holidayWorkBehavior: item.holidayWorkBehavior,
-            payrollPreviewEnabled: item.payrollPreviewEnabled,
-          }
-        : defaultAttendanceForm(activeCalendars[0]?.id || '');
-      setAttendanceForm(nextForm);
-      setAttendanceAdvancedMode(item ? hasCustomAttendanceAdvancedSettings(nextForm) : false);
-      setDrawer({ kind: 'attendance', mode: item ? 'edit' : 'create', item });
-    },
-    [activeCalendars]
-  );
+  const openAttendanceDrawer = useCallback((item?: AttendancePolicy) => {
+    setFormError('');
+    const nextForm = item
+      ? {
+          name: item.name,
+          status: toEditablePolicyStatus(item.status),
+          workCalendarPolicyId: item.workCalendarPolicyId,
+          isDefault: item.isDefault,
+          captureMode: item.captureMode || 'integrated',
+          fullDayThresholdPercentage: String(item.fullDayThresholdPercentage),
+          halfDayThresholdPercentage: String(item.halfDayThresholdPercentage),
+          absentThresholdPercentage: String(item.absentThresholdPercentage),
+          missingPunchBehavior: item.missingPunchBehavior,
+          manualCorrectionAllowed: item.manualCorrectionAllowed,
+          graceTime: String(item.graceTime),
+          maxLateAllowedPerMonth: String(item.maxLateAllowedPerMonth),
+          penaltyType: item.penaltyType,
+          penaltyCountThreshold: String(item.penaltyCountThreshold),
+          penaltyDeductionAmount:
+            item.penaltyDeductionAmount == null ? '' : String(item.penaltyDeductionAmount),
+          earlyExitEnabled: item.earlyExitEnabled,
+          earlyExitGraceTime: String(item.earlyExitGraceTime),
+          overtimeEnabled: item.overtimeEnabled,
+          overtimeRate: item.overtimeRate || '',
+          minOvertimeMinutes:
+            item.minOvertimeMinutes == null ? '' : String(item.minOvertimeMinutes),
+          holidayWorkBehavior: item.holidayWorkBehavior,
+          payrollPreviewEnabled: item.payrollPreviewEnabled,
+        }
+      : defaultAttendanceForm('');
+    setAttendanceForm(nextForm);
+    setAttendanceAdvancedMode(item ? hasCustomAttendanceAdvancedSettings(nextForm) : false);
+    setDrawer({ kind: 'attendance', mode: item ? 'edit' : 'create', item });
+  }, []);
 
   const openAssignmentDrawer = useCallback(
     (item?: HrPolicyAssignment, mode: 'edit' | 'view' = 'edit') => {
@@ -1595,10 +1594,11 @@ export function useHRPolicyWorkspace({
 
   const saveAttendance = useCallback(async () => {
     const formToSave = attendanceForm;
+    const body = buildAttendancePayload();
     const full = Number(formToSave.fullDayThresholdPercentage);
     const half = Number(formToSave.halfDayThresholdPercentage);
     const absent = Number(formToSave.absentThresholdPercentage);
-    if (!academicYearId || !formToSave.name.trim() || !formToSave.workCalendarPolicyId) {
+    if (!body?.name || !body.workCalendarPolicyId) {
       setFormError('Name and active work calendar are required.');
       return;
     }
@@ -1635,8 +1635,6 @@ export function useHRPolicyWorkspace({
       );
       return;
     }
-    const body = buildAttendancePayload();
-    if (!body) return;
     await runPolicyOperation(
       {
         key: 'save-attendance',
@@ -2434,6 +2432,7 @@ export function useHRPolicyWorkspace({
 
     // Attendance form
     attendanceForm,
+    attendanceCalendarId,
     setAttendanceForm,
     attendanceAdvancedMode,
     setAttendanceAdvancedMode,

@@ -19,6 +19,7 @@ import {
 } from 'src/redux/hr/hr-policy-api';
 
 import { InfoTooltipIcon } from './HRPolicySharedUI';
+import { PolicySetupAlert } from './PolicySetupAlert';
 import { POLICY_PAGE_SIZE } from '../hr-policy-workspace.constants';
 
 import type { HRPolicyWorkspaceContext } from '../hooks/useHRPolicyWorkspace';
@@ -65,6 +66,7 @@ function ArchiveToggle({
 export function PolicyTable({ type, ctx }: { type: PolicyType; ctx: HRPolicyWorkspaceContext }) {
   const {
     academicYearId,
+    drawer,
     calendars,
     activeCalendars,
     calendarsLoading,
@@ -127,6 +129,8 @@ export function PolicyTable({ type, ctx }: { type: PolicyType; ctx: HRPolicyWork
   );
   const items = (pageResult.currentData?.items || []) as Array<PayrollPolicy | AttendancePolicy>;
   const { error } = pageResult;
+  const activeDefaultCount = attendancePage.currentData?.activeDefaultCount;
+  const usesEagerCalendars = type === 'payroll';
   const isLoading = pageResult.isFetching && !pageResult.currentData;
 
   const columns: IColumn[] = [
@@ -329,7 +333,10 @@ export function PolicyTable({ type, ctx }: { type: PolicyType; ctx: HRPolicyWork
     name: item.name,
     status: item.status,
     isCurrentDefault: item.isDefault === true,
-    calendar: calendars.find((c) => c.id === item.workCalendarPolicyId)?.name || '-',
+    calendar:
+      (item as AttendancePolicy).workCalendarPolicyName ||
+      calendars.find((c) => c.id === item.workCalendarPolicyId)?.name ||
+      '-',
     modeOrThresholds:
       'dayCalculationType' in item
         ? `${item.dayCalculationType} / ${item.saturdayWorkPolicy}`
@@ -352,6 +359,14 @@ export function PolicyTable({ type, ctx }: { type: PolicyType; ctx: HRPolicyWork
 
   return (
     <Stack spacing={1} sx={{ width: 1, minWidth: 0, minHeight: 0, flex: 1 }}>
+      {type === 'attendance' && !drawer && !error && activeDefaultCount !== undefined && (
+        <PolicySetupAlert
+          policy="attendance"
+          state={
+            activeDefaultCount === 0 ? 'missing' : activeDefaultCount > 1 ? 'multiple' : 'ready'
+          }
+        />
+      )}
       <Card sx={{ p: 1, flexShrink: 0 }}>
         <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" spacing={1}>
           <Stack spacing={0.25}>
@@ -374,8 +389,7 @@ export function PolicyTable({ type, ctx }: { type: PolicyType; ctx: HRPolicyWork
               onClick={() => (type === 'payroll' ? openPayrollDrawer() : openAttendanceDrawer())}
               disabled={
                 !academicYearId ||
-                Boolean(calendarsError) ||
-                activeCalendars.length === 0 ||
+                (usesEagerCalendars && (Boolean(calendarsError) || activeCalendars.length === 0)) ||
                 !canCreatePolicy
               }
               size="small"
@@ -385,12 +399,16 @@ export function PolicyTable({ type, ctx }: { type: PolicyType; ctx: HRPolicyWork
             </Button>
           ) : null}
         </Stack>
-        {academicYearId && !calendarsLoading && !calendarsError && activeCalendars.length === 0 ? (
+        {usesEagerCalendars &&
+        academicYearId &&
+        !calendarsLoading &&
+        !calendarsError &&
+        activeCalendars.length === 0 ? (
           <Alert severity="warning" sx={{ mt: 1.5 }}>
             Create an active work calendar first.
           </Alert>
         ) : null}
-        {calendarsError ? (
+        {usesEagerCalendars && calendarsError ? (
           <Alert
             severity="error"
             sx={{ mt: 1 }}

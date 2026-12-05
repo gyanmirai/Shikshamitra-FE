@@ -100,7 +100,6 @@ it.each(['calendars', 'attendance', 'payroll', 'leave', 'assignments'])(
 
 it.each([
   ['calendars', []],
-  ['attendance', ['Default attendance policy missing']],
   ['payroll', ['Multiple default payroll policies']],
   ['leave', ['Default leave policy missing']],
 ] as const)('shows only the owning default warning on %s', (tab, warnings) => {

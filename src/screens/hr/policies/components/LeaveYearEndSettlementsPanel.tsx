@@ -1,17 +1,20 @@
 'use client';
 
-import type { IColumn } from 'src/components/customizabaleTable/types';
+import type { InputNumberValue } from 'src/utils/format-number';
+import type { IColumn, TableExportRequest } from 'src/components/customizabaleTable/types';
 import type { LeaveYearEndSettlementRun, LeaveYearEndSettlementItem } from 'src/redux/hr/leaveApi';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import { fNumber } from 'src/utils/format-number';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { formatHrAuditDateTime } from 'src/utils/hr-audit-format';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
+import { exportTable } from 'src/components/customizabaleTable/table-export';
 import {
   Chip,
   Alert,
@@ -19,20 +22,24 @@ import {
   Button,
   Drawer,
   Divider,
+  Checkbox,
   Typography,
+  FormControlLabel,
   CircularProgress,
 } from '@mui/material';
 import {
-  useGetLeaveYearEndSettlementsQuery,
-  useGetLeaveYearEndSettlementByIdQuery,
+  useGetLeaveYearEndSettlementPageQuery,
   usePreviewLeaveYearEndSettlementMutation,
   useFinalizeLeaveYearEndSettlementMutation,
+  useLazyGetLeaveYearEndSettlementExportQuery,
 } from 'src/redux/hr/leaveApi';
 
 import { DrawerHeader } from './HRPolicySharedUI';
 import { getErrorMessage } from '../hr-policy-workspace-utils';
 
 const TITLE = 'Year-End Settlements';
+const TABLE_TITLE = 'Staff settlement details';
+const PAGE_SIZE = 25;
 const ISSUE_LABELS: Record<string, string> = {
   pending_leave: 'Pending leave',
   missing_target_academic_year: 'Set up the next academic year',
@@ -50,11 +57,8 @@ const statusColor = (status?: string) => {
   return 'info';
 };
 
-const formatDays = (value?: number | null) =>
-  (value ?? 0)
-    .toFixed(2)
-    .replace(/\.00$/, '')
-    .replace(/(\.\d)0$/, '$1');
+const formatDays = (value: InputNumberValue) =>
+  fNumber(value ?? 0, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 const issueText = (item: LeaveYearEndSettlementItem) =>
   item.issueCodes.map((code) => ISSUE_LABELS[code] || 'Settlement requires review').join(', ') ||
@@ -65,7 +69,7 @@ const columns: IColumn[] = [
   {
     id: 'issues',
     label: 'Blockers',
-    sortValue: (_value, row) => issueText(row as LeaveYearEndSettlementItem),
+    isSort: false,
     render: (_value, row) => issueText(row as LeaveYearEndSettlementItem),
     minWidth: 140,
   },
@@ -132,42 +136,76 @@ export function LeaveYearEndSettlementsPanel({
   canPost: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [selectedRunId, setSelectedRunId] = useState<string>();
+  const [page, setPage] = useState(0);
+  const [blockedOnly, setBlockedOnly] = useState(false);
+  const [sort, setSort] = useState<{ column: string; direction: 'asc' | 'desc' }>();
+  const query = { blockedOnly, sortBy: sort?.column, descending: sort?.direction === 'desc' };
   const [confirmedRun, setConfirmedRun] = useState<LeaveYearEndSettlementRun>();
   const [actionError, setActionError] = useState<string>();
   const [rejectedReviewToken, setRejectedReviewToken] = useState<string>();
-  const list = useGetLeaveYearEndSettlementsQuery(
-    { academicYearId },
+  const detail = useGetLeaveYearEndSettlementPageQuery(
+    { academicYearId, skipCount: page * PAGE_SIZE, maxResultCount: PAGE_SIZE, ...query },
     { skip: !open, refetchOnMountOrArgChange: true }
   );
-  const runs = list.currentData;
-  const selectedRun = runs?.find((run) => run.id === selectedRunId) ?? runs?.[0];
-  const detail = useGetLeaveYearEndSettlementByIdQuery(selectedRun?.id ?? '', {
-    skip: !open || !selectedRun || list.isError,
-    refetchOnMountOrArgChange: true,
-  });
+  const [getExport] = useLazyGetLeaveYearEndSettlementExportQuery();
   const [previewSettlement, previewState] = usePreviewLeaveYearEndSettlementMutation();
   const [finalizeSettlement, finalizeState] = useFinalizeLeaveYearEndSettlementMutation();
 
-  const run = detail.currentData;
-  const finalized = (run ?? selectedRun)?.status.toLowerCase() === 'finalized';
+  const currentRun = detail.currentData;
+  const lastRun = detail.data?.academicYearId === academicYearId ? detail.data : undefined;
+  const run = currentRun === undefined ? lastRun : currentRun;
+  const finalized = run?.status.toLowerCase() === 'finalized';
   const busy = previewState.isLoading || finalizeState.isLoading;
-  const refreshing = list.isFetching || detail.isFetching;
-  const scopeDenied =
-    parseApiProblemDetail(list.error ?? detail.error).errorCode === 'HR:Leave:020045';
+  const refreshing = detail.isFetching;
+  const scopeDenied = parseApiProblemDetail(detail.error).errorCode === 'HR:Leave:020045';
   const blocked = Boolean(run?.blockedItems);
+  const rowCount = (blockedOnly ? run?.blockedItems : run?.totalItems) ?? 0;
   const canFinalize =
     canPost &&
-    !finalized &&
+    run?.status.toLowerCase() === 'draft' &&
     !blocked &&
     !refreshing &&
-    !list.isError &&
     !detail.isError &&
     !previewState.isLoading &&
-    Boolean(run?.reviewToken && run.reviewToken !== rejectedReviewToken) &&
-    (run?.items ?? []).some(
-      (item) => item.status.toLowerCase() === 'draft' && !item.issueCodes.length
-    );
+    Boolean(currentRun?.reviewToken && currentRun.reviewToken !== rejectedReviewToken) &&
+    run.totalItems > 0;
+  const confirmedCurrentReview = Boolean(
+    confirmedRun?.reviewToken &&
+    confirmedRun.id === currentRun?.id &&
+    confirmedRun.reviewToken === currentRun.reviewToken
+  );
+
+  useEffect(() => {
+    if (!currentRun) return;
+    const count = blockedOnly ? currentRun.blockedItems : currentRun.totalItems;
+    const lastPage = Math.max(0, Math.ceil(count / PAGE_SIZE) - 1);
+    if (page > lastPage) setPage(lastPage);
+  }, [blockedOnly, currentRun, page]);
+
+  const handleExport = async ({ signal, format, columns: exportColumns }: TableExportRequest) => {
+    if (!run) return;
+    signal?.throwIfAborted();
+    const request = getExport({ id: run.id, ...query });
+    const abort = () => request.abort();
+    signal?.addEventListener('abort', abort, { once: true });
+    try {
+      const rows = await request.unwrap();
+      await exportTable({
+        format,
+        columns: exportColumns,
+        columnVisibility: Object.fromEntries(exportColumns.map((column) => [column.id, true])),
+        tableTitle: TABLE_TITLE,
+        rows,
+        context: [academicYearName, blockedOnly ? 'Blocked staff only' : undefined].filter(
+          (value): value is string => Boolean(value)
+        ),
+        beforeDownload: () => signal?.throwIfAborted(),
+      });
+    } finally {
+      signal?.removeEventListener('abort', abort);
+      request.unsubscribe();
+    }
+  };
 
   const close = () => {
     if (busy || confirmedRun) return;
@@ -177,8 +215,9 @@ export function LeaveYearEndSettlementsPanel({
   const handlePreview = async () => {
     setActionError(undefined);
     try {
-      const nextRun = await previewSettlement({ academicYearId }).unwrap();
-      setSelectedRunId(nextRun.id);
+      await previewSettlement({ academicYearId }).unwrap();
+      setPage(0);
+      setBlockedOnly(false);
       setRejectedReviewToken(undefined);
     } catch (error) {
       setActionError(
@@ -188,7 +227,7 @@ export function LeaveYearEndSettlementsPanel({
   };
 
   const handleFinalize = async () => {
-    if (!canFinalize || !confirmedRun?.reviewToken || confirmedRun !== run) return;
+    if (!canFinalize || !confirmedRun?.reviewToken || !confirmedCurrentReview) return;
     setActionError(undefined);
     try {
       await finalizeSettlement({
@@ -223,7 +262,11 @@ export function LeaveYearEndSettlementsPanel({
         size="small"
         variant="outlined"
         startIcon={<Iconify icon={GlobalIcons.calendar} />}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setPage(0);
+          setBlockedOnly(false);
+          setOpen(true);
+        }}
       >
         Review year-end settlements
       </Button>
@@ -258,22 +301,18 @@ export function LeaveYearEndSettlementsPanel({
           {actionError && <Alert severity="error">{actionError}</Alert>}
           {scopeDenied ? (
             <Alert severity="warning">Year-end settlements require school-wide HR access.</Alert>
-          ) : list.isError || detail.isError ? (
+          ) : detail.isError ? (
             <Alert
               severity="error"
               action={
-                <Button
-                  size="small"
-                  color="inherit"
-                  onClick={() => (list.isError ? list.refetch() : detail.refetch())}
-                >
+                <Button size="small" color="inherit" onClick={() => detail.refetch()}>
                   Retry
                 </Button>
               }
             >
               Could not load year-end settlement details.
             </Alert>
-          ) : list.isLoading || (selectedRun && !run) ? (
+          ) : detail.isLoading || (refreshing && !run) ? (
             <Stack alignItems="center" sx={{ py: 3 }}>
               <CircularProgress size={24} aria-label="Loading settlement details" />
             </Stack>
@@ -285,25 +324,6 @@ export function LeaveYearEndSettlementsPanel({
             </Alert>
           ) : (
             <>
-              {runs && runs.length > 1 && (
-                <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
-                  {runs.map((entry) => (
-                    <Button
-                      key={entry.id}
-                      size="small"
-                      variant={entry.id === selectedRun?.id ? 'contained' : 'outlined'}
-                      aria-pressed={entry.id === selectedRun?.id}
-                      onClick={() => {
-                        setSelectedRunId(entry.id);
-                        setActionError(undefined);
-                      }}
-                      disabled={busy}
-                    >
-                      {entry.status} · {formatHrAuditDateTime(entry.previewedAt)}
-                    </Button>
-                  ))}
-                </Stack>
-              )}
               <SettlementSummary run={run} />
               {(run.finalizedAt || run.previewedAt) && (
                 <Typography variant="caption" color="text.secondary">
@@ -316,18 +336,50 @@ export function LeaveYearEndSettlementsPanel({
                   Resolve the issues listed below, then refresh the preview before finalizing.
                 </Alert>
               )}
-              {run.items?.length ? (
+              {(blocked || blockedOnly) && (
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      checked={blockedOnly}
+                      onChange={(_, checked) => {
+                        setPage(0);
+                        setBlockedOnly(checked);
+                      }}
+                    />
+                  }
+                  label="Show blocked staff only"
+                />
+              )}
+              {run.totalItems > 0 ? (
                 <CustomizableTable
                   tableId="hr-leave-year-end-items"
-                  tableTitle="Staff settlement details"
+                  tableTitle={TABLE_TITLE}
                   variant="embedded"
                   showColumns
                   showExport
                   exportScope="all"
+                  onExport={handleExport}
                   isSearch={false}
                   isFilter={false}
                   isPagination
-                  data={run.items}
+                  serverSidePagination
+                  serverSideSort
+                  serverSideSortMode="single"
+                  sorts={sort ? [sort] : []}
+                  onServerSort={(_, nextSorts) => {
+                    setPage(0);
+                    setSort(nextSorts[0]);
+                  }}
+                  page={page}
+                  rowsPerPage={PAGE_SIZE}
+                  rowsPerPageOptions={[PAGE_SIZE]}
+                  totalCount={rowCount}
+                  noDataText={blockedOnly ? 'No blocked staff' : 'No eligible staff'}
+                  onServerPagination={(nextPage) => setPage(nextPage - 1)}
+                  paginationDisabled={refreshing}
+                  isLoading={refreshing && currentRun === undefined}
+                  isRefreshing={refreshing && Boolean(currentRun)}
+                  data={currentRun?.items ?? []}
                   columns={columns}
                 />
               ) : (
@@ -352,10 +404,10 @@ export function LeaveYearEndSettlementsPanel({
                   size="small"
                   variant="outlined"
                   loading={previewState.isLoading}
-                  disabled={busy || refreshing || list.isError}
+                  disabled={busy || refreshing || detail.isError}
                   onClick={handlePreview}
                 >
-                  {selectedRun ? 'Refresh preview' : 'Create preview'}
+                  {run ? 'Refresh preview' : 'Create preview'}
                 </Button>
               )}
               {canPost && (
@@ -364,7 +416,7 @@ export function LeaveYearEndSettlementsPanel({
                   variant="contained"
                   color="warning"
                   disabled={!canFinalize || busy}
-                  onClick={() => setConfirmedRun(run)}
+                  onClick={() => setConfirmedRun(run ?? undefined)}
                 >
                   Finalize settlement
                 </Button>
@@ -401,7 +453,7 @@ export function LeaveYearEndSettlementsPanel({
             variant="contained"
             color="warning"
             loading={finalizeState.isLoading}
-            disabled={!canFinalize || confirmedRun !== run}
+            disabled={!canFinalize || !confirmedCurrentReview}
             onClick={handleFinalize}
           >
             Finalize
