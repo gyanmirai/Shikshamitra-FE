@@ -88,13 +88,17 @@ describe('TableHeader', () => {
   it('exposes keyboard sorting, named filtering, and the active sort direction', () => {
     const onSort = vi.fn();
     const onFilter = vi.fn();
+    const onHouseFilter = vi.fn();
 
     render(
       <ThemeProvider theme={createTheme(defaultSettings)}>
         <Table>
           <TableHeader
-            columns={[{ id: 'applicant', label: 'Applicant', isSort: true, isFilter: true }]}
-            columnVisibility={{ applicant: true }}
+            columns={[
+              { id: 'applicant', label: 'Applicant', isSort: true, isFilter: true },
+              { id: 'house', label: 'House', isFilter: true, onFilterClick: onHouseFilter },
+            ]}
+            columnVisibility={{ applicant: true, house: true }}
             sorts={[{ column: 'applicant', direction: 'asc' }]}
             onSort={onSort}
             filters={[]}
@@ -119,6 +123,9 @@ describe('TableHeader', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Filter Applicant' }));
+    expect(onFilter).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Filter House' }));
+    expect(onHouseFilter).toHaveBeenCalledOnce();
     expect(onFilter).toHaveBeenCalledOnce();
   });
 });

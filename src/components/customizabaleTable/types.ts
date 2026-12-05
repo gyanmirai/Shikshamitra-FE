@@ -1,5 +1,5 @@
 import type { Dayjs } from 'dayjs';
-import type { ReactNode } from 'react';
+import type { ReactNode, MouseEvent } from 'react';
 import type { Theme, SxProps } from '@mui/material/styles';
 import type {
   BoxProps,
@@ -30,6 +30,8 @@ export interface IColumn {
   /** Numeric filters accept decimals unless a column explicitly requires an integer or other step. */
   filterStep?: number | 'any';
   isFilter?: boolean;
+  /** Open a domain-specific menu from the standard column filter button. */
+  onFilterClick?: (event: MouseEvent<HTMLButtonElement>) => void;
   width?: number | string;
   minWidth?: number | string;
   maxWidth?: number | string;

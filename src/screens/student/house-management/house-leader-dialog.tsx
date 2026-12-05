@@ -142,7 +142,7 @@ export default function HouseLeaderDialog({ academicMediumId, record, onSave, on
             onClick={() => save(form.values.leader)}
             startIcon={<Iconify icon={GlobalIcons.submit} />}
           >
-            Confirm change
+            {form.values.leader ? 'Replace' : 'Remove'}
           </LoadingButton>
         }
       />

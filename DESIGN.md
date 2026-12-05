@@ -214,6 +214,7 @@ Use a sticky right-side actions column when row actions would otherwise scroll o
 ## Table behavior
 
 The shared table owns its toolbar, active filter chips, sticky header, body loading state, empty state, pagination, and scroll container.
+Keep selection in the table controls and operation-specific scope choices in the action form. Avoid a separate full-width row for selection prompts or counts when those controls already communicate the selection.
 Every table has a contextual accessible name that identifies its records.
 Initial table loading uses table-shaped skeleton rows through `isLoading`. Leave the pagination range blank until the current count is known.
 The animated character loader is retained in `src/assets/illustrations/table-loading-illustration.tsx` and `src/components/table-loading-state/` for future use. It is not wired into any active table or screen.

@@ -1,4 +1,7 @@
-import type { AttendanceDay } from 'src/redux/student/take-attendance/attendance-types';
+import type {
+  AttendanceDay,
+  AttendanceContext,
+} from 'src/redux/student/take-attendance/attendance-types';
 
 import { shikshaMitraToast } from 'src/components/toast';
 import { vi, it, expect, describe, beforeEach } from 'vitest';
@@ -155,6 +158,9 @@ vi.mock('src/components/custom-breadcrumbs', () => ({
   ),
 }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
+vi.mock('src/redux/student/records/student-record-photo-api', () => ({
+  useGetStudentRecordPhotoQuery: () => ({}),
+}));
 vi.mock('src/components/label', () => ({
   Label: ({
     children,
@@ -210,15 +216,24 @@ vi.mock('@mui/x-date-pickers', () => ({
   DatePicker: ({
     value,
     onChange,
+    slotProps,
   }: {
-    value: { format: (value: string) => string };
+    value: { format: (value: string) => string } | null;
     onChange: (value: unknown) => void;
+    slotProps?: { textField?: { error?: boolean; helperText?: string } };
   }) => (
-    <input
-      aria-label="Date"
-      value={value.format('YYYY-MM-DD')}
-      onChange={(event) => onChange({ isValid: () => true, format: () => event.target.value })}
-    />
+    <>
+      <input
+        aria-label="Date"
+        aria-invalid={slotProps?.textField?.error || undefined}
+        aria-describedby={slotProps?.textField?.helperText ? 'date-help' : undefined}
+        value={value?.format('YYYY-MM-DD') ?? ''}
+        onChange={(event) => onChange({ isValid: () => true, format: () => event.target.value })}
+      />
+      {slotProps?.textField?.helperText && (
+        <span id="date-help">{slotProps.textField.helperText}</span>
+      )}
+    </>
   ),
 }));
 vi.mock('src/components/three-dots-actions', () => ({
@@ -570,9 +585,15 @@ describe('Daily Attendance workspace', () => {
       screen.queryAllByRole('option', { name: /^All (boards|mediums|classes|divisions)$/i })
     ).toHaveLength(0);
     expect(screen.getByLabelText('Board')).toBeEnabled();
-    expect(screen.getByLabelText('Medium')).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Board'), { target: { value: 'board-2' } });
+    expect(screen.getByLabelText('Medium')).toHaveValue('');
+    expect(screen.getByLabelText('Class')).toHaveValue('');
+    expect(screen.getByLabelText('Division')).toHaveValue('');
     expect(screen.getByLabelText('Class')).toBeDisabled();
     expect(screen.getByLabelText('Division')).toBeDisabled();
+    expect(
+      screen.queryByText('Select a class and division to take attendance.')
+    ).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Board'), { target: { value: 'board' } });
     expect(screen.getByLabelText('Medium')).toBeEnabled();
     expect(screen.getByLabelText('Class')).toBeDisabled();
@@ -684,6 +705,7 @@ describe('Daily Attendance workspace', () => {
     expect(screen.getByRole('button', { name: 'Present: Meera' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+    expect(screen.getByText('This attendance register is locked.')).toBeVisible();
   });
   it('does not submit a complete-looking search result when hidden students are still Pending', async () => {
     mocks.params = new URLSearchParams(
@@ -693,6 +715,7 @@ describe('Daily Attendance workspace', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Present: Aarav' }));
     expect(screen.queryByRole('button', { name: 'Present: Meera' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+    expect(screen.getByText('1 student pending. Mark them to submit.')).toBeVisible();
     expect(mocks.mark).not.toHaveBeenCalled();
   });
   it.each([false, undefined])(
@@ -825,10 +848,52 @@ describe('Daily Attendance workspace', () => {
     expect(screen.getByLabelText('Class')).toHaveValue('class');
     expect(screen.getByLabelText('Division')).toHaveValue('division');
   });
-  it('starts admins with a broad read-only students table until a class and division are selected', async () => {
-    mocks.params = new URLSearchParams('date=2026-09-30');
+  it('defaults a teacher with several assignments to an assigned division in the visible scope', async () => {
+    mocks.params = new URLSearchParams('date=2026-09-30&class=class');
+    const context = mocks.context.currentData as AttendanceContext;
+    context.isAdmin = false;
+    context.options.divisions.unshift({ id: 'unassigned', name: 'AA', parentId: 'class' });
+    context.options.divisions.push({ id: 'division-b', name: 'B', parentId: 'class' });
+    context.assignedClasses = [
+      { standardId: 'class', divisionId: 'division-b' },
+      { standardId: 'class', divisionId: 'division' },
+    ];
+
+    render(<TakeAttendanceScreen />);
+    expect(await screen.findByRole('button', { name: 'Present: Aarav' })).toBeEnabled();
+    expect(screen.getByLabelText('Division')).toHaveValue('division');
+    expect(mocks.queryArgs).toHaveBeenLastCalledWith(
+      expect.objectContaining({ DivisionId: 'division' })
+    );
+  });
+  it('opens an available class register by default for admins without querying the broad list', async () => {
+    mocks.params = new URLSearchParams();
+    const { options } = mocks.context.currentData as AttendanceContext;
+    options.mediums.push({ id: 'other-medium', name: 'English', parentId: 'board-2' });
+    options.standards.unshift({ id: 'other-class', name: 'Class 1', parentId: 'other-medium' });
+    options.divisions.unshift({ id: 'other-division', name: 'A', parentId: 'other-class' });
+    render(<TakeAttendanceScreen />);
+    expect(await screen.findByRole('button', { name: 'Present: Aarav' })).toBeEnabled();
+    expect(screen.getByLabelText('Board')).toHaveValue('board');
+    expect(screen.getByLabelText('Medium')).toHaveValue('medium');
+    expect(screen.getByLabelText('Class')).toHaveValue('class');
+    expect(screen.getByLabelText('Division')).toHaveValue('division');
+    expect(mocks.queryArgs).toHaveBeenLastCalledWith(
+      expect.objectContaining({ Date: '2026-09-30', StandardId: 'class', DivisionId: 'division' })
+    );
+    expect(mocks.workspaceOptions).not.toHaveBeenCalledWith(
+      expect.objectContaining({ skip: false })
+    );
+    expect(
+      screen.queryByText('Select a class and division to take attendance.')
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps the broad read-only list after manually switching to a board without a selected register', async () => {
     mocks.workspace.currentData = { items: day().students, totalCount: 82 };
     render(<TakeAttendanceScreen />);
+    await screen.findByRole('button', { name: 'Present: Aarav' });
+    fireEvent.change(screen.getByLabelText('Board'), { target: { value: 'board-2' } });
     await screen.findByText('Aarav');
     expect(screen.queryByRole('button', { name: 'Present: Aarav' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
@@ -849,7 +914,7 @@ describe('Daily Attendance workspace', () => {
     expect(mocks.mark).not.toHaveBeenCalled();
   });
   it('preserves a recorded historical mark when the current placement is no longer applicable', async () => {
-    mocks.params = new URLSearchParams('date=2026-09-30');
+    mocks.params = new URLSearchParams('date=2026-09-30&board=board-2');
     const recorded = {
       ...day().students[0],
       isExpected: false,
@@ -886,7 +951,7 @@ describe('Daily Attendance workspace', () => {
   });
   it('does not send unsupported legacy Roll number sorting to the broad students API', async () => {
     mocks.params = new URLSearchParams(
-      `date=2026-09-30&sorts=${encodeURIComponent(JSON.stringify([{ column: 'rollNo', direction: 'desc' }]))}`
+      `date=2026-09-30&board=board-2&sorts=${encodeURIComponent(JSON.stringify([{ column: 'rollNo', direction: 'desc' }]))}`
     );
     mocks.workspace.currentData = { items: day().students, totalCount: 2 };
     render(<TakeAttendanceScreen />);
@@ -939,10 +1004,11 @@ describe('Daily Attendance workspace', () => {
     render(<TakeAttendanceScreen />);
     expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Lock' })).toBeDisabled();
-    expect(screen.getAllByText('Attendance cannot be taken for a future date.')[0]).toBeVisible();
-    expect(shikshaMitraToast.warning).toHaveBeenCalledWith(
-      expect.objectContaining({ message: 'Attendance cannot be taken for a future date.' })
+    expect(screen.getByRole('textbox', { name: 'Date' })).toHaveAccessibleDescription(
+      'Attendance cannot be taken for a future date.'
     );
+    expect(screen.getAllByText('Attendance cannot be taken for a future date.')).toHaveLength(1);
+    expect(shikshaMitraToast.warning).not.toHaveBeenCalled();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
   it('shows Student List filters and clears dependent choices when either changes', () => {
@@ -978,6 +1044,9 @@ describe('Daily Attendance workspace', () => {
     mocks.query = { ...mocks.query, currentData: registered };
     render(<TakeAttendanceScreen />);
     expect(await screen.findByText('Leave correction needed')).toBeVisible();
+    expect(screen.getByText('Review the leave correction before submitting.')).toBeVisible();
+    expect(screen.queryByText(/Roster changed after submission/)).not.toBeInTheDocument();
+    expect(shikshaMitraToast.warning).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Present: Aarav' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Absent: Aarav' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
@@ -1047,7 +1116,7 @@ describe('Daily Attendance workspace', () => {
     mocks.query = { ...mocks.query, currentData: registered };
     render(<TakeAttendanceScreen />);
     expect(
-      await screen.findByText('Roster changed after submission. Review and submit again.')
+      await screen.findByText('Review the updated student list before submitting again.')
     ).toBeVisible();
     expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Lock' })).toBeDisabled();
@@ -1061,7 +1130,7 @@ describe('Daily Attendance workspace', () => {
     expect(screen.getByTestId('register')).toHaveAttribute('data-minheight', '0');
   });
   it('shows loading instead of a false empty result while fetching a new filter selection', () => {
-    mocks.params = new URLSearchParams('date=2026-09-30');
+    mocks.params = new URLSearchParams('date=2026-09-30&board=board-2');
     mocks.workspace = {
       ...mocks.workspace,
       currentData: undefined,
@@ -1133,23 +1202,34 @@ describe('Daily Attendance workspace', () => {
     mocks.query = { ...mocks.query, currentData: day({ canMark: false }) };
     render(<TakeAttendanceScreen />);
     expect(await screen.findByRole('button', { name: 'Present: Aarav' })).toBeDisabled();
-    expect(screen.getByText(/This register is read-only/)).toBeVisible();
+    expect(screen.getByText('Marking is unavailable for this register.')).toBeVisible();
+    expect(
+      screen.queryByText(/Your permission, teacher assignment or school policy/)
+    ).not.toBeInTheDocument();
   });
-  it('warns after cutoff while leaving authorized draft marking available', async () => {
+  it('keeps pending guidance and allows a complete register to submit after the cutoff', async () => {
     mocks.query = { ...mocks.query, currentData: day({ isPastMarkingCutoff: true }) };
     render(<TakeAttendanceScreen />);
+    expect(await screen.findByText('2 students pending. Mark them to submit.')).toBeVisible();
+    expect(screen.queryByText('Past cutoff')).not.toBeInTheDocument();
+    expect(shikshaMitraToast.warning).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Mark all eligible students as Present' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Submit Attendance?' })).getByRole('button', {
+        name: 'Submit',
+      })
+    );
     await waitFor(() =>
-      expect(shikshaMitraToast.warning).toHaveBeenCalledWith(
-        expect.objectContaining({
-          message: expect.stringMatching(/school marking cutoff has passed/),
-        })
+      expect(mocks.mark).toHaveBeenCalledWith(
+        expect.objectContaining({ submit: true, date: '2026-09-30' })
       )
     );
-    expect(screen.getByRole('button', { name: 'Present: Aarav' })).toBeEnabled();
   });
   it.each([
     { isExpected: false, isSubmitted: false },
     { isExpected: true, isSubmitted: true },
+    { canMark: false },
   ])('does not warn about cutoff for completed or ineligible days: %j', async (flags) => {
     mocks.query = {
       ...mocks.query,
@@ -1158,6 +1238,7 @@ describe('Daily Attendance workspace', () => {
     render(<TakeAttendanceScreen />);
     await screen.findByRole('button', { name: 'Present: Aarav' });
     expect(screen.queryByText(/school marking cutoff has passed/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Past cutoff')).not.toBeInTheDocument();
     expect(shikshaMitraToast.warning).not.toHaveBeenCalledWith(
       expect.objectContaining({
         message: expect.stringMatching(/school marking cutoff has passed/),
@@ -1171,6 +1252,7 @@ describe('Daily Attendance workspace', () => {
       isExpected: false,
       notExpectedReason: 'Weather closure',
     }));
+    closed.students[1].notExpectedReason = 'Already recorded in another division for this date';
     mocks.query = { ...mocks.query, currentData: closed };
     render(<TakeAttendanceScreen />);
     await screen.findByRole('button', { name: 'Present: Aarav' });
@@ -1178,6 +1260,9 @@ describe('Daily Attendance workspace', () => {
       expect(screen.getByRole('button', { name: `${choice}: Aarav` })).toBeDisabled();
     });
     expect(screen.queryByText('Not expected')).not.toBeInTheDocument();
+    expect(screen.getAllByText(/Weather closure/)).toHaveLength(1);
+    expect(screen.getByText('Already recorded in another division for this date')).toBeVisible();
+    expect(screen.queryByText('Marking is unavailable for this register.')).not.toBeInTheDocument();
   });
   it('preserves local marks when a refreshed roster conflicts with the draft', async () => {
     const view = render(<TakeAttendanceScreen />);
@@ -1192,7 +1277,10 @@ describe('Daily Attendance workspace', () => {
       'true'
     );
     expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
-    expect(screen.getByText(/roster changed after this draft/)).toBeVisible();
+    expect(
+      screen.getByText('The register changed. Review the latest version before saving.')
+    ).toBeVisible();
+    expect(shikshaMitraToast.warning).not.toHaveBeenCalled();
   });
   it('retains the failed draft and reuses the operation id on a safe retry', async () => {
     mocks.mark.mockImplementationOnce(() => ({
@@ -1206,7 +1294,11 @@ describe('Daily Attendance workspace', () => {
     render(<TakeAttendanceScreen />);
     fireEvent.click(await screen.findByRole('button', { name: 'Present: Aarav' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
-    await screen.findByText(/Connection interrupted/);
+    await waitFor(() => expect(shikshaMitraToast.error).toHaveBeenCalledOnce());
+    expect(shikshaMitraToast.error).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Connection interrupted' })
+    );
+    expect(screen.queryByText(/Connection interrupted/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Present: Aarav' })).toHaveAttribute(
       'aria-pressed',
       'true'
@@ -1214,6 +1306,35 @@ describe('Daily Attendance workspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(mocks.mark).toHaveBeenCalledTimes(2));
     expect(mocks.mark.mock.calls[1][0].operationId).toBe(mocks.mark.mock.calls[0][0].operationId);
+  });
+
+  it('shows a submit failure once without closing the confirmation or losing the marks', async () => {
+    mocks.mark.mockImplementationOnce(() => ({
+      unwrap: () =>
+        Promise.reject(
+          Object.assign(new Error('Submit could not be completed.'), {
+            data: { detail: 'Submit could not be completed.' },
+          })
+        ),
+    }));
+    render(<TakeAttendanceScreen />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Mark all eligible students as Present' })
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Submit Attendance?' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Submit' }));
+
+    await waitFor(() => expect(shikshaMitraToast.error).toHaveBeenCalledOnce());
+    expect(shikshaMitraToast.error).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Submit could not be completed.' })
+    );
+    expect(screen.queryByText('Submit could not be completed.')).not.toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Submit' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Present: Aarav' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
   });
   it('restores URL-selected date after history navigation', async () => {
     const view = render(<TakeAttendanceScreen />);
@@ -1278,8 +1399,15 @@ describe('Daily Attendance workspace', () => {
       error: { data: { detail: 'Unavailable' } },
     };
     render(<TakeAttendanceScreen />);
-    expect(screen.getByText(/Attendance could not be loaded. Unavailable/)).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(shikshaMitraToast.error).toHaveBeenCalledOnce();
+    expect(shikshaMitraToast.error).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Attendance could not be loaded. Unavailable' })
+    );
+    expect(screen.queryByText(/Attendance could not be loaded/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No students match/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    const recovery = renderAttendanceErrorRecovery();
+    fireEvent.click(recovery.getByRole('button', { name: 'Retry' }));
     expect(mocks.refetch).toHaveBeenCalledOnce();
   });
 });

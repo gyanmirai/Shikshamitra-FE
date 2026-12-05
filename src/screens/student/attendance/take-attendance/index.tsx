@@ -16,6 +16,7 @@ import CustomTooltip from 'src/components/custom-tooltip';
 import { useGetYearByIdQuery } from 'src/redux/year/yearApi';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { toDateOnly, formatDateOnly } from 'src/utils/date-only';
+import ShakingTextField from 'src/components/shaking-text-field';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
@@ -48,6 +49,36 @@ function DailyAttendanceWorkspace({
   academicYearOverride?: AcademicYear;
 }) {
   const v = useDailyAttendance(academicYearOverride);
+  const { snapshot } = v;
+  const showRegisterStatus =
+    v.classRegister && snapshot && !v.busy && !v.blockingError && !v.contextQuery.isFetching;
+  let registerNotice = '';
+  if (showRegisterStatus) {
+    if (v.stale) {
+      registerNotice = 'The register changed. Review the latest version before saving.';
+    } else if (snapshot.isLocked) {
+      registerNotice = 'This attendance register is locked.';
+    } else if (!snapshot.isExpected) {
+      registerNotice = snapshot.notExpectedReason || 'Attendance is not expected on this date.';
+    } else if (!v.editable) {
+      registerNotice = 'Marking is unavailable for this register.';
+    } else if (v.needsCreditCorrection) {
+      registerNotice = 'Review the leave correction before submitting.';
+    } else if (snapshot.needsReview) {
+      registerNotice = 'Review the updated student list before submitting again.';
+    } else if (!v.counts.expected) {
+      registerNotice = 'No students are expected for attendance on this date.';
+    } else if (!v.submissionAvailable && !snapshot.isSubmitted) {
+      registerNotice = 'Submission is unavailable for this register.';
+    }
+  }
+  const pending = v.counts.unmarked;
+  const showPending =
+    v.editable && !v.needsCreditCorrection && v.submissionAvailable && pending > 0;
+  const showBulkHint = v.editable && !v.canBulkMark && v.counts.expected > 0 && !registerNotice;
+  const correctionHint = v.leaveConflict
+    ? 'Explain why the student was present during approved leave.'
+    : 'Explain the change to the submitted attendance.';
   const registerActions = (
     <Stack
       direction="row"
@@ -66,25 +97,21 @@ function DailyAttendanceWorkspace({
       >
         Save draft
       </Button>
-      <CustomTooltip title={v.submitReason}>
-        <span>
-          <Button
-            size="small"
-            variant="contained"
-            disabled={!v.canSubmit}
-            loading={v.saving && !!v.retryPayload?.submit}
-            onClick={() => v.setDecision('submit')}
-          >
-            Submit
-          </Button>
-        </span>
-      </CustomTooltip>
+      <Button
+        size="small"
+        variant="contained"
+        disabled={!v.canSubmit}
+        loading={v.saving && !!v.retryPayload?.submit}
+        onClick={() => v.setDecision('submit')}
+      >
+        Submit
+      </Button>
       {v.canManageLock && (
         <CustomTooltip
           title={
-            v.snapshot?.isSubmitted
-              ? 'Lock the reviewed attendance register.'
-              : 'Submit attendance before locking.'
+            v.editable && !registerNotice && !showPending && !snapshot?.isSubmitted
+              ? 'Submit attendance before locking.'
+              : ''
           }
         >
           <span>
@@ -123,7 +150,7 @@ function DailyAttendanceWorkspace({
       {v.contextChanged && (
         <StudentFeedback
           notificationKey="STU-0645"
-          presentation="persistent"
+          presentation="inline"
           severity="warning"
           action={
             <Button color="inherit" disabled={v.busy} onClick={v.switchContext}>
@@ -134,111 +161,59 @@ function DailyAttendanceWorkspace({
           Save or discard your changes before switching the academic context.
         </StudentFeedback>
       )}
-      {!v.classRegister && v.context && v.validSelection && (
-        <Typography variant="body2" color="text.secondary">
-          Choose a class and division to mark, submit or lock attendance.
-        </Typography>
-      )}
-      {v.classRegister && v.snapshot && !v.editable && !v.busy && !v.stale && !v.blockingError && (
-        <StudentFeedback notificationKey="STU-0646" presentation="inline" severity="info">
-          {v.snapshot.isLocked
-            ? 'This attendance register is locked.'
-            : 'This register is read-only. Your permission, teacher assignment or school policy does not allow marking here.'}
-        </StudentFeedback>
-      )}
-      {v.classRegister && v.snapshot && !v.snapshot.isExpected && (
-        <StudentFeedback notificationKey="STU-0647" presentation="inline" severity="info">
-          {v.snapshot.notExpectedReason || 'Attendance is not expected on this date.'}
-        </StudentFeedback>
-      )}
-      {v.snapshot?.needsReview && (
-        <StudentFeedback notificationKey="STU-0648" presentation="persistent" severity="warning">
-          Roster changed after submission. Review and submit again.
-        </StudentFeedback>
-      )}
-      {v.needsCreditCorrection && (
-        <StudentFeedback notificationKey="STU-0649" presentation="persistent" severity="warning">
-          Approved leave changed after submission. Attendance credit corrections require review
-          under school policy.
-        </StudentFeedback>
-      )}
-      {v.snapshot?.isExpected && !v.snapshot.isSubmitted && v.snapshot.isPastMarkingCutoff && (
-        <StudentFeedback notificationKey="STU-0650" presentation="toast" severity="warning">
-          The school marking cutoff has passed. Review and submit the attendance register.
-        </StudentFeedback>
-      )}
-      {v.stale && (
-        <StudentFeedback
-          notificationKey="STU-0651"
-          presentation="persistent"
-          severity="warning"
-          action={
-            <Button color="inherit" onClick={v.refresh} disabled={v.busy}>
-              Review latest
-            </Button>
-          }
-        >
-          The register or student roster changed after this draft was loaded. Review the latest
-          version before saving.
-        </StudentFeedback>
-      )}
       {v.failure && (
         <StudentFeedback
           notificationKey="STU-0652"
-          presentation="inline"
+          scopeKey={String(v.failure.attempt)}
+          presentation="toast"
           severity="error"
-          action={
+          toastAction={
             <Button color="inherit" onClick={v.refresh} disabled={v.busy}>
               Review latest
             </Button>
           }
         >
-          {v.failure}
+          {v.failure.message}
         </StudentFeedback>
-      )}
-      {v.reasonRequired && (
-        <TextField
-          size="small"
-          label="Correction reason"
-          value={v.correctionReason}
-          disabled={v.busy}
-          onChange={(event) => v.changeReason(event.target.value)}
-          helperText={
-            v.leaveConflict
-              ? 'Explain why the student was present during approved leave.'
-              : 'Required when changing submitted attendance; retained in the attendance history.'
-          }
-          slotProps={{ htmlInput: { maxLength: 2000 } }}
-        />
       )}
       <Paper variant="outlined" sx={{ p: 1, borderRadius: 2, flexShrink: 0 }}>
         <Stack
           direction={{ xs: 'column', lg: 'row' }}
           spacing={1}
-          alignItems={{ xs: 'stretch', lg: 'center' }}
+          alignItems={{ xs: 'stretch', lg: 'flex-start' }}
         >
-          <DatePicker
-            label="Date"
-            value={v.selection.date ? dayjs(v.selection.date) : null}
-            format={formatStr.split.date}
-            disabled={!v.context || v.busy}
-            minDate={v.year?.startDate ? dayjs(v.year.startDate) : undefined}
-            maxDate={
-              v.schoolToday
-                ? dayjs(
-                    v.year?.endDate && toDateOnly(v.year.endDate) < v.schoolToday
-                      ? toDateOnly(v.year.endDate)
-                      : v.schoolToday
-                  )
-                : undefined
-            }
-            onChange={(value: Dayjs | null) => {
-              if (value?.isValid()) v.changeSelection({ date: toDateOnly(value) });
-            }}
-            slotProps={{
-              textField: { size: 'small', sx: { width: { xs: 1, lg: 170 }, flexShrink: 0 } },
-            }}
-          />
+          <ShakingTextField
+            error={Boolean(v.dateError)}
+            animateOnError={false}
+            sx={{ width: { xs: 1, lg: 170 }, flexShrink: 0 }}
+          >
+            <DatePicker
+              label="Date"
+              value={v.selection.date ? dayjs(v.selection.date) : null}
+              format={formatStr.split.date}
+              disabled={!v.context || v.busy}
+              minDate={v.year?.startDate ? dayjs(v.year.startDate) : undefined}
+              maxDate={
+                v.schoolToday
+                  ? dayjs(
+                      v.year?.endDate && toDateOnly(v.year.endDate) < v.schoolToday
+                        ? toDateOnly(v.year.endDate)
+                        : v.schoolToday
+                    )
+                  : undefined
+              }
+              onChange={(value: Dayjs | null) => {
+                if (value?.isValid()) v.changeSelection({ date: toDateOnly(value) });
+              }}
+              slotProps={{
+                textField: {
+                  size: 'small',
+                  fullWidth: true,
+                  ...(v.dateError && { error: true, helperText: v.dateError }),
+                },
+              }}
+            />
+          </ShakingTextField>
           <StudentDirectoryFilterFields
             values={{
               board: v.selection.board,
@@ -267,22 +242,59 @@ function DailyAttendanceWorkspace({
         variant="outlined"
         sx={{ p: 1, borderRadius: 2, flexShrink: 0 }}
       >
+        {v.reasonRequired && (
+          <ShakingTextField error={!v.reasonValid} animateOnError={false} sx={{ mb: 1 }}>
+            <TextField
+              size="small"
+              fullWidth
+              required
+              error={!v.reasonValid}
+              label="Correction reason"
+              value={v.correctionReason}
+              disabled={v.busy}
+              onChange={(event) => v.changeReason(event.target.value)}
+              helperText={correctionHint}
+              slotProps={{ htmlInput: { maxLength: 2000 } }}
+            />
+          </ShakingTextField>
+        )}
         <Stack
           direction={{ xs: 'column', sm: 'row' }}
-          alignItems={{ xs: 'stretch', sm: 'center' }}
+          alignItems={{ xs: 'stretch', sm: 'flex-start' }}
           justifyContent="flex-end"
           spacing={1}
         >
+          {(registerNotice || showPending || showBulkHint) && (
+            <Stack spacing={0.5} alignItems="flex-start" sx={{ minWidth: 0, flex: { sm: 1 } }}>
+              <Stack role="status" spacing={0.5} alignItems="flex-start">
+                {registerNotice && (
+                  <Typography variant="body2" color="text.secondary">
+                    {registerNotice}
+                  </Typography>
+                )}
+                {showPending && (
+                  <Typography variant="body2" color="text.secondary">
+                    {`${pending} ${pending === 1 ? 'student' : 'students'} pending. Mark them to submit.`}
+                  </Typography>
+                )}
+                {showBulkHint && (
+                  <Typography variant="body2" color="text.secondary">
+                    No students are available for bulk marking.
+                  </Typography>
+                )}
+              </Stack>
+              {v.stale && (
+                <Button size="small" color="inherit" onClick={v.refresh} disabled={v.busy}>
+                  Review latest
+                </Button>
+              )}
+            </Stack>
+          )}
           <Box role="group" aria-label="Attendance actions" sx={{ ml: { sm: 'auto' } }}>
             {registerActions}
           </Box>
         </Stack>
       </Paper>
-      {v.schoolToday && v.selection.date > v.schoolToday && (
-        <StudentFeedback notificationKey="STU-0653" presentation="persistent" severity="warning">
-          Attendance cannot be taken for a future date.
-        </StudentFeedback>
-      )}
       <Box
         sx={{
           display: 'flex',
@@ -307,7 +319,9 @@ function DailyAttendanceWorkspace({
           }
           isLoading={
             !!v.year &&
-            (v.contextQuery.isLoading ||
+            !v.blockingError &&
+            (v.initializing ||
+              v.contextQuery.isLoading ||
               (v.contextQuery.isFetching && !v.context) ||
               (v.validSelection &&
                 (v.activeQuery.isLoading ||
@@ -321,9 +335,9 @@ function DailyAttendanceWorkspace({
             v.blockingError ? (
               <StudentFeedback
                 notificationKey="STU-0654"
-                presentation="persistent"
+                presentation={v.denied ? 'inline' : 'toast'}
                 severity={v.denied ? 'warning' : 'error'}
-                action={
+                toastAction={
                   !v.denied ? (
                     <Button
                       color="inherit"
@@ -339,8 +353,10 @@ function DailyAttendanceWorkspace({
               >
                 {v.denied
                   ? 'You do not have access to this attendance scope.'
-                  : `Attendance could not be loaded. ${v.loadError} Your filters and unsaved marks are retained.`}
+                  : `Attendance could not be loaded. ${v.loadError}`}
               </StudentFeedback>
+            ) : v.dateError ? (
+              <Box aria-hidden />
             ) : undefined
           }
           isSearch
@@ -412,18 +428,11 @@ function DailyAttendanceWorkspace({
           if (!v.busy) v.setDecision(null);
         }}
         content={
-          <Stack spacing={1}>
-            <Typography variant="body2">
-              {v.decision === 'lock'
-                ? `Lock the submitted register for ${formatDateOnly(v.selection.date, formatStr.split.date)}? Further changes follow the school's correction policy.`
-                : `Submit attendance for ${formatDateOnly(v.selection.date, formatStr.split.date)}? All ${v.counts.expected} expected students in this class have been marked.`}
-            </Typography>
-            {v.failure && (
-              <StudentFeedback notificationKey="STU-0656" presentation="inline" severity="error">
-                {v.failure}
-              </StudentFeedback>
-            )}
-          </Stack>
+          <Typography variant="body2">
+            {v.decision === 'lock'
+              ? `Lock the submitted register for ${formatDateOnly(v.selection.date, formatStr.split.date)}? Further changes follow the school's correction policy.`
+              : `Submit attendance for ${formatDateOnly(v.selection.date, formatStr.split.date)}? All ${v.counts.expected} expected students in this class have been marked.`}
+          </Typography>
         }
         action={
           <Button

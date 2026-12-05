@@ -78,7 +78,7 @@ it('reviews the exact house and incumbent, then replaces the leader using the ho
   expect(dialog).toHaveTextContent('Current leader: Mira Shah');
   expect(dialog).toHaveTextContent('New leader: Riya Shah');
   expect(onSave).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Replace leader' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
   await waitFor(() =>
     expect(onSave).toHaveBeenCalledExactlyOnceWith({
       id: 'h1',
@@ -93,14 +93,14 @@ it('reviews the exact house and incumbent, then replaces the leader using the ho
 it('will not remove a different current leader if the student list is stale', () => {
   const { onSave } = mount({ selected: { ...student, isHouseLeader: true } });
   expect(screen.getByText(/The appointment has changed/)).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Remove leader' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Remove' })).toBeDisabled();
   expect(onSave).not.toHaveBeenCalled();
 });
 
 it('allows removal for the current leader with medium-wide authority', async () => {
   const leader = { ...student, isHouseLeader: true };
   const { onSave } = mount({ reviewed: { ...house, leader }, selected: leader });
-  fireEvent.click(screen.getByRole('button', { name: 'Remove leader' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
   await waitFor(() =>
     expect(onSave).toHaveBeenCalledExactlyOnceWith({
       id: 'h1',
@@ -114,6 +114,6 @@ it('allows removal for the current leader with medium-wide authority', async () 
 it('keeps the appointment blocked when the house does not grant medium-wide management', () => {
   const { onSave } = mount({ reviewed: { ...house, canManage: false } });
   expect(screen.getByText(/Full medium scope is required/)).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Replace leader' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Replace' })).toBeDisabled();
   expect(onSave).not.toHaveBeenCalled();
 });

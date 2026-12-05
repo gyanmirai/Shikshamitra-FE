@@ -1,10 +1,11 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
-import type { IData, IColumn } from 'src/components/customizabaleTable/types';
+import type { IData, IColumn, IParams } from 'src/components/customizabaleTable/types';
 import type {
   House,
   HouseStudent,
+  HouseDivision,
 } from 'src/redux/student/house-management/house-management-types';
 
 import { useSelector } from 'react-redux';
@@ -27,18 +28,7 @@ import { studentPaths, studentPermissions } from 'src/constants/student-menu';
 import { useStudentAcademicScope } from 'src/hooks/use-student-academic-scope';
 import { SubjectColorIndicator } from 'src/components/subject-color/SubejctColor';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
-import {
-  Box,
-  Tab,
-  Card,
-  Chip,
-  Link,
-  Alert,
-  Stack,
-  Button,
-  Checkbox,
-  Typography,
-} from '@mui/material';
+import { Box, Tab, Card, Link, Alert, Stack, Button, Checkbox, Typography } from '@mui/material';
 import {
   useStudentSetupEmbedding,
   StudentSetupManagerHeader as CustomBreadcrumbs,
@@ -49,6 +39,7 @@ import {
   useGetHouseDivisionsQuery,
   useSetHouseLeaderMutation,
   useSetDivisionLeaderMutation,
+  useLazyGetHouseDivisionsQuery,
   useCreateManagedHouseMutation,
   useUpdateManagedHouseMutation,
   useDeleteManagedHouseMutation,
@@ -62,7 +53,7 @@ import HouseLogoAvatar from './house-logo-avatar';
 import HouseMembersDrawer from './house-members-drawer';
 import DivisionLeaderDialog from './division-leader-dialog';
 import HouseRowLeaderDialog from './house-row-leader-dialog';
-import HouseAssignmentDrawer from './house-assignment-drawer';
+import HouseAssignmentDialog from './house-assignment-dialog';
 import { recordsQueryUrl } from '../records/records-url-state';
 import StudentPhotoAvatar from '../components/student-photo-avatar';
 import { studentAcademicFilterRowSx } from '../student-academic-filter-layout';
@@ -74,8 +65,18 @@ type Session =
   | { kind: 'house'; house?: House }
   | { kind: 'members'; house: House }
   | { kind: 'houseLeader'; student: HouseStudent & { houseId: string } }
-  | { kind: 'divisionLeader'; student: HouseStudent & { divisionId: string } }
-  | { kind: 'assignment'; mode: 'assign' | 'remove'; ids: string[]; scope?: 'division' }
+  | {
+      kind: 'divisionLeader';
+      student: HouseStudent & { divisionId: string };
+      reviewed?: HouseDivision;
+    }
+  | {
+      kind: 'assignment';
+      ids: string[];
+      assignedIds: string[];
+      canAssignEntireDivision: boolean;
+      initialMode: 'assign' | 'remove';
+    }
   | { kind: 'delete'; house: House };
 
 function classDivisionLabel(standardName: string, divisionName?: string | null) {
@@ -159,17 +160,23 @@ export default function HouseManagement({
   const medium = mediums.find((item) => item.id === selectedMediumId);
   const mediumId = medium?.id ?? '';
   const standards = medium?.educationMediumStages.flatMap((stage) => stage.standards) ?? [];
-  const standard = standards.find((item) => item.id === params.get('class'));
+  const requestedClass = params.get('class');
+  const standard =
+    standards.find((item) => item.id === requestedClass) ??
+    standards.find((item) => item.divisions?.length) ??
+    standards[0];
   const standardId = standard?.id ?? '';
   const divisions = standard?.divisions ?? [];
-  const division = divisions.find((item) => item.id === params.get('division'));
+  const requestedDivision = standardId === requestedClass ? params.get('division') : null;
+  const division = divisions.find((item) => item.id === requestedDivision) ?? divisions[0];
   const divisionId = division?.id ?? '';
   const houseId = params.get('house') ?? '';
   const unassignedOnly = params.get('assignment') === 'unassigned';
   const validScope = Boolean(medium);
   const awaitingMedium = Boolean(board && requestedBoard && !requestedMedium);
-  const ready = validScope && !academic.isLoading && !academic.isError;
   const hasSelectedDivision = Boolean(divisionId);
+  const ready =
+    validScope && (isHouseTab || hasSelectedDivision) && !academic.isLoading && !academic.isError;
   const input = {
     academicMediumId: mediumId,
     filter: state.search,
@@ -178,10 +185,6 @@ export default function HouseManagement({
     maxResultCount: state.pageSize,
   };
   const houses = useGetManagedHousesQuery(input, { skip: !ready || !isHouseTab });
-  const assignmentDivision = useGetHouseDivisionsQuery(
-    { academicMediumId: mediumId, divisionId, maxResultCount: 1 },
-    { skip: !ready || !isAssignment || !canManage || !hasSelectedDivision }
-  );
   const students = useGetHouseStudentsQuery(
     {
       ...input,
@@ -192,8 +195,25 @@ export default function HouseManagement({
     },
     { skip: !ready || isHouseTab }
   );
+  const assignmentDivision = useGetHouseDivisionsQuery(
+    { academicMediumId: mediumId, divisionId, maxResultCount: 1 },
+    {
+      skip:
+        !ready ||
+        !isAssignment ||
+        !canManage ||
+        !hasSelectedDivision ||
+        (students.currentData?.totalCount ?? 0) <= state.pageSize,
+    }
+  );
   const query = isHouseTab ? houses : students;
   const rows = ready ? (query.currentData?.items ?? []) : [];
+  const divisionAssignmentScope = assignmentDivision.currentData?.items.find(
+    (row) => row.id === divisionId && row.canManage
+  );
+  const divisionStudentCount = assignmentDivision.isError
+    ? 0
+    : (divisionAssignmentScope?.studentCount ?? 0);
   const mediumCanManage = houses.currentData?.canManage === true;
   const [createHouse] = useCreateManagedHouseMutation();
   const [updateHouse] = useUpdateManagedHouseMutation();
@@ -202,11 +222,24 @@ export default function HouseManagement({
   const [commitAssignment] = useCommitHouseAssignmentMutation();
   const [setHouseLeader] = useSetHouseLeaderMutation();
   const [setDivisionLeader] = useSetDivisionLeaderMutation();
+  const [loadDivisionLeader] = useLazyGetHouseDivisionsQuery();
   const [session, setSession] = useState<{ context: string; value: Session } | null>(null);
   const [deleteError, setDeleteError] = useState('');
-  const [selectedHouseFilter, setSelectedHouseFilter] = useState<House | null>(null);
-  const moreFiltersPopover = usePopover();
-  const moreFiltersCount = (houseId ? 1 : 0) + (unassignedOnly ? 1 : 0);
+  const houseFilterPopover = usePopover();
+  const houseFilterName = params.get('houseName') || 'Selected house';
+  const houseFilters: IParams['filters'] =
+    houseId || unassignedOnly
+      ? [
+          {
+            column: 'houseName',
+            type: 'equals',
+            valueType: 'enum',
+            value: unassignedOnly ? 'unassigned' : houseId,
+            label: 'House',
+            displayValue: unassignedOnly ? 'Unassigned' : houseFilterName,
+          },
+        ]
+      : [];
   const context = JSON.stringify([
     academic.currentYear?.id,
     mediumId,
@@ -218,21 +251,60 @@ export default function HouseManagement({
     unassignedOnly,
     state.search,
     state.sorting,
+    state.pageSize,
     canManage,
     canDelete,
   ]);
-  const [selection, setSelection] = useState<{ context: string; ids: string[] }>({
-    context,
-    ids: [],
-  });
+  const [selection, setSelection] = useState<{
+    context: string;
+    ids: string[];
+    assignedIds?: string[];
+    assignedIdsByPage?: Record<number, string[]>;
+  }>({ context, ids: [] });
   const selected =
     canManage && isAssignment && hasSelectedDivision && ready && !query.isError
       ? selectionForContext(selection, context)
       : [];
   const currentSession = session?.context === context ? session.value : null;
+  const pendingDivisionReview =
+    currentSession?.kind === 'divisionLeader' && !currentSession.reviewed ? currentSession : null;
   useEffect(() => {
     setSession((previous) => (previous?.context === context ? previous : null));
   }, [context]);
+  useEffect(() => {
+    if (!pendingDivisionReview || !ready) return undefined;
+    let active = true;
+    const { divisionId: targetDivisionId } = pendingDivisionReview.student;
+    const review = async () => {
+      try {
+        const result = await loadDivisionLeader(
+          { academicMediumId: mediumId, divisionId: targetDivisionId, maxResultCount: 1 },
+          false
+        ).unwrap();
+        if (!active) return;
+        const reviewed = result.items.find((item) => item.id === targetDivisionId);
+        setSession((previous) => {
+          if (previous?.value !== pendingDivisionReview) return previous;
+          return reviewed ? { ...previous, value: { ...pendingDivisionReview, reviewed } } : null;
+        });
+        if (!reviewed) {
+          shikshaMitraToast.error({
+            message: 'This division is unavailable. Refresh the student list and try again.',
+          });
+        }
+      } catch {
+        if (!active) return;
+        setSession((previous) => (previous?.value === pendingDivisionReview ? null : previous));
+        shikshaMitraToast.error({
+          message: 'Could not load the division leader. Try the row action again.',
+        });
+      }
+    };
+    review();
+    return () => {
+      active = false;
+    };
+  }, [pendingDivisionReview, ready, mediumId, loadDivisionLeader]);
   const previousData = useRef<{ context: string; page: number; data: unknown } | null>(null);
   useEffect(() => {
     if (academic.isError || query.isError) {
@@ -281,6 +353,8 @@ export default function HouseManagement({
     if (url !== `${pathname}${currentQuery ? `?${currentQuery}` : ''}`)
       router.push(url, { scroll: false });
   };
+  const clearHouseFilter = () =>
+    update({ house: undefined, houseName: undefined, assignment: undefined, page: undefined });
   const open = (value: Session) => {
     setDeleteError('');
     setSession({ context, value });
@@ -289,7 +363,7 @@ export default function HouseManagement({
     shikshaMitraToast.success({ message });
     setSelection({ context, ids: [] });
   };
-  const toggle = (ids: string[], checked: boolean) => {
+  const toggle = (studentsToSelect: HouseStudent[], checked: boolean, wholePage = false) => {
     if (
       !canManage ||
       !isAssignment ||
@@ -301,39 +375,64 @@ export default function HouseManagement({
       return;
     setSelection((previous) => {
       const next = new Set(selectionForContext(previous, context));
-      ids.forEach((id) => {
-        if (!checked) next.delete(id);
-        else if (next.size < 500) next.add(id);
+      const assignedIds = new Set(previous.context === context ? previous.assignedIds : []);
+      const assignedIdsByPage =
+        previous.context === context ? { ...previous.assignedIdsByPage } : {};
+      studentsToSelect.forEach((student) => {
+        if (!checked) {
+          next.delete(student.enrollmentId);
+          assignedIds.delete(student.enrollmentId);
+        } else if (next.size < 500) {
+          next.add(student.enrollmentId);
+          if (student.houseId) assignedIds.add(student.enrollmentId);
+        }
       });
-      return { context, ids: [...next] };
+      if (!checked && (wholePage || studentsToSelect.some((student) => !student.houseId))) {
+        delete assignedIdsByPage[state.page];
+      }
+      if (
+        wholePage &&
+        checked &&
+        studentsToSelect.some((student) => !student.houseId) &&
+        studentsToSelect.every((student) => next.has(student.enrollmentId))
+      ) {
+        assignedIdsByPage[state.page] = visibleStudents
+          .filter((student) => student.houseId)
+          .map((student) => student.enrollmentId);
+      }
+      return { context, ids: [...next], assignedIds: [...assignedIds], assignedIdsByPage };
     });
   };
-  const name = (student: HouseStudent) =>
+  const name = (student: HouseStudent, variant: 'body2' | 'subtitle1' = 'body2') =>
     canViewProfile ? (
       <Link
         component={RouterLink}
         color="inherit"
         underline="hover"
         href={`${studentPaths.records.studentList}?student=${encodeURIComponent(student.studentId)}`}
-        sx={{ typography: 'body2', fontWeight: 'fontWeightSemiBold', overflowWrap: 'anywhere' }}
+        sx={{ typography: variant, fontWeight: 'fontWeightSemiBold', overflowWrap: 'anywhere' }}
       >
         {student.studentName}
       </Link>
     ) : (
       <Typography
         component="span"
-        variant="body2"
+        variant={variant}
         sx={{ fontWeight: 'fontWeightSemiBold', overflowWrap: 'anywhere' }}
       >
         {student.studentName}
       </Typography>
     );
-  const leader = (student: HouseStudent | null | undefined, canManageRole: boolean) =>
+  const leader = (
+    student: HouseStudent | null | undefined,
+    canManageRole: boolean,
+    variant: 'body2' | 'subtitle1' = 'body2'
+  ) =>
     student ? (
-      name(student)
+      name(student, variant)
     ) : canManageRole ? (
       <Label color="default" sx={{ typography: 'caption', height: 22 }}>
-        Vacant
+        Not assigned
       </Label>
     ) : (
       <Typography component="span" variant="body2" color="text.disabled">
@@ -342,16 +441,6 @@ export default function HouseManagement({
     );
   const disabled = !ready || query.isFetching || query.isError;
   const membershipSelectionDisabled = disabled || !hasSelectedDivision;
-  const canAssignDivision =
-    !assignmentDivision.isFetching &&
-    !assignmentDivision.isError &&
-    assignmentDivision.currentData?.items.some((row) => row.id === divisionId && row.canManage) ===
-      true;
-  const divisionAssignmentHelp = assignmentDivision.isError
-    ? 'Division access could not be checked. Try again.'
-    : hasSelectedDivision && !canAssignDivision && !assignmentDivision.isFetching
-      ? 'Entire division assignment requires access to the full division.'
-      : '';
   const houseColumns: IColumn[] = [
     {
       id: 'name',
@@ -431,7 +520,8 @@ export default function HouseManagement({
                       ? [
                           {
                             id: 'edit',
-                            label: `Edit ${row.name}`,
+                            label: 'Edit',
+                            ariaLabel: `Edit ${row.name}`,
                             icon: GlobalIcons.edit,
                             disabled: disabled || !row.canManage,
                             tooltip: !row.canManage ? 'Full house scope is required.' : undefined,
@@ -467,6 +557,18 @@ export default function HouseManagement({
       : []),
   ];
   const visibleStudents = students.currentData?.items ?? [];
+  const unassignedOnPage = visibleStudents.filter((row) => !row.houseId);
+  const pageSelection = unassignedOnPage.length ? unassignedOnPage : visibleStudents;
+  const currentPageSelected =
+    pageSelection.length > 0 && pageSelection.every((row) => selected.includes(row.enrollmentId));
+  const removeSelected =
+    selected.length > 0 && selected.every((id) => selection.assignedIds?.includes(id));
+  const canAssignEntireDivision =
+    currentPageSelected &&
+    !membershipSelectionDisabled &&
+    !assignmentDivision.isFetching &&
+    (students.currentData?.totalCount ?? 0) > state.pageSize &&
+    divisionStudentCount > selected.length;
   const studentColumns: IColumn[] = [
     ...(canManage && isAssignment && hasSelectedDivision
       ? [
@@ -475,22 +577,19 @@ export default function HouseManagement({
             label: (
               <Checkbox
                 size="small"
-                inputProps={{ 'aria-label': 'Select current page' }}
-                checked={
-                  visibleStudents.length > 0 &&
-                  visibleStudents.every((row) => selected.includes(row.enrollmentId))
-                }
+                inputProps={{
+                  'aria-label':
+                    unassignedOnPage.length || !pageSelection.length
+                      ? 'Select unassigned students on this page'
+                      : 'Select students on this page',
+                }}
+                checked={currentPageSelected}
                 indeterminate={
-                  visibleStudents.some((row) => selected.includes(row.enrollmentId)) &&
-                  !visibleStudents.every((row) => selected.includes(row.enrollmentId))
+                  !currentPageSelected &&
+                  pageSelection.some((row) => selected.includes(row.enrollmentId))
                 }
-                disabled={membershipSelectionDisabled}
-                onChange={(_, checked) =>
-                  toggle(
-                    visibleStudents.map((row) => row.enrollmentId),
-                    checked
-                  )
-                }
+                disabled={membershipSelectionDisabled || !pageSelection.length}
+                onChange={(_, checked) => toggle(pageSelection, checked, true)}
               />
             ),
             width: 60,
@@ -504,7 +603,7 @@ export default function HouseManagement({
                   membershipSelectionDisabled ||
                   (!selected.includes(row.enrollmentId) && selected.length >= 500)
                 }
-                onChange={(_event, checked) => toggle([row.enrollmentId], checked)}
+                onChange={(_event, checked) => toggle([row], checked)}
               />
             ),
           } as IColumn,
@@ -606,8 +705,8 @@ export default function HouseManagement({
       id: 'houseName',
       label: 'House',
       isSort: true,
-      isFilter: true,
-      filterType: 'string',
+      isFilter: ready,
+      onFilterClick: houseFilterPopover.onOpen,
       minWidth: 140,
       render: (_value, row) =>
         row.houseName ? (
@@ -665,6 +764,7 @@ export default function HouseManagement({
                       : `Assign ${row.studentName} as division leader`,
                     icon: 'mdi:account-tie-hat-outline',
                     disabled,
+                    loading: pendingDivisionReview?.student.enrollmentId === row.enrollmentId,
                     onClick: () => open({ kind: 'divisionLeader', student: divisionStudent }),
                   },
                 ]
@@ -677,7 +777,13 @@ export default function HouseManagement({
   const tableTitle = isHouseTab ? 'Houses' : isAssignment ? 'Assign House' : 'Assign Leaders';
   const columns = isHouseTab
     ? houseColumns
-    : [...studentColumns, ...(canManage && !isAssignment ? [leaderActions] : [])];
+    : [
+        ...studentColumns.map((column) => ({
+          ...column,
+          isFilter: column.id === 'houseName' && ready,
+        })),
+        ...(canManage && !isAssignment ? [leaderActions] : []),
+      ];
   const mediumPrompt = mediums.length
     ? 'Select a medium to view records.'
     : 'No mediums are available for this board.';
@@ -740,6 +846,10 @@ export default function HouseManagement({
             borderColor: 'divider',
             bgcolor: 'background.paper',
             flexShrink: 0,
+            display: 'flex',
+            flexDirection: { xs: 'column', lg: 'row' },
+            alignItems: { xs: 'stretch', lg: 'center' },
+            minWidth: 0,
           }}
         >
           <CustomTabs
@@ -755,8 +865,7 @@ export default function HouseManagement({
                 : undefined
             }
             aria-label="House management sections"
-            sx={{ bgcolor: 'transparent' }}
-            slotProps={{ scroller: { px: 0.75, py: 0.5 }, tab: { px: 1.25 } }}
+            sx={{ bgcolor: 'transparent', flex: '1 1 auto', minWidth: 0 }}
           >
             <Tab
               value="assign"
@@ -797,184 +906,135 @@ export default function HouseManagement({
               iconPosition="start"
             />
           </CustomTabs>
+          {canManage && isAssignment && (
+            <Stack
+              role="toolbar"
+              aria-label="House membership actions"
+              direction="row"
+              gap={1}
+              flexWrap="wrap"
+              alignItems="center"
+              justifyContent="flex-end"
+              sx={{ p: 1, ml: 'auto', minWidth: 0 }}
+            >
+              <Button
+                size="small"
+                variant="contained"
+                color="inherit"
+                disabled={!selected.length || membershipSelectionDisabled}
+                startIcon={
+                  <Iconify icon={removeSelected ? GlobalIcons.delete : GlobalIcons.assigned} />
+                }
+                onClick={() =>
+                  open({
+                    kind: 'assignment',
+                    ids: selected,
+                    assignedIds: [
+                      ...new Set([
+                        ...(selection.assignedIds ?? []),
+                        ...Object.values(selection.assignedIdsByPage ?? {}).flat(),
+                      ]),
+                    ],
+                    canAssignEntireDivision,
+                    initialMode: removeSelected ? 'remove' : 'assign',
+                  })
+                }
+              >
+                {removeSelected ? 'Remove' : 'Assign or move'}
+              </Button>
+            </Stack>
+          )}
         </Card>
       )}
       <Card
         variant="outlined"
         sx={{
-          px: 2,
-          py: 1.25,
+          px: isHouseTab ? 2 : 1,
+          py: isHouseTab ? 1.25 : 1,
           borderRadius: 2,
           borderColor: 'divider',
           bgcolor: 'background.paper',
           flexShrink: 0,
         }}
       >
-        <Stack
-          direction={{ xs: 'column', lg: 'row' }}
-          gap={1}
-          alignItems={{ xs: 'stretch', lg: 'center' }}
-        >
-          <Box sx={{ ...studentAcademicFilterRowSx, flex: 1 }}>
+        <Box sx={studentAcademicFilterRowSx}>
+          <CustomSelect
+            label="Board"
+            value={board?.id ?? ''}
+            options={academic.boards}
+            labelKey="name"
+            valueKey="id"
+            isLoading={academic.isLoading}
+            onChange={(value) =>
+              update({
+                board: String(value),
+                medium: undefined,
+                class: undefined,
+                division: undefined,
+                house: undefined,
+                houseName: undefined,
+                leaderHouse: undefined,
+                leaderHouseName: undefined,
+                page: undefined,
+              })
+            }
+          />
+          <CustomSelect
+            label="Medium"
+            value={mediumId}
+            options={mediums}
+            labelKey="name"
+            valueKey="id"
+            isLoading={academic.isLoading}
+            disabled={!board}
+            onChange={(value) =>
+              update({
+                medium: String(value),
+                class: undefined,
+                division: undefined,
+                house: undefined,
+                houseName: undefined,
+                leaderHouse: undefined,
+                leaderHouseName: undefined,
+                page: undefined,
+              })
+            }
+          />
+          {state.tab !== 'houses' && (
             <CustomSelect
-              label="Board"
-              value={board?.id ?? ''}
-              options={academic.boards}
+              label="Class"
+              value={standardId}
+              options={standards}
+              noOptionsMessage="No classes available"
               labelKey="name"
               valueKey="id"
               isLoading={academic.isLoading}
+              disabled={!medium || !standards.length}
               onChange={(value) =>
                 update({
-                  board: String(value),
-                  medium: undefined,
-                  class: undefined,
+                  class: String(value),
                   division: undefined,
-                  house: undefined,
-                  houseName: undefined,
-                  leaderHouse: undefined,
-                  leaderHouseName: undefined,
                   page: undefined,
                 })
               }
             />
-            <CustomSelect
-              label="Medium"
-              value={mediumId}
-              options={mediums}
-              labelKey="name"
-              valueKey="id"
-              isLoading={academic.isLoading}
-              disabled={!board}
-              onChange={(value) =>
-                update({
-                  medium: String(value),
-                  class: undefined,
-                  division: undefined,
-                  house: undefined,
-                  houseName: undefined,
-                  leaderHouse: undefined,
-                  leaderHouseName: undefined,
-                  page: undefined,
-                })
-              }
-            />
-            {state.tab !== 'houses' && (
-              <CustomSelect
-                label="Class"
-                value={standardId || 'all'}
-                options={[{ id: 'all', name: 'All classes' }, ...standards]}
-                labelKey="name"
-                valueKey="id"
-                disabled={!medium}
-                onChange={(value) =>
-                  update({
-                    class: value === 'all' ? undefined : String(value),
-                    division: undefined,
-                    page: undefined,
-                  })
-                }
-              />
-            )}
-            {state.tab !== 'houses' && (
-              <CustomSelect
-                label="Division"
-                value={divisionId || 'all'}
-                options={[{ id: 'all', name: 'All divisions' }, ...divisions]}
-                labelKey="name"
-                valueKey="id"
-                disabled={!standard}
-                onChange={(value) =>
-                  update({ division: value === 'all' ? undefined : String(value), page: undefined })
-                }
-              />
-            )}
-          </Box>
-          {!isHouseTab && (
-            <Box sx={{ flexShrink: 0, alignSelf: { xs: 'stretch', lg: 'center' } }}>
-              <Button
-                variant="outlined"
-                color={moreFiltersCount ? 'primary' : 'inherit'}
-                size="medium"
-                onClick={moreFiltersPopover.onOpen}
-                startIcon={<Iconify icon="mdi:tune" width={18} />}
-                aria-haspopup="dialog"
-                aria-expanded={moreFiltersPopover.open}
-                aria-controls={
-                  moreFiltersPopover.open ? 'house-management-more-filters' : undefined
-                }
-                sx={{
-                  height: 40,
-                  whiteSpace: 'nowrap',
-                  px: 1.5,
-                  borderRadius: 1,
-                  width: { xs: 1, lg: 'auto' },
-                }}
-              >
-                Filters
-                {moreFiltersCount > 0 && (
-                  <Label color="primary" variant="soft" sx={{ ml: 0.75 }}>
-                    {moreFiltersCount}
-                  </Label>
-                )}
-              </Button>
-            </Box>
           )}
-        </Stack>
-        {!isHouseTab && (Boolean(houseId) || unassignedOnly) && (
-          <Stack
-            direction="row"
-            spacing={1}
-            useFlexGap
-            flexWrap="wrap"
-            alignItems="center"
-            aria-label="Applied house filters"
-            sx={{ pt: 1.5, borderTop: 1, borderColor: 'divider', mt: 1.5 }}
-          >
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              sx={{ fontWeight: 'fontWeightMedium' }}
-            >
-              Applied filters:
-            </Typography>
-            {Boolean(houseId) && (
-              <Chip
-                size="small"
-                variant="outlined"
-                color="primary"
-                label={`House: ${params.get('houseName') || selectedHouseFilter?.name || 'Selected'}`}
-                onDelete={() => {
-                  setSelectedHouseFilter(null);
-                  update({ house: undefined, houseName: undefined, page: undefined });
-                }}
-              />
-            )}
-            {unassignedOnly && (
-              <Chip
-                size="small"
-                variant="outlined"
-                color="primary"
-                label="Assignment: Unassigned only"
-                onDelete={() => update({ assignment: undefined, page: undefined })}
-              />
-            )}
-            <Button
-              size="small"
-              color="inherit"
-              onClick={() => {
-                setSelectedHouseFilter(null);
-                update({
-                  house: undefined,
-                  houseName: undefined,
-                  assignment: undefined,
-                  page: undefined,
-                });
-              }}
-            >
-              Reset more filters
-            </Button>
-          </Stack>
-        )}
+          {state.tab !== 'houses' && (
+            <CustomSelect
+              label="Division"
+              value={divisionId}
+              options={divisions}
+              noOptionsMessage="No divisions available"
+              labelKey="name"
+              valueKey="id"
+              isLoading={academic.isLoading}
+              disabled={!standard || !divisions.length}
+              onChange={(value) =>
+                update({ class: standardId, division: String(value), page: undefined })
+              }
+            />
+          )}
+        </Box>
         {!canManage && (
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
             Read-only access. House changes require Add permission.
@@ -988,14 +1048,14 @@ export default function HouseManagement({
       </Card>
       {!isHouseTab && (
         <CustomPopover
-          open={moreFiltersPopover.open}
-          anchorEl={moreFiltersPopover.anchorEl}
-          onClose={moreFiltersPopover.onClose}
+          open={houseFilterPopover.open}
+          anchorEl={houseFilterPopover.anchorEl}
+          onClose={houseFilterPopover.onClose}
           slotProps={{
             paper: {
               role: 'dialog',
-              id: 'house-management-more-filters',
-              'aria-labelledby': 'house-management-more-filters-title',
+              id: 'house-management-house-filter',
+              'aria-labelledby': 'house-management-house-filter-title',
               sx: {
                 p: 2.5,
                 width: 340,
@@ -1008,24 +1068,16 @@ export default function HouseManagement({
           }}
         >
           <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
-            <Typography id="house-management-more-filters-title" variant="subtitle1">
-              More Filters
+            <Typography id="house-management-house-filter-title" variant="subtitle1">
+              Filter House
             </Typography>
-            {moreFiltersCount > 0 && (
+            {houseFilters.length > 0 && (
               <Button
                 variant="text"
                 color="inherit"
                 size="small"
                 startIcon={<Iconify icon="mdi:restore" width={16} />}
-                onClick={() => {
-                  setSelectedHouseFilter(null);
-                  update({
-                    house: undefined,
-                    houseName: undefined,
-                    assignment: undefined,
-                    page: undefined,
-                  });
-                }}
+                onClick={clearHouseFilter}
               >
                 Reset
               </Button>
@@ -1035,29 +1087,26 @@ export default function HouseManagement({
             key={mediumId}
             academicMediumId={mediumId}
             value={
-              houseId
-                ? selectedHouseFilter?.id === houseId
-                  ? selectedHouseFilter
-                  : {
-                      id: houseId,
-                      name: params.get('houseName') || 'Selected house',
-                      color: '',
-                      memberCount: 0,
-                      houseLeaderCount: 0,
-                      canManage: false,
-                      concurrencyStamp: '',
-                    }
+              houseId && !unassignedOnly
+                ? {
+                    id: houseId,
+                    name: houseFilterName,
+                    color: '',
+                    memberCount: 0,
+                    houseLeaderCount: 0,
+                    canManage: false,
+                    concurrencyStamp: '',
+                  }
                 : null
             }
-            onChange={(house) => {
-              setSelectedHouseFilter(house);
+            onChange={(house) =>
               update({
                 house: house?.id,
                 houseName: house?.name,
                 assignment: undefined,
                 page: undefined,
-              });
-            }}
+              })
+            }
             disabled={!ready || unassignedOnly}
             label="House"
           />
@@ -1078,81 +1127,11 @@ export default function HouseManagement({
             }
           />
           <Stack direction="row" justifyContent="flex-end" sx={{ pt: 0.5 }}>
-            <Button variant="contained" size="small" onClick={moreFiltersPopover.onClose}>
+            <Button variant="contained" size="small" onClick={houseFilterPopover.onClose}>
               Done
             </Button>
           </Stack>
         </CustomPopover>
-      )}
-      {canManage && isAssignment && (
-        <Card
-          variant="outlined"
-          sx={{
-            px: 2,
-            py: 0.75,
-            borderRadius: 2,
-            borderColor: 'divider',
-            bgcolor: selected.length > 0 ? 'action.selected' : 'background.paper',
-            flexShrink: 0,
-          }}
-        >
-          <Stack
-            role="toolbar"
-            aria-label="House membership actions"
-            direction="row"
-            gap={0.5}
-            flexWrap="wrap"
-            alignItems="center"
-          >
-            <Typography variant="body2" sx={{ mr: 'auto', fontWeight: 'fontWeightMedium' }}>
-              {hasSelectedDivision
-                ? `${selected.length} selected`
-                : 'Select a division to change house membership.'}
-            </Typography>
-            <Button
-              size="small"
-              variant="outlined"
-              color="inherit"
-              disabled={!selected.length || membershipSelectionDisabled}
-              startIcon={<Iconify icon={GlobalIcons.assigned} />}
-              onClick={() => open({ kind: 'assignment', mode: 'assign', ids: selected })}
-            >
-              Assign or move
-            </Button>
-            <Button
-              size="small"
-              variant="outlined"
-              color="inherit"
-              disabled={!selected.length || membershipSelectionDisabled}
-              startIcon={<Iconify icon={GlobalIcons.delete} />}
-              onClick={() => open({ kind: 'assignment', mode: 'remove', ids: selected })}
-            >
-              Remove from house
-            </Button>
-            <CustomTooltip title={divisionAssignmentHelp}>
-              <span>
-                <Button
-                  size="small"
-                  variant="contained"
-                  color="inherit"
-                  loading={assignmentDivision.isFetching}
-                  disabled={membershipSelectionDisabled || !canAssignDivision}
-                  startIcon={<Iconify icon="mdi:account-group-outline" />}
-                  onClick={() =>
-                    open({ kind: 'assignment', mode: 'assign', scope: 'division', ids: [] })
-                  }
-                >
-                  Assign entire division
-                </Button>
-              </span>
-            </CustomTooltip>
-            {assignmentDivision.isError && (
-              <Button size="small" color="inherit" onClick={() => assignmentDivision.refetch()}>
-                Retry division access
-              </Button>
-            )}
-          </Stack>
-        </Card>
       )}
       <Box
         role={isHouseTab ? undefined : 'tabpanel'}
@@ -1227,6 +1206,8 @@ export default function HouseManagement({
             ) : undefined
           }
           totalCount={ready ? (query.currentData?.totalCount ?? 0) : 0}
+          filters={isHouseTab ? undefined : houseFilters}
+          onServerFilter={isHouseTab ? undefined : clearHouseFilter}
           page={state.page}
           rowsPerPage={state.pageSize}
           rowsPerPageOptions={[10, 25, 50, 100]}
@@ -1245,8 +1226,6 @@ export default function HouseManagement({
           onClearCriteria={() =>
             update({
               search: undefined,
-              class: undefined,
-              division: undefined,
               house: undefined,
               houseName: undefined,
               leaderHouse: undefined,
@@ -1266,16 +1245,17 @@ export default function HouseManagement({
           noDataText={
             awaitingMedium
               ? mediumPrompt
-              : state.search ||
-                  standardId ||
-                  divisionId ||
-                  (!isHouseTab && (houseId || unassignedOnly))
-                ? 'No records match these filters.'
-                : state.tab === 'houses'
-                  ? canManage && mediumCanManage
-                    ? 'No houses in this medium. Create a house to get started.'
-                    : 'No houses in this medium.'
-                  : 'No enrolled students in this medium.'
+              : validScope && !isHouseTab && !standard
+                ? 'No classes are available for this medium.'
+                : validScope && !isHouseTab && !division
+                  ? 'No divisions are available for this class.'
+                  : state.search || (!isHouseTab && houseFilters.length > 0)
+                    ? 'No records match these filters.'
+                    : state.tab === 'houses'
+                      ? canManage && mediumCanManage
+                        ? 'No houses in this medium. Create a house to get started.'
+                        : 'No houses in this medium.'
+                      : 'No enrolled students in this division.'
           }
         />
       </Box>
@@ -1305,7 +1285,7 @@ export default function HouseManagement({
             houses.currentData?.items.find((house) => house.id === currentSession.house.id) ??
             currentSession.house
           }
-          leaderContent={leader}
+          leaderContent={(student, visible) => leader(student, visible, 'subtitle1')}
           columns={studentColumns.filter(({ id }) => !['selected', 'houseName'].includes(id))}
           canManage={canManage && !houses.isError}
           onClose={() => setSession(null)}
@@ -1315,18 +1295,22 @@ export default function HouseManagement({
           }}
         />
       )}
-      {currentSession?.kind === 'divisionLeader' && canManage && ready && (
-        <DivisionLeaderDialog
-          key={`${context}:${currentSession.student.enrollmentId}`}
-          academicMediumId={mediumId}
-          student={currentSession.student}
-          onClose={() => setSession(null)}
-          onSave={async (values) => {
-            await setDivisionLeader(values).unwrap();
-            success('Division leader updated.');
-          }}
-        />
-      )}
+      {currentSession?.kind === 'divisionLeader' &&
+        currentSession.reviewed &&
+        canManage &&
+        ready && (
+          <DivisionLeaderDialog
+            key={`${context}:${currentSession.student.enrollmentId}`}
+            academicMediumId={mediumId}
+            student={currentSession.student}
+            reviewed={currentSession.reviewed}
+            onClose={() => setSession(null)}
+            onSave={async (values) => {
+              await setDivisionLeader(values).unwrap();
+              success('Division leader updated.');
+            }}
+          />
+        )}
       {currentSession?.kind === 'houseLeader' && canManage && ready && (
         <HouseRowLeaderDialog
           key={`${context}:${currentSession.student.enrollmentId}`}
@@ -1340,14 +1324,15 @@ export default function HouseManagement({
         />
       )}
       {currentSession?.kind === 'assignment' && canManage && hasSelectedDivision && (
-        <HouseAssignmentDrawer
+        <HouseAssignmentDialog
           key={context}
           academicMediumId={mediumId}
           divisionId={divisionId}
           divisionLabel={standard ? classDivisionLabel(standard.name, division?.name) : undefined}
           enrollmentIds={currentSession.ids}
-          initialMode={currentSession.mode}
-          scope={currentSession.scope}
+          assignedEnrollmentIds={currentSession.assignedIds}
+          canAssignEntireDivision={currentSession.canAssignEntireDivision}
+          initialMode={currentSession.initialMode}
           onClose={() => setSession(null)}
           onPreview={(values) => previewAssignment(values).unwrap()}
           onCommit={async (values) => {

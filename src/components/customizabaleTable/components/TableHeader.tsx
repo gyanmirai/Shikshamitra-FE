@@ -223,7 +223,11 @@ export const TableHeader = React.memo(
                         <IconButton
                           size="small"
                           aria-label={`Filter ${typeof column.label === 'string' ? column.label : column.id}`}
-                          onClick={(event) => onColumnFilterClick(event, column)}
+                          onClick={(event) =>
+                            column.onFilterClick
+                              ? column.onFilterClick(event)
+                              : onColumnFilterClick(event, column)
+                          }
                           sx={{ p: 0.5 }}
                         >
                           <Iconify

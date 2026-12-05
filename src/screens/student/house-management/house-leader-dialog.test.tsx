@@ -71,7 +71,7 @@ it('loads House leader candidates across divisions and uses the house incumbent'
   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
   expect(await screen.findByText(/Mira will no longer be the house leader/)).toBeVisible();
   expect(onSave).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm change' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
   await waitFor(() =>
     expect(onSave).toHaveBeenCalledExactlyOnceWith({
       id: 'h1',
