@@ -24,7 +24,7 @@ vi.mock('src/components/adaptive-three-dots-actions', () => ({
   default: ({ actions, directActionLimit }: any) => (
     <div data-testid="row-actions" data-limit={directActionLimit}>
       {actions.map((action: any) => (
-        <button type="button" key={action.id} onClick={action.onClick} disabled={action.disabled && action.id === 'set-default'}>
+        <button type="button" key={action.id} onClick={action.onClick} disabled={action.disabled} title={action.tooltip}>
           {action.label}
         </button>
       ))}
@@ -55,7 +55,7 @@ vi.mock('src/components/customizabaleTable', () => ({
     </div>
   ),
 }));
-const bank = { id: 'bank', bankName: 'School Bank', isActive: true } as IBankAccount;
+const bank = { id: 'bank', bankName: 'School Bank', isActive: true, canDelete: false } as IBankAccount;
 function show(account = bank) {
   const props = {
     data: [account],
@@ -69,28 +69,38 @@ function show(account = bank) {
 describe('bank list activity entry', () => {
   it('identifies and protects the default account', () => {
     show({ ...bank, isDefault: true });
-    expect(screen.getByText('Default')).toBeVisible();
+    expect(screen.getByRole('img', { name: 'Default bank account' })).toBeVisible();
     expect(screen.getByRole('switch', { name: 'Deactivate School Bank' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Set as default' })).toBeDisabled();
+    const deleteButton = screen.getByRole('button', { name: 'Delete' });
+    expect(deleteButton).toBeDisabled();
+    expect(deleteButton).toHaveAttribute(
+      'title',
+      'Set another active bank account as the default before deleting this account.'
+    );
   });
-  it('shows the bank name as text and opens through the explicit View action', () => {
+  it('places Edit and Delete before the overflow actions', () => {
     const props = show();
     expect(screen.getByText('School Bank')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'School Bank' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'School Bank' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'View activity' }));
-    expect(props.onView).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('row-actions')).toHaveAttribute('data-limit', '2');
+    expect(screen.queryByRole('button', { name: 'View activity' })).not.toBeInTheDocument();
+    expect(props.onView).not.toHaveBeenCalled();
+    const rowActions = screen.getByTestId('row-actions');
+    expect(rowActions).toHaveAttribute('data-limit', '2');
+    expect(Array.from(rowActions.querySelectorAll('button'), (button) => button.textContent))
+      .toEqual(['Edit', 'Delete', 'Set as default', 'Version history']);
   });
   it('isolates history, edit, delete and active switch from row opening', () => {
-    const props = show();
+    const deletableBank = { ...bank, isActive: false, canDelete: true };
+    const props = show(deletableBank);
     ['Version history', 'Edit', 'Delete'].forEach((name) =>
       fireEvent.click(screen.getByRole('button', { name }))
     );
-    fireEvent.click(screen.getByRole('switch', { name: 'Deactivate School Bank' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Activate School Bank' }));
     expect(props.onView).not.toHaveBeenCalled();
-    expect(props.onEdit).toHaveBeenCalledWith(bank);
-    expect(props.onDelete).toHaveBeenCalledWith(bank);
+    expect(props.onEdit).toHaveBeenCalledWith(deletableBank);
+    expect(props.onDelete).toHaveBeenCalledWith(deletableBank);
   });
   it('opens the activity through a plain row click', () => {
     const props = show();

@@ -161,14 +161,6 @@ const ReconciliationReceiptDialog = ({
         >
           Download
         </Button>
-        <Button
-          variant="outlined"
-          size="small"
-          onClick={onClose}
-          startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}
-        >
-          Close
-        </Button>
       </DialogActions>
     </CustomDialog>
   );

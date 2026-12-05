@@ -9,7 +9,7 @@ import { DetailGrid } from 'src/components/detail-view';
 import { financePaths } from 'src/constants/finance-menu';
 import CustomizableTable from 'src/components/customizabaleTable';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import { Alert, Stack, Button, Typography, DialogActions } from '@mui/material';
+import { Alert, Stack, Button, Typography } from '@mui/material';
 import CashDepositReceiptsTable from 'src/screens/finance/components/CashDepositReceiptsTable';
 import { useDownloadCashSupportingDocumentMutation } from 'src/redux/finance/cashManagementApi';
 import { useGetBankAccountActivityDetailQuery } from 'src/redux/finance/BankAccountManage/bankAccountActivityApi';
@@ -247,16 +247,6 @@ export default function BankActivityMovementDialog({
           )}
         </Stack>
       </DialogScrollContent>
-      <DialogActions>
-        <Button
-          size="small"
-          variant="outlined"
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-          onClick={onClose}
-        >
-          Close
-        </Button>
-      </DialogActions>
     </CustomDialog>
   );
 }

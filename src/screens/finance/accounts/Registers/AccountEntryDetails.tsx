@@ -1,13 +1,11 @@
 import type { AccountsActivityRow } from 'src/redux/finance/accountsActivityApi';
 
 import { Label } from 'src/components/label';
-import { GlobalIcons } from 'src/utils/icons';
-import { Iconify } from 'src/components/iconify';
 import { formatNumber } from 'src/utils/formate_number';
 import { fDate, fDateTime } from 'src/utils/format-time';
 import CustomizableTable from 'src/components/customizabaleTable';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import { Box, Stack, Alert, Button, Skeleton, DialogActions } from '@mui/material';
+import { Box, Stack, Alert, Button, Skeleton } from '@mui/material';
 import { PaymentMethod, PaymentMethodLabels } from 'src/enums/finance-payment-method';
 import { useGetAccountsActivityDetailQuery } from 'src/redux/finance/accountsActivityApi';
 import CashDepositReceiptsTable from 'src/screens/finance/components/CashDepositReceiptsTable';
@@ -343,16 +341,6 @@ export default function AccountEntryDetails({
           </Stack>
         )}
       </DialogScrollContent>
-      <DialogActions sx={{ px: 2, py: 1.5, borderTop: '1px solid', borderColor: 'divider' }}>
-        <Button
-          size="small"
-          variant="outlined"
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-          onClick={onClose}
-        >
-          Close
-        </Button>
-      </DialogActions>
     </CustomDialog>
   );
 }

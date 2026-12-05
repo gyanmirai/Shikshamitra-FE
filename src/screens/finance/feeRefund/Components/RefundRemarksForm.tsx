@@ -448,15 +448,6 @@ const RefundRemarksForm: React.FC<IRefundFormProps> = ({
               : 'View refund receipt'}
           </Button>
         )}
-        <Button
-          variant="outlined"
-          color="inherit"
-          onClick={closeView}
-          size="small"
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-        >
-          Close
-        </Button>
         {canReject &&
           availableActions.includes('reject') &&
           (status === FeeRefundStatusType.Pending ||

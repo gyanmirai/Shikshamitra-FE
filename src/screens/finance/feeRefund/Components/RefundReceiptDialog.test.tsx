@@ -11,7 +11,12 @@ vi.mock('src/redux/finance/RefundManagement/feeRefundManage', () => ({
   useDownloadRefundReceiptPdfMutation: () => [download],
 }));
 vi.mock('src/components/customDialog', () => ({
-  default: ({ title, children }: any) => <div role="dialog" aria-label={title}>{children}</div>,
+  default: ({ title, children, handleClose }: any) => (
+    <div role="dialog" aria-label={title}>
+      <button type="button" aria-label="close" onClick={handleClose}>×</button>
+      {children}
+    </div>
+  ),
   DialogScrollContent: ({ children }: any) => <div>{children}</div>,
 }));
 vi.mock('src/components/preview-document/pdf-preview', () => ({
@@ -56,7 +61,8 @@ describe('Refund receipt preview', () => {
     const link = screen.getByRole('link', { name: 'Download PDF' });
     expect(link).toHaveAttribute('href', 'blob:refund-receipt');
     expect(link).toHaveAttribute('download', 'Refund-Receipt_REF-42.pdf');
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'close' }));
     expect(close).toHaveBeenCalledOnce();
     unmount();
     expect(revokeUrl).toHaveBeenCalledWith('blob:refund-receipt');

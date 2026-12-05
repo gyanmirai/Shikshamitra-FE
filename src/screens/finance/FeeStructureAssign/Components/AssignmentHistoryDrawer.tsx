@@ -173,15 +173,6 @@ export default function AssignmentHistoryDrawer({
             ariaLabel="Assignment history pages"
           />
         )}
-        <Button
-          size="small"
-          color="inherit"
-          variant="outlined"
-          onClick={onClose}
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-        >
-          Close
-        </Button>
       </Stack>
     </Drawer>
   );

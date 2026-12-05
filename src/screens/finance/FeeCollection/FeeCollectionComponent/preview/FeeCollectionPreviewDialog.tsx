@@ -276,11 +276,6 @@ const FeeCollectionPreviewDialog = ({
               </Box>
             </DetailSection>
           )}
-          {!isCash && (
-            <Typography variant="body2" color="text.secondary">
-              Finance will verify this payment in Reconciliation before issuing the official receipt.
-            </Typography>
-          )}
         </Stack>
       </DialogScrollContent>
       <DialogActions sx={{ p: 2, flexShrink: 0, flexWrap: 'wrap', rowGap: 1 }}>
@@ -310,17 +305,6 @@ const FeeCollectionPreviewDialog = ({
             Preview receipt
           </Button>
         )}
-        <Button
-          type="button"
-          variant="outlined"
-          color="inherit"
-          disabled={loading}
-          onClick={onClose}
-          startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}
-          size="small"
-        >
-          Cancel
-        </Button>
         <LoadingButton
           type="button"
           variant="contained"

@@ -76,7 +76,7 @@ on Submit.
 
 In Bank Accounts, open an active account's action menu and choose **Set as default**. After confirmation, the account displays a **Default** badge. Choose a replacement before deactivating the current default.
 
-Choose **View activity** or open a row in Bank Accounts. The right drawer opens immediately and shows loading or saved-selection recovery in its body. Close remains available during loading. The drawer
+Open a row in Bank Accounts to view its activity. The right drawer opens immediately and shows loading or saved-selection recovery in its body. Close remains available during loading. The drawer
 contains Income and Expense tabs, with masked identity, academic-year
 context, header and section help, and a header close button. Each tab uses the shared
 server table with column filters, search, sorting, columns, pagination, density,

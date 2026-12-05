@@ -5,7 +5,6 @@ import { LoadingButton } from '@mui/lab';
 import { GlobalIcons } from 'src/utils/icons';
 import React, { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
-import { Label } from 'src/components/label';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
@@ -81,7 +80,16 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
         render: (value, row) => (
           <Stack direction="row" gap={0.75} alignItems="center" flexWrap="wrap">
             <Typography variant="body2">{value}</Typography>
-            {(row as IBankAccount).isDefault && <Label color="warning">Default</Label>}
+            {(row as IBankAccount).isDefault && (
+              <Box
+                component="span"
+                role="img"
+                aria-label="Default bank account"
+                sx={{ display: 'inline-flex', color: 'warning.main' }}
+              >
+                <Iconify icon="mdi:star" width={18} />
+              </Box>
+            )}
           </Stack>
         ),
       },
@@ -262,18 +270,6 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
                 directActionLimit={2}
                 actions={[
                   {
-                    id: 'view',
-                    label: 'View activity',
-                    icon: GlobalIcons.eye,
-                    onClick: () => onView(row as IBankAccount),
-                  },
-                  {
-                    id: 'history',
-                    label: 'Version history',
-                    icon: 'solar:history-bold',
-                    onClick: () => setHistoryItem(row as IBankAccount),
-                  },
-                  {
                     id: 'edit',
                     label: 'Edit',
                     icon: GlobalIcons.edit,
@@ -281,6 +277,25 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
                       onEdit(row as IBankAccount);
                     },
                     disabled: !access.canEdit,
+                  },
+                  {
+                    id: 'delete',
+                    label: 'Delete',
+                    icon: GlobalIcons.delete,
+                    onClick: () => {
+                      onDelete(row as IBankAccount);
+                    },
+                    disabled: !access.canDelete || !(row as IBankAccount).canDelete,
+                    tooltip: !access.canDelete
+                      ? 'You do not have permission to delete this bank account.'
+                      : (row as IBankAccount).canDelete
+                        ? undefined
+                        : (row as IBankAccount).isDefault
+                          ? 'Set another active bank account as the default before deleting this account.'
+                          : (row as IBankAccount).isActive
+                            ? 'Deactivate this record before deleting it.'
+                            : 'This record is referenced by other Finance records and cannot be deleted.',
+                    color: 'error.main',
                   },
                   {
                     id: 'set-default',
@@ -298,19 +313,10 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
                         : undefined,
                   },
                   {
-                    id: 'delete',
-                    label: 'Delete',
-                    icon: GlobalIcons.delete,
-                    onClick: () => {
-                      onDelete(row as IBankAccount);
-                    },
-                    disabled: !access.canDelete || !(row as IBankAccount).canDelete,
-                    tooltip: (row as IBankAccount).canDelete
-                      ? undefined
-                      : (row as IBankAccount).isActive
-                        ? 'Deactivate this record before deleting it.'
-                        : 'This record is referenced by other Finance records and cannot be deleted.',
-                    color: 'error.main',
+                    id: 'history',
+                    label: 'Version history',
+                    icon: 'solar:history-bold',
+                    onClick: () => setHistoryItem(row as IBankAccount),
                   },
                 ]}
                 placement="right-top"
@@ -321,7 +327,7 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [access.canChangeStatus, access.canDelete, access.canEdit, onView, onEdit, onDelete]
+    [access.canChangeStatus, access.canDelete, access.canEdit, onEdit, onDelete]
   );
 
   return (

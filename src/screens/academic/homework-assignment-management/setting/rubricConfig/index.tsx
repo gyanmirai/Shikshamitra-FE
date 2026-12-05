@@ -19,7 +19,7 @@ import { FormSectionCard } from 'src/components/form-section-card';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { FormSectionHeader } from 'src/components/form-section-card/section-header';
 import { AcademicContextContent } from 'src/screens/academic/components/AcademicContextContent';
-import { Box, Card, Grid, Paper, Stack, Button, Typography, DialogActions } from '@mui/material';
+import { Box, Card, Grid, Paper, Stack, Button, Typography } from '@mui/material';
 import { useAcademicDiscardGuard } from 'src/screens/academic/components/useAcademicDiscardGuard';
 import { TimetableSettingsSummaryCards } from 'src/screens/academic/components/AcademicSummaryInsights';
 import {
@@ -423,19 +423,6 @@ const RubricConfigScreen = () => {
               </Paper>
             </Stack>
           </DialogScrollContent>
-          <DialogActions sx={{ p: 2, boxShadow: 'var(--shadows-10)' }}>
-            <Button
-              variant="outlined"
-              startIcon={<Iconify icon="mdi:close" />}
-              size="small"
-              onClick={() => {
-                setSelectedData(null);
-                previewDialog.onFalse();
-              }}
-            >
-              Close
-            </Button>
-          </DialogActions>
         </CustomDialog>
         <CustomDialog
           open={usageDialog.value}
@@ -489,19 +476,6 @@ const RubricConfigScreen = () => {
               </Typography>
             </Stack>
           </DialogScrollContent>
-          <DialogActions sx={{ p: 2, boxShadow: 'var(--shadows-10)' }}>
-            <Button
-              variant="outlined"
-              startIcon={<Iconify icon="mdi:close" />}
-              size="small"
-              onClick={() => {
-                setSelectedData(null);
-                usageDialog.onFalse();
-              }}
-            >
-              Close
-            </Button>
-          </DialogActions>
         </CustomDialog>
         <ConfirmDialog
           open={archiveDialog.value}

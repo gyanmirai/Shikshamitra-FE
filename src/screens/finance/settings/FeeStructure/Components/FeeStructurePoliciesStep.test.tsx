@@ -77,7 +77,7 @@ it('shows policy-list loading state, keeps cached choices during refresh and the
 
   view.rerender(subject([choice], false, true));
   expect(screen.getByRole('button', { name: 'Select School collection version 1' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'close' })).toBeDisabled();
 
   view.rerender(subject([], false));
   expect(screen.queryByRole('status', { name: 'Loading collection policy choices' })).toBeNull();
