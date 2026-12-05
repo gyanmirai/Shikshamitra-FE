@@ -11,7 +11,6 @@ import { Iconify } from 'src/components/iconify';
 import { fDateTime } from 'src/utils/format-time';
 import { Scrollbar } from 'src/components/scrollbar';
 import { formatNumber } from 'src/utils/formate_number';
-import CancelButton from 'src/components/cancel-button';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { financePermissions } from 'src/constants/finance-menu';
 import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
@@ -253,24 +252,6 @@ export default function ConcessionRequestDetails({
           )}
         </Stack>
       </Scrollbar>
-      <Stack
-        component="footer"
-        direction="row"
-        justifyContent="flex-end"
-        sx={{
-          flexShrink: 0,
-          px: { xs: 2, sm: 3 },
-          py: 1.5,
-          borderTop: 1,
-          borderColor: 'divider',
-        }}
-      >
-        <CancelButton
-          buttonText="Close"
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-          onClick={onClose}
-        />
-      </Stack>
     </Drawer>
   );
 }

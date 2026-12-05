@@ -224,11 +224,11 @@ describe('Refund detail drawer', () => {
     ).toBeNull();
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
   });
-  it('closes through both footer Close and the header X', () => {
+  it('closes through the header X', () => {
     const { onClose } = setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Close View Refund Request' }));
-    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(onClose).toHaveBeenCalledOnce();
   });
   it('preserves eligible approval actions and keeps Close available', () => {
     query.mockReturnValue({
@@ -242,7 +242,7 @@ describe('Refund detail drawer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
     expect(onApprove).toHaveBeenCalledOnce();
     expect(onReject).toHaveBeenCalledOnce();
-    expect(screen.getByRole('button', { name: 'Close' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Close View Refund Request' })).toBeEnabled();
   });
   it('shows fetch errors with Retry and keeps record actions disabled', () => {
     query.mockReturnValue({
@@ -259,13 +259,13 @@ describe('Refund detail drawer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(retry).toHaveBeenCalledOnce();
     expect(screen.queryByText('Refund Information')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Close' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Close View Refund Request' })).toBeEnabled();
   });
   it('keeps Close available while loading without displaying partial details', () => {
     query.mockReturnValue({ isLoading: true, isFetching: true, isError: false });
     setup();
     expect(screen.getByLabelText('Loading refund details')).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByText('Refund Information')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Close' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Close View Refund Request' })).toBeEnabled();
   });
 });

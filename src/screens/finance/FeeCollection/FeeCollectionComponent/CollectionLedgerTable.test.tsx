@@ -613,7 +613,8 @@ describe('collection ledger waiver capabilities', () => {
     await user.tab();
     expect(screen.getByRole('button', { name: 'Amount Breakdown information' })).toHaveFocus();
     expect(await screen.findByText(/All amounts are in INR\./)).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'close' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(view).toHaveFocus();
   }, 20_000);
@@ -673,7 +674,7 @@ describe('collection ledger waiver capabilities', () => {
     expect(amounts.getByText(/Approved refund/)).toBeVisible();
     expect(amounts.getByText('Late fee under the assigned collection policy.')).toBeVisible();
     expect(amounts.getByText('Joining date policy, v2')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'close' }));
     expect(screen.queryByRole('heading', { name: 'Amount Breakdown' })).not.toBeInTheDocument();
     expect(props.onSelectionChange).not.toHaveBeenCalled();
     expect(props.onChargesChange).not.toHaveBeenCalled();

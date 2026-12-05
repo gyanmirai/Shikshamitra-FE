@@ -96,10 +96,9 @@ describe('assignment feedback dialog', () => {
     ).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
     expect(baseProps.onNext).toHaveBeenCalledOnce();
     expect(baseProps.onPrevious).toHaveBeenCalledOnce();
-    expect(baseProps.onClose).toHaveBeenCalledWith(null, false);
     expect(updateFeedback).not.toHaveBeenCalled();
   });
 

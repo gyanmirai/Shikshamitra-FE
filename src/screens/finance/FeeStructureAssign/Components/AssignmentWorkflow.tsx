@@ -1857,7 +1857,6 @@ function AssignmentEditor({
               {!isBulk && (previewDialogOpen || operationPhase === 'preview') && (
                 <AssignmentPreviewDialog
                   title={showResults ? 'Assignment Results' : undefined}
-                  showResultClose={showResults}
                   busy={busy}
                   loading={operationPhase === 'preview'}
                   onClose={showResults ? onClose : () => setPreviewDialogOpen(false)}

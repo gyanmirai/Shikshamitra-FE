@@ -396,15 +396,6 @@ const AdminDocumentDialog: React.FC<IAdminDocumentDialogProps> = ({
               </Typography>
             </Box>
           )}
-          <Button
-            variant="outlined"
-            size="small"
-            disabled={isBusy}
-            onClick={onClose}
-            startIcon={<Iconify icon={GlobalIcons.cancel} />}
-          >
-            Close
-          </Button>
           {canUpload && (
             <LoadingButton
               variant="contained"

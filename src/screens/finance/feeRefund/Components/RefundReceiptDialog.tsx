@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import PdfPreview from 'src/components/preview-document/pdf-preview';
 import { Alert, Stack, Button, Skeleton, DialogActions } from '@mui/material';
@@ -88,14 +87,6 @@ export default function RefundReceiptDialog({ refundId, provisional, student, on
           startIcon={<Iconify icon="mdi:download" />}
         >
           Download PDF
-        </Button>
-        <Button
-          variant="outlined"
-          size="small"
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-          onClick={onClose}
-        >
-          Close
         </Button>
       </DialogActions>
     </CustomDialog>

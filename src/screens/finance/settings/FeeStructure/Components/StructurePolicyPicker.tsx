@@ -25,7 +25,6 @@ import {
   ListItem,
   TextField,
   Typography,
-  DialogActions,
   ListItemButton,
   CircularProgress,
 } from '@mui/material';
@@ -398,19 +397,6 @@ export default function StructurePolicyPicker({
           )}
         </Box>
       </DialogScrollContent>
-      <DialogActions>
-        <Button
-          type="button"
-          size="small"
-          variant="outlined"
-          color="inherit"
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-          disabled={busy}
-          onClick={close}
-        >
-          Close
-        </Button>
-      </DialogActions>
     </CustomDialog>
   );
 }

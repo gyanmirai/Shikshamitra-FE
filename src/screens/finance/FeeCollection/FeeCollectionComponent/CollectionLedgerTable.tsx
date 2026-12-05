@@ -7,7 +7,6 @@ import { useState, useContext } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
-import CancelButton from 'src/components/cancel-button';
 import { formatNumber } from 'src/utils/formate_number';
 import { Label, labelClasses } from 'src/components/label';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -20,7 +19,6 @@ import {
   Checkbox,
   Accordion,
   Typography,
-  DialogActions,
   AccordionSummary,
   AccordionDetails,
 } from '@mui/material';
@@ -862,13 +860,6 @@ export default function CollectionLedgerTable({
             </Stack>
           </DialogScrollContent>
         )}
-        <DialogActions>
-          <CancelButton
-            buttonText="Close"
-            startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}
-            onClick={closeDetail}
-          />
-        </DialogActions>
       </CustomDialog>
     </Stack>
   );

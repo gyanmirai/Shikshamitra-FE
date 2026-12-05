@@ -1,8 +1,6 @@
 import type { FeeReceiptPreview, FeeReceiptPreviewInput } from 'src/redux/feeCollection/feeCollection';
 
 import { useEffect, useState } from 'react';
-import { GlobalIcons } from 'src/utils/icons';
-import { Iconify } from 'src/components/iconify';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import PdfPreview from 'src/components/preview-document/pdf-preview';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
@@ -13,7 +11,6 @@ import {
   Box,
   Button,
   CircularProgress,
-  DialogActions,
   Stack,
   ToggleButton,
   ToggleButtonGroup,
@@ -102,16 +99,6 @@ export default function FeeCollectionReceiptPreviewDialog({
           )}
         </Stack>
       </DialogScrollContent>
-      <DialogActions sx={{ p: 2 }}>
-        <Button
-          variant="outlined"
-          size="small"
-          onClick={onClose}
-          startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}
-        >
-          Close
-        </Button>
-      </DialogActions>
     </CustomDialog>
   );
 }

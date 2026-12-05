@@ -77,6 +77,8 @@ it('shows bank transfer evidence and records a provisional receipt from the same
   expect(screen.getByText('Bank Transfer QA Holder')).toBeVisible();
   expect(screen.getByText('SBI • 9384')).toBeVisible();
   expect(screen.queryByText('school-bank-id')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+  expect(screen.queryByText(/Finance will verify this payment/)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Record & issue provisional receipt' }));
   expect(onConfirm).toHaveBeenCalledOnce();
 });
