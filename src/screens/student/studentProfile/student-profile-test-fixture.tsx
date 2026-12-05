@@ -12,13 +12,13 @@ import { vi, afterEach, beforeEach } from 'vitest';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { render, cleanup } from '@testing-library/react';
-import globalState from 'src/redux/globalState/globalSlice';
 import auth, { setPermissions } from 'src/redux/auth/authSlice';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { clearCachedAuthSession } from 'src/redux/session-cache';
 import confirmPopup from 'src/redux/confirmPopup/confirmPopupSlice';
 import { defaultSettings } from 'src/components/settings/config-settings';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
+import globalState, { academicYearResolved } from 'src/redux/globalState/globalSlice';
 
 import Document from './document';
 import { StudentProfileView } from './student-profile-view';
@@ -161,11 +161,16 @@ const createProfileTestStore = () =>
     middleware: (defaults) => defaults().concat(api.middleware),
   });
 const stores: ReturnType<typeof createProfileTestStore>[] = [];
-export function renderProfileComponent(children: ReactNode, permissions: string[]) {
+export function renderProfileComponent(
+  children: ReactNode,
+  permissions: string[],
+  academicYearReady = true
+) {
   clearCachedAuthSession();
   mswServer.use(http.get('*/api/auth/session', () => HttpResponse.json(null)));
   const store = createProfileTestStore();
   stores.push(store);
+  if (academicYearReady) store.dispatch(academicYearResolved());
   store.dispatch(
     setPermissions(
       permissions.map((name) => ({
@@ -188,7 +193,8 @@ export function renderStudentProfile(
   studentId = profileStudentId,
   permissions = ['Students.Records.StudentList.View', 'Students.Admissions.Documents.View'],
   academicYearContext?: ProfileAcademicYearContext,
-  profileSections: Parameters<typeof StudentProfileView>[0]['sections'] = sections
+  profileSections: Parameters<typeof StudentProfileView>[0]['sections'] = sections,
+  academicYearReady = true
 ) {
   const view = renderProfileComponent(
     <StudentProfileDataBoundary studentId={studentId} academicYearContext={academicYearContext}>
@@ -201,7 +207,8 @@ export function renderStudentProfile(
         />
       )}
     </StudentProfileDataBoundary>,
-    permissions
+    permissions,
+    academicYearReady
   );
   return {
     ...view,
