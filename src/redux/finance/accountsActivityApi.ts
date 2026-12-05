@@ -1,5 +1,7 @@
 import type { PaymentMethod } from 'src/enums/finance-payment-method';
 
+import type { CashDepositReceipt } from './cashDepositTypes';
+
 import { financeModuleType } from 'src/redux/tagTypes';
 
 import { financeModuleApi } from './financeModuleApi';
@@ -16,7 +18,7 @@ export type AccountsActivityRow = {
   categoryName: string;
   bankAccountId?: string;
   bankLabel: string;
-  source: 'Collection' | 'Refund' | 'Income' | 'Expense';
+  source: 'Collection' | 'Refund' | 'Income' | 'Expense' | 'Cash deposit';
   reference: string;
   sourceStatus: string;
   accountingStatus: string;
@@ -56,7 +58,7 @@ export const accountsActivityApi = financeModuleApi.injectEndpoints({
       { academicYearId: string; source: string; id: string }
     >({
       query: ({ academicYearId, source, id }) => ({
-        url: `/accounts/register/${source}/${id}`,
+        url: `/accounts/register/${encodeURIComponent(source)}/${id}`,
         params: { academicYearId },
       }),
       providesTags: [
@@ -143,4 +145,5 @@ export interface AccountsActivityDetail extends AccountsActivityRow {
     status?: string;
   }[];
   categoryAmounts: { category: string; amount: number; bankLabel?: string }[];
+  depositReceipts?: CashDepositReceipt[];
 }

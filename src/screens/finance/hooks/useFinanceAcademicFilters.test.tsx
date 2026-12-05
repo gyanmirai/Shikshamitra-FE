@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { it, vi, expect, describe, beforeEach } from 'vitest';
 
 import { useFinanceAcademicFilters } from './useFinanceAcademicFilters';
 
@@ -93,6 +93,28 @@ describe('finance academic filters', () => {
   it('does not infer tenant-wide access for a restricted user', () => {
     const { result } = renderHook(() => useFinanceAcademicFilters());
     expect(result.current.canViewAllTenant).toBe(false);
+  });
+
+  it('initializes a dashboard class link within the authorized academic scope', () => {
+    testState.currentYear.boards.push({
+      id: 'board-2',
+      educationMediums: [{ id: 'medium-2' }],
+    });
+    testState.extraScope.push({
+      boardId: 'board-2',
+      mediumId: 'medium-2',
+      standardId: 'class-2',
+      divisionId: 'division-3',
+    });
+    const initialScope = { boardId: 'board-2', mediumId: 'medium-2', classId: 'class-2' };
+    const { result } = renderHook(() => useFinanceAcademicFilters({ initialScope }));
+
+    expect(result.current.filterPayload).toEqual({
+      academicYearId: 'year-1',
+      boardId: 'board-2',
+      educationMediumId: 'medium-2',
+      standardId: 'class-2',
+    });
   });
 
   it('does not reuse tenant-wide access from another academic year', () => {

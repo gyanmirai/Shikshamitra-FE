@@ -1,17 +1,17 @@
 'use client';
 
-import { useFinanceFormClose } from 'src/hooks/use-finance-form-close';
 import type { RootState } from 'src/redux/store';
 
-import { useState } from 'react';
 import { Box, Card } from '@mui/material';
+import { useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useSelector, useDispatch } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
 import { shikshaMitraToast } from 'src/components/toast';
-import { financePermissions } from 'src/constants/finance-menu';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-
+import { useFinanceFormClose } from 'src/hooks/use-finance-form-close';
+import { financePermissions } from 'src/constants/finance-menu';
 import { useCreateFeeAdjustmentMutation } from 'src/redux/finance/adjustments/adjustmentApi';
 import { useFinanceAcademicFilters } from 'src/screens/finance/hooks/useFinanceAcademicFilters';
 
@@ -26,9 +26,37 @@ import type { IStudentFee } from './Components/type';
 import type { IAdjustmentFullFormValues } from '../adjustments/types/adjustmentFormValues';
 
 const FeeCollection = () => {
+  const params = useSearchParams();
+  const boardId = params?.get('boardId');
+  const mediumId = params?.get('mediumId');
+  const classId = params?.get('classId');
+  const divisionId = params?.get('divisionId');
+  const balanceParam = params?.get('balance');
+  const balance = balanceParam === 'overdue' || balanceParam === 'outstanding' ? balanceParam : undefined;
+  const initialScope = useMemo(
+    () => boardId && mediumId ? { boardId, mediumId, classId: classId ?? undefined, divisionId: divisionId ?? undefined } : undefined,
+    [boardId, mediumId, classId, divisionId]
+  );
+
+  return (
+    <FeeCollectionWorkspace
+      key={JSON.stringify([initialScope, balance])}
+      initialScope={initialScope}
+      balance={balance}
+    />
+  );
+};
+
+function FeeCollectionWorkspace({
+  initialScope,
+  balance,
+}: {
+  initialScope?: { boardId: string; mediumId: string; classId?: string; divisionId?: string };
+  balance?: 'overdue' | 'outstanding';
+}) {
   const access = useFinancePermissions(financePermissions.fees.collections);
   const adjustmentAccess = useFinancePermissions(financePermissions.fees.adjustment);
-  const academicFilters = useFinanceAcademicFilters();
+  const academicFilters = useFinanceAcademicFilters({ initialScope });
   const studentDialog = useBoolean();
   const viewDialog = useBoolean();
   const adjustmentDialog = useBoolean();
@@ -167,6 +195,7 @@ const FeeCollection = () => {
             setSelectedStudent(row as any);
           }}
           academicFilters={academicFilters}
+          balance={balance}
         />
       </Box>
       <CustomDialog
@@ -228,6 +257,6 @@ const FeeCollection = () => {
       )}
     </Box>
   );
-};
+}
 
 export default FeeCollection;

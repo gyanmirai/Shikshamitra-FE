@@ -1,80 +1,148 @@
 'use client';
 
+import type { GrantedPermission } from 'src/utils/permissions';
 import type { FinanceDashboardActivity } from 'src/redux/finance/financeDashboardApi';
 
 import dayjs from 'dayjs';
 import { useTheme } from '@mui/material/styles';
 import { Chart, useChart } from 'src/components/chart';
 import { FormSectionCard } from 'src/components/form-section-card';
-import { Box, Grid, Stack, Alert, Typography } from '@mui/material';
 import { PaymentMethodLabels } from 'src/enums/finance-payment-method';
-import { TopMetricTile } from 'src/screens/academic/AcademicDashboard/Components/TopMetricTile';
+import { DashboardCard } from 'src/components/dashboard-card/dashboard-card';
+import { financePaths, financePermissions } from 'src/constants/finance-menu';
+import { Box, Grid, Stack, Alert, Typography, LinearProgress } from '@mui/material';
 
-import { financeDashboardCardSx } from './finance-dashboard-card-styles';
 import { dashboardNumberSx, formatDashboardMoney } from '../finance-dashboard-format';
+import { permittedFinanceLink, collectionsViewPermission } from '../finance-dashboard-links';
 
-export function FinanceActivityMetrics({ activity }: { activity: FinanceDashboardActivity }) {
+export function FinanceActivityMetrics({
+  activity,
+  permissions,
+}: {
+  activity: FinanceDashboardActivity;
+  permissions: GrantedPermission[] | undefined;
+}) {
   const { confirmedFees, confirmedIncome, confirmedExpenses, netMovement, collectionsUnavailable } =
     activity;
+  const { fees, accounts } = financePermissions;
   const metrics = [
-    { label: 'Confirmed fee receipts', value: confirmedFees, icon: 'mdi:receipt-text-outline' },
-    { label: 'Confirmed income', value: confirmedIncome, icon: 'mdi:cash-plus' },
-    { label: 'Confirmed expenses', value: confirmedExpenses, icon: 'mdi:hand-coin-outline' },
-    { label: 'Net movement', value: netMovement, icon: 'mdi:chart-box-outline' },
-  ].filter(
-    (metric): metric is { label: string; value: number; icon: string } => metric.value !== null
-  );
+    {
+      label: 'Confirmed Fee Collections',
+      value: confirmedFees,
+      icon: 'mdi:receipt-text-outline',
+      href:
+        permittedFinanceLink(
+          permissions,
+          `${fees.invoicesAndReceipts}.View`,
+          financePaths.fees.invoicesAndReceipts
+        ) ??
+        permittedFinanceLink(permissions, collectionsViewPermission, financePaths.fees.collections),
+    },
+    {
+      label: 'Confirmed Accounts Income',
+      value: confirmedIncome,
+      icon: 'mdi:cash-plus',
+      href: permittedFinanceLink(
+        permissions,
+        `${accounts.income}.View`,
+        financePaths.incomeTracking
+      ),
+    },
+    {
+      label: 'Confirmed Expenses',
+      value: confirmedExpenses,
+      icon: 'mdi:hand-coin-outline',
+      href: permittedFinanceLink(
+        permissions,
+        `${accounts.expense}.View`,
+        financePaths.expenseTracking
+      ),
+    },
+    {
+      label: 'Refunds Paid',
+      value: null,
+      icon: 'mdi:cash-refund',
+      href: permittedFinanceLink(
+        permissions,
+        fees.refundActions.view,
+        `${financePaths.feeRefund}?status=completed`
+      ),
+    },
+    {
+      label: 'Accounts Net Movement',
+      value: netMovement,
+      icon: 'mdi:chart-box-outline',
+      helper: 'Confirmed Accounts income less expenses',
+      href: permittedFinanceLink(
+        permissions,
+        accounts.root,
+        financePaths.accounts.incomeAndExpense
+      ),
+    },
+  ];
 
   return (
-    <Stack component="section" aria-label="Period activity" spacing={2}>
+    <Stack component="section" aria-label="Activity totals" spacing={1}>
       {collectionsUnavailable && <Alert severity="info">{collectionsUnavailable}</Alert>}
-      {metrics.length === 0 && !collectionsUnavailable && (
-        <Typography color="text.secondary" variant="body2">
-          Period activity is unavailable for your access.
-        </Typography>
-      )}
-      {metrics.length > 0 && (
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: {
-              xs: `repeat(${Math.min(metrics.length, 2)}, minmax(0, 1fr))`,
-              md: `repeat(${metrics.length}, minmax(0, 1fr))`,
-            },
-            gap: 1.5,
-            overflowWrap: 'anywhere',
-            ...dashboardNumberSx,
-          }}
-        >
-          {metrics.map(({ label, value, icon }) => (
-            <TopMetricTile
-              key={label}
-              label={label}
-              value={formatDashboardMoney(value)}
-              icon={icon}
-            />
-          ))}
-        </Box>
-      )}
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 192px), 1fr))',
+          gap: 1,
+          overflowWrap: 'anywhere',
+          ...dashboardNumberSx,
+        }}
+      >
+        {metrics.map(({ label, value, icon, href, helper }) => (
+          <DashboardCard
+            key={label}
+            title={label}
+            value={value == null ? '—' : formatDashboardMoney(value)}
+            icon={icon}
+            href={href}
+            density="compact"
+            color="text.secondary"
+            bgColor="action.hover"
+            description={value == null ? 'Total unavailable' : helper}
+          />
+        ))}
+      </Box>
     </Stack>
   );
 }
 
-export function FinanceCollectionCharts({ activity }: { activity: FinanceDashboardActivity }) {
+export function FinanceCollectionCharts({
+  activity,
+  from,
+  to,
+}: {
+  activity: FinanceDashboardActivity;
+  from: string;
+  to: string;
+}) {
   const theme = useTheme();
   const { confirmedFees, collectionsUnavailable } = activity;
-  const showCollections = confirmedFees !== null || !!collectionsUnavailable;
+  const showCollections = confirmedFees != null || !!collectionsUnavailable;
   const methods = (activity.paymentMethods ?? []).slice().sort((a, b) => b.amount - a.amount);
   const methodTotal = methods.reduce((total, method) => total + method.amount, 0);
+  const { days } = activity;
+  const amounts = new Map(days.map(({ date, amount }) => [date, amount]));
+  const start = dayjs(from);
+  const dates = Array.from({ length: dayjs(to).diff(start, 'day') + 1 }, (_, index) =>
+    start.add(index, 'day').format('YYYY-MM-DD')
+  );
   const chartOptions = useChart({
-    colors: [theme.palette.success.main],
+    colors: [theme.palette.primary.main],
     chart: { toolbar: { show: false }, zoom: { enabled: false } },
     dataLabels: { enabled: false },
     xaxis: {
-      categories: activity.days.map((day) => dayjs(day.date).format('DD MMM')),
-      tickAmount: activity.days.length > 6 ? 6 : undefined,
+      categories: dates.map((date) => dayjs(date).format('DD MMM')),
+      tickAmount: dates.length > 6 ? 6 : undefined,
     },
-    yaxis: { labels: { formatter: formatDashboardMoney } },
+    yaxis: {
+      title: { text: 'Collected fees (INR)' },
+      labels: { formatter: formatDashboardMoney },
+    },
     tooltip: { y: { formatter: formatDashboardMoney } },
     legend: { show: false },
   });
@@ -84,16 +152,38 @@ export function FinanceCollectionCharts({ activity }: { activity: FinanceDashboa
   return (
     <Grid
       component="section"
-      aria-label="Fee collections"
+      aria-label="Collections and payment methods"
       container
-      spacing={2}
-      alignItems="stretch"
+      spacing={1.5}
+      alignItems="flex-start"
     >
+      <Grid size={{ xs: 12, md: 7 }} sx={{ minWidth: 0 }}>
+        <FormSectionCard
+          title="Daily Collections"
+          descriptionTooltip="Confirmed fee amounts grouped by receipt date."
+        >
+          {days.length > 0 && confirmedFees != null && !collectionsUnavailable ? (
+            <Chart
+              type="bar"
+              height={210}
+              options={chartOptions}
+              series={[
+                { name: 'Confirmed fees', data: dates.map((date) => amounts.get(date) ?? 0) },
+              ]}
+            />
+          ) : (
+            <Typography variant="body2" color="text.secondary">
+              {collectionsUnavailable
+                ? 'Daily fee totals are unavailable for these dates.'
+                : 'No collections for these dates.'}
+            </Typography>
+          )}
+        </FormSectionCard>
+      </Grid>
       <Grid size={{ xs: 12, md: 5 }} sx={{ minWidth: 0 }}>
         <FormSectionCard
           title="Payment Methods"
           descriptionTooltip="Payments linked to confirmed fee receipts in the selected period. Amounts include charges paid in the same transaction."
-          sx={financeDashboardCardSx}
         >
           {methods.length > 0 ? (
             <Stack component="ul" spacing={1.5} sx={{ listStyle: 'none', p: 0, m: 0 }}>
@@ -109,47 +199,18 @@ export function FinanceCollectionCharts({ activity }: { activity: FinanceDashboa
                       {formatDashboardMoney(amount)}
                     </Typography>
                   </Stack>
-                  <Box
-                    aria-hidden
-                    sx={{ bgcolor: 'action.hover', borderRadius: 1, height: 5, mt: 0.5 }}
-                  >
-                    <Box
-                      sx={{
-                        bgcolor: 'success.main',
-                        borderRadius: 'inherit',
-                        height: '100%',
-                        width: methodTotal > 0 ? `${(amount / methodTotal) * 100}%` : 0,
-                      }}
-                    />
-                  </Box>
+                  <LinearProgress
+                    variant="determinate"
+                    value={methodTotal > 0 ? (amount / methodTotal) * 100 : 0}
+                    aria-label={`${PaymentMethodLabels[method]} share of payments`}
+                    sx={{ mt: 0.5 }}
+                  />
                 </Box>
               ))}
             </Stack>
           ) : (
             <Typography variant="body2" color="text.secondary">
               No payment methods recorded for these dates.
-            </Typography>
-          )}
-        </FormSectionCard>
-      </Grid>
-      <Grid size={{ xs: 12, md: 7 }} sx={{ minWidth: 0 }}>
-        <FormSectionCard
-          title="Daily Collections"
-          descriptionTooltip="Confirmed fee amounts grouped by receipt date."
-          sx={financeDashboardCardSx}
-        >
-          {activity.days.length > 0 ? (
-            <Chart
-              type="bar"
-              height={210}
-              options={chartOptions}
-              series={[{ name: 'Confirmed fees', data: activity.days.map((day) => day.amount) }]}
-            />
-          ) : (
-            <Typography variant="body2" color="text.secondary">
-              {collectionsUnavailable
-                ? 'Daily fee totals are unavailable for these dates.'
-                : 'No collections for these dates.'}
             </Typography>
           )}
         </FormSectionCard>

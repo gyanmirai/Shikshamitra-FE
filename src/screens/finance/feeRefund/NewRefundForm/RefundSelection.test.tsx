@@ -87,6 +87,29 @@ describe('refund receipt selection', () => {
     };
   });
 
+  it('shows each fee head’s adjustable balance even when collapsed and unselected', () => {
+    const data = mocks.eligibility.currentData;
+    data.feeHeads[0].totalAdjustable = 325.75;
+    data.feeHeads[0].months[0].adjustable = 125.75;
+    data.feeHeads.push({
+      feeHeadId: 'materials',
+      feeHeadName: 'Materials',
+      totalAdjustable: 60.25,
+      months: [{ ...data.feeHeads[0].months[1], dueFeeId: 'materials-due', adjustable: 60.25 }],
+    });
+    render(<Request mode="adjustment" partial />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse Examination fee' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse Materials' }));
+    const exam = screen.getByRole('button', { name: 'Expand Examination fee' });
+    const materials = screen.getByRole('button', { name: 'Expand Materials' });
+    expect(exam).toHaveTextContent('₹ 325.75');
+    expect(exam).toHaveTextContent('2 adjustable');
+    expect(materials).toHaveTextContent('₹ 60.25');
+    expect(materials).toHaveTextContent('1 adjustable');
+    expect(screen.getByLabelText('Selection total')).toHaveTextContent('0 installments · 0');
+  });
+
   it('keeps an edited request on its saved receipt after clearing every selection', async () => {
     render(<Request lockedReceiptId="receipt-0" />);
     const savedReceipt = screen.getByRole('checkbox', { name: 'Select December 2026 · FIN-0' });

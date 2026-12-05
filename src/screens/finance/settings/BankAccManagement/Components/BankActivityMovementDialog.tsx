@@ -10,12 +10,13 @@ import { financePaths } from 'src/constants/finance-menu';
 import CustomizableTable from 'src/components/customizabaleTable';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { Alert, Stack, Button, Typography, DialogActions } from '@mui/material';
+import CashDepositReceiptsTable from 'src/screens/finance/components/CashDepositReceiptsTable';
 import { useDownloadCashSupportingDocumentMutation } from 'src/redux/finance/cashManagementApi';
+import { useGetBankAccountActivityDetailQuery } from 'src/redux/finance/BankAccountManage/bankAccountActivityApi';
 import FinanceFormSkeleton, {
   FinanceSkeletonFields,
   FinanceSkeletonSection,
 } from 'src/screens/finance/components/FinanceFormSkeleton';
-import { useGetBankAccountActivityDetailQuery } from 'src/redux/finance/BankAccountManage/bankAccountActivityApi';
 
 import {
   sourceLabels,
@@ -45,8 +46,10 @@ export default function BankActivityMovementDialog({
   );
   const [download, downloadState] = useDownloadCashSupportingDocumentMutation();
   const data = detail.currentData;
+  const hasDepositReceipts = Boolean(data?.depositReceipts?.length);
   const canOpenRegister =
     data &&
+    !hasDepositReceipts &&
     (Boolean(data.cashSourceId) ||
       (data.recognitionStatus !== 1 &&
         !(data.source === 'refund' && data.recognitionStatus === 3 && data.paymentMethod === 0)));
@@ -143,12 +146,12 @@ export default function BankActivityMovementDialog({
                     >
                       Open source register
                     </Button>
-                  ) : (
+                  ) : !hasDepositReceipts ? (
                     <Typography variant="body2" color="text.secondary">
                       The authorized source evidence is available here. This movement has no
                       recorded register entry to open.
                     </Typography>
-                  )}
+                  ) : null}
                   {data.canDownloadEvidence && data.cashSourceId && (
                     <Button
                       size="small"
@@ -174,30 +177,43 @@ export default function BankActivityMovementDialog({
                   )}
                 </Stack>
               </ActivitySection>
-              <ActivitySection
-                title="Category Allocations"
-                help="Only the authorized category shares of this source are shown."
-              >
-                <CustomizableTable
-                  tableId="bank-movement-allocations"
-                  tableTitle="Movement category allocations"
-                  variant="embedded"
-                  columns={[
-                    { id: 'category', label: 'Category' },
-                    {
-                      cellSx: { textAlign: 'right' as const },
-                      id: 'amount',
-                      label: 'Amount',
-                      render: (value: number) => formatNumber(value, 'INR'),
-                    },
-                  ]}
-                  data={data.allocations}
-                  isPagination={false}
-                  isSearch={false}
-                  showExport={false}
-                  showFullScreen={false}
-                />
-              </ActivitySection>
+              {!!data.depositReceipts?.length && (
+                <ActivitySection
+                  title="Receipts in This Deposit"
+                  help="Each amount is the portion of that receipt included in this deposit."
+                >
+                  <CashDepositReceiptsTable
+                    receipts={data.depositReceipts}
+                    tableId="bank-deposit-receipts"
+                  />
+                </ActivitySection>
+              )}
+              {!hasDepositReceipts && (
+                <ActivitySection
+                  title="Category Allocations"
+                  help="Only the authorized category shares of this source are shown."
+                >
+                  <CustomizableTable
+                    tableId="bank-movement-allocations"
+                    tableTitle="Movement category allocations"
+                    variant="embedded"
+                    columns={[
+                      { id: 'category', label: 'Category' },
+                      {
+                        cellSx: { textAlign: 'right' as const },
+                        id: 'amount',
+                        label: 'Amount',
+                        render: (value: number) => formatNumber(value, 'INR'),
+                      },
+                    ]}
+                    data={data.allocations}
+                    isPagination={false}
+                    isSearch={false}
+                    showExport={false}
+                    showFullScreen={false}
+                  />
+                </ActivitySection>
+              )}
               <ActivitySection
                 title="Bank Credit Events"
                 help="Actual recorded bank-credit events. Missing bank confirmation does not establish settlement."

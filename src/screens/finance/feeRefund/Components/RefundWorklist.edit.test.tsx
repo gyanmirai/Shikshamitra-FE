@@ -10,9 +10,13 @@ const mocks = vi.hoisted(() => ({
   unknown: false,
   loading: false,
   fetching: false,
+  search: '',
   edit: vi.fn(),
   view: vi.fn(),
   list: vi.fn(),
+}));
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(mocks.search),
 }));
 vi.mock('react-redux', () => ({
   useSelector: (select: any) =>
@@ -132,6 +136,19 @@ describe('refund worklist editing', () => {
     mocks.unknown = false;
     mocks.loading = false;
     mocks.fetching = false;
+    mocks.search = '';
+  });
+
+  it.each([
+    ['approved', 2, 'Approved'],
+    ['completed', 7, 'Completed'],
+    ['failed', 8, 'Failed'],
+  ])('opens the %s dashboard link in its matching refund queue', (linkStatus, status, tab) => {
+    mocks.search = `status=${linkStatus}`;
+    render(<Worklist />);
+
+    expect(mocks.list).toHaveBeenLastCalledWith(expect.objectContaining({ status }));
+    expect(screen.getByRole('tab', { name: new RegExp(`^${tab}`) })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('keeps the add refund action with the academic filters', () => {

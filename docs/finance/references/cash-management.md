@@ -63,6 +63,7 @@ balances; cash and register queries refresh after the mutation. Non-cash payment
 their existing evidence requirements. Manual cash Income remains held cash until deposited.
 
 Cash details retain collection evidence, amounts, bank deposits, notes and expense allocations.
+Bank Account Transactions and Incomes show a direct deposit under its batch reference. Open its View action to inspect the receipt references, payers and amounts included in the deposit.
 They have no approval action, approval status, or individual deposit button. Eligible legacy
 in-transit deposits retain bank-credit confirmation under the exact Reconcile grant and server
 capability; this does not introduce another step for new bulk deposits.

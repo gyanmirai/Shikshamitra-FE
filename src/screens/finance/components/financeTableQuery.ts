@@ -2,6 +2,13 @@ import type { IParams } from 'src/components/customizabaleTable/types';
 
 import { parseTableDate } from 'src/components/customizabaleTable/utils';
 
+export const unassignedFeeStructureFilter = {
+  column: 'isFeeStructureAssigned',
+  type: 'equals',
+  valueType: 'enum',
+  value: 1,
+};
+
 export function serializeFinanceTableFilters(filters: IParams['filters']) {
   if (!filters.length) return undefined;
   return JSON.stringify(

@@ -10,7 +10,7 @@ import { useRef, useState, useEffect } from 'react';
 import InputAdornment from '@mui/material/InputAdornment';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 
-import type { DateRange } from './types';
+import type { DateRange, DateRangePickerProps } from './types';
 
 dayjs.extend(customParseFormat);
 
@@ -25,6 +25,7 @@ type RangeFieldProps = {
   validateDate?: (date: Dayjs | null) => string | null;
   allowManualInput?: boolean;
   singleInput?: boolean;
+  calendarIconPosition?: DateRangePickerProps['calendarIconPosition'];
   label?: string;
   name?: string;
   required?: boolean;
@@ -49,6 +50,7 @@ export function RangeField({
   validateDate,
   allowManualInput = false,
   singleInput,
+  calendarIconPosition = 'end',
   label,
   name,
   required,
@@ -135,8 +137,8 @@ export function RangeField({
         slotProps={{
           input: {
             readOnly: !editable,
-            endAdornment: (
-              <InputAdornment position="end">
+            [calendarIconPosition === 'start' ? 'startAdornment' : 'endAdornment']: (
+              <InputAdornment position={calendarIconPosition}>
                 {!readOnly ? (
                   <IconButton
                     aria-label={`Open calendar for ${label || 'Date Range'}`}

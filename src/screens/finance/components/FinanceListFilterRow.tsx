@@ -7,16 +7,18 @@ import Card from '@mui/material/Card';
 export default function FinanceListFilterRow({
   children,
   action,
+  'aria-label': label = 'Fee filters',
   sx = [],
 }: {
   children: ReactNode;
   action?: ReactNode;
+  'aria-label'?: string;
   sx?: CardProps['sx'];
 }) {
   return (
     <Card
       component="section"
-      aria-label="Fee filters"
+      aria-label={label}
       sx={[
         {
           boxShadow: 'var(--shadows-4)',

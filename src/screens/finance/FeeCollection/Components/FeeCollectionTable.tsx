@@ -3,23 +3,22 @@ import type { LabelColor } from 'src/components/label';
 import type { IParams } from 'src/components/customizabaleTable/types';
 import type { FeeCollectionSummaryItem } from 'src/redux/feeCollection/feeCollection';
 
+import Link from 'next/link';
 import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
-import { useResponsive } from 'src/hooks/use-responsive';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import CustomTooltip from 'src/components/custom-tooltip';
-
 import { formatNumber } from 'src/utils/formate_number';
+import { useResponsive } from 'src/hooks/use-responsive';
 import { Box, Card, Alert, Button } from '@mui/material';
+import CustomTooltip from 'src/components/custom-tooltip';
 import { EmptyContent } from 'src/components/empty-content';
-import { financePermissions } from 'src/constants/finance-menu';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
+import { financePaths, financePermissions } from 'src/constants/finance-menu';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { useGetFeeCollectionListQuery } from 'src/redux/feeCollection/feeCollection';
-import { feeCollectionRowId } from './feeCollectionRowId';
 import { serializeFinanceTableFilters } from 'src/screens/finance/components/financeTableQuery';
 import FinanceClassDivisionFilter from 'src/screens/finance/components/FinanceClassDivisionFilter';
 import FinanceAcademicContextFilter from 'src/screens/finance/components/FinanceAcademicContextFilter';
@@ -29,6 +28,7 @@ import {
   FeeCollectionStatusTypeColors,
 } from 'src/enums/fee-collection-type';
 
+import { feeCollectionRowId } from './feeCollectionRowId';
 import { useFinancePermissions } from '../../hooks/useFinancePermissions';
 
 import type { IFeeData, IFeeTableProps } from './type';
@@ -49,6 +49,7 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
   onCollectFee,
   onView,
   academicFilters,
+  balance,
 }) => {
   const pinStudent = useResponsive('up', 'sm');
   const access = useFinancePermissions(financePermissions.fees.collections);
@@ -138,7 +139,15 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
       MaxResultCount: feeCollectionParams.pageSize,
       SkipCount: (page - 1) * feeCollectionParams.pageSize,
       Search: feeCollectionParams.search || undefined,
-      Filters: serializeFinanceTableFilters(feeCollectionParams.filters),
+      Filters: serializeFinanceTableFilters([
+        ...feeCollectionParams.filters,
+        ...(balance ? [{
+          column: balance === 'overdue' ? 'overdueFees' : 'pendingFees',
+          type: 'greaterThan',
+          value: 0,
+          valueType: 'number',
+        }] : []),
+      ]),
       SortBy: feeCollectionParams.sorts[0]?.column,
       SortOrder: feeCollectionParams.sorts[0]?.direction,
     },
@@ -215,6 +224,17 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
             onDivisionChange={setSelectedDivisionId}
             classesLoading={classesLoading}
           />
+          {balance && (
+            <Button
+              component={Link}
+              href={financePaths.fees.collections}
+              size="small"
+              color="inherit"
+              sx={{ ml: 'auto' }}
+            >
+              Clear {balance} filter
+            </Button>
+          )}
         </Box>
       </Card>
       {selectedMedium ? (
