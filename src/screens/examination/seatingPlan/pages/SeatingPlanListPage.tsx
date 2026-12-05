@@ -88,6 +88,9 @@ export default function SeatingPlanListPage() {
         <SeatingPlanTable
           rows={list.filteredRows}
           isLoading={list.isListDataLoading}
+          isRefreshing={list.isListDataRefreshing}
+          isError={list.isListDataError}
+          onRetry={list.retryList}
           canAdd={list.canAdd}
           isFiltered={Boolean(list.activeSummaryFilter)}
           onClearFilter={() => list.setActiveSummaryFilter(null)}
@@ -98,6 +101,7 @@ export default function SeatingPlanListPage() {
 
       <SeatingPlanPreviewDrawer
         row={list.previewRow}
+        canOpenPlan={list.canAdd}
         onClose={() => list.setPreviewRow(null)}
         onPrimaryAction={openPlan}
       />

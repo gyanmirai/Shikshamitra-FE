@@ -1,10 +1,11 @@
 'use client';
 
-import React from 'react';
-import { useTabs } from 'src/hooks/use-tabs';
+import Link from 'next/link';
 import { Iconify } from 'src/components/iconify';
-import { Tab, Box, Card, Button } from '@mui/material';
+import { Tab, Box, Card, Alert } from '@mui/material';
 import { CustomTabs } from 'src/components/custom-tabs';
+import { academicPaths } from 'src/constants/academic-menu';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 
 import Reports from './reports';
@@ -17,74 +18,90 @@ import CompletedAssessment from './completed-assessment/completed-assessment';
 const TABS = [
   {
     value: 'dashboard',
+    icon: 'solar:chart-2-outline',
     label: 'Dashboard',
     component: () => <AssessmentDashboardTab />,
   },
   {
     value: 'pendingAssessment',
+    icon: 'mdi:clipboard-clock-outline',
     label: 'Pending Assessment',
     component: () => <PendingAssessment />,
   },
   {
     value: 'completedAssessment',
+    icon: 'mdi:clipboard-check-outline',
     label: 'Completed Assessment',
     component: () => <CompletedAssessment />,
   },
 
   {
     value: 'gradeBook',
+    icon: 'mdi:book-open-outline',
     label: 'Grade Book',
     component: () => <GradeBook />,
   },
-  { value: 'reports', label: 'Reports', component: () => <Reports /> },
+  {
+    value: 'reports',
+    icon: 'mdi:file-chart-outline',
+    label: 'Reports',
+    component: () => <Reports />,
+  },
 
-  { value: 'settings', label: 'Settings', component: () => <Setting /> },
+  { value: 'settings', icon: 'mdi:cog-outline', label: 'Settings', component: () => <Setting /> },
 ];
 
 const AssessmentScreen = () => {
-  const tabs = useTabs('dashboard');
-
-  const CurrentComponent = TABS.find((tab) => tab.value === tabs.value)?.component;
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const current = TABS.find((tab) => tab.value === params.get('tab')) ?? TABS[0];
+  const Panel = current.component;
 
   return (
-    <Box>
-      <CustomBreadcrumbs heading="Assessment" links={[{ name: 'Assessment' }]} />
-      <Box
-        sx={{ display: 'flex', gap: 2, alignItems: 'center', justifyContent: 'flex-end', mb: 1 }}
-      >
-        <Button startIcon={<Iconify icon="mdi:calendar" />} color="secondary" variant="contained">
-          Assessment
-        </Button>
-        <Button startIcon={<Iconify icon="mdi:upload" />} color="primary" variant="contained">
-          Bulk Upload Mark
-        </Button>
-
-        <Button
-          startIcon={<Iconify icon="mingcute:notification-fill" />}
-          color="warning"
-          variant="contained"
-        >
-          Send Reminder
-        </Button>
-      </Box>
-      <Card
-        sx={{
-          '& *': { fontSize: '13px !important', '& svg': { fontSize: '18px !important' } },
-        }}
-      >
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
+      <CustomBreadcrumbs
+        heading="Assessment"
+        links={[
+          { name: 'Academics', href: academicPaths.dashboard },
+          { name: 'Examination' },
+          { name: 'Assessment' },
+        ]}
+      />
+      <Alert severity="info">This workspace shows sample assessment data.</Alert>
+      <Card>
         <CustomTabs
-          value={tabs.value}
-          onChange={tabs.onChange}
-          variant="fullWidth"
-          slotProps={{ tab: { px: 0 } }}
+          value={current.value}
+          variant="scrollable"
+          scrollButtons="auto"
+          aria-label="Assessment views"
         >
-          {TABS.map((tab) => (
-            <Tab key={tab.value} value={tab.value} label={tab.label} />
-          ))}
+          {TABS.map((tab) => {
+            const query = new URLSearchParams(params.toString());
+            query.set('tab', tab.value);
+            return (
+              <Tab
+                component={Link}
+                href={`${pathname}?${query}`}
+                scroll={false}
+                key={tab.value}
+                id={`assessment-tab-${tab.value}`}
+                aria-controls={`assessment-panel-${tab.value}`}
+                icon={<Iconify icon={tab.icon} width={16} />}
+                iconPosition="start"
+                value={tab.value}
+                label={tab.label}
+              />
+            );
+          })}
         </CustomTabs>
       </Card>
-      <Box px={1} pt={2}>
-        {CurrentComponent?.()}
+      <Box
+        role="tabpanel"
+        id={`assessment-panel-${current.value}`}
+        aria-labelledby={`assessment-tab-${current.value}`}
+        sx={{ minWidth: 0 }}
+      >
+        <Panel />
       </Box>
     </Box>
   );

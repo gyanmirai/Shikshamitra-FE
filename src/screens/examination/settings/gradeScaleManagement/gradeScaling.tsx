@@ -107,9 +107,11 @@ const GradingScale = () => {
     currentQueryAndMutation: useRestoreGradeScalingMutation,
   });
   const {
-    data: gradeScalings,
+    currentData: gradeScalings,
     isLoading,
     isFetching,
+    isError,
+    error: listError,
     refetch: refetchGradeScalings,
   } = useQueryAndMutation({
     type: 'query',
@@ -118,6 +120,7 @@ const GradingScale = () => {
     options: {
       skip: !(currentMedium as Medium)?.id,
     },
+    popupConfig: { error: false },
   });
   useAcademicSetupFormState({
     dirty: addGradeScalingDialog.value && formState.dirty,
@@ -196,7 +199,7 @@ const GradingScale = () => {
   // -------------------------------------------------------------------------
 
   return (
-    <Box height="100%" minHeight={0} display="flex" flexDirection="column">
+    <Box height="100%" minWidth={0} minHeight={0} display="flex" flexDirection="column">
       {discardGuard.confirmation}
       {/* ------------------------------------------------------------------- */}
       {/* Page header                                                          */}
@@ -224,13 +227,14 @@ const GradingScale = () => {
             </Button>
             {canAdd && (
               <Button
-                sx={{ width: '160px' }}
+                aria-label="Add grade scale"
+                disabled={!currentMedium?.id}
                 startIcon={<Iconify icon="mdi:plus" />}
                 variant="contained"
                 onClick={addGradeScalingDialog.onTrue}
                 size="small"
               >
-                Grade Scale
+                Grade scale
               </Button>
             )}
           </Box>
@@ -243,31 +247,19 @@ const GradingScale = () => {
       <CustomizableTable
         tableTitle="Grade Scales"
         tableId="gradesTable"
-        isLoading={isLoading || isFetching}
+        isLoading={!isError && (isLoading || isFetching) && !gradeScalings}
+        isRefreshing={Boolean(gradeScalings) && isFetching && !isError}
+        error={listError}
+        onRetry={refetchGradeScalings}
         noDataText={
-          <Box
-            display="flex"
-            flexDirection="column"
-            alignItems="center"
-            justifyContent="center"
-            gap={1}
-          >
-            No Grade Scaling Data Found
-            {canAdd && (
-              <Box
-                component="span"
-                onClick={addGradeScalingDialog.onTrue}
-                color="primary.main"
-                fontWeight={600}
-                sx={{
-                  cursor: 'pointer',
-                  '&:hover': { textDecoration: 'underline' },
-                }}
-              >
-                Add Grade Scale
-              </Box>
-            )}
-          </Box>
+          currentMedium?.id ? 'No grade scales found' : 'Select an academic context to view grade scales'
+        }
+        emptyAction={
+          canAdd && currentMedium?.id ? (
+            <Button size="small" variant="contained" onClick={addGradeScalingDialog.onTrue}>
+              Add grade scale
+            </Button>
+          ) : undefined
         }
         columns={[
           {
@@ -488,7 +480,7 @@ const GradingScale = () => {
           setSelectedGrade(null);
           deleteConfirmDialog.onFalse();
         }}
-        title="Delete"
+        title="Delete Grade Scale?"
         content={
           <>
             Are you sure you want to delete grade scale{' '}

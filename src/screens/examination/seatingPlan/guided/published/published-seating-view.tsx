@@ -1,5 +1,6 @@
 'use client';
 
+import type { RootState } from 'src/redux/store';
 import type { SeatingPlanWorkspaceDto } from 'src/redux/academicAPI/ExaminationApi/ScheduleExamApi/seat-allocation-v2.types';
 
 import { useState } from 'react';
@@ -8,13 +9,21 @@ import Chip from '@mui/material/Chip';
 import Alert from '@mui/material/Alert';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
+import { useSelector } from 'react-redux';
 import Typography from '@mui/material/Typography';
 import CustomSelect from 'src/components/custom-select';
+import { hasGrantedPermission } from 'src/utils/permissions';
+import { academicPermissions } from 'src/constants/academic-menu';
 
 import { buildPublishedRoomGroups } from './published-room-groups';
 import { PublishedPlanRoomView } from './published-plan-room-view';
+import SeatingExportActions from '../../components/common/SeatingExportActions';
 
 export function PublishedSeatingView({ workspace }: { workspace: SeatingPlanWorkspaceDto }) {
+  const permissions = useSelector((state: RootState) => state.auth.permissions);
+  const canPrint = hasGrantedPermission(permissions, `${academicPermissions.examination.seatAllocation}.Print`);
+  const [exportPlanId, setExportPlanId] = useState('');
+  const exportPlan = workspace.plans.find((plan) => plan.seatingPlanId === exportPlanId) ?? workspace.plans[0];
   const roomGroups = buildPublishedRoomGroups(workspace.plans);
   const initialGroupId =
     roomGroups.find((group) =>
@@ -76,6 +85,30 @@ export function PublishedSeatingView({ workspace }: { workspace: SeatingPlanWork
           </Box>
         )}
       </Stack>
+      {canPrint && exportPlan && (
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          alignItems={{ sm: 'center' }}
+          spacing={1}
+          sx={{ px: 2, py: 1, borderBottom: 1, borderColor: 'divider' }}
+        >
+          {workspace.plans.length > 1 && (
+            <Box sx={{ width: { xs: '100%', sm: 240 } }}>
+              <CustomSelect
+                label="Seating plan to export"
+                options={workspace.plans.map((plan) => ({ value: plan.seatingPlanId, label: plan.name }))}
+                value={exportPlan.seatingPlanId}
+                onChange={(value) => setExportPlanId(String(value))}
+              />
+            </Box>
+          )}
+          <SeatingExportActions
+            examId={workspace.examId}
+            seatingPlanId={exportPlan.seatingPlanId}
+            fileName={`${workspace.examName} - ${exportPlan.name} seating list`}
+          />
+        </Stack>
+      )}
       <PublishedPlanRoomView
         key={selectedGroup.id}
         examId={workspace.examId}

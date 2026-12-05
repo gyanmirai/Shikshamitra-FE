@@ -186,16 +186,6 @@ export const StudentSubmissions = () => {
                             },
                           ]
                         : []),
-                      ...(row.status === 1 || row.status === 0
-                        ? [
-                            {
-                              id: 'reminder',
-                              label: 'Send reminder',
-                              icon: 'mdi:bell',
-                              onClick: () => undefined,
-                            },
-                          ]
-                        : []),
                     ]}
                   />
                 );

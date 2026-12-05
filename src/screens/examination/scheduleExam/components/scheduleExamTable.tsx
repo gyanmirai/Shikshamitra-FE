@@ -442,7 +442,7 @@ const ScheduledExamTable: React.FC<IScheduledExamTableProps> = ({
 
             <Box sx={{ width: { xs: '100%', sm: 230 } }}>
               <CustomDateRangePicker
-                label="Date Range"
+                label="Date range"
                 value={dateRange}
                 dateFormat="DD-MM-YYYY"
                 onChange={(value) => {
@@ -478,9 +478,8 @@ const ScheduledExamTable: React.FC<IScheduledExamTableProps> = ({
                 onClick={() => {
                   setOpenDialog?.(true);
                 }}
-                sx={{ width: 160, whiteSpace: 'nowrap', flexShrink: 0 }}
               >
-                Schedule Exam
+                Schedule exam
               </Button>
             )}
           </Stack>
@@ -500,6 +499,7 @@ const ScheduledExamTable: React.FC<IScheduledExamTableProps> = ({
           <Tabs
             value={tabs.value}
             onChange={handleTabChange}
+            aria-label="Exam status"
             variant="scrollable"
             scrollButtons="auto"
             sx={{ '& .MuiTabs-flexContainer': { gap: 1 }, maxWidth: '100%' }}

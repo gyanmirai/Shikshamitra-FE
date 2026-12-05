@@ -64,14 +64,17 @@ export function useSeatingPlanList() {
   };
 
   const {
-    data: seatAllocationData,
+    currentData: seatAllocationData,
     isLoading,
     isFetching,
+    isError,
+    refetch,
   } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetSeatAllocationTableDataQuery,
     params: { standardId: selectedClassId },
     options: { skip: !selectedClassId },
+    popupConfig: { error: false },
   });
 
   /**
@@ -106,6 +109,9 @@ export function useSeatingPlanList() {
     rows,
     filteredRows,
     canAdd,
-    isListDataLoading: (isLoading || isFetching) && !seatAllocationData,
+    isListDataLoading: (isLoading || isFetching) && !seatAllocationData && !isError,
+    isListDataRefreshing: isFetching && Boolean(seatAllocationData) && !isError,
+    isListDataError: isError,
+    retryList: refetch,
   };
 }
