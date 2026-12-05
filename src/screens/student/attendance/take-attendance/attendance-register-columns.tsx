@@ -11,9 +11,9 @@ import { AttendanceStatus } from 'src/enums/student-attendace-status';
 import { Box, Stack, TextField, ButtonBase, Typography } from '@mui/material';
 
 import StudentPhotoAvatar from '../../components/student-photo-avatar';
-
 import {
   changeAttendanceMark,
+  canEditAttendanceRow,
   attendanceStudentName,
   getAttendanceMarkRestriction,
 } from './attendance-draft';
@@ -96,12 +96,10 @@ function AttendanceColumnHeader({
         {marks.map((mark) => {
           const label = `Mark all eligible students as ${mark.label}`;
           const restriction = getAttendanceMarkRestriction(mark.value, allowHalfDay, submitted);
-          const tooltip =
-            restriction || (canBulkMark ? label : 'No students are available for bulk marking.');
           return (
             <CustomTooltip
               key={mark.value}
-              title={tooltip}
+              title={restriction || label}
               arrow
               placement="top"
               disableInteractive
@@ -146,6 +144,7 @@ type Options = {
   editable: boolean;
   canBulkMark: boolean;
   broad: boolean;
+  registerNotExpectedReason?: string;
   submitted: boolean;
   policy?: AttendancePolicySummary;
   onChange: (studentId: string, change: (row: AttendanceStudent) => AttendanceStudent) => void;
@@ -157,6 +156,7 @@ export const buildAttendanceColumns = ({
   editable,
   canBulkMark,
   broad,
+  registerNotExpectedReason,
   submitted,
   policy,
   onChange,
@@ -228,11 +228,14 @@ export const buildAttendanceColumns = ({
     isSort: false,
     render: (_value, item) => {
       const row = item as AttendanceStudent;
-      const readonly =
-        !editable || !row.isExpected || row.requiresCorrectionApproval || row.needsCreditCorrection;
+      const readonly = !editable || !canEditAttendanceRow(row);
+      const showReason =
+        !row.isExpected &&
+        (registerNotExpectedReason === undefined ||
+          (row.notExpectedReason && row.notExpectedReason !== registerNotExpectedReason));
       return (
         <Stack spacing={0.5}>
-          {!row.isExpected && (
+          {showReason && (
             <Typography variant="caption" color="text.secondary">
               {row.notExpectedReason || 'Attendance is not applicable on this date.'}
             </Typography>
@@ -342,18 +345,10 @@ export const buildAttendanceColumns = ({
             )}
           </Stack>
         );
-      const blockedReason = !row.isExpected
-        ? row.notExpectedReason || 'Attendance is not applicable on this date.'
-        : row.needsCreditCorrection
-          ? 'Approved leave requires an attendance credit correction.'
-          : row.requiresCorrectionApproval
-            ? 'School policy requires approval to change this attendance.'
-            : !editable
-              ? 'This attendance register is read-only.'
-              : '';
+      const rowBlocked = !editable || !canEditAttendanceRow(row);
       return (
         <Stack spacing={0.5} alignItems="center">
-          {blockedReason && (
+          {rowBlocked && (
             <Typography variant="caption" color="text.secondary">
               {attendanceStatusLabel(row)}
             </Typography>
@@ -377,13 +372,15 @@ export const buildAttendanceColumns = ({
                     : mark.value === 'absent'
                       ? row.status === AttendanceStatus.Absent
                       : row.status === AttendanceStatus.Pending);
-              const unavailable =
-                getAttendanceMarkRestriction(mark.value, policy?.allowHalfDay, submitted) ||
-                blockedReason;
+              const restriction = getAttendanceMarkRestriction(
+                mark.value,
+                policy?.allowHalfDay,
+                submitted
+              );
               return (
                 <CustomTooltip
                   key={mark.value}
-                  title={unavailable || mark.label}
+                  title={restriction || mark.label}
                   arrow
                   placement="top"
                 >
@@ -392,7 +389,7 @@ export const buildAttendanceColumns = ({
                       type="button"
                       aria-label={`${mark.label}: ${attendanceStudentName(row)}`}
                       aria-pressed={selected}
-                      disabled={Boolean(unavailable)}
+                      disabled={rowBlocked || Boolean(restriction)}
                       onClick={() =>
                         onChange(row.studentId, (previous) =>
                           changeAttendanceMark(previous, mark.value)

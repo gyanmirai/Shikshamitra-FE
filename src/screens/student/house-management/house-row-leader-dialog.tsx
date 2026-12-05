@@ -155,7 +155,7 @@ export default function HouseRowLeaderDialog({
           startIcon={<Iconify icon={removing ? GlobalIcons.delete : GlobalIcons.submit} />}
           onClick={submit}
         >
-          {removing ? 'Remove leader' : current ? 'Replace leader' : 'Assign leader'}
+          {removing ? 'Remove' : current ? 'Replace' : 'Assign'}
         </LoadingButton>
       }
     />

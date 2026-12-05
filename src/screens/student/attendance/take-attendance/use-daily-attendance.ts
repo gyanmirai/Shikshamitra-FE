@@ -3,6 +3,7 @@ import type { AcademicYear } from 'src/types/school';
 import type {
   AttendanceDay,
   AttendanceMark,
+  AttendanceContext,
   AttendanceStudent,
 } from 'src/redux/student/take-attendance/attendance-types';
 
@@ -58,6 +59,37 @@ const readSelection = (query: string): Selection => {
   };
 };
 
+function defaultRegisterScope(
+  context: AttendanceContext,
+  selection: Selection,
+  preferredBoard?: string,
+  preferredMedium?: string
+) {
+  const { options } = context;
+  const assigned = new Map(
+    context.assignedClasses.map((item) => [item.divisionId, item.standardId])
+  );
+  const candidates = options.standards.flatMap((standard) => {
+    if (selection.standard && selection.standard !== standard.id) return [];
+    const medium = options.mediums.find((item) => item.id === standard.parentId);
+    if (!medium || (selection.medium && selection.medium !== medium.id)) return [];
+    const board = options.boards.find((item) => item.id === medium.parentId);
+    if (!board || (selection.board && selection.board !== board.id)) return [];
+    const division = options.divisions.find(
+      (item) =>
+        item.parentId === standard.id && (context.isAdmin || assigned.get(item.id) === standard.id)
+    );
+    return division
+      ? [{ board: board.id, medium: medium.id, standard: standard.id, division: division.id }]
+      : [];
+  });
+  return (
+    candidates.find((scope) => scope.medium === preferredMedium) ??
+    candidates.find((scope) => scope.board === preferredBoard) ??
+    candidates[0]
+  );
+}
+
 export function useDailyAttendance(academicYearOverride?: AcademicYear) {
   const router = useRouter();
   const pathname = usePathname();
@@ -74,7 +106,8 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
   const tableQuery = useMemo(() => readAttendanceTableQuery(queryString), [queryString]);
   const [snapshot, setSnapshot] = useState<AttendanceDay | null>(null);
   const [rows, setRows] = useState<AttendanceStudent[]>([]);
-  const [failure, setFailure] = useState('');
+  const [failure, setFailure] = useState<{ message: string; attempt: number } | null>(null);
+  const failureAttempt = useRef(0);
   const [correctionReason, setCorrectionReason] = useState('');
   const [retryPayload, setRetryPayload] = useState<AttendanceMark | null>(null);
   const [decision, setDecision] = useState<'submit' | 'lock' | null>(null);
@@ -90,7 +123,8 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
   });
   const lastApplied = useRef<AttendanceDay | undefined>(undefined);
   const seenUrl = useRef(queryString);
-  const initializedYear = useRef('');
+  const [initializedYear, setInitializedYear] = useState('');
+  const initializing = Boolean(year?.id && initializedYear !== year.id);
   const globalKey = `${globals.currentYear?.id}/${globals.currentBoard?.id}/${globals.currentMedium?.id}`;
   const seenGlobal = useRef(globalKey);
   const contextQuery = useGetAttendanceContextQuery(
@@ -144,7 +178,7 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
       IncludeCumulativeSummary: false,
     },
     {
-      skip: !classRegister,
+      skip: initializing || !classRegister,
       refetchOnMountOrArgChange: true,
       refetchOnFocus: true,
       refetchOnReconnect: true,
@@ -167,7 +201,7 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
       maxResultCount: tableQuery.rowsPerPage,
     },
     {
-      skip: !validSelection || classRegister,
+      skip: initializing || !validSelection || classRegister,
       refetchOnMountOrArgChange: true,
       refetchOnFocus: true,
       refetchOnReconnect: true,
@@ -177,7 +211,7 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
     lastApplied.current = undefined;
     setSnapshot(null);
     setRows([]);
-    setFailure('');
+    setFailure(null);
     setRetryPayload(null);
     setCorrectionReason('');
     setDecision(null);
@@ -226,8 +260,8 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
     setSelection(next);
   }, [queryString, selection, clearDraft]);
   useEffect(() => {
-    if (!context || !year || initializedYear.current === year.id) return;
-    initializedYear.current = year.id;
+    if (!context || !year?.id || !initializing) return;
+    setInitializedYear(year.id);
     let next = { ...selection, date: selection.date || schoolToday };
     // Older register bookmarks contain only class/division. Restore their known ancestors
     // without replacing an explicit (possibly invalid) parent choice.
@@ -246,29 +280,30 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
       medium: selection.medium || bookmarkedMedium?.id || '',
       standard: selection.standard || bookmarkedStandard?.id || '',
     };
-    if (
-      !context.isAdmin &&
-      !selection.standard &&
-      !selection.division &&
-      context.assignedClasses.length === 1
-    ) {
-      const assigned = context.assignedClasses[0];
-      const standard = context.options.standards.find((s) => s.id === assigned.standardId);
-      const medium = context.options.mediums.find((m) => m.id === standard?.parentId);
-      next = {
-        ...next,
-        board: medium?.parentId || '',
-        medium: medium?.id || '',
-        standard: assigned.standardId,
-        division: assigned.divisionId,
-      };
+    if (!next.division) {
+      const scope = defaultRegisterScope(
+        context,
+        next,
+        academicContext.board?.id,
+        academicContext.medium?.id
+      );
+      if (scope) next = { ...next, ...scope };
     }
     if (JSON.stringify(next) !== JSON.stringify(selection)) replaceSelection(next);
-  }, [context, year, schoolToday, selection, replaceSelection]);
+  }, [
+    context,
+    year,
+    initializing,
+    schoolToday,
+    selection,
+    replaceSelection,
+    academicContext.board?.id,
+    academicContext.medium?.id,
+  ]);
   const switchContext = () =>
     requestNavigation(() => {
       clearDraft();
-      initializedYear.current = '';
+      setInitializedYear('');
       setAcademicContext({
         year: globals.currentYear,
         board: globals.currentBoard,
@@ -280,7 +315,7 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
     if (!academicYearOverride || academicYearOverride.id === academicContext.year?.id) return;
     requestNavigation(() => {
       clearDraft();
-      initializedYear.current = '';
+      setInitializedYear('');
       setAcademicContext({
         year: academicYearOverride,
         board: globals.currentBoard,
@@ -313,7 +348,7 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
     }
     requestNavigation(() => {
       clearDraft();
-      initializedYear.current = '';
+      setInitializedYear('');
       setAcademicContext({
         year: globals.currentYear,
         board: globals.currentBoard,
@@ -425,6 +460,13 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
     },
     [allowHalfDay, canBulkMark, submitted]
   );
+  const reportFailure = (problem: unknown) => {
+    failureAttempt.current += 1;
+    setFailure({
+      message: parseApiProblemDetail(problem).detail,
+      attempt: failureAttempt.current,
+    });
+  };
   const save = async (submit: boolean) => {
     if (!(submit ? canSubmit : canSave) || !snapshot || !year) return;
     const payload: AttendanceMark =
@@ -451,7 +493,7 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
                 remarks: row.remarks || '',
               })),
           };
-    setFailure('');
+    setFailure(null);
     setRetryPayload(payload);
     try {
       const result = await mark(payload).unwrap();
@@ -470,14 +512,12 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
       });
       rosterQuery.refetch();
     } catch (problem) {
-      const message = parseApiProblemDetail(problem).detail;
-      setFailure(message);
-      shikshaMitraToast.error({ message });
+      reportFailure(problem);
     }
   };
   const lockSubmitted = async () => {
     if (!canLock || !year) return;
-    setFailure('');
+    setFailure(null);
     try {
       await lock({
         academicYearId: year.id,
@@ -489,9 +529,7 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
       shikshaMitraToast.success({ message: 'Attendance locked.' });
       rosterQuery.refetch();
     } catch (problem) {
-      const message = parseApiProblemDetail(problem).detail;
-      setFailure(message);
-      shikshaMitraToast.error({ message });
+      reportFailure(problem);
     }
   };
   const refresh = () =>
@@ -508,6 +546,8 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
   const loadError = blockingError
     ? parseApiProblemDetail(contextQuery.error || activeQuery.error).detail
     : '';
+  const registerNotExpectedReason =
+    authoritative?.isExpected === false ? (authoritative.notExpectedReason ?? '') : undefined;
   const columns = useMemo(
     () =>
       buildAttendanceColumns({
@@ -515,6 +555,7 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
         editable,
         canBulkMark,
         broad: !classRegister,
+        registerNotExpectedReason,
         submitted,
         policy: snapshot?.policy,
         onChange: updateRow,
@@ -525,6 +566,7 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
       editable,
       canBulkMark,
       classRegister,
+      registerNotExpectedReason,
       submitted,
       snapshot?.policy,
       updateRow,
@@ -617,12 +659,16 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
     !academicYearOverride &&
     globalKey !==
       `${academicContext.year?.id}/${academicContext.board?.id}/${academicContext.medium?.id}`;
-  const emptyMessage = !year
-    ? 'Select an academic year to view attendance.'
-    : context && !validDate
+  const dateError =
+    context && selection.date && !validDate
       ? selection.date > schoolToday
         ? 'Attendance cannot be taken for a future date.'
         : 'Choose a valid date within the academic year.'
+      : '';
+  const emptyMessage = !year
+    ? 'Select an academic year to view attendance.'
+    : context && !validDate
+      ? 'Choose a date to view attendance.'
       : context && !validFilters
         ? 'Choose filters available in your academic scope.'
         : context && !context.isAdmin && !context.assignedClasses.length
@@ -630,15 +676,9 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
           : hasFilters
             ? 'No students match your search or filters.'
             : 'No active students in this academic year.';
-  const submitReason = !classRegister
-    ? 'Choose one class and division to submit attendance.'
-    : counts.unmarked
-      ? `Mark all ${counts.unmarked} pending students in the full class register before submitting.`
-      : !reasonValid
-        ? 'Enter the required correction reason.'
-        : '';
   return {
     year,
+    initializing,
     selection,
     tableQuery,
     context,
@@ -655,11 +695,13 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
     locking,
     retryPayload,
     editable,
+    canBulkMark,
     counts,
     stale,
     needsCreditCorrection,
     leaveConflict,
     reasonRequired,
+    reasonValid,
     correctionReason,
     failure,
     decision,
@@ -672,8 +714,9 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
     classTable,
     hasFilters,
     contextChanged,
+    dateError,
     emptyMessage,
-    submitReason,
+    submissionAvailable: authoritative?.canSubmit === true,
     blockingError,
     denied,
     loadError,

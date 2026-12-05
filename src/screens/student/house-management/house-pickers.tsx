@@ -127,7 +127,6 @@ export function LeaderStudentPicker({
       debounceMs={400}
       loadingLabel="Loading eligible students"
       placeholder="Search eligible students"
-      helperText="Leave empty to keep the position vacant."
       size="small"
       fullWidth
       disabled={disabled || !input.academicMediumId}
