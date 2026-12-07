@@ -23,6 +23,7 @@ const getDetails = (match: PeopleSearchMatch, group: MatchGroup) =>
     ? [
         [match.standardName, match.divisionName].filter(Boolean).join(' · '),
         match.identifier && `GR ${match.identifier}`,
+        match.boardName,
         match.academicYearName,
       ]
     : [match.jobTitle || match.department, match.identifier]

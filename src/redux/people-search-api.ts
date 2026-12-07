@@ -8,6 +8,7 @@ export type PeopleSearchMatch = {
   identifier: string | null;
   academicYearId?: string | null;
   academicYearName?: string | null;
+  boardName?: string | null;
   standardName?: string | null;
   divisionName?: string | null;
   jobTitle?: string | null;

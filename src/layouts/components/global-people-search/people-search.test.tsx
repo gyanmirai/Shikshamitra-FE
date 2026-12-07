@@ -87,7 +87,9 @@ describe('header people search', () => {
     vi.useFakeTimers();
     lookup.mockReturnValue({
       currentData: {
-        students: [{ id: 'student-one', name: 'Riya Patel', identifier: '10461' }],
+        students: [
+          { id: 'student-one', name: 'Riya Patel', identifier: '10461', boardName: 'CBSE' },
+        ],
         staff: [{ id: 'employee-one', name: 'Riya Patel', identifier: 'EMP-031' }],
       },
     });
@@ -104,6 +106,12 @@ describe('header people search', () => {
     );
     expect(screen.getByText('GR 10461')).toBeInTheDocument();
     expect(screen.getByText('EMP-031')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('link', { name: /Riya Patel.*10461/ })).getByText('CBSE')
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('link', { name: /Riya Patel.*EMP-031/ })).queryByText('CBSE')
+    ).not.toBeInTheDocument();
 
     fireEvent.change(field, { target: { value: 'Sara' } });
     expect(screen.queryByText('EMP-031')).not.toBeInTheDocument();
