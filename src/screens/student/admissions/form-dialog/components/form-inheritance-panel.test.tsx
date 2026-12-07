@@ -98,13 +98,13 @@ function ReusePanel({
 it('starts unused Inquiry reuse collapsed and toggles disclosure without changing the form', async () => {
   render(<ReusePanel />);
   const original = screen.getByTestId('reuse-draft').textContent;
-  expect(screen.queryByRole('switch', { name: 'Include in Registration' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Expand Reuse Inquiry Questions' }));
-  expect(screen.getByRole('switch', { name: 'Include in Registration' })).not.toBeChecked();
-  fireEvent.click(screen.getByRole('button', { name: 'Collapse Reuse Inquiry Questions' }));
+  expect(screen.queryByRole('switch', { name: 'Reuse in registration' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Expand Inquiry Questions' }));
+  expect(screen.getByRole('switch', { name: 'Reuse in registration' })).not.toBeChecked();
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse Inquiry Questions' }));
   await waitFor(() =>
     expect(
-      screen.queryByRole('switch', { name: 'Include in Registration' })
+      screen.queryByRole('switch', { name: 'Reuse in registration' })
     ).not.toBeInTheDocument()
   );
   expect(screen.getByTestId('reuse-draft').textContent).toBe(original);
@@ -112,7 +112,7 @@ it('starts unused Inquiry reuse collapsed and toggles disclosure without changin
 
 it('reopens reused Inquiry details when a new recovery error arrives', async () => {
   const view = render(<ReusePanel enabled />);
-  fireEvent.click(screen.getByRole('button', { name: 'Collapse Reuse Inquiry Questions' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse Inquiry Questions' }));
   await waitFor(() =>
     expect(screen.queryByRole('button', { name: /^Check Again$/ })).not.toBeInTheDocument()
   );
@@ -123,7 +123,7 @@ it('reopens reused Inquiry details when a new recovery error arrives', async () 
 
 it('turns reuse off and back on in a draft while retaining its approved Inquiry version', () => {
   render(<ReusePanel approved />);
-  const toggle = screen.getByRole('switch', { name: 'Include in Registration' });
+  const toggle = screen.getByRole('switch', { name: 'Reuse in registration' });
   expect(toggle).toBeEnabled();
   fireEvent.click(toggle);
   expect(toggle).not.toBeChecked();
@@ -132,7 +132,7 @@ it('turns reuse off and back on in a draft while retaining its approved Inquiry 
     useRegistrationSteps: true,
     sources: [{ inquiryFormDefinitionId: 'source-1' }],
   });
-  expect(screen.queryByRole('combobox', { name: 'Preview Inquiry form' })).toBeNull();
+  expect(screen.queryByRole('combobox', { name: 'Preview inquiry form' })).toBeNull();
   fireEvent.click(toggle);
   expect(toggle).toBeChecked();
   expect(
@@ -294,15 +294,13 @@ describe('Inherited Registration field settings', () => {
         </Formik>
       </ThemeProvider>
     );
-    expect(screen.getByText('Reuse Inquiry Questions')).toBeVisible();
-    expect(screen.getByRole('switch', { name: 'Include in Registration' })).toBeChecked();
+    expect(screen.getByText('Inquiry Questions')).toBeVisible();
+    expect(screen.getByRole('switch', { name: 'Reuse in registration' })).toBeChecked();
     expect(screen.getAllByRole('combobox')).toHaveLength(1);
     expect(
-      screen.getByRole('region', { name: 'Collapse Reuse Inquiry Questions' })
-    ).toContainElement(screen.getByRole('button', { name: 'More Options' }));
-    expect(screen.getByRole('button', { name: 'More Options' }).parentElement).toContainElement(
-      screen.getByRole('combobox', { name: 'Preview Inquiry form' })
-    );
+      screen.getByRole('region', { name: 'Collapse Inquiry Questions' })
+    ).toContainElement(screen.getByRole('button', { name: 'More options' }));
+    expect(screen.getByRole('combobox', { name: 'Preview inquiry form' })).toBeVisible();
     expect(screen.queryByText('Questions are ready to use.')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Allow These Questions' })).toBeEnabled();
     expect(
@@ -310,14 +308,14 @@ describe('Inherited Registration field settings', () => {
     ).not.toBeInTheDocument();
     expect(screen.queryByText('Choosing a form changes this Preview.')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Check Again' })).not.toBeInTheDocument();
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Preview Inquiry form' }));
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Preview inquiry form' }));
     await screen.findByRole('option', { name: 'Archived Inquiry D · v1' });
     await waitFor(() =>
       expect(screen.getAllByRole('option', { name: 'Inquiry A · v1' })).toHaveLength(2)
     );
     fireEvent.click(screen.getByRole('option', { name: 'Archived Inquiry D · v1' }));
     expect(selectSource).toHaveBeenCalledWith('source-3');
-    fireEvent.click(screen.getByRole('button', { name: 'More Options' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
     expect(screen.getByRole('menuitem', { name: 'Check Again' })).toBeVisible();
   });
   it('repairs an invalid empty preview through selected-source reset without discarding other draft data', async () => {
@@ -387,7 +385,7 @@ describe('Inherited Registration field settings', () => {
       </ThemeProvider>
     );
     expect(screen.getByText('Review the removed field override.')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'More Options' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Reset Question Adjustments' }));
     fireEvent.click(screen.getByRole('button', { name: 'Reset Adjustments' }));
     await waitFor(() =>
@@ -397,7 +395,7 @@ describe('Inherited Registration field settings', () => {
     expect(repaired.sections).toEqual(values.sections);
     expect(repaired.inheritance.sources[1]).toEqual(values.inheritance.sources[1]);
     expect(repaired.inheritance.sources[0].inquiryFormDefinitionId).toBe('inquiry-b');
-    expect(screen.getByText('Allowed for Registration')).toBeVisible();
+    expect(screen.getByText('Allowed for registration')).toBeVisible();
   });
   it('locks the source label and type and explains why deletion is unavailable', () => {
     setup();

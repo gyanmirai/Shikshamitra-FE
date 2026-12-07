@@ -10,14 +10,12 @@ import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 import CustomSelect from 'src/components/custom-select';
 import { studentPaths } from 'src/constants/student-menu';
-import CustomTooltip from 'src/components/custom-tooltip';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import { useStudentDrawerExit } from 'src/screens/student/components/use-student-drawer-exit';
 import {
   Box,
-  Chip,
   Menu,
   Stack,
   Button,
@@ -71,8 +69,9 @@ export function FormInheritancePanel() {
     !inheritance.loading && !inheritance.failed ? inheritance.preview : undefined;
   return (
     <FormSectionCard
-      title="Reuse Inquiry Questions"
+      title="Inquiry Questions"
       icon="mdi:link-variant"
+      descriptionTooltip="The picker only changes the preview. Each applicant sees questions from the Inquiry form linked by their offering and workflow."
       collapsible
       expanded={expanded}
       onExpandedChange={setExpanded}
@@ -82,11 +81,18 @@ export function FormInheritancePanel() {
       sx={{ m: 1, p: 1.5, flexShrink: 0, minWidth: 0 }}
       contentSpacing={1}
     >
-      <Stack direction="row" alignItems="center">
+      <Stack
+        sx={{
+          borderTop: 1,
+          borderBottom: enabled ? 1 : 0,
+          borderColor: 'divider',
+          py: 0.5,
+        }}
+      >
         <FormControlLabel
           sx={{ m: 0, gap: 0.5, flex: 1, justifyContent: 'space-between' }}
           labelPlacement="start"
-          label="Include in Registration"
+          label="Reuse in registration"
           control={
             <Switch
               size="small"
@@ -101,10 +107,6 @@ export function FormInheritancePanel() {
             />
           }
         />
-        <InfoTooltipIcon
-          label="Reuse Inquiry Questions information"
-          title="Applicants see questions from their linked Inquiry form. The offering and workflow determine which form is linked."
-        />
       </Stack>
       {!enabled && Boolean(formik.values.inheritance?.sources.length) && (
         <Typography variant="caption" color="text.secondary">
@@ -113,34 +115,18 @@ export function FormInheritancePanel() {
       )}
       {enabled && (
         <>
-          <Stack direction="row" gap={0.5} alignItems="center">
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <InquirySourcePicker />
-            </Box>
-            <CustomTooltip title="More Options">
-              <IconButton
-                size="small"
-                aria-label="More Options"
-                aria-haspopup="menu"
-                aria-expanded={Boolean(menuAnchor)}
-                aria-controls={menuAnchor ? 'inquiry-question-options' : undefined}
-                disabled={formik.isSubmitting}
-                onClick={(event) => setMenuAnchor(event.currentTarget)}
-                sx={{ flexShrink: 0 }}
-              >
-                <Iconify icon="mdi:dots-vertical" />
-              </IconButton>
-            </CustomTooltip>
-          </Stack>
+          <InquirySourcePicker />
           {inheritance.approved && checkedPreview?.isValid && (
-            <Chip
-              size="small"
-              variant="outlined"
-              color="success"
+            <Stack
+              direction="row"
+              spacing={0.75}
+              alignItems="center"
+              color="success.main"
               role="status"
-              label="Allowed for Registration"
-              sx={{ alignSelf: 'flex-start' }}
-            />
+            >
+              <Iconify icon="mdi:check-circle" width={16} aria-hidden />
+              <Typography variant="body2">Allowed for registration</Typography>
+            </Stack>
           )}
           {!inheritance.initializingSources && !inheritance.canViewSources && (
             <Typography variant="caption" color="text.secondary">
@@ -225,6 +211,20 @@ export function FormInheritancePanel() {
               </Button>
             </Stack>
           )}
+          <Button
+            type="button"
+            size="small"
+            variant="text"
+            color="inherit"
+            aria-haspopup="menu"
+            aria-expanded={Boolean(menuAnchor)}
+            aria-controls={menuAnchor ? 'inquiry-question-options' : undefined}
+            disabled={formik.isSubmitting}
+            onClick={(event) => setMenuAnchor(event.currentTarget)}
+            sx={{ alignSelf: 'flex-end', color: 'text.secondary' }}
+          >
+            More options
+          </Button>
           <Menu
             id="inquiry-question-options"
             anchorEl={menuAnchor}
