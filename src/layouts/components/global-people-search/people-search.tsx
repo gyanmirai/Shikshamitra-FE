@@ -152,6 +152,7 @@ export function PeopleSearch({
       scope={scope}
       onFilter={setFilter}
       onSelect={select}
+      onClear={clearQuery}
       {...result}
     />
   );

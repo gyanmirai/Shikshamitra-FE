@@ -57,21 +57,22 @@ export function PeopleSearchLayout({
           onKeyDown={handleKey}
           aria-labelledby={`${panelId}-title`}
         >
-          <DialogTitle
-            id={`${panelId}-title`}
-            sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1 }}
-          >
-            <IconButton
-              aria-label="Close people search"
-              onClick={onClose}
-              sx={{ width: 44, height: 44 }}
-            >
-              <Iconify icon={GlobalIcons.back} />
-            </IconButton>
-            Search People
-          </DialogTitle>
-          <Box sx={{ px: 2, pb: 2 }}>{searchField}</Box>
-          <Box sx={{ px: 1, overflowY: 'auto' }}>{results}</Box>
+          <Box sx={{ flexShrink: 0, borderBottom: '1px solid', borderColor: 'divider' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, px: 1, pt: 0.5 }}>
+              <IconButton
+                aria-label="Close people search"
+                onClick={onClose}
+                sx={{ width: 44, height: 44 }}
+              >
+                <Iconify icon={GlobalIcons.back} />
+              </IconButton>
+              <DialogTitle id={`${panelId}-title`} sx={{ p: 0 }}>
+                Search People
+              </DialogTitle>
+            </Box>
+            <Box sx={{ px: 2, pt: 0.75, pb: 1.5 }}>{searchField}</Box>
+          </Box>
+          {results}
         </Dialog>
       </>
     );
@@ -94,11 +95,16 @@ export function PeopleSearchLayout({
           placement="bottom-end"
           disablePortal
           modifiers={[{ name: 'offset', options: { offset: [0, 8] } }]}
-          sx={{ width: 'min(440px, calc(100vw - 24px))', zIndex: 1 }}
+          sx={{ width: 'min(480px, calc(100vw - 24px))', zIndex: 1 }}
         >
           <Paper
             elevation={8}
-            sx={{ border: '1px solid', borderColor: 'divider', overflow: 'hidden' }}
+            sx={{
+              border: '1px solid',
+              borderColor: 'divider',
+              borderRadius: 2,
+              overflow: 'hidden',
+            }}
           >
             {results}
           </Paper>

@@ -90,7 +90,7 @@ export function PeopleSearchField({
         },
       }}
       sx={{
-        '& .MuiInputBase-root': { bgcolor: 'background.paper', minHeight: 44 },
+        '& .MuiInputBase-root': { bgcolor: 'background.paper', minHeight: 44, borderRadius: 1.5 },
         '& input::-webkit-search-cancel-button': { display: 'none' },
         ...(compact && { '& input': { fontSize: 16 } }),
       }}

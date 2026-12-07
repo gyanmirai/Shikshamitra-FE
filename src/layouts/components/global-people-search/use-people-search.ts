@@ -34,7 +34,8 @@ export function usePeopleSearch(
 
   return {
     matches: ready && !request.isError && !request.isFetching ? request.currentData : undefined,
-    waiting: canSearch && (!ready || request.isFetching),
+    waiting:
+      canSearch && (!ready || request.isFetching || (!request.isError && !request.currentData)),
     failed: ready && request.isError,
     retry: request.refetch,
     hasQuery: canSearch,

@@ -8,6 +8,7 @@ import { it, vi, expect, describe, afterEach } from 'vitest';
 import { studentPermissions } from 'src/constants/student-menu';
 import { act, render, screen, within, fireEvent } from '@testing-library/react';
 import confirmPopup, { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
+import { STUDENT_EMPTY_STATE_SRC } from 'src/assets/illustrations/student-character-asset';
 
 import { GlobalPeopleSearch } from './index';
 import { PeopleSearch } from './people-search';
@@ -120,6 +121,34 @@ describe('header people search', () => {
     fireEvent.keyDown(field, { key: 'ArrowDown' });
     fireEvent.keyDown(field, { key: 'Enter' });
     expect(push).toHaveBeenCalledWith('/hr/employee?employee=employee-one');
+  });
+
+  it('uses the table illustration for a completed student miss and clears only the query', () => {
+    vi.useFakeTimers();
+    lookup.mockReturnValue({ isFetching: true });
+    const search = <PeopleSearch owner="tenant:user" canSeeStudents canSeeStaff compact={false} />;
+    const { rerender } = render(search);
+    const field = screen.getByRole('searchbox');
+    fireEvent.change(field, { target: { value: 'Unmatched' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Students' }));
+    act(() => vi.advanceTimersByTime(250));
+    const results = screen.getByRole('region', { name: 'People search results' });
+    expect(within(results).getByRole('status')).toHaveTextContent('Searching');
+    expect(results.querySelector('svg image')).not.toBeInTheDocument();
+
+    lookup.mockReturnValue({ currentData: { students: [], staff: [] } });
+    rerender(<PeopleSearch owner="tenant:user" canSeeStudents canSeeStaff compact={false} />);
+    expect(within(results).getByRole('status')).toHaveTextContent('No students found');
+    expect(within(results).getByText('Try a different name or GR number.')).toBeVisible();
+    expect(results.querySelector('svg image')).toHaveAttribute('href', STUDENT_EMPTY_STATE_SRC);
+
+    fireEvent.click(within(results).getByRole('button', { name: 'Clear search' }));
+    expect(field).toHaveValue('');
+    expect(field).toHaveFocus();
+    expect(within(results).getByRole('button', { name: 'Students' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
   });
 
   it('opens a full-screen phone search with the available scope', () => {

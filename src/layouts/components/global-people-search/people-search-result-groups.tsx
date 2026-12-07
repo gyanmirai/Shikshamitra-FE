@@ -41,7 +41,14 @@ export function PeopleSearchResultGroups({ groups, onSelect }: Props) {
       {groups
         .filter(({ items }) => items.length)
         .map(({ key, label, items }) => (
-          <Box key={key} component="section" aria-label={label}>
+          <Box
+            key={key}
+            component="section"
+            aria-label={label}
+            sx={{
+              '& + section': { mt: 0.75, pt: 0.75, borderTop: '1px solid', borderColor: 'divider' },
+            }}
+          >
             <Typography
               component="h3"
               variant="caption"
@@ -60,7 +67,7 @@ export function PeopleSearchResultGroups({ groups, onSelect }: Props) {
                 onClick={onSelect}
                 sx={{
                   width: 1,
-                  minHeight: 50,
+                  minHeight: 54,
                   borderRadius: 1,
                   gap: 1,
                   textAlign: 'left',
