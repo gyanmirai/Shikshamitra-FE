@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { TextField, CircularProgress } from '@mui/material';
+import { useId, useState } from 'react';
+import { Stack, TextField, Typography, CircularProgress } from '@mui/material';
 import { createFilterOptions } from '@mui/material/Autocomplete';
 import { PaginatedSearchSelect } from 'src/components/paginated-search-select';
 
@@ -52,6 +52,7 @@ export function SavedInquirySourcePicker({
 /** One identity-based picker for saved versions, retained connections and published choices. */
 export function InquirySourcePicker() {
   const inheritance = useFormInheritance()!;
+  const inputId = useId();
   const [selected, setSelected] = useState<SourceOption | null>(null);
   const saved = (inheritance.formik.values.inheritance?.sources ?? []).map((source, index) => ({
     id: source.inquiryFormDefinitionId,
@@ -77,25 +78,22 @@ export function InquirySourcePicker() {
 
   // Mount the remote picker only when its controller supplies the real source loader.
   // Its initial empty-query request must not consume the provider's placeholder callback.
-  if (inheritance.initializingSources) {
-    return (
-      <TextField
-        label="Preview Inquiry form"
-        fullWidth
-        size="small"
-        disabled
-        slotProps={{
-          input: {
-            endAdornment: <CircularProgress size={20} aria-label="Loading Inquiry Forms" />,
-          },
-        }}
-      />
-    );
-  }
-
-  return (
+  const picker = inheritance.initializingSources ? (
+    <TextField
+      id={inputId}
+      fullWidth
+      size="small"
+      disabled
+      slotProps={{
+        input: {
+          endAdornment: <CircularProgress size={20} aria-label="Loading Inquiry Forms" />,
+        },
+      }}
+    />
+  ) : (
     <PaginatedSearchSelect<SourceOption>
-      label="Preview Inquiry form"
+      id={inputId}
+      label=""
       name="inquiryPreviewSource"
       fullWidth
       size="small"
@@ -140,5 +138,14 @@ export function InquirySourcePicker() {
         inheritance.canViewSources ? 'No matching Inquiry forms found' : 'No saved Inquiry forms'
       }
     />
+  );
+
+  return (
+    <Stack spacing={0.5} sx={{ minWidth: 0 }}>
+      <Typography component="label" htmlFor={inputId} variant="body2">
+        Preview inquiry form
+      </Typography>
+      {picker}
+    </Stack>
   );
 }

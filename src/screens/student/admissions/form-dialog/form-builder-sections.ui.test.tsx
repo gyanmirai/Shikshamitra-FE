@@ -423,7 +423,9 @@ it.each([0, 1] as const)(
     await waitFor(() => expect(actions).toHaveFocus());
     expect(savedForm()).toEqual(values);
     await openDelete();
-    await user.click(screen.getByRole('button', { name: 'Delete section' }));
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Delete section?' })).getByRole('button', { name: 'Delete' })
+    );
     expect(savedForm().sections).toEqual([]);
     expect(screen.getByTestId('form-dirty')).toHaveTextContent('true');
   },

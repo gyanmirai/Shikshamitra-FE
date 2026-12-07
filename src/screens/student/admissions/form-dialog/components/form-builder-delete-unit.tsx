@@ -53,7 +53,7 @@ export function FormBuilderDeleteUnit({ name, unit, onDelete, open, onClose, hid
               onDelete();
             }}
           >
-            {unit === 'section' ? 'Delete section' : 'Delete'}
+            Delete
           </Button>
         }
       />
