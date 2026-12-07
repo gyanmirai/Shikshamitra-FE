@@ -76,7 +76,7 @@ describe('FormBuilderCanvas section deletion', () => {
     await user.click(screen.getByRole('button', { name: 'Delete Bank Details Section' }));
     expect(screen.getByText(/removes that step too/i)).toBeVisible();
     await user.click(
-      within(screen.getByRole('dialog', { name: 'Delete section?' })).getByRole('button', { name: 'Delete', exact: true })
+      within(screen.getByRole('dialog', { name: 'Delete section?' })).getByRole('button', { name: 'Delete' })
     );
 
     expect(screen.getByTestId('section-codes')).not.toHaveTextContent('BANK_DETAILS');
@@ -93,7 +93,7 @@ describe('FormBuilderCanvas section deletion', () => {
     await user.click(screen.getByRole('button', { name: 'More Actions For Bank Details Section' }));
     await user.click(screen.getByRole('button', { name: 'Delete Bank Details Section' }));
     await user.click(
-      within(screen.getByRole('dialog', { name: 'Delete section?' })).getByRole('button', { name: 'Delete', exact: true })
+      within(screen.getByRole('dialog', { name: 'Delete section?' })).getByRole('button', { name: 'Delete' })
     );
 
     expect(screen.getByTestId('section-codes').textContent).toBe('');
