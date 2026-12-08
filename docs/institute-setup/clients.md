@@ -76,7 +76,7 @@ Building options include each floor's configured `totalRoom` and server `roomCou
 `useRoomTable.ts` sends search, building/floor filters, column filters, sorting and page criteria to the server; the shared table uses the returned total rather than filtering a downloaded batch.
 Room forms send JSON metadata in `input` and an optional binary `image`; saved photos use authenticated Blob responses at `/institute-setup/rooms/{id}/image/file` and release object URLs.
 Metadata retains ordered `columnRows` and the layout totals; the editor closes only after `.unwrap()` succeeds.
-Reusable features use GET/POST calls under `/institute-setup/rooms/features`.
+Reusable features use GET/POST calls and ID-based PUT/DELETE calls under `/institute-setup/rooms/features`. Renaming or deleting a feature updates the open room draft immediately. Renaming also refreshes cached room lists and details.
 Catalogue, list, detail and image tags are separate; building and room-type changes refresh dependent room reads, while room writes also refresh floor counts.
 Optimistic deletion patches matching parameterized lists and their totals, and concurrent Undo operations retain independent timers.
 Server contracts, validation limits and migration requirements are owned by the [backend API guide](../../../Shikshamitra-BE/docs/modules/institute-setup/api.md#rooms-management-endpoint-families).

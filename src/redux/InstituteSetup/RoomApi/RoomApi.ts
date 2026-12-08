@@ -7,6 +7,10 @@ import { instituteSetupApi } from '../instituteSetupApi';
 
 import type { RoomPage, RoomSaveInput, RoomListParams } from './room-contracts';
 
+export type RoomFeature = { id: string; name: string };
+
+const roomFeaturesPath = '/institute-setup/rooms/features';
+
 export const roomsApi = instituteSetupApi.injectEndpoints({
   endpoints: (builder) => ({
     getRoomImage: builder.query<Blob, string>({
@@ -17,12 +21,31 @@ export const roomsApi = instituteSetupApi.injectEndpoints({
       providesTags: (_result, _error, id) => [{ type: instituteSetupType.roomImages, id }],
       keepUnusedDataFor: 0,
     }),
-    getRoomFeatures: builder.query<{ items: { id: string; name: string }[] }, void>({
-      query: () => '/institute-setup/rooms/features',
+    getRoomFeatures: builder.query<{ items: RoomFeature[] }, void>({
+      query: () => roomFeaturesPath,
       providesTags: [instituteSetupType.roomFeatures],
     }),
-    addRoomFeature: builder.mutation<{ id: string; name: string }, { name: string }>({
-      query: (body) => ({ url: '/institute-setup/rooms/features', method: 'POST', body }),
+    addRoomFeature: builder.mutation<RoomFeature, { name: string }>({
+      query: (body) => ({ url: roomFeaturesPath, method: 'POST', body }),
+      invalidatesTags: (_result, error) => (error ? [] : [instituteSetupType.roomFeatures]),
+    }),
+    updateRoomFeature: builder.mutation<RoomFeature, RoomFeature>({
+      query: ({ id, name }) => ({
+        url: `${roomFeaturesPath}/${id}`,
+        method: 'PUT',
+        body: { name },
+      }),
+      invalidatesTags: (_result, error) =>
+        error
+          ? []
+          : [
+              instituteSetupType.roomFeatures,
+              instituteSetupType.rooms,
+              instituteSetupType.roomDetails,
+            ],
+    }),
+    deleteRoomFeature: builder.mutation<void, string>({
+      query: (id) => ({ url: `${roomFeaturesPath}/${id}`, method: 'DELETE' }),
       invalidatesTags: (_result, error) => (error ? [] : [instituteSetupType.roomFeatures]),
     }),
     getRooms: builder.query<RoomPage, RoomListParams | void>({
@@ -95,6 +118,8 @@ export const {
   useGetRoomImageQuery,
   useGetRoomFeaturesQuery,
   useAddRoomFeatureMutation,
+  useUpdateRoomFeatureMutation,
+  useDeleteRoomFeatureMutation,
   useGetRoomsQuery,
   useLazyGetRoomsQuery,
   useAddRoomMutation,

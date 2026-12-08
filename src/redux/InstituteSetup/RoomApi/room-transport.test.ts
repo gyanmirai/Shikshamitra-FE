@@ -25,6 +25,35 @@ beforeEach(() => {
   mswServer.use(http.get('*/api/auth/session', () => HttpResponse.json(null)));
 });
 
+it('loads every page of room types for the management table and room form', async () => {
+  const roomTypes = Array.from({ length: 11 }, (_, index) => ({
+    id: `type-${index}`,
+    roomTypeName: `Room type ${index + 1}`,
+    shortName: `Type ${index + 1}`,
+  }));
+  const offsets: number[] = [];
+  mswServer.use(
+    http.get('*/api/app/room-type', ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      const offset = Number(params.get('SkipCount') ?? 0);
+      offsets.push(offset);
+      return HttpResponse.json({
+        totalCount: roomTypes.length,
+        items: roomTypes.slice(offset, offset + 10),
+      });
+    })
+  );
+
+  const store = createStore();
+  const result = await store
+    .dispatch(roomTypeApi.endpoints.getRoomTypes.initiate(undefined))
+    .unwrap();
+
+  expect(result.items).toEqual(roomTypes);
+  expect(result.totalCount).toBe(11);
+  expect(offsets).toEqual([0, 10]);
+});
+
 it.each(['create', 'update'] as const)(
   'sends %s metadata and an optional photo as one multipart request',
   async (operation) => {

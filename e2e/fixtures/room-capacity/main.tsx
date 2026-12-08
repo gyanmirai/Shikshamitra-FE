@@ -21,10 +21,10 @@ const store = configureStore({
 });
 store.dispatch(
   setPermissions(
-    ['Add', 'View'].map((action) => ({
-      name: `ShikshaMitra.Module.InstituteSetup.BuildingManagement.${action}`,
-      isGranted: true,
-    }))
+    [
+      ...['Add', 'View'].map((action) => `BuildingManagement.${action}`),
+      ...['Add', 'View', 'Delete'].map((action) => `RoomManagement.Room.${action}`),
+    ].map((name) => ({ name: `ShikshaMitra.Module.InstituteSetup.${name}`, isGranted: true }))
   )
 );
 

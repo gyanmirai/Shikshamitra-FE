@@ -14,6 +14,7 @@ interface GroupedRoomSelectorProps {
   loading?: boolean;
   disabled?: boolean;
   showRoomNameOnly?: boolean;
+  chipVariant?: 'filled' | 'soft';
   noOptionsText?: string;
   error?: boolean;
   helperText?: string;
@@ -33,6 +34,7 @@ export function GroupedRoomSelector({
   loading = false,
   disabled = false,
   showRoomNameOnly = false,
+  chipVariant = 'filled',
   noOptionsText,
   error = false,
   helperText = '',
@@ -66,7 +68,16 @@ export function GroupedRoomSelector({
       renderTags={(tagValues, getTagProps) =>
         tagValues.map((option, index) => {
           const { key, ...tagProps } = getTagProps({ index });
-          return <Chip key={key} {...tagProps} label={option.roomName} size="small" />;
+          return (
+            <Chip
+              key={key}
+              {...tagProps}
+              label={option.roomName}
+              size="small"
+              color="default"
+              variant={chipVariant}
+            />
+          );
         })
       }
       renderInput={(params) => (

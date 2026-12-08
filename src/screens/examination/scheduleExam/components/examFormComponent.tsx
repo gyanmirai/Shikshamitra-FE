@@ -120,6 +120,7 @@ const NewExamForm = ({ onClose, editData, onBusyChange }: INewExamFormProps) => 
       try {
         setIsLoading(true);
         onBusyChange?.(true);
+        if (activeStep === 2) formik.setStatus(undefined);
         if (activeStep === 0) {
           await handleBasicDetails(values, formik);
           shikshaMitraToast.success({ message: 'Basic details saved successfully' });
@@ -150,10 +151,10 @@ const NewExamForm = ({ onClose, editData, onBusyChange }: INewExamFormProps) => 
         return true;
       } catch (error) {
         const parsed = parseApiProblemDetail(error);
-        shikshaMitraToast.error({
-          message:
-            parsed.detail || 'Unable to save the exam. Please review the details and try again.',
-        });
+        const message =
+          parsed.detail || 'Unable to save the exam. Please review the details and try again.';
+        if (activeStep === 2) formik.setStatus(message);
+        else shikshaMitraToast.error({ message });
         return false;
       } finally {
         setIsLoading(false);
@@ -229,7 +230,9 @@ const NewExamForm = ({ onClose, editData, onBusyChange }: INewExamFormProps) => 
             setActiveStep(index);
           }
         }}
-        isStepClickable={(index) => Boolean(editData) || index <= maxReachedStep}
+        isStepClickable={(index) =>
+          index <= activeStep + 1 && (Boolean(editData) || index <= maxReachedStep)
+        }
         renderItem={({ formik, activeStep: step }) => (
           <NewExamStepForm
             activeStep={step}

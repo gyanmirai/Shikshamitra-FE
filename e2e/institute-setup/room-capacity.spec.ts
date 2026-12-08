@@ -2,6 +2,30 @@ import { test, expect } from '@playwright/test';
 
 import { createRoomFixture } from '../fixtures/room-capacity/mock-state';
 
+test('manage facilities from the room form', async ({ page, request }) => {
+  await request.get('/fixture/reset');
+  await page.goto('/?theme=dark');
+  await page.getByRole('button', { name: 'Add room', exact: true }).click();
+  const room = page.getByRole('dialog', { name: 'Add Room', exact: true });
+  await room.getByRole('checkbox', { name: 'Whiteboard', exact: true }).check();
+  await room.getByRole('button', { name: 'Edit Whiteboard', exact: true }).click();
+  await room.getByRole('textbox', { name: 'Feature name' }).fill('Smart board');
+  await room.getByRole('button', { name: 'Save feature', exact: true }).click();
+  await expect(room.getByRole('checkbox', { name: 'Smart board', exact: true })).toBeChecked();
+
+  await room.getByRole('button', { name: 'Delete Smart board', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: 'Delete Feature?' });
+  await confirm.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(room.getByRole('checkbox', { name: 'Smart board', exact: true })).toBeChecked();
+  await room.getByRole('button', { name: 'Delete Smart board', exact: true }).click();
+  await confirm.getByRole('button', { name: 'Delete feature', exact: true }).click();
+  await expect(room.getByRole('checkbox', { name: 'Smart board', exact: true })).toHaveCount(0);
+  await expect(room.getByRole('textbox', { name: 'Extra feature' })).toBeFocused();
+
+  const writes = await (await request.get('/fixture/writes')).json();
+  expect(writes.map(({ method }: { method: string }) => method)).toEqual(['PUT', 'DELETE']);
+});
+
 ['light', 'dark'].forEach((theme) => {
   test(`${theme}: keep the full floor locked and move the room draft to a new floor`, async ({ page }) => {
     const fixture = createRoomFixture();

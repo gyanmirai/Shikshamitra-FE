@@ -2,6 +2,7 @@ import type { FormikProps } from 'formik';
 import type { Variants } from 'framer-motion';
 import type { Division } from 'src/types/school';
 import type { RootState } from 'src/redux/store';
+import type { RoomOption } from 'src/components/room-selection/roomOptions';
 
 import dayjs from 'dayjs';
 import { getIn } from 'formik';
@@ -14,15 +15,15 @@ import { shikshaMitraToast } from 'src/components/toast';
 import ShakingTextField from 'src/components/shaking-text-field';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { FormSectionCard } from 'src/components/form-section-card';
-import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { useGetRoomsQuery } from 'src/redux/InstituteSetup/RoomApi/RoomApi';
 import { GroupedRoomSelector } from 'src/components/room-selection/GroupedRoomSelector';
-import { Box, Grid, Chip, Menu, Stack, Button, MenuItem, Typography } from '@mui/material';
 import { sortRoomOptions, createRoomOption } from 'src/components/room-selection/roomOptions';
+import { Box, Grid, Chip, Menu, Alert, Stack, Button, MenuItem, Typography } from '@mui/material';
+import { useGetExamRoomCapacityQuery } from 'src/redux/academicAPI/ExaminationApi/ScheduleExamApi/schedule-examApi';
 
 import { RoomAssignmentToggle } from './RoomAssignmentToggle';
 
-import type { IExamFormValues } from '../type';
+import type { IExamSubject, IExamFormValues } from '../type';
 
 // Stagger variants for room assignment cards
 const cardListVariants: Variants = {
@@ -42,13 +43,53 @@ const cardItemVariants: Variants = {
 
 const RoomDetails = (props: FormikProps<IExamFormValues>) => {
   const formik = props;
+  const { examId, isRoomAssign } = formik.values;
+  const capacityQuery = useGetExamRoomCapacityQuery(examId, {
+    skip: !examId || !isRoomAssign,
+    refetchOnMountOrArgChange: true,
+  });
+  const roomQuery = useGetRoomsQuery({ maxResultCount: 1000 }, { skip: !isRoomAssign });
+  const capacity = capacityQuery.currentData;
+  const roomOptions = useMemo(
+    () =>
+      sortRoomOptions(
+        (roomQuery.currentData?.items ?? []).map((room) =>
+          createRoomOption({ ...room, capacity: capacity?.usableSeats[room.id] ?? room.capacity })
+        )
+      ),
+    [capacity, roomQuery.currentData]
+  );
+  const isRoomsLoading = roomQuery.isLoading || capacityQuery.isLoading;
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
       <RoomAssignmentToggle
         checked={Boolean(formik.values.isRoomAssign)}
-        onChange={(checked) => formik.setFieldValue('isRoomAssign', checked)}
+        onChange={(checked) => {
+          formik.setStatus(undefined);
+          formik.setFieldValue('isRoomAssign', checked);
+        }}
       />
+      {formik.status && <Alert severity="error">{formik.status}</Alert>}
+      {isRoomAssign && (capacityQuery.isError || roomQuery.isError) && (
+        <Alert
+          severity="error"
+          action={
+            <Button
+              color="inherit"
+              size="small"
+              onClick={() => {
+                if (capacityQuery.isError) capacityQuery.refetch();
+                if (roomQuery.isError) roomQuery.refetch();
+              }}
+            >
+              Retry
+            </Button>
+          }
+        >
+          Unable to load current room capacity.
+        </Alert>
+      )}
 
       {/* Render Subject Cards if functionality is enabled */}
       <AnimatePresence>
@@ -64,7 +105,8 @@ const RoomDetails = (props: FormikProps<IExamFormValues>) => {
               {(formik.values.subjects ?? []).flatMap((subject: any) => {
                 if (subject.electiveGroupId && Array.isArray(subject.subjects)) {
                   return subject.subjects.flatMap((s: any, sIdx: number) => {
-                    if (s.isExamSelectionDisabled) return [];
+                    if (s.isExamSelectionDisabled || !s.examDate || !s.startTime || !s.endTime)
+                      return [];
                     const resolvedElectiveGroupName =
                       subject.electiveGroupName ||
                       s.electiveGroupName ||
@@ -81,14 +123,15 @@ const RoomDetails = (props: FormikProps<IExamFormValues>) => {
                             subject={{
                               subjectId: s.subjectId,
                               subjectName: s.subjectName || s.name || '',
-                              subjectColor: s.subjectColor || s.color || '#9E9E9E',
                               examDate: s.examDate || null,
                               startTime: s.startTime || null,
                               endTime: s.endTime || null,
                               electiveGroupName: resolvedElectiveGroupName,
-                              electiveGroupId: subject.electiveGroupId,
                             }}
                             formik={formik}
+                            roomOptions={roomOptions}
+                            isRoomsLoading={isRoomsLoading}
+                            requiredSeats={capacity?.requiredSeats[s.subjectId]}
                           />
                         </motion.div>
                       </Grid>
@@ -106,6 +149,9 @@ const RoomDetails = (props: FormikProps<IExamFormValues>) => {
                             : undefined,
                         }}
                         formik={formik}
+                        roomOptions={roomOptions}
+                        isRoomsLoading={isRoomsLoading}
+                        requiredSeats={capacity?.requiredSeats[subject.subjectId]}
                       />
                     </motion.div>
                   </Grid>,
@@ -120,7 +166,22 @@ const RoomDetails = (props: FormikProps<IExamFormValues>) => {
 };
 export default RoomDetails;
 
-const RoomAssignmentCard = ({ subject, formik }: any) => {
+const RoomAssignmentCard = ({
+  subject,
+  formik,
+  roomOptions,
+  isRoomsLoading,
+  requiredSeats,
+}: {
+  subject: Pick<
+    IExamSubject,
+    'subjectId' | 'subjectName' | 'examDate' | 'startTime' | 'endTime' | 'electiveGroupName'
+  >;
+  formik: FormikProps<IExamFormValues>;
+  roomOptions: RoomOption[];
+  isRoomsLoading: boolean;
+  requiredSeats?: Record<string, number>;
+}) => {
   const { subjectId, subjectName, examDate, startTime, endTime, electiveGroupName } = subject;
   const { currentMedium: medium } = useSelector((state: RootState) => state.globalState);
   const [bulkAnchorEl, setBulkAnchorEl] = useState<null | HTMLElement>(null);
@@ -143,32 +204,26 @@ const RoomAssignmentCard = ({ subject, formik }: any) => {
     [classDivisions, formik.values.divisions]
   );
 
-  // Fetch rooms from API
-  const {
-    data: roomsApiData,
-    isLoading: roomsLoading,
-    isFetching: roomsFetching,
-  } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetRoomsQuery,
-  });
-
-  const isRoomsLoading = roomsLoading || roomsFetching;
-
-  // This derived list is shared with Timetable so both room pickers retain identical grouping.
-  const roomOptions = useMemo(
-    () => sortRoomOptions((roomsApiData?.items ?? []).map((room: any) => createRoomOption(room))),
-    [roomsApiData]
+  const seatsByRoom = useMemo(
+    () => new Map(roomOptions.map((room) => [room.id, room.capacity ?? 0])),
+    [roomOptions]
   );
 
   // Handle "Apply to All Divisions" action
   const handleApplyToAllDivisions = useCallback(
-    (room: any) => {
+    (room: RoomOption) => {
       setBulkAnchorEl(null);
-
+      formik.setStatus(undefined);
+      formik.setFieldValue(
+        `roomDetails.${subjectId}`,
+        Object.fromEntries(
+          selectedDivisions.map((div: Division) => [
+            div.id,
+            { roomIds: [room.id], capacity: room.capacity ?? 0 },
+          ])
+        )
+      );
       selectedDivisions.forEach((div: Division) => {
-        formik.setFieldValue(`roomDetails.${subjectId}.${div.id}.roomIds`, [room.id]);
-        formik.setFieldValue(`roomDetails.${subjectId}.${div.id}.capacity`, room.capacity || 0);
         formik.setFieldTouched(`roomDetails.${subjectId}.${div.id}.roomIds`, true, false);
         formik.setFieldError(`roomDetails.${subjectId}.${div.id}.roomIds`, undefined);
       });
@@ -181,12 +236,22 @@ const RoomAssignmentCard = ({ subject, formik }: any) => {
 
   const tableData = useMemo(
     () =>
-      selectedDivisions.map((div: Division) => ({
-        divisionId: div.id,
-        division: div.name,
-        ...(formik.values.roomDetails?.[subjectId]?.[div.id] ?? { roomIds: [], capacity: 0 }),
-      })),
-    [selectedDivisions, formik.values.roomDetails, subjectId]
+      selectedDivisions.map((div: Division) => {
+        const selection = formik.values.roomDetails?.[subjectId]?.[div.id];
+        const roomIds = selection?.roomIds ?? [];
+        const seatCount = [...new Set(roomIds)].reduce(
+          (sum, id) => sum + (seatsByRoom.get(id) ?? 0),
+          0
+        );
+        return {
+          divisionId: div.id,
+          division: div.name,
+          roomIds,
+          capacity: seatCount,
+          required: requiredSeats?.[div.id],
+        };
+      }),
+    [selectedDivisions, formik.values.roomDetails, subjectId, requiredSeats, seatsByRoom]
   );
 
   return (
@@ -194,7 +259,7 @@ const RoomAssignmentCard = ({ subject, formik }: any) => {
       title={subjectName}
       icon={GlobalIcons.building}
       titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
-      descriptionTooltip="Assign rooms to each selected division for this subject. Capacity is the total capacity of the selected rooms."
+      descriptionTooltip="Assign rooms to each selected division. Capacity counts usable seats in the selected rooms."
       action={
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
           {electiveGroupName && (
@@ -247,7 +312,7 @@ const RoomAssignmentCard = ({ subject, formik }: any) => {
                 Select room to apply
               </Typography>
             </Box>
-            {roomOptions.map((opt: any) => (
+            {roomOptions.map((opt) => (
               <MenuItem
                 key={opt.id}
                 onClick={() => handleApplyToAllDivisions(opt)}
@@ -258,7 +323,7 @@ const RoomAssignmentCard = ({ subject, formik }: any) => {
                     {opt.label}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
-                    Capacity: {opt.capacity || 'N/A'} seats
+                    {opt.capacity ?? 0} usable seats
                   </Typography>
                 </Stack>
               </MenuItem>
@@ -299,22 +364,30 @@ const RoomAssignmentCard = ({ subject, formik }: any) => {
 
                 const selectedRoomIds: string[] =
                   formik.values.roomDetails?.[subjectId]?.[row.divisionId]?.roomIds ?? [];
-                const selectedRooms = roomOptions.filter((r: any) =>
-                  selectedRoomIds.includes(r.id)
-                );
+                const selectedRooms = roomOptions.filter((r) => selectedRoomIds.includes(r.id));
 
                 const isRequiredMissing =
                   formik.values.isRoomAssign &&
                   Boolean(formikTouched || formik.submitCount > 0) &&
                   selectedRoomIds.length === 0;
 
-                const errorMessage = isRequiredMissing ? formikError || 'Room is required' : '';
-                const hasError = Boolean(isRequiredMissing);
+                const insufficient =
+                  !isRoomsLoading &&
+                  selectedRoomIds.length > 0 &&
+                  typeof row.required === 'number' &&
+                  row.capacity < row.required;
+                const errorMessage = insufficient
+                  ? 'Room capacity is less than the number of students. Add rooms with enough seats to continue.'
+                  : isRequiredMissing
+                    ? formikError || 'Room is required'
+                    : '';
+                const hasError = Boolean(errorMessage);
 
                 return (
                   <ShakingTextField error={hasError}>
                     <GroupedRoomSelector
                       multiple
+                      chipVariant="soft"
                       required={Boolean(formik.values.isRoomAssign)}
                       name={fieldPath}
                       label="Rooms"
@@ -325,15 +398,14 @@ const RoomAssignmentCard = ({ subject, formik }: any) => {
                       helperText={errorMessage || ''}
                       onChange={(newValue) => {
                         const newVal = Array.isArray(newValue) ? newValue : [];
-                        const ids = newVal.map((r) => r.id);
                         const totalCapacity = newVal.reduce((sum, r) => sum + (r.capacity || 0), 0);
-                        formik.setFieldValue(fieldPath, ids);
-                        formik.setFieldValue(
-                          `roomDetails.${subjectId}.${row.divisionId}.capacity`,
-                          totalCapacity
-                        );
+                        formik.setStatus(undefined);
+                        formik.setFieldValue(`roomDetails.${subjectId}.${row.divisionId}`, {
+                          roomIds: newVal.map((room) => room.id),
+                          capacity: totalCapacity,
+                        });
                         formik.setFieldTouched(fieldPath, true, false);
-                        if (ids.length > 0) {
+                        if (newVal.length > 0) {
                           formik.setFieldError(fieldPath, undefined);
                         }
                       }}
@@ -347,9 +419,11 @@ const RoomAssignmentCard = ({ subject, formik }: any) => {
               label: 'Capacity',
               isFilter: false,
               isSort: false,
-              render: (_: any, row: any) => (
+              render: (value, row) => (
                 <Typography variant="body2" sx={{ color: 'text.secondary', fontWeight: 600 }}>
-                  {formik.values.roomDetails?.[subjectId]?.[row.divisionId]?.capacity || '-'}
+                  {typeof row.required === 'number'
+                    ? `${row.capacity} ${row.capacity === 1 ? 'seat' : 'seats'} / ${row.required} ${row.required === 1 ? 'student' : 'students'}`
+                    : value}
                 </Typography>
               ),
             },

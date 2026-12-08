@@ -4,7 +4,6 @@ import React from 'react';
 import { Typography } from '@mui/material';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
-import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { useGetRoomTypesQuery } from 'src/redux/InstituteSetup/RoomTypeApi/roomTypeApi';
 
 import type { IRoomType } from '../types';
@@ -17,18 +16,17 @@ interface IRoomTypeTableProps {
 const RoomTypeTable: React.FC<IRoomTypeTableProps> = ({ onEdit, onDelete }) => {
   const {
     data: roomTypes,
-    isLoading,
     isFetching,
-  } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetRoomTypesQuery,
-    options: { refetchOnMountOrArgChange: false },
-  });
+    error,
+    refetch,
+  } = useGetRoomTypesQuery(undefined, { refetchOnReconnect: true });
 
   return (
     <CustomizableTable
       tableId="room-type-data-table"
-      isLoading={isLoading || isFetching}
+      isLoading={isFetching}
+      error={error}
+      onRetry={refetch}
       noDataText="Room Type Data Not Found"
       columns={[
         {
