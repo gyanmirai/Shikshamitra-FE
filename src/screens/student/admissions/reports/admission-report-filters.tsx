@@ -7,6 +7,7 @@ import type {
 } from 'src/redux/student/admissions/admission-reports-api';
 
 import dayjs from 'dayjs';
+import { useRef } from 'react';
 import { useFormik } from 'formik';
 import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
@@ -29,6 +30,7 @@ import {
 
 type SelectOption = { value: string | number; label: string };
 type SelectField =
+  | 'format'
   | 'cycleId'
   | 'boardId'
   | 'mediumId'
@@ -103,6 +105,8 @@ export default function AdmissionReportFilters({
   options,
   savedRequest,
   onPreview,
+  onQueue,
+  isQueueing,
 }: {
   reportType: AdmissionReportType;
   yearId: string;
@@ -110,10 +114,14 @@ export default function AdmissionReportFilters({
   options: AdmissionReportOptions;
   savedRequest?: AdmissionReportRequest;
   onPreview: (request: AdmissionReportRequest) => void;
+  onQueue?: (request: AdmissionReportRequest) => Promise<void>;
+  isQueueing?: boolean;
 }) {
+  const submitAction = useRef<'preview' | 'queue'>('preview');
   const initialValues: AdmissionReportRequest = savedRequest
     ? reportExportInput(savedRequest)
-    : { reportType, academicYearId: yearId };
+    : { reportType, academicYearId: yearId, format: 'pdf' };
+  initialValues.format ??= 'excel';
   if (reportType === 'Documents' && !initialValues.documentSection) {
     initialValues.documentSection = options.documentSections?.includes('admissions')
       ? 'admissions'
@@ -122,14 +130,15 @@ export default function AdmissionReportFilters({
   const form = useFormik({
     initialValues,
     validate: (values) => validateReportRequest(values, options),
-    onSubmit: (values, helpers) => {
-      onPreview({
+    onSubmit: async (values) => {
+      const request = {
         ...values,
         search: values.search?.trim() || undefined,
         stage: values.stage?.trim() || undefined,
         documentType: values.documentType?.trim() || undefined,
-      });
-      helpers.setSubmitting(false);
+      };
+      if (submitAction.current === 'queue') await onQueue?.(request);
+      else onPreview(request);
     },
   });
 
@@ -204,7 +213,11 @@ export default function AdmissionReportFilters({
       component="form"
       noValidate
       spacing={2.5}
-      onSubmit={form.handleSubmit}
+      onSubmit={(event) => {
+        const { submitter } = event.nativeEvent as SubmitEvent;
+        submitAction.current = submitter?.getAttribute('value') === 'queue' ? 'queue' : 'preview';
+        form.handleSubmit(event);
+      }}
       sx={{ p: { xs: 2, lg: 3 } }}
     >
       <Stack spacing={1.5}>
@@ -282,6 +295,7 @@ export default function AdmissionReportFilters({
       <Stack spacing={1.5}>
         <FormSectionHeader icon="mdi:filter-variant" title="Report Filters" />
         <Box sx={fieldsSx}>
+          <ReportTextField form={form} field="search" label="Search report" />
           {reportType === 'Applications' &&
             filter(
               'dateBy',
@@ -433,25 +447,51 @@ export default function AdmissionReportFilters({
 
       {submitCount > 0 && Object.keys(errors).length > 0 && (
         <Typography role="alert" variant="body2" color="error.main">
-          {errors.academicYearId ||
-            errors.reportType ||
-            'Correct the highlighted filters to preview the report.'}
+          {errors.academicYearId || errors.reportType || 'Correct the highlighted report filters.'}
         </Typography>
       )}
+      {onQueue && (
+        <Stack spacing={1.5}>
+          <FormSectionHeader icon="mdi:file-document-outline" title="Export Format" />
+          <Box sx={fieldsSx}>
+            {filter('format', 'Format', choice({ pdf: 'PDF', excel: 'Excel' }), null)}
+          </Box>
+        </Stack>
+      )}
+
       <Stack direction="row" spacing={1} justifyContent="flex-end">
         {form.dirty && (
-          <Button size="small" variant="outlined" onClick={() => form.resetForm()}>
+          <Button
+            size="small"
+            variant="outlined"
+            disabled={form.isSubmitting}
+            onClick={() => form.resetForm()}
+          >
             Reset filters
           </Button>
         )}
         <Button
           type="submit"
           size="small"
-          variant="contained"
+          variant={onQueue ? 'outlined' : 'contained'}
+          disabled={form.isSubmitting}
           startIcon={<Iconify icon="mdi:eye-outline" />}
         >
           Preview
         </Button>
+        {onQueue && (
+          <Button
+            type="submit"
+            value="queue"
+            size="small"
+            variant="contained"
+            loading={isQueueing || (form.isSubmitting && submitAction.current === 'queue')}
+            disabled={form.isSubmitting}
+            startIcon={<Iconify icon="mdi:tray-arrow-down" />}
+          >
+            Queue export
+          </Button>
+        )}
       </Stack>
     </Stack>
   );
@@ -463,7 +503,7 @@ function ReportTextField({
   label,
 }: {
   form: FormikProps<AdmissionReportRequest>;
-  field: 'stage' | 'documentType';
+  field: 'stage' | 'documentType' | 'search';
   label: string;
 }) {
   return (

@@ -8,9 +8,10 @@ import type { ReportSubCategory } from './types';
 
 interface RightPanelProps {
   selectedReport: ReportSubCategory | null;
+  fitContent?: boolean;
 }
 
-export default function RightPanel({ selectedReport }: RightPanelProps) {
+export default function RightPanel({ selectedReport, fitContent = false }: RightPanelProps) {
   if (!selectedReport) {
     return <EmptyContent title="Select a report to configure settings" />;
   }
@@ -19,7 +20,8 @@ export default function RightPanel({ selectedReport }: RightPanelProps) {
     <Paper
       elevation={0}
       sx={{
-        height: '100%',
+        height: fitContent ? 'auto' : '100%',
+        flex: fitContent ? 1 : undefined,
         minHeight: 0,
         display: 'flex',
         flexDirection: 'column',
@@ -63,7 +65,15 @@ export default function RightPanel({ selectedReport }: RightPanelProps) {
         )}
       </Box>
 
-      <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
+      <Box
+        sx={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: fitContent ? 'hidden' : 'auto',
+          overflowX: 'hidden',
+          ...(fitContent && { display: 'flex', flexDirection: 'column' }),
+        }}
+      >
         {selectedReport.render(selectedReport)}
       </Box>
     </Paper>

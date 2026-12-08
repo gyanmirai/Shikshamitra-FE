@@ -142,6 +142,8 @@ describe('Offering table selection', () => {
     expect(screen.getByRole('menu', { name: 'More actions for ADM-CLASS-2' })).toBeVisible();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Deactivate' }));
     expect(actions.onToggleActive).toHaveBeenCalledWith(row);
+    fireEvent.click(await screen.findByRole('button', { name: `Delete ${row.name || row.code}` }));
+    expect(actions.onDelete).toHaveBeenCalledWith(row);
   });
 
   it('limits pagination to the four supported page sizes', () => {

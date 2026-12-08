@@ -1,6 +1,10 @@
-import React from 'react';
+import { Suspense } from 'react';
 import StudentReportsScreen from 'src/screens/student/reports';
 
-const StudentReports = () => <StudentReportsScreen />;
-
-export default StudentReports;
+export default function StudentReports() {
+  return (
+    <Suspense>
+      <StudentReportsScreen />
+    </Suspense>
+  );
+}

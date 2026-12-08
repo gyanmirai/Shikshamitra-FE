@@ -17,7 +17,6 @@ import {
   useLazyGetAdmissionWorkflowQuery,
   useCloneAdmissionWorkflowMutation,
   useCreateAdmissionWorkflowMutation,
-  useDeleteAdmissionWorkflowMutation,
   useReopenAdmissionWorkflowMutation,
   useArchiveAdmissionWorkflowMutation,
   useCreateAdmissionWorkflowVersionMutation,
@@ -34,7 +33,7 @@ import type { WorkflowDetails } from '../admission-workflow-dialog';
 
 export type PendingWorkflowConfirmation = {
   workflow: AdmissionWorkflow;
-  action: 'archive' | 'delete' | 'reopen' | 'createVersion' | 'publish';
+  action: 'archive' | 'reopen' | 'createVersion' | 'publish';
 } | null;
 
 export function useWorkflowListActions(returnTo?: string) {
@@ -69,7 +68,6 @@ export function useWorkflowListActions(returnTo?: string) {
   const [archiveWorkflow] = useArchiveAdmissionWorkflowMutation();
   const [reopenWorkflow] = useReopenAdmissionWorkflowMutation();
   const confirmingRef = useRef(false);
-  const [deleteWorkflow] = useDeleteAdmissionWorkflowMutation();
   const [getLatestWorkflow] = useLazyGetAdmissionWorkflowQuery();
   const navigate = (workflow: AdmissionWorkflow) =>
     navigation.navigate(
@@ -202,12 +200,7 @@ export function useWorkflowListActions(returnTo?: string) {
         return;
       }
 
-      if (action === 'delete') {
-        await deleteWorkflow({
-          id: latest.id,
-          concurrencyStamp: latest.concurrencyStamp,
-        }).unwrap();
-      } else if (action === 'reopen') {
+      if (action === 'reopen') {
         await reopenWorkflow({ id: latest.id, concurrencyStamp: latest.concurrencyStamp }).unwrap();
       } else {
         await archiveWorkflow({
@@ -216,12 +209,7 @@ export function useWorkflowListActions(returnTo?: string) {
         }).unwrap();
       }
       shikshaMitraToast.success({
-        message:
-          action === 'delete'
-            ? 'Workflow draft deleted'
-            : action === 'reopen'
-              ? 'Workflow reopened'
-              : 'Workflow archived',
+        message: action === 'reopen' ? 'Workflow reopened' : 'Workflow archived',
       });
       clearConfirmation();
     } catch (error) {

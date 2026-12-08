@@ -333,7 +333,7 @@ export function getAdmissionFormInitialValues(
       },
     ],
   });
-  return withInquiryDefaultTranslations(initialValues);
+  return editing?.status === 0 ? withInquiryDefaultTranslations(initialValues) : initialValues;
 }
 
 export function getAdmissionFormPrintSettings(

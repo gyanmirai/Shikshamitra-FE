@@ -18,15 +18,16 @@ import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { LoadingButton } from 'src/components/loading-button';
-import { useRef, useState, useEffect, useCallback } from 'react';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
+import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { studentPaths, studentPermissions } from 'src/constants/student-menu';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { useStudentDrawerExit } from 'src/screens/student/components/use-student-drawer-exit';
 import { TableOverflowText } from 'src/components/customizabaleTable/components/TableOverflowText';
 import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
+import { useGetStudentGrNumberPreviewsQuery } from 'src/redux/student/onboarding/student-onboarding-api';
 import {
   Box,
   Stack,
@@ -46,9 +47,10 @@ import {
 import RollOrderingFields from './roll-ordering-fields';
 import { useOnboardingSettings } from '../onboarding-settings-context';
 import { getNumberingPublishBlockMessage } from './numbering-publish-block';
-import { SettingsDrawer, SettingsSectionCard } from './onboarding-settings-drawer';
+import { GrNumberReview, GrNumberScopeFields } from './gr-number-scope-fields';
 import { useOnboardingAcademicStructure } from './use-onboarding-academic-structure';
 import { getOnboardingErrorMessage } from '../student-setup/student-onboarding-messages';
+import { SettingsDrawer, SettingsSectionCard, visuallyHiddenValidationText } from './onboarding-settings-drawer';
 import {
   formatGrNumber,
   getNumberingRuleStatus,
@@ -105,19 +107,25 @@ const academicSchema = {
   standardIds: Yup.array().of(Yup.string().required()).min(1, 'Select at least one Class'),
 };
 const grSchema = Yup.object({
-  ...academicSchema,
+  boardIds: academicSchema.boardIds,
   name: Yup.string()
     .trim()
     .required('Series name is required')
     .max(80, 'Series name must be 80 characters or fewer'),
-  prefix: Yup.string().max(12),
-  suffix: Yup.string().max(12),
+  prefix: Yup.string().max(12, 'Prefix must be 12 characters or fewer'),
+  suffix: Yup.string().max(12, 'Suffix must be 12 characters or fewer'),
   startingNumber: Yup.number()
-    .integer('Enter a whole number')
-    .min(1)
-    .max(Number.MAX_SAFE_INTEGER)
-    .required(),
-  padding: Yup.number().integer('Enter a whole number').min(1).max(12).required(),
+    .typeError('Enter a whole starting number')
+    .integer('Enter a whole starting number')
+    .min(1, 'Starting number must be at least 1')
+    .max(Number.MAX_SAFE_INTEGER, 'Starting number is too large. Enter a smaller whole number')
+    .required('Starting number is required'),
+  padding: Yup.number()
+    .typeError('Enter a whole number for padding')
+    .integer('Enter a whole number for padding')
+    .min(1, 'Number padding must be at least 1')
+    .max(12, 'Number padding must be 12 or fewer')
+    .required('Number padding is required'),
   maximumNumber: Yup.number()
     .nullable()
     .transform((value, original) => (original === '' ? null : value))
@@ -133,6 +141,28 @@ const grSchema = Yup.object({
       }
     ),
 });
+const legacyGrSchema = grSchema.shape(academicSchema);
+const scopedGrSchema = grSchema.shape({
+  grUniquenessScope: Yup.string()
+    .oneOf(['section', 'board'])
+    .required('Select a GR number scope'),
+  academicMediumStageIds: Yup.array()
+    .of(Yup.string().required())
+    .when('grUniquenessScope', {
+      is: 'section',
+      then: (schema) => schema.min(1, 'Select a section').required('Select a section'),
+    }),
+});
+const grFormatFields = ['prefix', 'startingNumber', 'padding', 'suffix', 'maximumNumber'] as const;
+const grValidationOrder = [
+  'name',
+  'boardIds',
+  'grUniquenessScope',
+  'academicMediumIds',
+  'academicMediumStageIds',
+  'standardIds',
+  ...grFormatFields,
+] as const;
 const rollSchema = Yup.object({
   ...academicSchema,
   grouping: Yup.string().oneOf(['mixed', 'boys-first', 'girls-first']),
@@ -146,7 +176,7 @@ const rollSchema = Yup.object({
 function academicTableValues(configuration: Configuration, boards: Board[]) {
   const options = buildOnboardingAcademicStructureOptions(boards);
   const names = (ids: string[], choices: typeof options.boards) =>
-    ids.map((id) => choices.find((item) => item.id === id)?.label ?? 'Unavailable').join(', ');
+    [...new Set(ids.map((id) => choices.find((item) => item.id === id)?.label ?? 'Unavailable'))].join(', ');
   return {
     board:
       configuration.boardMode === 'all'
@@ -158,7 +188,9 @@ function academicTableValues(configuration: Configuration, boards: Board[]) {
         : names(configuration.academicMediumIds, options.mediums),
     schoolLevel:
       configuration.stageMode === 'all'
-        ? '—'
+        ? ('grUniquenessScope' in configuration && configuration.grUniquenessScope === 'board'
+          ? 'All sections'
+          : '—')
         : names(configuration.academicMediumStageIds, options.stages),
     class:
       configuration.classMode === 'all'
@@ -201,6 +233,10 @@ function NumberingRulesScreen({
   const canDelete = hasGrantedPermission(permissions, studentPermissions.onboarding.delete);
   const router = useRouter();
   const filters = useOnboardingAcademicStructure({ includeCampuses: false });
+  const academicOptions = useMemo(
+    () => buildOnboardingAcademicStructureOptions(filters.allBoards),
+    [filters.allBoards]
+  );
   const {
     settings,
     scope,
@@ -234,6 +270,11 @@ function NumberingRulesScreen({
   const [editingRule, setEditingRule] = useState<Configuration | null>(null);
   const editingPublished = editingRule !== null && getNumberingRuleStatus(editingRule) === 'published';
   const schoolLevels = isGr ? 'gseb' : 'none';
+  const { currentData: grPreviews, isFetching: grPreviewFetching } =
+    useGetStudentGrNumberPreviewsQuery(scope.academicYearId ?? '', {
+      skip: !isGr || !editorOpen || !editingPublished || !canConfigure || !scope.academicYearId,
+      refetchOnMountOrArgChange: true,
+    });
   const [pendingPublish, setPendingPublish] = useState<PendingPublication | null>(null);
   const [publishingId, setPublishingId] = useState<string | null>(null);
   const publicationRequest = useRef(false);
@@ -264,15 +305,19 @@ function NumberingRulesScreen({
   });
   const formik = useFormik<Configuration>({
     initialValues: initialValues(),
-    validationSchema: isGr ? grSchema : rollSchema,
+    validationSchema: isGr
+      ? Yup.lazy((values: GrNumberConfiguration) =>
+          !values.grUniquenessScope && editingRule ? legacyGrSchema : scopedGrSchema
+        )
+      : rollSchema,
     onSubmit: async (values, helpers) => {
       if (!canConfigure) return;
-      const applicability = normalizeSingleAcademicApplicability(
-        values,
-        filters.allBoards,
-        schoolLevels
-      );
+      const hasGrScope = isGr && Boolean((values as GrNumberConfiguration).grUniquenessScope);
+      const applicability = hasGrScope
+        ? values
+        : normalizeSingleAcademicApplicability(values, filters.allBoards, schoolLevels);
       const preservedPath =
+        !hasGrScope &&
         editingRule &&
         isEqual(
           academicPath(applicability),
@@ -280,15 +325,15 @@ function NumberingRulesScreen({
         )
           ? editingRule
           : undefined;
-      const options = buildOnboardingAcademicStructureOptions(filters.allBoards);
       const common = {
         ...values,
         ...academicPath(preservedPath ?? applicability),
-        campusMode: editingRule?.campusMode ?? ('all' as const),
-        campusIds: editingRule?.campusIds ?? [],
-        divisionMode: preservedPath?.divisionMode ?? ('all' as const),
-        divisionIds: preservedPath?.divisionIds ?? [],
-        includeFutureStructures: preservedPath?.includeFutureStructures ?? false,
+        campusMode: (hasGrScope ? values.campusMode : editingRule?.campusMode) ?? ('all' as const),
+        campusIds: (hasGrScope ? values.campusIds : editingRule?.campusIds) ?? [],
+        divisionMode: (hasGrScope ? values.divisionMode : preservedPath?.divisionMode) ?? ('all' as const),
+        divisionIds: (hasGrScope ? values.divisionIds : preservedPath?.divisionIds) ?? [],
+        includeFutureStructures:
+          (hasGrScope ? values.includeFutureStructures : preservedPath?.includeFutureStructures) ?? false,
         status: 'draft' as const,
         isActive: false,
       };
@@ -301,7 +346,7 @@ function NumberingRulesScreen({
         : {
             ...(common as RollNumberConfiguration),
             classId: common.standardIds.length === 1 ? common.standardIds[0] : '*',
-            className: options.standards
+            className: academicOptions.standards
               .filter((item) => common.standardIds.includes(item.id))
               .map((item) => item.name)
               .join(', '),
@@ -341,8 +386,8 @@ function NumberingRulesScreen({
       } catch (saveError) {
         const fallback = 'Could not save the draft. Try again.';
         shikshaMitraToast.error({
-          message:
-            saveError instanceof Error ? fallback : getOnboardingErrorMessage(saveError, fallback),
+          message: (isGr ? getNumberingPublishBlockMessage(saveError, true) : undefined) ??
+            (saveError instanceof Error ? fallback : getOnboardingErrorMessage(saveError, fallback)),
         });
       }
     },
@@ -375,23 +420,31 @@ function NumberingRulesScreen({
     };
   });
   useEffect(() => {
-    if (!formik.submitCount || formik.isValid || focusedSubmit.current === formik.submitCount)
+    if (!formik.submitCount || focusedSubmit.current === formik.submitCount)
+      return;
+    if (isGr && (formik.isSubmitting || formik.isValidating)) return;
+    if (!isGr && formik.isValid)
       return;
     focusedSubmit.current = formik.submitCount;
+    if (formik.isValid) return;
+    if (isGr && submitIntent.current === 'publish') {
+      const fieldErrors = formik.errors as Record<string, string | undefined>;
+      const message = grValidationOrder.map((field) => fieldErrors[field]).find(Boolean);
+      if (message) shikshaMitraToast.error({ message });
+    }
     formRef.current
-      ?.querySelector<HTMLElement>('.Mui-error input, .Mui-error [role="combobox"]')
+      ?.querySelector<HTMLElement>('.Mui-error input, .Mui-error [role="combobox"], [aria-invalid="true"] input')
       ?.focus();
-  }, [formik.submitCount, formik.isValid]);
+  }, [formik.errors, formik.isSubmitting, formik.isValid, formik.isValidating, formik.submitCount, isGr]);
   const openExisting = (configuration: Configuration) => {
     if (!canConfigure) return;
     dismissPublishWarning();
     setEditingRule(configuration);
     focusedSubmit.current = 0;
-    const normalized = normalizeSingleAcademicApplicability(
-      configuration,
-      filters.allBoards,
-      schoolLevels
-    );
+    const normalized =
+      'grUniquenessScope' in configuration && configuration.grUniquenessScope
+        ? configuration
+        : normalizeSingleAcademicApplicability(configuration, filters.allBoards, schoolLevels);
     formik.resetForm({
       values: createNumberingDraftVersion({ ...configuration, ...normalized }, `${kind}-${uuidv4()}`),
     });
@@ -631,9 +684,41 @@ function NumberingRulesScreen({
   };
   const touched = formik.touched as Record<string, boolean | undefined>;
   const errors = formik.errors as Record<string, string | undefined>;
+  const toastValidation = isGr && formik.submitCount > 0 && submitIntent.current === 'publish';
   const gr = formik.values as GrNumberConfiguration;
   const roll = formik.values as RollNumberConfiguration;
   const formatContext = { academicYearName: scope.academicYearName, schoolCode: scope.schoolCode };
+  const legacyGr = isGr && Boolean(editingRule && !gr.grUniquenessScope);
+  const latestPreview =
+    editingPublished && !formik.dirty && !grPreviewFetching
+      ? grPreviews?.find((preview) => preview.ruleId === editingRule.id && preview.isEffective)
+      : undefined;
+  let nextNumber;
+  const nextNumberLabel = legacyGr ? 'Next GR number preview' : 'Next available GR number';
+  if (latestPreview?.limitReached) {
+    nextNumber = { label: nextNumberLabel, value: 'Series limit reached' };
+  } else if (latestPreview?.nextPreview) {
+    nextNumber = { label: nextNumberLabel, value: latestPreview.nextPreview };
+  }
+  const validGrFormat = !errors.startingNumber && !errors.padding && !errors.prefix && !errors.suffix;
+  const grRange = !errors.startingNumber && !errors.maximumNumber
+    ? gr.maximumNumber
+      ? `${gr.startingNumber} to ${gr.maximumNumber}`
+      : `From ${gr.startingNumber} · no maximum`
+    : undefined;
+  const academicPathFields = (
+    <SingleAcademicPathFields
+      value={formik.values}
+      boards={filters.allBoards}
+      schoolLevels={schoolLevels}
+      showDivisions={false}
+      showCampuses={false}
+      compactHelp
+      showErrors={formik.submitCount > 0}
+      hideValidationText={toastValidation}
+      onChange={(value) => formik.setValues({ ...formik.values, ...value }, false)}
+    />
+  );
   return (
     <Stack spacing={1.25} sx={{ minWidth: 0, minHeight: 0, height: 1, flex: 1 }}>
       {(!embedded || guideEmbedded) && (
@@ -726,10 +811,10 @@ function NumberingRulesScreen({
         >
           <SettingsSectionCard
             icon="mdi:target-account"
-            title={isGr ? 'Series Details' : 'Academic Path'}
+            title="Academic Path"
             description={
               isGr
-                ? 'Choose board, medium and classes. GSEB series also select school levels.'
+                ? 'Choose the board and where GR numbers must be unique.'
                 : 'Choose board, medium and classes. Each division has its own sequence starting at 1.'
             }
             descriptionDisplay="tooltip"
@@ -746,18 +831,21 @@ function NumberingRulesScreen({
                 onBlur={formik.handleBlur}
                 error={Boolean(touched.name && errors.name)}
                 helperText={touched.name && errors.name}
+                slotProps={toastValidation ? { formHelperText: { sx: visuallyHiddenValidationText } } : undefined}
               />
             )}
-            <SingleAcademicPathFields
-              value={formik.values}
-              boards={filters.allBoards}
-              schoolLevels={isGr ? 'gseb' : 'none'}
-              showDivisions={false}
-              showCampuses={false}
-              compactHelp
-              showErrors={formik.submitCount > 0}
-              onChange={(value) => formik.setValues({ ...formik.values, ...value }, false)}
-            />
+            {isGr ? (
+              <GrNumberScopeFields
+                value={gr}
+                options={academicOptions}
+                legacyPath={legacyGr ? academicPathFields : undefined}
+                boardError={formik.submitCount > 0 ? errors.boardIds : undefined}
+                scopeError={formik.submitCount > 0 ? errors.grUniquenessScope : undefined}
+                sectionError={formik.submitCount > 0 ? errors.academicMediumStageIds : undefined}
+                hideValidationText={toastValidation}
+                onChange={(value) => formik.setValues({ ...gr, ...value }, true)}
+              />
+            ) : academicPathFields}
           </SettingsSectionCard>
           {!isGr && (
             <>
@@ -825,9 +913,7 @@ function NumberingRulesScreen({
                   gap: 2,
                 }}
               >
-                {(
-                  ['prefix', 'startingNumber', 'padding', 'suffix', 'maximumNumber'] as const
-                ).map((name) => (
+                {grFormatFields.map((name) => (
                   <TextField
                     key={name}
                     fullWidth
@@ -849,12 +935,31 @@ function NumberingRulesScreen({
                     onBlur={formik.handleBlur}
                     error={Boolean(touched[name] && errors[name])}
                     helperText={touched[name] && errors[name]}
+                    slotProps={toastValidation ? { formHelperText: { sx: visuallyHiddenValidationText } } : undefined}
                   />
                 ))}
               </Box>
-              <Typography variant="body2">
-                Format example: {formatGrNumber(gr, 0, formatContext)}
-              </Typography>
+            </SettingsSectionCard>
+          )}
+          {isGr && (
+            <SettingsSectionCard
+              icon="mdi:clipboard-check-outline"
+              title="Review Summary"
+              description="Review the coverage and number format before publishing."
+              descriptionDisplay="tooltip"
+            >
+              <GrNumberReview
+                value={gr}
+                options={academicOptions}
+                formatExample={
+                  validGrFormat
+                    ? formatGrNumber({ ...gr, startingNumber: Number(gr.startingNumber) }, 0, formatContext)
+                    : undefined
+                }
+                range={grRange}
+                nextNumber={nextNumber}
+                legacy={legacyGr}
+              />
             </SettingsSectionCard>
           )}
         </Stack>

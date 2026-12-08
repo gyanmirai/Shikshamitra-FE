@@ -2,6 +2,7 @@
 
 import type { Dayjs } from 'dayjs';
 import type { IColumn, IParams } from 'src/components/customizabaleTable/types';
+import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots-actions';
 import type { AdmissionPublicInquiryLink } from 'src/redux/student/admissions/admission-intake-profiles-api';
 
 import dayjs from 'dayjs';
@@ -59,6 +60,7 @@ import {
 import { AdmissionTableText } from './admission-table-text';
 import { AdmissionQueryError } from './admission-query-error';
 import { AdmissionIntakeNotice } from './admission-intake-notice';
+import { AdmissionSettingsDeleteDialog } from './admission-settings-delete-dialog';
 import { useAdmissionCloseGuard } from './use-admission-close-guard';
 import { ADMISSION_DATE_TIME_FORMAT } from './admission-date-formats';
 import { INQUIRY_SOURCE_OPTIONS } from './inquiry-management/admission-inquiry-list-options';
@@ -161,11 +163,13 @@ function LinkDetailFacts({ fields }: { fields: { label: string; value: string | 
 
 export function AdmissionPublicInquiryLinks({
   canEdit,
+  canDelete = false,
   createOpen,
   onCreateClose,
   initialSetupId,
 }: {
   canEdit: boolean;
+  canDelete?: boolean;
   createOpen: boolean;
   onCreateClose: () => void;
   initialSetupId?: string | null;
@@ -195,6 +199,7 @@ export function AdmissionPublicInquiryLinks({
     { skip: !createOpen && !needsFormLabels }
   );
   const [revokeTarget, setRevokeTarget] = useState<AdmissionPublicInquiryLink | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
   const [regenerateTarget, setRegenerateTarget] = useState<LinkRow | null>(null);
   const [renameTarget, setRenameTarget] = useState<AdmissionPublicInquiryLink | null>(null);
   const [renameError, setRenameError] = useState('');
@@ -339,7 +344,7 @@ export function AdmissionPublicInquiryLinks({
 
   useStudentSetupFormState({
     dirty:
-      createOpen || Boolean(revokeTarget) || Boolean(renameTarget) || Boolean(regenerateTarget),
+      createOpen || Boolean(revokeTarget || renameTarget || regenerateTarget || deleteId),
     busy: createState.isLoading || revokeState.isLoading || renameBusy || regenerateState.isLoading,
   });
 
@@ -599,7 +604,7 @@ export function AdmissionPublicInquiryLinks({
       },
     },
   ];
-  if (canEdit) {
+  if (canEdit || canDelete) {
     columns.push({
       id: 'actions',
       label: 'Actions',
@@ -614,16 +619,42 @@ export function AdmissionPublicInquiryLinks({
       cellSx: { width: { xs: 128, sm: 100 }, minWidth: { xs: 128, sm: 100 } },
       render: (_value, row) => {
         const link = row as LinkRow;
-        const renameAction = {
-          id: 'rename',
-          label: 'Rename Link',
-          icon: GlobalIcons.edit,
-          disabled: renameBusy,
-          onClick: () => openRenameEditor(link),
-        };
+        const canShare = canEdit && link.isActive;
+        const actions: AdaptiveThreeDotsAction[] = [];
+        if (canShare) actions.push(getLinkShareAction(link));
+        if (canEdit) {
+          actions.push({
+            id: 'rename',
+            label: 'Rename Link',
+            icon: GlobalIcons.edit,
+            disabled: renameBusy,
+            onClick: () => openRenameEditor(link),
+          });
+        }
+        if (canShare) {
+          actions.push({
+            id: 'revoke',
+            label: 'Revoke Link',
+            icon: 'mdi:link-variant-off',
+            color: 'error.main',
+            disabled: revokeState.isLoading,
+            onClick: () => setRevokeTarget(link),
+          });
+        }
+        if (canDelete) {
+          actions.push({
+            id: 'delete',
+            label: 'Delete',
+            ariaLabel: `Delete ${link.name}`,
+            icon: GlobalIcons.delete,
+            color: 'error.main',
+            onClick: () => setDeleteId(link.id),
+          });
+        }
+
         return (
           <AdaptiveThreeDotsActions
-            directActionLimit={link.isActive ? 1 : 0}
+            directActionLimit={canShare ? 1 : 0}
             placement="top-right"
             moreLabel={`More Actions For ${link.name}`}
             moreTooltip="More actions"
@@ -635,22 +666,7 @@ export function AdmissionPublicInquiryLinks({
                 height: { xs: 44, sm: 30 },
               },
             }}
-            actions={
-              link.isActive
-                ? [
-                    getLinkShareAction(link),
-                    renameAction,
-                    {
-                      id: 'revoke',
-                      label: 'Revoke Link',
-                      icon: 'mdi:link-variant-off',
-                      color: 'error.main',
-                      disabled: revokeState.isLoading,
-                      onClick: () => setRevokeTarget(link),
-                    },
-                  ]
-                : [renameAction]
-            }
+            actions={actions}
           />
         );
       },
@@ -1198,6 +1214,17 @@ export function AdmissionPublicInquiryLinks({
           </LoadingButton>
         }
       />
+      {canDelete && deleteId && (
+        <AdmissionSettingsDeleteDialog
+          target={{ id: deleteId, kind: 'public-link' }}
+          onClose={() => setDeleteId(null)}
+          onDeleted={() => {
+            setCreatedLinks(({ [deleteId]: removed, ...remaining }) => remaining);
+            setUnreadableLinkStamps(({ [deleteId]: removed, ...remaining }) => remaining);
+            if (viewLinkId === deleteId) setViewLinkId(null);
+          }}
+        />
+      )}
     </>
   );
 }

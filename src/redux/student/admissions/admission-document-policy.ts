@@ -7,6 +7,7 @@ export type AdmissionDocumentRequirementPolicy = {
   requirement: 'required' | 'optional' | 'conditional';
   conditionJson?: string | null;
   collectionMode: 'upload' | 'original' | 'either' | 'both';
+  requirePhysicalOriginal?: boolean;
   allowedExtensions: string[];
   maxFileSizeMb: number;
   documentTypeId?: string | null;
@@ -78,6 +79,7 @@ function isRequirement(value: unknown): value is AdmissionDocumentRequirementPol
       (key) => item[key] == null || typeof item[key] === 'string'
     ) &&
     typeof item.maxFileSizeMb === 'number' &&
+    (item.requirePhysicalOriginal === undefined || typeof item.requirePhysicalOriginal === 'boolean') &&
     Number.isFinite(item.maxFileSizeMb) &&
     (item.standardIds == null ||
       (Array.isArray(item.standardIds) &&

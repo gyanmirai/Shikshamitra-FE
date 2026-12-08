@@ -156,6 +156,18 @@ export function FormBuilderSectionHeader({
           <Iconify icon={expanded ? 'mdi:chevron-up' : 'mdi:chevron-down'} width={20} />
         </IconButton>
       </CustomTooltip>
+      {readOnly && onMove && (
+        <CustomTooltip title="Move to step">
+          <IconButton
+            size="small"
+            aria-label={`Move ${name} to another step`}
+            onClick={onMove}
+            sx={{ width: 44, height: 44, flexShrink: 0 }}
+          >
+            <Iconify icon="mdi:transfer" width={18} />
+          </IconButton>
+        </CustomTooltip>
+      )}
       {readOnly ? null : settingsOpen ? (
         <CustomTooltip title="Finish Editing Heading">
           <IconButton

@@ -18,7 +18,6 @@ import { usePendingNavigation } from 'src/hooks/use-pending-navigation';
 import {
   useLazyGetAdmissionFormQuery,
   useCreateAdmissionFormMutation,
-  useDeleteAdmissionFormMutation,
   useUpdateAdmissionFormMutation,
   usePublishAdmissionFormMutation,
   useValidateAdmissionFormMutation,
@@ -58,9 +57,6 @@ export function useFormListActions() {
   const [loadLatestForm] = useLazyGetAdmissionFormQuery();
   const versionLock = useRef(false);
   const [creatingVersionId, setCreatingVersionId] = useState<string | null>(null);
-  const [deleteForm, deleteState] = useDeleteAdmissionFormMutation();
-  const [pendingDelete, setPendingDelete] = useState<AdmissionForm | null>(null);
-  const [checkingDelete, setCheckingDelete] = useState(false);
   const [pendingPublish, setPendingPublish] = useState<AdmissionForm | null>(null);
   const publishLock = useRef(false);
   const [publishing, setPublishing] = useState(false);
@@ -293,41 +289,5 @@ export function useFormListActions() {
         return false;
       }
     },
-    requestDelete: setPendingDelete,
-    pendingDelete,
-    clearPendingDelete: () => {
-      if (checkingDelete || deleteState.isLoading) return;
-      setPendingDelete(null);
-    },
-    confirmDelete: async () => {
-      if (!pendingDelete || checkingDelete || deleteState.isLoading) return false;
-      setCheckingDelete(true);
-      try {
-        // The list row can be stale; confirm against a fresh version before deleting.
-        const latestRequest = loadLatestForm(pendingDelete.id, false);
-        const current = await latestRequest.unwrap().finally(() => latestRequest.unsubscribe());
-        if (current.status !== 0) {
-          throw new Error('Only a draft admission form can be deleted. Refresh the list.');
-        }
-        if (!current.concurrencyStamp) {
-          throw new Error(
-            'Unable to verify the latest form version. Refresh the list and try again.'
-          );
-        }
-        await deleteForm({
-          id: pendingDelete.id,
-          concurrencyStamp: current.concurrencyStamp,
-        }).unwrap();
-        shikshaMitraToast.success({ message: 'Admission form draft deleted successfully' });
-        setPendingDelete(null);
-        return true;
-      } catch (error) {
-        shikshaMitraToast.error({ message: admissionFormActionErrorMessage(error, 'Unable to delete this draft. Please try again.') });
-        return false;
-      } finally {
-        setCheckingDelete(false);
-      }
-    },
-    deleting: checkingDelete || deleteState.isLoading,
   };
 }

@@ -1,17 +1,23 @@
 import Stack from '@mui/material/Stack';
+import { GlobalIcons } from 'src/utils/icons';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { SectionCard } from 'src/screens/hr/employee/employee-form-fields/InformationFields';
+import { FormSectionCard } from 'src/components/form-section-card';
 
 import { getAdmissionLanguageLabel } from '../form-languages';
 
 import type { FieldSettingsProps } from '../types/field-settings';
 
-export function FieldTranslationSettings({ formik, sectionIndex, fieldIndex }: FieldSettingsProps) {
+export function FieldTranslationSettings({
+  formik,
+  sectionIndex,
+  fieldIndex,
+  localizedCoreCopy = false,
+}: FieldSettingsProps & { localizedCoreCopy?: boolean }) {
   const field = formik.values.sections[sectionIndex].fields[fieldIndex];
   const path = `sections[${sectionIndex}].fields[${fieldIndex}]`;
   const languages = formik.values.supportedLanguages.filter(
-    (language) => language !== formik.values.defaultLanguage
+    (language) => language !== (localizedCoreCopy ? 'en' : formik.values.defaultLanguage)
   );
   if (!languages.length) return null;
 
@@ -34,10 +40,11 @@ export function FieldTranslationSettings({ formik, sectionIndex, fieldIndex }: F
       },
     });
   return (
-    <SectionCard
+    <FormSectionCard
       title="Translations"
-      paperProps={{ sx: { mb: 0, minWidth: 0 } }}
-      gridProps={{ sx: { display: 'block' } }}
+      icon={GlobalIcons.academicTextCase}
+      descriptionTooltip="Edit the copy shown in each enabled applicant language."
+      sx={{ minWidth: 0 }}
     >
       <Stack spacing={2}>
         {languages.map((language) => (
@@ -86,7 +93,7 @@ export function FieldTranslationSettings({ formik, sectionIndex, fieldIndex }: F
           </Stack>
         ))}
       </Stack>
-    </SectionCard>
+    </FormSectionCard>
   );
 }
 

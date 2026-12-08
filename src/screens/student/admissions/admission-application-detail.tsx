@@ -888,7 +888,7 @@ export default function AdmissionApplicationDetailScreen({
           </>
         }
       >
-        {historical && !stageIsForm && selectedStage.completionReason && (
+        {historical && !stageIsForm && !completedPaymentStage && selectedStage.completionReason && (
           <Typography variant="body2" color="text.secondary">
             {selectedStage.completionReason}
           </Typography>
@@ -942,7 +942,6 @@ export default function AdmissionApplicationDetailScreen({
             showStageTitle={!stageHeader}
             hideFinalizedActions
             footerElement={decisionFooter}
-            onCancel={closeDetail}
             disabled={
               workspaceBusy ||
               detail.hasUnsavedAnswers ||
@@ -1487,12 +1486,6 @@ export default function AdmissionApplicationDetailScreen({
                 <ApplicationFinalizedActions
                   application={application}
                   disabled={navigationLocked}
-                  onBack={closeDetail}
-                  backLabel={
-                    returnUrl.startsWith(studentPaths.enrollment.assessments)
-                      ? 'Back to assessments'
-                      : 'Back to Applications'
-                  }
                 />
               ) : (
                 <>

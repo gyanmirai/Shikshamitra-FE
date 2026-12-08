@@ -11,11 +11,12 @@ import { Scrollbar } from 'src/components/scrollbar';
 import CustomSelect from 'src/components/custom-select';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import { FormSectionCard } from 'src/components/form-section-card';
 import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
+import { FormSectionCard, FormSectionHeader } from 'src/components/form-section-card';
 import { useStudentDrawerExit } from 'src/screens/student/components/use-student-drawer-exit';
 import {
   Box,
+  Card,
   Chip,
   Menu,
   Stack,
@@ -36,8 +37,9 @@ import { useFormInheritance } from '../hooks/use-form-inheritance';
 import { setInheritedFieldMapping, resetInheritedSourceOverrides } from '../form-inheritance-model';
 
 export function FormInheritancePanel({
+  compact = false,
   expandWhenEnabled = true,
-}: { expandWhenEnabled?: boolean } = {}) {
+}: { compact?: boolean; expandWhenEnabled?: boolean } = {}) {
   const inheritance = useFormInheritance();
   const [resetSourceId, setResetSourceId] = useState<string | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
@@ -50,8 +52,10 @@ export function FormInheritancePanel({
       (inheritance.preview && !inheritance.preview.isValid))
   );
   useEffect(() => {
-    if ((expandWhenEnabled && inheritance?.enabled) || needsRecovery) setExpanded(true);
-  }, [expandWhenEnabled, inheritance?.enabled, needsRecovery]);
+    if (!compact && ((expandWhenEnabled && inheritance?.enabled) || needsRecovery)) {
+      setExpanded(true);
+    }
+  }, [compact, expandWhenEnabled, inheritance?.enabled, needsRecovery]);
   if (!inheritance || inheritance.formik.values.purpose !== 1) return null;
   const { formik, enabled, setEnabled } = inheritance;
   const selectedPolicy = formik.values.inheritance?.sources.find(
@@ -70,16 +74,228 @@ export function FormInheritancePanel({
   );
   const checkedPreview =
     !inheritance.loading && !inheritance.failed ? inheritance.preview : undefined;
+  const header = {
+    title: 'Reuse Inquiry Questions',
+    icon: 'mdi:link-variant',
+    iconSize: 16,
+    iconContainerSize: 28,
+    titleTypographyProps: { variant: 'subtitle2' as const },
+  };
+  const toggle = (
+    <Stack direction="row" alignItems="center" sx={{ minHeight: compact ? 44 : undefined }}>
+      <FormControlLabel
+        sx={{ m: 0, gap: 0.5, flex: 1, justifyContent: 'space-between' }}
+        labelPlacement="start"
+        label="Include in Registration"
+        control={
+          <Switch
+            size="small"
+            checked={enabled}
+            disabled={formik.isSubmitting}
+            onChange={(_, checked) => setEnabled(checked)}
+            sx={{
+              '&& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': {
+                bgcolor: 'primary.main',
+              },
+            }}
+          />
+        }
+      />
+      <InfoTooltipIcon
+        label="Reuse Inquiry Questions information"
+        title="Applicants see questions from their linked Inquiry form. The offering and workflow determine which form is linked."
+      />
+    </Stack>
+  );
+  const savedApprovals = !enabled && Boolean(formik.values.inheritance?.sources.length) && (
+    <Typography variant="caption" color="text.secondary">
+      Approved Inquiry versions are kept if you turn reuse back on.
+    </Typography>
+  );
+  const moreOptions = (
+    <CustomTooltip title="More Options">
+      <IconButton
+        size="small"
+        aria-label="More Options"
+        aria-haspopup="menu"
+        aria-expanded={Boolean(menuAnchor)}
+        aria-controls={menuAnchor ? 'inquiry-question-options' : undefined}
+        disabled={formik.isSubmitting}
+        onClick={(event) => setMenuAnchor(event.currentTarget)}
+        sx={{ flexShrink: 0, ...(compact && { width: 44, height: 44 }) }}
+      >
+        <Iconify icon="mdi:dots-vertical" />
+      </IconButton>
+    </CustomTooltip>
+  );
+  const approval = inheritance.approved && checkedPreview?.isValid && (
+    <Chip
+      size="small"
+      variant="outlined"
+      color="success"
+      role="status"
+      label="Allowed for Registration"
+      sx={{ alignSelf: compact ? 'center' : 'flex-start' }}
+    />
+  );
+  const sourceAccess = !inheritance.initializingSources && !inheritance.canViewSources && (
+    <Typography variant="caption" color="text.secondary">
+      Form view permission is required to browse Inquiry forms. Saved Inquiry choices remain
+      available.
+    </Typography>
+  );
+  const actions = (
+    <>
+      {inheritance.connectionsLoading && !inheritance.hasMoreConnections && (
+        <CircularProgress
+          size={16}
+          aria-label="Loading retained inquiry versions"
+          sx={{ alignSelf: compact ? 'center' : 'flex-start', color: 'text.secondary' }}
+        />
+      )}
+      {inheritance.hasMoreConnections && (
+        <Button
+          size="small"
+          variant="outlined"
+          loading={inheritance.connectionsLoading}
+          disabled={formik.isSubmitting}
+          onClick={inheritance.loadMoreConnections}
+        >
+          Load More Inquiry Versions
+        </Button>
+      )}
+      {inheritance.loading && (
+        <CircularProgress
+          size={16}
+          aria-label="Checking inquiry questions"
+          sx={{ alignSelf: compact ? 'center' : 'flex-start', color: 'text.secondary' }}
+        />
+      )}
+      {checkedPreview && !inheritance.approved && (
+        <Button
+          size="small"
+          variant="contained"
+          disabled={!checkedPreview.isValid || inheritance.sourceFailed || formik.isSubmitting}
+          onClick={inheritance.approve}
+        >
+          Allow These Questions
+        </Button>
+      )}
+    </>
+  );
+  const checkAgain = (
+    <Button size="small" variant="outlined" disabled={!canCheck} onClick={inheritance.refresh}>
+      Check Again
+    </Button>
+  );
+  const recovery = needsRecovery && (
+    <Stack spacing={1}>
+      {inheritance.connectionsFailed && (
+        <Typography variant="caption" color="error.main" role="alert">
+          Inquiry versions could not be loaded. Your saved choices are preserved.
+        </Typography>
+      )}
+      {(inheritance.failed || inheritance.sourceFailed) && (
+        <Typography variant="caption" color="error.main" role="alert">
+          Inquiry questions could not be checked. Your question adjustments are preserved.
+        </Typography>
+      )}
+      {checkAgain}
+    </Stack>
+  );
+  const menus = (
+    <>
+      <Menu
+        id="inquiry-question-options"
+        anchorEl={menuAnchor}
+        open={Boolean(menuAnchor)}
+        onClose={() => setMenuAnchor(null)}
+      >
+        <MenuItem
+          disabled={!canCheck}
+          onClick={() => {
+            setMenuAnchor(null);
+            inheritance.refresh();
+          }}
+        >
+          Check Again
+        </MenuItem>
+        <MenuItem
+          disabled={!selectedPolicy || !hasOverrides || formik.isSubmitting}
+          onClick={() => {
+            setMenuAnchor(null);
+            setResetSourceId(selectedPolicy!.inquiryFormDefinitionId);
+          }}
+        >
+          Reset Question Adjustments
+        </MenuItem>
+      </Menu>
+      <ConfirmDialog
+        open={Boolean(resetSourceId)}
+        onClose={() => setResetSourceId(null)}
+        title="Reset Question Adjustments"
+        content="Remove this Inquiry form's Registration question matches and saved adjustments? Allowed forms, Inquiry questions, other forms and additional Registration questions are preserved."
+        action={
+          <Button
+            size="small"
+            variant="contained"
+            disabled={formik.isSubmitting}
+            onClick={() => {
+              if (resetSourceId)
+                formik.setFieldValue(
+                  'inheritance',
+                  resetInheritedSourceOverrides(formik.values, resetSourceId).inheritance
+                );
+              setResetSourceId(null);
+            }}
+          >
+            Reset Adjustments
+          </Button>
+        }
+      />
+    </>
+  );
+
+  if (compact) {
+    return (
+      <Card
+        component="section"
+        aria-label={header.title}
+        variant="outlined"
+        sx={{ p: 1.25, borderRadius: 2, flexShrink: 0, minWidth: 0 }}
+      >
+        <Stack direction="row" useFlexGap flexWrap="wrap" gap={1} alignItems="center">
+          <Box sx={{ flex: { xs: '1 1 100%', sm: '0 0 auto' }, minWidth: 0 }}>
+            <FormSectionHeader {...header} />
+          </Box>
+          {enabled && (
+            <>
+              <Box sx={{ flex: { xs: '1 1 100%', sm: '1 1 240px', lg: '0 1 340px' }, minWidth: 0 }}>
+                <InquirySourcePicker />
+              </Box>
+              {approval}
+              {actions}
+            </>
+          )}
+          <Stack direction="row" alignItems="center" sx={{ ml: 'auto', maxWidth: 1 }}>
+            {toggle}
+            {enabled && moreOptions}
+          </Stack>
+          {enabled && sourceAccess && <Box sx={{ flexBasis: '100%' }}>{sourceAccess}</Box>}
+          {enabled && recovery && <Box sx={{ flexBasis: '100%' }}>{recovery}</Box>}
+          {savedApprovals}
+        </Stack>
+        {enabled && menus}
+      </Card>
+    );
+  }
+
   return (
     <FormSectionCard
-      title="Reuse Inquiry Questions"
-      icon="mdi:link-variant"
+      {...header}
       collapsible
       expanded={expanded}
       onExpandedChange={setExpanded}
-      iconSize={16}
-      iconContainerSize={28}
-      titleTypographyProps={{ variant: 'subtitle2' }}
       sx={{
         m: expandWhenEnabled ? 1 : 0,
         p: expandWhenEnabled ? 1.5 : 1,
@@ -88,177 +304,21 @@ export function FormInheritancePanel({
       }}
       contentSpacing={1}
     >
-      <Stack direction="row" alignItems="center">
-        <FormControlLabel
-          sx={{ m: 0, gap: 0.5, flex: 1, justifyContent: 'space-between' }}
-          labelPlacement="start"
-          label="Include in Registration"
-          control={
-            <Switch
-              size="small"
-              checked={enabled}
-              disabled={formik.isSubmitting}
-              onChange={(_, checked) => setEnabled(checked)}
-              sx={{
-                '&& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': {
-                  bgcolor: 'primary.main',
-                },
-              }}
-            />
-          }
-        />
-        <InfoTooltipIcon
-          label="Reuse Inquiry Questions information"
-          title="Applicants see questions from their linked Inquiry form. The offering and workflow determine which form is linked."
-        />
-      </Stack>
-      {!enabled && Boolean(formik.values.inheritance?.sources.length) && (
-        <Typography variant="caption" color="text.secondary">
-          Approved Inquiry versions are kept if you turn reuse back on.
-        </Typography>
-      )}
+      {toggle}
+      {savedApprovals}
       {enabled && (
         <>
           <Stack direction="row" gap={0.5} alignItems="center">
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <InquirySourcePicker />
             </Box>
-            <CustomTooltip title="More Options">
-              <IconButton
-                size="small"
-                aria-label="More Options"
-                aria-haspopup="menu"
-                aria-expanded={Boolean(menuAnchor)}
-                aria-controls={menuAnchor ? 'inquiry-question-options' : undefined}
-                disabled={formik.isSubmitting}
-                onClick={(event) => setMenuAnchor(event.currentTarget)}
-                sx={{ flexShrink: 0 }}
-              >
-                <Iconify icon="mdi:dots-vertical" />
-              </IconButton>
-            </CustomTooltip>
+            {moreOptions}
           </Stack>
-          {inheritance.approved && checkedPreview?.isValid && (
-            <Chip
-              size="small"
-              variant="outlined"
-              color="success"
-              role="status"
-              label="Allowed for Registration"
-              sx={{ alignSelf: 'flex-start' }}
-            />
-          )}
-          {!inheritance.initializingSources && !inheritance.canViewSources && (
-            <Typography variant="caption" color="text.secondary">
-              Form view permission is required to browse Inquiry forms. Saved Inquiry choices remain
-              available.
-            </Typography>
-          )}
-          {inheritance.connectionsLoading && !inheritance.hasMoreConnections && (
-            <CircularProgress
-              size={16}
-              aria-label="Loading retained inquiry versions"
-              sx={{ alignSelf: 'flex-start', color: 'text.secondary' }}
-            />
-          )}
-          {inheritance.hasMoreConnections && (
-            <Button
-              size="small"
-              variant="outlined"
-              loading={inheritance.connectionsLoading}
-              disabled={formik.isSubmitting}
-              onClick={inheritance.loadMoreConnections}
-            >
-              Load More Inquiry Versions
-            </Button>
-          )}
-          {inheritance.loading && (
-            <CircularProgress
-              size={16}
-              aria-label="Checking inquiry questions"
-              sx={{ alignSelf: 'flex-start', color: 'text.secondary' }}
-            />
-          )}
-          {checkedPreview && !inheritance.approved && (
-            <Button
-              size="small"
-              variant="contained"
-              disabled={!checkedPreview.isValid || inheritance.sourceFailed || formik.isSubmitting}
-              onClick={inheritance.approve}
-            >
-              Allow These Questions
-            </Button>
-          )}
-          {needsRecovery && (
-            <Stack spacing={1}>
-              {inheritance.connectionsFailed && (
-                <Typography variant="caption" color="error.main" role="alert">
-                  Inquiry versions could not be loaded. Your saved choices are preserved.
-                </Typography>
-              )}
-              {(inheritance.failed || inheritance.sourceFailed) && (
-                <Typography variant="caption" color="error.main" role="alert">
-                  Inquiry questions could not be checked. Your question adjustments are preserved.
-                </Typography>
-              )}
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={!canCheck}
-                onClick={inheritance.refresh}
-              >
-                Check Again
-              </Button>
-            </Stack>
-          )}
-          <Menu
-            id="inquiry-question-options"
-            anchorEl={menuAnchor}
-            open={Boolean(menuAnchor)}
-            onClose={() => setMenuAnchor(null)}
-          >
-            <MenuItem
-              disabled={!canCheck}
-              onClick={() => {
-                setMenuAnchor(null);
-                inheritance.refresh();
-              }}
-            >
-              Check Again
-            </MenuItem>
-            <MenuItem
-              disabled={!selectedPolicy || !hasOverrides || formik.isSubmitting}
-              onClick={() => {
-                setMenuAnchor(null);
-                setResetSourceId(selectedPolicy!.inquiryFormDefinitionId);
-              }}
-            >
-              Reset Question Adjustments
-            </MenuItem>
-          </Menu>
-          <ConfirmDialog
-            open={Boolean(resetSourceId)}
-            onClose={() => setResetSourceId(null)}
-            title="Reset Question Adjustments"
-            content="Remove this Inquiry form's Registration question matches and saved adjustments? Allowed forms, Inquiry questions, other forms and additional Registration questions are preserved."
-            action={
-              <Button
-                size="small"
-                variant="contained"
-                disabled={formik.isSubmitting}
-                onClick={() => {
-                  if (resetSourceId)
-                    formik.setFieldValue(
-                      'inheritance',
-                      resetInheritedSourceOverrides(formik.values, resetSourceId).inheritance
-                    );
-                  setResetSourceId(null);
-                }}
-              >
-                Reset Adjustments
-              </Button>
-            }
-          />
+          {approval}
+          {sourceAccess}
+          {actions}
+          {recovery}
+          {menus}
         </>
       )}
     </FormSectionCard>

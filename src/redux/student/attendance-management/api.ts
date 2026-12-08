@@ -7,6 +7,7 @@ import type {
   AttendanceSummary,
   AttendanceMetrics,
   AttendanceCorrection,
+  AttendanceRegisterRequest,
 } from './types';
 
 const base = '/students/attendance';
@@ -17,9 +18,13 @@ export const attendanceManagementApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getAttendanceRegister: builder.query<
       { rows: AttendanceMetrics[]; totalCount: number },
-      AttendanceRange & { belowTargetOnly: boolean; assignedClassesOnly?: boolean }
+      AttendanceRegisterRequest & { owner?: string }
     >({
-      query: (params) => ({ url: `${base}/register`, params }),
+      query: ({ owner, ...params }) => ({
+        url: `${base}/register`,
+        params,
+        expectedSessionOwner: owner,
+      }),
       transformResponse: unwrap<{ rows: AttendanceMetrics[]; totalCount: number }>,
       providesTags: [{ type: attendanceTag, id: 'REPORTS' }, studentLeaveType.studentLeave],
     }),

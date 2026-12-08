@@ -2,7 +2,11 @@ import { api } from 'src/redux/service';
 import { studentType, studentTakeAttendanceType } from 'src/redux/tagTypes';
 
 import type {
+  HodStudentDashboard,
+  StaffStudentDashboard,
   TeacherStudentDashboard,
+  HodStudentDashboardInput,
+  StaffStudentDashboardInput,
   StudentDashboardSectionInput,
   TeacherStudentDashboardInput,
   TeacherStudentDashboardTrend,
@@ -26,6 +30,29 @@ const teacherAttendanceTags = [
 
 export const studentModuleDashboardApi = api.injectEndpoints({
   endpoints: (builder) => ({
+    getStaffStudentDashboard: builder.query<StaffStudentDashboard, StaffStudentDashboardInput>({
+      query: ({ identityKey: _identityKey, ...params }) => ({
+        url: '/students/dashboard/staff',
+        params,
+      }),
+      transformResponse: (response: StaffStudentDashboard | { data: StaffStudentDashboard }) =>
+        unwrap(response),
+      keepUnusedDataFor: 0,
+      providesTags: [
+        ...teacherAttendanceTags,
+        { type: studentType.student, id: 'MODULE-DASHBOARD-records' },
+      ],
+    }),
+    getHodStudentDashboard: builder.query<HodStudentDashboard, HodStudentDashboardInput>({
+      query: ({ identityKey: _identityKey, ...params }) => ({
+        url: '/students/dashboard/hod',
+        params,
+      }),
+      transformResponse: (response: HodStudentDashboard | { data: HodStudentDashboard }) =>
+        unwrap(response),
+      keepUnusedDataFor: 0,
+      providesTags: teacherAttendanceTags,
+    }),
     getTeacherStudentDashboard: builder.query<
       TeacherStudentDashboard,
       TeacherStudentDashboardInput
@@ -156,6 +183,8 @@ export const studentModuleDashboardApi = api.injectEndpoints({
   }),
 });
 export const {
+  useGetStaffStudentDashboardQuery,
+  useGetHodStudentDashboardQuery,
   useGetTeacherStudentDashboardQuery,
   useGetTeacherStudentDashboardTrendQuery,
   useGetStudentModuleDashboardContextQuery,

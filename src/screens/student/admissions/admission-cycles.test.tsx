@@ -84,7 +84,6 @@ vi.mock('src/redux/student/admissions/admission-cycles-api', () => ({
       'Close',
       'Reopen',
       'Archive',
-      'Delete',
       'Clone',
       'UpdateAdmissionCycleWindow',
       'Schedule',
@@ -117,6 +116,11 @@ vi.mock('./admission-cycle-action-dialog', () => ({
 }));
 vi.mock('./admission-cycle-configuration-dialog', () => ({
   AdmissionCycleConfigurationDialog: () => null,
+}));
+vi.mock('./admission-settings-delete-dialog', () => ({
+  AdmissionSettingsDeleteDialog: ({ target }: { target: { kind: string; id: string } }) => (
+    <div role="dialog">{target.kind}/{target.id}</div>
+  ),
 }));
 vi.mock('./admission-numbering-dialog', () => ({ AdmissionNumberingDrawer: () => null }));
 
@@ -458,7 +462,7 @@ describe('Admission periods table states', () => {
     expect(screen.getByRole('button', { name: 'Numbering' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: `Delete ${cycle.name}` })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /More actions/i })).not.toBeInTheDocument();
     expect(screen.getByText('Fresh Admission')).toBeInTheDocument();
   });
@@ -513,20 +517,19 @@ describe('Admission periods table states', () => {
     expect(within(table.getByRole('row', { name: /Accepting applications/ })).getByText('Published')).toBeVisible();
   });
 
-  it('explains unavailable Edit and Delete actions for a published cycle', async () => {
+  it('keeps Edit disabled and opens deletion review for a published cycle with linked records', async () => {
     mocks.result.currentData = { items: [{ ...cycle, status: 1, windowStatus: 1 }], totalCount: 1 };
     renderScreen();
 
     const edit = screen.getByRole('button', { name: 'Edit' });
-    const remove = screen.getByRole('button', { name: 'Delete' });
+    const remove = screen.getByRole('button', { name: `Delete ${cycle.name}` });
     expect(edit).toBeDisabled();
-    expect(remove).toBeDisabled();
+    expect(remove).toBeEnabled();
 
     fireEvent.mouseOver(edit.parentElement!);
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Published cycles cannot be edited.');
-    fireEvent.mouseLeave(edit.parentElement!);
-    fireEvent.mouseOver(remove.parentElement!);
-    await waitFor(() => expect(screen.getByRole('tooltip')).toHaveTextContent('Published cycles cannot be deleted.'));
+    fireEvent.click(remove);
+    expect(screen.getByRole('dialog')).toHaveTextContent('cycle/cycle-1');
   });
 
   it('restores both status chips from the same filters used by selectors and the server', () => {

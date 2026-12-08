@@ -29,6 +29,8 @@ export type AdmissionFormInheritanceSource = {
   requiredFieldIdentities: string[];
   /** Registration-only titles keyed by the effective Inquiry step code. */
   stepNames?: Record<string, string>;
+  /** Registration placements for whole sections of this Inquiry version, in move order. */
+  sectionPlacements?: { sourceSectionCode: string; targetStepCode: string }[];
   fieldMappings: { sourceFieldCode: string; registrationFieldCode: string }[];
   layouts: {
     fieldIdentity: string;
@@ -73,6 +75,8 @@ export type AdmissionFormField = {
   inheritedFrom?: AdmissionFormInheritedOrigin | null;
 };
 export type AdmissionFormSection = {
+  /** Original section code on an effective Inquiry section. */
+  sourceSectionCode?: string | null;
   /** Source-owned columns on an effective inherited section; absent on ordinary drafts. */
   fieldsPerRow?: 1 | 2 | 3 | 4 | null;
   id: string;
@@ -503,7 +507,12 @@ export const admissionFormsApi = api.injectEndpoints({
       query: () => '/student/enrollment/admissions/forms/metadata/system-fields',
       transformResponse: (
         r: Result<AdmissionFormSystemFieldMetadata[]> | AdmissionFormSystemFieldMetadata[]
-      ) => unwrap(r),
+      ) =>
+        unwrap(r).map((field) =>
+          field.key.startsWith('Applicant.') && field.displayName.startsWith('Applicant ')
+            ? { ...field, displayName: field.displayName.replace(/^Applicant /, 'Student ') }
+            : field
+        ),
     }),
     getAdmissionFormDataSources: builder.query<AdmissionFormDataSourceMetadata[], void>({
       query: () => '/student/enrollment/admissions/forms/metadata/data-sources',

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { IColumn } from 'src/components/customizabaleTable/types';
 import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots-actions/types';
 import type {
@@ -7,31 +8,37 @@ import type {
 } from 'src/redux/student/admissions/admission-reports-api';
 
 import { Label } from 'src/components/label';
-import { GlobalIcons } from 'src/utils/icons';
-import { Box, Stack, Button } from '@mui/material';
 import { useRef, useState, useEffect } from 'react';
-import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
 import { fDateTime, formatStr } from 'src/utils/format-time';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
+import { Box, Stack, Button, CircularProgress } from '@mui/material';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
+import { admissionReportPdfPath } from 'src/constants/admission-report-paths';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import {
   useGetAdmissionReportHistoryQuery,
   useDownloadAdmissionReportMutation,
 } from 'src/redux/student/admissions/admission-reports-api';
 
+import AdmissionReportPreview from './admission-report-preview';
 import { recordsQueryUrl } from '../../records/records-url-state';
+import StudentReportHistoryControls from '../../components/student-report-history-controls';
 import {
   reportTypes,
   reportPageSize,
   reportPageSizes,
   reportDefinitions,
+  reportExportInput,
   isReportAccessError,
-  allReportFilterValues,
   readReportHistoryState,
 } from './admission-report-model';
+
+const reportTypeOptions = reportTypes.map((value) => ({
+  value,
+  label: reportDefinitions[value].name,
+}));
 
 const historyStatus: Record<
   AdmissionReportStatus,
@@ -54,10 +61,18 @@ function formatHistoryDate(value?: string | null) {
 
 export default function AdmissionReportHistory({
   owner,
+  canGenerate,
+  recentJob,
+  onHistoryLoaded,
   onOpenFilters,
+  actions,
 }: {
   owner: string;
+  canGenerate: boolean;
+  recentJob?: AdmissionReportJob | null;
+  onHistoryLoaded?: () => void;
   onOpenFilters: (job: AdmissionReportJob) => void;
+  actions?: ReactNode;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -66,6 +81,7 @@ export default function AdmissionReportHistory({
   const update = (changes: Record<string, string | number | undefined>) =>
     router.replace(recordsQueryUrl(pathname, params.toString(), changes), { scroll: false });
   const [pollingInterval, setPollingInterval] = useState(0);
+  const [previewJobId, setPreviewJobId] = useState<string | null>(null);
   const [download, downloadState] = useDownloadAdmissionReportMutation();
   const downloadRequest = useRef<ReturnType<typeof download> | null>(null);
   const history = useGetAdmissionReportHistoryQuery(
@@ -87,7 +103,22 @@ export default function AdmissionReportHistory({
 
   const accessDenied = isReportAccessError(history.error);
   const data = accessDenied ? undefined : history.currentData;
-  const jobs = data?.items;
+  const filtered = Boolean(search || type);
+  const waitingForHistory = !data || history.isFetching;
+  const acceptedJob =
+    !accessDenied &&
+    recentJob &&
+    !page &&
+    !filtered &&
+    !sorts.length &&
+    waitingForHistory &&
+    !data?.items.some(({ id }) => id === recentJob.id)
+      ? recentJob
+      : null;
+  const jobs = acceptedJob ? [acceptedJob, ...(data?.items ?? [])].slice(0, pageSize) : data?.items;
+  const totalCount =
+    (data?.totalCount ?? history.data?.totalCount ?? 0) + Number(Boolean(acceptedJob));
+  const previewJob = jobs?.find((job) => job.id === previewJobId);
   const pendingCount = jobs?.filter(
     (job) => job.status === 'Queued' || job.status === 'Generating'
   ).length;
@@ -95,6 +126,10 @@ export default function AdmissionReportHistory({
   useEffect(() => {
     setPollingInterval(pendingCount ? 4000 : 0);
   }, [pendingCount]);
+
+  useEffect(() => {
+    if (recentJob && (accessDenied || (data && !history.isFetching))) onHistoryLoaded?.();
+  }, [accessDenied, data, history.isFetching, onHistoryLoaded, recentJob]);
 
   useEffect(
     () => () => {
@@ -105,7 +140,12 @@ export default function AdmissionReportHistory({
   );
 
   const downloadFile = async (job: AdmissionReportJob) => {
-    if (!job.canDownload || downloadRequest.current) return;
+    if (job.status !== 'Completed' || !job.canDownload) return;
+    if (job.format === 'pdf') {
+      window.open(admissionReportPdfPath(job.id), '_blank', 'noopener,noreferrer');
+      return;
+    }
+    if (downloadRequest.current) return;
     const request = download({ owner, id: job.id });
     downloadRequest.current = request;
     try {
@@ -134,13 +174,16 @@ export default function AdmissionReportHistory({
 
   if (accessDenied) {
     return (
-      <StudentFeedback
-        notificationKey="admissions-report-history-access"
-        presentation="inline"
-        severity="warning"
-      >
-        You do not have access to Admissions Reports.
-      </StudentFeedback>
+      <>
+        <StudentReportHistoryControls actions={actions} />
+        <StudentFeedback
+          notificationKey="admissions-report-history-access"
+          presentation="inline"
+          severity="warning"
+        >
+          You do not have access to Admissions Reports.
+        </StudentFeedback>
+      </>
     );
   }
 
@@ -153,6 +196,14 @@ export default function AdmissionReportHistory({
       stickyOnMobile: false,
       rowHeader: true,
       render: (value: AdmissionReportType) => reportDefinitions[value]?.name ?? value,
+    },
+    {
+      id: 'format',
+      label: 'Format',
+      minWidth: 80,
+      isSort: false,
+      isFilter: false,
+      render: (format: AdmissionReportJob['format']) => (format === 'pdf' ? 'PDF' : 'Excel'),
     },
     { id: 'fileName', label: 'File name', minWidth: 185, render: (value) => value ?? '—' },
     { id: 'creationTime', label: 'Created', minWidth: 155, render: formatHistoryDate },
@@ -176,9 +227,17 @@ export default function AdmissionReportHistory({
         const item = historyStatus[status];
         const blocked = status === 'Completed' && !row.canDownload;
         return (
-          <Label color={blocked ? 'default' : item?.color}>
-            {blocked ? 'Unavailable' : (item?.label ?? status)}
-          </Label>
+          <Stack direction="row" alignItems="center" spacing={0.75}>
+            {(status === 'Queued' || status === 'Generating') && (
+              <CircularProgress
+                size={14}
+                aria-label={status === 'Queued' ? 'Report queued' : 'Generating report'}
+              />
+            )}
+            <Label color={blocked ? 'default' : item?.color}>
+              {blocked ? 'Unavailable' : (item?.label ?? status)}
+            </Label>
+          </Stack>
         );
       },
     },
@@ -195,38 +254,47 @@ export default function AdmissionReportHistory({
       render: (_, row) => {
         const job = row as AdmissionReportJob;
         const reportName = reportDefinitions[job.reportType]?.name ?? job.reportType;
-        const retry = job.status === 'Failed' || job.status === 'Expired';
-        const actions: AdaptiveThreeDotsAction[] = [
+        const rowActions: AdaptiveThreeDotsAction[] = [
           {
-            id: 'saved-filters',
-            label: retry ? 'Review filters to generate again' : 'View saved filters',
-            ariaLabel: `${retry ? 'Review filters to generate again' : 'View saved filters'} for ${reportName}`,
-            icon: GlobalIcons.applyFilter,
-            onClick: () => onOpenFilters(job),
+            id: 'view',
+            label: 'View report',
+            ariaLabel: `View report for ${  reportName}`,
+            icon: 'mdi:eye-outline',
+            onClick: () => setPreviewJobId(job.id),
           },
         ];
+        if (canGenerate && (job.status === 'Failed' || job.status === 'Expired')) {
+          rowActions.push({
+            id: 'generate-again',
+            label: 'Generate again',
+            ariaLabel: `Generate again for ${  reportName}`,
+            icon: 'mdi:refresh',
+            onClick: () => onOpenFilters(job),
+          });
+        }
         if (job.status === 'Completed' && job.canDownload) {
-          actions.push({
+          const isPdf = job.format === 'pdf';
+          const label = isPdf ? 'Open PDF' : 'Download Excel';
+          rowActions.push({
             id: 'download',
-            label: 'Download Excel',
-            ariaLabel: `Download Excel for ${reportName}`,
-            icon: GlobalIcons.download,
+            label,
+            ariaLabel: `${label  } for ${  reportName}`,
+            icon: isPdf ? 'mdi:file-pdf-box' : 'mdi:download-outline',
             onClick: () => downloadFile(job),
-            disabled: downloadState.isLoading,
-            loading: downloadState.isLoading && downloadState.originalArgs?.id === job.id,
+            disabled: !isPdf && downloadState.isLoading,
+            loading: !isPdf && downloadState.isLoading && downloadState.originalArgs?.id === job.id,
           });
         }
         return (
-          <AdaptiveThreeDotsActions actions={actions} moreLabel={`Actions for ${reportName}`} />
+          <AdaptiveThreeDotsActions actions={rowActions} moreLabel={`Actions for ${reportName}`} />
         );
       },
     },
   ];
-  const filtered = Boolean(search || type);
   const clear = () => update({ search: undefined, type: undefined, page: undefined });
 
   return (
-    <Box sx={{ flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
+    <Stack sx={{ flex: 1, gap: 1, minHeight: 0, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
       <Box
         role="status"
         aria-live="polite"
@@ -242,10 +310,20 @@ export default function AdmissionReportHistory({
           ? `${pendingCount} report${pendingCount === 1 ? '' : 's'} waiting or generating on this page.`
           : 'No reports waiting on this page.'}
       </Box>
+      <StudentReportHistoryControls
+        actions={actions}
+        reportType={{
+          value: type,
+          options: reportTypeOptions,
+          onChange: (value) => {
+            update({ type: value || undefined, page: undefined });
+          },
+        }}
+      />
       <CustomizableTable
         tableId="admissions-report-history"
         tableTitle="Generated reports"
-        wrapperProps={{ sx: { height: 1, minHeight: 0, minWidth: 0 } }}
+        wrapperProps={{ sx: { flex: 1, minHeight: 0, minWidth: 0 } }}
         columns={historyColumns}
         data={jobs ?? []}
         getRowKey={(row) => row.id}
@@ -258,7 +336,7 @@ export default function AdmissionReportHistory({
           const sort = nextSorts[0];
           update({ sort: sort?.column, direction: sort?.direction, page: undefined });
         }}
-        totalCount={data?.totalCount ?? history.data?.totalCount ?? 0}
+        totalCount={totalCount}
         page={page}
         rowsPerPage={pageSize}
         defaultRowsPerPage={reportPageSize}
@@ -278,28 +356,10 @@ export default function AdmissionReportHistory({
           placeholder: 'Search history',
           inputProps: { 'aria-label': 'Search generated reports', maxLength: 128 },
         }}
-        toolbarFilters={
-          <CustomSelect
-            name="historyReportType"
-            size="small"
-            label="Report type"
-            value={type || allReportFilterValues}
-            options={[
-              { value: allReportFilterValues, label: 'All report types' },
-              ...reportTypes.map((value) => ({ value, label: reportDefinitions[value].name })),
-            ]}
-            formControlProps={{ sx: { width: { xs: '100%', sm: 245 }, minWidth: 0 } }}
-            onChange={(value) => {
-              update({
-                type: reportTypes.find((reportType) => reportType === value),
-                page: undefined,
-              });
-            }}
-          />
-        }
         isFilter={false}
         showExport={false}
-        isLoading={history.isFetching && !data}
+        refreshIndicator="none"
+        isLoading={history.isFetching && !jobs}
         isRefreshing={history.isFetching && Boolean(data)}
         error={history.error}
         onRetry={() => history.refetch()}
@@ -318,6 +378,19 @@ export default function AdmissionReportHistory({
           )
         }
       />
-    </Box>
+      {previewJob && (
+        <AdmissionReportPreview
+          key={previewJob.id}
+          owner={owner}
+          request={{
+            ...reportExportInput(previewJob.request),
+            format: previewJob.format ?? 'excel',
+          }}
+          onClose={() => setPreviewJobId(null)}
+          onDownload={previewJob.canDownload ? () => downloadFile(previewJob) : undefined}
+          isDownloading={previewJob.format !== 'pdf' && downloadState.isLoading}
+        />
+      )}
+    </Stack>
   );
 }

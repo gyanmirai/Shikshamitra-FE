@@ -20,7 +20,11 @@ import type { StudentSectionQuery } from '../hooks/use-student-dashboard-section
 const CHART_SIZE = 172;
 const registerLabels = ['Submitted', 'Draft', 'Not started'];
 
-function RegisterSubmissionChart({ today }: { today: StudentDashboardAttendanceToday }) {
+export function RegisterSubmissionChart({
+  today,
+}: {
+  today: Pick<StudentDashboardAttendanceToday, 'submitted' | 'draft' | 'missing' | 'expected'>;
+}) {
   const theme = useTheme();
   const palette = getThemePalette(theme);
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');

@@ -9,6 +9,7 @@ import {
   TableHead,
   Typography,
   TableContainer,
+  TableSortLabel,
 } from '@mui/material';
 
 import type { PreviewColumn } from './CurriculumReportPreview.types';
@@ -16,8 +17,16 @@ import type { PreviewColumn } from './CurriculumReportPreview.types';
 interface CurriculumReportPreviewTableProps {
   columns: PreviewColumn[];
   isLoading: boolean;
-  rows: Record<string, string>[];
+  rows: Record<string, string | null>[];
   rowsPerPage: number;
+  label?: string;
+  isRefreshing?: boolean;
+  emptyText?: string;
+  sort?: {
+    columnId?: string;
+    direction: 'asc' | 'desc';
+    onSort: (columnId: string) => void;
+  };
 }
 
 export function CurriculumReportPreviewTable({
@@ -25,10 +34,14 @@ export function CurriculumReportPreviewTable({
   isLoading,
   rows,
   rowsPerPage,
+  label,
+  isRefreshing = false,
+  emptyText = 'No data found for the selected filters',
+  sort,
 }: CurriculumReportPreviewTableProps) {
   return (
     <TableContainer sx={{ flex: 1, overflow: 'auto' }}>
-      <Table stickyHeader size="small">
+      <Table stickyHeader size="small" aria-label={label} aria-busy={isLoading || isRefreshing}>
         <TableHead>
           <TableRow>
             {isLoading
@@ -40,6 +53,7 @@ export function CurriculumReportPreviewTable({
               : columns.map((column) => (
                   <TableCell
                     key={column.id}
+                    sortDirection={sort && sort.columnId === column.id ? sort.direction : false}
                     sx={{
                       fontWeight: 700,
                       whiteSpace: 'nowrap',
@@ -47,7 +61,20 @@ export function CurriculumReportPreviewTable({
                       fontSize: '0.78rem',
                     }}
                   >
-                    {column.label}
+                    {sort && column.sortable && column.id ? (
+                      <TableSortLabel
+                        active={sort.columnId === column.id}
+                        direction={sort.columnId === column.id ? sort.direction : 'asc'}
+                        hideSortIcon
+                        onClick={() => {
+                          if (column.id) sort.onSort(column.id);
+                        }}
+                      >
+                        {column.label}
+                      </TableSortLabel>
+                    ) : (
+                      column.label
+                    )}
                   </TableCell>
                 ))}
           </TableRow>
@@ -76,7 +103,7 @@ export function CurriculumReportPreviewTable({
                 >
                   <Iconify icon="mdi:table-off" width={48} sx={{ color: 'text.secondary' }} />
                   <Typography variant="body2" color="text.secondary">
-                    No data found for the selected filters
+                    {emptyText}
                   </Typography>
                 </Box>
               </TableCell>
@@ -94,10 +121,11 @@ export function CurriculumReportPreviewTable({
                     align={column.align}
                     sx={{
                       fontSize: '0.8rem',
-                      whiteSpace: 'nowrap',
+                      whiteSpace: column.wrap ? 'pre-line' : 'nowrap',
+                      overflowWrap: column.wrap ? 'anywhere' : undefined,
                       maxWidth: 220,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
+                      overflow: column.wrap ? undefined : 'hidden',
+                      textOverflow: column.wrap ? undefined : 'ellipsis',
                     }}
                   >
                     {column.id ? (row[column.id] ?? '—') : '—'}

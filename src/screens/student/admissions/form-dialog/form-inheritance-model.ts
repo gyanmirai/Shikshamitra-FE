@@ -1,13 +1,14 @@
 import type {
   AdmissionFormField,
+  AdmissionFormSection,
   CreateUpdateAdmissionForm,
   AdmissionFormInheritanceSource,
   AdmissionFormSystemFieldMetadata,
 } from 'src/redux/student/admissions/admission-forms-api';
 
-import { getAdmissionFormStepGroups } from './form-step-groups';
 import { isClassInterestQuestion } from '../admission-class-question';
 import { mergeInquiryContextSections } from '../inquiry-context-presentation';
+import { getSectionStepId, getAdmissionFormStepGroups } from './form-step-groups';
 import { parseRuntimeOptionsSource } from '../application-detail/application-runtime-options';
 
 type FormSections = Pick<CreateUpdateAdmissionForm, 'sections'>;
@@ -90,6 +91,51 @@ export function setInheritedStepName(
   return updateSource(form, sourceId, (source) => ({
     ...source,
     stepNames: { ...source.stepNames, [stepCode]: name },
+  }));
+}
+
+function inheritedSectionPolicy(form: CreateUpdateAdmissionForm, section: AdmissionFormSection) {
+  const id = section.fields.find((field) => field.inheritedFrom)?.inheritedFrom
+    ?.inquiryFormDefinitionId;
+  return form.inheritance?.sources.find(
+    ({ inquiryFormDefinitionId }) => inquiryFormDefinitionId === id
+  );
+}
+
+export function getInheritedSectionMoveTargets(
+  form: CreateUpdateAdmissionForm,
+  section: AdmissionFormSection
+) {
+  if (
+    form.layoutType !== 1 ||
+    !form.inheritance?.enabled ||
+    !form.inheritance.useRegistrationSteps ||
+    !section.sourceSectionCode ||
+    !inheritedSectionPolicy(form, section)
+  )
+    return [];
+  return getAdmissionFormStepGroups(form.sections).flatMap(({ id, code, name }, index) =>
+    id === getSectionStepId(section) ? [] : [{ id, code, name, position: index + 1 }]
+  );
+}
+
+export function moveInheritedSection(
+  form: CreateUpdateAdmissionForm,
+  section: AdmissionFormSection,
+  stepId: string
+) {
+  const destination = getInheritedSectionMoveTargets(form, section).find(({ id }) => id === stepId);
+  const policy = inheritedSectionPolicy(form, section);
+  const code = section.sourceSectionCode;
+  if (!destination || !policy || !code) return undefined;
+  return updateSource(form, policy.inquiryFormDefinitionId, (source) => ({
+    ...source,
+    sectionPlacements: [
+      ...(source.sectionPlacements ?? []).filter(
+        (placement) => placement.sourceSectionCode.trim().toUpperCase() !== code.toUpperCase()
+      ),
+      { sourceSectionCode: code, targetStepCode: destination.code },
+    ],
   }));
 }
 
@@ -213,21 +259,49 @@ function placeQuestionsWithinRegistrationSteps(
     visibilityRuleJson: null,
   };
   const firstStep = steps[0] ?? registrationPage;
-  return sections
-    .filter((section) => baseById.has(section.id) || sourceIds.has(section.id))
+  const placedSections = sections
+    .filter((section) => sourceIds.has(section.id) || baseById.has(section.id))
+    .map((section) => {
+      const source = sourceIds.has(section.id);
+      const placements = source
+        ? inheritedSectionPolicy(form, section)?.sectionPlacements
+        : undefined;
+      const placementOrder =
+        placements?.findIndex(
+          ({ sourceSectionCode }) =>
+            sourceSectionCode.trim().toUpperCase() === section.sourceSectionCode?.toUpperCase()
+        ) ?? -1;
+      const destination =
+        form.layoutType === 1 && placementOrder >= 0
+          ? steps.find(
+              ({ code }) =>
+                code.toUpperCase() ===
+                placements?.[placementOrder].targetStepCode.trim().toUpperCase()
+            )
+          : undefined;
+      const step =
+        form.layoutType === 1
+          ? (destination ?? stepBySection.get(section.id) ?? firstStep)
+          : registrationPage;
+      return { section, step, order: destination ? 2 : source ? 0 : 1, placementOrder };
+    });
+  const sharedSteps = new Set(
+    placedSections.filter(({ section }) => sourceIds.has(section.id)).map(({ step }) => step.id)
+  );
+  return placedSections
     .sort(
       (left, right) =>
-        Number(sourceIds.has(right.id)) - Number(sourceIds.has(left.id)) ||
-        left.displayOrder - right.displayOrder
+        left.order - right.order ||
+        (left.order === 2
+          ? left.placementOrder - right.placementOrder
+          : left.section.displayOrder - right.section.displayOrder)
     )
-    .map((section, displayOrder) => {
-      const step =
-        form.layoutType === 1 ? (stepBySection.get(section.id) ?? firstStep) : registrationPage;
+    .map(({ section, step }, displayOrder) => {
       const base = baseById.get(section.id);
-      const sharesFirstStep = step === firstStep && sourceIds.size > 0;
+      const shared = sharedSteps.has(step.id);
       // Each form's visibility stays scoped to its own sections inside the shared step.
       const sectionRule = base ? base.visibilityRuleJson : section.visibilityRuleJson;
-      const ownStepRule = sharesFirstStep && base ? step.visibilityRuleJson?.trim() : undefined;
+      const ownStepRule = shared && base ? step.visibilityRuleJson?.trim() : undefined;
       const visibilityRuleJson = ownStepRule
         ? sectionRule?.trim()
           ? `{"operator":"ALL","conditions":[${sectionRule},${ownStepRule}]}`
@@ -240,7 +314,7 @@ function placeQuestionsWithinRegistrationSteps(
         stepCode: step.code,
         stepName: step.name,
         stepDisplayOrder: step.displayOrder,
-        stepVisibilityRuleJson: sharesFirstStep ? null : (step.visibilityRuleJson ?? null),
+        stepVisibilityRuleJson: shared ? null : (step.visibilityRuleJson ?? null),
         visibilityRuleJson,
       };
     });

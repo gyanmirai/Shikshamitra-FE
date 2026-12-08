@@ -14,7 +14,6 @@ import { AdmissionFormPublishDialog } from '../admission-form-publish-dialog';
 const query = vi.hoisted(() => ({ data: null as AdmissionForm | null, isError: false }));
 const publication = vi.hoisted(() => ({ validate: vi.fn(), publish: vi.fn() }));
 const saving = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), version: vi.fn(), clone: vi.fn() }));
-const deletion = vi.hoisted(() => ({ remove: vi.fn() }));
 const freshForm = vi.hoisted(() => ({ load: vi.fn() }));
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }));
 const navigation = vi.hoisted(() => ({ push: vi.fn() }));
@@ -37,7 +36,6 @@ vi.mock('src/redux/student/admissions/admission-forms-api', () => {
     useLazyGetAdmissionFormQuery: () => [freshForm.load],
     useCloneAdmissionFormMutation: () => [saving.clone, { isLoading: false }],
     useCreateAdmissionFormMutation: () => [saving.create, { isLoading: false }],
-    useDeleteAdmissionFormMutation: () => [deletion.remove, { isLoading: false }],
     useUpdateAdmissionFormMutation: () => [saving.update, { isLoading: false }],
     usePublishAdmissionFormMutation: () => [publication.publish, { isLoading: false }],
     useArchiveAdmissionFormMutation: mutation,
@@ -597,121 +595,4 @@ describe('useFormListActions editor mode', () => {
     expect(result.current.editingError).toBe(true);
   });
 
-  it('keeps the delete confirmation open and explains a rejected dependency', async () => {
-    deletion.remove.mockReturnValue({
-      unwrap: () =>
-        Promise.reject(
-          Object.assign(new Error('Form in use'), {
-            data: {
-              errorCode: 'Admissions.FormInUse',
-              detail: 'Cannot delete this draft: it is linked to 1 offering.',
-            },
-          })
-        ),
-    });
-    const { result } = renderHook(() => useFormListActions());
-
-    act(() =>
-      result.current.requestDelete({ id: 'draft', concurrencyStamp: 'current' } as AdmissionForm)
-    );
-    await act(async () => {
-      await result.current.confirmDelete();
-    });
-
-    expect(freshForm.load).toHaveBeenCalledWith('draft', false);
-    expect(freshForm.load.mock.results[0].value.unsubscribe).toHaveBeenCalledOnce();
-    expect(deletion.remove).toHaveBeenCalledWith({ id: 'draft', concurrencyStamp: 'latest' });
-    expect(result.current.pendingDelete?.id).toBe('draft');
-    expect(toast.error).toHaveBeenCalledExactlyOnceWith({
-      message: 'Cannot delete this draft: it is linked to 1 offering.',
-    });
-  });
-
-  it('closes the delete confirmation after a successful draft deletion', async () => {
-    deletion.remove.mockReturnValue({ unwrap: () => Promise.resolve({}) });
-    const { result } = renderHook(() => useFormListActions());
-
-    act(() =>
-      result.current.requestDelete({ id: 'draft', concurrencyStamp: 'current' } as AdmissionForm)
-    );
-    await act(async () => {
-      await result.current.confirmDelete();
-    });
-
-    expect(freshForm.load).toHaveBeenCalledWith('draft', false);
-    expect(deletion.remove).toHaveBeenCalledWith({ id: 'draft', concurrencyStamp: 'latest' });
-    expect(result.current.pendingDelete).toBeNull();
-    expect(toast.success).toHaveBeenCalledWith({
-      message: 'Admission form draft deleted successfully',
-    });
-  });
-
-  it('does not delete when the fresh form has no concurrency stamp', async () => {
-    freshForm.load.mockReturnValue({
-      unwrap: () => Promise.resolve({ id: 'draft', status: 0, concurrencyStamp: '' }),
-      unsubscribe: vi.fn(),
-    });
-    const { result } = renderHook(() => useFormListActions());
-
-    act(() =>
-      result.current.requestDelete({ id: 'draft', concurrencyStamp: 'old' } as AdmissionForm)
-    );
-    await act(async () => {
-      await result.current.confirmDelete();
-    });
-
-    expect(deletion.remove).not.toHaveBeenCalled();
-    expect(result.current.pendingDelete?.id).toBe('draft');
-    expect(toast.error).toHaveBeenCalledWith({ message: expect.stringContaining('Unable to verify the latest form version') });
-  });
-
-  it('keeps confirmation open and blocks repeated actions while checking the latest version', async () => {
-    let resolveForm!: (value: unknown) => void;
-    freshForm.load.mockReturnValue({
-      unwrap: () =>
-        new Promise((resolve) => {
-          resolveForm = resolve;
-        }),
-      unsubscribe: vi.fn(),
-    });
-    deletion.remove.mockReturnValue({ unwrap: () => Promise.resolve({}) });
-    const { result } = renderHook(() => useFormListActions());
-    act(() =>
-      result.current.requestDelete({ id: 'draft', concurrencyStamp: 'old' } as AdmissionForm)
-    );
-    let pending!: Promise<boolean>;
-    act(() => {
-      pending = result.current.confirmDelete();
-    });
-
-    expect(result.current.deleting).toBe(true);
-    act(() => result.current.clearPendingDelete());
-    await act(async () => {
-      await result.current.confirmDelete();
-    });
-    expect(result.current.pendingDelete?.id).toBe('draft');
-    expect(freshForm.load).toHaveBeenCalledOnce();
-
-    await act(async () => {
-      resolveForm({ id: 'draft', status: 0, concurrencyStamp: 'latest' });
-      await pending;
-    });
-    expect(deletion.remove).toHaveBeenCalledOnce();
-  });
-
-  it('does not delete a draft that was published before confirmation', async () => {
-    freshForm.load.mockReturnValue({
-      unwrap: () => Promise.resolve({ id: 'draft', status: 1, concurrencyStamp: 'latest' }),
-      unsubscribe: vi.fn(),
-    });
-    const { result } = renderHook(() => useFormListActions());
-    act(() =>
-      result.current.requestDelete({ id: 'draft', concurrencyStamp: 'old' } as AdmissionForm)
-    );
-    await act(async () => {
-      await result.current.confirmDelete();
-    });
-    expect(deletion.remove).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalledWith({ message: expect.stringContaining('Only a draft') });
-  });
 });

@@ -4,7 +4,10 @@ import type { RootState } from 'src/redux/store';
 import type { Standards } from 'src/types/school';
 import type { IParams } from 'src/components/customizabaleTable/types';
 import type { AdmissionCycle } from 'src/redux/student/admissions/admission-cycles-api';
-import type { AdmissionOfferingListInput } from 'src/redux/student/admissions/admission-offerings-api';
+import type {
+  AdmissionOfferingListItem,
+  AdmissionOfferingListInput,
+} from 'src/redux/student/admissions/admission-offerings-api';
 
 import { useSelector } from 'react-redux';
 import { useState, useEffect } from 'react';
@@ -70,6 +73,7 @@ export function useAdmissionOfferingsScreen() {
   const selectedCycleId = filterState.filters.admissionCycleId;
   const updateFilters = filterState.update;
   const [selectedCycleHint, setSelectedCycleHint] = useState<AdmissionCycle | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
   const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
   const cycleListQuery = useGetAdmissionCyclesQuery({ maxResultCount: 100, skipCount: 0 });
   const listedCycles = (cycleListQuery.data?.items ?? []).filter((item) => item.status !== 3);
@@ -286,6 +290,7 @@ export function useAdmissionOfferingsScreen() {
     offeringsQuery.isFetching ||
     offeringsQuery.isError ||
     actions.commanding ||
+    deleteId ||
     actions.pendingAction ||
     actions.dialogMode ||
     actions.bulkOpen ||
@@ -317,6 +322,9 @@ export function useAdmissionOfferingsScreen() {
     applyTableFilters,
     selectCycle,
     ...actions,
+    deleteId,
+    requestDelete: (row: AdmissionOfferingListItem) => setDeleteId(row.id),
+    closeDelete: () => setDeleteId(null),
     showCreatedOfferings,
     bulkActivation,
     bulkActivationDisabled,

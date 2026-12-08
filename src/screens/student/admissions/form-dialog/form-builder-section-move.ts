@@ -1,6 +1,7 @@
 import type { CreateUpdateAdmissionForm } from 'src/redux/student/admissions/admission-forms-api';
 
 import { isLockedInquiryField } from './inquiry-default-fields';
+import { getCoreFieldDestinationError } from './form-builder-field-move';
 import { getSectionStepId, getAdmissionFormStepGroups } from './form-step-groups';
 
 export function getSectionMoveDestinations(form: CreateUpdateAdmissionForm, sectionId: string) {
@@ -11,7 +12,6 @@ export function getSectionMoveDestinations(form: CreateUpdateAdmissionForm, sect
   const hasCoreFields = section.fields.some((field) =>
     isLockedInquiryField(form.purpose, field, form.coreFieldPolicyVersion)
   );
-  if (hasCoreFields) return [];
   return getAdmissionFormStepGroups(form.sections).flatMap((step, index) =>
     step.id === getSectionStepId(section)
       ? []
@@ -20,7 +20,9 @@ export function getSectionMoveDestinations(form: CreateUpdateAdmissionForm, sect
             value: step.id,
             label: `Step ${index + 1} · ${step.name}`,
             group: '',
-            reason: '',
+            reason: hasCoreFields
+              ? (getCoreFieldDestinationError({ ...section, stepId: step.id }, form.sections) ?? '')
+              : '',
           },
         ]
   );
@@ -39,6 +41,7 @@ export function moveBuilderSection(
 
   const steps = getAdmissionFormStepGroups(form.sections);
   const sectionOrders = form.sections.map((item) => item.displayOrder).sort((a, b) => a - b);
+  const hasLegacySlot = sectionOrders[0] < 0;
   return steps
     .filter((group) => group.id !== getSectionStepId(section) || group.sections.length > 1)
     .flatMap((group, stepIndex) => {
@@ -62,5 +65,5 @@ export function moveBuilderSection(
         },
       ];
     })
-    .map((item, index) => ({ ...item, displayOrder: sectionOrders[index] }));
+    .map((item, index) => ({ ...item, displayOrder: hasLegacySlot ? index : sectionOrders[index] }));
 }

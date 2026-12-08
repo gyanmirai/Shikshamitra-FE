@@ -20,7 +20,6 @@ import {
   useCloneAdmissionOfferingMutation,
   useCreateAdmissionOfferingMutation,
   useUpdateAdmissionOfferingMutation,
-  useDeleteAdmissionOfferingMutation,
   useActivateAdmissionOfferingMutation,
   useDeactivateAdmissionOfferingMutation,
 } from 'src/redux/student/admissions/admission-offerings-api';
@@ -34,7 +33,7 @@ import { getOfferingConfigurationAccess } from './admission-offering-configurati
 
 export type OfferingDialogMode = 'create' | 'edit' | 'clone';
 export type PendingOfferingAction = {
-  type: 'activate' | 'deactivate' | 'delete';
+  type: 'activate' | 'deactivate';
   row: AdmissionOfferingListItem;
 } | null;
 
@@ -50,7 +49,6 @@ export function useAdmissionOfferingActions(
   const [cloneOffering, cloneState] = useCloneAdmissionOfferingMutation();
   const [activateOffering, activateState] = useActivateAdmissionOfferingMutation();
   const [deactivateOffering, deactivateState] = useDeactivateAdmissionOfferingMutation();
-  const [deleteOffering, deleteState] = useDeleteAdmissionOfferingMutation();
   const [dialogMode, setDialogMode] = useState<OfferingDialogMode | null>(null);
   const [selected, setSelected] = useState<AdmissionOffering | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
@@ -205,7 +203,6 @@ export function useAdmissionOfferingActions(
       const input = { id: detail.id, concurrencyStamp: detail.concurrencyStamp };
       if (pendingAction.type === 'activate') await activateOffering(input).unwrap();
       if (pendingAction.type === 'deactivate') await deactivateOffering(input).unwrap();
-      if (pendingAction.type === 'delete') await deleteOffering(input).unwrap();
       shikshaMitraToast.success({ message: `Offering ${pendingAction.type}d successfully` });
       setPendingAction(null);
     } catch (error) {
@@ -248,11 +245,7 @@ export function useAdmissionOfferingActions(
     },
     loadingDetail,
     saving: createState.isLoading || updateState.isLoading || cloneState.isLoading,
-    commanding:
-      commandBusy.value ||
-      activateState.isLoading ||
-      deactivateState.isLoading ||
-      deleteState.isLoading,
+    commanding: commandBusy.value || activateState.isLoading || deactivateState.isLoading,
     permissions,
     cancelDetailRequest,
     openCreate: () => {
@@ -318,11 +311,6 @@ export function useAdmissionOfferingActions(
           }
         })();
       }
-    },
-    requestDelete: (row: AdmissionOfferingListItem) => {
-      if (commandLock.current) return;
-      stopRequirementsCheck();
-      setPendingAction({ type: 'delete', row });
     },
     cancelAction: () => {
       if (!commandLock.current) {

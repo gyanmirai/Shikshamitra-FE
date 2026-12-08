@@ -8,6 +8,7 @@ import { fNumber, fPercent } from 'src/utils/format-number';
 import { EmptyContent } from 'src/components/empty-content';
 import { CustomDateRangePicker } from 'src/components/custom-date-range-picker';
 import { toDateOnly, parseDateOnly, formatDateOnly } from 'src/utils/date-only';
+import { attendanceLiveRegisterHref } from 'src/constants/attendance-report-links';
 import { Box, Stack, Button, Skeleton, Typography, useMediaQuery } from '@mui/material';
 import { useGetTeacherStudentDashboardTrendQuery } from 'src/redux/student/dashboard/student-module-dashboard-api';
 
@@ -97,7 +98,7 @@ export function TeacherDashboardTrend({
             />
           </Box>
           <DashboardWorkspaceLink
-            href={trend?.reportHref || undefined}
+            href={trend?.reportHref ? attendanceLiveRegisterHref(trend.reportHref) : undefined}
             label="View attendance report"
             text="View report"
             icon="mdi:arrow-right"
@@ -122,7 +123,7 @@ export function TeacherDashboardTrend({
             {trend.belowTargetHref ? (
               <Button
                 component={Link}
-                href={trend.belowTargetHref}
+                href={attendanceLiveRegisterHref(trend.belowTargetHref)}
                 prefetch={false}
                 color="inherit"
                 size="small"

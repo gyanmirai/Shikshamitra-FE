@@ -42,7 +42,6 @@ import {
   useCloneAdmissionCycleMutation,
   useCreateAdmissionCycleMutation,
   useUpdateAdmissionCycleMutation,
-  useDeleteAdmissionCycleMutation,
   useReopenAdmissionCycleMutation,
   useArchiveAdmissionCycleMutation,
   usePublishAdmissionCycleMutation,
@@ -60,13 +59,13 @@ import { getCycleNameError } from './cycle-dialog/cycle-name-error';
 import { AdmissionNumberingDrawer } from './admission-numbering-dialog';
 import { useAdmissionCycleFilters } from './use-admission-cycle-filters';
 import { AdmissionCycleActionDialog } from './admission-cycle-action-dialog';
+import { AdmissionSettingsDeleteDialog } from './admission-settings-delete-dialog';
 import { AdmissionCycleConfigurationDialog } from './admission-cycle-configuration-dialog';
 import { cycleColumnFilters, serializeCycleColumnFilters } from './admission-cycle-column-filters';
 import {
   canEditCycle,
   windowLabels,
   canCloseCycle,
-  canDeleteCycle,
   canReopenCycle,
   canArchiveCycle,
   canPublishCycle,
@@ -100,6 +99,7 @@ export default function AdmissionCyclesScreen() {
   const [editingCycle, setEditingCycle] = useState<AdmissionCycle | null>(null);
   const [actionCycle, setActionCycle] = useState<AdmissionCycle | null>(null);
   const [guardedAction, setGuardedAction] = useState<CycleGuardedAction | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
   const [configurationMode, setConfigurationMode] = useState<CycleConfigurationMode | null>(null);
   const [publishValidation, setPublishValidation] = useState<AdmissionCycleValidation | null>(null);
   const [publishValidationError, setPublishValidationError] = useState<string | null>(null);
@@ -196,13 +196,12 @@ export default function AdmissionCyclesScreen() {
   const [closeCycle, { isLoading: closing }] = useCloseAdmissionCycleMutation();
   const [reopenCycle, { isLoading: reopening }] = useReopenAdmissionCycleMutation();
   const [archiveCycle, { isLoading: archiving }] = useArchiveAdmissionCycleMutation();
-  const [deleteCycle, { isLoading: deleting }] = useDeleteAdmissionCycleMutation();
   const [cloneCycle, { isLoading: cloning }] = useCloneAdmissionCycleMutation();
   const [updateWindow, { isLoading: updatingWindow }] = useUpdateAdmissionCycleWindowMutation();
   const [scheduleCycle, { isLoading: scheduling }] = useScheduleAdmissionCycleMutation();
   const [validateCycle] = useValidateAdmissionCycleMutation();
 
-  const actionBusy = publishing || closing || reopening || archiving || deleting;
+  const actionBusy = publishing || closing || reopening || archiving;
   const configurationBusy = cloning || updatingWindow || scheduling;
 
   const openEditCycle = (cycle: AdmissionCycle) => {
@@ -273,20 +272,14 @@ export default function AdmissionCyclesScreen() {
         await closeCycle({ id: actionCycle.id, body: payload }).unwrap();
       } else if (guardedAction === 'reopen') {
         await reopenCycle({ id: actionCycle.id, body: payload }).unwrap();
-      } else if (guardedAction === 'archive') {
-        await archiveCycle({ id: actionCycle.id, body: payload }).unwrap();
       } else {
-        await deleteCycle({
-          id: actionCycle.id,
-          concurrencyStamp: actionCycle.concurrencyStamp,
-        }).unwrap();
+        await archiveCycle({ id: actionCycle.id, body: payload }).unwrap();
       }
       const successMessages: Record<CycleGuardedAction, string> = {
         publish: 'Admission cycle published',
         close: 'Admission cycle closed',
         reopen: 'Admission cycle reopened',
         archive: 'Admission cycle archived',
-        delete: 'Unused draft deleted',
       };
       shikshaMitraToast.success({ message: successMessages[guardedAction] });
       closeGuardedDialog();
@@ -457,13 +450,10 @@ export default function AdmissionCyclesScreen() {
                 {
                   id: 'delete',
                   label: 'Delete',
+                  ariaLabel: `Delete ${cycle.name}`,
                   icon: 'solar:trash-bin-trash-bold',
-                  color: canDeleteCycle(cycle) ? 'error.main' : 'text.disabled',
-                  disabled: !canDeleteCycle(cycle),
-                  tooltip: cycle.status === 1
-                    ? 'Published cycles cannot be deleted. Only unused drafts can be deleted.'
-                    : !canDeleteCycle(cycle) ? 'Only unused draft admission cycles can be deleted.' : undefined,
-                  onClick: () => openGuardedAction('delete', cycle),
+                  color: 'error.main',
+                  onClick: () => setDeleteId(cycle.id),
                 },
               ]
             : []),
@@ -539,7 +529,7 @@ export default function AdmissionCyclesScreen() {
         editorOpen={
           editDialog.value ||
           numberingDrawer.value ||
-          Boolean(guardedAction) ||
+          Boolean(guardedAction || deleteId) ||
           Boolean(configurationMode)
         }
         busy={creating || updating || actionBusy || configurationBusy}
@@ -803,6 +793,12 @@ export default function AdmissionCyclesScreen() {
         }}
         onConfirm={confirmConfiguration}
       />
+      {canDelete && deleteId && (
+        <AdmissionSettingsDeleteDialog
+          target={{ id: deleteId, kind: 'cycle' }}
+          onClose={() => setDeleteId(null)}
+        />
+      )}
     </Box>
   );
 }

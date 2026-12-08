@@ -27,12 +27,12 @@ import { readOnboardingDashboardQueue } from 'src/utils/student-dashboard-drilld
 import { useStudentDrawerExit } from 'src/screens/student/components/use-student-drawer-exit';
 import { Box, Stack, Button, Skeleton, TextField, Typography, DialogActions } from '@mui/material';
 import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
+import { StudentDivisionChangeDialog } from 'src/screens/student/studentProfile/student-division-change-dialog';
+import { useGetRollNumberBatchContextQuery } from 'src/redux/student/onboarding/student-roll-number-batches-api';
 import {
   readAcademicFilterIds,
   academicClassFilterInput,
 } from 'src/utils/student-academic-filter-query';
-import { StudentDivisionChangeDialog } from 'src/screens/student/studentProfile/student-division-change-dialog';
-import { useGetRollNumberBatchContextQuery } from 'src/redux/student/onboarding/student-roll-number-batches-api';
 import {
   useGetStudentOnboardingCaseQuery,
   useGetStudentOnboardingCasesQuery,
@@ -59,6 +59,11 @@ import {
   getStudentSetupRollAutoTargets,
   getStudentSetupAssignmentValue,
 } from './student-setup-assignment-model';
+import {
+  type ReadinessFilters,
+  StudentSetupMoreFilters,
+  StudentSetupFilterChips,
+} from './student-setup-readiness-filters';
 import {
   mapOnboardingCaseToItem,
   type StudentOnboardingItem,
@@ -292,11 +297,28 @@ export default function StudentSetupScreen() {
   const searchTerm = searchParams.get('search') ?? '';
   const [refreshReadiness, refreshReadinessState] = useRefreshStudentOnboardingReadinessMutation();
   const [activateOnboarding, activateOnboardingState] = useActivateStudentOnboardingMutation();
+  const today = activeView === 'readiness' && searchParams.get('today') === 'true';
+  const originalsPending =
+    activeView === 'readiness' && searchParams.get('originalsPending') === 'true';
+  const readinessFilters = { today, originalsPending };
   const hasWorklistFilters =
     Boolean(
       readAcademicFilterIds(selectedStandardId).length ||
       readAcademicFilterIds(selectedDivisionId).length
-    ) || Boolean(placementDivisionId);
+    ) || Boolean(placementDivisionId) || today || originalsPending;
+
+  const applyReadinessFilters = (values: ReadinessFilters) =>
+    navigate(() => {
+      const next = new URLSearchParams(searchParams.toString());
+      Object.entries(values).forEach(([key, applied]) => {
+        if (applied) next.set(key, 'true');
+        else next.delete(key);
+      });
+      setTablePage(1);
+      setSelectedStudentIds([]);
+      const query = next.toString();
+      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    });
 
   const changeAcademicFilter = useCallback(
     (key: 'board' | 'medium' | 'class' | 'division', value: string) =>
@@ -325,7 +347,9 @@ export default function StudentSetupScreen() {
   const clearWorklistFilters = () =>
     navigate(() => {
       const next = new URLSearchParams(searchParams.toString());
-      ['class', 'division', 'placementDivision'].forEach((key) => next.delete(key));
+      ['class', 'division', 'placementDivision', 'today', 'originalsPending'].forEach((key) =>
+        next.delete(key)
+      );
       if (!dashboardQueue) {
         writeStudentSetupAcademicScope(
           next,
@@ -443,8 +467,8 @@ export default function StudentSetupScreen() {
           ? (selectedStatusOption?.statuses ?? activeStudentSetupStatuses)
           : undefined,
       pendingTask: undefined,
-      enteredToday:
-        activeView === 'readiness' && searchParams.get('today') === 'true' ? true : undefined,
+      enteredToday: today || undefined,
+      physicalOriginalsPending: originalsPending || undefined,
       studentNameFilter: studentNameFilter || undefined,
       studentNameOperator: studentNameFilter ? studentNameOperator : undefined,
       ownerNameFilter: ownerNameFilter || undefined,
@@ -473,8 +497,9 @@ export default function StudentSetupScreen() {
     [
       academicYearId,
       dashboardQueue,
-      searchParams,
       activeView,
+      today,
+      originalsPending,
       selectedBoardId,
       selectedMediumId,
       selectedDivisionId,
@@ -1344,6 +1369,15 @@ export default function StudentSetupScreen() {
             onMediumChange={(value) => changeAcademicFilter('medium', value)}
             onStandardChange={(value) => changeAcademicFilter('class', value)}
             onDivisionChange={(value) => changeAcademicFilter('division', value)}
+            actions={
+              activeView === 'readiness' && (
+                <StudentSetupMoreFilters
+                  values={readinessFilters}
+                  disabled={!academicYearId || interactionBusy}
+                  onApply={applyReadinessFilters}
+                />
+              )
+            }
           />
 
           {filterOptionsQuery.isError && (
@@ -1486,6 +1520,15 @@ export default function StudentSetupScreen() {
                 }
                 onClearWorklistFilters={
                   hasWorklistFilters && academicYearId ? clearWorklistFilters : undefined
+                }
+                toolbarFilters={
+                  (today || originalsPending) && (
+                    <StudentSetupFilterChips
+                      values={readinessFilters}
+                      disabled={interactionBusy}
+                      onApply={applyReadinessFilters}
+                    />
+                  )
                 }
                 onOpen={(id) => navigate(() => openStudentSetup(id))}
                 onOpenTask={(id, view) => navigate(() => openStudentSetup(id, view))}

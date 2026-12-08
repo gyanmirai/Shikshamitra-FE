@@ -9,16 +9,17 @@ import type {
 } from 'src/redux/student/admissions/admission-document-types';
 
 import { useMemo, useState } from 'react';
+import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { formatStr } from 'src/utils/format-time';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useResponsive } from 'src/hooks/use-responsive';
 import { shikshaMitraToast } from 'src/components/toast';
+import { fDateTime, formatStr } from 'src/utils/format-time';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { FormSectionCard } from 'src/components/form-section-card';
-import { Box, Stack, Button, Typography, DialogActions } from '@mui/material';
+import { Stack, Button, Typography, DialogActions } from '@mui/material';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { getDocumentTableFile } from 'src/screens/student/admissions/document-verification/document-table-model';
@@ -60,6 +61,36 @@ const actionLabels: Record<WriteAction, string> = {
   accept: 'Accept document',
   reject: 'Request replacement',
 };
+
+function getOnlineCopyStatus(requirement: AdmissionDocumentRequirement) {
+  if (requirement.status === 'notRequired') return 'notRequired';
+  return getDocumentTableFile(requirement)?.status ??
+    (requirement.status === 'waived' ? 'waived' : 'missing');
+}
+
+function OnlineCopyStatus({ requirement }: { requirement: AdmissionDocumentRequirement }) {
+  if (requirement.collectionMode === 'original' && !getDocumentTableFile(requirement)) {
+    return <Label>Not required</Label>;
+  }
+  return <DocumentStatusLabel status={getOnlineCopyStatus(requirement)} />;
+}
+
+function PhysicalOriginalStatus({ requirement }: { requirement: AdmissionDocumentRequirement }) {
+  if (requirement.physicalOriginalCheckedAt) {
+    const when = fDateTime(requirement.physicalOriginalCheckedAt, formatStr.split.dateTime);
+    return (
+      <Stack alignItems="flex-start" spacing={0.25}>
+        <Label color="success">Checked</Label>
+        <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'normal' }}>
+          {[requirement.physicalOriginalCheckedByName, when].filter(Boolean).join(' · ')}
+        </Typography>
+      </Stack>
+    );
+  }
+  return requirement.physicalOriginalRequired ? <Label color="warning">Pending check</Label> : (
+    <Label>Not required</Label>
+  );
+}
 
 function DocumentWorkspaceActions({
   requirement,
@@ -154,12 +185,18 @@ export function StudentOnboardingDocumentWorkspace({
   disabled,
   readOnly,
   onAction,
+  onCheckOriginal,
+  checkingOriginalCode,
+  checkOriginalDisabled = false,
 }: {
   summary: ApplicationDocumentVerification;
   permissions: Permissions;
   disabled: boolean;
   readOnly: boolean;
   onAction: (action: DocumentAction, requirement: AdmissionDocumentRequirement) => void;
+  onCheckOriginal?: (requirement: AdmissionDocumentRequirement) => void;
+  checkingOriginalCode?: string;
+  checkOriginalDisabled?: boolean;
 }) {
   const [previewCode, setPreviewCode] = useState<string | null>(null);
   const compact = useResponsive('down', 'sm');
@@ -184,6 +221,8 @@ export function StudentOnboardingDocumentWorkspace({
   const complete = required.filter(
     (item) => item.status === 'accepted' || item.status === 'waived'
   ).length;
+  const originals = summary.requirements.filter((item) => item.physicalOriginalRequired);
+  const originalsChecked = originals.filter((item) => item.physicalOriginalCheckedAt).length;
   const locked =
     readOnly ||
     !summary.requirements.some((item) => writeActions(item, permissions, false).length > 0);
@@ -198,27 +237,50 @@ export function StudentOnboardingDocumentWorkspace({
       visible.map((requirement) => ({
         id: requirement.code,
         name: requirement.name,
-        status: requirement.status,
+        status: getOnlineCopyStatus(requirement),
         requirement,
       })),
     [visible]
   );
   const columns = useMemo<IColumn[]>(() => {
+    const checkAction = (requirement: AdmissionDocumentRequirement) => {
+      if (!onCheckOriginal || !permissions.original || !requirement.canCheckPhysicalOriginal)
+        return null;
+      return (
+        <Button
+          size="small"
+          variant="outlined"
+          color="inherit"
+          startIcon={<Iconify icon="mdi:check" width={16} />}
+          aria-label={`Mark original checked for ${requirement.name}`}
+          loading={checkingOriginalCode === requirement.code}
+          disabled={checkOriginalDisabled}
+          onClick={() => onCheckOriginal(requirement)}
+          sx={{ alignSelf: 'flex-start', maxWidth: 1, whiteSpace: 'normal' }}
+        >
+          Mark original checked
+        </Button>
+      );
+    };
     const all: IColumn[] = [
       {
         id: 'name',
         label: 'Document',
         filterType: 'string',
-        minWidth: 180,
+        minWidth: compact ? 144 : 180,
         render: (_, row) => (
           <Stack spacing={0.25}>
             <Typography component="span" variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
               {row.name}
             </Typography>
             {compact && (
-              <Box>
-                <DocumentStatusLabel status={row.requirement.status} />
-              </Box>
+              <Stack spacing={0.75} sx={{ mt: 0.25 }} alignItems="flex-start">
+                <Typography variant="caption" color="text.secondary">Online Copy</Typography>
+                <OnlineCopyStatus requirement={row.requirement} />
+                <Typography variant="caption" color="text.secondary">Physical Original</Typography>
+                <PhysicalOriginalStatus requirement={row.requirement} />
+                {checkAction(row.requirement)}
+              </Stack>
             )}
             {row.requirement.blockers.map((blocker: string) => (
               <Typography key={blocker} variant="caption" color="text.secondary">
@@ -230,17 +292,22 @@ export function StudentOnboardingDocumentWorkspace({
       },
       {
         id: 'status',
-        label: 'Status',
+        label: 'Online Copy',
         filterType: 'enum',
         enumOptions: Object.entries(documentStatusLabels).map(([value, label]) => ({
           value,
           label,
         })),
-        sticky: true,
-        stickyPosition: 'right',
-        width: 90,
-        minWidth: 90,
-        render: (_, row) => <DocumentStatusLabel status={row.requirement.status} />,
+        minWidth: 120,
+        render: (_, row) => <OnlineCopyStatus requirement={row.requirement} />,
+      },
+      {
+        id: 'physicalOriginal',
+        label: 'Physical Original',
+        minWidth: 130,
+        isSort: false,
+        isFilter: false,
+        render: (_, row) => <PhysicalOriginalStatus requirement={row.requirement} />,
       },
       {
         id: 'actions',
@@ -250,32 +317,44 @@ export function StudentOnboardingDocumentWorkspace({
         excludeFromExport: true,
         sticky: true,
         stickyPosition: 'right',
-        width: 116,
-        minWidth: 116,
+        width: compact ? 116 : 176,
+        minWidth: compact ? 116 : 176,
         cellSx: { px: 0.5 },
         headerSx: { px: 0.5 },
         align: 'left',
         render: (_, row) => (
-          <DocumentWorkspaceActions
-            requirement={row.requirement}
-            permissions={permissions}
-            disabled={disabled}
-            readOnly={readOnly}
-            onAction={onAction}
-            onView={() => setPreviewCode(row.requirement.code)}
-            onHistory={() => setHistoryCode(row.requirement.code)}
-          />
+          <Stack spacing={0.5} alignItems="flex-start">
+            {!compact && checkAction(row.requirement)}
+            <DocumentWorkspaceActions
+              requirement={row.requirement}
+              permissions={permissions}
+              disabled={disabled || checkOriginalDisabled}
+              readOnly={readOnly}
+              onAction={onAction}
+              onView={() => setPreviewCode(row.requirement.code)}
+              onHistory={() => setHistoryCode(row.requirement.code)}
+            />
+          </Stack>
         ),
       },
     ];
-    return all.filter((column) => !compact || column.id !== 'status');
-  }, [permissions, disabled, readOnly, onAction, compact]);
+    return all.filter((column) => !compact || ['name', 'actions'].includes(column.id));
+  }, [permissions, disabled, readOnly, onAction, compact, onCheckOriginal, checkingOriginalCode, checkOriginalDisabled]);
   return (
     <Stack spacing={1} sx={{ minWidth: 0 }}>
-      {required.length > 0 && (
-        <Typography variant="caption" color="text.secondary" sx={{ alignSelf: 'flex-end' }}>
-          {complete} of {required.length} required documents resolved
-        </Typography>
+      {(required.length > 0 || originals.length > 0) && (
+        <Stack direction="row" justifyContent="flex-end" gap={1} useFlexGap flexWrap="wrap">
+          {required.length > 0 && (
+            <Typography variant="caption" color="text.secondary">
+              {complete} of {required.length} required documents resolved
+            </Typography>
+          )}
+          {originals.length > 0 && (
+            <Typography variant="caption" color="text.secondary">
+              {originalsChecked} of {originals.length} originals checked
+            </Typography>
+          )}
+        </Stack>
       )}
       {summary.policy?.requireIndependentReview && (
         <Typography variant="caption" color="text.secondary">

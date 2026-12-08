@@ -815,9 +815,9 @@ describe('AdmissionFeeSelectionPanel', () => {
     expect(mocks.save).not.toHaveBeenCalled();
   });
 
-  it('shows the saved deferral reason in historical review without collection actions', () => {
+  it('summarizes a completed payment with no selection and keeps the saved deferral collapsed', () => {
     setRead({
-      ...selected,
+      ...base,
       feeCollectionDeferral: {
         stageId: 'payment',
         reason: 'Parent will pay after confirmation.',
@@ -825,12 +825,44 @@ describe('AdmissionFeeSelectionPanel', () => {
         deferredBy: 'staff',
       },
     });
-    renderPanel({ readOnly: true, onCollectLater: vi.fn() });
+    renderPanel({
+      compact: true,
+      readOnly: true,
+      completionStageId: 'payment',
+      completionReason: 'Parent will pay after confirmation.',
+      onCollectLater: vi.fn(),
+    });
+    expect(screen.getByText('Not selected')).toBeVisible();
+    expect(screen.getByText('Deferred to Onboarding')).toBeVisible();
+    expect(screen.queryByText('No Fee Structure Selected')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Fee Structure Selection Is Managed In/i)).not.toBeInTheDocument();
+    const details = screen.getByRole('button', { name: /Deferral details/i });
+    expect(details).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByText('Parent will pay after confirmation.')).not.toBeVisible();
+    fireEvent.click(details);
+    expect(details).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('Parent will pay after confirmation.')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Collect in Onboarding' })).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Test collection dialog' })
     ).not.toBeInTheDocument();
+  });
+
+  it('keeps the confirmed fee structure and omits a deferral belonging to another stage', () => {
+    setRead({
+      ...selected,
+      feeCollectionDeferral: {
+        stageId: 'another-payment',
+        reason: 'Later payment stage only',
+        deferredAt: '2026-10-14T10:00:00Z',
+        deferredBy: 'staff',
+      },
+    });
+    renderPanel({ compact: true, readOnly: true, completionStageId: 'payment' });
+    expect(screen.getByText(/Class one fees/)).toBeVisible();
+    expect(screen.queryByText('Deferred to Onboarding')).not.toBeInTheDocument();
+    expect(screen.queryByText('Later payment stage only')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Deferral details/i })).not.toBeInTheDocument();
   });
 
   it.each(['empty', 'available', 'loading', 'error'])(

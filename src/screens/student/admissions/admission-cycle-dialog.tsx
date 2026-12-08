@@ -24,7 +24,7 @@ import { CycleDetailsFields } from './cycle-dialog/cycle-details-fields';
 import { useAdmissionCycleForm } from './cycle-dialog/use-admission-cycle-form';
 import {
   getAdmissionCycleToday,
-  getAdmissionCycleMinimumDate,
+  getAdmissionCycleEarliestOpeningDate,
 } from './cycle-dialog/cycle-date-limits';
 
 export type AdmissionCycleDialogProps = {
@@ -72,12 +72,11 @@ export function AdmissionCycleDialog({
     const message = [...new Set(Object.values(errors).filter(Boolean))].join(' ');
     if (message) shikshaMitraToast.error({ message });
   }, [open, errors, submitCount, isSubmitting, isValidating]);
-  const yearMinimum =
+  const earliestOpening =
     !editingCycle && !academicYearsLoading && !academicYearsError
-      ? getAdmissionCycleMinimumDate(academicYears, formik.values.academicYearId)
+      ? getAdmissionCycleEarliestOpeningDate(academicYears, formik.values.academicYearId)
       : undefined;
   const today = getAdmissionCycleToday();
-  const minimumDate = yearMinimum && yearMinimum > today ? yearMinimum : today;
   const closeWithoutSaving = () => {
     formik.resetForm();
     onClose();
@@ -117,7 +116,7 @@ export function AdmissionCycleDialog({
         <FormSectionCard
           title="Cycle Details"
           icon={GlobalIcons.admissionDetails}
-          descriptionTooltip="Set the academic year and dates when applicants can submit. New cycles remain drafts until published."
+          descriptionTooltip="For a new cycle, applications can open up to one year before the academic year starts. New cycles remain drafts until published."
         >
           <Grid container spacing={1.5}>
             <CycleDetailsFields
@@ -129,8 +128,9 @@ export function AdmissionCycleDialog({
             />
             <CycleDateFields
               formik={formik}
-              minimumDate={minimumDate}
-              disabled={saving || (!editingCycle && !yearMinimum)}
+              minimumOpeningDate={earliestOpening ?? today}
+              minimumClosingDate={today}
+              disabled={saving || (!editingCycle && !earliestOpening)}
             />
           </Grid>
         </FormSectionCard>

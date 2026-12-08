@@ -4,19 +4,28 @@ import { DndContext } from '@dnd-kit/core';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
 
 import { FormBuilderProperties } from './form-builder-properties';
 import { FormBuilderCanvas } from './components/form-builder-canvas';
-import { newField, getAdmissionFormInitialValues, getBlankAdmissionFormInitialValues } from './form-dialog-model';
+import {
+  newField,
+  getAdmissionFormInitialValues,
+  getBlankAdmissionFormInitialValues,
+} from './form-dialog-model';
 
 vi.mock('src/components/iconify', () => ({ Iconify: () => <span aria-hidden="true" /> }));
 vi.mock('src/redux/student/admissions/admission-forms-api', () => ({
   useGetAdmissionFormSystemFieldsQuery: () => ({ data: [], isLoading: false, isError: false }),
 }));
 
-function renderLockedCanvas(stepper = false, settings = false, purpose: 0 | 1 = 0, saved?: ReturnType<typeof getBlankAdmissionFormInitialValues>) {
+function renderLockedCanvas(
+  stepper = false,
+  settings = false,
+  purpose: 0 | 1 = 0,
+  saved?: ReturnType<typeof getBlankAdmissionFormInitialValues>
+) {
   const form = saved ?? getBlankAdmissionFormInitialValues(purpose);
   form.supportedLanguages = ['en', 'hi'];
   form.layoutType = stepper ? 1 : 0;
@@ -52,20 +61,23 @@ function renderLockedCanvas(stepper = false, settings = false, purpose: 0 | 1 = 
   );
 }
 
-it('shows Inquiry field locks and keeps ordinary field actions', async () => {
+it('offers Inquiry layout actions while protecting core deletion', async () => {
   renderLockedCanvas();
-  expect(screen.getByRole('button', { name: 'Locked First name Field' })).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Locked Parent name Field' })).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Locked Parent contact number Field' })).toBeVisible();
-  expect(
-    screen.queryByRole('button', { name: 'Actions For First Name field' })
-  ).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Reorder First name' })).toBeNull();
-  expect(screen.getByRole('button', { name: 'View First name Field' })).toBeEnabled();
+  const user = userEvent.setup();
+  expect(screen.getByRole('button', { name: 'Reorder First name' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Reorder Parent name' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Reorder Parent contact number' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Reorder Student Details' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Edit First name Field' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Edit School notes Field' })).toBeEnabled();
-  await userEvent
-    .setup()
-    .click(screen.getByRole('button', { name: 'More Actions For Student Details Section' }));
+  const menu = screen.getByRole('button', { name: 'Actions For First name field' });
+  await user.click(menu);
+  expect(screen.getByRole('menuitem', { name: 'Move to' })).toBeEnabled();
+  expect(screen.getByRole('menuitem', { name: 'Delete' })).toHaveAttribute('aria-disabled', 'true');
+  await user.keyboard('{Escape}');
+  await user.click(
+    screen.getByRole('button', { name: 'More Actions For Student Details Section' })
+  );
   expect(screen.getByRole('button', { name: 'Delete Student Details Section' })).toBeDisabled();
 });
 
@@ -79,21 +91,61 @@ it('blocks step deletion containing locked fields', async () => {
   ).toHaveLength(7);
 });
 
-it('makes all core field settings read-only, including labels and translations', () => {
-  renderLockedCanvas(false, true);
-  expect(screen.getByText('Core Field')).toBeVisible();
-  expect(screen.queryByRole('textbox', { name: /Field Label/ })).toBeNull();
+it.each([0, 1] as const)('edits copy for protected fields on form type %s', (purpose) => {
+  const form = getBlankAdmissionFormInitialValues(purpose);
+  form.defaultLanguage = 'hi';
+  renderLockedCanvas(false, true, purpose, form);
+
+  expect(screen.getByRole('combobox', { name: 'Field Type' })).toHaveAttribute(
+    'aria-disabled',
+    'true'
+  );
+  expect(screen.getByRole('switch', { name: 'Required Field' })).toBeDisabled();
   expect(screen.queryByRole('tab', { name: 'Rules' })).toBeNull();
-  expect(screen.getByText(/This system field is locked/)).toBeVisible();
+  expect(screen.queryByRole('textbox', { name: 'Default Value' })).toBeNull();
+
+  fireEvent.change(screen.getByDisplayValue('First name'), { target: { value: 'Your name' } });
+  fireEvent.change(screen.getByDisplayValue('प्रथम नाम'), { target: { value: 'बच्चे का नाम' } });
+  fireEvent.change(screen.getAllByRole('textbox', { name: 'Placeholder' })[1], {
+    target: { value: 'नाम लिखें' },
+  });
+  fireEvent.change(screen.getAllByRole('textbox', { name: 'Help Text' })[1], {
+    target: { value: 'जन्म प्रमाणपत्र के अनुसार' },
+  });
+  fireEvent.change(screen.getAllByRole('textbox', { name: 'Required / Validation Message' })[1], {
+    target: { value: 'बच्चे का नाम लिखें' },
+  });
+  const field = JSON.parse(screen.getByTestId('form-values').textContent ?? '{}').sections[0]
+    .fields[0];
+  expect(field).toMatchObject({
+    label: 'Your name',
+    bindingKey: 'Applicant.FirstName',
+    fieldType: 0,
+    required: true,
+    translations: {
+      hi: {
+        label: 'बच्चे का नाम',
+        placeholder: 'नाम लिखें',
+        helpText: 'जन्म प्रमाणपत्र के अनुसार',
+        validationMessage: 'बच्चे का नाम लिखें',
+      },
+    },
+  });
 });
 
-it('protects Registration core fields and their containing section', async () => {
+it('offers Registration core layout actions while protecting deletion', async () => {
   renderLockedCanvas(false, false, 1);
-  expect(screen.getByRole('button', { name: 'Locked First name Field' })).toBeVisible();
-  expect(screen.getByRole('button', { name: 'View First name Field' })).toBeEnabled();
-  await userEvent
-    .setup()
-    .click(screen.getByRole('button', { name: 'More Actions For Student Details Section' }));
+  const user = userEvent.setup();
+  expect(screen.getByRole('button', { name: 'Reorder First name' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Reorder Student Details' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Edit First name Field' })).toBeEnabled();
+  await user.click(screen.getByRole('button', { name: 'Actions For First name field' }));
+  expect(screen.getByRole('menuitem', { name: 'Move to' })).toBeEnabled();
+  expect(screen.getByRole('menuitem', { name: 'Delete' })).toHaveAttribute('aria-disabled', 'true');
+  await user.keyboard('{Escape}');
+  await user.click(
+    screen.getByRole('button', { name: 'More Actions For Student Details Section' })
+  );
   expect(screen.getByRole('button', { name: 'Delete Student Details Section' })).toBeDisabled();
 });
 
@@ -110,9 +162,10 @@ it('retains core ownership after a renamed label is saved and reopened', async (
     purpose: 0,
   } as Parameters<typeof getAdmissionFormInitialValues>[0]);
   renderLockedCanvas(false, false, 0, saved);
-  expect(screen.getByRole('button', { name: 'Locked Child given name Field' })).toBeVisible();
-  expect(screen.getByRole('button', { name: 'View Child given name Field' })).toBeEnabled();
-  expect(screen.queryByRole('button', { name: 'Reorder Child given name' })).toBeNull();
-  await user.click(screen.getByRole('button', { name: 'More Actions For Student Details Section' }));
+  expect(screen.getByRole('button', { name: 'Edit Child given name Field' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Reorder Child given name' })).toBeEnabled();
+  await user.click(
+    screen.getByRole('button', { name: 'More Actions For Student Details Section' })
+  );
   expect(screen.getByRole('button', { name: 'Delete Student Details Section' })).toBeDisabled();
 });

@@ -9,8 +9,8 @@ import type {
   ApplicationDocumentVerification,
 } from 'src/redux/student/admissions/admission-document-types';
 
-import { useState } from 'react';
 import { useFormik } from 'formik';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
@@ -30,6 +30,7 @@ import {
 } from 'src/screens/student/admissions/document-verification/document-action-model';
 import {
   useGetStudentOnboardingWorkflowDocumentsQuery,
+  useCheckStudentOnboardingPhysicalOriginalMutation,
   useUploadStudentOnboardingWorkflowDocumentMutation,
   useRecordStudentOnboardingWorkflowOriginalMutation,
   useReviewStudentOnboardingWorkflowDocumentMutation,
@@ -201,6 +202,30 @@ export default function StudentOnboardingWorkflowDocuments({
   const query = useGetStudentOnboardingWorkflowDocumentsQuery(caseId);
   const permissions = useDocumentPermissions();
   const [selection, setSelection] = useState<Selection | null>(null);
+  const [checkOriginal] = useCheckStudentOnboardingPhysicalOriginalMutation();
+  const checkingOriginal = useRef(false);
+  const [checkingKey, setCheckingKey] = useState<string | null>(null);
+  const markOriginalChecked = async (
+    stageId: string,
+    requirement: AdmissionDocumentRequirement
+  ) => {
+    if (!canManage || !permissions.original || !requirement.canCheckPhysicalOriginal ||
+      query.isFetching || checkingOriginal.current) return;
+
+    checkingOriginal.current = true;
+    setCheckingKey(`${stageId}/${requirement.code}`);
+    try {
+      await checkOriginal({ id: caseId, stageId, code: requirement.code }).unwrap();
+      shikshaMitraToast.success({ message: 'Physical original marked as checked.' });
+    } catch (error) {
+      shikshaMitraToast.error({
+        message: getOnboardingErrorMessage(error, 'The original check could not be saved. Try again.'),
+      });
+    } finally {
+      checkingOriginal.current = false;
+      setCheckingKey(null);
+    }
+  };
   if (query.isError)
     return (
       <StudentFeedback
@@ -216,7 +241,7 @@ export default function StudentOnboardingWorkflowDocuments({
         Admission documents could not be loaded. Refresh the page.
       </StudentFeedback>
     );
-  if (!query.data)
+  if (!query.currentData)
     return (
       <Stack role="status" aria-label="Loading Offering documents">
         <Skeleton height={64} />
@@ -225,7 +250,7 @@ export default function StudentOnboardingWorkflowDocuments({
     );
   return (
     <Stack spacing={1.5}>
-      {!query.data.length &&
+      {!query.currentData.length &&
         (hasDocumentRequirementsSnapshot ? (
           <StudentFeedback notificationKey="STU-1028" presentation="inline" severity="info">
             This Offering has no required documents.
@@ -233,7 +258,7 @@ export default function StudentOnboardingWorkflowDocuments({
         ) : (
           <StudentOnboardingDocuments caseId={caseId} enabled canManage={canManage} />
         ))}
-      {query.data.map((summary) =>
+      {query.currentData.map((summary) =>
         presentation === 'workspace' ? (
           <StudentOnboardingDocumentWorkspace
             key={summary.stageInstanceId}
@@ -241,6 +266,15 @@ export default function StudentOnboardingWorkflowDocuments({
             permissions={{ ...permissions, waive: false }}
             disabled={query.isFetching || !canManage}
             readOnly={!canManage}
+            checkingOriginalCode={
+              checkingKey?.startsWith(`${summary.stageInstanceId}/`)
+                ? checkingKey.slice(summary.stageInstanceId.length + 1)
+                : undefined
+            }
+            checkOriginalDisabled={Boolean(checkingKey) || query.isFetching}
+            onCheckOriginal={
+              canManage ? (requirement) => markOriginalChecked(summary.stageInstanceId, requirement) : undefined
+            }
             onAction={(action, requirement) => {
               if (action !== 'waive' && canManage) setSelection({ action, summary, requirement });
             }}

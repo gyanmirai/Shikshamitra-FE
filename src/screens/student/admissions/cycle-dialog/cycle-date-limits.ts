@@ -25,17 +25,15 @@ export function getMinimumClosingDate(openingDate: string, minimumDate?: string)
     : minimumDate;
 }
 
-export function getAdmissionCycleMinimumDate(
+export function getAdmissionCycleEarliestOpeningDate(
   academicYears: AcademicYear[],
   academicYearId: string
 ) {
-  // Institute Setup dates are civil dates; retain their year across timezone offsets.
+  // Institute Setup dates are civil dates, so use the configured calendar date.
   const startDate = academicYears
     .find((year) => year.id === academicYearId)
     ?.startDate?.slice(0, 10);
-  if (!startDate) return undefined;
-  const parsed = dayjs(startDate);
-  return parsed.isValid() && parsed.format('YYYY-MM-DD') === startDate
-    ? parsed.startOf('year').format('YYYY-MM-DD')
+  return startDate && isAdmissionCycleDate(startDate)
+    ? dayjs(startDate).subtract(1, 'year').format('YYYY-MM-DD')
     : undefined;
 }

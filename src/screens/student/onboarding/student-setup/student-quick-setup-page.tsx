@@ -171,6 +171,9 @@ export default function StudentQuickSetupPage({
     ({ isRequired, status: documentStatus }) =>
       isRequired && !['accepted', 'waived', 'notRequired'].includes(documentStatus)
   ).length;
+  const pendingOriginals = cancelled ? 0 : documentRequirements.filter(
+    (requirement) => requirement.physicalOriginalRequired && !requirement.physicalOriginalCheckedAt
+  ).length;
   // The admissions API includes lifecycle notices alongside actual blockers on inactive stages.
   const documentsNeedAttention =
     pendingDocuments > 0 ||
@@ -679,14 +682,23 @@ export default function StudentQuickSetupPage({
                     <Label color="error">Documents unavailable</Label>
                   ) : !documentSummary.currentData ? (
                     <Skeleton width={120} height={24} aria-label="Loading documents" />
-                  ) : documentsNeedAttention ? (
-                    <Label color="warning">
-                      {pendingDocuments
-                        ? `${pendingDocuments} ${pendingDocuments === 1 ? 'document' : 'documents'} to review`
-                        : 'Review documents'}
-                    </Label>
                   ) : (
-                    resolvedDocumentLabel && <Label color="success">{resolvedDocumentLabel}</Label>
+                    <Stack direction="row" spacing={0.75} useFlexGap flexWrap="wrap">
+                      {documentsNeedAttention ? (
+                        <Label color="warning">
+                          {pendingDocuments
+                            ? `${pendingDocuments} ${pendingDocuments === 1 ? 'document' : 'documents'} to review`
+                            : 'Review documents'}
+                        </Label>
+                      ) : (
+                        resolvedDocumentLabel && <Label color="success">{resolvedDocumentLabel}</Label>
+                      )}
+                      {pendingOriginals > 0 && (
+                        <Label color="warning">
+                          {pendingOriginals} {pendingOriginals === 1 ? 'original' : 'originals'} pending
+                        </Label>
+                      )}
+                    </Stack>
                   )
                 }
               >

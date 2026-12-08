@@ -25,28 +25,6 @@ describe('AdmissionOfferingActionImpact', () => {
     expect(screen.queryByText(/ADM-GRADE-5|Grade 5|Current Usage/)).not.toBeInTheDocument();
   });
 
-  it.each([0, 12])('keeps deletion text simple with %i linked applications', (applicationCount) => {
-    render(
-      <AdmissionOfferingActionImpact
-        action="delete"
-        offering={{ ...offering, name: 'General intake', applicationCount }}
-      />
-    );
-
-    expect(screen.getByText(/Permanently Delete “General intake”/)).toBeVisible();
-    expect(screen.getByText(/This action cannot be undone/)).toBeVisible();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(
-      screen.queryByText(/Current usage|Grade 5|Main Campus|CBSE|server will reject/)
-    ).not.toBeInTheDocument();
-  });
-
-  it('uses the offering code when no name is available', () => {
-    render(<AdmissionOfferingActionImpact action="delete" offering={offering} />);
-
-    expect(screen.getByText(/Permanently Delete “ADM-GRADE-5”/)).toBeVisible();
-  });
-
   it('highlights the activation target and explains the application consequence', () => {
     render(<AdmissionOfferingActionImpact action="activate" offering={offering} />);
 

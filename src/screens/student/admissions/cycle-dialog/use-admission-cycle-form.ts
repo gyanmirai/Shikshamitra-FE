@@ -13,7 +13,7 @@ import {
   getCycleDateError,
   isAdmissionCycleDate,
   getAdmissionCycleToday,
-  getAdmissionCycleMinimumDate,
+  getAdmissionCycleEarliestOpeningDate,
 } from './cycle-date-limits';
 
 import type { AdmissionCycleDialogProps } from '../admission-cycle-dialog';
@@ -28,15 +28,11 @@ function cycleSchema(
     (value, context) => {
       if (!value) return true;
       const today = getAdmissionCycleToday();
-      const yearMinimum =
-        !editingCycle && yearLookupReady
-          ? getAdmissionCycleMinimumDate(academicYears, context.parent.academicYearId)
+      const earliestOpening =
+        field === 'startDate' && !editingCycle && yearLookupReady
+          ? getAdmissionCycleEarliestOpeningDate(academicYears, context.parent.academicYearId)
           : undefined;
-      const error = getCycleDateError(
-        value,
-        yearMinimum && yearMinimum > today ? yearMinimum : today,
-        editingCycle?.[field]
-      );
+      const error = getCycleDateError(value, earliestOpening ?? today, editingCycle?.[field]);
       return error ? context.createError({ message: error }) : true;
     };
   return Yup.object({
@@ -49,7 +45,7 @@ function cycleSchema(
         'Academic year dates are unavailable. Choose an academic year configured in Institute Setup.',
         (value) =>
           Boolean(editingCycle) ||
-          Boolean(yearLookupReady && getAdmissionCycleMinimumDate(academicYears, value))
+          Boolean(yearLookupReady && getAdmissionCycleEarliestOpeningDate(academicYears, value))
       ),
     startDate: Yup.string()
       .required('Applications open date is required')

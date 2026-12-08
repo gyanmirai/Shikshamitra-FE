@@ -2,41 +2,20 @@ import { useState } from 'react';
 import { Icon } from '@iconify/react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { EmptyContent } from 'src/components/empty-content';
-import { Box, Paper, TextField, InputAdornment } from '@mui/material';
+import { Box, Paper, Stack, TextField, useMediaQuery, InputAdornment } from '@mui/material';
 
 import { Scrollbar } from '../scrollbar';
 import { ReportChoiceCard } from './ReportChoiceCard';
+import { reportCardVariants, reportListVariants } from './report-selection-motion';
 
 import type { ReportSubCategory } from './types';
-
-const listVariants = {
-  hidden: { opacity: 0, x: 20 },
-  visible: {
-    opacity: 1,
-    x: 0,
-    transition: {
-      duration: 0.25,
-      when: 'beforeChildren',
-      staggerChildren: 0.08,
-    },
-  },
-  exit: {
-    opacity: 0,
-    x: -20,
-    transition: { duration: 0.2 },
-  },
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 10 },
-  visible: { opacity: 1, y: 0 },
-};
 
 interface MiddlePanelProps {
   selectedCategory: string;
   selectedReport: ReportSubCategory | null;
   onSelectReport: (report: ReportSubCategory) => void;
   subCategories: ReportSubCategory[];
+  animateSelection?: boolean;
 }
 
 export default function MiddlePanel({
@@ -44,8 +23,10 @@ export default function MiddlePanel({
   selectedReport,
   onSelectReport,
   subCategories = [],
+  animateSelection = false,
 }: MiddlePanelProps) {
   const [search, setSearch] = useState('');
+  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
 
   const filteredSubCategories = subCategories.filter((sub) => sub.categoryId === selectedCategory);
 
@@ -53,6 +34,30 @@ export default function MiddlePanel({
     sub.name.toLowerCase().includes(search.toLowerCase())
   );
   const visibleReports = search ? filteredSubCategoriesBySearch : filteredSubCategories;
+  const results = visibleReports.length ? (
+    visibleReports.map((report) => {
+      const card = (
+        <ReportChoiceCard
+          key={report.id}
+          report={report}
+          selected={selectedReport?.id === report.id}
+          onSelect={onSelectReport}
+        />
+      );
+      return reduceMotion ? (
+        card
+      ) : (
+        <motion.div key={report.id} variants={reportCardVariants}>
+          {card}
+        </motion.div>
+      );
+    })
+  ) : (
+    <EmptyContent
+      title={search ? 'No reports match your search' : 'No reports available in this category'}
+      sx={{ py: 2 }}
+    />
+  );
 
   return (
     <Paper
@@ -89,34 +94,22 @@ export default function MiddlePanel({
       </Box>
 
       <Scrollbar fillContent sx={{ flexGrow: 1, overflowY: 'auto', p: 1.5 }}>
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={selectedCategory + search} // ← triggers animation on category change
-            variants={listVariants}
-            initial="hidden"
-            animate="visible"
-            exit="exit"
-            style={{ display: 'flex', flexDirection: 'column', flexGrow: 1 }}
-          >
-            {visibleReports.length === 0 ? (
-              <EmptyContent
-                title={
-                  search ? 'No reports match your search' : 'No reports available in this category'
-                }
-                sx={{ py: 2 }}
-              />
-            ) : null}
-            {visibleReports.map((subCat) => (
-              <motion.div key={subCat.id} variants={itemVariants}>
-                <ReportChoiceCard
-                  report={subCat}
-                  selected={selectedReport?.id === subCat.id}
-                  onSelect={onSelectReport}
-                />
-              </motion.div>
-            ))}
-          </motion.div>
-        </AnimatePresence>
+        {reduceMotion ? (
+          <Stack sx={{ flexGrow: 1 }}>{results}</Stack>
+        ) : (
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={animateSelection ? selectedCategory : `${selectedCategory}:${search}`}
+              variants={reportListVariants}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+              style={{ display: 'flex', flexDirection: 'column', flexGrow: 1 }}
+            >
+              {results}
+            </motion.div>
+          </AnimatePresence>
+        )}
       </Scrollbar>
     </Paper>
   );

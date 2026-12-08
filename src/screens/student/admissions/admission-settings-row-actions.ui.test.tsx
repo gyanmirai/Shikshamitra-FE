@@ -61,7 +61,7 @@ describe('Admissions settings row actions', () => {
 
     expect(screen.queryByRole('button', { name: 'View ADM-G6' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Edit' }));
-    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Delete ADM-G6' }));
     expect(handlers.onView).not.toHaveBeenCalled();
     expect(handlers.onEdit).toHaveBeenCalledWith(row);
     expect(handlers.onDelete).toHaveBeenCalledWith(row);
@@ -178,13 +178,13 @@ describe('Admissions settings row actions', () => {
     fireEvent.mouseOver(moreActions);
     expect(await screen.findByRole('tooltip')).toHaveTextContent(/^More actions$/);
     await user.click(moreActions);
-    await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Delete Fresh admission, version 2' }));
     expect(handlers.onDelete).toHaveBeenCalledOnce();
 
     await user.click(
       screen.getByRole('button', { name: 'More actions for Fresh admission, version 2' })
     );
-    expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeVisible();
+    expect(screen.getByRole('menuitem', { name: 'Delete Fresh admission, version 2' })).toBeVisible();
     expect(screen.queryByRole('menuitem', { name: 'Validate' })).not.toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Clone as Draft' })).not.toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'History & Versions' })).toBeVisible();
@@ -205,7 +205,8 @@ describe('Admissions settings row actions', () => {
     expect(screen.getByRole('button', { name: 'Restore' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'History & Versions' })).toBeVisible();
     expect(screen.queryByRole('menuitem', { name: 'Clone as Draft' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'More Actions' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'More actions for Fresh admission, version 2' }));
+    expect(screen.getByRole('menuitem', { name: 'Delete Fresh admission, version 2' })).toBeVisible();
 
     rerender(<FormRowActions form={{ ...form, status: 2 }} canManage={false} canPublish={false} canDelete={false} {...handlers} />);
     expect(screen.queryByRole('button', { name: 'More Actions' })).not.toBeInTheDocument();

@@ -6,6 +6,7 @@ import { shikshaMitraToast } from 'src/components/toast';
 
 import { getSectionStepId } from './form-step-groups';
 import { isLockedInquiryField } from './inquiry-default-fields';
+import { getCoreFieldDestinationError } from './form-builder-field-move';
 import { addressOrderMessage, getAddressOrderViolations } from './form-address-dependencies';
 import {
   academicGroupOrderMessage,
@@ -14,28 +15,47 @@ import {
 
 export function getFormBuilderMoveOrderError(
   current: CreateUpdateAdmissionForm,
+  next: CreateUpdateAdmissionForm,
+  projectForm: (form: CreateUpdateAdmissionForm) => CreateUpdateAdmissionForm = (form) => form
+) {
+  const nextFieldIds = new Set(next.sections.flatMap(({ fields }) => fields.map(({ id }) => id)));
+  const removedCoreField = current.sections.some(({ fields }) =>
+    fields.some(
+      (field) =>
+        isLockedInquiryField(current.purpose, field, current.coreFieldPolicyVersion) &&
+        !nextFieldIds.has(field.id)
+    )
+  );
+  if (removedCoreField) return 'System fields cannot be removed.';
+
+  const destinationError = next.sections
+    .map((section) => {
+      const coreFields = section.fields.filter((field) =>
+        isLockedInquiryField(next.purpose, field, next.coreFieldPolicyVersion)
+      );
+      if (!coreFields.length) return undefined;
+      const nextError = getCoreFieldDestinationError(section, next.sections);
+      if (!nextError) return undefined;
+      const previous = current.sections.find((item) => item.id === section.id);
+      if (
+        !previous ||
+        getSectionStepId(previous) !== getSectionStepId(section) ||
+        nextError !== getCoreFieldDestinationError(previous, current.sections) ||
+        coreFields.some((field) => !previous.fields.some((item) => item.id === field.id))
+      )
+        return nextError;
+      return undefined;
+    })
+    .find(Boolean);
+  if (destinationError) return destinationError;
+  // Composing reused sections can renumber the preview without changing any authored fields.
+  return getFormDependencyMoveError(projectForm(current), projectForm(next));
+}
+
+export function getFormDependencyMoveError(
+  current: CreateUpdateAdmissionForm,
   next: CreateUpdateAdmissionForm
 ) {
-  const movesCoreField = current.sections.some((section) => {
-    const locked = section.fields.filter((field) =>
-      isLockedInquiryField(current.purpose, field, current.coreFieldPolicyVersion)
-    );
-    if (!locked.length) return false;
-    const target = next.sections.find((item) => item.id === section.id);
-    return (
-      !target ||
-      target.displayOrder !== section.displayOrder ||
-      target.stepId !== section.stepId ||
-      target.stepCode !== section.stepCode ||
-      target.stepDisplayOrder !== section.stepDisplayOrder ||
-      locked.some(
-        (field) =>
-          target.fields.find((item) => item.id === field.id)?.displayOrder !== field.displayOrder
-      )
-    );
-  });
-  if (movesCoreField)
-    return 'System fields and their sections must stay in their original positions.';
   const checks = [
     [getAddressOrderViolations, addressOrderMessage],
     [getAcademicGroupOrderViolations, academicGroupOrderMessage],
@@ -59,9 +79,11 @@ export function reorderFormBuilder(
   const activeId = String(active.id);
   const overId = String(over.id);
   const saveMove = (sections: CreateUpdateAdmissionForm['sections']) => {
-    const current = getEffectiveForm(formik.values);
-    const next = getEffectiveForm({ ...formik.values, sections });
-    const violation = getFormBuilderMoveOrderError(current, next);
+    const violation = getFormBuilderMoveOrderError(
+      formik.values,
+      { ...formik.values, sections },
+      getEffectiveForm
+    );
     if (violation) {
       shikshaMitraToast.warning({ message: `Move canceled. ${violation}` });
       return false;
@@ -79,7 +101,10 @@ export function reorderFormBuilder(
       getSectionStepId(sections[from]) !== getSectionStepId(sections[to])
     )
       return;
-    const orderSlots = sections.map((section) => section.displayOrder);
+    const hasLegacySlot = sections.some((section) => section.displayOrder < 0);
+    const orderSlots = sections.map((section, index) =>
+      hasLegacySlot ? index : section.displayOrder
+    );
     const [moved] = sections.splice(from, 1);
     sections.splice(to, 0, moved);
     saveMove(sections.map((section, index) => ({ ...section, displayOrder: orderSlots[index] })));
@@ -100,14 +125,6 @@ export function reorderFormBuilder(
   if (fieldIndex < 0) return;
   if (sourceFields[fieldIndex].inheritedFrom) return;
   const target = formik.values.sections[targetIndex];
-  if (
-    isLockedInquiryField(
-      formik.values.purpose,
-      sourceFields[fieldIndex],
-      formik.values.coreFieldPolicyVersion
-    )
-  )
-    return;
   // Use the original target position so a downward move lands after the target field.
   const targetFieldIndex = formik.values.sections[targetIndex].fields.findIndex(
     (field) => field.id === overFieldId
@@ -122,15 +139,6 @@ export function reorderFormBuilder(
   const sections = formik.values.sections.map((section, index) => {
     if (index !== sourceIndex && index !== targetIndex) return section;
     const fields = index === targetIndex ? targetFields : sourceFields;
-    if (
-      index !== targetIndex &&
-      fields.some((field) =>
-        isLockedInquiryField(formik.values.purpose, field, formik.values.coreFieldPolicyVersion)
-      )
-    ) {
-      return { ...section, fields };
-    }
-
     const orderSlots = section.fields.map((field) => field.displayOrder).sort((a, b) => a - b);
     const nextOrder = (orderSlots.at(-1) ?? -1) + 1;
     return {

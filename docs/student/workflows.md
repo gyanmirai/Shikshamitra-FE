@@ -32,9 +32,9 @@ Document presets keep their original saved default names separately from display
 
 ## Admissions Reports
 
-Open **Student → Admissions → Reports** to see the reports you have generated. Use **Generate report** and choose Inquiry Register and Follow-ups, Application Register and Pending Actions, Admission Decisions and Finalization, Document Verification, or Admission Activity Overview. The picker shows the available report types and filters for your access. Set the class or other scope and report filters, then open **Preview**.
+Open **Student → Admissions → Reports** to see the reports you have generated. The card above the table contains **Report type** and **Generate report**. Choose Inquiry Register and Follow-ups, Application Register and Pending Actions, Admission Decisions and Finalization, Document Verification, or Admission Activity Overview. The picker shows the available report types and filters for your access. Set the class or other scope and report filters, then choose **Preview** or **Queue export**.
 
-Staff with preview access can open the picker through **Preview report**. Staff with generation access can search or sort in the preview and choose **Queue Excel export**. The export uses all matching rows. Return to the history to see progress, download a ready file, or reopen saved filters. A failed or expired job can be generated again after reviewing the saved scope.
+Staff with preview access can open the picker through **Preview report**. Set the search term in the report filters, then sort the preview by column if needed. Staff with generation access can also queue from the preview. Choose **PDF** (the default) or **Excel** to export all matching rows. After the request is accepted, history shows the new report with a spinner while it is queued or generating. **View report** opens a fresh preview with the saved filters. When the file is ready, **Open PDF** opens the saved report in the browser viewer, and **Download Excel** downloads the saved workbook. **Generate again** reopens the saved filters for failed or expired jobs.
 
 History search, report type, sorting, and pagination stay in the URL when you open the picker or return with Back. Queueing an export opens the first history page with the newest jobs and clears the previous search and filters. The picker view can be reopened directly from its URL. In-progress filters and saved-job selections stay in the open picker.
 
@@ -110,7 +110,7 @@ When reviewing a finalized application, Continue Onboarding remains available fo
 
 The Document Verification table offers direct View and Upload actions using the shared row-action component. Missing files have an unavailable View action. More contains History, authorized Download, physical-original and waiver actions. Historical stages remain read-only. Selecting Document Verification places **Refresh documents** in the applicant header. Reasons that block continuation appear above the checklist.
 
-For a completed Payment stage, use Refresh payment in the applicant header to reload the saved fee structure.
+Completed Payment shows the saved fee structure or **Not selected**. If fees were deferred at this stage, **Deferred to Onboarding** appears beside the fee structure, and **Deferral details** reveals the saved reason. Use **Refresh payment** in the applicant header to reload the summary.
 
 Continue uses server document readiness, including when Documents precedes the unsubmitted Registration form. It does not infer readiness from application submission status or the accepted-file count alone. Table-layout blockers and onboarding-deferral guidance are available in the heading information tooltip; card layouts retain inline guidance.
 
@@ -119,6 +119,8 @@ View opens a protected, auto-fitted preview with the displayed filename, a heade
 ## Prepare an admissions family email
 
 In **Admission Decision**, choose **Prepare Decision Email** for an eligible saved decision. On an active **Document Verification** checklist, choose **Prepare Document Reminder** when the saved registration and outstanding documents are eligible. Confirm the saved recipient to prepare the message for staff review.
+
+After finalization, **Admission Finalized** shows the saved admission and onboarding handover. Use its footer to continue onboarding or open the student in Student Records when available. **View in Student Records** shows progress while the destination route opens.
 
 The same panel shows the campaign status and changes the action to **Review Decision Email** or **Review Document Reminder**. Review the saved subject and message. Use **Request Approval** if the draft now needs approval, then **Approve Email** when approval is pending and you have approval access. Use **Send Email** as a separate action when delivery is available. Communication applies the school's approval, consent and delivery settings.
 
@@ -223,7 +225,13 @@ Recipients read delivered messages in the shared notification bell or their Flut
 In the web bell, guardians can expand **View absence**, **View corrected attendance**, **View approved request**, or **View decision** to see the linked record's current details.
 The register reminder opens the dated attendance register.
 The low attendance digest rule shows the fixed Monday 9:00 AM schedule in school time.
-The digest's **Review below-target students** action opens **Attendance Reports** for the division and the previous Monday through Sunday with **Below school target only** selected.
+The digest's **Review below-target students** action opens **Live Register** for the division and the previous Monday through Sunday with **Below school target only** selected. Teacher dashboard links also open Live Register with their assignment and date filters.
+
+**Student → Attendance → Reports** opens **Generated Reports**. Use **Live Register** to open the live attendance table in one click. Use **Generate report** to pick **Eligible Attendance Register**, review the academic scope and dates, and select PDF or Excel. **Preview** opens a paged drawer. **Queue export** generates the full matching report and returns to history, where pending rows show progress. **View report** reads current data with the saved filters. **Open PDF** opens the saved PDF in the browser and **Download Excel** downloads the saved workbook. **Generate again** reopens the saved scope and file format for eligible failed, expired, or cancelled jobs.
+
+The **Daily Summaries** category contains **Daily Strength & Attendance Summary** and **Daily Strength & Gender Summary**. Pick one attendance date. Both show class totals and division breakdowns for eligible students, with Present, Absent, Approved leave, and Unmarked shown separately. Draft marks do not count as submitted attendance. The gender report adds a gender breakdown and uses **Not recorded** for missing gender values. Both use the same preview, format, and history actions as the register.
+
+The **Monthly Summaries** category contains **Monthly Strength & Attendance Summary**, **Monthly Strength Summary**, and **Monthly Strength Summary (Date Range)**. Choose a month for the first two reports or inclusive **From** and **To** dates within one academic year for the date-range report. A calendar month includes only dates in the selected academic year. The date-range report shows a separate row set for each month. Each shows class totals and division breakdowns with opening and closing strength from the first and last applicable school days. **Monthly Strength & Attendance Summary** also includes attendance student-days and policy-weighted attendance percentage. A gender filter is optional and includes **Not recorded**.
 Staff can clear the filter within the report. [Backend notification behavior](../../../Shikshamitra-BE/docs/modules/student/product.md#attendance-and-leave-notifications)
 
 ### Admissions and onboarding staff alerts
@@ -292,16 +300,25 @@ The `/student/admissions/settings/cycles` screen loads server-paged cycles and e
 The table shows one badge in Status. A published period with an ended or closed application window displays Closed. Lifecycle and Application Window remain separate filters.
 
 Create saves a Draft and supports every configured Academic Year, including future years.
-New-period dates start on the later of today in the institution timezone and January 1 of the selected academic start year. Changing the year revalidates the entered dates. Closing may be on the opening date or later. Existing periods retain unchanged historical dates when staff edit or revise them. Changed dates must be today or later.
+A new period can open as early as one calendar year before the selected academic year's configured start date. Changing the year revalidates the entered opening date. The closing date must be on or after both the opening date and today in the institution timezone. Existing periods retain unchanged historical dates when staff edit or revise them. Changed dates must be today or later.
 The form normalizes the code, validates dates, accepts an optional description, labels the command **Save as draft**, and confirms before discarding edits.
 Choose the **Publish** icon directly in the Actions column of a draft period. Other draft actions are in the overflow menu. The confirmation shows the application dates and the total calendar days, including both dates. The action button shows progress while server readiness is checked. Readiness blockers, warnings, and failed checks appear in the shared toast. If the window has ended, choose **Revise window** in the toast to open the draft editor. If the toast has closed, cancel the confirmation and use the row's **Edit** action. After saving the new dates, choose **Publish** again. **Retry check** remains available in the confirmation footer after a failed check.
 Close uses a compact consequence confirmation without dependency counts, a reason field, or a checkbox. The Close cycle button sends the existing active-Offering acknowledgement and a staff-confirmation audit statement after the dependency check succeeds. Reopen requires a reason; Archive uses a simple cycle-name confirmation and records a fixed staff-confirmation audit reason without asking the user to enter one.
 Reopen requires a non-expired or extended close date.
-Edit is available for drafts. Delete requires an unused draft and a confirmation. The Archive and Delete confirmations show their dependency blockers in a toast. When Edit or Delete is disabled on a published period, the action tooltip explains the restriction.
+Edit is available for drafts. Archive uses its own lifecycle and dependency checks. Delete opens the [settings deletion review](#delete-unused-admission-settings) for drafts and published periods.
 
 View details loads current dependency counts and immutable history on demand.
 Published or Closed windows can be revised with a reason. In Create and Edit, a failed submission shows the validation messages in a toast, including a specific message when the name conflicts with an existing or archived cycle. The editor retains the entered values and marks the affected fields. The scheduling action is hidden from Admission Periods; existing scheduled actions and their backend processing are unchanged.
 The backend remains authoritative for stale concurrency, lifecycle transitions, dependencies, and all View/Add/Delete permissions.
+
+## Delete unused admission settings
+
+Staff with Delete access can review an Admission Period, Form, Stage, Offering, Public Inquiry Link, or Assessment Slot from its row action. The review lists linked settings in the order they can be removed. Use **Delete** on an eligible row and confirm its name. The review refreshes after each deletion. Once the original setting is eligible, confirm its deletion separately.
+If a setting is no longer available during review or confirmation, the list refreshes and a notification explains what happened. The dialog closes for an unavailable original setting. For an unavailable linked setting, the parent review refreshes so staff can check the remaining dependencies.
+
+Linked Offering rows show their visible Admission Period as read-only context. A locked row names the linked setting to remove first when it has one eligible blocker.
+
+A saved inquiry or application blocks deletion. A blocked Form attempt shows a warning toast and leaves the form list visible. Other blocked reviews group visible reference numbers under **Saved records** and list dependencies under **Linked settings**. Staff can expand either section. A linked assessment session blocks slot deletion. Warnings and server validation feedback appear in the shared toast. The dialog keeps the **Retry** action for a failed review, and a rejected deletion reloads eligibility.
 
 ## Assessment Configuration Feedback and Offering Readiness
 
@@ -530,6 +547,8 @@ Finance-settled fees show a read-only summary, **Settled** label and saved recei
 The activation dialog shows the latest preview's `lastError` before the checklist's `primaryBlocker` fallback. Current blockers, an existing enrollment, loading or a failed preview keep activation disabled. The command uses the preview's concurrency stamp; Cancel, Close and Escape are locked while activation is in progress. Existing action permissions and server readiness gates remain unchanged.
 
 The retained per-student GR and Roll dialogs contain only their own inputs; a GR action never opens the Roll form or requires a Roll preview.
+Choose a board when adding a GR Number Series. **Selected section only** covers every class in the chosen section across mediums. **All sections in this board** clears narrower selections and covers the whole board. Legacy series use the current GR uniqueness rules for each board. The review shows the sections, format example, and range. When editing an unchanged published series, it also shows the server's next number preview or the series limit status. Assigned GR numbers stay the same. **Publish** highlights invalid fields and shows the first issue in a toast. Conflicts from the server also appear in a toast with an option to return to the draft.
+
 GR series Maximum number is optional: a blank value means no upper limit and is serialized as JSON null on create/edit. Entered limits must be safe positive whole numbers at least as large as Starting number. The field helper explains the blank value, and a server rejection identifying Maximum number is shown at that field with a specific settings-save toast. Backend range checks and published series remain authoritative.
 Roll numbering starts at 1 within each Class/Division/year, so Class 5-A and 5-B may each contain Roll 1.
 Select exactly one Division in GR or Roll and use Lock/Unlock in the assignment toolbar for that identifier's whole Division/year group, including off-page students; Division placement itself remains editable.
@@ -658,7 +677,7 @@ Historical definitions and captured answers retain their saved schema when read.
 | Registration without Inquiry reuse | Required First name, Parent name, Parent contact number, Parent email, Date of birth and Gender; permanently optional Last name   | Existing direct-entry parent/guardian responsibility selection remains separate from configured form fields. |
 | Registration with Inquiry reuse    | Source Inquiry controls first, with Registration Date of birth/Gender when not supplied by the source                             | Source labels, rules, sections, grid and order stay locked; equivalent local controls are suppressed.        |
 
-Applicants can answer core fields normally. In the builder, core fields display a lock and retain their saved labels, translations, rules and positions. Their containing section or step cannot be moved or removed if it would change a protected position. Staff can add and edit school-managed questions in the same section.
+Applicants can answer core fields normally. Staff can drag to reorder core fields and their sections in Inquiry and Registration. Use **Move to** to move an authored core field into an always-visible, non-repeatable section, or move its section to another always-visible step. Field Settings lets staff edit the label, placeholder, help text and localized validation copy of authored core fields. Gujarati and Hindi start with translated core copy when enabled. Core bindings, field types, required rules and deletion protection still apply.
 Required runtime feedback uses the displayed field label, while optional Last name remains optional.
 Direct Registration requires Parent email for a version-1 offering and retains the historical optional-email behavior otherwise.
 
@@ -678,11 +697,13 @@ Registration drafts can enable **Include in Registration** and preview a compati
 
 The Registration builder groups source selection under **Reuse Inquiry Questions**, with one **Preview Inquiry form** picker for published and retained exact versions. **Allow these questions** approves that version for Registration; previewing a compatible source does not require approval or change the approval gates for saving. Staff can turn reuse off in the draft and turn it back on with the same approvals. When a compatibility check finds issues, one warning toast lists them. Use **Check again** to rerun the check. **More options** beside the picker also contains **Reset question adjustments**.
 
-New Registration versions use the Registration layout in Build, Preview, Review, applicant forms and print. Inherited Inquiry sections appear first in the first Registration step. A single-page Registration stays together even when the Inquiry uses a stepper. Source section headings, labels, rules and question order remain locked. Selecting another Inquiry opens its first inherited section. **Add step** is available from a single-page draft and groups its own sections into Step 1 before adding the next step. Registration can confirm equivalent custom questions without changing the source. Previously published versions and frozen application definitions keep their saved grouping.
+On Registration **Review**, **Reuse Inquiry Questions** uses a compact row above the form preview. The preview picker, approval status and available actions wrap on narrow screens. **Include in Registration** stays available when reuse is off, and search results can be retried from the picker.
+
+New Registration versions use the Registration layout in Build, Preview, Review, applicant forms and print. Inherited Inquiry sections start in the first Registration step. In a step-by-step form, use **Move to step** on a reused section to place it at the end of another Registration step. The draft remembers placement for the selected Inquiry version. A single-page Registration stays together even when the Inquiry uses a stepper. Source section headings, labels, rules and question order remain locked. **Add step** groups the draft's own sections into Step 1 before adding the next step. Registration can confirm equivalent custom questions without changing the source. Previously published versions and frozen application definitions keep their saved grouping.
 
 Builder validation actions select the affected step, section or question and open its editable setting, including the Rules tab for field rules. Locked Inquiry definitions open their read-only question settings with source-form guidance. Internal saved settings without an editor use **Review section**, **Review step** or **Review question** and recovery guidance rather than promising an unavailable edit control. Preview returns to the same mounted draft.
 
-The selected source changes only the builder preview. Effective inherited fields keep the Inquiry labels, translations, types, options, requiredness, validation, visibility and order, and are not copied into the base Registration draft. These definitions cannot be edited, moved or deleted from Registration. Equivalent Registration controls are suppressed in the effective form, including verified standard starter aliases; empty duplicate-only sections are omitted. Arbitrary equal labels do not establish identity, and explicit compatible custom-question mapping remains available. Registration-only questions retain their normal editing controls. A historical full-name Inquiry source is preserved without automatic splitting; version-1 Registration reuse does not add competing First name/Last name controls beside it.
+The selected source changes only the builder preview. Effective inherited fields keep the Inquiry labels, translations, types, options, requiredness, validation, visibility and order within the section. Moving the entire section saves only its Registration step placement. The source question definitions remain read-only in Registration. Equivalent Registration controls are suppressed in the effective form, including verified standard starter aliases; empty duplicate-only sections are omitted. Arbitrary equal labels do not establish identity, and explicit compatible custom-question mapping remains available. Registration-only questions retain their normal editing controls. A historical full-name Inquiry source is preserved without automatic splitting; version-1 Registration reuse does not add competing First name/Last name controls beside it.
 
 Applicant Registration uses its exact linked Inquiry and saved effective schema; it has no source selector. Compatible editable answers prefill once, while saved corrections and explicit clears survive later reads without changing the original Inquiry answers. A definition lock does not make an otherwise editable answer read-only. Inquiry-only details and the captured full-name reference remain read-only context. New published versions do not silently replace an existing application's labels, rules or answers. Forms without inheritance settings retain their existing behavior. Backend ownership and version rules are documented in [Student product behavior](../../../Shikshamitra-BE/docs/modules/student/product.md).
 
@@ -1005,7 +1026,7 @@ In Applicant 360, Finalize admission opens within the working page and groups re
 
 The document checklist mounts for active managed Documents and lazy read-only completed-stage history. It shows required progress, server blockers, Missing, Pending review, Accepted and Needs resubmission. Staff upload, accept or request a reasoned replacement.
 Configure each requirement for All classes or Selected classes; option labels include academic context, unavailable saved selections remain visible, and lookup failures offer Retry without clearing the selection.
-Uploads are collected at the active Document verification stage. Early Form-stage collection, physical-original checks, separate review exceptions and waivers are removed from the supported flow. Replacement uploads require fresh acceptance.
+Uploads are collected at the active Document verification stage, and replacements require fresh acceptance. Use **Check original in Student Setup** on a workflow document requirement to track a physical inspection separately. The setting follows the published workflow version used by the application.
 
 Document action dialogs preserve the selected evidence and application stamp while editing, keep entered values on failure, and use the local `CustomDialog.guardUnsavedChanges` behavior without clearing a dirty application form. Replacement behavior is explained before saving. The existing workflow advance action is available only when the backend reports `canComplete` and the user has advancement permission.
 
@@ -1173,20 +1194,43 @@ In Student Profile → **Finance**, **Fee Summary** shows the assigned structure
 The optional parent panel preserves the existing manual workflow when no invitation exists or its status read fails. Expiry, revoked access, pending/failed email, stale snapshots and incomplete data remain distinct. Email and document instructions retain dirty values on conflict and protect Cancel, close and browser Back through the existing unsaved-navigation owner. UI follows `DESIGN.md` and existing dialogs, form sections, steppers, upload controls and dirty-navigation patterns.
 
 
-## Compliance reports and real job history
+## Student Records report generation and history
 
-1. Open Reports, choose Compliance, then select the baseline, GSEB reconciliation, Aadhaar/APAAR exceptions or benefit-tracking purpose.
-2. Review the visible academic year, optional academic selectors and the Report Columns help before Preview.
-3. Preview reads a deterministic server page; Generate Excel queues the complete selected scope rather than just that page.
-4. The accepted command opens the real current-user report history, with polling only while jobs are Queued or Generating.
-5. View request scope shows the saved job scope, Download appears only when the server allows it, Cancel generation applies to pending jobs, and Generate again creates a new job from the saved scope.
+1. Open **Student Records → Reports → Generate report**, then choose a report. Review Report Scope and any report-specific filters. Choose **PDF** or **Excel** under **Export Format**.
+2. **Preview** opens a paged drawer. **Queue export** checks for matching rows and queues the full selected scope in the chosen format. Both controls stay visible below the scrollable filter form. Staff can also queue from a successful preview. A failed request leaves the filters available.
+3. The queue loader stays visible until the request is accepted. The workspace then opens Generated Reports. Staff can search their jobs across academic years in the table. The card above it contains **Report type**, **Generate with AI**, and **Generate report**, with actions governed by report permissions. Pending jobs refresh automatically.
+4. **View report** previews current data using the saved filters. **Open PDF** opens the stored PDF in a browser tab, and **Download Excel** downloads the stored workbook. **Generate again** reopens the saved filters and format for an eligible failed, expired or cancelled report. **Cancel generation** remains available for pending jobs where permitted.
 
-These are factual baseline/status projections, not official submissions, state certification or eligibility decisions.
-Missing data remains unavailable and the report action does not change identity verification or UDISE export statuses.
-Existing Directory/Changes/Documents/Transitions jobs are named as those Records jobs in shared history; no synthetic legacy history is displayed.
-The remaining legacy categories retain their catalog descriptions and explain generation unavailability without enabled unsupported controls.
+The Compliance category includes the baseline, GSEB reconciliation, Aadhaar/APAAR exceptions and benefit-tracking reports. Review Report Columns before previewing. These exports describe saved compliance statuses and leave verification, consent, benefit and UDISE sync status unchanged.
+Existing Directory, Changes, Documents and Transitions jobs retain their saved-scope dialog and confirmation to generate again.
 
 Closing **Generate with AI** in Student Records or Attendance asks for confirmation when a report prompt still has unsaved edits. In the Student Records report workspace, a failed initial preview offers **Retry** in the table and retains the selected scope, while a successful preview with no matching rows shows the empty state.
+
+## Active-student summary reports
+
+1. Open Student Records → Reports → Generate report. Choose a class/division strength, gender or age report under Summaries, or Mother Tongue Wise Report under Demographics.
+2. Review the academic year and narrow the report by board, medium, class or division as needed. The report counts active students in the selected scope. Age Wise Summary also requires the date as of which age is calculated.
+3. Select **Preview**. The drawer shows counts for the selected grouping and the grand total across all preview pages. Missing demographic values appear under **Not recorded**.
+4. Choose PDF or Excel and select **Queue export** if permitted. Open the file from Generated Reports once it is ready. The export includes every matching group and the grand total.
+
+## Student lists and school exits
+
+1. In Student Records → Reports → Generate report, choose the division or ID number list under Student Lists, Agewise List under Summaries, or Left Student List under Birthday & Dates.
+2. Review the academic year, then narrow board, medium, class or division. Division serial numbers restart for each division and appear beside the recorded roll number. The ID number list uses the school GR number.
+3. For Agewise List, choose the reference date for age. For Left Student List, the exit dates narrow the selected academic year. The list uses the last school exit on record and its linked placement.
+4. Use **Preview** to check the scoped rows and **Queue export** to generate all matching rows in the chosen format. Find the saved scope and authorized download in Generated Reports.
+
+## Contact, Birthday, and demographic reports
+
+- Select **Student Contact List** under Student Lists. Preview and exports contain student name, GR number, class, division, and the primary phone visible to the caller.
+- Select **All Birthday Wish List Report** under Birthday & Dates. Choose an inclusive date range and optional academic filters. The report follows the existing roster's scope and shows the birthday day and month.
+- Select Religion Wise Report, Caste Category Wise Report, or Blood Group Wise Report under Demographics. Preview shows counts across the selected academic scope and includes a Not recorded group when the source value is missing. Both export formats use the same filters and grand total.
+
+## Operational reports and printouts
+
+- Open **Student Records → Reports → Generate report**. Select **Address Label Report** to preview printable addresses and the skipped count, or **Student Detail Information Form** and choose one student. PDF is the default for these printouts. Choose Excel to export their rows as a workbook.
+- Select **Student Register** for the selected academic year, or **Student Register With Address** for the same roster with permitted local and permanent addresses. Queue the selected format from the preview.
+- Select **New Student Admission Report** and choose the activation date range. **Admission Categorywise List** can be narrowed to one saved Admission Track. **Verify Student Data** lists missing fields for follow-up in the owning student record.
 
 ## Admission builder exit and published-stage details
 

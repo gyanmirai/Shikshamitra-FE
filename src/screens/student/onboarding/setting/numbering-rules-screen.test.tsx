@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import type { IData, IColumn } from 'src/components/customizabaleTable/types';
+import type { StudentGrNumberPreview } from 'src/redux/student/onboarding/student-onboarding-types';
 
 import userEvent from '@testing-library/user-event';
 import { vi, it, expect, describe, beforeEach } from 'vitest';
-import { render, screen, within, waitFor } from '@testing-library/react';
+import { render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import { GrNumberSettingsScreen, RollNumberSettingsScreen } from './numbering-rules-screen';
 
@@ -22,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   deletableRollNumberRuleIds: undefined as string[] | undefined,
   inherited: false,
   legacySeries: false,
+  previews: undefined as StudentGrNumberPreview[] | undefined,
 }));
 
 vi.mock('react-redux', () => ({
@@ -32,6 +34,9 @@ vi.mock('react-redux', () => ({
     ] } }),
 }));
 vi.mock('src/routes/hooks', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
+  useGetStudentGrNumberPreviewsQuery: () => ({ currentData: mocks.previews, isFetching: false }),
+}));
 vi.mock('src/hooks/use-unsaved-navigation', () => ({
   useUnsavedNavigation: () => ({ requestNavigation: (run: () => void) => run() }),
 }));
@@ -50,12 +55,22 @@ vi.mock('src/components/toast', () => ({
 }));
 vi.mock('./use-onboarding-academic-structure', () => ({
   useOnboardingAcademicStructure: () => ({
-    allBoards: mocks.legacySeries ? [{
+    allBoards: [{
       id: 'board', name: 'CBSE', type: 0,
       educationMediums: [{ id: 'medium', name: 'English', educationMediumStages: [{
         id: 'stage', name: 'Primary', standards: [{ id: 'class', name: 'Class 1' }],
-      }] }],
-    }] : [],
+      }, {
+        id: 'secondary', name: 'Secondary', standards: [{ id: 'class2', name: 'Class 6' }],
+      }] }, {
+        id: 'gujarati',
+        name: 'Gujarati',
+        educationMediumStages: [{
+          id: 'stage-gujarati',
+          name: 'Primary',
+          standards: [{ id: 'class-gujarati', name: 'Class 1' }],
+        }],
+      }],
+    }],
   }),
 }));
 vi.mock('../onboarding-settings-context', async () => {
@@ -147,15 +162,166 @@ beforeEach(() => {
   mocks.deletableRollNumberRuleIds = undefined;
   mocks.inherited = false;
   mocks.legacySeries = false;
+  mocks.previews = undefined;
 });
 
 describe('Onboarding numbering rules', () => {
+  it('shows one toast and focuses the first invalid field when publishing a GR series', async () => {
+    const user = userEvent.setup();
+    render(<GrNumberSettingsScreen embedded />);
+
+    await user.click(screen.getByRole('button', { name: 'Add series' }));
+    const drawer = screen.getByRole('dialog', { name: 'Add GR Number Series' });
+    await user.click(within(drawer).getByRole('button', { name: 'Publish' }));
+
+    await waitFor(() => expect(mocks.error).toHaveBeenCalledExactlyOnceWith({
+      message: 'Series name is required',
+    }));
+    const seriesName = within(drawer).getByRole('textbox', { name: /Series name/ });
+    expect(seriesName).toHaveAttribute('aria-invalid', 'true');
+    expect(seriesName).toHaveFocus();
+    expect(within(drawer).getByText('Series name is required')).toHaveStyle({ position: 'absolute' });
+    expect(mocks.saveGr).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog', { name: 'Publish GR Number Series?' })).not.toBeInTheDocument();
+  });
+
+  it('shows an invalid GR range in a toast when updating a published series', async () => {
+    const user = userEvent.setup();
+    mocks.legacySeries = true;
+    render(<GrNumberSettingsScreen embedded showWorkspaceBar={false} />);
+
+    await user.click(screen.getByRole('button', { name: 'Edit Old GR' }));
+    const drawer = screen.getByRole('dialog', { name: 'Edit GR Number Series' });
+    fireEvent.change(within(drawer).getByRole('spinbutton', { name: /Starting number/ }), {
+      target: { value: '20' },
+    });
+    const maximum = within(drawer).getByRole('spinbutton', { name: 'Maximum number' });
+    fireEvent.change(maximum, { target: { value: '10' } });
+    await user.click(within(drawer).getByRole('button', { name: 'Update' }));
+
+    await waitFor(() => expect(mocks.error).toHaveBeenCalledExactlyOnceWith({
+      message: 'Maximum number must be greater than or equal to the starting number',
+    }));
+    expect(maximum).toHaveAttribute('aria-invalid', 'true');
+    expect(maximum).toHaveFocus();
+    expect(mocks.saveGr).not.toHaveBeenCalled();
+  });
+
+  it('requires a section and covers all its classes across mediums', async () => {
+    const user = userEvent.setup();
+    render(<GrNumberSettingsScreen embedded />);
+
+    await user.click(screen.getByRole('button', { name: 'Add series' }));
+    await user.type(screen.getByRole('textbox', { name: /Series name/ }), 'CBSE primary');
+    await user.click(screen.getByRole('combobox', { name: /Board/ }));
+    await user.click(screen.getByRole('option', { name: 'CBSE' }));
+    await user.click(screen.getByRole('button', { name: 'Draft' }));
+    expect(await screen.findByText('Select a GR number scope')).toBeVisible();
+    await user.click(screen.getByRole('radio', { name: 'Selected section only' }));
+    expect(await screen.findByText('Select a section')).toBeVisible();
+    expect(mocks.saveGr).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('combobox', { name: /Section/ }));
+    await user.click(screen.getByRole('option', { name: 'Primary' }));
+    expect(screen.getByText(/unique within Primary/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Draft' }));
+
+    await waitFor(() => expect(mocks.saveGr).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        grUniquenessScope: 'section',
+        boardIds: ['board'],
+        mediumMode: 'all',
+        academicMediumIds: [],
+        stageMode: 'selected',
+        academicMediumStageIds: ['stage', 'stage-gujarati'],
+        classMode: 'all',
+        standardIds: [],
+      })
+    ));
+  });
+
+  it('clears section restrictions when all sections in the board are selected', async () => {
+    const user = userEvent.setup();
+    render(<GrNumberSettingsScreen embedded />);
+
+    await user.click(screen.getByRole('button', { name: 'Add series' }));
+    await user.type(screen.getByRole('textbox', { name: /Series name/ }), 'All CBSE');
+    await user.click(screen.getByRole('combobox', { name: /Board/ }));
+    await user.click(screen.getByRole('option', { name: 'CBSE' }));
+    await user.click(screen.getByRole('radio', { name: 'Selected section only' }));
+    await user.click(screen.getByRole('combobox', { name: /Section/ }));
+    await user.click(screen.getByRole('option', { name: 'Primary' }));
+    await user.click(screen.getByRole('radio', { name: 'All sections in this board' }));
+    expect(screen.queryByRole('combobox', { name: /Section/ })).not.toBeInTheDocument();
+    expect(screen.getByText('Primary, Secondary')).toBeVisible();
+    expect(screen.getByText('Format example')).toBeVisible();
+    expect(screen.queryByText('Next available GR number')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Draft' }));
+
+    await waitFor(() => expect(mocks.saveGr).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        grUniquenessScope: 'board',
+        boardIds: ['board'],
+        mediumMode: 'all',
+        academicMediumIds: [],
+        stageMode: 'all',
+        academicMediumStageIds: [],
+        classMode: 'all',
+        standardIds: [],
+      })
+    ));
+  });
+
+  it('shows the server preview for a published series until the draft changes', async () => {
+    const user = userEvent.setup();
+    mocks.legacySeries = true;
+    mocks.previews = [{
+      ruleId: 'legacy-gr',
+      limitReached: false,
+      isEffective: true,
+      nextSequence: 54,
+      nextPreview: 'GR-000054',
+    }];
+    render(<GrNumberSettingsScreen embedded showWorkspaceBar={false} />);
+
+    await user.click(screen.getByRole('button', { name: 'Edit Old GR' }));
+    expect(screen.getByText('Next GR number preview')).toBeVisible();
+    expect(screen.getByText('GR-000054')).toBeVisible();
+    await user.type(screen.getByRole('textbox', { name: 'Prefix' }), 'CBSE');
+    expect(screen.queryByText('Next GR number preview')).not.toBeInTheDocument();
+    expect(screen.getByText('Format example')).toBeVisible();
+  });
+
+  it('reports a GR scope conflict once in a publish toast', async () => {
+    const user = userEvent.setup();
+    const reason = 'GR number GR-001 is already used in this board. Choose a different scope or range.';
+    mocks.saveGr.mockRejectedValueOnce({
+      status: 400,
+      data: {
+        errorCode: 'Students.Onboarding.GrScopeConflict',
+        data: { Reason: reason },
+      },
+    });
+    render(<GrNumberSettingsScreen embedded showWorkspaceBar={false} />);
+
+    await user.click(screen.getByRole('button', { name: 'Publish Primary GR' }));
+    const dialog = screen.getByRole('dialog', { name: 'Publish GR Number Series?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Publish' }));
+
+    await waitFor(() => expect(mocks.warning).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: reason })
+    ));
+    expect(mocks.error).not.toHaveBeenCalled();
+    expect(screen.queryByText(reason)).not.toBeInTheDocument();
+  });
+
   it('saves a version with the original hidden series settings', async () => {
     const user = userEvent.setup();
     mocks.legacySeries = true;
     render(<GrNumberSettingsScreen embedded showWorkspaceBar={false} />);
 
     await user.click(screen.getByRole('button', { name: 'Edit Old GR' }));
+    expect(screen.getByText('Uses the current GR uniqueness rules for each board.')).toBeVisible();
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Update' }));
     const confirmation = await screen.findByRole('dialog', { name: 'Update GR Number Series?' });
     expect(mocks.saveGr).not.toHaveBeenCalled();
@@ -173,6 +339,7 @@ describe('Onboarding numbering rules', () => {
       resetPolicy: 'academic-year',
       requireManualApproval: true,
     })));
+    expect(mocks.saveGr.mock.calls[0][0].grUniquenessScope).toBeUndefined();
   });
 
   it('confirms deletion of an eligible series with Delete permission alone', async () => {

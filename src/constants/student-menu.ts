@@ -192,6 +192,7 @@ export const studentPermissions = {
     markAttendance: `${defaultStudentPermissionName}Attendance.MarkAttendance.View`,
     leaveAndAbsent: `${defaultStudentPermissionName}Attendance.LeaveAndAbsent.View`,
     reports: `${defaultStudentPermissionName}Attendance.Reports.View`,
+    generateReports: `${defaultStudentPermissionName}Attendance.Reports.Add`,
     settings: {
       root: `${defaultStudentPermissionName}Attendance.Setting.LeaveType.View`,
       leaveType: `${defaultStudentPermissionName}Attendance.Setting.LeaveType.View`,
@@ -339,7 +340,7 @@ const studentModule = () => ({
               path: studentPaths.enrollment.reports,
               _action: 'student-admissions-reports',
               permissionName: studentPermissions.enrollment.reports.view,
-              icon: menuIconView('mdi:file-chart-outline'),
+              icon: menuIconView('mdi:chart-box-outline'),
             },
             {
               title: 'Settings',

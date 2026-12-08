@@ -56,8 +56,7 @@ export function WorkflowRowActions({
     label: 'Delete',
     ariaLabel: `Delete ${workflow.name}`,
     icon: GlobalIcons.delete,
-    color: workflow.status === 0 ? 'error.main' : 'text.disabled',
-    disabled: workflow.status !== 0,
+    color: 'error.main',
     onClick: onDelete,
   };
   if (showPublish)
@@ -87,8 +86,7 @@ export function WorkflowRowActions({
         : 'Only Draft and Validated Workflows Can Be Edited.',
       onClick: onEdit,
     });
-  if (canDelete && !showPublish) actions.push(deleteAction);
-  if (canDelete && showPublish) actions.push(deleteAction);
+  if (canDelete && workflow.status === 0) actions.push(deleteAction);
   if (canCreateVersion && [1, 2, 7].includes(workflow.status))
     actions.push({
       id: 'new-version',
@@ -105,6 +103,7 @@ export function WorkflowRowActions({
       color: 'warning.main',
       onClick: onArchive,
     });
+  if (canDelete && workflow.status !== 0) actions.push(deleteAction);
 
   return (
     <AdaptiveThreeDotsActions

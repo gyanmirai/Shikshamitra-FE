@@ -6,13 +6,12 @@ import type {
   AssessmentSlotInput,
 } from 'src/redux/student/admissions/admission-assessment-slots-api';
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Box, Button } from '@mui/material';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { shikshaMitraToast } from 'src/components/toast';
 import { studentPaths } from 'src/constants/student-menu';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
@@ -21,13 +20,12 @@ import {
   useGetAssessmentSlotsQuery,
   useCreateAssessmentSlotMutation,
   useUpdateAssessmentSlotMutation,
-  useDeleteAssessmentSlotMutation,
 } from 'src/redux/student/admissions/admission-assessment-slots-api';
 
-import { assessmentErrorMessage } from './assessment-utils';
 import { ADMISSION_PAGE_SIZES } from '../admission-page-sizes';
 import { AssessmentSlotEditorDialog } from './assessment-slot-dialog';
 import { useAssessmentPermissions } from './use-assessment-permissions';
+import { AdmissionSettingsDeleteDialog } from '../admission-settings-delete-dialog';
 import {
   formatAssessmentSlotTime,
   assessmentSlotTypeLabels,
@@ -86,8 +84,6 @@ export default function AdmissionAssessmentSlotsScreen() {
   });
   const [createSlot] = useCreateAssessmentSlotMutation();
   const [updateSlot] = useUpdateAssessmentSlotMutation();
-  const [deleteSlot, deleting] = useDeleteAssessmentSlotMutation();
-  const deletePending = useRef(false);
   const closeDialog = () => setDialog(null);
   const updateSearch = (search: string) => setQuery((current) => ({ ...current, search, page: 0 }));
 
@@ -104,38 +100,6 @@ export default function AdmissionAssessmentSlotsScreen() {
         input: { ...input, concurrencyStamp: dialog.slot.concurrencyStamp },
       }).unwrap();
       shikshaMitraToast.success({ message: 'Assessment slot updated.' });
-    }
-  };
-
-  const removeSlot = async () => {
-    if (!canDelete || dialog?.mode !== 'delete' || dialog.slot.canDelete !== true || deletePending.current)
-      return;
-    deletePending.current = true;
-    try {
-      await deleteSlot({
-        id: dialog.slot.id,
-        concurrencyStamp: dialog.slot.concurrencyStamp,
-      }).unwrap();
-      if (slots.currentData?.items.length === 1 && query.page > 0) {
-        setQuery((current) => ({ ...current, page: current.page - 1 }));
-      }
-      shikshaMitraToast.success({ message: 'Assessment slot deleted.' });
-      closeDialog();
-    } catch (error) {
-      shikshaMitraToast.error({
-        message: assessmentErrorMessage(error, 'Could not delete the assessment slot. Try again.'),
-      });
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'status' in error &&
-        (error.status === 404 || error.status === 409)
-      ) {
-        closeDialog();
-        await slots.refetch();
-      }
-    } finally {
-      deletePending.current = false;
     }
   };
 
@@ -161,12 +125,6 @@ export default function AdmissionAssessmentSlotsScreen() {
           editTooltip="Edit slot"
           deleteLabel={`Delete ${slot.name}`}
           deleteTooltip="Delete"
-          disableDeleteIcon={slot.canDelete !== true}
-          deleteDisabledReason={
-            slot.canDelete === false
-              ? 'This slot is linked to an assessment and can’t be deleted.'
-              : 'Could not check whether this slot can be deleted. Refresh and try again.'
-          }
           handleEditClick={() => setDialog({ mode: 'edit', slot })}
           handleDeleteClick={() => setDialog({ mode: 'delete', slot })}
         />
@@ -270,28 +228,14 @@ export default function AdmissionAssessmentSlotsScreen() {
         />
       )}
       {canDelete && dialog?.mode === 'delete' && (
-        <ConfirmDialog
-          open
-          title="Delete Assessment Slot?"
-          icon="error"
-          disableCancel={deleting.isLoading}
-          onClose={() => {
-            if (!deletePending.current) closeDialog();
+        <AdmissionSettingsDeleteDialog
+          target={{ id: dialog.slot.id, kind: 'assessment-slot' }}
+          onClose={closeDialog}
+          onDeleted={() => {
+            if (slots.currentData?.items.length === 1 && query.page > 0) {
+              setQuery((current) => ({ ...current, page: current.page - 1 }));
+            }
           }}
-          content={<>Delete <strong>{dialog.slot.name}</strong> from Assessment Slots?</>}
-          action={
-            <Button
-              type="button"
-              size="small"
-              variant="contained"
-              color="error"
-              loading={deleting.isLoading}
-              startIcon={<Iconify icon={GlobalIcons.delete} />}
-              onClick={removeSlot}
-            >
-              Delete
-            </Button>
-          }
         />
       )}
     </Box>

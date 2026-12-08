@@ -162,6 +162,19 @@ export function DocumentRequirementDialog({
                   }
                 />
               </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <FormControlLabel
+                  label="Check original in Student Setup"
+                  sx={{ m: 0, width: 1, justifyContent: 'space-between', flexDirection: 'row-reverse' }}
+                  control={
+                    <Switch
+                      size="small"
+                      checked={formik.values.requirePhysicalOriginal === true}
+                      onChange={(_, checked) => formik.setFieldValue('requirePhysicalOriginal', checked)}
+                    />
+                  }
+                />
+              </Grid>
             </Grid>
             <DocumentRequirementCollection
               formik={formik}

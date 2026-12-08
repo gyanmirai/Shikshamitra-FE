@@ -80,6 +80,7 @@ export type StudentOnboardingItem = {
   feeStructureConfirmed?: boolean;
   credentialsPending?: boolean;
   hasDocumentRequirementsSnapshot?: boolean;
+  physicalOriginalsPendingCount?: number;
   preferredDivisionName?: string | null;
   divisionPlacementOptions?: DivisionPlacementOption[];
   status: OnboardingItemStatus;
@@ -454,6 +455,7 @@ export const mapOnboardingCaseToItem = (
     feeStructureConfirmed: onboardingCase.feeStructureConfirmed ?? false,
     credentialsPending: onboardingCase.credentialsPending,
     hasDocumentRequirementsSnapshot: onboardingCase.hasDocumentRequirementsSnapshot,
+    physicalOriginalsPendingCount: onboardingCase.physicalOriginalsPendingCount,
     status: onboardingCaseStage[onboardingCase.status],
     documentsPassed: documentPassed ? 1 : 0,
     documentsRequired: documentStep?.required ? 1 : 0,

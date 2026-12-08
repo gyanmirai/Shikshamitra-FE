@@ -2,82 +2,123 @@ import type { IColumn } from 'src/components/customizabaleTable/types';
 import type { RecordsReportJob } from 'src/redux/student/records/student-record-reports-api';
 
 import { Label } from 'src/components/label';
+import { Stack, CircularProgress } from '@mui/material';
 import { fDateTime, formatStr } from 'src/utils/format-time';
 
-import { studentReportTitle } from '../utils/compliance-report-model';
+import { studentReportJobFormat } from '../utils/student-report-file';
 import StudentReportHistoryActions from './StudentReportHistoryActions';
+import { studentReportTitle, studentReportFormatLabel } from '../utils/compliance-report-model';
 
 import type { useStudentReportHistory } from '../hooks/use-student-report-history';
 
+const historyStatus = {
+  Queued: { label: 'Queued', color: 'default' },
+  Generating: { label: 'Generating', color: 'info' },
+  Completed: { label: 'Report ready', color: 'success' },
+  Failed: { label: 'Failed', color: 'error' },
+  Expired: { label: 'Expired', color: 'default' },
+  Cancelled: { label: 'Cancelled', color: 'default' },
+} as const satisfies Record<RecordsReportJob['status'], { label: string; color: string }>;
+
+function formatHistoryDate(value?: string | null) {
+  return value && Number.isFinite(Date.parse(value))
+    ? fDateTime(value, formatStr.split.dateTime)
+    : '—';
+}
+
 export function studentReportHistoryColumns(
-  history: ReturnType<typeof useStudentReportHistory>
+  history: ReturnType<typeof useStudentReportHistory>,
+  onOpenFilters: (job: RecordsReportJob) => void
 ): IColumn[] {
   return [
     {
       id: 'reportType',
-      label: 'Report',
-      minWidth: 220,
+      label: 'Report type',
+      minWidth: 185,
+      sticky: true,
+      stickyOnMobile: false,
+      rowHeader: true,
       isFilter: false,
-      isSort: false,
       render: (value) => studentReportTitle(value as RecordsReportJob['reportType']),
     },
     {
-      id: 'status',
-      label: 'Status',
-      minWidth: 150,
+      id: 'format',
+      label: 'Format',
+      minWidth: 80,
       isFilter: false,
       isSort: false,
-      render: (value) => (
-        <Label color={value === 'Completed' ? 'success' : value === 'Failed' ? 'error' : 'default'}>
-          {value === 'Completed' ? 'Report ready' : value}
-        </Label>
-      ),
+      render: (_value, row) =>
+        studentReportFormatLabel(studentReportJobFormat(row as RecordsReportJob)),
     },
     {
-      id: 'rowCount',
-      label: 'Rows',
-      minWidth: 90,
+      id: 'fileName',
+      label: 'File name',
+      minWidth: 185,
       isFilter: false,
-      isSort: false,
-      render: (value) => value ?? '—',
+      render: (value) => value || '—',
     },
     {
       id: 'creationTime',
       label: 'Created',
-      minWidth: 170,
+      minWidth: 155,
       isFilter: false,
-      isSort: false,
-      render: (value) => fDateTime(value, formatStr.split.dateTime),
+      render: formatHistoryDate,
+    },
+    {
+      id: 'completedAt',
+      label: 'Completed',
+      minWidth: 155,
+      isFilter: false,
+      render: formatHistoryDate,
     },
     {
       id: 'expiresAt',
       label: 'Expires',
-      minWidth: 170,
+      minWidth: 155,
       isFilter: false,
-      isSort: false,
-      render: (value) => fDateTime(value, formatStr.split.dateTime),
+      render: formatHistoryDate,
     },
     {
-      id: 'availability',
-      label: 'Availability',
-      minWidth: 220,
+      id: 'rowCount',
+      label: 'Rows',
+      minWidth: 65,
+      cellSx: { textAlign: 'right' },
       isFilter: false,
-      isSort: false,
-      render: (_value, row) =>
-        row.status === 'Failed'
-          ? 'Generation failed. Generate again to retry.'
-          : row.status === 'Expired'
-            ? 'File expired. Generate again.'
-            : row.status === 'Completed' && !row.canDownload
-              ? 'Access or policy changed. Generate again if permitted.'
-              : ['Queued', 'Generating'].includes(row.status)
-                ? 'Processing; this list refreshes automatically.'
-                : '—',
+      render: (value) => value?.toLocaleString() ?? '—',
+    },
+    {
+      id: 'status',
+      label: 'Status',
+      minWidth: 105,
+      sticky: true,
+      stickyPosition: 'right',
+      stickyOnMobile: false,
+      isFilter: false,
+      render: (status: RecordsReportJob['status'], row) => {
+        const item = historyStatus[status];
+        const job = row as RecordsReportJob;
+        const available =
+          studentReportJobFormat(job) === 'pdf' ? history.canOpenPdf(job) : job.canDownload;
+        const blocked = status === 'Completed' && !available;
+        return (
+          <Stack direction="row" alignItems="center" spacing={0.75}>
+            {(status === 'Queued' || status === 'Generating') && (
+              <CircularProgress
+                size={14}
+                aria-label={status === 'Queued' ? 'Report queued' : 'Generating report'}
+              />
+            )}
+            <Label color={blocked ? 'default' : item?.color}>
+              {blocked ? 'Unavailable' : (item?.label ?? status)}
+            </Label>
+          </Stack>
+        );
+      },
     },
     {
       id: 'actions',
       label: 'Actions',
-      align: 'left',
+      align: 'center',
       minWidth: 100,
       sticky: true,
       stickyPosition: 'right',
@@ -85,7 +126,11 @@ export function studentReportHistoryColumns(
       isSort: false,
       excludeFromExport: true,
       render: (_value, row) => (
-        <StudentReportHistoryActions job={row as RecordsReportJob} history={history} />
+        <StudentReportHistoryActions
+          job={row as RecordsReportJob}
+          history={history}
+          onOpenFilters={onOpenFilters}
+        />
       ),
     },
   ];

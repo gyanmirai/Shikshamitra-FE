@@ -1,8 +1,10 @@
 import { api } from 'src/redux/service';
 import { studentAdmissionsCrmType } from 'src/redux/tagTypes';
+import { admissionReportApiBase as base } from 'src/constants/admission-report-paths';
 
 export type AdmissionReportType =
   'Inquiry' | 'Applications' | 'Decisions' | 'Documents' | 'Overview';
+export type AdmissionReportFormat = 'pdf' | 'excel';
 export type AdmissionDocumentSection = 'admissions' | 'setup';
 export type AdmissionReportStatus =
   'Queued' | 'Generating' | 'Completed' | 'Failed' | 'Expired' | 'Cancelled';
@@ -10,6 +12,7 @@ export type AdmissionReportStatus =
 export type AdmissionReportRequest = {
   reportType: AdmissionReportType;
   academicYearId: string;
+  format?: AdmissionReportFormat;
   cycleId?: string | null;
   offeringId?: string | null;
   boardId?: string | null;
@@ -75,6 +78,7 @@ export type AdmissionReportJob = {
   id: string;
   reportType: AdmissionReportType;
   status: AdmissionReportStatus;
+  format?: AdmissionReportFormat;
   creationTime: string;
   completedAt?: string | null;
   expiresAt?: string | null;
@@ -96,7 +100,6 @@ type HistoryQuery = {
 };
 type History = { items: AdmissionReportJob[]; totalCount: number };
 type ReportQuery = Owner & { request: AdmissionReportRequest };
-const base = '/student/enrollment/admissions/reports';
 const historyTag = { type: studentAdmissionsCrmType.admissionReport, id: 'HISTORY' } as const;
 
 const admissionReportsApi = api.injectEndpoints({
@@ -156,6 +159,7 @@ const admissionReportsApi = api.injectEndpoints({
 export const {
   useGetAdmissionReportOptionsQuery,
   usePreviewAdmissionReportQuery,
+  useLazyPreviewAdmissionReportQuery,
   useGetAdmissionReportHistoryQuery,
   useCreateAdmissionReportExportMutation,
   useDownloadAdmissionReportMutation,

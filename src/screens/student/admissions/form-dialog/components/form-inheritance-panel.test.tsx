@@ -47,11 +47,13 @@ function ReusePanel({
   failed = false,
   approved = false,
   expandWhenEnabled = true,
+  compact = false,
 }: {
   enabled?: boolean;
   failed?: boolean;
   approved?: boolean;
   expandWhenEnabled?: boolean;
+  compact?: boolean;
 }) {
   const initial = getBlankAdmissionFormInitialValues(1);
   if (approved) {
@@ -87,7 +89,7 @@ function ReusePanel({
           };
           return (
             <>
-              <FormInheritancePanel expandWhenEnabled={expandWhenEnabled} />
+              <FormInheritancePanel compact={compact} expandWhenEnabled={expandWhenEnabled} />
               <output data-testid="reuse-draft">{JSON.stringify(formik.values)}</output>
             </>
           );
@@ -112,6 +114,22 @@ it('starts unused Inquiry reuse collapsed and toggles disclosure without changin
   expect(screen.getByTestId('reuse-draft').textContent).toBe(original);
 });
 
+it('keeps Review reuse controls reachable when reuse is turned off', () => {
+  render(<ReusePanel approved compact />);
+  expect(screen.queryByRole('button', { name: /Collapse Reuse Inquiry Questions/i })).toBeNull();
+  const toggle = screen.getByRole('switch', { name: 'Include in Registration' });
+  expect(screen.getByRole('combobox', { name: 'Preview Inquiry form' })).toBeVisible();
+  fireEvent.click(toggle);
+  expect(toggle).not.toBeChecked();
+  expect(screen.queryByRole('combobox', { name: 'Preview Inquiry form' })).toBeNull();
+  fireEvent.click(toggle);
+  expect(toggle).toBeChecked();
+  expect(screen.getByRole('combobox', { name: 'Preview Inquiry form' })).toBeVisible();
+  expect(
+    JSON.parse(screen.getByTestId('reuse-draft').textContent!).inheritance.sources
+  ).toHaveLength(1);
+});
+
 it('reopens reused Inquiry details when a new recovery error arrives', async () => {
   const view = render(<ReusePanel enabled />);
   fireEvent.click(screen.getByRole('button', { name: 'Collapse Reuse Inquiry Questions' }));
@@ -123,7 +141,7 @@ it('reopens reused Inquiry details when a new recovery error arrives', async () 
   expect(screen.getByRole('alert')).toHaveTextContent('Inquiry versions could not be loaded.');
 });
 
-it('starts enabled reuse collapsed in Review and opens automatically for a recovery error', async () => {
+it('starts enabled reuse collapsed when requested and opens automatically for a recovery error', async () => {
   const view = render(<ReusePanel enabled expandWhenEnabled={false} />);
   expect(screen.getByRole('button', { name: 'Expand Reuse Inquiry Questions' })).toHaveAttribute(
     'aria-expanded',
@@ -131,6 +149,17 @@ it('starts enabled reuse collapsed in Review and opens automatically for a recov
   );
   view.rerender(<ReusePanel enabled failed expandWhenEnabled={false} />);
   expect(await screen.findByRole('button', { name: /^Check Again$/ })).toBeVisible();
+});
+
+it('shows recovery in compact Review without hiding the reuse controls', async () => {
+  const view = render(<ReusePanel enabled compact />);
+  view.rerender(<ReusePanel enabled failed compact />);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Inquiry versions could not be loaded.');
+  expect(screen.getByRole('button', { name: 'Check Again' })).toBeVisible();
+  const toggle = screen.getByRole('switch', { name: 'Include in Registration' });
+  expect(toggle).toBeEnabled();
+  fireEvent.click(toggle);
+  expect(toggle).not.toBeChecked();
 });
 
 it('turns reuse off and back on in a draft while retaining its approved Inquiry version', () => {

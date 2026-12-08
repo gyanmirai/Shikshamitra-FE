@@ -9,6 +9,8 @@ import CustomSelect from 'src/components/custom-select';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { StudentFeedback } from 'src/components/student-feedback';
 
+import { visuallyHiddenValidationText } from './onboarding-settings-drawer';
+
 import type {
   AcademicApplicableRule,
   AcademicApplicabilityMode,
@@ -317,6 +319,7 @@ export function AcademicApplicabilityFields({
   campusesError = false,
   onChange,
   showErrors = false,
+  hideValidationText = false,
   compactHelp = false,
   schoolLevels = 'always',
   showDivisions = true,
@@ -329,6 +332,7 @@ export function AcademicApplicabilityFields({
   campusesError?: boolean;
   onChange: (value: AcademicApplicableRule) => void;
   showErrors?: boolean;
+  hideValidationText?: boolean;
   compactHelp?: boolean;
   schoolLevels?: 'always' | 'gseb' | 'none';
   showDivisions?: boolean;
@@ -376,6 +380,9 @@ export function AcademicApplicabilityFields({
                 ? 'Leave empty for all divisions in the selected standards.'
                 : undefined
         }
+        helperTextProps={showErrors && !optional && !ids.length && !disabled && hideValidationText
+          ? { sx: visuallyHiddenValidationText }
+          : undefined}
         onChange={(selectedIds) => onSelect(selectedIds.map(String))}
       />
     </ShakingTextField>
@@ -435,6 +442,7 @@ export function AcademicApplicabilityFields({
           disabled={!options.boards.length}
           error={showErrors && !boardId}
           helperText={showErrors && !boardId ? 'Select a board.' : undefined}
+          helperTextProps={hideValidationText ? { sx: visuallyHiddenValidationText } : undefined}
           onChange={(id) =>
             update({
               boardMode: 'selected',
@@ -472,6 +480,9 @@ export function AcademicApplicabilityFields({
                 ? 'Choose a board first.'
                 : undefined
           }
+          helperTextProps={showErrors && !mediumId && boardId && hideValidationText
+            ? { sx: visuallyHiddenValidationText }
+            : undefined}
           onChange={(id) =>
             update({
               mediumMode: 'selected',

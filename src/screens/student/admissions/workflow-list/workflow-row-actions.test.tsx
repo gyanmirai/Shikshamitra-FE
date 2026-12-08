@@ -64,3 +64,11 @@ it('does not expose Publish without its existing manage permission', () => {
   render(<WorkflowRowActions {...props()} canPublish={false} />);
   expect(screen.queryByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
 });
+
+it('lets staff review deletion on a published workflow with Delete permission', () => {
+  const actions = props();
+  render(<WorkflowRowActions {...actions} workflow={{ ...workflow, status: 1 }} />);
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Regular admission' }));
+  expect(actions.onDelete).toHaveBeenCalledOnce();
+});

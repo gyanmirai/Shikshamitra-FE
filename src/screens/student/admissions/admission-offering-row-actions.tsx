@@ -37,10 +37,10 @@ export function AdmissionOfferingRowActions({ row, ...actions }: Props) {
   if (actions.canDelete)
     rowActions.push({
       id: 'delete',
-      label: `Delete`,
+      label: 'Delete',
+      ariaLabel: `Delete ${row.name || row.code}`,
       icon: 'solar:trash-bin-trash-bold',
-      color: row.canDelete ? 'error.main' : 'text.disabled',
-      disabled: !row.canDelete,
+      color: 'error.main',
       onClick: () => actions.onDelete(row),
     });
   if (row.isActive && actions.canDeactivate)

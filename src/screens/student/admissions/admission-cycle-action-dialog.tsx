@@ -20,7 +20,7 @@ import {
 
 import { ADMISSION_DATE_FORMAT } from './admission-date-formats';
 
-export type CycleGuardedAction = 'publish' | 'close' | 'reopen' | 'archive' | 'delete';
+export type CycleGuardedAction = 'publish' | 'close' | 'reopen' | 'archive';
 
 type Props = {
   action: CycleGuardedAction | null;
@@ -39,7 +39,6 @@ const titles: Record<CycleGuardedAction, string> = {
   close: 'Close Admission Cycle?',
   reopen: 'Reopen Admission Cycle?',
   archive: 'Archive Admission Cycle?',
-  delete: 'Delete Draft Permanently?',
 };
 
 const actionLabels: Record<CycleGuardedAction, string> = {
@@ -47,7 +46,6 @@ const actionLabels: Record<CycleGuardedAction, string> = {
   close: 'Close Cycle',
   reopen: 'Reopen Cycle',
   archive: 'Archive',
-  delete: 'Delete',
 };
 
 const actionIcons: Record<CycleGuardedAction, string> = {
@@ -55,7 +53,6 @@ const actionIcons: Record<CycleGuardedAction, string> = {
   close: GlobalIcons.lockIcon,
   reopen: 'mdi:lock-open-outline',
   archive: GlobalIcons.archive,
-  delete: GlobalIcons.delete,
 };
 
 const titleIcons = {
@@ -63,7 +60,6 @@ const titleIcons = {
   close: 'warning',
   reopen: 'success',
   archive: 'warning',
-  delete: 'error',
 } as const;
 
 export function AdmissionCycleActionDialog({
@@ -125,9 +121,6 @@ export function AdmissionCycleActionDialog({
   const endDate = parseDateOnly(cycle.endDate);
   const windowDays = startDate && endDate ? endDate.diff(startDate, 'day') + 1 : 0;
   const cannotArchive = action === 'archive' && Boolean(impact?.activeOfferingCount);
-  const cannotDelete =
-    action === 'delete' &&
-    Boolean((impact?.linkedOfferingCount ?? 0) > 0 || (impact?.applicationCount ?? 0) > 0);
   const disabled =
     busy ||
     checking ||
@@ -135,7 +128,6 @@ export function AdmissionCycleActionDialog({
     impactError ||
     hasBlockingValidation ||
     cannotArchive ||
-    cannotDelete ||
     (needsReason && !reason.trim()) ||
     (action === 'reopen' && (!newEndDate || dayjs(newEndDate).isBefore(dayjs(), 'day')));
 
@@ -180,12 +172,7 @@ export function AdmissionCycleActionDialog({
       title={titles[action]}
       content={
         <Stack spacing={1.5}>
-          {action === 'delete' ? (
-            <Typography variant="body2">
-              The Draft Admission Cycle <strong>&ldquo;{cycle.name}&rdquo;</strong> will be
-              permanently deleted.
-            </Typography>
-          ) : action === 'close' ? (
+          {action === 'close' ? (
             <Typography variant="body2">
               Closing <strong>&ldquo;{cycle.name}&rdquo;</strong> stops new applications. Existing
               applications remain available for review.
@@ -253,16 +240,6 @@ export function AdmissionCycleActionDialog({
               Close or deactivate active offerings before archiving this cycle.
             </StudentFeedback>
           )}
-          {cannotDelete && (
-            <StudentFeedback
-              notificationKey="STU-0030"
-              scopeKey={cycle.id}
-              presentation="toast"
-              severity="error"
-            >
-              Only an unused draft with no offerings or applications can be deleted.
-            </StudentFeedback>
-          )}
           {action === 'reopen' && (
             <DatePicker
               label="New Applications Close Date"
@@ -295,7 +272,7 @@ export function AdmissionCycleActionDialog({
         <LoadingButton
           variant="contained"
           size="small"
-          color={action === 'delete' ? 'error' : 'inherit'}
+          color="inherit"
           loading={busy || checking}
           loadingPosition="start"
           disabled={retryPublish ? busy : disabled}

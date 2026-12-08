@@ -37,7 +37,7 @@ export function AdmissionOfferingActionDialog({
 }: Props) {
   const action = pendingAction?.type;
   const activating = action === 'activate';
-  const actionLabel = action === 'delete' ? 'Delete' : activating ? 'Activate' : 'Deactivate';
+  const actionLabel = activating ? 'Activate' : 'Deactivate';
   const blocked = activating && activationErrors.length > 0;
   const title = blocked ? 'Cannot Activate Offering' : `${actionLabel} Admission Offering?`;
 
@@ -54,8 +54,6 @@ export function AdmissionOfferingActionDialog({
             width={24}
             sx={{ color: 'success.main', flexShrink: 0 }}
           />
-        ) : action === 'delete' ? (
-          'error'
         ) : (
           'warning'
         )
@@ -107,19 +105,13 @@ export function AdmissionOfferingActionDialog({
           type="button"
           variant="contained"
           size="small"
-          color={action === 'delete' ? 'error' : 'inherit'}
+          color="inherit"
           loading={commanding}
           disabled={commanding || checkingRequirements}
           startIcon={
             <Iconify
               icon={
-                action === 'delete'
-                  ? 'mdi:delete-outline'
-                  : blocked
-                    ? GlobalIcons.edit
-                    : activating
-                      ? GlobalIcons.tick
-                      : 'mdi:check-circle-outline'
+                blocked ? GlobalIcons.edit : activating ? GlobalIcons.tick : 'mdi:check-circle-outline'
               }
               width={activating ? 18 : undefined}
             />

@@ -152,7 +152,6 @@ it('cancels creating a new version without requesting a draft or navigating', ()
 });
 
 it.each([
-  ['delete', 'Delete Workflow Draft?', 'Delete'],
   ['createVersion', 'Create New Version?', 'Create New Version'],
   ['publish', 'Publish Workflow?', 'Publish'],
 ] as const)(
@@ -168,7 +167,6 @@ it.each([
         await pending;
         return HttpResponse.json({ data: current });
       }),
-      http.delete(endpoint, () => new HttpResponse(null, { status: 204 })),
       http.post(`${endpoint}/new-version`, async () => {
         await pending;
         return HttpResponse.json({ data: { ...workflow, id: 'new-version' } });
@@ -183,8 +181,7 @@ it.each([
             type="button"
             onClick={() => {
               if (action === 'createVersion') actions.createVersion({ ...workflow, status: 1 });
-              else if (action === 'publish') actions.publish(workflow);
-              else actions.requestConfirmation(workflow, action);
+              else actions.publish(workflow);
             }}
           >
             Open confirmation

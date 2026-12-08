@@ -11,6 +11,18 @@ import CustomTooltip from 'src/components/custom-tooltip';
 import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import { Box, Card, Stack, Button, Drawer, Divider, IconButton, Typography, CircularProgress } from '@mui/material';
 
+export const visuallyHiddenValidationText = {
+  position: 'absolute',
+  width: '1px',
+  height: '1px',
+  m: '-1px',
+  p: 0,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
+  border: 0,
+} as const;
+
 export function SettingsDrawer({
   open,
   title,

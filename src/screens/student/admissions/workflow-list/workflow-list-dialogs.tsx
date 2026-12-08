@@ -25,13 +25,6 @@ const defaultWorkflowCopyName = (name: string | undefined) => {
 };
 
 const confirmationDetails = {
-  delete: {
-    title: 'Delete Workflow Draft?',
-    label: 'Delete',
-    icon: GlobalIcons.delete,
-    description: (workflow: AdmissionWorkflow) =>
-      `Are you sure you want to delete '${workflow.name}'? This permanently removes the unused draft and its stage configuration.`,
-  },
   reopen: {
     title: 'Re-Open Workflow?',
     label: 'Re-open',
@@ -64,7 +57,6 @@ const confirmationDetails = {
 export function WorkflowListDialogs({ actions }: { actions: Actions }) {
   const { fetchRegistrationForms } = useAdmissionDefinitionOptions(actions.createDialog.value);
   const pending = actions.pendingConfirmation;
-  const deleting = pending?.action === 'delete';
   const reopening = pending?.action === 'reopen';
   const publishing = pending?.action === 'publish';
   const reviewVersion = publishing && pending.workflow.version > 1;
@@ -111,7 +103,7 @@ export function WorkflowListDialogs({ actions }: { actions: Actions }) {
         onClose={actions.closeConfirmation}
         disableCancel={busy}
         disableEscapeKeyDown={busy}
-        icon={deleting ? 'error' : reopening ? 'info' : publishing ? 'success' : 'warning'}
+        icon={reopening ? 'info' : publishing ? 'success' : 'warning'}
         title={details.title}
         content={
           <Stack spacing={1.5}>
@@ -130,7 +122,7 @@ export function WorkflowListDialogs({ actions }: { actions: Actions }) {
             type="button"
             size="small"
             variant="contained"
-            color={deleting ? 'error' : 'inherit'}
+            color="inherit"
             loading={busy}
             loadingPosition="center"
             startIcon={<Iconify icon={details.icon} />}
