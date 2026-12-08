@@ -3,21 +3,14 @@ import { LoadingButton } from '@mui/lab';
 import Add from '@mui/icons-material/Add';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
+import { Alert, Stack, Button, TextField, Typography } from '@mui/material';
 import { useInstituteFieldPreview } from 'src/components/institute-field-formatting/use-institute-field-preview';
 import {
   useGetRoomFeaturesQuery,
   useAddRoomFeatureMutation,
 } from 'src/redux/InstituteSetup/RoomApi/RoomApi';
-import {
-  Grid,
-  Alert,
-  Stack,
-  Button,
-  Checkbox,
-  TextField,
-  Typography,
-  FormControlLabel,
-} from '@mui/material';
+
+import { RoomFeatureSelection } from './RoomFeatureSelection';
 
 interface Props {
   selected: string[];
@@ -71,26 +64,14 @@ export function RoomFeatures({ selected, onChange, onBusyChange }: Props) {
       {!query.isLoading && !query.isError && options.length === 0 && (
         <Typography variant="body2">No room features available. Add a feature below.</Typography>
       )}
-      <Grid container spacing={1}>
-        {options.map((feature) => (
-          <Grid size={{ xs: 12, sm: 6 }} key={feature}>
-            <FormControlLabel
-              sx={{ m: 0, minHeight: 44, overflowWrap: 'anywhere' }}
-              label={feature}
-              control={
-                <Checkbox
-                  checked={selected.includes(feature)}
-                  onChange={(_, checked) =>
-                    onChange(
-                      checked ? [...selected, feature] : selected.filter((item) => item !== feature)
-                    )
-                  }
-                />
-              }
-            />
-          </Grid>
-        ))}
-      </Grid>
+      {options.length > 0 && (
+        <RoomFeatureSelection
+          options={options}
+          selected={selected}
+          bulkDisabled={query.isLoading || query.isError}
+          onChange={onChange}
+        />
+      )}
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems="flex-start">
         <TextField
           fullWidth

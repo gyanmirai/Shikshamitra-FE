@@ -1,8 +1,11 @@
+import { api } from 'src/redux/service';
 import { http, HttpResponse } from 'msw';
 import { mswServer } from 'src/test/mswServer';
 import { waitFor } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import { it, vi, expect, beforeEach } from 'vitest';
+import { boardApi } from 'src/redux/board/boardApi';
+import { divisionApi } from 'src/redux/division/divisionApi';
 import { roomTypeApi } from 'src/redux/InstituteSetup/RoomTypeApi/roomTypeApi';
 import { buildingsApi } from 'src/redux/InstituteSetup/BuildingApi/BuildingApi';
 
@@ -14,8 +17,8 @@ vi.hoisted(() => {
 
 const createStore = () =>
   configureStore({
-    reducer: { [roomsApi.reducerPath]: roomsApi.reducer },
-    middleware: (defaults) => defaults({ serializableCheck: false }).concat(roomsApi.middleware),
+    reducer: { [api.reducerPath]: api.reducer },
+    middleware: (defaults) => defaults({ serializableCheck: false }).concat(api.middleware),
   });
 
 beforeEach(() => {
@@ -67,6 +70,52 @@ it('reads the authenticated binary photo endpoint without a base64 JSON response
   const image = await store.dispatch(roomsApi.endpoints.getRoomImage.initiate('room-a')).unwrap();
   expect(image).toBeInstanceOf(Blob);
   expect(await image?.text()).toBe('image bytes');
+  store.dispatch(roomsApi.util.resetApiState());
+});
+
+it('refreshes cached division details and academic hierarchy after a room update', async () => {
+  let strength = 20;
+  const divisionData = () => ({ id: 'division-a', strength });
+  mswServer.use(
+    http.get('*/api/app/division/division-a', () => HttpResponse.json(divisionData())),
+    http.get('*/api/app/education-board/hierarchy', () =>
+      HttpResponse.json({
+        items: [
+          {
+            educationMediums: [
+              { educationMediumStages: [{ standards: [{ divisions: [divisionData()] }] }] },
+            ],
+          },
+        ],
+      })
+    ),
+    http.put('*/api/institute-setup/rooms/room-a', () => {
+      strength = 30;
+      return HttpResponse.json({ id: 'room-a', capacity: 30 });
+    })
+  );
+  const store = createStore();
+  const division = store.dispatch(divisionApi.endpoints.getDivisionById.initiate('division-a'));
+  const hierarchy = store.dispatch(boardApi.endpoints.getAcademicHierarchy.initiate('year-a'));
+  await Promise.all([division.unwrap(), hierarchy.unwrap()]);
+  await store
+    .dispatch(
+      roomsApi.endpoints.updateRoom.initiate({
+        id: 'room-a',
+        body: { roomName: 'A101', capacity: 30 },
+      })
+    )
+    .unwrap();
+  await waitFor(() => {
+    const state = store.getState();
+    expect(divisionApi.endpoints.getDivisionById.select('division-a')(state).data?.strength).toBe(
+      30
+    );
+    const board = boardApi.endpoints.getAcademicHierarchy.select('year-a')(state).data?.items[0];
+    expect(
+      board?.educationMediums[0].educationMediumStages[0].standards[0].divisions[0].strength
+    ).toBe(30);
+  });
   store.dispatch(roomsApi.util.resetApiState());
 });
 

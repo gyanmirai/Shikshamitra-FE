@@ -1,6 +1,6 @@
 import type { IRoom } from 'src/screens/setting/RoomManagement/RoomCreateManagement/types';
 
-import { instituteSetupType } from 'src/redux/tagTypes';
+import { boardType, classType, divisionType, instituteSetupType } from 'src/redux/tagTypes';
 
 import { roomFormData } from './room-contracts';
 import { instituteSetupApi } from '../instituteSetupApi';
@@ -64,6 +64,9 @@ export const roomsApi = instituteSetupApi.injectEndpoints({
           : [
               instituteSetupType.rooms,
               instituteSetupType.buildings,
+              boardType.board,
+              classType.class,
+              divisionType.division,
               { type: instituteSetupType.roomDetails, id },
               { type: instituteSetupType.roomImages, id },
             ],

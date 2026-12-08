@@ -1112,3 +1112,11 @@ Finish review records the review separately from configuration presence; pending
 Saving progress does not change policy versions, assign fees, generate dues or approve requests.
 Changing the selected year remounts the guide, loads its own saved progress and discards stale year results.
 The backend [Finance workflows](../../../Shikshamitra-BE/docs/modules/finance/workflows.md) own persistence, scope and permission rules.
+
+## Configure Finance notifications
+
+Open **Finance → Notifications → Templates**. Choose a payment, receipt, upcoming fee, or overdue fee event. Add a starter draft or write a template for the selected scope. Preview uses sample content. Publish the version before enabling its rule.
+
+In **Rules**, choose a scope, open **Configure**, select a published template, and enable the rule. The table identifies inherited rules. Saving an inherited rule creates an override at the selected scope. In-app notices go to the verified primary guardian with access to the relevant Finance feature.
+
+**Delivery History** uses the current academic year. Filter by event or delivery state to see which notices reached the guardian inbox. Guardians can open payment details and download authorized receipts, or open fee details to see an installment's due date and current balance. See the [Finance notification API](../../../Shikshamitra-BE/docs/modules/finance/api.md#finance-notifications).

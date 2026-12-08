@@ -16,18 +16,18 @@ Open **Field formatting** in the header of Buildings, Room Types, Rooms, Shift M
 
 Selections with different rules show no selected case until a case is chosen. Empty selections disable the case controls. With a common rule, enter **Example text** to preview the result. The sample stays as entered.
 
-New-entry fields show the expected saved value without changing the text being typed. The same settings apply to new floors added while editing a building, new room features and new or changed School Identity signature details. Existing saved entries keep their case. Numeric fields, dates, dropdown choices and uploaded files are unaffected. See [clients](./clients.md#institute-form-field-formatting) for frontend ownership and the [backend rules](../../../Shikshamitra-BE/docs/modules/institute-setup/api.md#institute-form-field-formatting) for saved behavior.
+New-entry fields show the expected saved value while keeping the raw input. When Submit changes a text case, the affected lists and details refresh with the saved formatting. Choosing Default keeps the current text. See [clients](./clients.md#institute-form-field-formatting) for frontend ownership and the [backend rules](../../../Shikshamitra-BE/docs/modules/institute-setup/api.md#institute-form-field-formatting) for saved behavior.
 
 ## Academic field formatting
 
-Open **Field formatting** in Academic Setup to configure the school's new academic names in an anchored popover.
+Open **Field formatting** in Academic Setup to configure the school's academic names in an anchored popover.
 Check one or more fields, choose Default, Capitalize each word, camelCase, PascalCase, or Uppercase, and review the live example before Submit. Select All includes only editable fields; official board codes remain disabled and are excluded from batch changes.
 Uppercase changes letters to capitals without removing spaces or punctuation.
 Default starts selected and keeps entered casing; official board codes are read-only and keep their spelling.
 Changing fields preserves other draft choices, failed submissions retain the draft, and Cancel, Close, Escape, or click-away protect unsaved changes.
-New create forms show the result beside the raw name input; existing names and edit forms keep their saved format.
+Create forms show the result beside the raw name input. After a successful rule change, the hierarchy refreshes with the updated saved names.
 The popover is available to users with Academic Setup Edit and reuses the shared popover, select, confirmation, and toast components.
-See the [backend rules](../../../Shikshamitra-BE/docs/modules/institute-setup/product.md#academic-field-formatting) for persistence and create behavior.
+See the [backend rules](../../../Shikshamitra-BE/docs/modules/institute-setup/product.md#academic-field-formatting) for persistence and formatting behavior.
 
 ## Building floor capacity
 
@@ -120,6 +120,7 @@ The totals show zero and Preview room displays `This room has no bench seating.`
 The [backend room layout contract](../../../Shikshamitra-BE/docs/modules/institute-setup/api.md#rooms-management-endpoint-families) owns the saved bounds and derived totals.
 
 Preview room opens a separate read-only dialog showing unequal columns, illustrated desks/benches, seated student figures and total capacity.
+Benches align to the back of the room, leaving space at the front of shorter columns. The diagram shows an illustrative door entry at the front left.
 Fit room shows the complete layout; zoom controls allow closer inspection in a keyboard-scrollable canvas.
 Student figures indicate capacity.
 Back to form, Close and Escape dismiss only the preview and restore the draft and trigger focus.

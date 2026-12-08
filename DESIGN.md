@@ -218,7 +218,7 @@ Keep selection in the table controls and operation-specific scope choices in the
 Every table has a contextual accessible name that identifies its records.
 Initial table loading uses table-shaped skeleton rows through `isLoading`. Leave the pagination range blank until the current count is known.
 The animated character loader is retained in `src/assets/illustrations/table-loading-illustration.tsx` and `src/components/table-loading-state/` for future use. It is not wired into any active table or screen.
-Server refetches retain the current rows when safe and mark the table as busy. The shared default is a thin labelled progress indicator. Admissions tables use `refreshIndicator="none"`. Finance Settings uses the initiating control and toast for mutation feedback.
+Server refetches mark the table as busy and show body skeletons by default. Tables that intentionally refresh silently use `refreshIndicator="none"` to retain safe rows. Finance Settings uses the initiating control and toast for mutation feedback.
 Pass `isRefreshing` for a same-scope refetch with safe current data; keep `isLoading` for the initial request or a new scope without current data.
 Finance tables use body skeletons for visible refetch states and keep the toolbar, column headers, and pagination in place.
 Column headings default to left alignment independently of body-cell `align`; use the explicit `headerAlign` column option only for a documented specialized control.
@@ -317,7 +317,7 @@ Choose a loader that matches the scope of work.
 | Authentication, permission, or application bootstrap | `SplashScreen`                                                     |
 | Lazy route or major tab panel                        | Keep the shell visible and render a stable content-shaped skeleton |
 | First table request                                  | `CustomizableTable` skeleton rows                                  |
-| Table refetch                                        | Retain safe rows and mark the table as busy. Finance tables may show body skeletons. |
+| Table refetch                                        | Show body skeletons by default. Silent background refreshes retain safe rows and mark the table busy. |
 | Dashboard request                                    | Card and chart skeletons that preserve final geometry              |
 | Button or row mutation                               | Loading state on the initiating control                            |
 | Background refresh                                   | Non-blocking status near the affected content                      |
@@ -1072,7 +1072,7 @@ Use `ThreeDotsActions` from `src/components/three-dots-actions/` for row actions
 | Direct actions   | Show at most three frequent row actions directly. Use built-in view/edit/delete props first and `directActions` for a feature-specific `mdi:` action; place every remaining action in the three-dot menu. |
 | Server-side data | When the API supports server-side pagination, search, sorting, or filtering, enable the corresponding `serverSide*` props and provide the matching callbacks.     |
 | Loading          | Pass the API loading state through `isLoading`; retain the table geometry while the request is in progress.                                                       |
-| Scoped refresh   | Use `isRefreshing` to retain safe current rows and mark the table as busy. Student tables use the Student layout's refresh policy to retain rows without a visible refresh loader. Other modules can opt into `"circular"` for a reserved spinner outside the table header or `"linear"` for labelled overlay progress. |
+| Scoped refresh   | Use `isRefreshing` for a same-scope refetch. The default shows body skeletons and marks the table busy. Student tables use the Student layout's silent refresh policy to retain safe rows. |
 | Pagination       | Use server-side pagination for API-backed collections that can grow; pass `totalCount` and handle `onServerPagination`.                                           |
 
 **Field-to-filter mapping**

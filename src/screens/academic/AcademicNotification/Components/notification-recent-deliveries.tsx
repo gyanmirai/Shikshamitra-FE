@@ -6,9 +6,9 @@ import { useRouter } from 'next/navigation';
 import { fDateTime } from 'src/utils/format-time';
 import { RouterLink } from 'src/routes/components';
 import CustomSelect from 'src/components/custom-select';
+import { Link, Alert, Stack, Button } from '@mui/material';
 import { academicPaths } from 'src/constants/academic-menu';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { Link, Alert, Stack, Button, Typography } from '@mui/material';
 import { notificationEventKeyLabel } from 'src/redux/academic-notifications/response-adapters';
 import { useAcademicNotificationRecentDeliveriesQuery } from 'src/redux/academic-notifications/delivery-api';
 
@@ -72,7 +72,6 @@ export function NotificationRecentDeliveries({ identity, catalogue, eventKey, cu
 
   return (
     <>
-      <Typography variant="subtitle1" component="h2" sx={{ px: 1 }}>Recent Deliveries</Typography>
       <NotificationFilterRow>
         <CustomSelect label="Notification event" size="small" isSearch value={selectedEvent ?? 'all'}
           options={[{ value: 'all', label: 'All events' }, ...eventOptions]}

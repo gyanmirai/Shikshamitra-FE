@@ -141,10 +141,10 @@ export interface ICustomizableTableProps {
   /** Primary record action, available by clicking the row or pressing Enter/Space. */
   getRowAction?: (row: IData, index: number) => TableRowAction | undefined;
   isLoading?: boolean;
-  /** Same-scope refresh: retain safe rows and mark the table busy. */
+  /** Same-scope refetch. The refresh indicator controls how the table presents pending data. */
   isRefreshing?: boolean;
-  /** Optional refresh feedback. Use 'none' to keep rows busy without a visible loader. */
-  refreshIndicator?: 'linear' | 'circular' | 'none';
+  /** Defaults to skeleton rows. Use 'none' to retain safe rows during a silent refresh. */
+  refreshIndicator?: 'skeleton' | 'linear' | 'circular' | 'none';
   isPagination?: boolean;
   isFilter?: boolean;
   isSearch?: boolean;

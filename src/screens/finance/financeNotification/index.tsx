@@ -1,155 +1,85 @@
 'use client';
 
-import { Box, Tab, Paper } from '@mui/material';
-import { useMemo, useState } from 'react';
-import { useBoolean } from 'src/hooks/use-boolean';
+import type { RootState } from 'src/redux/store';
+
+import { useId, useState } from 'react';
+import { useSelector } from 'react-redux';
+import { GlobalIcons } from 'src/utils/icons';
+import { Box, Tab, Alert } from '@mui/material';
+import { Iconify } from 'src/components/iconify';
+import { useSearchParams } from 'next/navigation';
+import { RouterLink } from 'src/routes/components';
 import { CustomTabs } from 'src/components/custom-tabs';
-import { FormSlider } from 'src/components/form-slider';
-import { Iconify } from 'src/components/iconify/iconify';
-import { useCustomSearchParams } from 'src/hooks/use-search-param';
+import { hasGrantedPermission } from 'src/utils/permissions';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { financePaths, financeNotificationPermissions } from 'src/constants/finance-menu';
+import { useFinanceNotificationCatalogueQuery } from 'src/redux/finance/notifications/api';
+import { notificationQueuePauseMessage } from 'src/redux/academic-notifications/response-adapters';
 
-import ChargesNotificationManagement from './Components/ChargesNotificationManagement';
-import ConcessionNotificationManagement from './Components/ConcessionNotificationManagement';
-import FeeCollectionNotificationManagement from './Components/FeeCollectionNotificationManagement';
-import ReconciliationNotificationManagement from './Components/ReconciliationNotificationManagement';
-import IncomeTrackingNotificationManagement from './Components/IncomeTrackingNotificationManagement';
-import ExpenseTrackingNotificationManagement from './Components/ExpenseTrackingNotificationManagement';
+import { FinanceNotificationRules } from './notification-rules';
+import { FinanceNotificationHistory } from './notification-history';
+import { FinanceNotificationTemplates } from './notification-templates';
+import { financeNotificationHref, financeNotificationView, financeNotificationEventOptions } from './notification-workspace';
 
-// ----------------------------------------------------
-// TABS CONFIG
-// ----------------------------------------------------
-const TABS = [
-  {
-    value: 'feeCollection',
-    label: 'Fee Collection',
-    icon: <Iconify icon="solar:wallet-outline" width={20} />,
-    component: (props: any) => <FeeCollectionNotificationManagement {...props} />,
-  },
-  {
-    value: 'charges',
-    label: 'Charges',
-    icon: <Iconify icon="mdi:cash-multiple" width={20} />,
-    component: (props: any) => <ChargesNotificationManagement {...props} />,
-  },
-  {
-    value: 'concession',
-    label: 'Concession',
-    icon: <Iconify icon="mdi:ticket-percent-outline" width={20} />,
-    component: (props: any) => <ConcessionNotificationManagement {...props} />,
-  },
-  {
-    value: 'reconciliation',
-    label: 'Reconciliation',
-    icon: <Iconify icon="mdi:bank-transfer" width={20} />,
-    component: (props: any) => <ReconciliationNotificationManagement {...props} />,
-  },
-  {
-    value: 'incomeTracking',
-    label: 'Income Tracking',
-    icon: <Iconify icon="mdi:chart-line" width={20} />,
-    component: (props: any) => <IncomeTrackingNotificationManagement {...props} />,
-  },
-  {
-    value: 'expenseTracking',
-    label: 'Expense Tracking',
-    icon: <Iconify icon="mdi:currency-inr" width={20} />,
-    component: (props: any) => <ExpenseTrackingNotificationManagement {...props} />,
-  },
-];
+const tabs = [
+  { value: 'rules', label: 'Rules', icon: GlobalIcons.academicFieldSettings },
+  { value: 'templates', label: 'Templates', icon: GlobalIcons.admissionDetails },
+  { value: 'history', label: 'Delivery History', icon: GlobalIcons.history },
+] as const;
 
-// ----------------------------------------------------
-// MAIN SCREEN
-// ----------------------------------------------------
-const FinanceNotificationScreen = () => {
-  const { getParam, setParam } = useCustomSearchParams();
-  const activeTab = getParam('tab') || 'feeCollection';
-  const dialog = useBoolean(false);
-
-  const currentActiveComponent = useMemo(
-    () => TABS.find((tab) => tab.value === activeTab),
-    [activeTab]
+export default function FinanceNotificationScreen() {
+  const tabId = useId();
+  const [actionSlot, setActionSlot] = useState<HTMLDivElement | null>(null);
+  const params = useSearchParams();
+  const auth = useSelector((state: RootState) => state.auth);
+  const identity = { userCacheKey: auth.user?.sub ?? '', tenantCacheKey: auth.sessionContext?.tenantId ?? '' };
+  const canManage = hasGrantedPermission(auth.permissions, financeNotificationPermissions.manage);
+  const canRemove = hasGrantedPermission(auth.permissions, financeNotificationPermissions.remove);
+  const ready = Boolean(identity.userCacheKey && identity.tenantCacheKey);
+  const catalogue = useFinanceNotificationCatalogueQuery(identity, {
+    skip: !ready, refetchOnMountOrArgChange: true, refetchOnFocus: true,
+  });
+  const eventOptions = financeNotificationEventOptions(catalogue.currentData?.events);
+  const { view, eventKey } = financeNotificationView(params, eventOptions);
+  const message = notificationQueuePauseMessage(catalogue.currentData);
+  const panelId = `${tabId}-${view}-panel`;
+  const navigation = (
+    <CustomTabs value={view} aria-label="Finance notifications" variant="scrollable" scrollButtons="auto"
+      allowScrollButtonsMobile sx={{ flex: 1, minWidth: 0 }}>
+      {tabs.map(({ value, label, icon }) => (
+        <Tab key={value} component={RouterLink} href={financeNotificationHref(value, eventKey)}
+          id={`${tabId}-${value}`} aria-controls={`${tabId}-${value}-panel`} value={value} label={label}
+          icon={<Iconify icon={icon} width={20} aria-hidden />} iconPosition="start" />
+      ))}
+    </CustomTabs>
   );
-
-  const currentIndex = useMemo(() => TABS.findIndex((tab) => tab.value === activeTab), [activeTab]);
-
-  const [isViewMode, setIsViewMode] = useState(false);
-  const [isBackClick, setIsBackClick] = useState(false);
+  const panelLabel = `${tabId}-${view}`;
 
   return (
-    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      {dialog.value ? (
-        <CustomBreadcrumbs
-          description="Configure notifications for fee collection, charges, concessions, and financial tracking."
-          heading={isViewMode ? 'View Notification' : 'Edit Notification'}
-
-          links={[
-            { name: 'Finance', href: '/finance/dashboard' },
-            {
-              name: 'Notifications',
-              onClick(e) {
-                dialog.onFalse();
-              },
-            },
-            isViewMode ? { name: 'View Notification' } : { name: 'Edit Notification' },
-          ]}
-          isBack
-          onBack={() => dialog.onFalse()}
-          sx={{ px: 1 }}
-        />
-      ) : (
-        <CustomBreadcrumbs
-          description="Configure notifications for fee collection, charges, concessions, and financial tracking."
-          heading="Notification"
-
-          links={[{ name: 'Finance', href: '/finance/dashboard' }, { name: 'Notifications' }]}
-          sx={{ px: 1 }}
-        />
-      )}
-
-      {/* Tabs */}
-      <Paper
-        sx={{
-          '& *': { fontSize: '13px !important', '& svg': { fontSize: '18px !important' } },
-          mb: 1,
-          borderRadius: 2,
-        }}
-      >
-        {!dialog.value && (
-          <CustomTabs
-            value={activeTab}
-            onChange={(e, value) => {
-              const newIndex = TABS.findIndex((tab) => tab.value === value);
-              setIsBackClick(currentIndex > newIndex);
-              setParam('tab', String(value));
-            }}
-            sx={{ '& .MuiTabs-flexContainer': { gap: 1.5 }, borderRadius: 2 }}
-            role="tablist"
-          >
-            {TABS.map((tab) => (
-              <Tab key={tab.value} value={tab.value} label={tab.label} icon={tab.icon} />
-            ))}
-          </CustomTabs>
-        )}
-      </Paper>
-
-      {/* Slider Content */}
-      <FormSlider
-        steps={TABS}
-        isBackClick={isBackClick}
-        step={currentIndex}
-        containerProps={{
-          sx: { p: 0, minHeight: 0 },
-        }}
-      >
-        <Box sx={{ height: '100%' }}>
-          {currentActiveComponent?.component && (
-            <currentActiveComponent.component dialog={dialog} setIsViewMode={setIsViewMode} />
-          )}
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: { xs: 'auto', md: 1 }, minHeight: 0, minWidth: 0, gap: 1 }}>
+      <CustomBreadcrumbs heading="Finance Notifications"
+        headingComponent="h1"
+        description="Configure in-app Finance notifications and review delivery history."
+        links={[{ name: 'Finance', href: financePaths.dashboard }, { name: 'Notifications' }]} sx={{ px: 1 }} />
+      {message && <Alert severity="warning" sx={{ mx: 1 }}>
+        {message} You can edit rules and templates while delivery is paused.
+      </Alert>}
+      <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, alignItems: { md: 'center' },
+        flexShrink: 0, minWidth: 0, bgcolor: 'background.paper', borderRadius: 1 }}>
+        {navigation}
+        {view === 'templates' && <Box ref={setActionSlot} />}
+      </Box>
+      {ready && (
+        <Box key={`${identity.tenantCacheKey}:${identity.userCacheKey}:${view}`} role="tabpanel"
+          id={panelId} aria-labelledby={panelLabel}
+          sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0, gap: 1 }}>
+          {view === 'rules' && <FinanceNotificationRules identity={identity} catalogue={catalogue} canManage={canManage}
+            eventKey={eventKey} eventOptions={eventOptions} />}
+          {view === 'templates' && <FinanceNotificationTemplates identity={identity} eventKey={eventKey}
+            catalogue={catalogue} canManage={canManage} canRemove={canRemove} actionSlot={actionSlot} eventOptions={eventOptions} />}
+          {view === 'history' && <FinanceNotificationHistory identity={identity} eventKey={eventKey} eventOptions={eventOptions} />}
         </Box>
-      </FormSlider>
+      )}
     </Box>
   );
-};
-
-export default FinanceNotificationScreen;
+}

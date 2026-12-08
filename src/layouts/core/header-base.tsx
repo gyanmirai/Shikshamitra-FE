@@ -22,6 +22,7 @@ import { AccountDrawer } from '../components/account-drawer';
 import { SettingsButton } from '../components/settings-button';
 import { SchoolBrandingLogo } from '../components/school-branding-logo';
 import { NotificationsDrawer } from '../components/notifications-drawer';
+import { GlobalPeopleSearch } from '../components/global-people-search';
 import { type WorkspacesPopoverProps } from '../components/workspaces-popover';
 import GlobalAcademicSearch from '../components/global-academic-search/route-aware-search';
 
@@ -209,9 +210,10 @@ export function HeaderBase({
               )}
 
               {workspaces && !isHost && (
-                // <Box sx={{ display: { xs: 'none', md: 'block' }, minWidth: 0 }}>
-                <GlobalAcademicSearch />
-                // </Box>
+                <>
+                  <GlobalPeopleSearch />
+                  <GlobalAcademicSearch />
+                </>
               )}
               {/* Search Module is temporarily hidden.
               {searchbar && (

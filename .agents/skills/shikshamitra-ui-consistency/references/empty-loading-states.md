@@ -33,7 +33,7 @@ state-specific image; their visual matching remains Unverified.
 | Successful first-use empty | EmptyContent in the owning content region | `No learning tasks created yet.` / useful guidance; permitted Create action if appropriate |
 | Search returned no matches | SearchNotFound for a compact search region, or the shared table's filtered-empty state | Retain query; `No results found for “algebra”.` / Clear Search |
 | Filters/status/scope returned no matches | Scoped empty message; retain selected criteria | `No charges match the selected filters.` / Clear Filters, or change scope when valid |
-| Same-scope refresh with valid visible data | Retain valid content and add a thin labeled progress indicator in the owner | `Refreshing charges…`; no full empty screen or loss of input |
+| Same-scope table refresh | Use body skeletons and keep the table shell mounted. A silent refresh can retain safe rows. | Keep search, column headings, and pagination in place. |
 | Blocking form save | FormBusyRegion around current fields plus loading primary action and external locks | `Saving policy…`; prevent repeat submit and conflicting edits |
 | Read request failed | Useful inline error and supported Retry action | `Unable to load student details. Try again.`; never No Data |
 | Save failed | Keep entered values, release busy lock, show field/form errors | Actual safe error and retry path; do not replace the form with EmptyContent |
@@ -107,7 +107,8 @@ owned by the feature; supply the correct scoped state rather than assuming the t
 - noDataText is rendered inside EmptyContent.title, a Typography span. Prefer plain text or
   valid inline phrasing. Do not pass another EmptyContent or a block form/action card into it.
   Richer first-use description/action support requires a supported shared extension.
-- Use `isRefreshing` for a same-scope refresh while retaining safe current rows.
+- Use `isRefreshing` for a same-scope refresh. The table shows skeleton rows by default. Use
+  `refreshIndicator="none"` for an intentional silent refresh while retaining safe current rows.
   Use the existing `error` and `onRetry` props for query failures, or `errorContent` for feature-specific recovery.
   There is no public `emptyAction` prop; compose richer empty content only through supported APIs.
 - Keep filters, headings and footer geometry stable. Preserve column visibility/density in

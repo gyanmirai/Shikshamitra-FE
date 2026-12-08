@@ -277,6 +277,61 @@ describe('signed-in notification inbox', () => {
     expect(action).toHaveAttribute('href', `${relativeLink}&belowTarget=1`);
   });
 
+  it('loads Finance receipt details only on request and clears them when access is revoked', async () => {
+    let allowed = true;
+    const requests: (string | null)[] = [];
+    mswServer.use(
+      http.get('*/api/communication/notifications/me/inbox', () => HttpResponse.json({
+        totalCount: 1, items: [{ ...notice, title: 'Fee receipt available', sourceType: 'Finance.Payment',
+          eventKey: 'Finance.Receipt.Issued', relativeLink: '/dashboard?openNotifications=1' }],
+      })),
+      http.get('*/api/communication/notifications/me/inbox/item-a/finance-record', ({ request }) => {
+        requests.push(request.headers.get('Authorization'));
+        return allowed ? HttpResponse.json({ studentId: 'child', academicYearId: 'year', studentName: 'Sample Pupil',
+          status: 'Finance.Receipt.Issued', receipts: [{ id: 'receipt', receiptNumber: 'FIN-0001', isProvisional: false }] })
+          : new HttpResponse(null, { status: 404 });
+      })
+    );
+
+    const user = userEvent.setup();
+    render(inbox(createStore(), originalOwner));
+    const action = await screen.findByRole('button', { name: 'View payment details' });
+    expect(requests).toEqual([]);
+    await user.click(action);
+    expect(await screen.findByRole('button', { name: 'Download receipt FIN-0001' })).toBeVisible();
+    expect(requests).toEqual(['Bearer user-a']);
+    await user.click(screen.getByRole('button', { name: 'Hide payment details' }));
+    allowed = false;
+    await user.click(screen.getByRole('button', { name: 'View payment details' }));
+    expect(await screen.findByText('Payment details are unavailable.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Download receipt FIN-0001' })).not.toBeInTheDocument();
+  });
+
+  it('loads the current installment balance when the guardian opens a fee reminder', async () => {
+    let outstandingAmount = 74.75;
+    mswServer.use(
+      http.get('*/api/communication/notifications/me/inbox', () => HttpResponse.json({
+        totalCount: 1, items: [{ ...notice, title: 'Upcoming fee payment', sourceType: 'Finance.Fee',
+          eventKey: 'Finance.Fee.DueSoon', relativeLink: '/dashboard?openNotifications=1' }],
+      })),
+      http.get('*/api/communication/notifications/me/inbox/item-a/finance-record', () => HttpResponse.json({
+        studentId: 'child', academicYearId: 'year', studentName: 'Sample Pupil', status: 'Finance.Fee.DueSoon',
+        receipts: [], due: { dueDate: '2026-12-10', outstandingAmount },
+      }))
+    );
+    const user = userEvent.setup();
+    render(inbox(createStore(), originalOwner));
+    const action = await screen.findByRole('button', { name: 'View fee details' });
+    expect(screen.queryByText(/Current balance/)).not.toBeInTheDocument();
+    await user.click(action);
+    expect(await screen.findByText('Due 10 Dec 2026')).toBeVisible();
+    expect(screen.getByText('Current balance ₹74.75')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Hide fee details' }));
+    outstandingAmount = 0;
+    await user.click(screen.getByRole('button', { name: 'View fee details' }));
+    expect(await screen.findByText('Current balance ₹0.00')).toBeVisible();
+  });
+
   const applicationId = 'd180f28f-8155-4abc-8709-7f70bb4cfbce';
   const caseId = 'c4707293-806a-46a2-9292-5b7c06c443d2';
   const setupLink = `/student/onboarding/setup?case=${caseId}`;

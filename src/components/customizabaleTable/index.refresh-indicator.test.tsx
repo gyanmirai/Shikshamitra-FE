@@ -30,8 +30,31 @@ function table(props: Partial<ICustomizableTableProps> = {}) {
   );
 }
 
-it('overlays the refresh indicator at the top without taking space from the table', () => {
+it('shows body skeletons by default when refreshing saved rows', () => {
   renderWithProviders(table());
+  const body = screen.getByRole('table');
+  expect(body.querySelector('tbody .MuiSkeleton-root')).toBeVisible();
+  expect(screen.getByText('Applicant')).toBeVisible();
+  expect(screen.getByText('Dense')).toBeVisible();
+  expect(screen.queryByText('Saved applicant')).not.toBeInTheDocument();
+  expect(screen.queryByText('1–1 of 1')).not.toBeInTheDocument();
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+  expect(body).toHaveAttribute('aria-busy', 'true');
+});
+
+it('shows skeletons over a cached empty result until the refresh settles', () => {
+  const view = renderWithProviders(table({ data: [] }));
+  expect(screen.getByRole('table').querySelector('tbody .MuiSkeleton-root')).toBeVisible();
+  expect(screen.queryByText('No admission inquiries')).not.toBeInTheDocument();
+  expect(screen.queryByText('0–0 of 0')).not.toBeInTheDocument();
+
+  view.rerender(table({ data: [], isRefreshing: false }));
+  expect(screen.getByText('No admission inquiries')).toBeVisible();
+  expect(screen.getByRole('table').querySelector('tbody .MuiSkeleton-root')).not.toBeInTheDocument();
+});
+
+it('overlays the refresh indicator at the top when linear feedback is explicitly enabled', () => {
+  renderWithProviders(table({ refreshIndicator: 'linear' }));
   const progress = screen.getByRole('progressbar', { name: 'Refreshing Admission Inquiries' });
   expect(progress).toBeVisible();
   expect(progress).toHaveStyle({ position: 'absolute', top: '0px' });

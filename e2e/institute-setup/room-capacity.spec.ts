@@ -51,7 +51,20 @@ import { createRoomFixture } from '../fixtures/room-capacity/mock-state';
     await expect(studentCapacity).toHaveText('14');
     await studentCapacity.click();
     await expect(studentCapacity).not.toBeFocused();
-    await room.getByRole('checkbox', { name: 'Projector', exact: true }).check();
+    const features = room.getByRole('group', { name: 'Room features' });
+    const selectAll = features.getByRole('checkbox', { name: 'Select all', exact: true });
+    const projector = features.getByRole('checkbox', { name: 'Projector', exact: true });
+    const whiteboard = features.getByRole('checkbox', { name: 'Whiteboard', exact: true });
+    await selectAll.press('Space');
+    await expect(features.getByRole('status')).toHaveText('2 of 2 selected');
+    await expect(projector).toBeChecked();
+    await expect(whiteboard).toBeChecked();
+    await whiteboard.uncheck();
+    await expect(selectAll).toHaveAttribute('aria-checked', 'mixed');
+    await selectAll.press('Space');
+    await selectAll.press('Space');
+    await expect(features.getByRole('status')).toHaveText('0 of 2 selected');
+    await projector.check();
     await room.getByRole('button', { name: 'Edit building', exact: true }).click();
     const building = page.getByRole('dialog', { name: 'Edit Building', exact: true });
     const description = building.getByRole('textbox', { name: 'Description', exact: true });
@@ -128,4 +141,32 @@ import { createRoomFixture } from '../fixtures/room-capacity/mock-state';
     ]);
     expect(errors).toEqual([]);
   });
+});
+
+test('aligns uneven bench columns to the back and shows the door entry', async ({ page }) => {
+  await page.goto('/?theme=dark');
+  await page.getByRole('button', { name: 'Add room', exact: true }).click();
+  const room = page.getByRole('dialog', { name: 'Add Room', exact: true });
+  await room.getByRole('spinbutton', { name: 'Columns', exact: true }).fill('3');
+  await room.getByLabel('Students per bench').fill('2');
+  await room.getByRole('spinbutton', { name: 'Column 1 rows' }).fill('5');
+  await room.getByRole('spinbutton', { name: 'Column 2 rows' }).fill('4');
+  await room.getByRole('spinbutton', { name: 'Column 3 rows' }).fill('5');
+  await room.getByRole('button', { name: 'Preview room' }).click();
+
+  const preview = page.getByRole('dialog', { name: 'Room Preview' });
+  const layout = preview.getByRole('img', { name: /Total capacity 28/ });
+  await expect(layout).toBeVisible();
+
+  const firstColumn = layout.getByText('Column 1', { exact: true }).locator('..');
+  const middleColumn = layout.getByText('Column 2', { exact: true }).locator('..');
+  const benchY = (column: typeof firstColumn, bench: number) =>
+    column
+      .getByText(`Bench ${bench}`, { exact: true })
+      .evaluate((label) => label.getBoundingClientRect().top);
+
+  expect(await benchY(middleColumn, 1)).toBeCloseTo(await benchY(firstColumn, 2), 1);
+  expect(await benchY(middleColumn, 4)).toBeCloseTo(await benchY(firstColumn, 5), 1);
+  await expect(layout.getByText('Door entry', { exact: true })).toBeVisible();
+  await expect(layout).toHaveAccessibleName(/Door entry shown at the front left/);
 });

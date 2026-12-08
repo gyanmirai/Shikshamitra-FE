@@ -77,8 +77,9 @@ export function AcademicFieldFormattingForm({ anchorEl, settings, onClose }: Pro
                 onChange={editor.setExample}
               />
             )}
-            <Typography variant="caption" color="text.secondary">
-              Applies to new entries after saving. Existing saved values keep their current format.
+            <Typography variant="body2" color="text.secondary">
+              Changing a text case updates existing records and sets the format for new entries.
+              Choosing Default keeps the current text.
             </Typography>
           </Stack>
           <DialogActions sx={{ p: 2, borderTop: 1, borderColor: 'divider', flexShrink: 0 }}>

@@ -4,6 +4,7 @@ import type { WhatsAppApprovalContext } from 'src/redux/academic-notifications/w
 
 import { useState } from 'react';
 import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { Stack, Alert, Button, Skeleton, TextField, Typography } from '@mui/material';
@@ -78,7 +79,8 @@ export function NotificationWhatsAppApproval({
   const confirmLabel = selected === 'link' ? 'Link template' : 'Submit for approval';
   const showBinding = Boolean(context?.providerSettingId) && !isError;
   return (
-    <FormSectionCard title="WhatsApp Approval">
+    <FormSectionCard title="WhatsApp Approval" titleTypographyProps={{ component: 'h3' }}
+      icon={GlobalIcons.approvedIcon} descriptionTooltip="Check whether the linked WhatsApp provider template is approved for this version.">
       {isError && <Alert severity="error" action={<Button size="small" onClick={reload}>Retry</Button>}>
         WhatsApp approval status could not be read.
       </Alert>}

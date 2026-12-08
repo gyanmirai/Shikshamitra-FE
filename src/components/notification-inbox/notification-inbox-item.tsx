@@ -12,6 +12,7 @@ import { useChangePersonalNotificationItemMutation } from 'src/redux/communicati
 import { presentNotification } from './notification-presentation';
 import { studentNotificationAction } from './student-notification-action';
 import { NotificationStudentRecordAction } from './notification-student-record-action';
+import { NotificationFinanceRecordAction } from './notification-finance-record-action';
 
 const academicReportDownload = /^\/api\/academic-reports\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/download$/i;
 
@@ -108,6 +109,9 @@ export function NotificationInboxRow({ item, owner, attention, onOpen }: {
         )}
         {studentAction?.kind === 'record' && (
           <NotificationStudentRecordAction key={owner} owner={owner} id={item.id} label={studentAction.label} />
+        )}
+        {(item.sourceType === 'Finance.Payment' || item.sourceType === 'Finance.Fee') && (
+          <NotificationFinanceRecordAction key={owner} owner={owner} id={item.id} isFeeReminder={item.sourceType === 'Finance.Fee'} />
         )}
         {studentAction?.kind === 'link' && studentAction.href && (
           <Button size="small" color="primary" LinkComponent={Link} href={studentAction.href} onClick={onOpen} sx={{ mt: 0.5, px: 0 }}>

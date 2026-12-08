@@ -32,6 +32,16 @@ export function ProgressBar() {
     const registeredAnchors = new Map<HTMLAnchorElement, EventListener>();
 
     const handleAnchorClick = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
+
       const { href: targetUrl, origin, pathname } = event.currentTarget as HTMLAnchorElement;
 
       const currentUrl = window.location.href;
