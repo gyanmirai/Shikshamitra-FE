@@ -35,11 +35,13 @@ import { InquirySourcePicker } from './inquiry-source-picker';
 import { useFormInheritance } from '../hooks/use-form-inheritance';
 import { setInheritedFieldMapping, resetInheritedSourceOverrides } from '../form-inheritance-model';
 
-export function FormInheritancePanel() {
+export function FormInheritancePanel({
+  expandWhenEnabled = true,
+}: { expandWhenEnabled?: boolean } = {}) {
   const inheritance = useFormInheritance();
   const [resetSourceId, setResetSourceId] = useState<string | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
-  const [expanded, setExpanded] = useState(Boolean(inheritance?.enabled));
+  const [expanded, setExpanded] = useState(expandWhenEnabled && Boolean(inheritance?.enabled));
   const needsRecovery = Boolean(
     inheritance &&
     (inheritance.failed ||
@@ -48,8 +50,8 @@ export function FormInheritancePanel() {
       (inheritance.preview && !inheritance.preview.isValid))
   );
   useEffect(() => {
-    if (inheritance?.enabled || needsRecovery) setExpanded(true);
-  }, [inheritance?.enabled, needsRecovery]);
+    if ((expandWhenEnabled && inheritance?.enabled) || needsRecovery) setExpanded(true);
+  }, [expandWhenEnabled, inheritance?.enabled, needsRecovery]);
   if (!inheritance || inheritance.formik.values.purpose !== 1) return null;
   const { formik, enabled, setEnabled } = inheritance;
   const selectedPolicy = formik.values.inheritance?.sources.find(
@@ -78,7 +80,12 @@ export function FormInheritancePanel() {
       iconSize={16}
       iconContainerSize={28}
       titleTypographyProps={{ variant: 'subtitle2' }}
-      sx={{ m: 1, p: 1.5, flexShrink: 0, minWidth: 0 }}
+      sx={{
+        m: expandWhenEnabled ? 1 : 0,
+        p: expandWhenEnabled ? 1.5 : 1,
+        flexShrink: 0,
+        minWidth: 0,
+      }}
       contentSpacing={1}
     >
       <Stack direction="row" alignItems="center">

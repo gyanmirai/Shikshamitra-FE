@@ -11,20 +11,20 @@ import { getAdmissionWizardSteps } from '../form-wizard-model';
 
 export function FormBuilderDetailsSkeleton({ purpose }: { purpose: AdmissionFormPurpose }) {
   return (
-    <Box sx={getFormWizardLayout(0, false)}>
+    <Box sx={getFormWizardLayout(0)}>
       <Stack sx={{ height: 1, minHeight: 0 }}>
         <Box
           sx={{
             display: { xs: 'none', md: 'flex' },
             alignItems: 'center',
-            minHeight: 64,
-            px: 2,
+            minHeight: 44,
+            px: 1,
           }}
         >
           <CustomStepper
             steps={getAdmissionWizardSteps(purpose)}
             activeStep={0}
-            density="standard"
+            density="compact"
             ariaLabel="Form progress"
           />
         </Box>

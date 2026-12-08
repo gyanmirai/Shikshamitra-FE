@@ -89,7 +89,7 @@ export function FormBuilderReview({ formik }: Props) {
   );
   return (
     <Stack
-      spacing={2}
+      spacing={1}
       sx={{
         width: 1,
         height: 1,
@@ -98,7 +98,7 @@ export function FormBuilderReview({ formik }: Props) {
         minWidth: 0,
         maxWidth: 1440,
         mx: 'auto',
-        p: { xs: 1.5, sm: 2 },
+        p: { xs: 1, sm: 1.5 },
         bgcolor: 'background.paper',
         border: 1,
         borderColor: 'divider',
@@ -108,14 +108,14 @@ export function FormBuilderReview({ formik }: Props) {
     >
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
-        spacing={1.5}
+        spacing={1}
         justifyContent="space-between"
         alignItems={{ xs: 'stretch', sm: 'center' }}
-        sx={{ minWidth: 0, flexShrink: 0, pb: 1.5, borderBottom: 1, borderColor: 'divider' }}
+        sx={{ minWidth: 0, flexShrink: 0, pb: 0.75, borderBottom: 1, borderColor: 'divider' }}
       >
         <Typography
           component="h2"
-          variant="h6"
+          variant="subtitle1"
           tabIndex={-1}
           sx={{ minWidth: 0, flex: 1, overflowWrap: 'anywhere' }}
         >
@@ -147,10 +147,9 @@ export function FormBuilderReview({ formik }: Props) {
           <FormValidationPanel form={validationForm} />
         </Box>
       </Stack>
-      {inheritance?.enabled && <FormInheritancePanel />}
       <Stack
         direction={{ xs: 'column', md: 'row' }}
-        spacing={2}
+        spacing={1}
         alignItems="stretch"
         sx={{ flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' }}
       >
@@ -194,6 +193,7 @@ export function FormBuilderReview({ formik }: Props) {
           slotProps={{ contentWrapper: { overflowX: 'hidden' } }}
         >
           <Stack spacing={1.5} sx={{ minWidth: 0, pb: 1, pr: 1 }}>
+            {inheritance?.enabled && <FormInheritancePanel expandWhenEnabled={false} />}
             {sections.map(({ section, sectionIndex }) => (
               <FormReviewSection
                 key={section.id}

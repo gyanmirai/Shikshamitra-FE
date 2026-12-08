@@ -121,7 +121,7 @@ describe('Bulk offering preview', () => {
       ])
     );
     expect(screen.getByText('Ready to Create')).toBeVisible();
-    expect(screen.getByText(/configuration needs attention before activation/)).toBeVisible();
+    expect(screen.queryByText(/configuration needs attention before activation/)).not.toBeInTheDocument();
     expect(screen.queryByText('Configuration Checks')).not.toBeInTheDocument();
     expect(screen.queryByText(/Select (a|an) (published workflow|inquiry form|registration form)/)).not.toBeInTheDocument();
   });

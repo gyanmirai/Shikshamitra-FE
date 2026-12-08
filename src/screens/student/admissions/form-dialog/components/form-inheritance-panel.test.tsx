@@ -46,10 +46,12 @@ function ReusePanel({
   enabled = false,
   failed = false,
   approved = false,
+  expandWhenEnabled = true,
 }: {
   enabled?: boolean;
   failed?: boolean;
   approved?: boolean;
+  expandWhenEnabled?: boolean;
 }) {
   const initial = getBlankAdmissionFormInitialValues(1);
   if (approved) {
@@ -85,7 +87,7 @@ function ReusePanel({
           };
           return (
             <>
-              <FormInheritancePanel />
+              <FormInheritancePanel expandWhenEnabled={expandWhenEnabled} />
               <output data-testid="reuse-draft">{JSON.stringify(formik.values)}</output>
             </>
           );
@@ -119,6 +121,16 @@ it('reopens reused Inquiry details when a new recovery error arrives', async () 
   view.rerender(<ReusePanel enabled failed />);
   expect(await screen.findByRole('button', { name: /^Check Again$/ })).toBeVisible();
   expect(screen.getByRole('alert')).toHaveTextContent('Inquiry versions could not be loaded.');
+});
+
+it('starts enabled reuse collapsed in Review and opens automatically for a recovery error', async () => {
+  const view = render(<ReusePanel enabled expandWhenEnabled={false} />);
+  expect(screen.getByRole('button', { name: 'Expand Reuse Inquiry Questions' })).toHaveAttribute(
+    'aria-expanded',
+    'false'
+  );
+  view.rerender(<ReusePanel enabled failed expandWhenEnabled={false} />);
+  expect(await screen.findByRole('button', { name: /^Check Again$/ })).toBeVisible();
 });
 
 it('turns reuse off and back on in a draft while retaining its approved Inquiry version', () => {

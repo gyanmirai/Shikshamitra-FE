@@ -776,16 +776,8 @@ export function AdmissionPublicInquiryLinks({
             </FormSectionCard>
           </Stack>
         </DialogScrollContent>
-        <DialogActions sx={drawerFooterSx}>
-          <Button
-            variant="outlined"
-            size="small"
-            startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}
-            onClick={() => setViewLinkId(null)}
-          >
-            Close
-          </Button>
-          {detailShareAction && (
+        {detailShareAction && (
+          <DialogActions sx={drawerFooterSx}>
             <LoadingButton
               variant="contained"
               size="small"
@@ -796,8 +788,8 @@ export function AdmissionPublicInquiryLinks({
             >
               {detailShareAction.name}
             </LoadingButton>
-          )}
-        </DialogActions>
+          </DialogActions>
+        )}
       </CustomDialog>
 
       <Drawer
