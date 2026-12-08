@@ -2,6 +2,8 @@ import { http, HttpResponse } from 'msw';
 import { mswServer } from 'src/test/mswServer';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { vi, it, expect, beforeEach } from 'vitest';
+import { setPermissions } from 'src/redux/auth/authSlice';
+import { instituteSetupPermissions } from 'src/constants/institute-setup';
 import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { createRoomTestWrapper } from 'src/components/timetable/room-defaults-test-fixture';
 
@@ -157,6 +159,47 @@ it('saves a custom feature to the catalogue and selects the returned name', asyn
   fireEvent.click(screen.getByRole('button', { name: 'Add feature' }));
   await waitFor(() => expect(screen.getByRole('checkbox', { name: 'smart Board' })).toBeChecked());
   expect(savedName).toBe('smart Board');
+});
+
+it('renames and deletes a selected shared feature without submitting the room', async () => {
+  const wrapper = createRoomTestWrapper();
+  wrapper.store.dispatch(
+    setPermissions(
+      ['View', 'Add', 'Delete'].map((action) => ({
+        name: `${instituteSetupPermissions.roomsManagement.room}.${action}`,
+        isGranted: true,
+      }))
+    )
+  );
+  let features = [{ id: 'whiteboard', name: 'Whiteboard' }];
+  mswServer.use(
+    http.get('*/api/app/institute-field-formatting/rooms', () => HttpResponse.json({ fields: {} })),
+    http.get('*/api/institute-setup/rooms/features', () => HttpResponse.json({ items: features })),
+    http.put('*/api/institute-setup/rooms/features/whiteboard', async ({ request }) => {
+      const { name } = (await request.json()) as { name: string };
+      features = [{ id: 'whiteboard', name }];
+      return HttpResponse.json(features[0]);
+    }),
+    http.delete('*/api/institute-setup/rooms/features/whiteboard', () => {
+      features = [];
+      return new HttpResponse(null, { status: 204 });
+    })
+  );
+  render(<Harness create />, wrapper);
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Whiteboard' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Whiteboard' }));
+  fireEvent.change(screen.getByLabelText('Feature name'), { target: { value: 'Smart board' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save feature' }));
+  await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Smart board' })).toBeChecked());
+  expect(screen.queryByRole('checkbox', { name: 'Whiteboard' })).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Delete Smart board' }));
+  expect(await screen.findByRole('dialog', { name: /delete feature/i })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Delete feature' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('checkbox', { name: 'Smart board' })).not.toBeInTheDocument()
+  );
+  expect(onClose).not.toHaveBeenCalled();
 });
 
 it('uses the server-formatted feature even when the entered name matches an existing raw option', async () => {

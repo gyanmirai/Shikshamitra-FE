@@ -20,6 +20,10 @@ export function createRoomFixture() {
       },
     ],
   };
+  let features = [
+    { id: 'synthetic-feature', name: 'Projector' },
+    { id: 'synthetic-feature-whiteboard', name: 'Whiteboard' },
+  ];
   const writes: FixtureWrite[] = [];
   return {
     writes,
@@ -34,19 +38,26 @@ export function createRoomFixture() {
       if (method === 'GET' && path === '/api/app/room-type') {
         return {
           status: 200,
-          json: { items: [{ id: 'synthetic-type', roomTypeName: 'Classroom' }] },
+          json: { totalCount: 1, items: [{ id: 'synthetic-type', roomTypeName: 'Classroom' }] },
         };
       }
-      if (method === 'GET' && path === '/api/institute-setup/rooms/features') {
-        return {
-          status: 200,
-          json: {
-            items: [
-              { id: 'synthetic-feature', name: 'Projector' },
-              { id: 'synthetic-feature-whiteboard', name: 'Whiteboard' },
-            ],
-          },
-        };
+      const cataloguePath = '/api/institute-setup/rooms/features';
+      if (method === 'GET' && path === cataloguePath) {
+        return { status: 200, json: { items: features } };
+      }
+      if (method === 'GET' && path === '/api/app/institute-field-formatting/rooms') {
+        return { status: 200, json: { fields: { roomName: 0, featureName: 0 } } };
+      }
+      const feature = features.find((entry) => path === `${cataloguePath}/${entry.id}`);
+      if (method === 'PUT' && feature) {
+        writes.push({ method, path, body });
+        feature.name = String(body.name);
+        return { status: 200, json: feature };
+      }
+      if (method === 'DELETE' && feature) {
+        writes.push({ method, path, body });
+        features = features.filter((entry) => entry.id !== feature.id);
+        return { status: 204 };
       }
       if (method === 'PUT' && path === `/api/institute-setup/buildings/${building.id}`) {
         writes.push({ method, path, body });

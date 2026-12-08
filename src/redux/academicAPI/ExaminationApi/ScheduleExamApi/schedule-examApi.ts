@@ -1,6 +1,11 @@
-import { academicCalendarType, academicType } from 'src/redux/tagTypes';
+import { academicType, instituteSetupType, academicCalendarType } from 'src/redux/tagTypes';
 
 import { academicApi } from '../../academicApi';
+
+type ExamRoomCapacity = {
+  requiredSeats: Record<string, Record<string, number>>;
+  usableSeats: Record<string, number>;
+};
 
 export const scheduleExamApi = academicApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -63,6 +68,14 @@ export const scheduleExamApi = academicApi.injectEndpoints({
         method: 'GET',
       }),
       providesTags: (result, error, arg) => [{ type: academicType.exam, id: arg.examId }],
+    }),
+
+    getExamRoomCapacity: builder.query<ExamRoomCapacity, string>({
+      query: (examId) => `/academics/exams/${examId}/room-capacity`,
+      providesTags: (_result, _error, examId) => [
+        { type: academicType.exam, id: examId },
+        instituteSetupType.rooms,
+      ],
     }),
 
     updateExamRoomAssignment: builder.mutation({
@@ -156,6 +169,7 @@ export const {
   useLazyGetExamScheduleQuery,
   useUpdateExamScheduleMutation,
   useGetExamRoomAssignmentsQuery,
+  useGetExamRoomCapacityQuery,
   useUpdateExamRoomAssignmentMutation,
   useGetExamsQuery,
   useGetQuestionPaperExamLookupQuery,

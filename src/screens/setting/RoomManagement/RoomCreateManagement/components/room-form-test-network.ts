@@ -12,7 +12,7 @@ export function prepareRoomFormNetwork() {
       ])
     ),
     http.get('*/api/app/room-type', () =>
-      HttpResponse.json({ items: [{ id: 'type-a', roomTypeName: 'Classroom' }] })
+      HttpResponse.json({ totalCount: 1, items: [{ id: 'type-a', roomTypeName: 'Classroom' }] })
     ),
     http.get('*/api/institute-setup/rooms/features', () =>
       HttpResponse.json({ items: [{ id: 'whiteboard', name: 'Whiteboard' }] })

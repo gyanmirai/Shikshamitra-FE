@@ -1,5 +1,17 @@
+import type { RoomFeature } from 'src/redux/InstituteSetup/RoomApi/RoomApi';
+
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
 import { formatNumber } from 'src/utils/formate_number';
-import { Box, Stack, Checkbox, Typography, FormControlLabel } from '@mui/material';
+import {
+  Box,
+  Stack,
+  Tooltip,
+  Checkbox,
+  IconButton,
+  Typography,
+  FormControlLabel,
+} from '@mui/material';
 
 const optionLabelSx = {
   m: 0,
@@ -17,10 +29,12 @@ const optionLabelSx = {
 };
 
 interface RoomFeatureSelectionProps {
-  options: string[];
+  options: { name: string; id?: string }[];
   selected: string[];
   bulkDisabled: boolean;
   onChange: (features: string[]) => void;
+  onEdit?: (feature: RoomFeature) => void;
+  onDelete?: (feature: RoomFeature) => void;
 }
 
 export function RoomFeatureSelection({
@@ -28,6 +42,8 @@ export function RoomFeatureSelection({
   selected,
   bulkDisabled,
   onChange,
+  onEdit,
+  onDelete,
 }: RoomFeatureSelectionProps) {
   const selectedFeatures = new Set(selected);
   const selectedCount = selectedFeatures.size;
@@ -51,7 +67,7 @@ export function RoomFeatureSelection({
               checked={allSelected}
               indeterminate={selectedCount > 0 && !allSelected}
               disabled={bulkDisabled}
-              onChange={(_, checked) => onChange(checked ? options : [])}
+              onChange={(_, checked) => onChange(checked ? options.map(({ name }) => name) : [])}
             />
           }
         />
@@ -67,31 +83,64 @@ export function RoomFeatureSelection({
           rowGap: 0.5,
         }}
       >
-        {options.map((feature) => {
+        {options.map(({ name: feature, id }) => {
           const checked = selectedFeatures.has(feature);
 
           return (
-            <FormControlLabel
-              key={feature}
+            <Stack
+              direction="row"
+              alignItems="center"
+              key={id ?? feature}
               sx={{
-                ...optionLabelSx,
+                borderRadius: 1,
                 bgcolor: checked ? 'action.selected' : 'transparent',
                 '@media (hover: hover)': { '&:hover': { bgcolor: 'action.hover' } },
               }}
-              label={feature}
-              control={
-                <Checkbox
-                  checked={checked}
-                  onChange={(_, nextChecked) =>
-                    onChange(
-                      nextChecked
-                        ? [...selected, feature]
-                        : selected.filter((item) => item !== feature)
-                    )
-                  }
-                />
-              }
-            />
+            >
+              <FormControlLabel
+                sx={{ ...optionLabelSx, flex: 1 }}
+                label={feature}
+                control={
+                  <Checkbox
+                    checked={checked}
+                    onChange={(_, nextChecked) =>
+                      onChange(
+                        nextChecked
+                          ? [...selected, feature]
+                          : selected.filter((item) => item !== feature)
+                      )
+                    }
+                  />
+                }
+              />
+              {id && onEdit && (
+                <Tooltip title="Edit feature" placement="top">
+                  <IconButton
+                    type="button"
+                    aria-label={`Edit ${feature}`}
+                    disabled={bulkDisabled}
+                    sx={{ width: 44, height: 44 }}
+                    onClick={() => onEdit({ id, name: feature })}
+                  >
+                    <Iconify icon={GlobalIcons.edit} width={18} />
+                  </IconButton>
+                </Tooltip>
+              )}
+              {id && onDelete && (
+                <Tooltip title="Delete feature" placement="top">
+                  <IconButton
+                    type="button"
+                    aria-label={`Delete ${feature}`}
+                    disabled={bulkDisabled}
+                    color="error"
+                    sx={{ width: 44, height: 44 }}
+                    onClick={() => onDelete({ id, name: feature })}
+                  >
+                    <Iconify icon={GlobalIcons.delete} width={18} />
+                  </IconButton>
+                </Tooltip>
+              )}
+            </Stack>
           );
         })}
       </Box>
