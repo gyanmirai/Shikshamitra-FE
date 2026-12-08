@@ -1,0 +1,1886 @@
+{
+  "id": "finance",
+  "title": "Finance",
+  "description": "Set up fees for the academic year, collect payments, handle changes to student balances, reconcile payments, and review account activity.",
+  "areas": [
+    {
+      "id": "dashboard",
+      "title": "Dashboard",
+      "description": "Review Finance activity and outstanding work in your academic scope."
+    },
+    {
+      "id": "setup",
+      "title": "Setup guide",
+      "description": "Work through account, fee and policy setup for the selected academic year."
+    },
+    {
+      "id": "audit-trail",
+      "title": "Audit Trail",
+      "description": "Find recorded changes and inspect supporting history."
+    },
+    {
+      "id": "fees",
+      "title": "Fees",
+      "description": "Assign fee structures, collect balances, issue receipts and process corrections."
+    },
+    {
+      "id": "accounts",
+      "title": "Accounts",
+      "description": "Review income, expenses and cash, and verify non-cash payments."
+    },
+    {
+      "id": "policies",
+      "title": "Policies & Rules",
+      "description": "Manage versioned rules for concessions, refunds, collections and proration."
+    },
+    {
+      "id": "reports",
+      "title": "Reports",
+      "description": "Preview Finance records and download completed exports."
+    },
+    {
+      "id": "notifications",
+      "title": "Notifications",
+      "description": "Configure Finance templates and rules and check delivery."
+    }
+  ],
+  "submodules": [
+    {
+      "id": "dashboard",
+      "area": "dashboard",
+      "title": "Dashboard",
+      "actions": [
+        {
+          "id": "review-dashboard",
+          "title": "Review Finance activity and open the relevant worklist",
+          "location": "Finance › Dashboard",
+          "access": "Finance Dashboard visibility and the grants for each linked workspace. Available sections depend on your role and student scope.",
+          "steps": [
+            "Select the academic year and review the available academic scope filters.",
+            "Check the summary figures and review counts for that scope. Open the linked worklist when you need to inspect a payment, balance or request.",
+            "Use the worklist’s filters and the individual record to verify what needs action."
+          ],
+          "result": "You can locate outstanding work for the selected scope. Opening a worklist still requires that feature’s access.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/app/(auth-route)/finance/dashboard/page.tsx",
+            "src/screens/finance/FinanceRoleDashboard/",
+            "src/screens/finance/FinanceAdminDashboard/"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "setup",
+      "area": "setup",
+      "title": "Setup guide",
+      "actions": [
+        {
+          "id": "finish-setup-review",
+          "title": "Review Finance setup in dependency order",
+          "location": "Finance › Setup guide",
+          "access": "Finance visibility and at least one permitted Finance setup or operational View grant. Each embedded setting still requires its own action permission.",
+          "steps": [
+            "Open Setup guide and confirm the academic year. In Accounts Setup, review Income Categories, Expense Categories and Bank Accounts.",
+            "Follow Fee Settings, Policies & Rules, Fee Structures, Student Fee Assignment and Finance Workflows. Finish or close an open editor before changing steps or year.",
+            "Select Save & continue after review. Use Do this later for a deferred item. In Review & Finish, check unresolved settings and choose Finish review."
+          ],
+          "result": "Your checklist progress is saved for that academic year. Deferred items remain pending, and the checklist only shows settings you can view. Saving progress does not assign fees or record transactions.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/setup/",
+            "docs/finance/workflows.md",
+            "src/screens/finance/setup/finance-setup-model.ts",
+            "e2e/fixtures/finance-setup-guide/main.tsx"
+          ],
+          "help": "Active configuration available means the guide found relevant active records. Open the setting to check the applicable class, mapping or payment method.",
+          "statusGuide": {
+            "title": "Finance setup checklist statuses",
+            "entries": [
+              {
+                "label": "Needs setup",
+                "meaning": "The visible check found no applicable configuration.",
+                "next": "Use Review to open the setting and check what is missing."
+              },
+              {
+                "label": "Deferred",
+                "meaning": "The setting was set aside using Do this later and is still pending.",
+                "next": "Return to the setting before using the workflow that depends on it."
+              },
+              {
+                "label": "Active configuration available",
+                "meaning": "The check found active records for this setting.",
+                "next": "Open the setting to verify the intended class, mapping, effective date or payment method."
+              },
+              {
+                "label": "Unable to check",
+                "meaning": "The guide could not determine configuration for that setting.",
+                "next": "Confirm the academic year and select Refresh checks. If it persists, ask the administrator who owns the setting."
+              }
+            ]
+          },
+          "walkthrough": {
+            "image": "finance-setup-review.png",
+            "alt": "Finance Review & Finish screen showing the selected academic year and Accounts Setup items marked Needs setup.",
+            "title": "Reviewing Finance setup for the selected year",
+            "callouts": [
+              {
+                "x": 80,
+                "y": 12,
+                "label": "Confirm the academic year before reviewing the checks."
+              },
+              {
+                "x": 23,
+                "y": 26,
+                "label": "Read the readiness summary for any outstanding work."
+              },
+              {
+                "x": 81,
+                "y": 59,
+                "label": "Use Review to open the owning setting for a check marked Needs setup."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "audit-trail",
+      "area": "audit-trail",
+      "title": "Audit Trail",
+      "actions": [
+        {
+          "id": "trace-finance-history",
+          "title": "Find and inspect a recorded Finance change",
+          "location": "Finance › Audit Trail",
+          "access": "Audit Trail View (Finance.Auditing.View) and access to the relevant academic scope and record.",
+          "steps": [
+            "Open Audit Trail and use Search activity, Start Date, End Date, Sub Module or Action to find the event.",
+            "Open the matching activity to inspect the available recorded details and previous or updated values.",
+            "Use Reset to clear the current filters or open the linked source record when you need its present status."
+          ],
+          "result": "You can compare the recorded change with the current operational record. Audit Trail provides history for review.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/AuditTrail/",
+            "docs/finance/workflows.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "collections",
+      "area": "fees",
+      "title": "Collections",
+      "actions": [
+        {
+          "id": "review-student-balances",
+          "title": "Find a student and check what is outstanding",
+          "location": "Finance › Fees › Collections",
+          "access": "Collections View. The academic year and your assigned student scope govern which records you can see.",
+          "steps": [
+            "Select the correct academic year. In Collections, use the available academic filters and search for the student by name or GR number.",
+            "Compare Pending Fees, Paid Charges and Pending Charges. Use the student row’s view action to open fee details and inspect installments, charges and payment history.",
+            "Check the fee period and due date before deciding whether an unpaid installment is collectible. The Total (displayed rows) footer covers the rows on the current page."
+          ],
+          "result": "You can identify the correct student, distinguish future fees from overdue fees, and see whether an additional charge still has an outstanding balance.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/FeeCollection/Components/FeeCollectionTable.tsx",
+            "src/screens/finance/FeeCollection/Components/ViewDetailsComponent/",
+            "src/enums/fee-collection-type.ts",
+            "docs/finance/workflows.md"
+          ],
+          "statusGuide": {
+            "title": "Fee and charge statuses",
+            "entries": [
+              {
+                "label": "No Fee Assigned",
+                "meaning": "The student has no fee structure assigned for the selected year.",
+                "next": "Check Structure Assignment or ask the staff member responsible for fee setup."
+              },
+              {
+                "label": "Pending",
+                "meaning": "An amount is outstanding and is not classified as overdue. Future installments can appear in the pending totals.",
+                "next": "Check the invoice and due dates to see when the installment is available to collect."
+              },
+              {
+                "label": "Overdue",
+                "meaning": "A billed installment still has principal outstanding after its due date.",
+                "next": "Open the details to confirm the remaining amount, especially after a part payment or adjustment."
+              },
+              {
+                "label": "Partial Pending",
+                "meaning": "A fee installment still has an outstanding amount after partial settlement.",
+                "next": "Check its remaining amount before collecting."
+              },
+              {
+                "label": "Partial Paid",
+                "meaning": "An additional charge still has an outstanding amount after a part payment.",
+                "next": "Open Charge Details and check the current balance."
+              },
+              {
+                "label": "In Reconciliation",
+                "meaning": "A recorded non-cash payment is awaiting verification.",
+                "next": "Check the payment in Accounts › Reconciliation before recording another payment for the same amount."
+              },
+              {
+                "label": "Paid",
+                "meaning": "The item is settled.",
+                "next": "Leave the item as-is and open Receipts if you need the payment document."
+              },
+              {
+                "label": "Waived",
+                "meaning": "The outstanding charge was removed by a waiver.",
+                "next": "Review Waiver history in Charge Details if you need the amount or reason."
+              },
+              {
+                "label": "Reversed",
+                "meaning": "A previously recorded payment was reversed.",
+                "next": "Review the payment history and current balance before taking another payment."
+              },
+              {
+                "label": "Cancelled",
+                "meaning": "The installment was cancelled.",
+                "next": "Leave the cancelled item as-is and review the assignment if the cancellation was unexpected."
+              }
+            ]
+          },
+          "example": {
+            "title": "Read the principal and charge balances separately",
+            "scenario": "A demo student has ₹6,000 billed and overdue, ₹6,000 in future unpaid fees, and a separate ₹300 charge.",
+            "steps": [
+              "Compare Pending Fees with Pending Charges.",
+              "Open the installment details to identify the overdue part."
+            ],
+            "result": "Pending Fees is ₹12,000. The ₹300 belongs to Pending Charges."
+          }
+        },
+        {
+          "id": "collect-fees",
+          "title": "Review and record a student payment",
+          "location": "Finance › Fees › Collections",
+          "access": "Collections View and Add (Finance.Fees.FeeCollections.Add) and an eligible outstanding fee or charge. The student's assigned Collection Policy controls the available methods and allocation rules.",
+          "steps": [
+            "Open the student’s Collect Fees action. Confirm the student, academic year and collection policy shown in Fees for this student.",
+            "Select individual installments or charges, use the selection presets within Filters, or enter an amount with nothing selected to let the assigned policy allocate the payment.",
+            "Enter Amount to collect and choose a Payment Method. Fill in the reference, date and Receiving bank fields shown for that method.",
+            "Select Collect to open Review Payment. Confirm the funded items, amount, method and reference. Open Preview receipt if you want to inspect the draft and close the preview to return.",
+            "For cash choose the Collect button showing the amount. For a non-cash payment choose Record & issue provisional receipt."
+          ],
+          "result": "The form closes after receipt confirmation. Cash produces a Receipt and a non-cash payment produces a Provisional Receipt for verification. The student balances and Receipts list refresh.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/FeeCollection/index.tsx",
+            "src/screens/finance/FeeCollection/FeeCollectionComponent/",
+            "docs/finance/workflows.md"
+          ],
+          "fieldGuide": {
+            "title": "Choose what to collect",
+            "entries": [
+              {
+                "label": "Month, Fee Head, Status, Group by",
+                "purpose": "Change the rows or grouping you see.",
+                "requirement": "Optional",
+                "details": "These display controls preserve selections, even when a selected row is hidden."
+              },
+              {
+                "label": "All Pending / All Charges",
+                "purpose": "Select collectible fees or unpaid charges across the ledger.",
+                "requirement": "Optional",
+                "details": "Charges, including system-generated late fees, remain a separate group."
+              },
+              {
+                "label": "First 6 Month / Last 6 Month",
+                "purpose": "Select collectible fees in half of the academic-year month sequence.",
+                "requirement": "Optional",
+                "details": "The sequence includes months already paid, but the preset selects only collectible items."
+              },
+              {
+                "label": "Amount to collect",
+                "purpose": "Set the amount to apply.",
+                "requirement": "Required",
+                "details": "Explicit selections limit the items the payment can fund. With no selections, the assigned policy allocates fees before additional charges."
+              },
+              {
+                "label": "Payment Method",
+                "purpose": "Choose how the payment was received.",
+                "requirement": "Required",
+                "details": "Cash needs only the amount. Non-cash methods show their own required details and a receiving bank selection."
+              },
+              {
+                "label": "Receiving bank",
+                "purpose": "Identify the school bank for a non-cash payment.",
+                "requirement": "Conditional",
+                "details": "Choose an available academic-year account. The masked identifier helps distinguish accounts."
+              }
+            ]
+          },
+          "help": "If the balance or allocation changes before confirmation, refresh the form and review again. If the app reports an unconfirmed result, use the existing retry action so the same payment can be checked without creating a second entry."
+        },
+        {
+          "id": "waive-charge",
+          "title": "Apply a waiver to an eligible charge or late fee",
+          "location": "Finance › Fees › Collections",
+          "access": "Collections access and the Apply Waiver permission (Finance.Fees.FeeCollections.ApplyWaiver). The charge must have an eligible outstanding balance.",
+          "steps": [
+            "Open Collect Fees and find the eligible item under Additional Charges. Use its Waiver control.",
+            "Confirm the charge and review the Waiver amount. Leave the outstanding amount in the field for a full waiver or enter a smaller positive amount for a partial waiver.",
+            "Enter the reason and select Apply waiver. Open Charge Details to check the refreshed balance and Waiver history."
+          ],
+          "result": "The waiver immediately reduces the balance. A fully waived charge leaves the payment selection. A partially waived charge remains collectible at its new balance. The waiver creates no payment receipt.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/FeeCollection/FeeCollectionComponent/FeeWaiverToggle.tsx",
+            "src/screens/finance/FeeCollection/FeeCollectionComponent/FeeWaiverDialog.tsx",
+            "docs/finance/workflows.md"
+          ],
+          "fieldGuide": {
+            "title": "Waiver fields",
+            "entries": [
+              {
+                "label": "Waiver amount",
+                "purpose": "Enter the portion of the charge to remove.",
+                "requirement": "Required",
+                "details": "Defaults to the live pending balance. The amount must be positive and cannot exceed that balance."
+              },
+              {
+                "label": "Reason",
+                "purpose": "Record why the charge is being waived.",
+                "requirement": "Required",
+                "details": "Use a reason of up to 500 characters. It can appear in Waiver history."
+              }
+            ]
+          },
+          "example": {
+            "title": "Reduce a demo late fee",
+            "scenario": "A system-generated late fee has ₹250 outstanding.",
+            "steps": [
+              "Open Waiver for the late fee.",
+              "In the example, enter ₹100 and a reason, then review the remaining amount."
+            ],
+            "result": "A ₹100 waiver leaves ₹150 collectible. The principal fee remains separate."
+          },
+          "help": "If the result is unconfirmed, use Retry waiver. Reopening the same charge preserves the submitted details. Closing the dialog does not undo a waiver that already took effect."
+        }
+      ],
+      "faq": [
+        {
+          "id": "pending-more-than-overdue",
+          "question": "Why is Pending Fees higher than the amount overdue?",
+          "answer": "Pending Fees covers outstanding principal for the academic year, including future installments. Additional charges appear separately.",
+          "related": [
+            "collections--review-student-balances"
+          ]
+        },
+        {
+          "id": "late-fee-still-due",
+          "question": "Why is a late fee still outstanding after the installment was paid?",
+          "answer": "A late fee is a separate Additional Charges row. A payment applied only to the installment leaves the charge balance in place.",
+          "related": [
+            "collections--collect-fees",
+            "collections--waive-charge"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "charges",
+      "area": "fees",
+      "title": "Charges",
+      "actions": [
+        {
+          "id": "add-charge",
+          "title": "Create a charge for eligible students",
+          "location": "Finance › Fees › Charges",
+          "access": "Charges View and Add. Choose an active charge category and students eligible in the selected year and academic scope.",
+          "steps": [
+            "Select Add Charge, then complete the charge name, category, amount and due date.",
+            "Choose the eligible audience. Use Class and Division to narrow the list. Division is available when exactly one class is selected and it has accessible divisions.",
+            "Review the selected students or the confirmation for all students in scope. Read the approval information and submit the request."
+          ],
+          "result": "The request lists the students included. Requests requiring review stay Pending. A category that allows automatic approval may make the charge available in Collections after confirmation. Class-teacher requests enter review.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/ChargesManagement/Components/ChargesManage/",
+            "src/screens/finance/ChargesManagement/Components/UpdateChargeForm/",
+            "docs/finance/references/charge-management-frontend-flow.md"
+          ]
+        },
+        {
+          "id": "review-charge",
+          "title": "Review student charge decisions and balances",
+          "location": "Finance › Fees › Charges",
+          "access": "Charges View. Approve, Reject, Update and Void actions each require their own grant and must be available for the record.",
+          "steps": [
+            "Open the request, check its students and review the approval, collected, waived and outstanding amounts separately.",
+            "For a pending request, select the eligible student lines and complete the offered Approve or Reject action. Enter the requested decision information.",
+            "To correct an eligible unpaid charge, use the edit or void action available on that record. For a collected charge, first review the original payment in Collections, Receipts or Reconciliation and use the authorized correction workflow."
+          ],
+          "result": "Approved charges become available for collection. The batch moves to Completed when the approved balances are settled. A voided charge cannot be collected.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/ChargesManagement/Components/ChargesManage/",
+            "src/enums/fee-charges-status.ts",
+            "docs/finance/references/charge-management-frontend-flow.md"
+          ],
+          "statusGuide": {
+            "title": "Charge request worklist",
+            "entries": [
+              {
+                "label": "Pending",
+                "meaning": "One or more student lines still require review.",
+                "next": "Open the request and review the pending students."
+              },
+              {
+                "label": "In Process",
+                "meaning": "Review is complete and approved charges still need settlement.",
+                "next": "Check the outstanding student lines in Collections."
+              },
+              {
+                "label": "Completed",
+                "meaning": "Every approved student balance has been settled.",
+                "next": "Leave the batch as-is and inspect the details for collected or waived amounts."
+              },
+              {
+                "label": "Rejected",
+                "meaning": "The request was declined.",
+                "next": "Read the recorded decision before submitting a corrected charge."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "refunds",
+      "area": "fees",
+      "title": "Refunds",
+      "actions": [
+        {
+          "id": "request-refund",
+          "title": "Request a refund from an eligible paid fee",
+          "location": "Finance › Fees › Refunds",
+          "access": "Refund View and the Add or Submit action appropriate to the request. The student needs eligible paid receipt lines and an applicable Refund Policy.",
+          "steps": [
+            "Open Add Refund Request and find the student in the correct academic year.",
+            "Select the eligible paid fees or charges and check their source receipts. Choose Full or Partial and enter any applicable partial amount.",
+            "Choose a Payment Method from the available policy options and enter the refund reason. Review the eligible amounts and submit using the action offered to your account."
+          ],
+          "result": "An ordinary request is submitted for approval. The preview accounts for eligibility and policy limits. When special cash completion is available, Submit and pay cash requires approval and payout access and completes the refund.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/feeRefund/index.tsx",
+            "src/screens/finance/feeRefund/NewRefundForm/",
+            "docs/finance/references/fee-refund-payout-workflow.md"
+          ],
+          "fieldGuide": {
+            "title": "Refund request decisions",
+            "entries": [
+              {
+                "label": "Paid fee or charge lines",
+                "purpose": "Choose the original amounts and receipts that support the refund.",
+                "requirement": "Required",
+                "details": "More than one eligible receipt may be selected. Pending-verification payments may be ineligible."
+              },
+              {
+                "label": "Full / Partial",
+                "purpose": "Choose whether to request the eligible full amount or enter a payout ceiling.",
+                "requirement": "Required",
+                "details": "The school’s saved Refund Policy may apply limits or deductions."
+              },
+              {
+                "label": "Payment Method",
+                "purpose": "Pick an allowed payout method.",
+                "requirement": "Required",
+                "details": "The choices come from the policy version saved for the request."
+              },
+              {
+                "label": "Reason",
+                "purpose": "Record why the refund is needed.",
+                "requirement": "Required",
+                "details": "Enter a meaningful reason. Payment reference and bank details belong to payment recording."
+              }
+            ]
+          }
+        },
+        {
+          "id": "review-or-pay-refund",
+          "title": "Review a refund and record its payout",
+          "location": "Finance › Fees › Refunds",
+          "access": "Refund View. Approve, Reject, Cancel and Process are separate action grants. The system must offer the chosen action for the request.",
+          "steps": [
+            "Open the request from Pending. Review the original receipts, requested amount, policy, remaining refundable balance and prior payout evidence.",
+            "Use the available review action. Reject or Cancel requires a reason. A non-cash approval reserves the refund for later payout. Approve and pay cash is available only for eligible cash requests with both approval and payout access.",
+            "For an approved refund awaiting payment, choose Record payment and select the Expense category. For a non-cash payout, confirm the source school bank account and payment reference. Review the saved details before selecting Record Payment.",
+            "After completion, open the record to check its payout and linked expense. Use an offered return or replacement action only for the recorded failure or return case it describes."
+          ],
+          "result": "Recording payout completes the request and creates a linked paid expense. Refund approvals waiting for payout stay in Refunds. Payment returns preserve the original record and add a linked correction.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/feeRefund/Components/RefundWorklist.tsx",
+            "src/screens/finance/feeRefund/Components/RefundPaymentDialog.tsx",
+            "docs/finance/references/fee-refund-payout-workflow.md"
+          ],
+          "statusGuide": {
+            "title": "Refund worklist and history",
+            "entries": [
+              {
+                "label": "Pending",
+                "meaning": "A submitted request awaits a decision. Older details can show Submitted or Under review.",
+                "next": "Open the request and use the offered review action if permitted."
+              },
+              {
+                "label": "Approved",
+                "meaning": "The amount is approved and awaits payout.",
+                "next": "Open Record payment if you have the Process action."
+              },
+              {
+                "label": "Completed",
+                "meaning": "The payout has been recorded and linked to a paid expense.",
+                "next": "Review the payout details or open Accounts › Expenses for the expense."
+              },
+              {
+                "label": "Failed",
+                "meaning": "The earlier payout did not complete.",
+                "next": "Review its details. Use the linked replacement action if available, checking payment details again."
+              },
+              {
+                "label": "Rejected",
+                "meaning": "A reviewer declined the request.",
+                "next": "Read the decision and confirm eligibility before creating a new request."
+              },
+              {
+                "label": "Draft",
+                "meaning": "An older saved request awaits submission.",
+                "next": "Use the available submit action if the request remains valid."
+              },
+              {
+                "label": "Cancelled",
+                "meaning": "The request was stopped.",
+                "next": "Leave the request in history without recording a payout against it."
+              },
+              {
+                "label": "Processing",
+                "meaning": "An older payout is in progress or has saved pending payment evidence.",
+                "next": "Open its details and use the offered payment action only after checking the saved evidence."
+              },
+              {
+                "label": "Reversed",
+                "meaning": "The payout was returned or reversed and the original history is preserved.",
+                "next": "Review the linked correction before any further action."
+              }
+            ]
+          },
+          "fieldGuide": {
+            "title": "Record payment fields",
+            "entries": [
+              {
+                "label": "Expense category",
+                "purpose": "Classify the payout in Expenses.",
+                "requirement": "Required",
+                "details": "Check the selected category even when a policy default is prefilled."
+              },
+              {
+                "label": "Source school bank account",
+                "purpose": "Identify the bank the payout was made from.",
+                "requirement": "Conditional",
+                "details": "Required for non-cash methods."
+              },
+              {
+                "label": "Cheque/DD number or transaction reference",
+                "purpose": "Identify the recorded non-cash payout.",
+                "requirement": "Conditional",
+                "details": "Required for a new non-cash payout. A historical saved reference may be masked and retained by the app."
+              }
+            ]
+          }
+        }
+      ],
+      "faq": [
+        {
+          "id": "approved-missing-expense",
+          "question": "Why is an approved refund missing from Expenses?",
+          "answer": "Expenses includes a refund after its payout has been recorded. Approval alone reserves the amount in Refunds.",
+          "related": [
+            "refunds--review-or-pay-refund"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "receipts",
+      "area": "fees",
+      "title": "Receipts",
+      "actions": [
+        {
+          "id": "find-and-download",
+          "title": "Find and download the correct receipt",
+          "location": "Finance › Fees › Receipts",
+          "access": "Receipts View (Finance.Fees.InvoiceReceipt.View) and access to the student’s academic scope.",
+          "steps": [
+            "Select the correct academic year, Board and Medium. Receipts starts at All months. Narrow Month or Receipt Type if needed.",
+            "Search by receipt number, student name or GR number. Open the matching row to review its payment method, status and any linked receipt number.",
+            "Check which document you are viewing, then select Download PDF."
+          ],
+          "result": "The file downloads with its recorded filename. A verified non-cash payment links its provisional document to the official receipt.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/InvoiceAndReceipt/Components/ReceiptManagement/",
+            "src/redux/invoiceAndReceipt/feeReceiptApi.ts",
+            "docs/finance/workflows.md"
+          ],
+          "statusGuide": {
+            "title": "Receipt verification",
+            "entries": [
+              {
+                "label": "Pending",
+                "meaning": "The provisional receipt is awaiting non-cash payment verification.",
+                "next": "Find the payment method and reference in Accounts › Reconciliation."
+              },
+              {
+                "label": "Verified",
+                "meaning": "Finance approved the payment and a linked official receipt is available.",
+                "next": "Use the official receipt for the confirmed payment."
+              },
+              {
+                "label": "Rejected",
+                "meaning": "Finance rejected the payment evidence and the allocations were reversed.",
+                "next": "Check the rejection remarks and current student balance before any replacement payment."
+              },
+              {
+                "label": "Not required",
+                "meaning": "This payment did not require reconciliation verification.",
+                "next": "Use the existing official receipt."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "concessions",
+      "area": "fees",
+      "title": "Concessions",
+      "actions": [
+        {
+          "id": "request-concession",
+          "title": "Prepare a student concession request",
+          "location": "Finance › Fees › Concessions",
+          "access": "Concessions View, Add and Submit as applicable. Use an assigned student, an eligible Concession Type and the policy available for the request. Upload and View Document are separate grants.",
+          "steps": [
+            "Open the concession request form and confirm the student and applicable Concession Type.",
+            "Check the policy and affected fee heads. Where the policy accepts request-entered values, enter the fixed amount or percentage per eligible installment. Use Apply to all installments or Auto-distribute equal when you want to update the checked rows together.",
+            "Review Concession Impact and add any required documents. Choose Save draft to continue later, or select Submit when ready. Authorized administrator paths may offer Submit and approve."
+          ],
+          "result": "The saved draft remains editable. A normal request awaits review, and approval applies the eligible benefit to the student’s fees.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/Concession/",
+            "docs/finance/workflows.md"
+          ],
+          "fieldGuide": {
+            "title": "Concession decisions",
+            "entries": [
+              {
+                "label": "Concession Type",
+                "purpose": "Choose the reason or benefit category used by the request.",
+                "requirement": "Required",
+                "details": "The type and associated policy determine eligible options and supporting evidence."
+              },
+              {
+                "label": "Fixed amount or percentage",
+                "purpose": "Set the benefit when the request allows manual input.",
+                "requirement": "Conditional",
+                "details": "A fixed amount must be a positive whole rupee value. Percentage entry can use up to two decimals."
+              },
+              {
+                "label": "Installment checkboxes",
+                "purpose": "Choose targets for the bulk controls.",
+                "requirement": "Optional",
+                "details": "Unchecking leaves any amount already entered on the installment intact."
+              },
+              {
+                "label": "Supporting documents",
+                "purpose": "Provide evidence required by the selected type.",
+                "requirement": "Conditional",
+                "details": "Review what the form requires before submitting."
+              }
+            ]
+          }
+        },
+        {
+          "id": "review-concession",
+          "title": "Review a concession and its effect on fees",
+          "location": "Finance › Fees › Concessions",
+          "access": "Concessions View and the separate Approve, Reject, Cancel or Reverse action where offered. Review access depends on the request and your scope.",
+          "steps": [
+            "Open the requested student record. Review the submitted documents, policy and calculated Concession Impact.",
+            "For a pending request, confirm the updated balances before approving or record the reason if rejecting.",
+            "For an approved concession, open the request history to inspect the application. If it offers a reversal, review which amounts would be restored before confirming the supported correction."
+          ],
+          "result": "The approved reduction updates the student balance and remains in request history. A reversed benefit is recorded in that history.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/Concession/",
+            "src/enums/concession-status-type.ts",
+            "docs/finance/workflows.md"
+          ],
+          "statusGuide": {
+            "title": "Concession decisions",
+            "entries": [
+              {
+                "label": "Pending",
+                "meaning": "The request is awaiting review.",
+                "next": "Review the evidence and take the offered decision action if authorized."
+              },
+              {
+                "label": "Approved",
+                "meaning": "The benefit has been applied to the selected fees.",
+                "next": "Review the recorded installment amounts and keep the approved request for reference."
+              },
+              {
+                "label": "Rejected",
+                "meaning": "The reviewer declined the request.",
+                "next": "Read the decision before preparing another request."
+              }
+            ]
+          },
+          "help": "If the app reports that the preview changed, refresh Concession Impact and review the new eligible balances before submitting again."
+        }
+      ]
+    },
+    {
+      "id": "adjustments",
+      "area": "fees",
+      "title": "Adjustments",
+      "actions": [
+        {
+          "id": "request-installment-adjustment",
+          "title": "Request a correction to outstanding installments",
+          "location": "Finance › Fees › Adjustments",
+          "access": "Adjustments View and Add and eligible outstanding installments for the student.",
+          "steps": [
+            "Open the adjustment create action and select the student in the correct academic scope.",
+            "In Adjustment Information, choose the applicable adjustment type and record the reason. In Fee Installments, review the pending amount for each row.",
+            "Enter a reduction for each installment you want to adjust, or check the target rows before using a bulk amount. Review the amounts before choosing Submit."
+          ],
+          "result": "The request enters review unless the authorized submission completes it automatically. A completed installment reduction updates the student's pending fee balance.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/adjustments/",
+            "docs/finance/workflows.md"
+          ],
+          "fieldGuide": {
+            "title": "Adjustment inputs",
+            "entries": [
+              {
+                "label": "Student",
+                "purpose": "Identify whose outstanding fees are being corrected.",
+                "requirement": "Required",
+                "details": "Student eligibility uses the selected academic year and scope."
+              },
+              {
+                "label": "Adjustment type",
+                "purpose": "Record the purpose of the correction.",
+                "requirement": "Required",
+                "details": "Choose the applicable option such as Fee Correction or Manual Adjustment."
+              },
+              {
+                "label": "Installment amounts",
+                "purpose": "Select the amount to reduce on each eligible installment.",
+                "requirement": "Required",
+                "details": "The amount cannot exceed the outstanding balance. Check the target rows before using bulk entry."
+              }
+            ]
+          },
+          "example": {
+            "title": "Reduce an outstanding demo installment",
+            "scenario": "A demo installment has ₹2,000 pending and the verified correction is ₹500.",
+            "steps": [
+              "Select that installment and enter a ₹500 reduction.",
+              "In the review compare the original and resulting balances."
+            ],
+            "result": "The reviewed pending amount is ₹1,500."
+          }
+        },
+        {
+          "id": "review-and-apply",
+          "title": "Review an adjustment and confirm the remaining balance",
+          "location": "Finance › Fees › Adjustments",
+          "access": "Adjustments View and the distinct Approve or Reject grant. The row must offer the action to an independent reviewer.",
+          "steps": [
+            "Open the request and review the student, requested amounts, source fees and history. Use Approve where available to see original pending, adjustment and final pending side by side.",
+            "Confirm the decision for the reviewed amounts. If rejecting, select Reject and record the reason shown by the form.",
+            "For an approved credit or legacy transfer with an unapplied balance, check whether the request offers Apply remaining. Review the eligible target installments before confirming allocation."
+          ],
+          "result": "Approval of an installment reduction updates the pending balances. A fully cleared installment can show Paid and a remaining balance can show Partial Pending. Rejection leaves the request available in the Rejected group.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/adjustments/",
+            "docs/finance/workflows.md"
+          ],
+          "statusGuide": {
+            "title": "Adjustment review and application",
+            "entries": [
+              {
+                "label": "Pending",
+                "meaning": "The request is waiting for review.",
+                "next": "Open View, or use the available Approve or Reject action if permitted."
+              },
+              {
+                "label": "Approved",
+                "meaning": "Approval or application has been recorded. This worklist group includes partially applied requests.",
+                "next": "Read the individual row’s application state and history before taking further action."
+              },
+              {
+                "label": "Partially applied",
+                "meaning": "Only part of the approved adjustment has been allocated.",
+                "next": "Use Apply remaining only when offered and after reviewing the eligible balances."
+              },
+              {
+                "label": "Rejected",
+                "meaning": "A reviewer declined the request.",
+                "next": "Read the recorded decision and submit a corrected request only if the correction is still needed."
+              },
+              {
+                "label": "Cancelled",
+                "meaning": "The adjustment was cancelled.",
+                "next": "Leave the cancelled request as-is and review the current installment balance if a correction is still needed."
+              }
+            ]
+          },
+          "help": "If a payment or credit changed the balance since submission, review the updated pending amount. The request may need to be edited before it can be approved."
+        }
+      ]
+    },
+    {
+      "id": "structure-assignment",
+      "area": "fees",
+      "title": "Structure Assignment",
+      "actions": [
+        {
+          "id": "assign-fees",
+          "title": "Assign a published fee structure to a student or group",
+          "location": "Finance › Fees › Structure Assignment",
+          "access": "Structure Assignment View and Add. A matching published structure must exist for the student’s academic scope.",
+          "steps": [
+            "Select the academic year, Board, Medium and class. Open the eligible student’s assignment action or select eligible rows for bulk assignment.",
+            "Choose the published structure. Review Required Fee Heads, choose Optional Fee Heads and enter any variable prices. Check the service dates and the Collection and Refund policies.",
+            "Select Preview and compare the assigned total with Full-year fees, Scheduled fees and Proration reduction. Expand a fee head to check dates and installments.",
+            "Select Assign fees for the individual student, or confirm the reviewed students in the bulk footer. If some students could not be assigned, use Review remaining students."
+          ],
+          "result": "Confirmed assignments create the student’s fee obligations and preserve the structure and policy versions used. Bulk results identify the students already assigned so they do not need to be resubmitted.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/FeeStructureAssign/",
+            "docs/finance/references/student-fee-assignment.md"
+          ],
+          "fieldGuide": {
+            "title": "Assignment inputs",
+            "entries": [
+              {
+                "label": "Required Fee Heads",
+                "purpose": "Review fees included in the structure.",
+                "requirement": "Required",
+                "details": "Fixed amounts come from the structure. Enter the required price for variable fees."
+              },
+              {
+                "label": "Optional Fee Heads",
+                "purpose": "Include the fees for services the student uses.",
+                "requirement": "Optional",
+                "details": "Check each included head and review its dates and amount."
+              },
+              {
+                "label": "Service dates",
+                "purpose": "Set the applicable service period.",
+                "requirement": "Conditional",
+                "details": "The board period bounds the dates. Authorized staff can change applicable dates."
+              },
+              {
+                "label": "Policies",
+                "purpose": "Check the saved collection and refund rules.",
+                "requirement": "Required for collection",
+                "details": "Only the authorized policy override action can change the defaults. The refund policy is optional."
+              }
+            ]
+          },
+          "help": "If the review expired, use Review and refresh. If an earlier confirmation was unconfirmed, use its available retry so the saved outcome can be recovered."
+        },
+        {
+          "id": "review-and-correct-assignment",
+          "title": "Review an assignment and correct eligible fees or services",
+          "location": "Finance › Fees › Structure Assignment",
+          "access": "Structure Assignment View. Changing an assignment uses Add or the applicable OverridePolicies or StopOptionalService permission. The record must be editable for the action.",
+          "steps": [
+            "Open View fee structure to check the details, schedules, amounts and applicable policies. Open View assignment history to see changes and earlier values.",
+            "Where Edit assignment is offered, review the permitted edits, enter the applicable reason and select Preview. Check the new installment schedule before choosing Save fee changes or Save policies.",
+            "For an optional recurring service, use Cancel service, Enable service or Add service where available. Check the effective period and the preview before confirming."
+          ],
+          "result": "The assignment keeps its change history. Eligible dated changes affect the approved periods, and earlier paid or protected obligations retain their recorded history.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/FeeStructureAssign/",
+            "docs/finance/references/student-fee-assignment.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fee-category",
+      "area": "fees",
+      "title": "Fee Category",
+      "folder": "Settings",
+      "actions": [
+        {
+          "id": "maintain-fee-category",
+          "title": "Create a fee category and map its fee heads",
+          "location": "Finance › Fees › Settings › Fee Category",
+          "access": "Fee Category View and Add to create or edit. You need at least one active Income Category for the academic year.",
+          "steps": [
+            "Open the Fee Category add or edit action and enter Category name. Add an optional Description.",
+            "Select Add Fee Head. Enter a Fee head name and choose its Income Category. Repeat for each head the group needs.",
+            "Review the heads and their income classifications before submitting. In the saved record, use View to inspect the full mapping."
+          ],
+          "result": "The category groups usable fee heads for Fee Structure. A fee head already used by a locked structure retains its recorded income mapping.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/settings/FeeCategory/",
+            "docs/finance/workflows.md"
+          ],
+          "fieldGuide": {
+            "title": "Fee category setup",
+            "entries": [
+              {
+                "label": "Category name",
+                "purpose": "Name the group of related fee heads.",
+                "requirement": "Required",
+                "details": "Use the name your school uses for that group."
+              },
+              {
+                "label": "Fee head name",
+                "purpose": "Name a fee that can be included in a structure.",
+                "requirement": "Required",
+                "details": "A new group needs at least one fee head."
+              },
+              {
+                "label": "Income Category",
+                "purpose": "Classify income collected for the fee head.",
+                "requirement": "Required",
+                "details": "Select an active category for the same academic year."
+              }
+            ]
+          }
+        },
+        {
+          "id": "archive-or-restore-category",
+          "title": "Archive or restore a fee category",
+          "location": "Finance › Fees › Settings › Fee Category",
+          "access": "Fee Category View and Add for Archive or Restore. Delete is separate and requires an eligible unused category.",
+          "steps": [
+            "Open the category’s action menu and select Archive. Confirm the category and enter Archive reason.",
+            "Use the Status filter to find an archived category. Select Restore if the category and its relevant heads are needed again.",
+            "Open the restored category and check each fee head’s Status before using it in a new structure."
+          ],
+          "result": "Current setup choices reflect the saved category and fee head statuses. Archived categories retain their downstream history.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/settings/FeeCategory/Components/FeeCategoryTable.tsx",
+            "docs/finance/workflows.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "payment-terms",
+      "area": "fees",
+      "title": "Payment Terms",
+      "folder": "Settings",
+      "actions": [
+        {
+          "id": "prepare-payment-term",
+          "title": "Prepare and activate an installment schedule",
+          "location": "Finance › Fees › Settings › Payment Terms",
+          "access": "Payment Terms View and Add for creating, editing or activating. Delete is separate and applies only to eligible unused drafts. A board calendar must exist.",
+          "steps": [
+            "Open the create or edit action and select the board. In Installment Schedule, use Add Installment or Apply Template.",
+            "For a template, choose its payment due-date and invoice-date rules and generate the preview. Check each period, invoice date, due date and allocation before applying the replacement schedule.",
+            "Review the installment rows. Select Draft to keep it unassignable, or Active to publish the schedule. Use Version History to inspect saved snapshots."
+          ],
+          "result": "An Active term is available to matching fee structures. Archiving a term preserves versions already used in structures and assignments.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/settings/PaymentTerm/",
+            "docs/finance/workflows.md"
+          ],
+          "statusGuide": {
+            "title": "Payment Term status",
+            "entries": [
+              {
+                "label": "Draft",
+                "meaning": "The schedule remains editable and unassignable.",
+                "next": "Review the dates and allocation before activating."
+              },
+              {
+                "label": "Active",
+                "meaning": "The term has a published version eligible for selection.",
+                "next": "Check whether it is the board’s default and review the version before attaching it."
+              },
+              {
+                "label": "Archived",
+                "meaning": "The term is retired from current use and earlier versions remain recorded.",
+                "next": "Use the available restore action if the term is needed again."
+              }
+            ]
+          },
+          "fieldGuide": {
+            "title": "Installment dates and allocation",
+            "entries": [
+              {
+                "label": "Installment Start-End Date",
+                "purpose": "Set the coverage window for one installment.",
+                "requirement": "Required",
+                "details": "Use DD/MM/YYYY dates within the board period."
+              },
+              {
+                "label": "Payment Due Date",
+                "purpose": "Set the payment deadline.",
+                "requirement": "Required",
+                "details": "It may follow the coverage end but must be within the board period."
+              },
+              {
+                "label": "Invoice Date",
+                "purpose": "Set when the installment becomes available.",
+                "requirement": "Conditional",
+                "details": "The date must be on or after the installment start and on or before the payment due date."
+              },
+              {
+                "label": "Allocation",
+                "purpose": "Set the percentage share of the term amount.",
+                "requirement": "Required",
+                "details": "Review the total allocation across all installments."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "fee-structure",
+      "area": "fees",
+      "title": "Fee Structure",
+      "folder": "Settings",
+      "actions": [
+        {
+          "id": "review-and-publish-structure",
+          "title": "Build, review and publish a fee structure",
+          "location": "Finance › Fees › Settings › Fee Structure",
+          "access": "Fee Structure View and Add for editing and publication. Prepare active fee heads, matching published Payment Terms and the required policies.",
+          "steps": [
+            "Select the academic scope and use Add Structure. To start from a saved structure, use Copy Structure and confirm the source, destination class and name.",
+            "In Fee Heads & Terms, use Fee Head to add the applicable heads and payment frequencies. Check required or optional service, fixed or variable pricing and installment dates.",
+            "In Policies, select the required Collection and Proration policies and the Refund Policy when applicable. Review the fee-head coverage and save the draft.",
+            "Open Review & Publish. Resolve Publish Readiness errors and inspect Policy Coverage and Payment Schedules before selecting Publish.",
+            "Use Create Revision when you need a new draft based on a published structure."
+          ],
+          "result": "A ready published structure becomes eligible for student assignment. Revision creates a separate draft and preserves the source publication.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/app/(auth-route)/finance/settings/create-fee-structure/page.tsx",
+            "docs/finance/references/fee-structure-workspace.md"
+          ],
+          "statusGuide": {
+            "title": "Structure status",
+            "entries": [
+              {
+                "label": "Draft",
+                "meaning": "The configuration is editable and awaiting publication.",
+                "next": "Complete the fee head and policy checks and review before publication."
+              },
+              {
+                "label": "Published",
+                "meaning": "This saved version can be selected for eligible students.",
+                "next": "View its saved details, or create a revision for changes."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "concession-type",
+      "area": "fees",
+      "title": "Concession Type",
+      "folder": "Settings",
+      "actions": [
+        {
+          "id": "maintain-type",
+          "title": "Set up a Concession Type",
+          "location": "Finance › Fees › Settings › Concession Type",
+          "access": "Concession Type View and Add for creation or edit. Delete or retirement actions require their own available grant and an eligible record.",
+          "steps": [
+            "Select Add Concession Type or open an existing type to edit. Enter Concession Type Name and an optional Description in General Information.",
+            "In Document Requirements, enter each Document Name, allowed formats and Maximum File Size (MB). Mark each document Mandatory or Optional.",
+            "Select Submit. Use View to check the requirements and Version History to inspect recorded changes."
+          ],
+          "result": "The saved active type is available for new concession requests. Missing mandatory evidence blocks request approval. An inactive type can be deleted only when unused.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/settings/ConcessionTypeSetting/",
+            "docs/finance/workflows.md"
+          ],
+          "fieldGuide": {
+            "title": "Concession Type fields",
+            "entries": [
+              {
+                "label": "Concession Type Name",
+                "purpose": "Identify the category in the request selector.",
+                "requirement": "Required",
+                "details": "Use a unique name, up to 100 characters."
+              },
+              {
+                "label": "Document Requirements",
+                "purpose": "Define the supporting evidence for a request.",
+                "requirement": "Conditional",
+                "details": "Specify the name, formats and size for each document. Mandatory evidence must be present for approval."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "charge-category",
+      "area": "fees",
+      "title": "Charge Category",
+      "folder": "Settings",
+      "actions": [
+        {
+          "id": "configure-charge-category",
+          "title": "Set a charge category’s income mapping and approval rule",
+          "location": "Finance › Fees › Settings › Charge Category",
+          "access": "Charge Category View and Add for create or edit. Archiving uses the applicable separate permission. An active Income Category is required.",
+          "steps": [
+            "Open the category’s create or edit action. Enter Charge Category Name and choose Income Category.",
+            "Set Approval Required and add a Description if needed. Leave approval enabled when new charges in this category should undergo the reviewer workflow.",
+            "Submit and use View to confirm the saved mapping and approval setting. For a category you are taking out of use, use the offered Archive action and enter the reason."
+          ],
+          "result": "New charges use the category’s saved income mapping and approval requirement. Existing requests retain the rule that applied when they were created.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/settings/ChargeCategory/",
+            "docs/finance/references/charge-management-frontend-flow.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "incomes",
+      "area": "accounts",
+      "title": "Incomes",
+      "actions": [
+        {
+          "id": "review-register",
+          "title": "Review the Incomes register",
+          "location": "Finance › Accounts › Incomes",
+          "access": "Accounts Income View (Finance.Accounts.IncomeTracking.View).",
+          "steps": [
+            "Set the academic year. Use Month and Category and the search field to find the entry.",
+            "Open View. Check the reference, amount and category, and review the student, fee or cash-deposit evidence where supplied.",
+            "Use Export current page if you need the displayed records."
+          ],
+          "result": "The register shows recorded income for the selected filters, including confirmed collection and deposit entries where applicable.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/IncomeTracking/",
+            "docs/finance/references/income-expense-workspaces.md"
+          ]
+        },
+        {
+          "id": "add-manual-entry",
+          "title": "Record a manual income entry",
+          "location": "Finance › Accounts › Incomes",
+          "access": "Accounts Income Add. Set up an eligible category and, for a non-cash payment, an active school bank account.",
+          "steps": [
+            "Select Income. Enter the transaction details, payer, category, date and amount.",
+            "Choose a payment method. For non-cash, select the school bank and enter the reference when required. Add any relevant notes.",
+            "Review the entry and select Submit. Open the saved entry to check the amount and payment information."
+          ],
+          "result": "The saved entry appears in Incomes. Cash income remains held until deposited.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/IncomeTracking/",
+            "docs/finance/references/income-expense-workspaces.md"
+          ],
+          "help": "Student fee payments belong in Fees › Collections. A manual income entry does not settle student fees."
+        }
+      ]
+    },
+    {
+      "id": "expenses",
+      "area": "accounts",
+      "title": "Expenses",
+      "actions": [
+        {
+          "id": "review-register",
+          "title": "Review the Expenses register",
+          "location": "Finance › Accounts › Expenses",
+          "access": "Accounts Expense View (Finance.Accounts.ExpenseTracking.View).",
+          "steps": [
+            "Set the academic year. Use Month, Category and Payment method and the search field to find the entry.",
+            "Open View. Check the reference, amount, payment details and category. For a refund expense, review its original receipt and payout evidence.",
+            "Use Export for all matching records if you need to download the filtered register."
+          ],
+          "result": "The register shows matching paid expenses and recorded returns. Approved refunds awaiting payout appear in Refunds.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/ExpenseTracking/",
+            "docs/finance/references/income-expense-workspaces.md"
+          ],
+          "statusGuide": {
+            "title": "Expense register status",
+            "entries": [
+              {
+                "label": "Paid",
+                "meaning": "The manual expense or refund payout has been recorded.",
+                "next": "Open View for its evidence if needed."
+              },
+              {
+                "label": "Returned",
+                "meaning": "A recorded payment was returned and a correction is linked.",
+                "next": "Review the correction and original evidence before recording another payment."
+              }
+            ]
+          }
+        },
+        {
+          "id": "add-manual-entry",
+          "title": "Record a manual expense entry",
+          "location": "Finance › Accounts › Expenses",
+          "access": "Accounts Expense Add. Set up an eligible category and, for a non-cash payment, an active school bank account.",
+          "steps": [
+            "Select Expense. Enter the transaction details, payee, category, date and amount.",
+            "Choose a payment method. For non-cash, select the school bank and enter the reference when required. Add any relevant notes.",
+            "Review the entry and select Submit. Open the saved entry to check the amount and payment information."
+          ],
+          "result": "The saved entry appears in Expenses. Cash expenses use the academic-year cash pool.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/ExpenseTracking/",
+            "docs/finance/references/income-expense-workspaces.md"
+          ],
+          "help": "Student refunds belong in Fees › Refunds. A manual expense does not complete a refund request."
+        }
+      ]
+    },
+    {
+      "id": "cash-management",
+      "area": "accounts",
+      "title": "Cash Management",
+      "actions": [
+        {
+          "id": "review-cash",
+          "title": "Review cash activity and the academic-year balance",
+          "location": "Finance › Accounts › Cash Management",
+          "access": "Cash Management View (Finance.Accounts.CashManagement.View).",
+          "steps": [
+            "Select the correct academic year. Check Collected, Spent, Deposited and Academic-year cash available.",
+            "Use the filter control to select Board, Medium and Date range, then choose Apply. Choose All dates in the calendar when you need the full activity period.",
+            "Select View expenses for the allocations behind Spent. Open a cash record to review amounts, expenses, deposits or available supporting evidence."
+          ],
+          "result": "The filters change the displayed activity. Academic-year cash available remains the balance across the academic year.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/accounts/CashManagement/",
+            "docs/finance/references/cash-management.md"
+          ]
+        },
+        {
+          "id": "deposit-held-cash",
+          "title": "Deposit available cash to a school bank",
+          "location": "Finance › Accounts › Cash Management",
+          "access": "Cash Management View and Deposit (Finance.Accounts.CashManagement.Deposit), a positive current academic-year cash balance and an active receiving bank account.",
+          "steps": [
+            "Select Deposit cash. Confirm the selected academic year and the available cash amount.",
+            "Enter the Deposit amount and select Receiving school bank account. Add Notes or a Supporting document if needed.",
+            "Review the receiving account and the amount before submitting. Open the resulting record to check the saved deposit and evidence."
+          ],
+          "result": "The deposit reduces the year’s available cash by the amount confirmed. Bank Accounts and Incomes show the deposit under its batch reference.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/accounts/CashManagement/CashBulkDepositDialog.tsx",
+            "src/screens/finance/accounts/CashManagement/CashDetails.tsx",
+            "docs/finance/references/cash-management.md"
+          ],
+          "fieldGuide": {
+            "title": "Deposit details",
+            "entries": [
+              {
+                "label": "Deposit amount",
+                "purpose": "Choose how much available cash to deposit.",
+                "requirement": "Required",
+                "details": "Defaults to the academic-year balance. Enter a positive amount up to that balance."
+              },
+              {
+                "label": "Receiving school bank account",
+                "purpose": "Identify which active bank account receives the cash.",
+                "requirement": "Required",
+                "details": "Check the academic year and the account’s masked details."
+              },
+              {
+                "label": "Notes",
+                "purpose": "Explain the deposit when useful.",
+                "requirement": "Optional",
+                "details": "Up to 1,000 characters."
+              },
+              {
+                "label": "Supporting document",
+                "purpose": "Upload evidence for the deposit.",
+                "requirement": "Optional",
+                "details": "One PDF, JPG, JPEG or PNG up to 5 MB."
+              }
+            ]
+          },
+          "statusGuide": {
+            "title": "Historical deposit movements",
+            "entries": [
+              {
+                "label": "In transit",
+                "meaning": "An older deposit movement awaits bank credit confirmation.",
+                "next": "Review the evidence. Use Confirm bank credit only if it is offered and you have Reconcile permission."
+              },
+              {
+                "label": "Credit confirmed",
+                "meaning": "The deposit movement already has a confirmed bank credit.",
+                "next": "Leave the movement as-is and open the evidence if needed."
+              }
+            ]
+          },
+          "help": "If the available balance changed, refresh it and review the amount again. For an unconfirmed result, use the existing retry with the original deposit details.",
+          "example": {
+            "title": "Read cash after a partial deposit",
+            "scenario": "A demo academic year has ₹2,400 available and the example deposit is ₹1,000.",
+            "steps": [
+              "Check that the intended bank account is selected.",
+              "Compare the deposited amount with the remaining cash after confirmation."
+            ],
+            "result": "The deposit uses ₹1,000 of the pool and leaves ₹1,400 available in this demo."
+          }
+        },
+        {
+          "id": "confirm-legacy-bank-credit",
+          "title": "Confirm a legacy cash movement credited by the bank",
+          "location": "Finance › Accounts › Cash Management",
+          "access": "Cash Management View and Reconcile. The legacy deposit must have a remaining amount and offer Confirm bank credit to your account.",
+          "steps": [
+            "Open the cash record and find the legacy movement marked In transit. Compare it with the bank statement.",
+            "Select Confirm bank credit and enter the Actual credited amount, Actual bank credit date and Bank statement credit reference. Review the supporting evidence.",
+            "Confirm the credit and inspect the updated deposited amount."
+          ],
+          "result": "A full confirmation shows Credit confirmed. Partial credit leaves the remaining deposit amount In transit.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/accounts/CashManagement/CashDetails.tsx",
+            "src/screens/finance/accounts/CashManagement/CashCommandDialog.tsx",
+            "docs/finance/references/cash-management.md"
+          ]
+        }
+      ],
+      "faq": [
+        {
+          "id": "filtered-balance",
+          "question": "Why does available cash differ from the filtered activity totals?",
+          "answer": "The filters affect displayed activity. Academic-year cash available includes all in-scope held cash in the selected year, including amounts outside the display dates.",
+          "related": [
+            "cash-management--review-cash",
+            "cash-management--deposit-held-cash"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reconciliation",
+      "area": "accounts",
+      "title": "Reconciliation",
+      "actions": [
+        {
+          "id": "verify-payment",
+          "title": "Verify a provisional non-cash payment",
+          "location": "Finance › Accounts › Reconciliation",
+          "access": "Reconciliation View (Finance.Accounts.Reconciliation.View). Approval and rejection require Reconciliation Add (Finance.Accounts.Reconciliation.Add).",
+          "steps": [
+            "Select the academic year, Month and payment method. Use Verification status and search to find the payment.",
+            "Review the amount, payment reference, receiving bank and supporting evidence. Open the receipt detail if you need to inspect the provisional document.",
+            "Use the offered Approve or Reject row action for that payment method. Verify the correct row. Add Remarks if helpful when approving. Enter Remarks when rejecting and confirm the decision."
+          ],
+          "result": "Approval issues a linked official receipt. Rejection reverses the recorded allocations and updates the student’s balances and receipt status.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/Finance-reconciliation/",
+            "src/enums/finance-reconcilition-status.ts",
+            "docs/finance/workflows.md"
+          ],
+          "fieldGuide": {
+            "title": "Reconciliation controls",
+            "entries": [
+              {
+                "label": "Payment method tab",
+                "purpose": "Find the type of provisional payment.",
+                "requirement": "Required",
+                "details": "Cheque, Demand Draft, Bank Transfer, Credit Card, Debit Card and UPI. Cash produces an immediate receipt."
+              },
+              {
+                "label": "Month",
+                "purpose": "Limit entries to an academic-year month.",
+                "requirement": "Required",
+                "details": "Select the correct month when the receipt is outside the currently selected month."
+              },
+              {
+                "label": "Verification status",
+                "purpose": "Filter the selected method.",
+                "requirement": "Optional",
+                "details": "All statuses, Pending, Approved or Rejected."
+              },
+              {
+                "label": "Remarks",
+                "purpose": "Record evidence or explain a rejection.",
+                "requirement": "Conditional",
+                "details": "Required when rejecting and optional when approving."
+              }
+            ]
+          },
+          "statusGuide": {
+            "title": "Payment verification",
+            "entries": [
+              {
+                "label": "Pending",
+                "meaning": "A non-cash payment has been recorded and awaits verification.",
+                "next": "Check the payment evidence before approving or rejecting."
+              },
+              {
+                "label": "Approved",
+                "meaning": "The payment is verified and the official receipt has been issued.",
+                "next": "Open Receipts to find the linked official document."
+              },
+              {
+                "label": "Rejected",
+                "meaning": "The evidence was rejected and the payment allocations were reversed.",
+                "next": "Read Remarks and review the refreshed due balance before taking a replacement payment."
+              }
+            ]
+          },
+          "example": {
+            "title": "Follow a demo UPI payment through verification",
+            "scenario": "A demo ₹1,200 UPI payment has a provisional receipt and matching payment evidence.",
+            "steps": [
+              "Open UPI and find the payment under Pending.",
+              "Compare the recorded amount and reference with the demo evidence."
+            ],
+            "result": "Once approved, the payment appears under Approved and Receipts shows the linked official document."
+          }
+        }
+      ]
+    },
+    {
+      "id": "income-category",
+      "area": "accounts",
+      "title": "Income Category",
+      "folder": "Settings",
+      "actions": [
+        {
+          "id": "manage-category",
+          "title": "Maintain a income category",
+          "location": "Finance › Accounts › Settings › Income Category",
+          "access": "Income Category View and Add for create or edit (Finance.Accounts.Settings.IncomeCategory). Changes to active status depend on the available action and existing use.",
+          "steps": [
+            "Open the category create or edit action. Enter Income Category Name and an optional Description indicating when to use the category.",
+            "Submit and confirm the saved category. Check its current use for receipt and income entries before deactivating it.",
+            "Use Version history to compare the saved category changes. Use the Status switch only after checking whether an existing configuration still needs the category."
+          ],
+          "result": "Active categories are available in the relevant Finance forms for the selected year. Existing transaction history retains its category evidence.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/settings/IncomeCategories/",
+            "docs/finance/workflows.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "expense-category",
+      "area": "accounts",
+      "title": "Expense Category",
+      "folder": "Settings",
+      "actions": [
+        {
+          "id": "manage-category",
+          "title": "Maintain a expense category",
+          "location": "Finance › Accounts › Settings › Expense Category",
+          "access": "Expense Category View and Add for create or edit (Finance.Accounts.Settings.ExpenseCategory). Changes to active status depend on the available action and existing use.",
+          "steps": [
+            "Open the category create or edit action. Enter Expense Category Name and an optional Description indicating when to use the category.",
+            "Submit and confirm the saved category. Check its current use for expenses and refund payouts before deactivating it.",
+            "Use Version history to compare the saved category changes. Use the Status switch only after checking whether an existing configuration still needs the category."
+          ],
+          "result": "Active categories are available in the relevant Finance forms for the selected year. Existing transaction history retains its category evidence.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/settings/ExpenseCategories/",
+            "docs/finance/workflows.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bank-accounts",
+      "area": "accounts",
+      "title": "Bank Accounts",
+      "folder": "Settings",
+      "actions": [
+        {
+          "id": "manage-bank-account",
+          "title": "Add or review a school bank account",
+          "location": "Finance › Accounts › Settings › Bank Accounts",
+          "access": "Bank Account View and Add for creation or edit. Use the appropriate account-management access when setting a default or changing active status.",
+          "steps": [
+            "Select the academic year and open the bank account add or edit action.",
+            "Enter Bank Name, Branch Name, Account Holder Name, Account Type, Account Number and IFSC Code. Review the optional account details before submitting.",
+            "Check the saved account and masked identifier. If permitted, use Set as default on the desired active account. Select a replacement before deactivating the current default."
+          ],
+          "result": "Eligible Finance forms can use the active school bank account for non-cash receipts, payouts, account entries and deposits.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/settings/BankAccManagement/",
+            "docs/finance/workflows.md"
+          ]
+        },
+        {
+          "id": "review-bank-activity",
+          "title": "Review income and expense movements for one bank",
+          "location": "Finance › Accounts › Settings › Bank Accounts",
+          "access": "Bank Account View and authorized activity access.",
+          "steps": [
+            "Open the bank account row and confirm the masked identity and academic year in the drawer.",
+            "Select Income or Expense. Use Activity period and the table filters to find the movement. Review pending amounts or cash in transit separately from confirmed movements.",
+            "Open the movement to review its evidence. Use the linked source register when you need the full record."
+          ],
+          "result": "You can trace activity for the selected account without losing the current Filters or academic year.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/settings/BankAccManagement/",
+            "docs/finance/workflows.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "concession-policy",
+      "area": "policies",
+      "title": "Concession Policy",
+      "actions": [
+        {
+          "id": "configure-policy",
+          "title": "Configure and review Concession Policy",
+          "location": "Finance › Policies & Rules › Concession Policy",
+          "access": "Concession Policy View (Finance.Policies.ConcessionPolicy.View). Add permits creation, edits and cloning. Archive requires the Concession Policy Delete grant and an eligible policy.",
+          "steps": [
+            "Select the academic year. Open the create or edit action, or use Clone in a policy’s row menu to start with a copy.",
+            "Review which fee heads and concession types qualify, how the amount is calculated and which staff may apply the rule.",
+            "Keep incomplete rules in Draft. Activate when ready, reviewing the rules and the default before confirming.",
+            "Use View and Version History to review the saved rules. To retire an eligible policy, use Archive and review the confirmation. For an archived policy, use Restore as draft if offered."
+          ],
+          "result": "The active policy determines eligible concession amounts and application rules.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/policies/workspaces/ConcessionPolicyWorkspace.tsx",
+            "src/screens/finance/policies/components/FinancePolicyTable.tsx",
+            "src/screens/finance/policies/components/ConcessionPolicyDrawer.tsx",
+            "docs/finance/references/concession-policy-frontend-review.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "refund-policy",
+      "area": "policies",
+      "title": "Refund Policy",
+      "actions": [
+        {
+          "id": "configure-policy",
+          "title": "Configure and review Refund Policy",
+          "location": "Finance › Policies & Rules › Refund Policy",
+          "access": "Refund Policy View (Finance.Policies.RefundPolicy.View). Add permits creation, edits and cloning. Archive requires the Refund Policy Delete grant and an eligible policy.",
+          "steps": [
+            "Select the academic year. Open the create or edit action, or use Clone in a policy’s row menu to start with a copy.",
+            "Review eligible fee heads and timing, refund amounts and deductions, Payment methods and any payout defaults. Check that non-cash methods have the necessary bank setup.",
+            "Keep incomplete rules in Draft. Activate when ready, reviewing the rules and the default before confirming.",
+            "Use View and Version History to review the saved rules. To retire an eligible policy, use Archive and review the confirmation. For an archived policy, use Restore as draft if offered."
+          ],
+          "result": "A newly eligible refund uses the applicable policy. Saved requests keep their own payment method options and version.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/policies/workspaces/RefundPolicyWorkspace.tsx",
+            "src/screens/finance/policies/components/FinancePolicyTable.tsx",
+            "src/screens/finance/policies/components/RefundPolicyDrawer.tsx",
+            "docs/finance/references/refund-policy-frontend-flow.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "collection-policy",
+      "area": "policies",
+      "title": "Collection Policy",
+      "actions": [
+        {
+          "id": "configure-policy",
+          "title": "Configure and review Collection Policy",
+          "location": "Finance › Policies & Rules › Collection Policy",
+          "access": "Collection Policy View (Finance.Policies.CollectionPolicy.View). Add permits creation, edits and cloning. Archive requires the Collection Policy Delete grant and an eligible policy.",
+          "steps": [
+            "Select the academic year. Open the create or edit action, or use Clone in a policy’s row menu to start with a copy.",
+            "Set the allowed collection methods, optional late-fee rules, receipt options and Automatic Payment Priority. Use Installment first (earliest due) or Fee structure order as appropriate.",
+            "Keep incomplete rules in Draft. Activate when ready, reviewing the rules and the default before confirming.",
+            "Use View and Version History to review the saved rules. To retire an eligible policy, use Archive and review the confirmation. For an archived policy, use Restore as draft if offered."
+          ],
+          "result": "The rule governs eligible checkout methods, late-fee behavior, receipt output and automatic allocation. Existing assignments keep their saved version until updated.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/policies/workspaces/CollectionPolicyWorkspace.tsx",
+            "src/screens/finance/policies/components/FinancePolicyTable.tsx",
+            "src/screens/finance/policies/components/CollectionPolicyDrawer.tsx",
+            "docs/finance/workflows.md"
+          ],
+          "statusGuide": {
+            "title": "Policy status",
+            "entries": [
+              {
+                "label": "Draft",
+                "meaning": "The configuration is saved for review and is not active.",
+                "next": "Check the rule and activate it when ready."
+              },
+              {
+                "label": "Active",
+                "meaning": "The policy is available for matching new selections.",
+                "next": "Use View or Version History to confirm which rules apply."
+              },
+              {
+                "label": "Archived",
+                "meaning": "The policy is retired from new selection and earlier history is retained.",
+                "next": "Use the eligible restore action if you need a new draft."
+              }
+            ]
+          },
+          "fieldGuide": {
+            "title": "Collection decisions",
+            "entries": [
+              {
+                "label": "Automatic Payment Priority",
+                "purpose": "Determine the order for amount-only checkout.",
+                "requirement": "Required when configuring the rule",
+                "details": "Installment first (earliest due) or Fee structure order. Existing policy versions may retain their previous selection order."
+              },
+              {
+                "label": "Late-fee rules",
+                "purpose": "Determine when late fees begin and how the charge is calculated.",
+                "requirement": "Optional",
+                "details": "Check the rule and its preview. The charge is displayed separately from principal."
+              },
+              {
+                "label": "Receipt options",
+                "purpose": "Determine how collected fee and charge items are documented.",
+                "requirement": "Configurable",
+                "details": "Checkout shows the documents produced by the applicable rule."
+              }
+            ]
+          }
+        }
+      ],
+      "faq": [
+        {
+          "id": "cannot-archive-default",
+          "question": "Why is Archive unavailable on the default policy?",
+          "answer": "Choose another eligible active policy as the default first. The app can also block archival while a policy is in use.",
+          "related": [
+            "collection-policy--configure-policy"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "proration-policy",
+      "area": "policies",
+      "title": "Proration Policy",
+      "actions": [
+        {
+          "id": "configure-policy",
+          "title": "Configure and review Proration Policy",
+          "location": "Finance › Policies & Rules › Proration Policy",
+          "access": "Proration Policy View (Finance.Policies.ProrationPolicy.View). Add permits creation, edits and cloning. Archive requires the Proration Policy Delete grant and an eligible policy.",
+          "steps": [
+            "Select the academic year. Open the create or edit action, or use Clone in a policy’s row menu to start with a copy.",
+            "Set the eligible fee heads and the admission and early-withdrawal rules. Check daily or monthly behavior, the cutoff when applicable and the calculated examples shown by the form.",
+            "Keep incomplete rules in Draft. Activate when ready, reviewing the rules and the default before confirming.",
+            "Use View and Version History to review the saved rules. To retire an eligible policy, use Archive and review the confirmation. For an archived policy, use Restore as draft if offered."
+          ],
+          "result": "The active policy can apply to eligible joining or service periods. Review a fee preview to see the actual calculation for a student.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/policies/workspaces/ProrationPolicyWorkspace.tsx",
+            "src/screens/finance/policies/components/FinancePolicyTable.tsx",
+            "src/screens/finance/policies/components/ProrationPolicyDrawer.tsx",
+            "docs/finance/references/proration-policy-frontend-flow.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reports",
+      "area": "reports",
+      "title": "Reports",
+      "actions": [
+        {
+          "id": "export-finance-report",
+          "title": "Preview and export a Finance report",
+          "location": "Finance › Reports",
+          "access": "Finance Reports access. Available reports and academic filters use your account permissions and scope.",
+          "steps": [
+            "Select Report. Choose Fees Reports or Accounts Reports, then search for and select the report you need.",
+            "Set the report filters and select Preview. Verify the rows before requesting a file.",
+            "Choose PDF or Excel and use Queue export. Return to the report export history and download the completed file when available."
+          ],
+          "result": "The export uses the previewed filters. Your history shows the report and file when ready.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/app/(auth-route)/finance/reports/page.tsx",
+            "src/screens/finance/FinanceReports/",
+            "docs/finance/routes.md"
+          ],
+          "fieldGuide": {
+            "title": "Report filter decisions",
+            "entries": [
+              {
+                "label": "Board and Medium",
+                "purpose": "Restrict reports to an academic grouping.",
+                "requirement": "Conditional",
+                "details": "Select a specific Board before selecting Medium. All clears the dependent selection."
+              },
+              {
+                "label": "Class and Division",
+                "purpose": "Restrict reports to a class grouping.",
+                "requirement": "Conditional",
+                "details": "Select a specific Class before selecting Division."
+              },
+              {
+                "label": "Date range",
+                "purpose": "Restrict records to a calendar period.",
+                "requirement": "Optional where available",
+                "details": "Use DD/MM/YYYY for both dates, with the end on or after the start. A blank range leaves that filter open."
+              }
+            ]
+          },
+          "statusGuide": {
+            "title": "Report export history",
+            "entries": [
+              {
+                "label": "Queued",
+                "meaning": "The export is waiting to run.",
+                "next": "Leave the history open while it refreshes."
+              },
+              {
+                "label": "Generating",
+                "meaning": "The export is being prepared.",
+                "next": "Wait for its status to update before downloading."
+              },
+              {
+                "label": "Completed",
+                "meaning": "The requested file is ready.",
+                "next": "Select Download and check Expires if you need the file later."
+              },
+              {
+                "label": "Failed",
+                "meaning": "The system could not generate the file.",
+                "next": "Review the report filters and queue a new export if needed."
+              },
+              {
+                "label": "Expired",
+                "meaning": "The earlier file is no longer available.",
+                "next": "Preview and queue the report again if you still need it."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "notifications",
+      "area": "notifications",
+      "title": "Notifications",
+      "actions": [
+        {
+          "id": "configure-finance-notifications",
+          "title": "Publish a template and enable its rule",
+          "location": "Finance › Notifications",
+          "access": "Finance Notification View (Finance.Notification.View) and Add (Finance.Notification.Add) to manage templates and rules.",
+          "steps": [
+            "Open Templates. Choose the applicable payment, receipt, upcoming fee or overdue fee event and the scope.",
+            "Add a starter draft or write the template. Use Preview to review sample content and publish the version when ready.",
+            "Open Rules. Choose the intended scope, select Configure, choose the published template and enable the rule. Review inherited values before saving an override."
+          ],
+          "result": "The saved rule uses a published template to notify eligible primary guardians in the app. Saving at an inherited scope creates an override there.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/financeNotification/",
+            "docs/finance/workflows.md"
+          ]
+        },
+        {
+          "id": "review-delivery-history",
+          "title": "Check Finance notice delivery",
+          "location": "Finance › Notifications",
+          "access": "Finance Notification View. Delivery History uses the selected academic year.",
+          "steps": [
+            "Open Delivery History. Confirm the academic year and use Event, Delivery status, From date and To date to find the notice.",
+            "Inspect the matching notice and its delivery information. If the workspace indicates delivery is paused, check that notice separately from template and rule configuration."
+          ],
+          "result": "You can tell which notices reached the guardian inbox and identify entries requiring follow-up.",
+          "sources": [
+            "src/constants/finance-menu.ts",
+            "src/screens/finance/financeNotification/",
+            "docs/finance/workflows.md"
+          ],
+          "statusGuide": {
+            "title": "Common notice delivery outcomes",
+            "entries": [
+              {
+                "label": "Delivered",
+                "meaning": "The notice reached the recipient’s inbox.",
+                "next": "Leave it as-is and review Read if you need evidence of opening."
+              },
+              {
+                "label": "Read",
+                "meaning": "The recipient opened the notice.",
+                "next": "Leave the notice as-is."
+              },
+              {
+                "label": "Failed",
+                "meaning": "Delivery encountered an error.",
+                "next": "Check Reason and Attempt and review the applicable rule."
+              },
+              {
+                "label": "Skipped",
+                "meaning": "The notice did not send for the recorded reason.",
+                "next": "Read Reason and check the selected event and scope."
+              },
+              {
+                "label": "Needs review",
+                "meaning": "A delivery intent needs staff review.",
+                "next": "Check Reason and follow up with the administrator responsible for notifications."
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

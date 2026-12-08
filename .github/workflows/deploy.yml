@@ -10,15 +10,20 @@ env:
   WEBAPP_NAME: 'shikshamitra-dev-fe'
   HUSKY: 0 # ✅ disable husky in CI
 
-concurrency:
-  group: staging-frontend-deploy
-  cancel-in-progress: false
-
 jobs:
+  user-guide:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/user-guide.yml
+
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    concurrency:
+      group: staging-frontend-deploy
+      cancel-in-progress: false
 
     steps:
       - uses: actions/checkout@v4

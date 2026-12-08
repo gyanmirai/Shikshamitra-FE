@@ -1,0 +1,1217 @@
+{
+  "id": "institute-setup",
+  "title": "Institute Setup",
+  "description": "Set up rooms, school shifts, the academic hierarchy, school branding and school documents. Use reports to review the configuration.",
+  "areas": [
+    {
+      "id": "rooms-buildings",
+      "title": "Rooms & Buildings",
+      "description": "Create buildings and floors, then define room types, rooms, and their seating."
+    },
+    {
+      "id": "school-shifts",
+      "title": "School Shifts",
+      "description": "Set the times for school sessions. Use HR Work Shifts for staff schedules."
+    },
+    {
+      "id": "academic-setup",
+      "title": "Academic Setup",
+      "description": "Configure the academic year and build its hierarchy from board to division."
+    },
+    {
+      "id": "school-identity",
+      "title": "School Identity",
+      "description": "Review the branding that appears on documents. Set defaults and scoped overrides."
+    },
+    {
+      "id": "school-documents",
+      "title": "School Documents",
+      "description": "Maintain school-wide records and their supporting attachments."
+    },
+    {
+      "id": "reports",
+      "title": "Reports",
+      "description": "Preview current setup data, generate an export and return to the history to download it."
+    },
+    {
+      "id": "field-formatting",
+      "title": "Field formatting",
+      "description": "Control the case used when saving names and other configured text."
+    },
+    {
+      "id": "faq",
+      "title": "FAQ",
+      "description": "Answers to common Institute Setup questions."
+    }
+  ],
+  "submodules": [
+    {
+      "id": "buildings",
+      "area": "rooms-buildings",
+      "title": "Buildings",
+      "actions": [
+        {
+          "id": "add-building",
+          "title": "Add a building and configure its floors",
+          "location": "Institute Setup › Rooms & Buildings › Buildings",
+          "access": "Buildings add access. Prepare the school’s building and floor names and each floor’s room limit.",
+          "steps": [
+            "Choose Add building. Enter the Building name and optional Description.",
+            "Review the first floor. Set its Floor name and Total rooms, then use Add floor for each additional floor.",
+            "Review the floor order and select Submit."
+          ],
+          "result": "The building appears in Buildings and can be selected when you add a room.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/screens/setting/RoomManagement/BuildingManagement/index.tsx",
+            "src/screens/setting/RoomManagement/BuildingManagement/components/buildingForm.tsx",
+            "src/screens/setting/RoomManagement/BuildingManagement/components/building-floor-row.tsx"
+          ],
+          "fieldGuide": {
+            "title": "Building and floor fields",
+            "entries": [
+              {
+                "label": "Building name",
+                "purpose": "Identifies the building in setup and room selection.",
+                "requirement": "Required",
+                "details": "Use a name staff can recognize in the room picker."
+              },
+              {
+                "label": "Description",
+                "purpose": "Records a short explanation for staff.",
+                "requirement": "Optional",
+                "details": "Add a campus or access detail if useful."
+              },
+              {
+                "label": "Floor name",
+                "purpose": "Identifies one floor within the building.",
+                "requirement": "Required for each floor",
+                "details": "Use names that match how the school refers to its floors."
+              },
+              {
+                "label": "Total rooms",
+                "purpose": "Sets the number of rooms that can be linked to the floor.",
+                "requirement": "Required for each floor",
+                "details": "Enter the floor’s room limit. Check room usage before editing a saved floor."
+              }
+            ]
+          },
+          "example": {
+            "title": "Set up a two-floor building",
+            "scenario": "The school is adding a Science Wing with three rooms on each floor.",
+            "steps": [
+              "Add Science Wing and configure Ground floor with Total rooms set to 3.",
+              "Add First floor with the same limit and submit."
+            ],
+            "result": "The two floors are available for room selection."
+          }
+        },
+        {
+          "id": "edit-floors",
+          "title": "Edit a building, reorder unused floors or refresh room counts",
+          "location": "Institute Setup › Rooms & Buildings › Buildings",
+          "access": "Buildings edit access. Floors with assigned rooms have protected controls.",
+          "steps": [
+            "Open Edit for the building and wait for room counts to load.",
+            "Update the building details. Add a floor or use the order and removal controls on an eligible floor. The first floor stays in the building.",
+            "If room assignments have changed, choose Refresh room counts. Review the refreshed state, then select Submit."
+          ],
+          "result": "The revised details and eligible floor changes appear when you reopen the building.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/screens/setting/RoomManagement/BuildingManagement/components/buildingForm.tsx",
+            "src/screens/setting/RoomManagement/BuildingManagement/components/building-floors-section.tsx",
+            "src/screens/setting/RoomManagement/BuildingManagement/components/building-floor-row.tsx"
+          ],
+          "statusGuide": {
+            "title": "Floor usage and refresh",
+            "entries": [
+              {
+                "label": "Floors with assigned rooms",
+                "meaning": "A saved floor is in use and its protected controls are read-only.",
+                "next": "Move rooms from that floor in Rooms if the school needs to change the floor, then refresh room counts."
+              },
+              {
+                "label": "Loading room counts",
+                "meaning": "The app is checking current room usage.",
+                "next": "Wait for the counts before submitting."
+              },
+              {
+                "label": "Retry",
+                "meaning": "The room count refresh failed and saving is blocked.",
+                "next": "Retry the lookup and review the counts before saving."
+              }
+            ]
+          },
+          "help": "If a save fails, read the inline message and correct the open draft. If someone just moved a room, refresh room counts."
+        },
+        {
+          "id": "delete-building",
+          "title": "Delete an unused building",
+          "location": "Institute Setup › Rooms & Buildings › Buildings",
+          "access": "Buildings delete access. Check the building and its rooms first.",
+          "steps": [
+            "Find the building and choose its Delete action.",
+            "Read the confirmation and check the name. Confirm only when the school intends to remove the building.",
+            "If the request is refused, follow the dependency message before trying again."
+          ],
+          "result": "The building is removed from the list after deletion takes effect.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/screens/setting/RoomManagement/BuildingManagement/components/building-table-columns.tsx",
+            "src/screens/setting/RoomManagement/BuildingManagement/components/delete-building-dialog.tsx"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "room-types",
+      "area": "rooms-buildings",
+      "title": "Room Types",
+      "actions": [
+        {
+          "id": "maintain-room-type",
+          "title": "Add or edit a room type",
+          "location": "Institute Setup › Rooms & Buildings › Room Types",
+          "access": "Room Types add or edit access.",
+          "steps": [
+            "Choose Room Type to open Add Room Type, or choose Edit on an existing type.",
+            "Enter Room type and Short name in Room Type Details.",
+            "Select Submit and check the saved name in the list."
+          ],
+          "result": "The room type is available when maintaining Rooms.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/screens/setting/RoomManagement/RoomTypeManagement/index.tsx",
+            "src/screens/setting/RoomManagement/RoomTypeManagement/components/room-type-fields.tsx",
+            "src/screens/setting/RoomManagement/RoomTypeManagement/components/roomTypeForm.tsx"
+          ],
+          "fieldGuide": {
+            "title": "Room type details",
+            "entries": [
+              {
+                "label": "Room type",
+                "purpose": "Names a category of room.",
+                "requirement": "Required",
+                "details": "Use a descriptive category such as Science Laboratory."
+              },
+              {
+                "label": "Short name",
+                "purpose": "Provides the shorter version of the room type.",
+                "requirement": "Required",
+                "details": "Use the school’s recognizable abbreviation, such as LAB."
+              }
+            ]
+          }
+        },
+        {
+          "id": "delete-room-type",
+          "title": "Delete a room type",
+          "location": "Institute Setup › Rooms & Buildings › Room Types",
+          "access": "Room Types delete access. Review any rooms using the type.",
+          "steps": [
+            "Choose Delete for the type on the list. Verify the name in Delete Room Type.",
+            "Select Delete room type if the school is removing that category.",
+            "Use Undo while it is available if you selected the wrong row. Follow any server message about records using the type."
+          ],
+          "result": "The type leaves the list after deletion takes effect.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/screens/setting/RoomManagement/RoomTypeManagement/index.tsx",
+            "src/screens/setting/RoomManagement/RoomTypeManagement/components/roomTypeTable.tsx"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rooms",
+      "area": "rooms-buildings",
+      "title": "Rooms",
+      "actions": [
+        {
+          "id": "configure-room",
+          "title": "Add or update a room and its seating",
+          "location": "Institute Setup › Rooms & Buildings › Rooms",
+          "access": "Rooms add or edit access. Set up the building, floor and room type first.",
+          "steps": [
+            "Choose Add room, or open Edit for an existing room.",
+            "Enter Room name/no., select Building, Floor and Room type, then review any capacity message.",
+            "Fill in Bench Layout. Choose Columns, enter the rows for each column, and enter Students per bench. Review Total benches and Total student capacity.",
+            "Select any applicable Features. Add an image if needed. Choose Preview room to inspect the draft layout, then Back to form and Submit."
+          ],
+          "result": "The room is saved with its selected location, configured features and calculated capacity.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/screens/setting/RoomManagement/RoomCreateManagement/components/AddRoomForm.tsx",
+            "src/screens/setting/RoomManagement/RoomCreateManagement/components/RoomBasicDetails.tsx",
+            "src/screens/setting/RoomManagement/RoomCreateManagement/components/RoomBenchDetails.tsx",
+            "src/screens/setting/RoomManagement/RoomCreateManagement/components/RoomPreviewSection.tsx",
+            "src/screens/setting/RoomManagement/RoomCreateManagement/components/RoomImageField.tsx",
+            "e2e/fixtures/room-capacity/main.tsx"
+          ],
+          "fieldGuide": {
+            "title": "Room fields and seating controls",
+            "entries": [
+              {
+                "label": "Room name/no.",
+                "purpose": "Identifies the room.",
+                "requirement": "Required",
+                "details": "Use the name or number staff see at the school."
+              },
+              {
+                "label": "Building and Floor",
+                "purpose": "Locate the room and determine available room slots.",
+                "requirement": "Required",
+                "details": "Select a building before choosing the floor."
+              },
+              {
+                "label": "Room type",
+                "purpose": "Classifies the room for users choosing rooms.",
+                "requirement": "Required",
+                "details": "Choose a configured type from Room Types."
+              },
+              {
+                "label": "Columns and rows",
+                "purpose": "Describe how benches are arranged.",
+                "requirement": "Bench layout",
+                "details": "Enter a row count for each column. Zero columns removes the column groups."
+              },
+              {
+                "label": "Students per bench",
+                "purpose": "Sets the seating per bench.",
+                "requirement": "Bench layout",
+                "details": "Use zero when the room has no student seating."
+              },
+              {
+                "label": "Total benches and Total student capacity",
+                "purpose": "Show the calculated seating.",
+                "requirement": "Read-only",
+                "details": "Check the totals after adjusting rows or students per bench."
+              },
+              {
+                "label": "Room Image and Features",
+                "purpose": "Describe how the room is equipped.",
+                "requirement": "Optional",
+                "details": "Choose the applicable features and an illustrative room image if needed."
+              }
+            ]
+          },
+          "example": {
+            "title": "Check a room with uneven bench columns",
+            "scenario": "Room B-02 has two columns with three and two benches, seating two students per bench.",
+            "steps": [
+              "Enter 2 Columns, enter 3 and 2 rows, and set Students per bench to 2.",
+              "Check Preview room before submitting."
+            ],
+            "result": "The preview shows five benches and a total student capacity of ten."
+          },
+          "help": "If a validation message appears, the form focuses the first field that needs attention. Correct it and submit again.",
+          "walkthrough": {
+            "image": "institute-add-room.png",
+            "alt": "Add Room dialog with Basic Details above Bench Layout and the calculated capacity totals.",
+            "title": "Adding a room and checking seating",
+            "callouts": [
+              {
+                "x": 92,
+                "y": 25,
+                "label": "Enter the room name and select its building, floor and room type."
+              },
+              {
+                "x": 92,
+                "y": 66,
+                "label": "Use Bench Layout to set columns and students per bench."
+              },
+              {
+                "x": 85,
+                "y": 90,
+                "label": "Check the calculated bench and student capacity totals."
+              }
+            ]
+          }
+        },
+        {
+          "id": "resolve-room-limit",
+          "title": "Resolve a full floor and return to the room draft",
+          "location": "Institute Setup › Rooms & Buildings › Rooms",
+          "access": "Rooms add or edit access. Edit building also requires building write access.",
+          "steps": [
+            "Read the building, floor, room count and limit in the Room Limit Reached warning.",
+            "Choose an available floor. If the school needs another floor, choose Edit building where offered, add a floor, and return to the retained room draft.",
+            "If you moved another room, refresh and recheck capacity. Submit once the intended location is available."
+          ],
+          "result": "The room is saved to a floor with room for the new assignment. An existing room can keep its current full floor.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/screens/setting/RoomManagement/RoomCreateManagement/components/RoomCapacityAlert.tsx",
+            "src/screens/setting/RoomManagement/RoomCreateManagement/components/RoomBuildingEditor.tsx",
+            "src/screens/setting/RoomManagement/RoomCreateManagement/components/AddRoomForm.tsx",
+            "e2e/fixtures/room-capacity/README.md"
+          ],
+          "statusGuide": {
+            "title": "Room capacity and preview messages",
+            "entries": [
+              {
+                "label": "Room Limit Reached",
+                "meaning": "The selected floor has used its configured number of rooms.",
+                "next": "Choose another floor or have the building configuration reviewed."
+              },
+              {
+                "label": "Retry",
+                "meaning": "The latest floor usage could not be checked.",
+                "next": "Retry the capacity check before submitting."
+              },
+              {
+                "label": "This room has no bench seating.",
+                "meaning": "The configured layout does not produce seating.",
+                "next": "Keep the setup for a non-seating room, or change the column and seating fields before saving."
+              }
+            ]
+          }
+        },
+        {
+          "id": "maintain-features",
+          "title": "Add, edit or delete a reusable room feature",
+          "location": "Institute Setup › Rooms & Buildings › Rooms",
+          "access": "Rooms access and the appropriate feature permissions for the chosen action.",
+          "steps": [
+            "Open Add Room or Update Room and find Features.",
+            "Enter a name in Extra feature and choose Add feature. The feature is saved to the school catalogue immediately and selected for the room.",
+            "Where offered, edit a feature using Feature name and Save feature. To remove one from the catalogue, review the Delete Feature? confirmation and choose Delete feature.",
+            "Submit the room separately to save its selected features."
+          ],
+          "result": "The room stores its selections when submitted. A catalogue addition already saved remains available if you close the room draft.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/screens/setting/RoomManagement/RoomCreateManagement/components/RoomFeatures.tsx",
+            "src/screens/setting/RoomManagement/RoomCreateManagement/components/AddRoomForm.tsx"
+          ]
+        },
+        {
+          "id": "delete-room",
+          "title": "Delete a room or undo a pending deletion",
+          "location": "Institute Setup › Rooms & Buildings › Rooms",
+          "access": "Rooms delete access. Review existing assignments and dependencies before removing a room.",
+          "steps": [
+            "Use search or the column filters to find the room.",
+            "Choose Delete on the correct row and review Delete Room?. Select Delete room only after checking the record.",
+            "Select Undo if the deletion notification is still available and you need to cancel. If removal is refused, follow the message and review the room’s dependencies."
+          ],
+          "result": "The room is removed once the deletion takes effect.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/screens/setting/RoomManagement/RoomCreateManagement/index.tsx",
+            "src/screens/setting/RoomManagement/RoomCreateManagement/components/roomTable.tsx"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "school-shifts",
+      "area": "school-shifts",
+      "title": "School Shifts",
+      "actions": [
+        {
+          "id": "maintain-shift",
+          "title": "Add or edit a school shift",
+          "location": "Institute Setup › School Shifts",
+          "access": "School Shifts add or edit access. Prepare the school session hours.",
+          "steps": [
+            "Choose Add Shift or Edit on a saved shift.",
+            "Enter Shift name, Start time and End time. Check the order of the times.",
+            "Select Submit and verify the shift name and times on the list."
+          ],
+          "result": "The school shift is available where school sessions are configured. Staff working patterns are configured separately in HR.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/screens/setting/shift-management/index.tsx",
+            "src/screens/setting/shift-management/ShiftFormFields.tsx",
+            "src/screens/setting/shift-management/use-shift-form.ts"
+          ],
+          "fieldGuide": {
+            "title": "School shift fields",
+            "entries": [
+              {
+                "label": "Shift name",
+                "purpose": "Names the school session.",
+                "requirement": "Required",
+                "details": "Use a descriptive name, such as Morning Session."
+              },
+              {
+                "label": "Start time",
+                "purpose": "Records when the session begins.",
+                "requirement": "Required",
+                "details": "Choose the local school time."
+              },
+              {
+                "label": "End time",
+                "purpose": "Records when the session ends.",
+                "requirement": "Required",
+                "details": "Choose a time after Start time. Correct any ordering message before submitting."
+              }
+            ]
+          }
+        },
+        {
+          "id": "delete-shift",
+          "title": "Delete a school shift",
+          "location": "Institute Setup › School Shifts",
+          "access": "School Shifts delete access. Review any linked classes or schedules first.",
+          "steps": [
+            "Find the shift and choose Delete.",
+            "Review the selected name in Delete Shift and confirm Delete if it is the intended shift.",
+            "If the app reports a dependency, address it with the school administrator before trying again."
+          ],
+          "result": "The deleted shift leaves the school shift list.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/screens/setting/shift-management/index.tsx",
+            "src/screens/setting/shift-management/ShiftDeleteDialog.tsx"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "academic-setup",
+      "area": "academic-setup",
+      "title": "Academic Setup",
+      "actions": [
+        {
+          "id": "choose-year",
+          "title": "Open the academic hierarchy for a year",
+          "location": "Institute Setup › Academic Setup",
+          "access": "Academic Setup view access.",
+          "steps": [
+            "Select Academic year in the page header. Choose the year you intend to review.",
+            "Expand the Hierarchy and select the board, medium, stage, standard or division.",
+            "Use the selected hierarchy path to return to a parent. Use Collapse all branches to clear the expanded view when needed."
+          ],
+          "result": "The details and counts reflect the selected year and branch.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/components/academic-setup/year-setup.tsx",
+            "src/components/academic-setup/academic-year-context.tsx",
+            "src/components/academic-setup/academic-setup-status.tsx",
+            "src/components/academic-setup/academic-setup-sidebar.tsx"
+          ],
+          "statusGuide": {
+            "title": "Hierarchy and setup messages",
+            "entries": [
+              {
+                "label": "Create the first academic year",
+                "meaning": "There is no academic year to which a board can be added.",
+                "next": "Create an academic year if you own setup, or ask the setup administrator."
+              },
+              {
+                "label": "No boards yet",
+                "meaning": "The selected year has no board in the hierarchy.",
+                "next": "Add the first education board to build the hierarchy for that year."
+              },
+              {
+                "label": "Academic hierarchy could not be loaded",
+                "meaning": "The workspace could not retrieve the selected hierarchy.",
+                "next": "Use the retry option and confirm you selected the intended academic year."
+              },
+              {
+                "label": "Division is ready",
+                "meaning": "You have reached a configured division at the end of the hierarchy.",
+                "next": "Review the division details or select a parent to continue setup."
+              }
+            ]
+          }
+        },
+        {
+          "id": "create-edit-year",
+          "title": "Create or edit an academic year",
+          "location": "Institute Setup › Academic Setup",
+          "access": "Academic Setup add access to create or edit access to update. Confirm the school’s academic dates.",
+          "steps": [
+            "Choose Academic year to create a year. For an existing year, select it and choose Edit year.",
+            "Enter Start date and End date. Review the dates and select Submit.",
+            "Review the confirmation before saving. Check the year shown in the academic year selector."
+          ],
+          "result": "The saved year is available in Academic Setup.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/components/academic-setup/academic-year-actions.tsx",
+            "src/components/academic-setup/academic-year-form.tsx",
+            "src/components/academic-setup/academic-year-date-fields.tsx"
+          ],
+          "fieldGuide": {
+            "title": "Academic year dates",
+            "entries": [
+              {
+                "label": "Start date",
+                "purpose": "Defines the first date of the year.",
+                "requirement": "Required",
+                "details": "Use the date the school has agreed for the academic cycle."
+              },
+              {
+                "label": "End date",
+                "purpose": "Defines the final date of the year.",
+                "requirement": "Required",
+                "details": "Use the corresponding end date and correct any date-order error before confirming."
+              }
+            ]
+          }
+        },
+        {
+          "id": "maintain-board-medium-stage",
+          "title": "Add or edit boards, mediums and stages",
+          "location": "Institute Setup › Academic Setup",
+          "access": "Select a configured academic year. Use Academic Setup add or edit access.",
+          "steps": [
+            "Choose Add board. Select the applicable board or enter Custom board name when that option is needed. Review the board dates where shown.",
+            "Select the board and choose Add medium. Enter Medium name and save.",
+            "Select the medium and choose Add stage. Enter Stage name and save.",
+            "Use the Edit action on the correct board, medium or stage to change an existing record. Review the parent path before submitting."
+          ],
+          "result": "The hierarchy shows each entry under its selected parent.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/components/academic-setup/academic-setup-add-action.tsx",
+            "src/components/academic-setup/board-name-field.tsx",
+            "src/components/academic-setup/board-date-fields.tsx",
+            "src/components/academic-setup/medium-form.tsx",
+            "src/components/academic-setup/stage-form.tsx"
+          ],
+          "fieldGuide": {
+            "title": "Board, medium and stage fields",
+            "entries": [
+              {
+                "label": "Board and Custom board name",
+                "purpose": "Identify the school’s education board.",
+                "requirement": "Custom name when applicable",
+                "details": "Select an existing board when it matches. Official board codes are protected from field formatting."
+              },
+              {
+                "label": "Start date and End date",
+                "purpose": "Set the dates for the board where offered.",
+                "requirement": "Use the form’s dates",
+                "details": "Check dates before confirming changes."
+              },
+              {
+                "label": "Medium name",
+                "purpose": "Identifies the language or medium within the board.",
+                "requirement": "Required",
+                "details": "Add it under the intended board."
+              },
+              {
+                "label": "Stage name",
+                "purpose": "Labels an organization level within the medium.",
+                "requirement": "Required",
+                "details": "Use the school’s stage name, such as Primary."
+              }
+            ]
+          }
+        },
+        {
+          "id": "maintain-standard",
+          "title": "Add or edit a standard",
+          "location": "Institute Setup › Academic Setup",
+          "access": "Academic Setup add or edit access. Select the intended stage.",
+          "steps": [
+            "Select the stage and choose Add standard. To change an existing standard, select it and choose Edit.",
+            "Enter Class name. Review Limit of age and Shift according to the school’s class setup.",
+            "Select Submit and review the confirmation. If the name is already used in this stage, correct it in the open draft before submitting again."
+          ],
+          "result": "The standard appears under that stage.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/components/academic-setup/standard-management-form.tsx",
+            "src/components/academic-setup/use-standard-form.ts",
+            "src/components/academic-setup/node-actions/standard-actions.tsx"
+          ],
+          "fieldGuide": {
+            "title": "Standard details",
+            "entries": [
+              {
+                "label": "Class name",
+                "purpose": "Names the class in the selected stage.",
+                "requirement": "Required",
+                "details": "Use a name unique within that stage. Case and surrounding spaces do not distinguish names."
+              },
+              {
+                "label": "Limit of age",
+                "purpose": "Records the age limit for the class.",
+                "requirement": "Required",
+                "details": "Enter the value required by the school’s class setup."
+              },
+              {
+                "label": "Shift",
+                "purpose": "Links the standard to a school session.",
+                "requirement": "When applicable",
+                "details": "Choose the configured School Shift if the class uses one."
+              }
+            ]
+          }
+        },
+        {
+          "id": "maintain-division",
+          "title": "Add a division and assign its room",
+          "location": "Institute Setup › Academic Setup",
+          "access": "Academic Setup add or edit access. An eligible room is needed for a new division in regular Academic Setup.",
+          "steps": [
+            "Select the standard and choose Add division, or use Edit on an existing division.",
+            "Enter Division name. Use the searchable Room picker and check the read-only Strength calculated from the selected room.",
+            "Select Submit and review the confirmation. If the name is already used in this standard, correct it before retrying.",
+            "When editing, keep the room, choose another available room, or clear the assignment if needed. Clearing it keeps the last saved strength."
+          ],
+          "result": "The division appears under the standard with its saved room assignment and strength.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/components/academic-setup/division-management-form.tsx",
+            "src/components/academic-setup/division-room-field.tsx",
+            "src/components/academic-setup/use-division-form.ts"
+          ],
+          "fieldGuide": {
+            "title": "Division details",
+            "entries": [
+              {
+                "label": "Division name",
+                "purpose": "Identifies a division within its standard.",
+                "requirement": "Required",
+                "details": "Use a name unique within the standard. Case and surrounding spaces do not distinguish names."
+              },
+              {
+                "label": "Room",
+                "purpose": "Links a room and supplies its seating capacity.",
+                "requirement": "Required for a new division in regular Academic Setup",
+                "details": "Choose an eligible room. In first-time setup, the form instead accepts name and strength."
+              },
+              {
+                "label": "Strength",
+                "purpose": "Shows the saved or calculated division capacity.",
+                "requirement": "Read-only in regular Academic Setup",
+                "details": "Choosing a room uses its capacity. Check the room setup if this number is unexpected."
+              }
+            ]
+          },
+          "example": {
+            "title": "Set up Standard 5, Division A",
+            "scenario": "Standard 5 needs a division in the room with ten configured seats.",
+            "steps": [
+              "Open the correct Stage and Standard 5. Choose Add division and enter A.",
+              "Select the room and confirm the displayed Strength before submitting."
+            ],
+            "result": "Division A is listed for Standard 5 with that room and the displayed strength."
+          }
+        },
+        {
+          "id": "reorder-hierarchy",
+          "title": "Reorder stages, classes or divisions",
+          "location": "Institute Setup › Academic Setup",
+          "access": "Academic Setup edit access and at least two items at the same level.",
+          "steps": [
+            "Select a medium and choose Reorder stages, select a stage and choose Reorder classes, or select a standard and choose Reorder divisions.",
+            "Drag the rows or use the labelled move up and move down buttons. For keyboard sorting, focus a drag handle, press Space, move with the arrow keys, then press Space again.",
+            "Choose Save order. If the sibling list changed while you were editing, reopen it and apply the intended order to the current list."
+          ],
+          "result": "The revised sequence appears in the hierarchy and relevant selection lists.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/components/academic-setup/academic-order-action.tsx",
+            "src/components/academic-setup/academic-order-dialog.tsx",
+            "src/components/academic-setup/academic-order-row.tsx",
+            "src/components/academic-setup/use-academic-order.ts"
+          ]
+        },
+        {
+          "id": "delete-hierarchy-record",
+          "title": "Delete an eligible board, medium, stage, standard or division",
+          "location": "Institute Setup › Academic Setup",
+          "access": "Academic Setup delete access. Check the year, parent and any records using this entry before removal.",
+          "steps": [
+            "Open the entry in the hierarchy and choose its Delete action where offered.",
+            "Review the name and parent. Confirm only if the school needs the record removed.",
+            "If the application reports dependent records, exit the dialog and resolve the dependency with the owning administrator."
+          ],
+          "result": "After a successful deletion, the record is removed from its branch.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/components/academic-setup/node-actions/academic-action-buttons.tsx",
+            "src/components/academic-setup/node-actions/board-actions.tsx",
+            "src/components/academic-setup/node-actions/medium-actions.tsx",
+            "src/components/academic-setup/node-actions/stage-actions.tsx",
+            "src/components/academic-setup/node-actions/standard-actions.tsx",
+            "src/components/academic-setup/node-actions/division-actions.tsx"
+          ]
+        },
+        {
+          "id": "format-academic-fields",
+          "title": "Set the case used for academic names",
+          "location": "Institute Setup › Academic Setup",
+          "access": "Academic Setup edit access.",
+          "steps": [
+            "Open Field formatting. Select one or more Field entries. Select All includes the editable fields.",
+            "Choose Default, Capitalize each word, camelCase, PascalCase or Uppercase and check Example text.",
+            "Select Submit. Review the names in the refreshed hierarchy. Choose Keep Editing if you close an unsaved draft and want to retain it."
+          ],
+          "result": "The chosen case rules are saved. Official board codes remain read-only.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/components/academic-setup/academic-field-formatting-fields.tsx",
+            "src/components/academic-setup/academic-field-formatting-form.tsx",
+            "src/components/academic-setup/academic-field-formatting-preview.tsx"
+          ],
+          "statusGuide": {
+            "title": "Formatting draft messages",
+            "entries": [
+              {
+                "label": "Current school settings",
+                "meaning": "The displayed rules match the settings loaded for the school.",
+                "next": "Choose the fields and case if a change is needed."
+              },
+              {
+                "label": "Unsaved changes",
+                "meaning": "One or more rules have changed in the open draft.",
+                "next": "Submit to save them, or explicitly discard the draft."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "school-identity",
+      "area": "school-identity",
+      "title": "School Identity",
+      "actions": [
+        {
+          "id": "edit-branding-defaults",
+          "title": "Set school defaults for logo, letterhead and signature",
+          "location": "Institute Setup › School Identity",
+          "access": "School Identity view and Manage Defaults access. Principal signature controls also require signature access.",
+          "steps": [
+            "Open School defaults and choose Edit school defaults.",
+            "Review the setting for each asset. When choosing Use custom asset, select a PNG or JPEG and check the framing and quality guidance. Enter the principal name and designation together for a custom signature.",
+            "Select Submit. In Document Layout Preview, choose Preview document to review how the saved assets appear."
+          ],
+          "result": "The preview uses the saved defaults for assets inherited by the selected document context.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/screens/setting/school-identity/components/identity-workspace-actions.tsx",
+            "src/screens/setting/school-identity/components/identity-asset-field.tsx",
+            "src/screens/setting/school-identity/components/identity-document-layout.tsx",
+            "src/screens/setting/school-identity/identity-form.ts"
+          ],
+          "fieldGuide": {
+            "title": "School identity settings",
+            "entries": [
+              {
+                "label": "Logo and letterhead or banner",
+                "purpose": "Control the images shown on generated document layouts.",
+                "requirement": "Choose a setting for each",
+                "details": "Use the existing fallback, a custom image or Do not display, according to the choices shown in that context."
+              },
+              {
+                "label": "Principal name and Designation",
+                "purpose": "Identify the signer on documents using a custom principal signature.",
+                "requirement": "Together for a custom signature",
+                "details": "Check the spelling approved by the school. Access to these fields may be restricted."
+              },
+              {
+                "label": "Image upload",
+                "purpose": "Supplies a custom asset.",
+                "requirement": "A custom asset needs a file",
+                "details": "Choose a PNG or JPEG. Review the preview and any sizing advice before submitting."
+              }
+            ]
+          },
+          "statusGuide": {
+            "title": "Asset settings and indicator",
+            "entries": [
+              {
+                "label": "Use custom asset",
+                "meaning": "The selected scope uses its own image for this asset.",
+                "next": "Review it in the document preview after saving."
+              },
+              {
+                "label": "Do not display",
+                "meaning": "This asset is suppressed in this scope.",
+                "next": "Use only when the document should omit it."
+              },
+              {
+                "label": "Inherited asset",
+                "meaning": "The effective artwork comes from a broader school identity setting.",
+                "next": "Check the displayed source before editing that broader scope."
+              }
+            ]
+          }
+        },
+        {
+          "id": "edit-scoped-assets",
+          "title": "Set board, medium or organization overrides",
+          "location": "Institute Setup › School Identity",
+          "access": "School Identity view and Manage Overrides for the entire selected context. Signature access controls signature changes.",
+          "steps": [
+            "Open Board, medium & organization overrides. Choose Academic year and Board.",
+            "Choose All mediums for a board override or select a specific medium. With a specific medium, choose All organizations or a named organization.",
+            "Review the source of the effective assets. Choose Edit override or Edit organization images as shown.",
+            "Change only the applicable asset settings. Review the draft preview if offered and select Submit."
+          ],
+          "result": "The selected context resolves the newly saved settings. Check other scopes by selecting them separately.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/screens/setting/school-identity/components/identity-scope-tabs.tsx",
+            "src/screens/setting/school-identity/components/identity-context-fields.tsx",
+            "src/screens/setting/school-identity/components/identity-workspace.tsx",
+            "src/screens/setting/school-identity/components/identity-editor.tsx"
+          ],
+          "example": {
+            "title": "Use one banner for a Primary stage",
+            "scenario": "A school needs a banner for its Primary stage in a single medium.",
+            "steps": [
+              "Choose the matching year, board and medium. Select the Primary organization.",
+              "Choose Edit organization images and update the permitted banner setting. Check the preview and submit."
+            ],
+            "result": "The selected organization uses its banner when appropriate. The ancestor setting continues to apply wherever it is inherited."
+          },
+          "help": "If the selected scope is read-only, you can review the effective assets. Ask an administrator who manages the whole scope to make the change."
+        },
+        {
+          "id": "copy-reset-assets",
+          "title": "Copy an override from another year or restore inheritance",
+          "location": "Institute Setup › School Identity",
+          "access": "Manage Overrides for the selected context. Copy from another year also requires signature access.",
+          "steps": [
+            "Select the intended destination year and override context. Open More actions.",
+            "For a copy, choose Copy from another year. Select and verify a source from the same override level before confirming.",
+            "To use the parent settings, choose Reset to inherited and read the confirmation. Confirm only after checking which assets will reset."
+          ],
+          "result": "A copy reuses the selected source assets. A reset changes the inherited settings used for future documents. Previously issued documents retain their original assets.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/screens/setting/school-identity/components/identity-more-actions.tsx",
+            "src/screens/setting/school-identity/components/identity-copy.tsx",
+            "src/screens/setting/school-identity/components/identity-workspace.tsx"
+          ]
+        },
+        {
+          "id": "review-layout-history",
+          "title": "Preview a document layout and review identity history",
+          "location": "Institute Setup › School Identity",
+          "access": "School Identity view access for the selected context. Signature information depends on access.",
+          "steps": [
+            "Select School defaults or the relevant override context and review the effective logo, letterhead and signature.",
+            "Choose Preview document in Document Layout Preview to check the generated sample.",
+            "Choose View history and review Revision History. If history could not be loaded, use its retry control."
+          ],
+          "result": "You can confirm which settings apply to the context and review recorded revisions.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/screens/setting/school-identity/components/identity-preview.tsx",
+            "src/screens/setting/school-identity/components/identity-history.tsx",
+            "src/screens/setting/school-identity/components/identity-workspace-actions.tsx"
+          ],
+          "help": "If another administrator saves changes during an edit, review the latest settings before applying your changes again. Check the preview before issuing documents."
+        }
+      ]
+    },
+    {
+      "id": "school-documents",
+      "area": "school-documents",
+      "title": "School Documents",
+      "actions": [
+        {
+          "id": "find-school-document",
+          "title": "Find a school document and preview or download an attachment",
+          "location": "Institute Setup › School Documents",
+          "access": "School Documents view access.",
+          "steps": [
+            "Search for the document name or filter by category. School Documents is shared across academic years.",
+            "Choose View and review Document Details and Attachments.",
+            "Choose Preview for the intended file. If it fails, use Retry Preview. Use Download when an authorized copy is needed."
+          ],
+          "result": "The selected attachment opens for preview or is downloaded.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/screens/setting/school-documents/index.tsx",
+            "src/screens/setting/school-documents/components/document-table.tsx",
+            "src/screens/setting/school-documents/components/document-view.tsx",
+            "src/screens/setting/school-documents/components/document-file-list.tsx"
+          ]
+        },
+        {
+          "id": "save-school-document",
+          "title": "Add or edit a school document",
+          "location": "Institute Setup › School Documents",
+          "access": "School Documents add access. Removing a previously saved attachment also requires delete access.",
+          "steps": [
+            "Choose Add Document or Edit for an existing record.",
+            "Enter the document name, choose Category and add any Notes. Attach the appropriate files.",
+            "Preview newly selected files if needed, then select Submit. The files and metadata are saved together.",
+            "If the app reports a stale record, reopen it and compare the current version before submitting changes again."
+          ],
+          "result": "The document and its saved attachments appear together on its record.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/screens/setting/school-documents/components/document-editor.tsx",
+            "src/screens/setting/school-documents/components/document-details-fields.tsx",
+            "src/screens/setting/school-documents/document-form.ts"
+          ],
+          "fieldGuide": {
+            "title": "Document details and attachments",
+            "entries": [
+              {
+                "label": "Document name",
+                "purpose": "Identifies the school record in search and the list.",
+                "requirement": "Required",
+                "details": "Use up to 200 characters."
+              },
+              {
+                "label": "Category",
+                "purpose": "Groups related school documents.",
+                "requirement": "Required",
+                "details": "Choose one of the available categories."
+              },
+              {
+                "label": "Notes",
+                "purpose": "Records additional context.",
+                "requirement": "Optional",
+                "details": "Use up to 2,000 characters."
+              },
+              {
+                "label": "Attachments",
+                "purpose": "Provides the files staff can preview or download.",
+                "requirement": "At least one file",
+                "details": "Use up to five non-empty PDF, JPG, JPEG or PNG files, up to 5 MB each."
+              }
+            ]
+          },
+          "example": {
+            "title": "Add a school registration record",
+            "scenario": "A school office needs the registration certificate and its supporting letter under one record.",
+            "steps": [
+              "Choose Add Document, enter the record name and select the appropriate category.",
+              "Attach the two sample PDFs, preview them, and submit."
+            ],
+            "result": "The document list shows one record with both attachments."
+          }
+        },
+        {
+          "id": "remove-school-document",
+          "title": "Remove a saved attachment or a document record",
+          "location": "Institute Setup › School Documents",
+          "access": "School Documents delete access. Check which files the school should retain before confirming.",
+          "steps": [
+            "To remove one saved attachment, open Edit and use its remove action. Keep at least one attachment and submit the document.",
+            "To remove the entire record, find the correct row, choose Delete and review the confirmation.",
+            "Confirm only if the school intends to remove the record and its attachments from the visible library."
+          ],
+          "result": "The removed attachment or record is no longer in the school document library.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/screens/setting/school-documents/components/document-file-list.tsx",
+            "src/screens/setting/school-documents/components/document-delete.tsx",
+            "src/screens/setting/school-documents/hooks/use-document-editor.ts"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reports",
+      "area": "reports",
+      "title": "Reports",
+      "actions": [
+        {
+          "id": "preview-generate-report",
+          "title": "Preview and generate an Institute Setup report",
+          "location": "Institute Setup › Reports",
+          "access": "Reports view access and access to the chosen dataset. Generating a file requires Reports Add.",
+          "steps": [
+            "Choose Report, then select a Report type. Hierarchy options may require an academic year and further filters. Rooms and shifts do not require an academic year.",
+            "Choose Format and select Preview report. Check the rows, filters and pagination.",
+            "Choose the Generate action for the selected format when available. Return to history while it is prepared."
+          ],
+          "result": "The request appears in the generation history with its current status.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/screens/setting/reports/index.tsx",
+            "src/screens/setting/reports/components/report-chooser.tsx",
+            "src/screens/setting/reports/components/report-form.tsx",
+            "src/screens/setting/reports/components/report-preview.tsx"
+          ],
+          "fieldGuide": {
+            "title": "Report selections",
+            "entries": [
+              {
+                "label": "Report type",
+                "purpose": "Selects a permitted school setup dataset.",
+                "requirement": "Required",
+                "details": "Choose the dataset that answers your question. Visibility depends on source access."
+              },
+              {
+                "label": "Report Scope",
+                "purpose": "Filters the chosen dataset.",
+                "requirement": "Depends on the report",
+                "details": "For hierarchy data, verify the academic year and any board, medium or organization filters."
+              },
+              {
+                "label": "Format",
+                "purpose": "Controls the type of generated file.",
+                "requirement": "Required for generation",
+                "details": "Select from the output formats shown."
+              }
+            ]
+          }
+        },
+        {
+          "id": "download-regenerate-report",
+          "title": "Download, preview again or regenerate a saved request",
+          "location": "Institute Setup › Reports",
+          "access": "Reports view and applicable source access. Generating again requires Reports Add.",
+          "steps": [
+            "Find the request in history. Search or filter the table when needed.",
+            "Choose Download report on a Completed row. Choose Preview current data if you need to see today’s results for its filters.",
+            "For Failed or Expired files, review the status and use Generate again when the action is available."
+          ],
+          "result": "You can download a completed file, preview current matching data, or see a new generation request in history.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/screens/setting/reports/components/report-history.tsx",
+            "src/screens/setting/reports/hooks/use-report-workspace.ts",
+            "src/screens/setting/reports/types.ts"
+          ],
+          "statusGuide": {
+            "title": "Report history statuses",
+            "entries": [
+              {
+                "label": "Queued",
+                "meaning": "The report is waiting for background generation.",
+                "next": "Leave the request in history and check again later."
+              },
+              {
+                "label": "Processing",
+                "meaning": "The file is being generated.",
+                "next": "Wait for Completed before downloading."
+              },
+              {
+                "label": "Completed",
+                "meaning": "Generation finished and the application offers a download.",
+                "next": "Choose Download report and verify the date and scope."
+              },
+              {
+                "label": "Failed",
+                "meaning": "Generation did not complete.",
+                "next": "Review the scope and message. Use Generate again when available, or contact the report administrator."
+              },
+              {
+                "label": "Expired",
+                "meaning": "The previous file is past its availability period.",
+                "next": "Use Generate again if permitted, or ask someone with Reports Add."
+              },
+              {
+                "label": "Pending",
+                "meaning": "The Completed At column has no completion date to show.",
+                "next": "Check the Status column to decide whether to wait or retry."
+              }
+            ]
+          }
+        },
+        {
+          "id": "plan-ai-report",
+          "title": "Prepare, review and approve an AI report plan",
+          "location": "Institute Setup › Reports",
+          "access": "Reports Add and access to the requested datasets and AI report action.",
+          "steps": [
+            "Open Generate report using ShikshaMitra AI and describe the report you want.",
+            "Choose Prepare report plan. Answer clarification questions if shown.",
+            "Review Report Plan and the live preview. Choose Edit request to revise the scope or columns.",
+            "Choose Approve and generate report only once the plan matches the intended dataset and filters. Return to history to check progress."
+          ],
+          "result": "The approved plan queues a report. Preparing a plan or preview alone does not queue a file.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/screens/setting/reports/components/report-ai.tsx",
+            "src/screens/setting/reports/components/report-ai-actions.tsx",
+            "src/screens/setting/reports/hooks/use-ai-report.ts"
+          ],
+          "example": {
+            "title": "Preview a document count by category",
+            "scenario": "The office wants a count of school documents grouped by category.",
+            "steps": [
+              "Ask for the document count by category and prepare the plan.",
+              "Check the grouping in the preview before approving generation."
+            ],
+            "result": "The export reports matching metadata and counts. Source attachments are downloaded from School Documents."
+          }
+        }
+      ]
+    },
+    {
+      "id": "field-formatting",
+      "area": "field-formatting",
+      "title": "Field formatting",
+      "actions": [
+        {
+          "id": "format-institute-fields",
+          "title": "Set text formatting on institute forms",
+          "location": "Institute Setup › Buildings, Room Types, Rooms, School Shifts, School Identity or School Documents › Field formatting",
+          "access": "Configuration permission for the owning form.",
+          "steps": [
+            "Open Field formatting on the page. In Field, choose the entries to change. Select All selects applicable fields and Deselect All clears the selection.",
+            "Choose a case for the selected fields. If the selection has mixed settings, choose a case before previewing. Test it using Example text.",
+            "Select Submit. Reopen the related form or review its list to check the result. If saving fails, correct the retained draft and retry."
+          ],
+          "result": "The fields you changed use the saved formatting rule. Default keeps the current text.",
+          "sources": [
+            "src/constants/institute-setup.ts",
+            "src/components/institute-field-formatting/institute-field-formatting-popover.tsx",
+            "src/components/institute-field-formatting/institute-formatting-form.tsx"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "institute-faq",
+      "area": "faq",
+      "title": "FAQ",
+      "actions": [],
+      "faq": [
+        {
+          "id": "room-no-capacity",
+          "question": "Why can’t I assign the room to this floor?",
+          "answer": "The floor may already have its configured number of rooms, or the usage check may need a retry. Review Room Limit Reached and choose an available floor. A building administrator can add a floor if that matches the school setup.",
+          "related": [
+            "rooms--resolve-room-limit",
+            "buildings--edit-floors"
+          ]
+        },
+        {
+          "id": "room-strength",
+          "question": "Why is division Strength read-only?",
+          "answer": "On the regular Academic Setup screen, Strength follows the selected room’s capacity. Choose the correct room and review its Bench Layout if the calculated capacity is unexpected.",
+          "related": [
+            "academic-setup--maintain-division",
+            "rooms--configure-room"
+          ]
+        },
+        {
+          "id": "hr-shifts",
+          "question": "Will changing a school shift change staff working hours?",
+          "answer": "School Shifts configure school sessions. Staff schedules are maintained in HR Work Shifts and the staff member’s Work Schedule.",
+          "related": [
+            "school-shifts--maintain-shift"
+          ]
+        },
+        {
+          "id": "identity-overrides",
+          "question": "Which branding should I update for just one medium?",
+          "answer": "Open the override tab, choose the correct academic year, board and medium, and choose All organizations. Review the effective asset source before editing.",
+          "related": [
+            "school-identity--edit-scoped-assets",
+            "school-identity--review-layout-history"
+          ]
+        },
+        {
+          "id": "report-current",
+          "question": "Why are the preview and a previously saved report different?",
+          "answer": "Preview current data queries the saved filters again. The previously generated download retains the data from its generation. Generate a new file when the current results are needed.",
+          "related": [
+            "reports--download-regenerate-report"
+          ]
+        }
+      ]
+    }
+  ]
+}
