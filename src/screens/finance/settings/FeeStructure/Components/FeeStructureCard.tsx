@@ -5,7 +5,7 @@ import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { Scrollbar } from 'src/components/scrollbar';
 import { EmptyContent } from 'src/components/empty-content';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
 import { Box, Grid, Button, IconButton, Typography } from '@mui/material';
 
@@ -195,12 +195,12 @@ const FeeStructureCard: React.FC<FeeStructureCardProps> = ({
         />
       )}
 
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={deleteFeeStructureDialog.value}
         onClose={() => {
           deleteFeeStructureDialog.onFalse();
         }}
-        title="Delete"
+        title="Delete Fee Structure?"
         content={
           <>
             Are you sure you want to delete fee head{' '}
@@ -234,7 +234,7 @@ const FeeStructureCard: React.FC<FeeStructureCardProps> = ({
             }}
             // startIcon={<Iconify icon={GlobalIcons.delete} />}
           >
-            Yes
+            Delete
           </Button>
         }
       />

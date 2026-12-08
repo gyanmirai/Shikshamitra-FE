@@ -294,6 +294,7 @@ export const studentOnboardingApi = api.injectEndpoints({
       transformResponse: (
         response: Result<AdmissionFeeStructureCandidate[]> | AdmissionFeeStructureCandidate[]
       ) => unwrap(response),
+      providesTags: [financeModuleType.feeStructure],
     }),
     confirmStudentOnboardingFeeStructure: builder.mutation<
       AdmissionFeeSelection,

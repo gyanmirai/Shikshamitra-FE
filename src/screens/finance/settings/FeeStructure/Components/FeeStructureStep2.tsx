@@ -10,6 +10,7 @@ import { formatNumber } from 'src/utils/formate_number';
 
 import { EmptyContent } from 'src/components/empty-content';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import { FeeStructureLockStatusType } from 'src/enums/finance-fee-structure-status';
 import {
   Box,
@@ -582,7 +583,7 @@ const FeeStructureStep = ({
       </CustomDialog>
 
       {/* Delete Fee Structure Confirm */}
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={deleteFeeStructureDialog.value}
         icon="error"
         onClose={() => {
@@ -591,7 +592,7 @@ const FeeStructureStep = ({
             setSelectedFeeStrcture(null);
           }, 200);
         }}
-        title="Delete"
+        title="Delete Fee Structure?"
         content={
           <>
             Are you sure you want to delete fee structure{' '}
@@ -627,7 +628,7 @@ const FeeStructureStep = ({
               setSelectedFeeStrcture(null);
             }}
           >
-            Yes
+            Delete
           </Button>
         }
       />

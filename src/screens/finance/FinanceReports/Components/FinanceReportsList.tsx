@@ -1,5 +1,6 @@
 'use client';
 
+import { FinanceInsights } from 'src/screens/finance/components/FinanceInsights';
 import type { RootState } from 'src/redux/store';
 import type { IColumn } from 'src/components/customizabaleTable/types';
 import type { FinanceReportExport } from 'src/redux/finance/reports/financeReportsApi';
@@ -101,6 +102,9 @@ const FinanceReportsList = () => {
       onBack={build.onFalse} onQueued={handleQueued} />;
   }
 
+  const exportMetrics = (['Queued', 'Running', 'Completed', 'Failed', 'Expired'] as const).map((status) =>
+    [status, history.currentData?.filter((job) => job.status === status).length] as const
+  );
   const data = (history.currentData ?? []).map((job) => ({
     ...job, fileName: job.status === 'Completed' ? reportFileName(job) : '—',
   }));
@@ -111,6 +115,19 @@ const FinanceReportsList = () => {
         links={[{ name: 'Finance', href: '/finance/dashboard' }, { name: 'Reports' }]}
         action={(
           <Stack direction="row" spacing={1} flexWrap="wrap">
+            <FinanceInsights
+              title="Report Insights"
+              description="Available report types and the export jobs shown in your report history."
+              loading={history.isFetching && !history.currentData}
+              error={history.isError}
+              onRetry={history.refetch}
+              counts={[
+                ['Available report types', options.isError ? undefined : options.currentData?.reportTypes.length],
+                ['Exports in history', history.currentData?.length],
+                ...exportMetrics,
+              ]}
+              comparison={{ title: 'Exports by Status', counts: exportMetrics }}
+            />
             {canUseAi && <Button size="small" variant="soft"
               startIcon={<Iconify icon="solar:magic-stick-3-bold" />} onClick={ai.onTrue}>
               Generate with AI

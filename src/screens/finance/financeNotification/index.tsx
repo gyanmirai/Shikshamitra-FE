@@ -15,6 +15,7 @@ import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { financePaths, financeNotificationPermissions } from 'src/constants/finance-menu';
 import { useFinanceNotificationCatalogueQuery } from 'src/redux/finance/notifications/api';
 import { notificationQueuePauseMessage } from 'src/redux/academic-notifications/response-adapters';
+import { FinanceInsightsHeaderSlot } from 'src/screens/finance/components/FinanceInsights';
 
 import { FinanceNotificationRules } from './notification-rules';
 import { FinanceNotificationHistory } from './notification-history';
@@ -60,6 +61,7 @@ export default function FinanceNotificationScreen() {
       <CustomBreadcrumbs heading="Finance Notifications"
         headingComponent="h1"
         description="Configure in-app Finance notifications and review delivery history."
+        action={view === 'templates' ? <FinanceInsightsHeaderSlot /> : undefined}
         links={[{ name: 'Finance', href: financePaths.dashboard }, { name: 'Notifications' }]} sx={{ px: 1 }} />
       {message && <Alert severity="warning" sx={{ mx: 1 }}>
         {message} You can edit rules and templates while delivery is paused.

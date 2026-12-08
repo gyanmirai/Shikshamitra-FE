@@ -17,6 +17,7 @@ import CustomizableTable from 'src/components/customizabaleTable';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import FinanceListFilterRow from 'src/screens/finance/components/FinanceListFilterRow';
+import { FinanceInsights } from 'src/screens/finance/components/FinanceInsights';
 import { useStudentNotificationScope } from 'src/screens/student/attendance/notification/use-notification-scope';
 import { useFinanceNotificationTemplatesQuery, useAddFinanceNotificationStarterMutation } from 'src/redux/finance/notifications/api';
 
@@ -109,9 +110,22 @@ export function FinanceNotificationTemplates({ identity, eventKey, canManage, ca
     ...row, id: row.templateId, templateName: financeNotificationTemplateName(row.templateName, row.eventKey || selected),
     status: row.isPublished ? 'Published' : 'Draft', template: row,
   }));
+  const published = rows.filter((row) => row.isPublished).length;
+  const statusCounts = [['Published', published], ['Draft', rows.length - published]] as const;
 
   return (
     <>
+      {selectedScope && selected && (
+        <FinanceInsights
+          inHeader
+          title="Notification Template Insights"
+          description="Template status for the current page, event, and scope."
+          counts={[[ 'Matching templates', list.currentData?.totalCount ], ...statusCounts]}
+          comparison={{ title: 'Templates by Status on This Page', counts: statusCounts }}
+          loading={scopeLoading || (list.isFetching && !list.currentData)}
+          error={Boolean(scopeError ?? list.error)}
+        />
+      )}
       {manageable && actionSlot && createPortal(
         <Stack direction="row" useFlexGap spacing={1} sx={{ p: 1, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
           {!mediumId && <Button size="small" variant="outlined" color="inherit" loading={adding.isLoading} disabled={busy}

@@ -1,10 +1,11 @@
 'use client';
 
+import { FinanceInsightsHeaderSlot } from 'src/screens/finance/components/FinanceInsights';
 import type { RootState } from 'src/redux/store';
 
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
-import { Box, Button } from '@mui/material';
+import { Box, Button, Stack } from '@mui/material';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
@@ -46,17 +47,20 @@ export default function ProrationPolicyWorkspace() {
         description="Define per-fee-head proration rules for admissions and service changes. The active default applies by academic year to new fee preparations; prepared fees keep their saved policy version."
         heading="Proration Policy"
         action={
-          canCreate ? (
-            <Button
-              variant="contained"
-              size="small"
-              startIcon={<Iconify icon={GlobalIcons.addIcon} />}
-              onClick={handleAdd}
-              disabled={!academicYearId}
-            >
-              Policy
-            </Button>
-          ) : undefined
+          <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
+            <FinanceInsightsHeaderSlot />
+            {canCreate && (
+              <Button
+                variant="contained"
+                size="small"
+                startIcon={<Iconify icon={GlobalIcons.addIcon} />}
+                onClick={handleAdd}
+                disabled={!academicYearId}
+              >
+                Policy
+              </Button>
+            )}
+          </Stack>
         }
 
         links={[

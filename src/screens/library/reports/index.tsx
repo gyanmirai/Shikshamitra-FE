@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { toast } from 'sonner';
+import { shikshaMitraToast } from 'src/components/toast';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
@@ -100,7 +100,7 @@ const LibraryReportsScreen = () => {
       window.URL.revokeObjectURL(url);
     } catch (error) {
       const parsed = parseApiProblemDetail(error);
-      toast.error(parsed.detail || 'Download failed.');
+      shikshaMitraToast.error({ message: parsed.detail || 'Download failed.' });
     }
   };
 
@@ -261,7 +261,7 @@ const LibraryReportsScreen = () => {
         open={openAiReport.value}
         onClose={openAiReport.onFalse}
         onExportQueued={() => {
-          toast.success('Library report export queued successfully.');
+          shikshaMitraToast.success({ message: 'Library report export queued successfully.' });
           refetchExports().catch(() => undefined);
         }}
       />

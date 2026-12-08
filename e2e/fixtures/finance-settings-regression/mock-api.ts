@@ -30,6 +30,7 @@ export interface ChargeCategoryUsage {
   chargeCount: number;
   studentAssignmentCount: number;
   chargeNames: string[];
+  hasOpenCharges: boolean;
   canDelete: boolean;
 }
 
@@ -43,6 +44,7 @@ const getUsage = (id: string): ChargeCategoryUsage => {
     chargeCount: used ? 1 : 0,
     studentAssignmentCount: used ? 3 : 0,
     chargeNames: used ? ['Test Chare One'] : [],
+    hasOpenCharges: used,
     canDelete: !used,
   };
 };
@@ -132,6 +134,7 @@ export const useDeleteChargeCategoryMutation = () => [
   { isLoading: false },
 ] as const;
 export const usePatchChargeCategoryStatusMutation = mutation;
+export const useGetChargeCategoryVersionImpactQuery = () => ({});
 export const usePatchConcessionTypeStatusMutation = mutation;
 export const usePostConcessionTypeMutation = mutation;
 export const usePutConcessionTypeMutation = mutation;

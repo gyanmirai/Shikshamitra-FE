@@ -56,7 +56,7 @@ vi.mock('src/redux/finance/incomeCategory', () => ({
           id: 'income',
           name: mocks.isSystem ? 'None' : 'Donations',
           isActive: mocks.isActive,
-          canDelete: !mocks.isUsed && !mocks.isSystem,
+          canDelete: !mocks.isActive && !mocks.isUsed && !mocks.isSystem,
           isSystemCategory: mocks.isSystem,
           isUsedInDownstream: mocks.isUsed,
           deletionBlockedReason: mocks.deletionReason,
@@ -200,8 +200,11 @@ describe('Income category deletion', () => {
     mocks.isActive = true;
     render(<FinanceIncomeCategoriesScreen />);
     const action = screen.getByRole('button', { name: 'Delete' });
-    expect(action).toBeDisabled();
     expect(action).toHaveAttribute('title', 'Deactivate this category before deleting it.');
+    fireEvent.click(action);
+    const dialog = within(screen.getByRole('dialog', { name: 'Delete Income Category?' }));
+    expect(dialog.getByText('Deactivate this record before deleting it.')).toBeVisible();
+    expect(dialog.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
   });
 
   it('deletes an unused inactive category after confirmation without a toast', async () => {
@@ -211,8 +214,7 @@ describe('Income category deletion', () => {
     expect(action).toBeEnabled();
     expect(action).toHaveAttribute('title', 'Delete Donations');
     fireEvent.click(action);
-    const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText('Delete Income Category')).toBeInTheDocument();
+    const dialog = screen.getByRole('dialog', { name: 'Delete Income Category?' });
     expect(mocks.deleteCategory).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(mocks.deleteCategory).toHaveBeenCalledExactlyOnceWith('income'));
@@ -263,11 +265,12 @@ describe('Income category deletion', () => {
     mocks.isUsed = true;
     mocks.deletionReason = 'Used by fee heads.';
     render(<FinanceIncomeCategoriesScreen />);
-    expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Delete' })).toHaveAttribute(
-      'title',
-      'Used by fee heads.'
-    );
+    const action = screen.getByRole('button', { name: 'Delete' });
+    expect(action).toHaveAttribute('title', 'Used by fee heads.');
+    fireEvent.click(action);
+    const dialog = within(screen.getByRole('dialog', { name: 'Delete Income Category?' }));
+    expect(dialog.getByText(/remove or reassign editable references/i)).toBeVisible();
+    expect(dialog.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
     expect(mocks.deleteCategory).not.toHaveBeenCalled();
   });
 
@@ -286,11 +289,14 @@ describe('Income category deletion', () => {
     mocks.isUsed = true;
     render(<FinanceIncomeCategoriesScreen />);
     const action = screen.getByRole('button', { name: 'Delete' });
-    expect(action).toBeDisabled();
     expect(action).toHaveAttribute(
       'title',
       expect.stringContaining('referenced by other Finance records')
     );
+    fireEvent.click(action);
+    const dialog = within(screen.getByRole('dialog', { name: 'Delete Income Category?' }));
+    expect(dialog.getByText(/remove or reassign editable references/i)).toBeVisible();
+    expect(dialog.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
   });
 
   it('locks Cancel and Delete while the server deletion is pending', () => {

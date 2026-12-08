@@ -18,7 +18,8 @@ import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
 import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlank';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
-import { DownstreamUsageWarning } from 'src/screens/finance/settings/components/DownstreamUsageWarning';
+import { usageCount } from 'src/screens/finance/settings/components/FinanceLifecycleImpact';
+import { FinanceVersionImpactDialog } from 'src/screens/finance/settings/components/FinanceVersionImpactDialog';
 import {
   useGetConcessionTypesQuery,
   usePutConcessionTypeMutation,
@@ -50,7 +51,7 @@ import {
   DEFAULT_CONCESSION_DOCUMENT_SIZE_MB,
 } from '../type';
 
-import type { IConcessionDocument, IConcessionTypeFormProps } from '../type';
+import type { IConcessionDocument, IConcessionTypeForm, IConcessionTypeFormProps } from '../type';
 
 const ConcessionTypeForm: React.FC<IConcessionTypeFormProps> = ({
   open,
@@ -60,9 +61,8 @@ const ConcessionTypeForm: React.FC<IConcessionTypeFormProps> = ({
 }: IConcessionTypeFormProps) => {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
 
-  // State for downstream usage warning dialog
-  const [showDownstreamWarning, setShowDownstreamWarning] = useState(false);
-  const [pendingFormValues, setPendingFormValues] = useState<any>(null);
+  const [pendingFormValues, setPendingFormValues] = useState<IConcessionTypeForm | null>(null);
+  const saveInFlight = useRef(false);
 
   const { data: concessionTypesData } = useQueryAndMutation({
     type: 'query',
@@ -100,6 +100,10 @@ const ConcessionTypeForm: React.FC<IConcessionTypeFormProps> = ({
   });
 
   const documentsLocked = Boolean(concessionTypeDetails?.data?.isUsedInDownstream);
+  const eligibleDraftRequestCount = concessionTypeDetails?.data?.eligibleDraftRequestCount ?? 0;
+  const eligibleHistoricalRequestCount =
+    concessionTypeDetails?.data?.eligibleHistoricalRequestCount ?? 0;
+  const canUpdateExistingUses = eligibleDraftRequestCount + eligibleHistoricalRequestCount > 0;
   const detailsUnavailable = Boolean(editData?.id) && !concessionTypeDetails?.data;
   const detailsLoading = detailsUnavailable && (isLoadingDetails || isFetchingDetails);
 
@@ -126,11 +130,9 @@ const ConcessionTypeForm: React.FC<IConcessionTypeFormProps> = ({
       concessionTypeDetails?.data || editData
     ),
     onSubmit: async (values) => {
-      if (detailsUnavailable || isSubmitting) return;
-      // Check if updating an item that is used downstream
-      if (editData?.isUsedInDownstream && editData?.id) {
+      if (detailsUnavailable || isSubmitting || pendingFormValues) return;
+      if (documentsLocked && editData?.id) {
         setPendingFormValues(values);
-        setShowDownstreamWarning(true);
         return;
       }
 
@@ -140,7 +142,12 @@ const ConcessionTypeForm: React.FC<IConcessionTypeFormProps> = ({
   });
 
   // Perform the actual form submission
-  const performSubmission = async (values: any) => {
+  const performSubmission = async (
+    values: IConcessionTypeForm,
+    choice?: { updateExistingUses: boolean; reason?: string }
+  ) => {
+    if (saveInFlight.current) return;
+    saveInFlight.current = true;
     try {
       const payload = {
         name: values.name,
@@ -155,6 +162,14 @@ const ConcessionTypeForm: React.FC<IConcessionTypeFormProps> = ({
           })) || [],
         description: values.description || '',
         concurrencyStamp: values.concurrencyStamp,
+        ...(choice && {
+          updateExistingUses: choice.updateExistingUses,
+          ...(choice.updateExistingUses && {
+            expectedDraftRequestCount: eligibleDraftRequestCount,
+            expectedHistoricalRequestCount: eligibleHistoricalRequestCount,
+            existingUsesChangeReason: choice.reason,
+          }),
+        }),
       };
 
       if (concessionTypeDetails?.data?.id) {
@@ -169,8 +184,10 @@ const ConcessionTypeForm: React.FC<IConcessionTypeFormProps> = ({
         }).unwrap();
       }
 
+      setPendingFormValues(null);
       onClose(null, true);
     } catch (error) {
+      setPendingFormValues(null);
       const parsed = parseApiProblemDetail(error);
       const message = parsed.detail || 'Unable to save concession type.';
       if (
@@ -182,6 +199,8 @@ const ConcessionTypeForm: React.FC<IConcessionTypeFormProps> = ({
       } else {
         shikshaMitraToast.error({ message });
       }
+    } finally {
+      saveInFlight.current = false;
     }
   };
 
@@ -722,24 +741,32 @@ const ConcessionTypeForm: React.FC<IConcessionTypeFormProps> = ({
         </Stack>
       </Box>
 
-      {/* Downstream Usage Warning Dialog */}
-      <DownstreamUsageWarning
-        open={showDownstreamWarning}
-        itemName={concessionTypeDetails?.data?.name || ''}
-        itemType="Concession Type"
-        isLoading={isSubmitting}
-        onConfirm={async () => {
-          if (pendingFormValues) {
-            await performSubmission(pendingFormValues);
-            setShowDownstreamWarning(false);
-            setPendingFormValues(null);
+      {pendingFormValues && (
+        <FinanceVersionImpactDialog
+          name={concessionTypeDetails?.data?.name || pendingFormValues.name}
+          usages={
+            canUpdateExistingUses
+              ? [
+                  usageCount(eligibleDraftRequestCount, 'eligible draft concession request'),
+                  usageCount(
+                    eligibleHistoricalRequestCount,
+                    'submitted or decided concession request'
+                  ),
+                ].filter(Boolean)
+              : ['Existing concession requests']
           }
-        }}
-        onCancel={() => {
-          setShowDownstreamWarning(false);
-          setPendingFormValues(null);
-        }}
-      />
+          impactDetails="Future requests use the new version. Updating existing uses also refreshes the type name shown on eligible requests. Submitted and decided requests retain their recorded name, evidence, and amounts."
+          canUpdateExisting={canUpdateExistingUses}
+          unavailableMessage="There are no concession requests you can update in your scope."
+          requireReason
+          reasonTarget="existing uses"
+          saving={isSubmitting}
+          onSave={(updateExistingUses, reason) =>
+            performSubmission(pendingFormValues, { updateExistingUses, reason })
+          }
+          onCancel={() => setPendingFormValues(null)}
+        />
+      )}
     </BackPopUpChecked>
   );
 };

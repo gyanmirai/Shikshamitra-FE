@@ -45,6 +45,7 @@ export interface IConcessionTypeForm {
   name: string;
   documents?: IConcessionDocument[];
   description?: string;
+  openRequestCount?: number;
   isUsedInDownstream?: boolean; // for downstream usage warning
   isActive?: boolean;
   deactivationReason?: string | null;

@@ -50,21 +50,19 @@ export function useConfirmWithUndo<T>() {
       }
     }, duration);
 
-    const id = shikshaMitraToast.info({
-      message: (t) => (
-        <UndoToast
-          id={t}
-          duration={duration}
-          message={message}
-          onUndo={() => {
-            clearTimeout(timer);
-            onUndoRestore(dispatch, localDeleteIndex);
-            setDeleteIndex(-1);
-            toast.dismiss(t);
-          }}
-        />
-      ),
-    });
+    const id = shikshaMitraToast.undo((t) => (
+      <UndoToast
+        id={t}
+        duration={duration}
+        message={message}
+        onUndo={() => {
+          clearTimeout(timer);
+          onUndoRestore(dispatch, localDeleteIndex);
+          setDeleteIndex(-1);
+          toast.dismiss(t);
+        }}
+      />
+    ));
   };
 
   return { confirmWithUndo };

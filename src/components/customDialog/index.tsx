@@ -22,6 +22,7 @@ import type { ScrollbarProps } from '../scrollbar';
 type CustomDialogProps = Omit<DialogProps, 'title'> & {
   handleClose: (event?: {}, reason?: 'backdropClick' | 'escapeKeyDown') => void;
   title: React.ReactNode | string;
+  titleIcon?: React.ReactNode;
   titleStatus?: React.ReactNode;
   titleInfo?: string;
   titleInfoPlacement?: 'bottom' | 'right';
@@ -32,6 +33,7 @@ type CustomDialogProps = Omit<DialogProps, 'title'> & {
   hasForm?: boolean;
   formProps?: { noValidate?: boolean; onSubmit?: (event: React.FormEvent) => void };
   disableClose?: boolean;
+  closeButtonLabel?: string;
   closeOnBackdropClick?: boolean;
   /** Local form state, when supplied, must not consume or clear a parent form's dirty state. */
   hasUnsavedChanges?: boolean;
@@ -43,6 +45,7 @@ const CustomDialog = ({
   open,
   handleClose,
   title,
+  titleIcon,
   titleStatus,
   titleInfo,
   titleInfoPlacement = 'bottom',
@@ -53,6 +56,7 @@ const CustomDialog = ({
   hasForm = true,
   formProps,
   disableClose = false,
+  closeButtonLabel = 'close',
   closeOnBackdropClick = false,
   hasUnsavedChanges,
   guardUnsavedChanges = true,
@@ -161,7 +165,12 @@ const CustomDialog = ({
                 ...(titleStatus && { flexWrap: 'wrap', columnGap: 1, rowGap: 0 }),
               }}
             >
-              <Typography id={titleId} variant="h6" sx={{ fontWeight: 700 }}>
+              {titleIcon && (
+                <Box component="span" aria-hidden sx={{ display: 'inline-flex', flexShrink: 0, mr: 0.5 }}>
+                  {titleIcon}
+                </Box>
+              )}
+              <Typography id={titleId} variant="h6" sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>
                 {title}
               </Typography>
               {titleStatus}
@@ -181,7 +190,7 @@ const CustomDialog = ({
                 ))}
             </Box>
             <IconButton
-              aria-label="close"
+              aria-label={closeButtonLabel}
               disabled={disableClose}
               onClick={() => handleCloseDialog({}, 'escapeKeyDown')}
               sx={{

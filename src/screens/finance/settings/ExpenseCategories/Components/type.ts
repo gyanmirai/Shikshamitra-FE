@@ -16,6 +16,8 @@ export interface IExpenseCategory {
   canDelete: boolean;
   isSystemCategory?: boolean;
   isUsedInDownstream: boolean;
+  usageAreas?: string[];
+  deactivationBlockers?: string[];
   isActive: boolean;
   deactivationReason?: string | null;
 }

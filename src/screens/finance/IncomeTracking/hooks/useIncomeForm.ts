@@ -102,7 +102,12 @@ export const useIncomeForm = (
    * Memoization Justification:
    * Memoize options to prevent unnecessary re-renders of Select components.
    */
-  const incomeCategoryOptions = useMemo(() => incomeOptionsData || [], [incomeOptionsData]);
+  const incomeCategoryOptions = useMemo(() => {
+    const items: { id: string; name: string }[] = incomeOptionsData?.items ?? [];
+    const savedCategoryId = editData?.categoryId;
+    if (!savedCategoryId || items.some((item) => item.id === savedCategoryId)) return { items };
+    return { items: [...items, { id: savedCategoryId, name: editData.categoryName }] };
+  }, [incomeOptionsData, editData]);
 
   return {
     formik,

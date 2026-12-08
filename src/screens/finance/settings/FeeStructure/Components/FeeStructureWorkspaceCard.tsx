@@ -18,7 +18,9 @@ import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
 import { financeNameSchema } from 'src/utils/finance-name';
 import { useRef, useMemo, useState, useEffect, useLayoutEffect } from 'react';
+import { FinanceLifecycleImpact } from '../../components/FinanceLifecycleImpact';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { getStorage, setStorage } from 'src/hooks/use-local-storage';
 import { Box, Stack, Alert, Button, Typography, useMediaQuery } from '@mui/material';
@@ -85,10 +87,13 @@ interface Props {
   onNameChange?: (name: string) => void;
   actionsContainer?: HTMLElement | null;
   actionsInList?: boolean;
+  classDefaultAction?: React.ReactNode;
 }
 const workflowSteps = ['Fee heads & terms', 'Policies', 'Review & publish'];
 const viewSteps = ['Fee heads & terms', 'Policies', 'Review'];
 const workflowKeys = ['heads', 'policies', 'review'];
+const requiresRefundPolicy = (record?: StructureRecord) =>
+  !record?.previousRevisionId || !!(record.refundPolicyId || record.refundPolicyVersionId);
 const policyDrawers = {
   collection: CollectionPolicyDrawer,
   refund: RefundPolicyDrawer,
@@ -138,6 +143,7 @@ export default function FeeStructureWorkspaceCard({
   onNameChange,
   actionsContainer,
   actionsInList = false,
+  classDefaultAction,
 }: Props) {
   const contentRef = useRef<HTMLDivElement>(null);
   const focusErrorPending = useRef(false);
@@ -175,7 +181,11 @@ export default function FeeStructureWorkspaceCard({
     if (workflowKeys.includes(savedStep))
       setTab(
         savedStep === 'review' &&
-          families.some(({ key }) => structurePolicyError(initialData.record!, key)) &&
+          families.some(
+            ({ key }) =>
+              (key !== 'refund' || requiresRefundPolicy(initialData.record)) &&
+              structurePolicyError(initialData.record!, key)
+          ) &&
           initialData.record.status !== FeeStructureLockStatusType.Locked
           ? 'policies'
           : savedStep
@@ -200,6 +210,9 @@ export default function FeeStructureWorkspaceCard({
   const generation = useRef(0);
   const [requestId] = useState(uuidv4);
   const locked = record?.status === FeeStructureLockStatusType.Locked;
+  const draftAssignmentCount = record?.draftAssignmentCount ?? 0;
+  const deleteBlocked = confirmation === 'delete' && draftAssignmentCount > 0;
+  const WorkspaceDecisionDialog = confirmation === 'delete' ? FinanceImpactDialog : ConfirmDialog;
   const draftRevision = !locked && !!record?.previousRevisionId;
   const hasFeeHeads = candidate.feeHeads.length > 0;
   const candidateJson = useMemo(() => JSON.stringify(candidate), [candidate]);
@@ -444,14 +457,24 @@ export default function FeeStructureWorkspaceCard({
       ?.focus();
   }, [tab, submitted, error, feeHeadsError]);
   const refundMismatch = impacts.some((impact) => impact.incompatible);
+  const refundRequired = requiresRefundPolicy(record);
+  const refundCanStayEmpty =
+    !refundRequired && !candidate.refundPolicyId && !candidate.refundPolicyVersionId;
   const policiesValid =
-    !refundMismatch && families.every(({ key }) => !structurePolicyError(candidate, key));
+    !refundMismatch &&
+    families.every(
+      ({ key }) =>
+        (key === 'refund' && refundCanStayEmpty) || !structurePolicyError(candidate, key)
+    );
+  const requiredPolicyNames = refundRequired
+    ? 'Collection, Refund and Proration Policies'
+    : 'Collection and Proration Policies';
   const publishBlockReason = publicationPrerequisites.length
     ? 'Complete the required fee setup before publishing.'
     : missingFeeHeads || missingRequiredFeeHead || (draftRevision && nameError)
       ? 'Complete Fee heads & terms before publishing.'
       : !locked && !policiesValid
-        ? 'Select Collection, Refund and Proration Policies before publishing.'
+        ? `Select ${requiredPolicyNames} before publishing.`
         : dirty
           ? 'Save draft before publishing.'
           : preview?.errors.length
@@ -590,7 +613,7 @@ export default function FeeStructureWorkspaceCard({
     setError(
       refundMismatch
         ? 'Choose a refund policy that applies to at least one fee head in this structure.'
-        : 'Select Collection, Refund and Proration Policies before continuing.'
+        : `Select ${requiredPolicyNames} before continuing.`
     );
     return false;
   };
@@ -637,10 +660,18 @@ export default function FeeStructureWorkspaceCard({
       return;
     }
     if (step === 2 && !validatePolicies()) return;
-    if (step > activeStep && draftRevision && canEdit && !(await save(true))) return;
+    if (step > activeStep && draftRevision && canEdit) {
+      // A revision may need a newer policy before it can be saved.
+      const valid = step === 1 ? validateFields(true) : await save(true);
+      if (!valid) return;
+    }
     setTab(workflowKeys[step]);
   };
   const saveAndNext = async () => {
+    if (draftRevision && tab === 'heads') {
+      await navigate(1);
+      return;
+    }
     if (tab === 'policies' && !validatePolicies()) return;
     if (!(await save(true))) return;
     // Saving replaces the candidate with canonical server data. Review must
@@ -666,7 +697,7 @@ export default function FeeStructureWorkspaceCard({
     }
     try {
       if (action === 'delete') {
-        if (locked || !settings?.permissions.delete) return;
+        if (locked || deleteBlocked || !settings?.permissions.delete) return;
         if (record) await remove({ structureId: record.id, classId: initialData.classId }).unwrap();
         onDeleted?.();
         setConfirmation(null);
@@ -828,6 +859,7 @@ export default function FeeStructureWorkspaceCard({
               flexWrap="wrap"
               sx={{ ml: 'auto' }}
             >
+              {classDefaultAction}
               {canCreateRevision && (
                 <LoadingButton
                   size="small"
@@ -1010,7 +1042,13 @@ export default function FeeStructureWorkspaceCard({
               showSaveButton={writable}
               saveButtonLabel="Draft"
               nextButtonLabel={
-                writable ? (tab === 'policies' ? 'Review & Continue' : 'Save & Continue') : 'Next'
+                writable
+                  ? tab === 'policies'
+                    ? 'Review & Continue'
+                    : draftRevision
+                      ? 'Continue'
+                      : 'Save & Continue'
+                  : 'Next'
               }
               finalButtonLabel="Publish"
               disableSubmit={!canPublish || !!publishBlockReason}
@@ -1133,6 +1171,7 @@ export default function FeeStructureWorkspaceCard({
                       writable={writable}
                       viewOnly={viewOnly}
                       locked={!!locked}
+                      refundRequired={refundRequired}
                       busy={navigationBusy}
                       onChange={(key, version) => {
                         const policy = settings.policies.find(
@@ -1201,8 +1240,9 @@ export default function FeeStructureWorkspaceCard({
           onClose={() => setImpactFamily(undefined)}
         />
       )}
-      <ConfirmDialog
+      <WorkspaceDecisionDialog
         open={!!confirmation}
+        cancelText={deleteBlocked ? 'Close' : 'Cancel'}
         onClose={() => {
           if (navigationBusy) return;
           if (confirmation === 'delete') setError('');
@@ -1215,7 +1255,7 @@ export default function FeeStructureWorkspaceCard({
           confirmation === 'revision' ? (
             <Iconify icon="mdi:file-document-edit-outline" sx={{ color: 'text.secondary' }} />
           ) : confirmation === 'delete' ? (
-            'error'
+            deleteBlocked ? 'warning' : 'error'
           ) : null
         }
         title={
@@ -1224,7 +1264,7 @@ export default function FeeStructureWorkspaceCard({
             : confirmation === 'revision'
               ? 'Create Draft Revision'
               : confirmation === 'delete'
-                ? 'Delete unused draft'
+                ? 'Delete Fee Structure Draft?'
                 : 'Discard unsaved changes'
         }
         content={
@@ -1235,14 +1275,21 @@ export default function FeeStructureWorkspaceCard({
                 : confirmation === 'revision'
                   ? 'Copy this published configuration into a draft revision. Existing structures and financial records remain unchanged.'
                   : confirmation === 'delete'
-                    ? 'Delete this unused draft? Published structures cannot be deleted.'
+                    ? `Deleting ${record?.name ?? 'this draft'} permanently removes its saved fee head mappings and policy selections.`
                     : 'Restore the last saved configuration?'}
             </Typography>
+            {deleteBlocked && (
+              <FinanceLifecycleImpact
+                usages={[{ label: 'Student fee assignments', count: draftAssignmentCount }]}
+                blocker="Reassign editable student fee assignments before deleting this draft. Retain saved financial history."
+              />
+            )}
             {error && <Alert severity="error">{error}</Alert>}
           </Stack>
         }
         action={
-          <LoadingButton
+          deleteBlocked ? null : <LoadingButton
+            type="button"
             size="small"
             variant="contained"
             loading={busy}

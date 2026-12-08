@@ -5,7 +5,9 @@ import React, { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceLifecycleImpact } from '../../components/FinanceLifecycleImpact';
+import { accountDeactivationBlocker } from '../../components/account-setting-lifecycle';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
@@ -60,6 +62,7 @@ const IncomeCategoryTable: React.FC<IIncomeCategoryTableProps> = ({
   };
 
   const nextStatus = statusData ? !statusData.isActive : false;
+  const blocker = nextStatus ? undefined : accountDeactivationBlocker(statusData);
 
   const columns: IColumn[] = useMemo(
     () => [
@@ -190,7 +193,7 @@ const IncomeCategoryTable: React.FC<IIncomeCategoryTableProps> = ({
                   onClick: () => {
                     onDelete(category);
                   },
-                  disabled: !access.canDelete || category.isSystemCategory || !canDelete,
+                  disabled: !access.canDelete || category.isSystemCategory,
                   tooltip: category.isSystemCategory
                     ? 'None is a built-in category and cannot be deleted.'
                     : !access.canDelete
@@ -233,7 +236,7 @@ const IncomeCategoryTable: React.FC<IIncomeCategoryTableProps> = ({
         onServerPagination={onServerPagination}
         onServerSearch={onServerSearch}
       />
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={statusConfirm.value}
         icon={nextStatus ? 'success' : 'warning'}
         onClose={() => {
@@ -242,17 +245,25 @@ const IncomeCategoryTable: React.FC<IIncomeCategoryTableProps> = ({
           setDeactivationReason('');
           setStatusError('');
         }}
-        title={nextStatus ? 'Activate Income Category' : 'Deactivate Income Category'}
+        cancelText={blocker ? 'Close' : 'Cancel'}
+        title={nextStatus ? 'Activate Income Category' : 'Deactivate Income Category?'}
         content={
           <Stack spacing={2}>
             <Typography variant="body2">
-              {nextStatus ? 'Activate' : 'Deactivate'}{' '}
+              {nextStatus && 'Activate '}
               <Box component="span" fontWeight="bold" color="text.primary">
                 {statusData?.name}
               </Box>
-              ?
+              {nextStatus ? '?' : ' will be unavailable for new income setup. Saved transactions will keep this category.'}
             </Typography>
             {!nextStatus && (
+              <FinanceLifecycleImpact
+                usages={statusData?.usageAreas}
+                blockingUsages={statusData?.deactivationBlockers}
+                blocker={blocker}
+              />
+            )}
+            {!nextStatus && !blocker && (
               <TextField
                 fullWidth
                 multiline
@@ -267,7 +278,8 @@ const IncomeCategoryTable: React.FC<IIncomeCategoryTableProps> = ({
           </Stack>
         }
         action={
-          <LoadingButton
+          blocker ? null : <LoadingButton
+            type="button"
             startIcon={<Iconify icon={nextStatus ? 'mdi:check-circle-outline' : 'mdi:cancel'} />}
             loading={isStatusLoading}
             disabled={!nextStatus && !deactivationReason.trim()}
@@ -275,7 +287,7 @@ const IncomeCategoryTable: React.FC<IIncomeCategoryTableProps> = ({
             color={nextStatus ? 'inherit' : 'warning'}
             size="small"
             onClick={async () => {
-              if (!statusData) return;
+              if (!statusData || blocker || isStatusLoading) return;
               setStatusError('');
               try {
                 await patchIncomeCategoryStatus({
@@ -298,7 +310,7 @@ const IncomeCategoryTable: React.FC<IIncomeCategoryTableProps> = ({
                 setStatusError(
                   problem.errorCode === 'Finance:Accounts:Settings:CategoryInUse' &&
                     problem.detail === 'One or more business rules were violated.'
-                    ? 'Deactivate or remap the active Fee Heads using this Income Category first.'
+                    ? 'Resolve open charges and replace this category in active fee head or policy setup before deactivating it.'
                     : problem.detail
                 );
               }

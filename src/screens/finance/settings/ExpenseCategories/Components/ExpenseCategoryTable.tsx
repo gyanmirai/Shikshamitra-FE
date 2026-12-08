@@ -6,10 +6,13 @@ import React, { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceLifecycleImpact } from '../../components/FinanceLifecycleImpact';
+import { getFinanceSettingErrorMessage } from '../../components/finance-setting-error';
+import { accountDeactivationBlocker } from '../../components/account-setting-lifecycle';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { Box, Chip, Stack, Switch, TextField, Typography } from '@mui/material';
+import { Alert, Box, Chip, Stack, Switch, TextField, Typography } from '@mui/material';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { useAccountSettingPermissions } from 'src/hooks/useAccountSettingPermissions';
 import AccountCategoryVersionDrawer from 'src/screens/finance/settings/components/AccountCategoryVersionDrawer';
@@ -45,6 +48,7 @@ const ExpenseCategoryTable: React.FC<IExpenseCategoryTableProps> = ({
   const statusConfirm = useBoolean();
   const [statusData, setStatusData] = useState<null | IExpenseCategory>(null);
   const [deactivationReason, setDeactivationReason] = useState('');
+  const [statusError, setStatusError] = useState('');
   const [historyItem, setHistoryItem] = useState<IExpenseCategory | null>(null);
   const historyPage = useAccountSettingHistoryPage(historyItem?.id);
   const history = useGetExpenseCategoryVersionsQuery(historyPage.query, { skip: !historyItem || !access.canView });
@@ -52,10 +56,12 @@ const ExpenseCategoryTable: React.FC<IExpenseCategoryTableProps> = ({
   const handleOpenStatusConfirm = (row: IExpenseCategory) => {
     setStatusData(row);
     setDeactivationReason('');
+    setStatusError('');
     statusConfirm.onTrue();
   };
 
   const nextStatus = statusData ? !statusData.isActive : false;
+  const blocker = nextStatus ? undefined : accountDeactivationBlocker(statusData);
 
   const columns: IColumn[] = useMemo(
     () => [
@@ -174,7 +180,7 @@ const ExpenseCategoryTable: React.FC<IExpenseCategoryTableProps> = ({
                   onClick: () => {
                     onDelete(row as IExpenseCategory);
                   },
-                  disabled: !access.canDelete || !(row as IExpenseCategory).canDelete,
+                  disabled: !access.canDelete || Boolean((row as IExpenseCategory).isSystemCategory),
                   tooltip: (row as IExpenseCategory).canDelete
                     ? undefined
                     : (row as IExpenseCategory).isSystemCategory
@@ -219,7 +225,7 @@ const ExpenseCategoryTable: React.FC<IExpenseCategoryTableProps> = ({
         onServerPagination={onServerPagination}
         onServerSearch={onServerSearch}
       />
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={statusConfirm.value}
         icon={nextStatus ? 'info' : 'warning'}
         onClose={() => {
@@ -227,17 +233,26 @@ const ExpenseCategoryTable: React.FC<IExpenseCategoryTableProps> = ({
           setStatusData(null);
           setDeactivationReason('');
         }}
-        title={nextStatus ? 'Activate Expense Category' : 'Deactivate Expense Category'}
+        cancelText={blocker ? 'Close' : 'Cancel'}
+        title={nextStatus ? 'Activate Expense Category' : 'Deactivate Expense Category?'}
         content={
           <Stack spacing={2}>
             <Typography variant="body2">
-              {nextStatus ? 'Activate' : 'Deactivate'}{' '}
+              {nextStatus && 'Activate '}
               <Box component="span" fontWeight="bold" color="text.primary">
                 {statusData?.name}
               </Box>
-              ?
+              {nextStatus ? '?' : ' will be unavailable for new expense setup. Saved transactions will keep this category.'}
             </Typography>
             {!nextStatus && (
+              <FinanceLifecycleImpact
+                usages={statusData?.usageAreas}
+                blockingUsages={statusData?.deactivationBlockers}
+                blocker={blocker}
+              />
+            )}
+            {statusError && <Alert severity="error">{statusError}</Alert>}
+            {!nextStatus && !blocker && (
               <TextField
                 fullWidth
                 multiline
@@ -251,7 +266,8 @@ const ExpenseCategoryTable: React.FC<IExpenseCategoryTableProps> = ({
           </Stack>
         }
         action={
-          <LoadingButton
+          blocker ? null : <LoadingButton
+            type="button"
             startIcon={<Iconify icon={nextStatus ? 'mdi:check-circle-outline' : 'mdi:cancel'} />}
             loading={isStatusLoading}
             disabled={!nextStatus && !deactivationReason.trim()}
@@ -259,7 +275,8 @@ const ExpenseCategoryTable: React.FC<IExpenseCategoryTableProps> = ({
             color={nextStatus ? 'primary' : 'warning'}
             size="small"
             onClick={async () => {
-              if (!statusData) return;
+              if (!statusData || blocker || isStatusLoading) return;
+              setStatusError('');
               try {
                 await patchExpenseCategoryStatus({
                   id: statusData.id,
@@ -275,8 +292,8 @@ const ExpenseCategoryTable: React.FC<IExpenseCategoryTableProps> = ({
                 statusConfirm.onFalse();
                 setStatusData(null);
                 setDeactivationReason('');
-              } catch {
-                // Keep dialog open on error
+              } catch (error) {
+                setStatusError(getFinanceSettingErrorMessage(error, 'Could not update this expense category. Refresh the list to check its usage and retry.'));
               }
             }}
           >

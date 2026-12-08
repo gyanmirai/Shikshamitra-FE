@@ -20,13 +20,14 @@ import { useMemo, useState, useCallback } from 'react';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { Box, Button, IconButton, Typography } from '@mui/material';
+import { Box, Button, IconButton, Stack, Typography } from '@mui/material';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { financePermissions } from 'src/constants/finance-menu';
 import { useFinancePermissions } from 'src/screens/finance/hooks/useFinancePermissions';
+import { FinanceLifecycleImpact } from '../components/FinanceLifecycleImpact';
 import { FinanceSettingDeleteDialog } from 'src/screens/finance/settings/components/FinanceSettingDeleteDialog';
 
-import { ConfirmDialog } from 'src/components/confirm-dialog/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 // import initialData from 'src/json/finance/settings/receipt-book/receiptBookData.json';
 import {
   useGetReceiptBooksQuery,
@@ -51,6 +52,13 @@ const FinanceReceiptBookSetting = () => {
   const activeDialog = useBoolean();
   // State to store the currently selected receipt book entry
   const [selectedEntry, setSelectedEntry] = useState<IReceiptBook | null>(null);
+  const receiptBookUsages = [
+    selectedEntry?.usedInFeeStructureSetup ? 'Fee structure workspace setup' : '',
+    selectedEntry?.usedInFeeStructures ? 'Fee structures' : '',
+    selectedEntry?.hasIssuedReceipts ? 'Issued receipts' : '',
+  ].filter(Boolean);
+  const deactivateBlocked = selectedEntry?.isActive &&
+    (selectedEntry.usedInFeeStructureSetup || selectedEntry.usedInFeeStructures);
 
   // Flag to determine if we're in edit mode
   const [isEdit, setIsEdit] = useState(false);
@@ -392,26 +400,30 @@ const FinanceReceiptBookSetting = () => {
         </CustomDialog>
       )}
 
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={activeDialog.value}
-        icon="info"
+        icon={selectedEntry?.isActive ? 'warning' : 'info'}
         onClose={() => handleClose()}
-        title={selectedEntry?.isActive === true ? 'Deactive' : 'Active'}
+        title={selectedEntry?.isActive ? 'Deactivate Receipt Book?' : 'Activate Receipt Book?'}
+        cancelText={deactivateBlocked ? 'Close' : 'Cancel'}
         content={
-          selectedEntry && Array.isArray(selectedEntry.name) ? (
-            <>
-              Are you sure you want move <strong>{selectedEntry.name}</strong> receipt book to{' '}
-              <strong>{selectedEntry.isActive === true ? 'Deactive' : 'Active'}</strong> ?
-            </>
-          ) : (
-            <>
-              Are you sure you want move <strong>{selectedEntry?.name}</strong> receipt book to{' '}
-              <strong>{selectedEntry?.isActive === true ? 'Deactive' : 'Active'}</strong> ?
-            </>
-          )
+          <Stack spacing={2}>
+            <Typography variant="body2">
+              <strong>{selectedEntry?.name}</strong> {selectedEntry?.isActive
+                ? 'will be unavailable for new receipt setup. Issued receipts will be retained.'
+                : 'will be available for new receipt setup.'}
+            </Typography>
+            {selectedEntry?.isActive && (
+              <FinanceLifecycleImpact usages={receiptBookUsages} blocker={deactivateBlocked
+                ? 'Replace this receipt book in Fee Structure or its workspace setup before deactivating it.'
+                : undefined}
+              />
+            )}
+          </Stack>
         }
         action={
-          <LoadingButton
+          deactivateBlocked ? null : <LoadingButton
+            type="button"
             variant="contained"
             size="small"
             loading={isPatchLoading}
@@ -421,6 +433,7 @@ const FinanceReceiptBookSetting = () => {
               />
             }
             onClick={async () => {
+              if (deactivateBlocked || !selectedEntry?.id || isPatchLoading) return;
               try {
                 const newStatus = !selectedEntry?.isActive;
                 await patchReceiptBook({
@@ -449,7 +462,7 @@ const FinanceReceiptBookSetting = () => {
               }
             }}
           >
-            {selectedEntry?.isActive === true ? 'Deactive' : 'Active'}
+            {selectedEntry?.isActive ? 'Deactivate' : 'Activate'}
           </LoadingButton>
         }
       />
@@ -457,6 +470,10 @@ const FinanceReceiptBookSetting = () => {
       <FinanceSettingDeleteDialog
         open={deleteDialog.value && canDelete}
         title="Delete Receipt Book"
+        usages={receiptBookUsages}
+        blocker={receiptBookUsages.length
+          ? 'Replace references in fee setup before deleting this receipt book. A book with issued receipts must be retained.'
+          : undefined}
         onClose={() => {
           deleteDialog.onFalse();
           setSelectedEntry(null);
@@ -468,7 +485,7 @@ const FinanceReceiptBookSetting = () => {
         }
         successMessage="Receipt book deleted successfully."
       >
-        Delete receipt book <strong>{selectedEntry?.name}</strong>?
+        <strong>{selectedEntry?.name}</strong> and its numbering setup will be permanently removed.
       </FinanceSettingDeleteDialog>
     </Box>
   );

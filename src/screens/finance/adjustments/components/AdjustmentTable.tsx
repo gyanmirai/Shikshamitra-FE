@@ -1,5 +1,6 @@
 'use client';
 
+import { FinanceInsights } from 'src/screens/finance/components/FinanceInsights';
 import type { RootState } from 'src/redux/store';
 import type { LabelColor } from 'src/components/label';
 import type { IColumn } from 'src/components/customizabaleTable/types';
@@ -294,7 +295,28 @@ const AdjustmentTableContent: React.FC<IAdjustmentTableProps> = ({
           classesLoading={classesLoading}
         />
       </FinanceListFilterRow>
-      <FinanceListActionRow>
+      <FinanceListActionRow action={
+        access.canView && <FinanceInsights
+            title="Adjustment Insights"
+            description="Matching requests follow the active worklist. Counts by status use the same academic scope and filters."
+            guidance={!listParams ? 'Select the required academic filters to view adjustment insights.' : undefined}
+            error={isError}
+            loading={isFetching && !applicationsData}
+            onRetry={refetch}
+            counts={[['Matching requests', applicationsData?.totalCount], ...([
+              ['Pending', applicationsData?.pendingCount],
+              ['Applied', applicationsData?.appliedCount],
+              ['Partially applied', applicationsData?.partiallyAppliedCount],
+              ['Rejected', applicationsData?.rejectedCount],
+            ] as const)]}
+            comparison={{ title: 'Adjustments by Status', counts: [
+              ['Pending', applicationsData?.pendingCount],
+              ['Applied', applicationsData?.appliedCount],
+              ['Partially applied', applicationsData?.partiallyAppliedCount],
+              ['Rejected', applicationsData?.rejectedCount],
+            ] }}
+          />
+      }>
         <Tabs
           variant="scrollable"
           value={tabs.value}

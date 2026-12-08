@@ -4,12 +4,13 @@ import { fixtureClassRecords } from './mock-api';
 export function useFetchStandardFeeStructures(classId: string) {
   return {
     data: (fixtureClassRecords[classId] ?? []).map(
-      ({ id, name, status, concurrencyStamp, revisionNumber }) => ({
+      ({ id, name, status, concurrencyStamp, revisionNumber, isClassDefault }) => ({
         id,
         name,
         status,
         concurrencyStamp,
         revisionNumber,
+        isClassDefault,
       })
     ),
     isLoading: false,

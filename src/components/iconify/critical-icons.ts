@@ -143,6 +143,12 @@ export const criticalIconCollections: IconifyJSON[] = [
     "width": 24,
     "height": 24,
     "icons": {
+      "close": {
+        "body": "<path fill=\"currentColor\" d=\"M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z\"/>"
+      },
+      "play": {
+        "body": "<path fill=\"currentColor\" d=\"M8,5.14V19.14L19,12.14L8,5.14Z\"/>"
+      },
       "alert-outline": {
         "body": "<path fill=\"currentColor\" d=\"M12 2L1 21h22M12 6l7.53 13H4.47M11 10v4h2v-4m-2 6v2h2v-2\"/>"
       },

@@ -14,7 +14,7 @@ import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useResponsive } from 'src/hooks/use-responsive';
 import { useId, useRef, useState, useEffect } from 'react';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import ShakingTextField from 'src/components/shaking-text-field';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { FormSectionCard } from 'src/components/form-section-card';
@@ -533,7 +533,7 @@ export default function FeeStructureHeadsStep({
           }}
         />
       )}
-      <ConfirmDialog
+      <FinanceImpactDialog
         disableCancel={busy}
         open={!!removingLine}
         onClose={() => setRemovingLine(undefined)}

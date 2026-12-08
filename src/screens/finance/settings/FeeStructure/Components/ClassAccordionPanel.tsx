@@ -1,15 +1,21 @@
 import type { StructureRecord } from 'src/redux/finance/feeStructureWorkspace';
 
-import { useGetStructureDetailQuery } from 'src/redux/finance/feeStructureWorkspace';
+import {
+  useGetStructureDetailQuery,
+  useSetClassDefaultMutation,
+} from 'src/redux/finance/feeStructureWorkspace';
 import { GlobalIcons } from 'src/utils/icons';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { Scrollbar } from 'src/components/scrollbar';
+import { shikshaMitraToast } from 'src/components/toast';
+import { LoadingButton } from 'src/components/loading-button';
 import { useResponsive } from 'src/hooks/use-responsive';
 import { EmptyContent } from 'src/components/empty-content';
 import React, { useRef, useState, useEffect, useCallback, useLayoutEffect } from 'react';
 import { FeeStructureLockStatusType } from 'src/enums/finance-fee-structure-status';
+import { DefaultIndicator } from 'src/screens/finance/components/DefaultIndicator';
 import { FinanceSettingAddButton } from 'src/screens/finance/settings/components/FinanceSettingAddButton';
 import {
   Box,
@@ -137,6 +143,7 @@ export default function ClassAccordionPanel({
   const [selectedKey, setSelectedKey] = useState('');
   const visitedKeys = useRef(new Set<string>());
   const [busy, setBusy] = useState(false);
+  const [setClassDefault, { isLoading: savingDefault }] = useSetClassDefaultMutation();
   const [loadingEditorKey, setLoadingEditorKey] = useState<string>();
   const [listOpen, setListOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -166,6 +173,7 @@ export default function ClassAccordionPanel({
   dirtyCallback.current = onDirtyChange;
   const { data, isLoading, isFetching, isError, refetch } = useFetchStandardFeeStructures(classId);
   const raw: any[] = Array.isArray(data) ? data : (data?.standardFeeStructures ?? data?.data ?? []);
+  const defaultId = raw.find((item) => item.isClassDefault)?.id ?? null;
   const localSavedIds = new Set(localDrafts.map((card) => card._id).filter(Boolean));
   const serverCards = raw
     .map((item) => mapToCardModel(item, classId, feeStructureMetaDataId))
@@ -193,7 +201,7 @@ export default function ClassAccordionPanel({
   );
   const activeKey = cards.some(({ key }) => key === selectedKey) ? selectedKey : cards[0]?.key;
   const loading = isLoading || isFetching || (!!activeKey && loadingEditorKey === activeKey);
-  const navigationDisabled = busy || loading;
+  const navigationDisabled = busy || loading || savingDefault;
   const actionsDisabled = navigationDisabled || (isError && data == null);
   useLayoutEffect(() => {
     onLoadingChange?.(loading);
@@ -316,6 +324,22 @@ export default function ClassAccordionPanel({
     },
     [onBusyChange]
   );
+  const changeDefault = async (structureId: string) => {
+    busyChange(true);
+    try {
+      await setClassDefault({
+        standardId: classId,
+        structureId,
+        expectedStructureId: defaultId,
+      }).unwrap();
+      shikshaMitraToast.success({ message: 'Class default fee structure saved.' });
+    } catch {
+      refetch();
+      shikshaMitraToast.error({ message: 'Could not update the class default. Try again.' });
+    } finally {
+      busyChange(false);
+    }
+  };
   const activeCard = cards.find(({ key }) => key === activeKey)?.card;
   const activeName = (names[activeKey ?? ''] ?? activeCard?.name) || 'New fee structure';
   const initialLoading = (isLoading || (isFetching && data == null)) && !cards.length;
@@ -425,6 +449,10 @@ export default function ClassAccordionPanel({
             const selected = key === activeKey;
             const published = card.status === FeeStructureLockStatusType.Locked;
             const draft = card.status === FeeStructureLockStatusType.Unlocked;
+            const status = published ? 'Published' : draft ? 'Draft' : 'Status unavailable';
+            const isDefault = published && card._id === defaultId;
+            const statusId = `fee-structure-status-${classId}-${key}`;
+            const defaultLabelId = `${statusId}-default`;
             return (
               <Box
                 component="li"
@@ -453,7 +481,7 @@ export default function ClassAccordionPanel({
                   selected={selected}
                   disabled={navigationDisabled}
                   aria-label={name}
-                  aria-describedby={`fee-structure-status-${classId}-${key}`}
+                  aria-describedby={isDefault ? `${defaultLabelId} ${statusId}` : statusId}
                   aria-current={selected ? 'true' : undefined}
                   onClick={() => selectStructure(key)}
                   sx={{
@@ -509,12 +537,22 @@ export default function ClassAccordionPanel({
                   >
                     {name}
                   </Typography>
-                  <Label
-                    id={`fee-structure-status-${classId}-${key}`}
-                    color={published ? 'success' : draft ? 'warning' : 'default'}
-                  >
-                    {published ? 'Published' : draft ? 'Draft' : 'Status unavailable'}
-                  </Label>
+                  <Stack direction="row" spacing={0.75} alignItems="center">
+                    {isDefault && (
+                      <>
+                        <span id={defaultLabelId} hidden>
+                          Class default fee structure
+                        </span>
+                        <DefaultIndicator label="Class default fee structure" decorative />
+                      </>
+                    )}
+                    <Label
+                      id={statusId}
+                      color={published ? 'success' : draft ? 'warning' : 'default'}
+                    >
+                      {status}
+                    </Label>
+                  </Stack>
                 </ListItemButton>
                 <Box
                   ref={actionRef(key)}
@@ -674,6 +712,23 @@ export default function ClassAccordionPanel({
                   isActive={key === activeKey}
                   actionsContainer={actionContainers[key]}
                   actionsInList
+                  classDefaultAction={
+                    canAdd &&
+                    card._id &&
+                    card._id !== defaultId &&
+                    card.status === FeeStructureLockStatusType.Locked ? (
+                      <LoadingButton
+                        type="button"
+                        size="small"
+                        variant="outlined"
+                        loading={savingDefault}
+                        disabled={actionsDisabled || isError}
+                        onClick={() => changeDefault(card._id!)}
+                      >
+                        Set as class default
+                      </LoadingButton>
+                    ) : undefined
+                  }
                   index={index}
                   viewOnly={viewOnly}
                   onNameChange={(name) =>

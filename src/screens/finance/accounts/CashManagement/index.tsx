@@ -1,5 +1,6 @@
 'use client';
 
+import { FinanceInsights, FinanceInsightsHeaderSlot } from 'src/screens/finance/components/FinanceInsights';
 import { FinanceListSkeleton } from 'src/screens/finance/components/FinanceContentSkeletons';
 
 import type { Board } from 'src/types/school';
@@ -118,6 +119,13 @@ export default function CashManagement() {
     >
       <CustomBreadcrumbs
         heading="Cash Management"
+        action={access.canView && (currentYear?.id ? <FinanceInsightsHeaderSlot /> : (
+          <FinanceInsights
+            title="Cash Management Insights"
+            description="Cash movement and available cash for the academic year."
+            guidance="Select an academic year to view cash insights."
+          />
+        ))}
         description="Review collected cash and expenses, then deposit available academic-year cash into a school bank account."
         links={[
           { name: 'Finance', href: financePaths.dashboard },
@@ -286,6 +294,11 @@ export function CashContent({ academicYearId }: { academicYearId: string }) {
   );
   const summary = query.isError ? undefined : query.currentData?.activitySummary;
   const availableCash = query.isError ? undefined : query.currentData?.availableCash;
+  const cashMovement = [
+    ['Cash collected', summary?.collected],
+    ['Cash spent', summary?.spent],
+    ['Cash deposited', summary?.deposited],
+  ] as const;
   const consumedDeposit = useRef('');
   const requestedDepositKey = entryContext
     ? `${academicYearId}:${entryContext.bankAccountId}:${entryContext.returnTo}`
@@ -323,6 +336,20 @@ export function CashContent({ academicYearId }: { academicYearId: string }) {
   );
   return (
     <>
+      <FinanceInsights
+        inHeader
+        title="Cash Management Insights"
+        description="Cash movement follows the activity filters. Available cash covers the selected academic year."
+        loading={query.isFetching && !query.currentData}
+        error={query.isError}
+        onRetry={query.refetch}
+        counts={[[ 'Matching cash records', query.currentData?.totalCount ]]}
+        amounts={query.currentData ? [
+          ...cashMovement,
+          ['Academic-year cash available', availableCash],
+        ] : undefined}
+        comparison={{ title: 'Cash Movement for Active Filters', amounts: cashMovement }}
+      />
       {returnTo && (
         <Stack direction="row" justifyContent="flex-end">
           <Button

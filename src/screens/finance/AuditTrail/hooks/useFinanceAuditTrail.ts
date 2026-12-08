@@ -107,7 +107,7 @@ export function useFinanceAuditTrail(initialFilters?: Partial<AuditFilterValues>
     [filters, debouncedSearch, currentYear?.id, skipCount]
   );
 
-  const { data, isLoading, isFetching, isError, refetch } = useGetFinanceAuditEventsQuery(
+  const { data, currentData, isLoading, isFetching, isError, refetch } = useGetFinanceAuditEventsQuery(
     queryArgs,
     {
       skip: !currentYear?.id,
@@ -297,6 +297,8 @@ export function useFinanceAuditTrail(initialFilters?: Partial<AuditFilterValues>
     visibleLogs,
     totalCount,
     filteredCount: totalCount,
+    insightCount: filters.search === debouncedSearch ? currentData?.totalCount : undefined,
+    insightScopeReady: Boolean(currentYear?.id),
     hasMore,
     isFiltered,
     isLoading: isLoading && skipCount === 0,

@@ -189,6 +189,7 @@ vi.mock('src/redux/finance/studentFeeAssignment', () => ({
           },
         ],
       },
+      ...((mocks.candidateState.additional as any[]) ?? []),
     ],
   }),
   useAssignmentDetailsQuery: () => mocks.details(),
@@ -679,7 +680,38 @@ it.each([
   }
 );
 
+it('prefills the class default and previews the replacement when staff change it', async () => {
+  const fees = {
+    revisionNumber: 1,
+    heads: [{ feeHeadId: 'tuition', feeHeadName: 'Tuition', isOptional: false }],
+    policies: [
+      { family: 'collection', policyId: 'collection', versionId: 'collection-v1', name: 'Collection', version: 1 },
+      { family: 'refund', policyId: 'refund', versionId: 'refund-v1', name: 'Refund', version: 1 },
+    ],
+  };
+  mocks.candidateState.data = [
+    { ...fees, id: 'default', name: 'Class fees', isClassDefault: true },
+    { ...fees, id: 'other', name: 'Other fees' },
+  ];
+  mount();
+
+  const structure = await screen.findByRole('combobox', { name: 'Fee structure' });
+  await waitFor(() => expect(structure).toHaveValue('default'));
+  expect(structure).toBeEnabled();
+  fireEvent.change(structure, { target: { value: 'other' } });
+  expect(structure).toHaveValue('other');
+  fireEvent.click(await screen.findByRole('button', { name: 'Preview' }));
+  await waitFor(() =>
+    expect(mocks.preview).toHaveBeenCalledWith(
+      expect.objectContaining({ standardFeeStructureId: 'other' })
+    )
+  );
+});
+
 it('prefills the admission selection without asking staff to choose the structure again', async () => {
+  mocks.candidateState.additional = [
+    { id: 'class-default', name: 'Class default fees', isClassDefault: true, heads: [], policies: [] },
+  ];
   mocks.contextState = {
     data: [
       {

@@ -1,10 +1,9 @@
 import type { AlertProps } from '@mui/material';
 
 import { toast } from 'sonner';
-import COLORS from 'src/theme/core/colors.json';
-import { stylesMode } from 'src/theme/styles/utils';
+import Alert from '@mui/material/Alert';
+import AlertTitle from '@mui/material/AlertTitle';
 import { safeHrText } from 'src/screens/hr/recovery/hr-failure';
-import { Alert, styled, AlertTitle, alertClasses } from '@mui/material';
 import { isHrRecoveryVisible } from 'src/screens/hr/recovery/hr-recovery-events';
 import {
   formatPermissionDenied,
@@ -12,14 +11,18 @@ import {
   isGenericPermissionMessage,
 } from 'src/utils/permission-denied';
 
-const WarningToastAlert = styled(Alert)({
-  [`${stylesMode.light}.${alertClasses.filled}.${alertClasses.colorWarning}`]: {
-    backgroundColor: COLORS.toast.warningLightBackground,
-  },
-});
+import { ToastCard } from './toast-card';
+import { toasterClasses } from '../snackbar/classes';
+import { createToastQueue } from './toast-queue';
+import { createToastLifecycle } from './toast-lifecycle';
+import { getToastPresentation } from './toast-preferences';
+import { getActiveToastPreferences } from './toast-preferences-store';
+
+import type { ToastAction } from './toast-card';
 
 const getToastAlertSx = (permissionDenied = false): AlertProps['sx'] => ({
   display: 'flex',
+  flexWrap: 'wrap',
   alignItems: 'center',
   width: 'fit-content',
   maxWidth: '100%',
@@ -34,6 +37,7 @@ const getToastAlertSx = (permissionDenied = false): AlertProps['sx'] => ({
   },
   '& .MuiAlert-action': {
     alignItems: 'center',
+    py: 0.25,
     ...(permissionDenied && {
       '& button': { minWidth: 44, minHeight: 44 },
     }),
@@ -41,6 +45,7 @@ const getToastAlertSx = (permissionDenied = false): AlertProps['sx'] => ({
 });
 
 const toastLayout = {
+  className: toasterClasses.custom,
   style: {
     width: 'fit-content',
     maxWidth: 'min(420px, calc(100vw - 32px))',
@@ -49,142 +54,144 @@ const toastLayout = {
   },
 };
 
+type ToastId = string | number;
+type Severity = 'info' | 'success' | 'warning' | 'error';
 type ToastOptions<Message = React.ReactNode> = {
   message: Message;
-  alertProps?: AlertProps | ((t: string | number) => AlertProps);
+  alertProps?: AlertProps | ((id: ToastId) => AlertProps);
   toasterId?: string;
+  dedupeKey?: string;
+  action?: ToastAction;
 };
 
-export const shikshaMitraToast = {
-  dismiss: (id?: string | number) => toast.dismiss(id),
-  error: ({ message, alertProps, toasterId }: ToastOptions) => {
-    // HR mutation failures already own persistent, accessible feedback. Do not announce
-    // the same request again through legacy catch/helper toasts while that dialog is open.
-    if (isHrRecoveryVisible()) return 'hr-recovery-dialog';
-    if (
-      typeof window !== 'undefined' &&
-      window.location.pathname.startsWith('/hr/') &&
-      typeof message === 'string'
-    ) {
-      message =
-        safeHrText(message) ?? 'The request could not be completed. Review the form and try again.';
-    }
-    const resolvedMessage =
-      typeof message === 'string' && isGenericPermissionMessage(message)
-        ? formatPermissionDenied()
-        : message;
-    const permissionDenied =
-      typeof resolvedMessage === 'string' && isPermissionDeniedMessage(resolvedMessage);
-    return toast.custom(
-      (t) => {
-        if (typeof alertProps === 'function') {
-          alertProps = alertProps(t);
-        }
-        return (
-          <Alert
-            severity={permissionDenied ? 'warning' : 'error'}
-            variant={permissionDenied ? 'standard' : 'filled'}
-            onClose={() => {
-              toast.dismiss(t);
-            }}
-            sx={getToastAlertSx(permissionDenied)}
-            {...alertProps}
-          >
-            {permissionDenied && <AlertTitle>Access required</AlertTitle>}
-            {resolvedMessage}
-          </Alert>
-        );
-      },
-      {
-        toasterId,
-        ...toastLayout,
-        ...(permissionDenied && {
-          id: `permission:${toasterId ? `${toasterId}:` : ''}${String(resolvedMessage)}`,
-          duration: 10000,
-        }),
-      }
-    );
-  },
-  success: ({ message, alertProps, toasterId }: ToastOptions) => {
-    const render = (t: string | number) => {
-      if (typeof alertProps === 'function') {
-        alertProps = alertProps(t);
-      }
-      return (
-        <Alert
-          severity="success"
-          variant="filled"
-          onClose={() => {
-            toast.dismiss(t);
-          }}
-          sx={getToastAlertSx()}
-          {...alertProps}
-        >
-          {message}
-        </Alert>
-      );
-    };
-    return toast.custom(render, { toasterId, ...toastLayout });
-  },
-  info: ({
+type InfoToastOptions = ToastOptions<React.ReactNode | ((id: ToastId) => React.ReactNode)>;
+
+const queue = createToastQueue(4);
+let sequence = 0;
+
+function dismiss(id?: ToastId) {
+  const result = toast.dismiss(id);
+  if (id === undefined) queue.clear();
+  else queue.release(id);
+  return result;
+}
+
+export const setToastVisibleLimit = queue.setVisibleLimit;
+export const clearScopedToasts = (scope: string) => queue.clearScope(scope, toast.dismiss);
+export const clearPreviousRouteToastActions = (path: string) =>
+  queue.removeActionsFromPreviousRoutes(path, toast.dismiss);
+
+function showToast(
+  severity: Severity,
+  {
     message,
     alertProps,
     toasterId,
-  }: ToastOptions<React.ReactNode | ((t: string | number) => React.ReactNode)>) => {
-    const render = (t: string | number) => {
-      const resolvedMessage = typeof message === 'function' ? message(t) : message;
-      if (typeof alertProps === 'function') {
-        alertProps = alertProps(t);
-      }
-      return (
-        <Alert
-          severity="info"
-          variant="filled"
-          onClose={() => {
-            toast.dismiss(t);
-          }}
-          sx={getToastAlertSx()}
-          {...alertProps}
-        >
-          {resolvedMessage}
-        </Alert>
-      );
-    };
-    return toast.custom(render, { toasterId, ...toastLayout });
-  },
-  warning: ({ message, alertProps, toasterId }: ToastOptions) => {
-    const render = (t: string | number) => {
-      if (typeof alertProps === 'function') {
-        alertProps = alertProps(t);
-      }
-      return (
-        <WarningToastAlert
-          severity="warning"
-          variant="filled"
-          onClose={() => {
-            toast.dismiss(t);
-          }}
-          sx={getToastAlertSx()}
-          {...alertProps}
-        >
-          {message}
-        </WarningToastAlert>
-      );
-    };
-    return toast.custom(render, { toasterId, ...toastLayout });
-  },
+    dedupeKey,
+    action,
+  }: ToastOptions<React.ReactNode | ((id: ToastId) => React.ReactNode)>
+) {
+  if (severity === 'error' && isHrRecoveryVisible()) return 'hr-recovery-dialog';
+  if (
+    severity === 'error' &&
+    typeof window !== 'undefined' &&
+    window.location.pathname.startsWith('/hr/') &&
+    typeof message === 'string'
+  ) {
+    message =
+      safeHrText(message) ?? 'The request could not be completed. Review the form and try again.';
+  }
+  if (severity === 'error' && typeof message === 'string' && isGenericPermissionMessage(message)) {
+    message = formatPermissionDenied();
+  }
+  const permissionDenied =
+    severity === 'error' && typeof message === 'string' && isPermissionDeniedMessage(message);
+  const identity = dedupeKey ?? (permissionDenied ? `permission:${String(message)}` : undefined);
+  const id = `managed-toast:${(sequence += 1)}`;
+  return queue.add({
+    id,
+    scope: toasterId,
+    dedupeKey: identity,
+    actionPath: action && typeof window !== 'undefined' ? window.location.pathname : undefined,
+    show: () =>
+      displayToast(id, severity, { message, alertProps, toasterId, action }, permissionDenied),
+  });
+}
 
-  promise: (
-    promise: Promise<any>,
+function displayToast(
+  id: ToastId,
+  severity: Severity,
+  { message, alertProps, toasterId, action }: InfoToastOptions,
+  permissionDenied: boolean
+) {
+  const preferences = getActiveToastPreferences();
+  const presentation = getToastPresentation(preferences, Boolean(action));
+  const lifecycle = createToastLifecycle();
+
+  toast.custom(
+    () => {
+      const resolvedMessage = typeof message === 'function' ? message(id) : message;
+      const overrides = typeof alertProps === 'function' ? alertProps(id) : alertProps;
+      return (
+        <ToastCard
+          key={id}
+          message={
+            <>
+              {permissionDenied && <AlertTitle>Access required</AlertTitle>}
+              {resolvedMessage}
+            </>
+          }
+          buttonMode={preferences.buttonMode}
+          durationMs={presentation.duration}
+          lifecycle={lifecycle}
+          action={action}
+          alertProps={{
+            severity: permissionDenied ? 'warning' : severity,
+            variant: permissionDenied ? 'standard' : 'filled',
+            sx: getToastAlertSx(permissionDenied),
+            ...overrides,
+          }}
+          onDismiss={() => dismiss(id)}
+        />
+      );
+    },
+    {
+      toasterId,
+      ...toastLayout,
+      id,
+      duration: Infinity,
+      dismissible: !presentation.showAction,
+      onDismiss: () => queue.release(id),
+    }
+  );
+}
+
+export const shikshaMitraToast = {
+  show: ({ severity = 'info', ...request }: ToastOptions & { severity?: Severity }) => {
+    const id = showToast(severity, request);
+    return { dismiss: () => dismiss(id) };
+  },
+  dismiss,
+  error: (request: ToastOptions) => showToast('error', request),
+  success: (request: ToastOptions) => showToast('success', request),
+  info: (request: InfoToastOptions) => showToast('info', request),
+  // The workflow owns the deadline and controls when the Undo window closes.
+  undo: (render: (id: ToastId) => React.ReactElement) =>
+    toast.custom(
+      (id) => (
+        <Alert severity="info" variant="filled" sx={getToastAlertSx()}>
+          {render(id)}
+        </Alert>
+      ),
+      { ...toastLayout, duration: Infinity, dismissible: false }
+    ),
+  warning: (request: ToastOptions) => showToast('warning', request),
+  promise: <Result,>(
+    promise: Promise<Result>,
     {
       pending,
       success,
       error,
     }: { pending?: React.ReactNode; success?: React.ReactNode; error?: React.ReactNode }
-  ) =>
-    toast.promise(promise, {
-      loading: pending,
-      success,
-      error,
-    }),
+  ) => toast.promise(promise, { loading: pending, success, error }),
 };

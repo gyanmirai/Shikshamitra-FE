@@ -504,7 +504,7 @@ describe('Concessions table query and actions', () => {
       'Asha Patel'
     );
     expect(state.confirmWithUndo).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel deletion' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(state.confirmWithUndo).not.toHaveBeenCalled();
     fireEvent.click(deleteAction);

@@ -6,7 +6,7 @@ import React, { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import { financePermissions } from 'src/constants/finance-menu';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
@@ -184,7 +184,7 @@ const FeeHeadTable: React.FC<IFeeHeadTableProps> = ({
                   onClick: () => {
                     onDelete(row as IFeeHead);
                   },
-                  disabled: !access.canDelete || row?.isUsedInDownstream,
+                  disabled: !access.canDelete,
                   tooltip: row?.isUsedInDownstream
                     ? 'This fee head is in use and cannot be deleted.'
                     : undefined,
@@ -237,7 +237,7 @@ const FeeHeadTable: React.FC<IFeeHeadTableProps> = ({
         onServerSearch={onServerSearch}
         searchFieldProps={{ placeholder: 'Search' }}
       />
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={statusConfirm.value}
         icon="info"
         disableCancel={isStatusLoading}

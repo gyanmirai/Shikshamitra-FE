@@ -1,8 +1,7 @@
-import { accountSettingHistoryRequest, type AccountSettingHistoryQuery } from './accountSettingHistoryQuery';
-
 import { financeModuleType } from 'src/redux/tagTypes';
 
 import { financeModuleApi } from './financeModuleApi';
+import { accountSettingHistoryRequest, type AccountSettingHistoryQuery } from './accountSettingHistoryQuery';
 
 export const expenseCategoryApi = financeModuleApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -54,7 +53,10 @@ export const expenseCategoryApi = financeModuleApi.injectEndpoints({
         method: 'PUT',
         body,
       }),
-      invalidatesTags: [financeModuleType.expenseCategory],
+      invalidatesTags: (_result, error, { body }) => error ? [] : [
+        financeModuleType.expenseCategory,
+        ...(body.updateExistingUses ? [financeModuleType.expenseDetails] : []),
+      ],
     }),
 
     deleteExpenseCategory: builder.mutation({

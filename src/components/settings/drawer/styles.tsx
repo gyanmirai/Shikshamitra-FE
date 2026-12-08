@@ -34,15 +34,14 @@ export function Block({ title, tooltip, children, sx }: Props) {
         sx={{
           px: 1.25,
           top: -12,
-          fontSize: 13,
+          typography: 'subtitle2',
+          minHeight: 22,
           borderRadius: 22,
-          lineHeight: '22px',
           position: 'absolute',
           alignItems: 'center',
           color: 'common.white',
           display: 'inline-flex',
           bgcolor: 'text.primary',
-          fontWeight: 'fontWeightSemiBold',
           [stylesMode.dark]: { color: 'grey.800' },
         }}
       >

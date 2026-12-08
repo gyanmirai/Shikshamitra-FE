@@ -6,7 +6,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { defaultSettings } from 'src/components/settings/config-settings';
-import { render, screen, within, cleanup, fireEvent } from '@testing-library/react';
+import { act, render, screen, within, cleanup, fireEvent } from '@testing-library/react';
 import confirmPopupReducer from 'src/redux/confirmPopup/confirmPopupSlice';
 
 import ClassAccordionPanel from './ClassAccordionPanel';
@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   detail: undefined as { id: string; name: string; feeHeads: unknown[] } | undefined,
   revision: null as any,
   showActions: false,
+  setDefault: vi.fn(),
 }));
 vi.mock('../hooks/useClassWiseFeeStructureHooks', () => ({
   useFetchStandardFeeStructures: () => ({
@@ -29,6 +30,7 @@ vi.mock('../hooks/useClassWiseFeeStructureHooks', () => ({
 }));
 vi.mock('src/redux/finance/feeStructureWorkspace', () => ({
   useGetStructureDetailQuery: () => ({ currentData: state.detail }),
+  useSetClassDefaultMutation: () => [state.setDefault, { isLoading: false }],
 }));
 vi.mock('src/hooks/use-responsive', () => ({ useResponsive: () => true }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => <svg aria-hidden="true" /> }));
@@ -45,6 +47,7 @@ vi.mock('./FeeStructureWorkspaceCard', () => ({
     onRevisionReady,
     actionsContainer,
     onDeleted,
+    classDefaultAction,
   }: any) {
     const [name, setName] = React.useState(initialData.name || '');
     const fieldId = React.useId();
@@ -54,6 +57,7 @@ vi.mock('./FeeStructureWorkspaceCard', () => ({
     }, [isActive, onLoadingChange]);
     return (
       <div>
+        {classDefaultAction}
         {state.showActions &&
           actionsContainer &&
           createPortal(
@@ -112,6 +116,7 @@ afterEach(() => {
   state.loading = false;
   state.detail = undefined;
   state.showActions = false;
+  state.setDefault.mockReset();
   cleanup();
 });
 const ui = (canAdd = true) => (
@@ -131,6 +136,43 @@ function setup(canAdd = true, additionalRecords = 0) {
   ];
   return render(ui(canAdd));
 }
+
+it('offers the class default action only for published structures in the editable workspace', async () => {
+  state.setDefault.mockReturnValue({ unwrap: () => Promise.resolve() });
+  setup();
+  expect(screen.queryByRole('button', { name: 'Set as class default' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Activity fees' }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Set as class default' }));
+  });
+  expect(state.setDefault).toHaveBeenCalledWith({
+    standardId: 'class',
+    structureId: 'activity',
+    expectedStructureId: null,
+  });
+});
+
+it('shows a star before the published status and only allows replacing the default', () => {
+  state.records = [
+    { id: 'default', name: 'General fees', status: 0, isClassDefault: true, feeHeads: [] },
+    { id: 'other', name: 'Activity fees', status: 0, feeHeads: [] },
+  ];
+  render(ui());
+
+  const defaultRow = screen.getByRole('button', { name: 'General fees' });
+  const status = within(defaultRow).getByText('Published');
+  const star = defaultRow.querySelector('svg');
+  expect(status).toBeVisible();
+  expect(star).toBeVisible();
+  expect(status.previousElementSibling?.contains(star)).toBe(true);
+  expect(defaultRow).toHaveAccessibleDescription('Class default fee structure Published');
+  expect(within(defaultRow).queryByText('Default')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Clear class default' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Set as class default' })).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Activity fees' }));
+  expect(screen.getByRole('button', { name: 'Set as class default' })).toBeEnabled();
+});
 
 it('selects a structure by its status and sequence badge', () => {
   setup();

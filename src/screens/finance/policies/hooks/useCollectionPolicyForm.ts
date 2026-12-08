@@ -1,6 +1,8 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
+import type { PolicyVersionChoice } from 'src/redux/finance/policyVersionImpact';
+import type { PolicyVersionReviewRequest } from '../components/PolicyVersionReview';
 
 import * as Yup from 'yup';
 import { useMemo, useState } from 'react';
@@ -239,10 +241,14 @@ export function useCollectionPolicyForm({
 }: UseCollectionPolicyFormProps) {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const canViewPolicies = useSelector((state: RootState) =>
-    hasGrantedPermission(state.auth.permissions, financePermissions.policies.collectionPolicyActions.view)
+    hasGrantedPermission(
+      state.auth.permissions,
+      financePermissions.policies.collectionPolicyActions.view
+    )
   );
   const unsavedChangesDialog = useBoolean();
-  const effectiveAcademicYearId = editData?.academicYearId || academicYearId || currentYear?.id || '';
+  const effectiveAcademicYearId =
+    editData?.academicYearId || academicYearId || currentYear?.id || '';
 
   const routingQuery = useGetFinanceRoutingOptionsQuery(
     { academicYearId: effectiveAcademicYearId, operation: 'collection-policy' },
@@ -260,6 +266,7 @@ export function useCollectionPolicyForm({
   );
   const automaticallyDefault = willBecomeDefaultAutomatically(activePoliciesQuery);
 
+  const [versionReview, setVersionReview] = useState<PolicyVersionReviewRequest | null>(null);
   const [createPolicy, { isLoading: isCreating }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useCreateCollectionPolicyMutation,
@@ -397,38 +404,52 @@ export function useCollectionPolicyForm({
       return;
     }
 
-    try {
-      const payload = {
-        ...formik.values,
-        lateFeeApplyOnFeeHeads: [],
-        feeHeadOverrides: [],
-        policyName: normalizePolicyName(formik.values.policyName),
-        status: overrideStatus,
-        isDefault: overrideStatus === 'Active' ? formik.values.isDefault : false,
-        policyCode: formik.values.policyCode || `CP-${Date.now()}`,
-      };
+    const save = async (choice?: PolicyVersionChoice) => {
+      try {
+        const payload = {
+          ...formik.values,
+          lateFeeApplyOnFeeHeads: [],
+          feeHeadOverrides: [],
+          policyName: normalizePolicyName(formik.values.policyName),
+          status: overrideStatus,
+          isDefault: overrideStatus === 'Active' ? formik.values.isDefault : false,
+          policyCode: formik.values.policyCode || `CP-${Date.now()}`,
+        };
 
-      if (editData?.id) {
-        await updatePolicy({ id: editData.id, body: payload }).unwrap();
-        shikshaMitraToast.success({
-          message: `Collection policy "${payload.policyName}" ${isDraft ? 'saved as draft' : 'activated'}.`,
-        });
-      } else {
-        await createPolicy(payload).unwrap();
-        shikshaMitraToast.success({
-          message: `Collection policy "${payload.policyName}" ${isDraft ? 'saved as draft' : 'activated'}.`,
-        });
+        if (editData?.id) {
+          await updatePolicy({ id: editData.id, body: { ...payload, ...choice } }).unwrap();
+          shikshaMitraToast.success({
+            message: `Collection policy "${payload.policyName}" ${isDraft ? 'saved as draft' : 'activated'}.`,
+          });
+        } else {
+          await createPolicy(payload).unwrap();
+          shikshaMitraToast.success({
+            message: `Collection policy "${payload.policyName}" ${isDraft ? 'saved as draft' : 'activated'}.`,
+          });
+        }
+        formik.resetForm();
+        onClose();
+      } catch (error) {
+        const parsed = parseApiProblemDetail(error);
+        if (isDuplicatePolicyNameError(parsed.errorCode)) {
+          await formik.setFieldTouched('policyName', true, false);
+          formik.setFieldError('policyName', DUPLICATE_POLICY_NAME_MESSAGE);
+          return;
+        }
+        shikshaMitraToast.error({ message: parsed.detail });
       }
-      formik.resetForm();
-      onClose();
-    } catch (error) {
-      const parsed = parseApiProblemDetail(error);
-      if (isDuplicatePolicyNameError(parsed.errorCode)) {
-        await formik.setFieldTouched('policyName', true, false);
-        formik.setFieldError('policyName', DUPLICATE_POLICY_NAME_MESSAGE);
-        return;
-      }
-      shikshaMitraToast.error({ message: parsed.detail });
+    };
+    if (editData?.id) {
+      setVersionReview({
+        family: 'collection',
+        id: editData.id,
+        name: normalizePolicyName(formik.values.policyName),
+        version: editData.version,
+        active: overrideStatus === 'Active',
+        save,
+      });
+    } else {
+      await save();
     }
   };
 
@@ -576,6 +597,8 @@ export function useCollectionPolicyForm({
     allocatedPayment,
     remainingBalance,
     handleCustomSubmit,
+    versionReview,
+    cancelVersionReview: () => setVersionReview(null),
     handleCloseAttempt,
     addSlab,
     removeSlab,

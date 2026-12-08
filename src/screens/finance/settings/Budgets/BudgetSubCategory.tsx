@@ -12,7 +12,7 @@ import { useBoolean } from 'src/hooks/use-boolean';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
 
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import ShakingTextField from 'src/components/shaking-text-field';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -238,13 +238,13 @@ const FinanceBudgetSubCategorySettings = () => {
       />
 
       {/* Delete Confirmation Dialog */}
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={confirm.value}
         onClose={() => {
           confirm.onFalse();
           setSelectedItem(null);
         }}
-        title="Delete "
+        title="Delete Budget Subcategory?"
         content={
           <>
             Are you sure you want to delete budget sub category{' '}
@@ -260,7 +260,7 @@ const FinanceBudgetSubCategorySettings = () => {
             size="small"
             onClick={handleDelete}
           >
-            Yes
+            Delete
           </LoadingButton>
         }
       />

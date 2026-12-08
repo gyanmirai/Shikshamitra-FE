@@ -12,7 +12,7 @@ import CustomDialog from 'src/components/customDialog';
 import { shikshaMitraToast } from 'src/components/toast';
 
 import { Box, Card, Button, Typography } from '@mui/material';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { useGetBudgetDataQuery } from 'src/redux/budgetApi/budgetApi';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
@@ -158,13 +158,13 @@ const ScheduleBudget = ({ showBreadCumb = true }: { showBreadCumb?: boolean }) =
       )}
 
       {/* Delete Confirmation */}
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={deleteDialog.value}
         onClose={() => {
           deleteDialog.onFalse();
           setSelectedBudget(null);
         }}
-        title="Delete"
+        title="Delete Budget?"
         content={
           <>
             Are you sure you want to delete budget <strong>{selectedBudget?.budgetName}</strong>?
@@ -183,7 +183,7 @@ const ScheduleBudget = ({ showBreadCumb = true }: { showBreadCumb?: boolean }) =
               });
             }}
           >
-            Yes
+            Delete
           </Button>
         }
       />

@@ -54,6 +54,15 @@ export const StyledToaster = styled(Toaster)(({ theme }) => {
 
   return {
     width: 'min(420px, calc(100vw - 32px))',
+    '&[data-sonner-toaster]': {
+      ...theme.typography.body2,
+      fontFamily: theme.typography.fontFamily,
+    },
+    [`&[data-x-position="center"] .${toasterClasses.toast}`]: {
+      left: 0,
+      right: 0,
+      marginInline: 'auto',
+    },
     [`& .${toasterClasses.toast}`]: {
       gap: 10,
       width: 'fit-content',
@@ -78,9 +87,10 @@ export const StyledToaster = styled(Toaster)(({ theme }) => {
       minWidth: 0,
       paddingRight: 28,
     },
+    [`& .${toasterClasses.custom} .${toasterClasses.content}`]: {
+      paddingRight: 0,
+    },
     [`& .${toasterClasses.title}`]: {
-      fontSize: theme.typography.subtitle2.fontSize,
-      lineHeight: 1.45,
       overflowWrap: 'anywhere',
     },
     [`& .${toasterClasses.description}`]: {

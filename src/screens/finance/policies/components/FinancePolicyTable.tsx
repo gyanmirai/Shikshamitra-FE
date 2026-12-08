@@ -1,9 +1,10 @@
 'use client';
 
+import { FinanceInsights } from 'src/screens/finance/components/FinanceInsights';
 import type { RootState } from 'src/redux/store';
 import type { IColumn, IParams } from 'src/components/customizabaleTable/types';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
@@ -12,12 +13,13 @@ import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import { financePermissions } from 'src/constants/finance-menu';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
+import { FinanceLifecycleImpact } from '../../settings/components/FinanceLifecycleImpact';
 import { DefaultIndicator } from 'src/screens/finance/components/DefaultIndicator';
 import {
   Box,
@@ -30,6 +32,7 @@ import {
 import {
   useGetRefundPoliciesQuery,
   useGetRefundPolicyByIdQuery,
+  useGetRefundPolicyImpactQuery,
   useArchiveRefundPolicyMutation,
   useUnarchiveRefundPolicyMutation,
 } from 'src/redux/finance/refundPolicy';
@@ -43,6 +46,7 @@ import {
 import {
   useGetProrationPoliciesQuery,
   useGetProrationPolicyByIdQuery,
+  useGetProrationPolicyImpactQuery,
   useCloneProrationPolicyMutation,
   useArchiveProrationPolicyMutation,
   useUnarchiveProrationPolicyMutation,
@@ -57,6 +61,7 @@ import {
 import {
   useGetConcessionPoliciesQuery,
   useGetConcessionPolicyByIdQuery,
+  useGetConcessionPolicyImpactQuery,
   useCloneConcessionPolicyMutation,
   useArchiveConcessionPolicyMutation,
   useUnarchiveConcessionPolicyMutation,
@@ -145,6 +150,7 @@ const isPolicyDeletable = (
 const FinancePolicyTable: React.FC<IFinancePolicyTableProps> = ({ policyType, onAdd, onEdit }) => {
   const lifecycleDialog = useBoolean();
   const deleteDialog = useBoolean();
+  const [lifecycleError, setLifecycleError] = useState('');
   const detailsDialog = useBoolean();
   const auditDialog = useBoolean();
   const versionDialog = useBoolean();
@@ -924,19 +930,17 @@ const FinancePolicyTable: React.FC<IFinancePolicyTableProps> = ({ policyType, on
                         policy.status === 'Archived'
                           ? 'mdi:archive-arrow-up-outline'
                           : 'mdi:archive-outline',
-                      disabled:
-                        policy.status !== 'Archived' &&
-                        (policy.isDefault || policy.isUsedInDownstream),
                       tooltip:
                         policy.status !== 'Archived' && policy.isDefault
                           ? 'Designate another Active policy as Default before archiving this policy.'
                           : policy.status !== 'Archived' && policy.isUsedInDownstream
-                            ? 'This policy is used by fee structures or assignments and cannot be archived.'
+                            ? 'Review what uses this policy before archiving it.'
                             : undefined,
                       onClick: async () => {
                         const isRestoring = policy.status === 'Archived';
                         if (!isRestoring || isConcessionKind) {
                           setSelected(policy);
+                          setLifecycleError('');
                           lifecycleDialog.onTrue();
                           return;
                         }
@@ -1025,6 +1029,35 @@ const FinancePolicyTable: React.FC<IFinancePolicyTableProps> = ({ policyType, on
     isProrationArchiving ||
     isPatchingPolicy;
   const restoring = selected?.status === 'Archived';
+  const impactId = lifecycleDialog.value && !restoring && selected?.isUsedInDownstream
+    ? selected.id
+    : '';
+  const { currentData: refundImpact } = useGetRefundPolicyImpactQuery(impactId, { skip: !impactId || !isRefundKind });
+  const { currentData: prorationImpact } = useGetProrationPolicyImpactQuery(impactId, { skip: !impactId || !isProrationKind });
+  const { currentData: concessionImpact } = useGetConcessionPolicyImpactQuery(impactId, { skip: !impactId || !isConcessionKind });
+  const structureImpact = isRefundKind ? refundImpact : isProrationKind ? prorationImpact : undefined;
+  const archiveUsages = impactId
+    ? isConcessionKind
+      ? [concessionImpact?.concessionRequestCount
+          ? { label: 'Concession requests', count: concessionImpact.concessionRequestCount }
+          : 'Concession requests']
+      : structureImpact
+        ? [
+            { label: 'Fee structures', count: structureImpact.attachedFeeStructureCount },
+            { label: 'Fee assignments', count: structureImpact.studentAssignmentCount },
+          ]
+        : [isCollectionKind ? 'Fee structures' : 'Fee structures or fee assignments']
+    : [];
+  const archiveBlocker = !restoring && selected
+    ? [
+        selected.isDefault ? 'Set another active policy as the default first.' : '',
+        selected.isUsedInDownstream
+          ? isConcessionKind
+            ? 'Reassign or remove editable references in Fees > Concessions before archiving. Saved request history must be retained.'
+            : 'Replace or remove this policy from the linked fee structures or assignments before archiving. Saved financial history must be retained.'
+          : '',
+      ].filter(Boolean).join(' ')
+    : '';
   const policyTitle = {
     collection: 'Collection Policy',
     concession: 'Concession Policy',
@@ -1040,10 +1073,29 @@ const FinancePolicyTable: React.FC<IFinancePolicyTableProps> = ({ policyType, on
     refund: archiveRefundPolicy,
   }[policyType];
 
+  const policyMetrics = [
+    ['Matching policies', policyData?.totalCount],
+    ...(['Active', 'Draft', 'Archived'] as const).map((status) => [
+      status,
+      policyData?.items.filter((policy: { status?: string }) => policy.status === status).length,
+    ] as const),
+  ] as const;
+
   // ── Render ────────────────────────────────────────────────────────────────────
 
   return (
     <>
+      <FinanceInsights
+        inHeader
+        title={`${policyLabel} Insights`}
+        description="Matching policies follow the active filters. The status breakdown covers the current table page."
+        guidance={!academicYearId ? 'Select an academic year to view policy insights.' : undefined}
+        loading={isFetching && !policyData}
+        error={Boolean(listError)}
+        onRetry={retryPolicies}
+        counts={policyMetrics}
+        comparison={{ title: 'Policy Status on This Page', counts: policyMetrics.slice(1) }}
+      />
       {listError && Boolean(policyData?.items.length) && (
         <Alert
           severity="error"
@@ -1243,7 +1295,7 @@ const FinancePolicyTable: React.FC<IFinancePolicyTableProps> = ({ policyType, on
         }
       />
 
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={lifecycleDialog.value}
         onClose={() => {
           if (!lifecycleBusy) {
@@ -1255,19 +1307,24 @@ const FinancePolicyTable: React.FC<IFinancePolicyTableProps> = ({ policyType, on
         disableCancel={lifecycleBusy}
         disableEscapeKeyDown={lifecycleBusy}
         icon={restoring ? 'info' : 'warning'}
+        cancelText={archiveBlocker ? 'Close' : 'Cancel'}
         title={`${restoring ? 'Restore' : 'Archive'} ${policyTitle}?`}
         content={
-          <>
-            <strong>{selected?.policyName}</strong>
-            {restoring
-              ? ' will be restored as a draft. Review and activate it before using it on new requests.'
-              : isConcessionKind
-                ? ' will move to Archived and become unavailable for new requests. Existing request history is preserved.'
-                : ' will move to Archived and become unavailable for new fee setups. Existing history is preserved.'}
-          </>
+          <Stack spacing={2}>
+            <Typography variant="body2">
+              <strong>{selected?.policyName}</strong>
+              {restoring
+                ? ' will be restored as a draft. Review and activate it before using it on new requests.'
+                : isConcessionKind
+                  ? ' becomes unavailable for new requests when archived.'
+                  : ' becomes unavailable for new fee setups when archived.'}
+            </Typography>
+            {!restoring && <FinanceLifecycleImpact usages={archiveUsages} blocker={archiveBlocker} />}
+            {lifecycleError && <Alert severity="error">{lifecycleError}</Alert>}
+          </Stack>
         }
         action={
-          <LoadingButton
+          archiveBlocker ? null : <LoadingButton
             type="button"
             size="small"
             variant="contained"
@@ -1277,7 +1334,8 @@ const FinancePolicyTable: React.FC<IFinancePolicyTableProps> = ({ policyType, on
               <Iconify icon={restoring ? 'mdi:archive-arrow-up-outline' : 'mdi:archive-outline'} />
             }
             onClick={async () => {
-              if (!selected || lifecycleBusy) return;
+              if (!selected || lifecycleBusy || archiveBlocker) return;
+              setLifecycleError('');
               try {
                 if (restoring) await unarchiveConcessionPolicy(selected.id).unwrap();
                 else if (archivePolicy) await archivePolicy(selected.id).unwrap();
@@ -1288,7 +1346,7 @@ const FinancePolicyTable: React.FC<IFinancePolicyTableProps> = ({ policyType, on
                 lifecycleDialog.onFalse();
                 setSelected(null);
               } catch (error) {
-                shikshaMitraToast.error({ message: parseApiProblemDetail(error).detail });
+                setLifecycleError(parseApiProblemDetail(error).detail);
               }
             }}
           >
@@ -1298,32 +1356,37 @@ const FinancePolicyTable: React.FC<IFinancePolicyTableProps> = ({ policyType, on
       />
 
       {/* Delete confirmation */}
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={deleteDialog.value}
-        icon="warning"
+        icon={selected?.isUsedInDownstream ? 'warning' : 'error'}
         onClose={() => {
           deleteDialog.onFalse();
           setTimeout(() => setSelected(null), 200);
         }}
-        title="Delete Policy"
+        title={`Delete ${policyTitle}?`}
+        cancelText={selected?.isUsedInDownstream ? 'Close' : 'Cancel'}
         content={
-          <>
-            Are you sure you want to delete policy <strong>{selected?.policyName}</strong>?
+          <Stack spacing={2}>
+            <Typography variant="body2">
+              <strong>{selected?.policyName}</strong>
+              {selected?.isUsedInDownstream
+                ? ' is referenced by other Finance records.'
+                : ' will be permanently deleted.'}
+            </Typography>
             {selected?.isUsedInDownstream && (
-              <Box mt={1} color="error.main" fontSize="12px">
-                This policy is currently in use and cannot be deleted.
-              </Box>
+              <FinanceLifecycleImpact
+                blocker="Resolve editable references before deleting this policy. Keep saved financial history."
+              />
             )}
-          </>
+          </Stack>
         }
         action={
-          <LoadingButton
+          selected?.isUsedInDownstream ? null : <LoadingButton
             startIcon={<Iconify icon="mdi:delete-outline" />}
             variant="contained"
             color="error"
             size="small"
             loading={isDeleting}
-            disabled={selected?.isUsedInDownstream}
             onClick={async () => {
               try {
                 await deletePolicy(selected?.id as string);

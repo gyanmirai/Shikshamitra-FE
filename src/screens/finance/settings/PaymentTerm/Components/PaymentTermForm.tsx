@@ -1,7 +1,5 @@
 'use client';
 
-import PaymentTermFormSkeleton from './PaymentTermFormSkeleton';
-
 import { useRef, useEffect } from 'react';
 import { useDispatch } from 'react-redux';
 import { alpha } from '@mui/material/styles';
@@ -14,16 +12,19 @@ import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
+import { Box, Alert, Stack, Button, Drawer, Typography, DialogActions } from '@mui/material';
 import FinancePrerequisiteState from 'src/screens/finance/components/FinancePrerequisiteState';
 import FinancePolicyDrawerHeader from 'src/screens/finance/policies/components/FinancePolicyDrawerHeader';
-import { Box, Alert, Stack, Button, Drawer, Typography, DialogActions } from '@mui/material';
 
 import { FormFooter } from './FormFooter';
 import { PaymentTermDefaultSummary } from './PaymentTermUsage';
+import PaymentTermFormSkeleton from './PaymentTermFormSkeleton';
 import { ALLOCATION_TOTAL_ERROR } from '../allocationValidation';
 import { usePaymentTermForm } from '../hooks/usePaymentTermForm';
 import { GeneralInfoSection } from './sections/GeneralInfoSection';
 import { InstallmentSection } from './sections/InstallmentSection';
+import { usageCount } from '../../components/FinanceLifecycleImpact';
+import { FinanceVersionImpactDialog } from '../../components/FinanceVersionImpactDialog';
 
 import type { IPaymentTermFormProps } from '../type';
 
@@ -45,6 +46,12 @@ function PaymentTermFormSession({ open, onClose, editData }: IPaymentTermFormPro
   const {
     confirmationImpact,
     cancelDefaultConfirmation,
+    revisionConfirmation,
+    cancelRevisionConfirmation,
+    revisionUsageLoading,
+    revisionUsageError,
+    refreshRevisionUsage,
+    termUsage,
     impactError,
     formik,
     boards,
@@ -66,7 +73,7 @@ function PaymentTermFormSession({ open, onClose, editData }: IPaymentTermFormPro
   const fetching = (isLoadingDetail || isLoadingOptions) && !isSubmitting;
   const busy = isSubmitting || fetching;
   const requestClose = () => {
-    if (busy || discardDialog.value || confirmationImpact) return;
+    if (busy || discardDialog.value || confirmationImpact || revisionConfirmation) return;
     if (formik.dirty) {
       discardDialog.onTrue();
       return;
@@ -219,6 +226,43 @@ function PaymentTermFormSession({ open, onClose, editData }: IPaymentTermFormPro
               });
             }}
           />
+          {revisionConfirmation && (
+            <FinanceVersionImpactDialog
+              name={formik.values.paymentTermName}
+              usages={[
+                usageCount(termUsage?.feeHeadCount ?? 0, 'fee head'),
+                usageCount(termUsage?.classCount ?? 0, 'class', 'classes'),
+                usageCount(
+                  termUsage?.eligiblePublishedStructureCount ?? 0,
+                  'eligible published fee structure'
+                ),
+                usageCount(
+                  Math.max(
+                    0,
+                    (termUsage?.publishedStructureCount ?? 0) -
+                      (termUsage?.eligiblePublishedStructureCount ?? 0)
+                  ),
+                  'other published fee structure'
+                ),
+                usageCount(
+                  termUsage?.editableDraftMappingCount ?? 0,
+                  'eligible draft fee head mapping'
+                ),
+              ].filter(Boolean)}
+              emptyUsageMessage="No fee structure uses were found in your scope."
+              impactDetails="Future use keeps existing version references. Updating existing uses changes eligible draft fee heads and publishes revisions of eligible fee structures. Customized schedules and existing student dues keep their recorded versions."
+              canUpdateExisting={Boolean(
+                termUsage?.editableDraftMappingCount || termUsage?.eligiblePublishedStructureCount
+              )}
+              requireReason={Boolean(termUsage?.eligiblePublishedStructureCount)}
+              loading={revisionUsageLoading}
+              error={revisionUsageError}
+              saving={isSubmitting}
+              onRetry={refreshRevisionUsage}
+              onCancel={cancelRevisionConfirmation}
+              onSave={(updateExisting, reason) => handleSubmit(false, updateExisting, reason)}
+            />
+          )}
           {confirmationImpact && (
             <CustomDialog
               open

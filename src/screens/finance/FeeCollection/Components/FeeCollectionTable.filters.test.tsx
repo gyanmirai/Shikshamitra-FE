@@ -79,6 +79,7 @@ vi.mock('src/redux/service', async () => {
 });
 
 vi.mock('src/components/adaptive-three-dots-actions', () => ({ default: () => null }));
+vi.mock('src/screens/finance/components/FinanceInsights', () => ({ FinanceInsights: () => null }));
 vi.mock('@mui/material', () => ({
   Box: ({ children }: any) => <div>{children}</div>,
   Card: ({ children }: any) => <div>{children}</div>,

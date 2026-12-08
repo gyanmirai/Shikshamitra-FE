@@ -9,6 +9,7 @@ import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { Box, Stack, Drawer, Button } from '@mui/material';
 
 import FinancePolicyDrawerHeader from './FinancePolicyDrawerHeader';
+import { PolicyVersionReview } from './PolicyVersionReview';
 import { useConcessionPolicyForm } from '../hooks/useConcessionPolicyForm';
 import ConcessionFooterActions from './concession/ConcessionFooterActions';
 import ConcessionGeneralSection from './concession/ConcessionGeneralSection';
@@ -48,6 +49,8 @@ function ConcessionPolicyDrawerSession({
     handleNameChange,
     handleCloseAttempt,
     handleCustomSubmit,
+    versionReview,
+    cancelVersionReview,
     activeEdit,
     impact,
     isImpactLoading,
@@ -137,6 +140,9 @@ function ConcessionPolicyDrawerSession({
           <ConcessionFooterActions isSaving={busy} onCancel={close} isEditing={Boolean(editData)} />
         </Box>
       </Drawer>
+      {versionReview && (
+        <PolicyVersionReview request={versionReview} onCancel={cancelVersionReview} />
+      )}
       <ConfirmDialog
         open={unsavedChangesDialog.value}
         icon={null}

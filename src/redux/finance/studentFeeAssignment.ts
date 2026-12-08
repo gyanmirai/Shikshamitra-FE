@@ -266,6 +266,7 @@ export interface AssignmentRequest {
 }
 
 export interface AssignmentCandidate {
+  isClassDefault?: boolean;
   policies?: AssignmentPolicy[];
   id: string;
   name: string;

@@ -1,7 +1,7 @@
 'use client';
 
-import { sanitizeFinanceName } from 'src/utils/finance-name';
 import type { RootState } from 'src/redux/store';
+import type { BankAccountExistingUsesUpdate } from 'src/redux/finance/BankAccountManage/bankAccountApi';
 
 import { useFormik } from 'formik';
 import { LoadingButton } from '@mui/lab';
@@ -11,17 +11,20 @@ import { Iconify } from 'src/components/iconify';
 import React, { useState, useCallback } from 'react';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
+import { sanitizeFinanceName } from 'src/utils/finance-name';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { DialogScrollContent } from 'src/components/customDialog';
 import { FormSectionCard } from 'src/components/form-section-card';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 import { Grid, Alert, Stack, Button, TextField, DialogActions } from '@mui/material';
-import DownstreamUsageWarning from 'src/screens/finance/settings/components/DownstreamUsageWarning';
+import { usageCount } from 'src/screens/finance/settings/components/FinanceLifecycleImpact';
+import { FinanceVersionImpactDialog } from 'src/screens/finance/settings/components/FinanceVersionImpactDialog';
 import { getAccountSettingSaveError } from 'src/screens/finance/settings/components/account-setting-save-error';
 import {
   usePutBankAccountMutation,
   usePostBankAccountMutation,
+  useGetBankAccountVersionImpactQuery,
 } from 'src/redux/finance/BankAccountManage/bankAccountApi';
 
 import { getBankAccountInitialValues } from './bankInitialValues';
@@ -32,10 +35,13 @@ const BankAccountForm: React.FC<IBankAccountFormProps> = ({ open, onClose, editD
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const [saveError, setSaveError] = useState('');
 
-  const [showDownstreamWarning, setShowDownstreamWarning] = useState(false);
   const [pendingFormValues, setPendingFormValues] = useState<ReturnType<
     typeof getBankAccountInitialValues
   > | null>(null);
+  const impact = useGetBankAccountVersionImpactQuery(
+    { id: editData?.id ?? '', bankName: pendingFormValues?.bankName.trim() ?? '' },
+    { skip: !editData?.id || !pendingFormValues, refetchOnMountOrArgChange: true }
+  );
 
   // POST mutation for creating
   const [addBankAccount, { isLoading: isAddLoading }] = useQueryAndMutation({
@@ -55,20 +61,20 @@ const BankAccountForm: React.FC<IBankAccountFormProps> = ({ open, onClose, editD
     initialValues: getBankAccountInitialValues(editData),
     validationSchema: bankAccountValidationSchema,
     onSubmit: async (values) => {
-      // Check if updating an item that is used downstream
-      if (editData?.isUsedInDownstream && editData?.id) {
+      if (editData?.id) {
+        setSaveError('');
         setPendingFormValues(values);
-        setShowDownstreamWarning(true);
         return;
       }
 
-      // Proceed with submission if not used downstream
       await performSubmission(values);
     },
   });
 
-  // Perform the actual form submission
-  const performSubmission = async (values: ReturnType<typeof getBankAccountInitialValues>) => {
+  const performSubmission = async (
+    values: ReturnType<typeof getBankAccountInitialValues>,
+    existingUses?: BankAccountExistingUsesUpdate
+  ) => {
     setSaveError('');
     try {
       // Transform form data to API format
@@ -82,7 +88,10 @@ const BankAccountForm: React.FC<IBankAccountFormProps> = ({ open, onClose, editD
         purpose: values.purpose || '',
         ifscCode: values.ifscCode,
         upiId: values.upiId || '',
-        effectiveFrom: `${values.effectiveFrom!.format('YYYY-MM-DD')}T00:00:00.000Z`,
+        effectiveFrom:
+          editData && !editData.effectiveFrom
+            ? null
+            : `${values.effectiveFrom!.format('YYYY-MM-DD')}T00:00:00.000Z`,
         effectiveTo: values.effectiveTo
           ? `${values.effectiveTo.format('YYYY-MM-DD')}T23:59:59.000Z`
           : null,
@@ -90,10 +99,9 @@ const BankAccountForm: React.FC<IBankAccountFormProps> = ({ open, onClose, editD
       };
 
       if (editData?.id) {
-        // Update existing bank account
         await updateBankAccount({
           bankAccountId: editData.id,
-          body: payload,
+          body: { ...payload, ...existingUses },
         }).unwrap();
 
         shikshaMitraToast.success({ message: `Bank Account updated successfully` });
@@ -120,6 +128,22 @@ const BankAccountForm: React.FC<IBankAccountFormProps> = ({ open, onClose, editD
   const handleSubmit = useCallback(() => {
     formik.submitForm();
   }, [formik]);
+  const updateCount = impact.currentData?.updatableUseCount ?? 0;
+  const token = impact.currentData?.existingUsesToken;
+  const usageAreas = [
+    ...(editData?.usageAreas ?? []),
+    usageCount(
+      impact.currentData?.updatableIncomeCount ?? 0,
+      'eligible manual income entry',
+      'eligible manual income entries'
+    ),
+    usageCount(
+      impact.currentData?.updatableExpenseCount ?? 0,
+      'eligible manual expense entry',
+      'eligible manual expense entries'
+    ),
+  ].filter(Boolean);
+  const saving = isAddLoading || isUpdateLoading;
 
   return (
     <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
@@ -415,24 +439,41 @@ const BankAccountForm: React.FC<IBankAccountFormProps> = ({ open, onClose, editD
         </LoadingButton>
       </DialogActions>
 
-      {/* Downstream Usage Warning Dialog */}
-      <DownstreamUsageWarning
-        open={showDownstreamWarning}
-        itemName={editData?.bankName || ''}
-        itemType="Bank Account"
-        isLoading={isAddLoading || isUpdateLoading}
-        onConfirm={async () => {
-          if (pendingFormValues) {
-            await performSubmission(pendingFormValues);
-            setShowDownstreamWarning(false);
-            setPendingFormValues(null);
+      {editData && pendingFormValues && (
+        <FinanceVersionImpactDialog
+          name={editData.bankName}
+          usages={usageAreas}
+          canUpdateExisting={updateCount > 0 && !!token}
+          requireReason
+          reasonTarget="existing uses"
+          impactDetails="Future use keeps existing register labels. Updating existing uses shows the new bank name on eligible manual income and expense entries. Payment evidence keeps its original bank details."
+          unavailableMessage={
+            pendingFormValues.bankName.trim() === editData.bankName
+              ? 'Change the bank name to refresh existing register labels.'
+              : 'There are no eligible register labels you can update.'
           }
-        }}
-        onCancel={() => {
-          setShowDownstreamWarning(false);
-          setPendingFormValues(null);
-        }}
-      />
+          loading={impact.isFetching || (!impact.currentData && !impact.isError)}
+          error={impact.isError}
+          saving={saving}
+          onRetry={impact.refetch}
+          onCancel={() => setPendingFormValues(null)}
+          onSave={async (updateExisting, reason) => {
+            if (updateExisting && (!token || !updateCount || !reason)) return;
+            await performSubmission(
+              pendingFormValues,
+              updateExisting && token && reason
+                ? {
+                    updateExistingUses: true,
+                    expectedExistingUseCount: updateCount,
+                    existingUsesToken: token,
+                    existingUsesChangeReason: reason,
+                  }
+                : undefined
+            );
+            setPendingFormValues(null);
+          }}
+        />
+      )}
     </BackPopUpChecked>
   );
 };

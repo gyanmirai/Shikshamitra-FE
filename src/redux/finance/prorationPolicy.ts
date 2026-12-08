@@ -136,7 +136,7 @@ export const prorationPolicyApi = api.injectEndpoints({
       { id: string; body: ProrationPolicySavePayload }
     >({
       query: ({ id, body }) => ({ url: `/finance/proration-policies/${id}`, method: 'PUT', body }),
-      invalidatesTags: policyTags.changed,
+      invalidatesTags: policyTags.updated,
     }),
     activateProrationPolicy: builder.mutation<
       IProrationPolicy,

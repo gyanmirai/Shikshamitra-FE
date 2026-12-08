@@ -61,7 +61,10 @@ describe('useCollectionPolicyForm submission validation', () => {
       ({ open }) => useCollectionPolicyForm({ open, onClose: vi.fn(), academicYearId: 'year' }),
       { initialProps: { open: false } }
     );
-    expect(mocks.listQuery).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ skip: true }));
+    expect(mocks.listQuery).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ skip: true })
+    );
     rerender({ open: true });
     expect(mocks.listQuery).toHaveBeenLastCalledWith(
       { academicYearId: 'year', status: 'Active', skipCount: 0, maxResultCount: 1 },
@@ -92,6 +95,13 @@ describe('useCollectionPolicyForm submission validation', () => {
     await act(async () => {
       await result.current.handleCustomSubmit('Draft');
     });
+    expect(mocks.updatePolicy).not.toHaveBeenCalled();
+    await act(async () => {
+      await result.current.versionReview!.save({
+        expectedPolicyVersion: 1,
+        updateExistingUses: false,
+      });
+    });
     expect(mocks.updatePolicy).toHaveBeenCalledWith({
       id: 'legacy-policy',
       body: expect.objectContaining({
@@ -99,6 +109,8 @@ describe('useCollectionPolicyForm submission validation', () => {
         flatAmount: 100,
         lateFeeApplyOnFeeHeads: [],
         feeHeadOverrides: [],
+        expectedPolicyVersion: 1,
+        updateExistingUses: false,
       }),
     });
   });
@@ -141,6 +153,12 @@ describe('useCollectionPolicyForm submission validation', () => {
       expect(result.current.formik.values.receiptGrouping).toBe(receiptGrouping);
       await act(async () => {
         await result.current.handleCustomSubmit('Draft');
+      });
+      await act(async () => {
+        await result.current.versionReview!.save({
+          expectedPolicyVersion: 1,
+          updateExistingUses: false,
+        });
       });
       expect(mocks.updatePolicy).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -231,6 +249,12 @@ describe('useCollectionPolicyForm submission validation', () => {
       await act(async () => {
         await result.current.handleCustomSubmit('Active');
       });
+      await act(async () => {
+        await result.current.versionReview!.save({
+          expectedPolicyVersion: 1,
+          updateExistingUses: false,
+        });
+      });
       expect(mocks.updatePolicy).toHaveBeenCalledOnce();
       const { body } = mocks.updatePolicy.mock.calls[0][0];
       expect(body.gracePeriodDays).toBe(2);
@@ -262,6 +286,12 @@ describe('useCollectionPolicyForm submission validation', () => {
     expect(result.current.formik.values.percentage).toBeNull();
     await act(async () => {
       await result.current.handleCustomSubmit('Draft');
+    });
+    await act(async () => {
+      await result.current.versionReview!.save({
+        expectedPolicyVersion: 1,
+        updateExistingUses: false,
+      });
     });
     expect(mocks.updatePolicy).toHaveBeenCalled();
     await act(async () => {

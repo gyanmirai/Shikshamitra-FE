@@ -20,6 +20,7 @@ import {
 
 import ExpenseCategoryForm from './Components/ExpenseCategoryForm';
 import ExpenseCategoryTable from './Components/ExpenseCategoryTable';
+import { accountDeletionBlocker } from '../components/account-setting-lifecycle';
 import { FinanceSettingAddButton } from '../components/FinanceSettingAddButton';
 
 import type { IExpenseCategory } from './Components/type';
@@ -108,7 +109,7 @@ const FinanceExpenseCategoriesScreen = () => {
       {academicYearId ? (
         <ExpenseCategoryTable
           onDelete={(data) => {
-            if (!access.canDelete || !data.canDelete) return;
+            if (!access.canDelete || data.isSystemCategory) return;
             setSelectedExpenseCategory(data);
             deleteExpenseCategoryDialog.onTrue();
           }}
@@ -164,6 +165,8 @@ const FinanceExpenseCategoriesScreen = () => {
       <FinanceSettingDeleteDialog
         open={deleteExpenseCategoryDialog.value}
         title="Delete Expense Category"
+        usages={selectedExpenseCategory?.usageAreas}
+        blocker={accountDeletionBlocker(selectedExpenseCategory)}
         onClose={() => {
           setSelectedExpenseCategory(null);
           deleteExpenseCategoryDialog.onFalse();
@@ -175,7 +178,7 @@ const FinanceExpenseCategoriesScreen = () => {
         }
         successMessage="Expense category deleted successfully."
       >
-        Delete expense category <strong>{selectedExpenseCategory?.name}</strong>?
+        Deleting <strong>{selectedExpenseCategory?.name}</strong> permanently removes the category from Accounts Settings.
       </FinanceSettingDeleteDialog>
     </Box>
   );

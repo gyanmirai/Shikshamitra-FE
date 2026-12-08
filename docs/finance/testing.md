@@ -31,6 +31,11 @@ Finish with project TypeScript, focused ESLint and the Finance docs check.
 
 ## Fee settings performance regressions
 
+Run `node node_modules/@playwright/test/cli.js test -c e2e/finance/payment-term-version.config.ts`
+for the Payment Term edit flow. It mounts the app editor with synthetic usage and checks the
+impact dialog, Cancel without a save request, both save choices, and the mobile layout. The backend
+Payment Term application tests verify the persisted draft and published version references.
+
 For Fee Structure UI consistency, run the model, fields, ClassAccordionPanel,
 FeeStructurePoliciesStep, FeeStructureReviewStep, StructurePolicyPreview, Copy dialog,
 workspace dialog and FinancePolicyDetailsDrawer tests. Cover status/badge selection with
@@ -694,6 +699,11 @@ a signed-in API-backed smoke test in the target academic year before deployment 
 Backend suites independently cover current/archived copy names, default-source cloning,
 repeated clone-code uniqueness, normalized names, and Status ordering before pagination.
 Existing historical duplicate records are preserved; no reconciliation migration is included.
+
+Run the Payment Term version dialog with `e2e/finance/payment-term-version.config.ts`.
+The fixture checks cancellation, both save choices, reason validation, and a published-only use
+on desktop and mobile. The real Collection Policy browser scenario in `e2e/collection-policy-real`
+checks that an edit revises an eligible published fee structure after it was used for an assignment.
 
 ## Finance list and request regressions
 

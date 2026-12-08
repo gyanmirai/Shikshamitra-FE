@@ -16,6 +16,8 @@ export interface IIncomeCategory {
   canDelete: boolean;
   isSystemCategory?: boolean;
   isUsedInDownstream: boolean;
+  usageAreas?: string[];
+  deactivationBlockers?: string[];
   deletionBlockedReason?: string | null;
   isActive: boolean;
   deactivationReason?: string | null;
