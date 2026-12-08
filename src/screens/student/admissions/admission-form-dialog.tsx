@@ -292,12 +292,7 @@ function AdmissionFormEditor({
     reset: editorFormik.resetForm,
     discardLabel: 'Discard',
   });
-  const formType = editorFormik.values.purpose === 0 ? 'Inquiry' : 'Registration';
   const steps = getAdmissionWizardSteps(editorFormik.values.purpose);
-  const stepSlots =
-    !editing && wizard.activeStep === 0 ? getAdmissionWizardSteps(1).length : undefined;
-  const useCompactProgress =
-    formType === 'Registration' && (wizard.activeStep === 1 || wizard.activeStep === 3);
   return (
     <>
       <AdmissionFormEditorShell
@@ -308,12 +303,12 @@ function AdmissionFormEditor({
         immediate={Boolean(editingId)}
         onClose={() => closeGuard.requestNavigation(onClose)}
       >
-        <Box sx={getFormWizardLayout(wizard.activeStep, useCompactProgress, stepSlots)}>
+        <Box sx={getFormWizardLayout(wizard.activeStep)}>
           <CustomStepperWithFormik
             initialValues={wizard.initialValues}
             formikInstance={editorFormik}
             steps={steps}
-            progressDensity={useCompactProgress ? 'compact' : 'standard'}
+            progressDensity="compact"
             activeStep={wizard.activeStep}
             footerPlacement={wizard.activeStep === 1 ? 'content' : 'outside'}
             validationSchema={wizard.validationSchema}

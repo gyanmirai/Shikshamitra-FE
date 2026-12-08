@@ -30,7 +30,11 @@ export function toSeatingRoomLayout(
   roomName: string
 ): SeatingRoomLayout {
   const source = response?.room;
-  const columnRows = source?.columnRows ? [...source.columnRows] : undefined;
+  // An empty array can come from older room records that have aggregate bench
+  // capacity but no saved per-column layout. Treat it like a legacy layout so
+  // the capacity and generated seat map stay in sync. A truly empty room still
+  // resolves to zero through the aggregate fields below.
+  const columnRows = source?.columnRows?.length ? [...source.columnRows] : undefined;
   const rawBenchCapacity = source?.benchCapacity ?? 1;
   const benchCapacity = Math.max(columnRows ? 0 : 1, rawBenchCapacity);
   const totalBenches = source?.totalBenches ?? 0;

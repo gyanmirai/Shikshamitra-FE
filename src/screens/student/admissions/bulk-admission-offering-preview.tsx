@@ -104,12 +104,6 @@ export function BulkAdmissionOfferingPreview({
                 This class could not be validated. Go Back and preview it again.
               </Typography>
             ) : null}
-            {item.canSaveInactive && !item.canActivate && (
-              <Typography variant="caption" color="text.secondary">
-                You can create this offering now, but its configuration needs attention before
-                activation.
-              </Typography>
-            )}
           </Stack>
         );
       },

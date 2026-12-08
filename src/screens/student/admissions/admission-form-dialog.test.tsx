@@ -255,11 +255,9 @@ it.each([
     const formDetailsStep = screen.getByRole('button', { name: 'Step 1: Form details' });
     const progress = formDetailsStep.closest('.MuiStepper-root');
     expect(progress).toHaveClass('MuiStepper-horizontal');
+    expect(progress).not.toHaveClass('MuiStepper-alternativeLabel');
     if (purpose === 1) {
-      expect(progress).toHaveClass('MuiStepper-alternativeLabel');
       expect(screen.getByRole('button', { name: 'Step 4: Print layout' })).toBeDisabled();
-    } else {
-      expect(progress).toHaveClass('MuiStepper-alternativeLabel');
     }
     await user.click(screen.getByRole('textbox', { name: 'Form Name *' }));
     await user.paste(`New ${type} form`);

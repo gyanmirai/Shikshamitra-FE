@@ -394,6 +394,7 @@ export function AdmissionFeeSelectionEditor({
                       joiningDate={joiningDate.date}
                       preview={joiningDate.preview}
                       previewPending={joiningDate.previewPending}
+                      showFullYear={!pinSelectedTotal}
                       showSelectedFees={!pinSelectedTotal}
                       lockOptionalSelection={false}
                       optionalError={optionalError}
