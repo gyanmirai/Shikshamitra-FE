@@ -1,5 +1,6 @@
 import { api } from 'src/redux/service';
 import { academicFieldFormattingType } from 'src/redux/tagTypes';
+import { academicReorderTags } from 'src/redux/academic-reorder-tags';
 
 import type {
   AcademicNamePreview,
@@ -25,7 +26,7 @@ export const academicFieldFormattingApi = api.injectEndpoints({
     >({
       query: (body) => ({ url: '/app/academic-field-formatting', method: 'PUT', body }),
       invalidatesTags: (_result, error) =>
-        error ? [] : [academicFieldFormattingType.academicFieldFormatting],
+        error ? [] : [academicFieldFormattingType.academicFieldFormatting, ...academicReorderTags],
     }),
   }),
 });

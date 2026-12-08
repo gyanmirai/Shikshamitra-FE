@@ -8,6 +8,7 @@ import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 import { useUpdateAcademicFieldFormattingMutation } from 'src/redux/InstituteSetup/academic-field-formatting-api';
 
+import { formattingSaveError } from './formatting-save-error';
 import { ACADEMIC_FORMAT_FIELDS } from './academic-field-formatting-model';
 import { useFieldFormattingSelection } from './use-field-formatting-selection';
 
@@ -29,8 +30,8 @@ export function useAcademicFieldFormattingSettings(
         await update(values).unwrap();
         shikshaMitraToast.success({ message: 'Field formatting settings saved.' });
         onClose();
-      } catch {
-        setError('Could not save formatting settings. Your changes are kept. Please try again.');
+      } catch (failure) {
+        setError(formattingSaveError(failure));
       } finally {
         saving.current = false;
       }

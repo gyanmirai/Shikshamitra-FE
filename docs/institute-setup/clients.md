@@ -23,14 +23,14 @@ Division home rooms belong to that year's division record; changing one year doe
 
 ## Institute form field formatting
 
-`src/redux/InstituteSetup/institute-field-formatting-api.ts` injects per-form settings and read-only Unicode previews into the shared authenticated API. The `InstituteFieldFormatting` cache tag is keyed by form scope, so saving one form refreshes only its active previews. `src/components/institute-field-formatting/` owns the shared popover, field catalogue, permission-aware control and `useInstituteFieldPreview` helper.
+`src/redux/InstituteSetup/institute-field-formatting-api.ts` injects per-form settings and read-only Unicode previews into the shared authenticated API. A successful save invalidates the settings tag for that scope and the tags for affected records. `src/components/institute-field-formatting/` owns the shared popover, field catalogue, permission-aware control and `useInstituteFieldPreview` helper.
 
 The six scopes are Buildings, Room Types, Rooms, Shift Management, School Identity and School Documents. Fields retain raw input; validation errors take precedence over preview helper text. Existing-record edits skip previews, except new floors, new room features and changed School Identity signature details. The [backend API guide](../../../Shikshamitra-BE/docs/modules/institute-setup/api.md#institute-form-field-formatting) owns field keys, authorization, persistence and normalization rules.
 
 ## Academic field formatting
 
 `src/redux/InstituteSetup/academic-field-formatting-api.ts` uses the shared authenticated API for school formatting settings.
-Successful saves invalidate the formatting-settings tag so active create-form previews refresh.
+Successful saves invalidate the formatting-settings and academic hierarchy tags. Active create-form previews, hierarchy lists, and pickers refresh.
 Opening the popover loads a fresh settings snapshot before mounting its Formik draft; failed writes keep that draft available for retry.
 Create forms keep their raw input and show `useAcademicNamePreview` output without transforming the outgoing name twice.
 Edit forms retain the saved input and skip the formatting-settings query.

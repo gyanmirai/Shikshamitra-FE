@@ -98,6 +98,7 @@ export interface AcademicNotificationRule {
     templateIds: string[];
     timing: AcademicNotificationRuleTiming;
     fallbackLanguage: string;
+    financeStaffUserIds?: string[] | null;
   }) | null;
 }
 

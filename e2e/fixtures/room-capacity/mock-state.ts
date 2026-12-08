@@ -38,7 +38,15 @@ export function createRoomFixture() {
         };
       }
       if (method === 'GET' && path === '/api/institute-setup/rooms/features') {
-        return { status: 200, json: { items: [{ id: 'synthetic-feature', name: 'Projector' }] } };
+        return {
+          status: 200,
+          json: {
+            items: [
+              { id: 'synthetic-feature', name: 'Projector' },
+              { id: 'synthetic-feature-whiteboard', name: 'Whiteboard' },
+            ],
+          },
+        };
       }
       if (method === 'PUT' && path === `/api/institute-setup/buildings/${building.id}`) {
         writes.push({ method, path, body });

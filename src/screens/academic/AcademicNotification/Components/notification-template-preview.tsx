@@ -50,11 +50,25 @@ export function NotificationSampleMessage({ rendered, channel }: {
   return (
     <>
       <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>{rendered.subject}</Typography>
-      {channel === CommunicationChannelType.Email ? (
-        <Box sx={{ overflowWrap: 'anywhere' }} dangerouslySetInnerHTML={{ __html: sanitizeHtml(rendered.body) }} />
-      ) : (
-        <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{rendered.body}</Typography>
-      )}
+      <NotificationMessageBody body={rendered.body} channel={channel} />
     </>
+  );
+}
+
+export function NotificationMessageBody({ body, channel }: {
+  body: string | null;
+  channel: AcademicNotificationChannel;
+}) {
+  if (channel === CommunicationChannelType.Email) {
+    return (
+      <Box sx={{ overflowWrap: 'anywhere' }}
+        dangerouslySetInnerHTML={{ __html: sanitizeHtml(body) }} />
+    );
+  }
+
+  return (
+    <Typography component="div" variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+      {body}
+    </Typography>
   );
 }

@@ -14,10 +14,10 @@ import type { TemplateVariable } from '../notification-template-model';
 
 type TemplateInput = HTMLInputElement | HTMLTextAreaElement;
 
-export function NotificationTemplateTextField({ input, error, readOnly, disabled, variables, onValue }: {
+export function NotificationTemplateTextField({ input, error, readOnly = false, disabled, variables, onValue }: {
   input: FieldInputProps<string>;
   error?: string;
-  readOnly: boolean;
+  readOnly?: boolean;
   disabled: boolean;
   variables: TemplateVariable[];
   onValue: (value: string) => void;

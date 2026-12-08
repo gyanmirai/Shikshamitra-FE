@@ -105,6 +105,43 @@ it('zooms the seating diagram and closes only the preview with Escape', async ()
   expect(screen.getByRole('dialog', { name: 'Update Room' })).toBeInTheDocument();
 });
 
+it('selects and clears all room features and shows partial selection', async () => {
+  mswServer.use(
+    http.get('*/api/institute-setup/rooms/features', () =>
+      HttpResponse.json({
+        items: [
+          { id: 'whiteboard', name: 'Whiteboard' },
+          { id: 'projector', name: 'Projector' },
+        ],
+      })
+    )
+  );
+  render(<Harness create />, createRoomTestWrapper());
+  const selectAll = await screen.findByRole('checkbox', { name: 'Select all' });
+  const whiteboard = screen.getByRole('checkbox', { name: 'Whiteboard' });
+  const projector = screen.getByRole('checkbox', { name: 'Projector' });
+
+  expect(selectAll).not.toBeChecked();
+  expect(screen.getByText('0 of 2 selected')).toBeInTheDocument();
+  await act(async () => fireEvent.click(selectAll));
+  expect(selectAll).toBeChecked();
+  expect(whiteboard).toBeChecked();
+  expect(projector).toBeChecked();
+
+  await act(async () => fireEvent.click(whiteboard));
+  expect(selectAll).toBePartiallyChecked();
+  expect(screen.getByText('1 of 2 selected')).toBeInTheDocument();
+
+  await act(async () => fireEvent.click(selectAll));
+  expect(selectAll).toBeChecked();
+  expect(screen.getByText('2 of 2 selected')).toBeInTheDocument();
+  await act(async () => fireEvent.click(selectAll));
+  expect(selectAll).not.toBeChecked();
+  expect(whiteboard).not.toBeChecked();
+  expect(projector).not.toBeChecked();
+  expect(screen.getByText('0 of 2 selected')).toBeInTheDocument();
+});
+
 it('saves a custom feature to the catalogue and selects the returned name', async () => {
   let savedName = '';
   mswServer.use(
