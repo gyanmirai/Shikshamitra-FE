@@ -14,6 +14,7 @@ import { defaultSettings } from 'src/components/settings/config-settings';
 import { render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import StudentNotificationScreen from './index';
+import { StudentTemplateVersions } from './notification-template-preview';
 
 vi.hoisted(() => {
   process.env.NEXT_PUBLIC_API_URL = 'http://localhost:5000';
@@ -144,6 +145,48 @@ beforeEach(() => {
 afterEach(clearCachedAuthSession);
 
 describe('Student Attendance notification workspace', () => {
+  it('opens a saved version preview with one action', async () => {
+    mswServer.use(
+      http.get('*/api/student/notifications/templates/template-1/history', () => HttpResponse.json([
+        { revisionId: 'revision-1', revision: 1, isCurrent: true, isPublished: true },
+      ])),
+      http.get('*/api/student/notifications/templates/template-1/preview/revision-1', () => HttpResponse.json({
+        isSynthetic: true, rendered: { isSuccess: true, subject: 'Sample subject', body: 'Sample version wording.' },
+      }))
+    );
+    setup([`${attendance}.View`], undefined,
+      <StudentTemplateVersions identity={{ userCacheKey: 'staff-user', tenantCacheKey: 'school-tenant' }} templateId="template-1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Show preview for version 1' }));
+    expect(await screen.findByText('Sample version wording.')).toBeVisible();
+  });
+
+  it('restores a rule event filter from the URL and applies it to the rules query', async () => {
+    const leaveEvent = 'Student.Attendance.LeaveApproved';
+    location.search = `ruleEvent=${leaveEvent}`;
+    const filters: (string | null)[] = [];
+    mswServer.use(http.get('*/api/student/notifications/rules', ({ request }) => {
+      filters.push(new URL(request.url).searchParams.get('eventKey'));
+      return HttpResponse.json({
+        items: [{ eventKey: leaveEvent, requestedScope: {}, effectiveRule: null, isInherited: false }], totalCount: 1,
+      });
+    }));
+
+    setup([`${attendance}.View`]);
+
+    expect(await screen.findByRole('rowheader', { name: 'Leave approved' })).toBeVisible();
+    expect(screen.queryByRole('rowheader', { name: 'Absence recorded' })).not.toBeInTheDocument();
+    expect(filters).toContain(leaveEvent);
+  });
+
+  it('uses a clearable empty state for filtered delivery history', async () => {
+    location.search = `view=history&historyEvent=${eventKey}`;
+    setup([`${attendance}.View`]);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Clear filters' }));
+    expect(location.push).toHaveBeenCalledWith('/student/attendance/notification?view=history', { scroll: false });
+  });
+
   it('loads the real Attendance rules for View access without exposing configuration', async () => {
     location.search = 'tab=enrollment';
     setup([`${attendance}.View`]);

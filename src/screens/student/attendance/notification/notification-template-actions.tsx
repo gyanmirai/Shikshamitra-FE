@@ -2,9 +2,12 @@ import type { StudentNotificationOwner } from 'src/redux/student/notifications/r
 import type { AcademicNotificationTemplate } from 'src/redux/academic-notifications/template-types';
 
 import { useState } from 'react';
-import { Alert, Stack, Button } from '@mui/material';
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
 import { shikshaMitraToast } from 'src/components/toast';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { Alert, Stack, Button, Typography } from '@mui/material';
+import { FormSectionCard } from 'src/components/form-section-card';
 import {
   usePublishStudentNotificationTemplateMutation,
   useDeleteStudentNotificationTemplateDraftMutation,
@@ -14,9 +17,9 @@ import {
 import { templateFailure } from './notification-template-model';
 
 const actions = {
-  publish: { title: 'Publish Draft', label: 'Publish draft', success: 'Template published.' },
-  restore: { title: 'Restore Default Wording', label: 'Restore default as draft', success: 'Default wording saved as a new draft.' },
-  delete: { title: 'Discard Draft', label: 'Discard draft', success: 'Template draft discarded.' },
+  publish: { title: 'Publish Draft', label: 'Publish draft', icon: GlobalIcons.publish, success: 'Template published.' },
+  restore: { title: 'Restore Default Wording', label: 'Restore default as draft', icon: GlobalIcons.resetIcon, success: 'Default wording saved as a new draft.' },
+  delete: { title: 'Discard Draft', label: 'Discard draft', icon: GlobalIcons.delete, success: 'Template draft discarded.' },
 };
 
 type Action = keyof typeof actions;
@@ -49,6 +52,7 @@ export function NotificationTemplateActions({ identity, template, canManage, can
     restore: `Create a new draft of ${template.templateName} using the school starter wording.`,
     delete: `Discard draft version ${template.revision} of ${template.templateName}?`,
   };
+  const availableActions = (Object.keys(actions) as Action[]).filter((action) => allowed[action]);
 
   async function run(action: Action) {
     if (!allowed[action] || busy || disabled) return;
@@ -71,20 +75,29 @@ export function NotificationTemplateActions({ identity, template, canManage, can
     }
   }
 
+  if (!availableActions.length) return null;
+
   return (
     <>
-      <Stack direction="row" gap={1} flexWrap="wrap">
-        {(Object.keys(actions) as Action[]).filter((action) => allowed[action]).map((action) => (
-          <Button key={action} size="small" variant="outlined" disabled={disabled || busy}
-            color={action === 'delete' ? 'error' : 'inherit'}
-            onClick={() => { setFailure(''); setSelected(action); }}>{actions[action].label}</Button>
-        ))}
-      </Stack>
+      <FormSectionCard title="Template Actions" icon={GlobalIcons.academicFieldSettings}
+        descriptionTooltip="Publish an available draft, restore starter wording, or discard a draft.">
+        <Stack direction="row" gap={1} flexWrap="wrap">
+          {availableActions.map((action) => (
+            <Button key={action} size="small" variant="outlined" disabled={disabled || busy}
+              color={action === 'delete' ? 'error' : 'inherit'}
+              startIcon={<Iconify icon={actions[action].icon} width={16} />}
+              onClick={() => { setFailure(''); setSelected(action); }}>{actions[action].label}</Button>
+          ))}
+        </Stack>
+        {disabled && <Typography variant="caption" color="text.secondary">Save your changes to use these actions.</Typography>}
+      </FormSectionCard>
       {selected && (
         <ConfirmDialog open title={actions[selected].title} icon={selected === 'delete' ? 'delete' : 'info'}
           onClose={() => setSelected(undefined)} disableCancel={busy} disableEscapeKeyDown={busy} disableBackdropClick={busy}
-          content={<Stack gap={1}>{prompt[selected]}{failure && <Alert severity="error">{failure}</Alert>}</Stack>}
-          action={<Button variant="contained" color={selected === 'delete' ? 'error' : 'primary'} loading={busy}
+          content={<Stack gap={1}><Typography variant="body2">{prompt[selected]}</Typography>
+            {failure && <Alert severity="error">{failure}</Alert>}</Stack>}
+          action={<Button size="small" variant="contained" color={selected === 'delete' ? 'error' : 'inherit'} loading={busy}
+            startIcon={<Iconify icon={actions[selected].icon} width={16} />}
             onClick={() => run(selected)}>{actions[selected].label}</Button>}
         />
       )}
