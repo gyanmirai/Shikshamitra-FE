@@ -29,6 +29,7 @@ export const permittedDashboardLinks = (
 ) =>
   links.filter(
     (link) =>
+      link.id !== 'changes' &&
       hasGrantedPermission(permissions, link.permission) &&
       hasGrantedPermission(permissions, link.visibilityPermission)
   );
@@ -45,6 +46,7 @@ export const sectionTitles: Record<StudentDashboardSectionKey, string> = {
 };
 export const modeLabels: Record<StudentDashboardMode, string> = {
   admin: 'School operations',
+  principal: 'Student overview',
   leadership: 'Student overview',
   teacher: 'My academic scope',
   common: 'My student workspace',

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import type { RootState } from 'src/redux/store';
 
 import { useSelector } from 'react-redux';
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useEffect } from 'react';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -20,13 +20,18 @@ import {
 
 import { directoryScope } from './student-directory-scope';
 import { birthdayColumns } from './student-birthday-columns';
+import { useBirthdaySchoolDay } from './use-birthday-school-day';
 import { recordsQueryUrl, positivePageValue } from './records-url-state';
 import StudentDirectoryAcademicFilters from './student-directory-academic-filters';
+import {
+  validDashboardFilters,
+  dashboardFiltersFromUrl,
+  dashboardDisplayFilters,
+} from '../dashboard/admin-dashboard-scope';
 import {
   parseBirthdayDate,
   readBirthdayPeriod,
   birthdayPresetDates,
-  birthdaySchoolClock,
   getBirthdayDateRange,
   birthdayDateShortcuts,
 } from './student-birthday-filters';
@@ -40,26 +45,6 @@ const CLEAR_ACADEMIC_FILTERS = {
   page: undefined,
 };
 
-function useBirthdaySchoolDay() {
-  const [day, setDay] = useState(() => birthdaySchoolClock(Date.now()).schoolDate);
-  useEffect(() => {
-    let timer: number;
-    const schedule = () => {
-      window.clearTimeout(timer);
-      const clock = birthdaySchoolClock(Date.now());
-      setDay(clock.schoolDate);
-      timer = window.setTimeout(schedule, clock.delay);
-    };
-    schedule();
-    window.addEventListener('focus', schedule);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener('focus', schedule);
-    };
-  }, []);
-  return day;
-}
-
 function statusFrom(error: unknown) {
   return error && typeof error === 'object' && 'status' in error ? error.status : undefined;
 }
@@ -69,7 +54,7 @@ export default function StudentBirthdays() {
   const router = useRouter();
   const params = useSearchParams();
   const currentQuery = params.toString();
-  const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id) ?? '';
+  const currentYearId = useSelector((state: RootState) => state.globalState.currentYear?.id) ?? '';
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canView = hasGrantedPermission(permissions, studentPermissions.records.birthdays);
   const canViewProfile = hasGrantedPermission(permissions, studentPermissions.records.studentList);
@@ -77,6 +62,9 @@ export default function StudentBirthdays() {
   const schoolDay = useBirthdaySchoolDay();
 
   const urlYear = params.get('year');
+  const fromDashboard = params.get('dashboard') === 'birthdays';
+  const assignedOnly = fromDashboard && params.get('assignedOnly') === '1' ? true : undefined;
+  const academicYearId = (fromDashboard && urlYear) || currentYearId;
   const resetForYear = Boolean(academicYearId && urlYear && urlYear !== academicYearId);
   useEffect(() => {
     if (!academicYearId || urlYear === academicYearId) return;
@@ -105,14 +93,25 @@ export default function StudentBirthdays() {
   const pageSize = PAGE_SIZES.includes(requestedPageSize) ? requestedPageSize : 25;
 
   const options = useGetStudentBirthdayOptionsQuery(
-    { academicYearId },
+    { academicYearId, ...(assignedOnly && { assignedOnly }) },
     { skip: !canView || !academicYearId, refetchOnFocus: true, refetchOnMountOrArgChange: true }
   );
   const visibleOptions = options.isError ? undefined : options.currentData;
-  const scope = directoryScope(
+  const normalScope = directoryScope(
     new URLSearchParams(resetForYear ? '' : currentQuery),
     visibleOptions
   );
+  const filters = dashboardFiltersFromUrl(params, academicYearId);
+  const display = visibleOptions && dashboardDisplayFilters(filters, visibleOptions);
+  const scope = fromDashboard
+    ? {
+        board: display?.board || '',
+        medium: display?.medium || '',
+        classes: display?.class ? [display.class] : [],
+        divisions: display?.division ? [display.division] : [],
+        ready: Boolean(visibleOptions && validDashboardFilters(filters, visibleOptions)),
+      }
+    : normalScope;
   const ready =
     canView && Boolean(academicYearId) && scope.ready && !resetForYear && !needsCustomRange;
   const query = useGetStudentBirthdaysQuery(
@@ -122,6 +121,7 @@ export default function StudentBirthdays() {
       mediumId: scope.medium || undefined,
       standardId: scope.classes[0],
       divisionId: scope.divisions[0],
+      ...(assignedOnly && { assignedOnly }),
       period,
       startDate: isCustom ? rawStart : undefined,
       endDate: isCustom ? rawEnd : undefined,
@@ -207,7 +207,7 @@ export default function StudentBirthdays() {
           : 'Birthdays could not be loaded.'}
       </StudentFeedback>
     );
-  } else if (visibleOptions && !scope.board) {
+  } else if (visibleOptions && !fromDashboard && !scope.board) {
     feedback = (
       <Typography role="status">You have no assigned academic scope for this year.</Typography>
     );
@@ -224,7 +224,7 @@ export default function StudentBirthdays() {
     feedback = <Typography role="status">Choose a valid date range to view birthdays.</Typography>;
   }
 
-  const referenceDate = parseBirthdayDate(isCustom ? schoolDay : roster?.schoolDate ?? schoolDay);
+  const referenceDate = parseBirthdayDate(isCustom ? schoolDay : (roster?.schoolDate ?? schoolDay));
   const pickerDates =
     isCustom || !referenceDate ? customRange.dates : birthdayPresetDates(period, referenceDate);
   const loadingRoster = ready && !roster && !query.isError;
@@ -261,6 +261,7 @@ export default function StudentBirthdays() {
         <StudentDirectoryAcademicFilters
           scope={scope}
           options={visibleOptions}
+          allowAllScope={fromDashboard}
           includeAllDivisions={false}
           isLoading={bootingOptions || resetForYear}
           disabled={
@@ -337,7 +338,9 @@ export default function StudentBirthdays() {
             })
           }
           externalFiltersActive={scopeSelected}
-          isLoading={!restricted && (bootingOptions || resetForYear || clampingPage || loadingRoster)}
+          isLoading={
+            !restricted && (bootingOptions || resetForYear || clampingPage || loadingRoster)
+          }
           isRefreshing={refreshingRoster}
           errorContent={feedback}
           noDataText={

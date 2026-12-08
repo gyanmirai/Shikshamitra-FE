@@ -16,6 +16,8 @@ const requests = vi.hoisted(() => ({
   sources: vi.fn(),
   usage: vi.fn(),
   toast: vi.fn(),
+  warning: vi.fn(),
+  dismiss: vi.fn(),
   sourceRefetch: vi.fn(),
   permissions: [{ name: 'Students.Admissions.Forms.View', isGranted: true }],
   pages: null as Record<
@@ -36,7 +38,13 @@ vi.mock('react-redux', () => ({
   useSelector: (selector: (state: unknown) => unknown) =>
     selector({ auth: { permissions: requests.permissions } }),
 }));
-vi.mock('src/components/toast', () => ({ shikshaMitraToast: { error: requests.toast } }));
+vi.mock('src/components/toast', () => ({
+  shikshaMitraToast: {
+    error: requests.toast,
+    warning: requests.warning,
+    dismiss: requests.dismiss,
+  },
+}));
 vi.mock('src/redux/student/admissions/admission-forms-api', () => ({
   useLazyGetAdmissionFormsQuery: () => [requests.sources],
   usePreviewAdmissionFormInheritanceMutation: () => [requests.preview],
@@ -191,11 +199,40 @@ beforeEach(() => {
   vi.clearAllMocks();
   requests.permissions = [{ name: 'Students.Admissions.Forms.View', isGranted: true }];
   requests.pages = null;
+  requests.warning.mockReturnValue('compatibility-warning');
   requests.preview.mockImplementation(({ inquiryFormDefinitionId }) => ({
     unwrap: () => Promise.resolve(effective(inquiryFormDefinitionId)),
   }));
 });
 describe('Registration source preview controller', () => {
+  it('shows compatibility issues together and repeats them only after an explicit retry', async () => {
+    const message = 'Country must come before State, and State before City.';
+    requests.preview.mockImplementation(({ inquiryFormDefinitionId }) => ({
+      unwrap: async () => ({
+        ...effective(inquiryFormDefinitionId),
+        isValid: false,
+        issues: [
+          { code: 'order', message },
+          { code: 'order-duplicate', message },
+          { code: 'mapping', message: 'Check the saved question mapping.' },
+        ],
+      }),
+    }));
+    setup();
+    await waitFor(() => expect(requests.warning).toHaveBeenCalledOnce(), { timeout: 3000 });
+    const notification = render(requests.warning.mock.calls[0][0].message);
+    expect(
+      notification.getByText('Review these issues before allowing the questions.')
+    ).toBeVisible();
+    expect(notification.getAllByText(message)).toHaveLength(1);
+    expect(notification.getByText('Check the saved question mapping.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit draft' }));
+    await waitFor(() => expect(requests.preview).toHaveBeenCalledTimes(2), { timeout: 3000 });
+    expect(requests.warning).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    await waitFor(() => expect(requests.warning).toHaveBeenCalledTimes(2), { timeout: 3000 });
+    expect(requests.dismiss).toHaveBeenCalledWith('compatibility-warning');
+  });
   it('retains the exact successful preview base IDs until the replacement preview succeeds', async () => {
     setup();
     const originalId = JSON.parse(screen.getByTestId('draft').textContent!).sections[0].id;
@@ -366,8 +403,13 @@ describe('Registration source preview controller', () => {
     await waitFor(() => expect(screen.getByTestId('preview')).toHaveTextContent('DOB'), {
       timeout: 3000,
     });
-    resolveA(effective('A'));
+    resolveA({
+      ...effective('A'),
+      isValid: false,
+      issues: [{ code: 'order', message: 'An old source warning.' }],
+    });
     await waitFor(() => expect(screen.getByTestId('preview')).toHaveTextContent('DOB'));
+    expect(requests.warning).not.toHaveBeenCalled();
   });
   it('blocks readiness and approval when compatibility fails instead of accepting an old preview', async () => {
     const ready = vi.fn();

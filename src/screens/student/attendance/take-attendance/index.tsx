@@ -6,11 +6,11 @@ import type { AcademicYear } from 'src/types/school';
 
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
+import { useState, useEffect } from 'react';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
 import { formatStr } from 'src/utils/format-time';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useState, useEffect } from 'react';
 import { studentPaths } from 'src/constants/student-menu';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { useGetYearByIdQuery } from 'src/redux/year/yearApi';
@@ -20,28 +20,17 @@ import ShakingTextField from 'src/components/shaking-text-field';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { Box, Paper, Stack, Button, Skeleton, TextField, Typography } from '@mui/material';
+import { Box, Paper, Stack, Button, TextField, Typography } from '@mui/material';
 import StudentDirectoryFilterFields from 'src/screens/student/records/student-directory-filter-fields';
 
 import { useDailyAttendance } from './use-daily-attendance';
-import AttendanceRegisterQueue from './attendance-register-queue';
+import AttendanceLoadingSkeleton from './attendance-loading-skeleton';
 
 const links = [
   { name: 'Student', href: studentPaths.dashboard },
   { name: 'Attendance', href: studentPaths.attendance.root },
   { name: 'Daily Attendance' },
 ];
-
-function AttendanceLoadingSkeleton({ label }: { label: string }) {
-  return (
-    <Stack role="status" aria-label={label} aria-busy spacing={1} sx={{ p: 2 }}>
-      <Skeleton variant="rounded" height={40} />
-      {Array.from({ length: 5 }, (_, index) => (
-        <Skeleton key={index} variant="rounded" height={44} />
-      ))}
-    </Stack>
-  );
-}
 
 function DailyAttendanceWorkspace({
   academicYearOverride,
@@ -450,17 +439,16 @@ function DailyAttendanceWorkspace({
   );
 }
 
-function AttendanceWorkspaceRoute() {
+export default function TakeAttendanceScreen() {
   const params = useSearchParams();
   const currentYear = useSelector((state: RootState) => state.globalState.currentYear);
-  const queue = params.get('dashboard') === 'pending-registers';
   const requestedYear = params.get('year');
   const [linkedYear, setLinkedYear] = useState<AcademicYear | undefined>(() =>
     currentYear?.id === requestedYear ? currentYear : undefined
   );
   const cachedYear = linkedYear?.id === requestedYear ? linkedYear : undefined;
   const globalYear = currentYear?.id === requestedYear ? currentYear : undefined;
-  const resolveYear = !queue && Boolean(requestedYear && !cachedYear && !globalYear);
+  const resolveYear = Boolean(requestedYear && !cachedYear && !globalYear);
   const year = useGetYearByIdQuery(requestedYear || '', { skip: !resolveYear });
   const effectiveYear =
     cachedYear ||
@@ -471,7 +459,7 @@ function AttendanceWorkspaceRoute() {
   useEffect(() => {
     if (effectiveYear && effectiveYear.id !== linkedYear?.id) setLinkedYear(effectiveYear);
   }, [effectiveYear, linkedYear?.id]);
-  if (!queue && requestedYear && !effectiveYear) {
+  if (requestedYear && !effectiveYear) {
     return (
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
         <CustomBreadcrumbs
@@ -494,29 +482,7 @@ function AttendanceWorkspaceRoute() {
       </Box>
     );
   }
-  return queue ? (
-    <AttendanceRegisterQueue />
-  ) : (
-    <DailyAttendanceWorkspace academicYearOverride={requestedYear ? effectiveYear : undefined} />
-  );
-}
-
-export default function TakeAttendanceScreen() {
   return (
-    <Suspense
-      fallback={
-        <Box sx={{ display: 'flex', flexDirection: 'column', height: 1, minHeight: 0 }}>
-          <CustomBreadcrumbs
-            heading="Daily Attendance"
-            description="Review students and record daily attendance."
-            descriptionDisplay="tooltip"
-            links={links}
-          />
-          <AttendanceLoadingSkeleton label="Loading daily attendance" />
-        </Box>
-      }
-    >
-      <AttendanceWorkspaceRoute />
-    </Suspense>
+    <DailyAttendanceWorkspace academicYearOverride={requestedYear ? effectiveYear : undefined} />
   );
 }

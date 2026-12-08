@@ -34,6 +34,7 @@ export const studentPaths = {
     applications: '/student/admissions/applications',
     decisionWorkspace: (id: string) => `/student/admissions/applications/${encodeURIComponent(id)}`,
     assessments: '/student/admissions/assessments',
+    reports: '/student/admissions/reports',
     settings: {
       root: '/student/admissions/settings/cycles',
       cycles: '/student/admissions/settings/cycles',
@@ -66,7 +67,6 @@ export const studentPaths = {
     directory: '/student/records/directory',
     birthdays: '/student/records/birthdays',
     houseManagement: '/student/records/houses',
-    changes: '/student/records/changes',
     documents: '/student/records/documents',
     transitions: '/student/records/transitions',
     reportWorkspace: '/student/records/reports',
@@ -113,11 +113,16 @@ export const studentPermissions = {
       `${defaultStudentPermissionName}Admissions.Workflows.View`,
       `${defaultStudentPermissionName}Admissions.Forms.View`,
       `${defaultStudentPermissionName}Admissions.Applicants.View`,
+      `${defaultStudentPermissionName}Admissions.Reports.View`,
     ],
     inquiries: `${defaultStudentPermissionName}Admissions.Inquiries.View`,
     applications: `${defaultStudentPermissionName}Admissions.Applications.View`,
     assessments: `${defaultStudentPermissionName}Admissions.Assessments.View`,
     applicants: `${defaultStudentPermissionName}Admissions.Applicants.View`,
+    reports: {
+      view: `${defaultStudentPermissionName}Admissions.Reports.View`,
+      generate: `${defaultStudentPermissionName}Admissions.Reports.Add`,
+    },
     settings: {
       root: [
         `${defaultStudentPermissionName}Admissions.View`,
@@ -328,6 +333,13 @@ const studentModule = () => ({
               _action: 'student-admissions-applications-all',
               permissionName: studentPermissions.enrollment.applications,
               icon: menuIconView('mdi:application-edit-outline'),
+            },
+            {
+              title: 'Reports',
+              path: studentPaths.enrollment.reports,
+              _action: 'student-admissions-reports',
+              permissionName: studentPermissions.enrollment.reports.view,
+              icon: menuIconView('mdi:file-chart-outline'),
             },
             {
               title: 'Settings',

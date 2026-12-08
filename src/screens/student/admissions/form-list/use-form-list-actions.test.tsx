@@ -395,6 +395,56 @@ describe('useFormListActions editor mode', () => {
     expect(navigation.push).toHaveBeenCalledTimes(2);
   });
 
+  it('opens a published form editing session using the new draft returned by the server', async () => {
+    const draft = {
+      id: 'v2',
+      version: 2,
+      purpose: 1,
+      status: 0,
+      concurrencyStamp: 'created',
+    } as AdmissionForm;
+    saving.version.mockReturnValueOnce({ unwrap: async () => draft });
+    const { result } = renderHook(() => useFormListActions());
+    await act(async () => {
+      await result.current.createVersion('v1');
+    });
+    expect(result.current.editing).toBe(draft);
+    expect(result.current.dialog.value).toBe(true);
+    expect(freshForm.load).not.toHaveBeenCalled();
+  });
+
+  it('resumes the existing draft when another staff member already created it', async () => {
+    saving.version.mockReturnValueOnce({
+      unwrap: async () => {
+        throw Object.assign(new Error('Draft already exists'), {
+          data: { errorCode: 'Admissions.FormDraftAlreadyExists', data: { DraftId: 'v2' } },
+        });
+      },
+    });
+    const { result } = renderHook(() => useFormListActions());
+    await act(async () => {
+      await result.current.createVersion('v1');
+    });
+    expect(result.current.editing?.id).toBe('v2');
+    expect(result.current.dialog.value).toBe(true);
+    expect(publication.publish).not.toHaveBeenCalled();
+  });
+
+  it('saves a version update for impact review before any publish request', async () => {
+    const draft = { id: 'v2', version: 2, status: 0, concurrencyStamp: 'saved' };
+    saving.update.mockReturnValue({ unwrap: async () => draft });
+    publication.validate.mockReturnValue({ unwrap: async () => ({ isValid: true, errors: [] }) });
+    const { result } = renderHook(() => useFormListActions());
+    await act(async () => {
+      await result.current.edit('v2');
+    });
+    await act(async () => {
+      await result.current.saveAndPublish({ purpose: 1 } as CreateUpdateAdmissionForm);
+    });
+    expect(result.current.pendingPublish).toBe(draft);
+    expect(publication.publish).not.toHaveBeenCalled();
+  });
+
   it('checks Inquiry minimum questions before creating a draft for Publish now', async () => {
     const { result } = renderHook(() => useFormListActions());
     await act(async () => {

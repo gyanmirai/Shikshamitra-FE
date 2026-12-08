@@ -22,6 +22,7 @@ import globalState from 'src/redux/globalState/globalSlice';
 import { clearCachedAuthSession } from 'src/redux/session-cache';
 import confirmPopup from 'src/redux/confirmPopup/confirmPopupSlice';
 import { defaultSettings } from 'src/components/settings/config-settings';
+import { LocalizationProvider } from 'src/components/Localization-provider/localization-provider';
 
 import StudentDashboard from './index';
 import {
@@ -61,8 +62,8 @@ vi.mock('next/navigation', async () => {
 });
 
 export function navigateAdmin(query: string) {
-  adminNavigation.query = query.replace(/^\?/, '');
-  adminNavigation.listeners.forEach((listener) => listener());
+  const search = query ? `?${query.replace(/^\?/, '')}` : '';
+  window.history.replaceState(null, '', `${adminNavigation.pathname}${search}`);
 }
 
 export const adminPermissions = [
@@ -70,7 +71,11 @@ export const adminPermissions = [
   ...[
     'Students.Onboarding.View',
     'Students.Records.Changes.View',
+    'Students.Records.Changes.Add',
+    'Students.Records.Birthdays.View',
+    'Students.Admissions.Inquiries.View',
     'Students.Admissions.Applications.View',
+    'Students.Admissions.Applications.Add',
     'Students.Attendance.LeaveAndAbsent.View',
     'ShikshaMitra.Module.Students.Onboarding',
   ].map((name) => ({ name, isGranted: true })),
@@ -82,6 +87,24 @@ export const adminContext = {
   displayName: 'School admin',
   links: [
     ...dashboardContext.links,
+    {
+      id: 'inquiries',
+      label: 'Admissions inquiries',
+      description: 'Follow up with prospective families.',
+      href: '/student/admissions/inquiries',
+      icon: 'mdi:comment-question-outline',
+      permission: 'Students.Admissions.Inquiries.View',
+      visibilityPermission: 'ShikshaMitra.Module.Students.Enrollment',
+    },
+    {
+      id: 'birthdays',
+      label: 'Student birthdays',
+      description: 'Student birthdays in scope.',
+      href: '/student/records/birthdays',
+      icon: 'mdi:cake-variant-outline',
+      permission: 'Students.Records.Birthdays.View',
+      visibilityPermission: 'ShikshaMitra.Module.Students.Records',
+    },
     {
       id: 'onboarding',
       label: 'Open Onboarding',
@@ -99,15 +122,6 @@ export const adminContext = {
       icon: 'mdi:application-edit-outline',
       permission: 'Students.Admissions.Applications.View',
       visibilityPermission: 'ShikshaMitra.Module.Students.Enrollment',
-    },
-    {
-      id: 'changes',
-      label: 'Record changes',
-      description: 'Review permitted changes.',
-      href: '/student/records/changes',
-      icon: 'mdi:account-edit-outline',
-      permission: 'Students.Records.Changes.View',
-      visibilityPermission: 'ShikshaMitra.Module.Students.Records',
     },
     {
       id: 'attendance',
@@ -142,7 +156,8 @@ export const adminOptions: StudentDashboardFilterOptions = {
 export const adminSection = (
   key: StudentDashboardSectionKey,
   year = 'year-1',
-  value = 111
+  value = 111,
+  attendanceDate = '2026-10-14'
 ): StudentModuleDashboardSection => ({
   key,
   academicYearId: year,
@@ -171,12 +186,20 @@ export const adminSection = (
               permission: 'Students.Onboarding.View',
             },
             {
-              id: 'applications',
-              label: 'Active applications',
+              id: 'pipeline',
+              label: 'Applications in pipeline',
               value: value ? 24 : 0,
               tone: 'neutral',
-              href: '/student/admissions/applications',
+              href: '/student/admissions/pipeline?dashboard=pipeline',
               permission: 'Students.Admissions.Applications.View',
+            },
+            {
+              id: 'openInquiries',
+              label: 'Open inquiries',
+              value: value ? 18 : 0,
+              tone: 'neutral',
+              href: '/student/admissions/inquiries?dashboard=open-inquiries',
+              permission: 'Students.Admissions.Inquiries.View',
             },
             {
               id: 'attention',
@@ -188,6 +211,43 @@ export const adminSection = (
             },
           ]
         : [],
+  pipelineStages:
+    key === 'admissions' && value
+      ? [
+          { id: 'registration', label: 'Registration', value: 16 },
+          { id: 'documents', label: 'Documents', value: 5 },
+          { id: 'document-review', label: ' documents ', value: 3 },
+          { id: 'review', label: 'Application review', value: 0 },
+          { id: 'assessment', label: 'Assessment', value: 0 },
+          { id: 'offer', label: 'Offer', value: 0 },
+        ]
+      : [],
+  admissionWorkflows:
+    key === 'admissions' && value
+      ? [
+          {
+            id: 'primary-workflow',
+            name: 'Primary admissions',
+            version: 1,
+            stages: [
+              { id: 'registration', label: 'Registration', value: 16 },
+              { id: 'documents', label: 'Documents', value: 2 },
+              { id: 'review', label: 'Application review', value: 0 },
+              { id: 'documents-later', label: ' documents ', value: 3 },
+            ],
+          },
+          {
+            id: 'secondary-workflow',
+            name: 'Secondary admissions',
+            version: 1,
+            stages: [
+              { id: 'assessment', label: 'Assessment', value: 0 },
+              { id: 'document-review', label: ' documents ', value: 3 },
+              { id: 'offer', label: 'Offer', value: 0 },
+            ],
+          },
+        ]
+      : [],
   classStrength:
     key === 'records' && value
       ? [
@@ -232,29 +292,18 @@ export const adminSection = (
       : [],
   attentionTotalCount: key === 'admissions' && value ? 21 : 0,
   workGroups:
-    key === 'records'
+    key === 'admissions'
       ? [
           {
-            id: 'recordApprovals',
-            label: 'Record changes awaiting approval',
-            value: value ? 3 : 0,
+            id: 'admissionDecisions',
+            label: 'Admission decisions pending',
+            value: value ? 4 : 0,
             tone: 'warning',
-            href: '/student/records/changes?dashboardPreset=actionable',
-            permission: 'Students.Records.Changes.View',
+            href: '/student/admissions/applications?dashboardPreset=decisions',
+            permission: 'Students.Admissions.Applications.View',
           },
         ]
-      : key === 'admissions'
-        ? [
-            {
-              id: 'admissionDecisions',
-              label: 'Admission decisions pending',
-              value: value ? 4 : 0,
-              tone: 'warning',
-              href: '/student/admissions/applications?dashboardPreset=decisions',
-              permission: 'Students.Admissions.Applications.View',
-            },
-          ]
-        : [],
+      : [],
   onboardingTasks:
     key === 'admissions'
       ? [
@@ -271,7 +320,8 @@ export const adminSection = (
   attendanceToday:
     key === 'attendance'
       ? {
-          schoolDate: '2026-10-14',
+          schoolDate: attendanceDate,
+          schoolToday: '2026-10-14',
           timeZone: 'Asia/Kolkata',
           availability: value ? 'available' : 'noExpected',
           provisional: false,
@@ -280,7 +330,8 @@ export const adminSection = (
           draft: value ? 1 : 0,
           submitted: value ? 7 : 0,
           review: 0,
-          href: '/student/attendance/take-attendance?date=2026-10-14&view=pending',
+          href: `/student/attendance/take-attendance?date=${attendanceDate}&view=pending`,
+          missingHref: `/student/attendance/take-attendance?date=${attendanceDate}&view=pending&status=missing`,
         }
       : null,
 });
@@ -317,7 +368,14 @@ const theme = createTheme(defaultSettings);
 
 beforeEach(() => {
   adminRequests.length = 0;
-  adminNavigation.query = '';
+  const replaceState = window.history.replaceState.bind(window.history);
+  // Mirror the App Router's native history integration in jsdom.
+  vi.spyOn(window.history, 'replaceState').mockImplementation((state, unused, url) => {
+    replaceState(state, unused, url);
+    adminNavigation.query = window.location.search.slice(1);
+    adminNavigation.listeners.forEach((listener) => listener());
+  });
+  navigateAdmin('');
   adminNavigation.replace
     .mockReset()
     .mockImplementation((href: string) => navigateAdmin(new URL(href, 'http://localhost').search));
@@ -339,12 +397,74 @@ beforeEach(() => {
     }),
     http.get('*/api/students/dashboard/sections/:section', ({ params, request }) => {
       record(request);
+      const query = new URL(request.url).searchParams;
       return HttpResponse.json({
         data: adminSection(
           String(params.section) as StudentDashboardSectionKey,
-          new URL(request.url).searchParams.get('academicYearId') ?? ''
+          query.get('academicYearId') ?? '',
+          111,
+          query.get('date') ?? undefined
         ),
       });
+    }),
+    http.get('*/api/students/dashboard/class-strength', ({ request }) => {
+      record(request);
+      const secondPage = new URL(request.url).searchParams.get('skipCount') === '4';
+      const items = secondPage
+        ? [
+            {
+              standardId: null,
+              className: 'Unassigned class',
+              boys: null,
+              girls: null,
+              notRecorded: null,
+              otherRecorded: null,
+              totalStudents: 4,
+            },
+          ]
+        : [
+            {
+              standardId: 'class-5',
+              className: 'Class 5',
+              boys: 56,
+              girls: 52,
+              notRecorded: 2,
+              otherRecorded: 1,
+              totalStudents: 111,
+            },
+            {
+              standardId: 'class-6',
+              className: 'Class 6',
+              boys: 5,
+              girls: 4,
+              notRecorded: 0,
+              otherRecorded: 0,
+              totalStudents: 9,
+            },
+            {
+              standardId: 'class-7',
+              className: 'Class 7',
+              boys: 7,
+              girls: 6,
+              notRecorded: 0,
+              otherRecorded: 0,
+              totalStudents: 13,
+            },
+            {
+              standardId: 'class-8',
+              className: 'Class 8',
+              boys: 14,
+              girls: 11,
+              notRecorded: 1,
+              otherRecorded: 0,
+              totalStudents: 26,
+            },
+          ];
+      return HttpResponse.json({ totalCount: 5, items });
+    }),
+    http.get('*/api/students/records/birthdays', ({ request }) => {
+      record(request);
+      return HttpResponse.json({ totalCount: 0, items: [] });
     })
   );
 });
@@ -356,18 +476,21 @@ afterEach(async () => {
   store.dispatch(api.util.resetApiState());
   clearCachedAuthSession();
   toast.dismiss();
+  vi.mocked(window.history.replaceState).mockRestore();
 });
 
 export function mountAdmin(permissions = adminPermissions, query = '') {
-  adminNavigation.query = query;
+  navigateAdmin(query);
   store = createAdminStore(permissions);
   const Wrapper = ({ children }: PropsWithChildren) => (
     <ThemeProvider theme={theme}>
       <SessionProvider session={session} refetchOnWindowFocus={false}>
-        <Provider store={store}>
-          <Snackbar />
-          {children}
-        </Provider>
+        <LocalizationProvider>
+          <Provider store={store}>
+            <Snackbar />
+            {children}
+          </Provider>
+        </LocalizationProvider>
       </SessionProvider>
     </ThemeProvider>
   );

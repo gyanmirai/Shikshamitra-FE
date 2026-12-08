@@ -30,6 +30,14 @@ Admission-owned navigation, headings, breadcrumbs, fixed field labels, actions, 
 
 Document presets keep their original saved default names separately from display labels. Parent-message event labels likewise keep their original template identities and default subjects, so existing Communication templates remain editable without creating differently named copies.
 
+## Admissions Reports
+
+Open **Student → Admissions → Reports** to see the reports you have generated. Use **Generate report** and choose Inquiry Register and Follow-ups, Application Register and Pending Actions, Admission Decisions and Finalization, Document Verification, or Admission Activity Overview. The picker shows the available report types and filters for your access. Set the class or other scope and report filters, then open **Preview**.
+
+Staff with preview access can open the picker through **Preview report**. Staff with generation access can search or sort in the preview and choose **Queue Excel export**. The export uses all matching rows. Return to the history to see progress, download a ready file, or reopen saved filters. A failed or expired job can be generated again after reviewing the saved scope.
+
+History search, report type, sorting, and pagination stay in the URL when you open the picker or return with Back. Queueing an export opens the first history page with the newest jobs and clears the previous search and filters. The picker view can be reopened directly from its URL. In-progress filters and saved-job selections stay in the open picker.
+
 ## Admission Gender choices and publish recovery
 
 Inquiry and Registration templates, configured runtime choices, direct Registration, Applicant profile and Student Records support canonical **Male**, **Female** and **Other**. System Gender choices keep their stored values while staff edit labels or translations; custom choice fields retain their own values. The existing choice editor offers only missing supported Gender choices. Published forms keep their configured choices and translations.
@@ -38,7 +46,7 @@ The known unpublished `OPTION_3` / `Other` editor mistake is repaired when savin
 
 Editing or reopening a draft opens the editor with a Form Details skeleton. The fields become available after the fresh form response arrives. If Save and publish saves the draft but publication fails, the editor retains the entered values and current step and adopts the acknowledged draft revision. Save draft or Publish now can then retry without creating another form or sending the previous stamp. A newer same-ID background response does not replace the open editing snapshot. Genuine concurrent changes remain blocked and use the standard error toast with close/reopen guidance.
 
-Table Publish opens the standard confirmation. Confirming checks the saved draft and publishes it if ready. When validation blocks publication, the shared toast explains what needs to change. Select **Edit draft** in the toast to open that draft.
+For the first version, **Publish** in the table opens the standard confirmation. Confirming checks the saved draft and publishes it if ready. When validation blocks publication, the shared toast explains what needs to change. Select **Edit draft** in the toast to open that draft. Subsequent versions use **Review changes** and **Save and apply**.
 
 ## Correct an application before finalization
 
@@ -131,7 +139,9 @@ History compares the older saved version to the newer one and shows both version
 
 The table Publish action and the form builder explain when a draft matches the latest published version. The notice names that version, and the builder still offers **Save draft**. In the table, **Edit draft** opens the form to make changes.
 
-**New Version** opens a confirmation naming the published form and source version. Choose **Create Version** to create an editable draft, or **Cancel** to return to the list.
+**Edit form** on a published form opens its existing draft or creates one. **Edit stages** opens the versioning flow for a published admission stage. Saving a draft keeps the current version live.
+
+For version updates, **Review changes** shows **What happens next** and **View class breakdown** above the **What changed** table. The change table lists additions, removals and before/after settings. Open **View class breakdown** to see the new version and counts of saved inquiries, applications in progress and admitted students for each linked offering and assigned version. A closed offering shows whether its existing version stays in place or its profile layout changes. **Save and apply** submits the reviewed update for all linked offerings together. A blocker on any offering prevents confirmation. A rejected update reloads the preview. Publishing the first version uses the existing Publish action.
 
 Version comparisons share the form cache tag, so saving a draft invalidates an earlier comparison for the same two versions. Reopening History and comparing again uses the saved definition without requiring a page reload.
 
@@ -148,8 +158,7 @@ Each section header opens a shared popover with icon-only Edit and Delete action
 Create workflow offers only Standard admission and Blank workflow. The template replacement drawer offers Standard admission; Blank remains available through the existing guarded workflow-details selection. Post-Inquiry Admission is no longer offered for new selections. Historical template definitions remain readable, and removing this choice does not replace any saved stages, routes or published versions. Inquiry conversion remains staff-controlled through Interested → Start Application; direct Registration and existing form selection, dirty-change confirmation and backend graph validation are unchanged.
 
 The workflow list shows each row's version and status beneath its name so same-name immutable
-versions remain distinguishable. **Create New Version** asks for confirmation and shows progress in the dialog control. Repeating the action when a family already has a
-pending version shows an inline recovery message with **Open Draft**.
+versions remain distinguishable. **Edit stages** asks for confirmation and opens the editing draft. If another staff member already created a draft in this family, the same draft opens.
 
 The workflow list offers 10, 25, 50, or 100 rows per page. **Created At** is available in **Columns**. Created From and Created To match the version's creation timestamp across full local calendar days, and either date can be used alone. Applied status, version, usage, and dates appear as removable chips. Both filter Clear actions reset the applied filters.
 
@@ -162,6 +171,8 @@ On an eligible Student Profile, **App Access** sits below **Student Details**. A
 1. New Inquiry forms include First name, optional Last name, Parent name, Parent contact number, Parent email and Relationship to student, whose choices are Father, Mother or Guardian. The runtime renders the published definition without injecting questions. Draft saves remain available; publication validates mappings and reachable contact paths. Older published forms retain their saved definition and safe legacy mappings.
 2. Selecting Guardian in staff intake or a new family main-contact transition opens the shared confirmation dialog: neither parent handles school-contact responsibility. There is no parents-unavailable checkbox. Cancel preserves the prior selection; confirmation does not submit the form. Role changes clear the previous generic adult details rather than relabeling that adult. Public Guardian capture remains pending school confirmation and cannot advance until staff confirms it. Optional other-parent/guardian profiles and existing saved Guardian selections remain separate from this new-transition guard.
 3. In Student Profile → **Details**, authorized staff can update eligible family fields included in the retained Registration form. For a single stepped form, the desktop stepper and fields scroll independently, and narrow screens place the horizontal stepper above the fields. **Back** and **Next** stay below the field scroll area. **Save** and **Cancel** appear in the form footer when a field differs from its saved value. When there are valid edits, **Save** opens a confirmation that requires a reason. Confirming records the reason and changes in History. App access is managed separately.
+
+When an offering adopts an updated Registration form, **Details** displays that offering's layout for each admission source. A missing, editable required answer shows **Pending**, with a link to the first missing field. Staff can save a different valid edit with a reason. **Previous Details** contains read-only answers to removed questions, and **History** retains the original admission submission.
 4. App Login suggests the exact existing linked adult, then the recorded contact/default parent. In the App Login drawer, staff selects the saved adult and explicitly grants app access through the send action. In the setup workspace, staff confirms adult app access before sending credentials. Choosing the main school contact does not grant access or change an existing account. A guardian can be chosen instead of a new sibling-parent handoff only through the explicit case authorisation.
 5. Compose Inquiry communication shows the selected person's name, relationship and own destinations. The visible selected-role email owns its value, including intentional clears; otherwise the generic primary-contact email is used. Hidden/opposite-parent fields never supply destinations. Existing parent account links and passwords are preserved, and credential sending remains explicit.
 
@@ -643,13 +654,11 @@ Historical definitions and captured answers retain their saved schema when read.
 
 | Builder context                    | Initial core controls                                                                                                             | Editing and reuse                                                                                            |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Inquiry                            | Required First name, Parent name, Parent contact number, Parent email and Relationship to student; permanently optional Last name | Labels/translations are editable; type, binding, requiredness and removal are protected.                     |
+| Inquiry                            | Required First name, Parent name, Parent contact number, Parent email and Relationship to student; permanently optional Last name | System-owned settings, labels, translations and positions are locked. |
 | Registration without Inquiry reuse | Required First name, Parent name, Parent contact number, Parent email, Date of birth and Gender; permanently optional Last name   | Existing direct-entry parent/guardian responsibility selection remains separate from configured form fields. |
 | Registration with Inquiry reuse    | Source Inquiry controls first, with Registration Date of birth/Gender when not supplied by the source                             | Source labels, rules, sections, grid and order stay locked; equivalent local controls are suppressed.        |
 
-Core controls remain editable for applicants and can be reordered or moved into always-visible, nonrepeatable sections in their owning builder.
-They cannot be deleted directly or through a parent section/step; other questions can be added to the same sections.
-Edited labels and translations survive save/reopen and participate in draft replacement protection.
+Applicants can answer core fields normally. In the builder, core fields display a lock and retain their saved labels, translations, rules and positions. Their containing section or step cannot be moved or removed if it would change a protected position. Staff can add and edit school-managed questions in the same section.
 Required runtime feedback uses the displayed field label, while optional Last name remains optional.
 Direct Registration requires Parent email for a version-1 offering and retains the historical optional-email behavior otherwise.
 
@@ -667,7 +676,7 @@ Reused Inquiry questions retain source locks, and public Inquiry options remain 
 
 Registration drafts can enable **Include in Registration** and preview a compatible exact Inquiry version before choosing **Allow these questions**. **Reuse Inquiry Questions** offers one picker for published choices, saved approvals, scoped Offering connections and retained captured versions. Connection metadata retains the existing View and usage permission gates. A retained Archived version is available only through scoped captured history or a previously published Registration-family approval. **Load more Inquiry versions** keeps retained choices reachable; published choices page through the searchable picker. Previewing or approving a source does not change routing. The Offering still selects Inquiry and its workflow supplies Registration.
 
-The Registration builder groups source selection under **Reuse Inquiry Questions**, with one **Preview Inquiry form** picker for published and retained exact versions. **Allow these questions** approves that version for Registration; previewing a compatible source does not require approval or change the approval gates for saving. Staff can turn reuse off in the draft and turn it back on with the same approvals. **More options** beside the picker contains **Check again** and **Reset question adjustments**, with direct retry after failed checks.
+The Registration builder groups source selection under **Reuse Inquiry Questions**, with one **Preview Inquiry form** picker for published and retained exact versions. **Allow these questions** approves that version for Registration; previewing a compatible source does not require approval or change the approval gates for saving. Staff can turn reuse off in the draft and turn it back on with the same approvals. When a compatibility check finds issues, one warning toast lists them. Use **Check again** to rerun the check. **More options** beside the picker also contains **Reset question adjustments**.
 
 New Registration versions use the Registration layout in Build, Preview, Review, applicant forms and print. Inherited Inquiry sections appear first in the first Registration step. A single-page Registration stays together even when the Inquiry uses a stepper. Source section headings, labels, rules and question order remain locked. Selecting another Inquiry opens its first inherited section. **Add step** is available from a single-page draft and groups its own sections into Step 1 before adding the next step. Registration can confirm equivalent custom questions without changing the source. Previously published versions and frozen application definitions keep their saved grouping.
 
@@ -889,6 +898,9 @@ The selected date range, filters, search and page survive reload and Back. Filte
 
 The Division filter has an info icon when a class must be selected first. Birthdays, the certificate roster, and issued I-card history use the same filter help. On Student List, a failed request offers Retry in a toast, and access denial remains visible in the table.
 
+**Details Pending** appears under **Active** when a student has an editable, required detail missing in the applied Registration layout. Open the badge to focus the first pending field in **Details**. Once the remaining details are saved, the badge clears from Student List.
+Staff who can update those details can select **Details Pending** from the **Status** column filter. The filter keeps the current academic selections and search and shows matching students across the whole list.
+
 ### Find an activated student and review the record
 
 1. Complete configured Admissions and finalize to create or link the permanent Student and its Onboarding case.
@@ -900,9 +912,9 @@ The Division filter has an info icon when a class must be selected first. Birthd
 5. Click a row or Student name, or use the row's keyboard action, to open the profile; there is no separate View icon. Overview shows permanent identity, selected-year placement and linked admission/onboarding milestones.
 6. Use Details, Documents or History without losing list context; related school/service views remain reachable through Related.
 
-Active students with a blank permanent GR can use **Assign GR Number** from the profile with Records Changes access. Auto previews the next free number from the matching published series. Manual restores a verified school-register number and requires a register reference. Both require a reason and independent review in **Changes & Approvals**. The profile shows the number only after the request is applied. If a number becomes unavailable during review, start a new request with a fresh preview or verified register value.
+Active students with a blank permanent GR can use **Assign GR Number** from the profile with Records Changes access. Auto previews the next free number from the matching published series. Manual restores a verified school-register number and requires a register reference. Both require a reason and independent review. Use **View GR number request** on the profile or open the request from **History**. The profile shows the number after the request is applied. If a number becomes unavailable during review, start a new request with a fresh preview or verified register value.
 
-From **Onboarding → Student Setup → Division**, authorized staff can choose **Change division** for an eligible enrolled student. Choose another division in the same class and give a reason. The academic year, class and existing roll number stay the same. Existing placement requests and decisions are available in **Changes & Approvals**.
+From **Onboarding → Student Setup → Division**, authorized staff can choose **Change division** for an eligible enrolled student. Choose another division in the same class and give a reason. The academic year, class and existing roll number stay the same. Existing placement requests and decisions are available in the student's **History** tab.
 
 Activated students remain discoverable while credential preparation or email work is pending in Onboarding.
 Former students retain their permanent identity and selected-year history.
@@ -1068,22 +1080,30 @@ See the [backend Student rules](../../../Shikshamitra-BE/docs/modules/student/pr
 ## Student dashboard
 
 1. Open Dashboard from the Student menu with its exact View grant. The existing Student header supplies the academic year.
-2. Wait for server-confirmed identity, role mode, academic scope and permitted destinations. Admin uses the operations workspace; leadership, teacher and common staff retain their existing shared views. Permissions and scope determine access in every mode.
+2. Wait for server-confirmed identity, role mode, academic scope and permitted destinations. Admin and Principal have dedicated dashboard views. Other leadership roles, teachers and common staff use the shared view. Permissions and scope determine access in every mode.
 3. Read available Student records, Admissions & student setup, and Attendance & leave sections. Each section has its own loading, error, retry and update time. A failed section does not block the others.
 4. Scan Needs attention for setup requiring review, ready-to-activate students, attendance drafts and pending leave requests. This queue uses permitted positive counts and follows role priority; failed reads mark it incomplete. It does not invent an overall health score.
-5. In the shared non-admin view, review Student population and Attendance registers doughnuts, then Class strength and Admissions workload bars. Charts show the selected year and scope; register submission is not a student attendance percentage, and setup states overlap within unfinished cases. Graph value links open existing permitted workspaces. Non-empty charts mount near the viewport through the shared chart implementation; all graphs share the same three reads as the summary cards. The existing class-strength expansion remains available.
+5. In the shared view, review Student population and Attendance registers doughnuts, then Class strength and Admissions workload bars. Charts show the selected year and scope. Register submissions count saved registers, and setup states overlap within unfinished cases. Graph value links open existing permitted workspaces. Non-empty charts mount near the viewport through the shared chart implementation and use the same three reads as the summary cards. The class-strength expansion remains available.
 6. Use Refresh dashboard to repeat live reads. Switching academic years clears previous-year metrics, priorities and chart values immediately. Missing access, missing year and empty data have explicit states. Follow Quick links into other permitted workspaces; section spacing, breadcrumbs and `DashboardSectionCard` match the academic dashboard.
 
 Verified Student/Parent-only identities see only their linked student names and relationships. Staff reports and directory links are withheld for this portal context. The current frontend has no independent student-self dashboard destination to invent; personal Attendance percentages remain owned by established reports/API surfaces. Mixed staff/portal roles retain staff permission and scope handling.
 
 ### Admin operations workspace
 
-1. Choose Board, Medium and Class; Division becomes selectable after Class. Parent changes clear dependent filters. URL scope is restored on reload/back navigation, and changing academic year clears the previous hierarchy. Invalid/unavailable URL filters block summary reads and offer Clear filters.
-2. Review the compact overview, bounded student setup attention preview, permitted decisions/follow-ups, pending Onboarding tasks, expandable Class → Division counts and today's register submission summary. All widgets share one read per permitted section; errors remain local to their source section.
-3. Open the exact scoped queue or setup case. Dashboard links carry an explicit year and population preset so destination defaults cannot silently narrow an all-board/all-medium population. Decisions and mutations stay in their owning workspace.
-4. Open pending registers to see a paginated class/division register queue, then open the existing dated register. The Attendance view resolves a linked year without changing the global header's context or restoring a different year's draft.
-5. Treat provisional Attendance separately from confirmed completeness. Outside-year dates and days with no expected registers are explicit states; submitted-register counts are not student attendance percentages. Overlapping setup task groups are never summed into a total.
-6. Open the heading information controls for helper text and the Attendance school date/time zone. The compact filter row keeps its field labels and values without the scope/freshness footer; Division help remains keyboard-accessible while the field is disabled. Successful empty queues use the shared illustrated empty state, while loading, unavailable data and provisional warnings retain their own visible treatment.
+1. Choose Board, Medium and Class; Division becomes selectable after Class. The page header and academic filters stay together at the top while the dashboard scrolls. Parent changes clear dependent filters. URL scope is restored on reload/back navigation, and changing academic year clears the previous hierarchy. Invalid/unavailable URL filters block summary reads and offer Clear filters.
+2. Scan Open inquiries, Applications in pipeline, Setup pending and Active students. Needs attention shows Admission decisions, Student setup and Attendance registers. Open a permitted queue from its row. Review an admission decision in the applicant's details.
+3. Use the Attendance date picker to move between months and select a day. **Open pending registers** includes missing, draft and submitted registers requiring review for that day. **Open registers** in Needs attention carries the same date and shows only Not started. Dates outside the selected academic year and days with no expected registers show an empty state.
+4. Review **Admission Stages** and **Today's birthdays**. Admission Stages lists the selected workflow's stages in Settings order, combines counts for matching stage names, and includes zero counts. When multiple workflows apply, the **Workflow** dropdown starts with the first available workflow and lets you switch between them. The separate Pipeline summary still opens the Pipeline. Use **Birthday dates** to apply a range or return to Today. **Show more** opens the Birthday roster with the same dates, year and hierarchy.
+5. Read the Class-wise strength table and its Boys, Girls, Not recorded and Total students columns. Open **View students** in the Action column to see active enrollments for that class in the selected academic scope. The Unassigned class total has no class-specific Directory filter. The top Active students card follows the permanent Directory definition, which can also include eligible historical enrollments.
+6. Use **Refresh** to reload the permitted reads and retain the filter selections. Sections show independent loading and retry states. Division help stays keyboard accessible while the field is disabled.
+
+### Principal Student Dashboard
+
+1. Choose a permitted Board, Medium, Class and Division. The breadcrumb and filters stay in place as the dashboard scrolls.
+2. Open the scoped Inquiry, Pipeline, Setup pending or Ready for activation list from a summary card. Ready for activation is part of Setup pending.
+3. Pick a date in **Today’s Attendance**. Present, Absent and On approved leave count students recorded in submitted registers. **View registers** lists all expected registers for the selected date and filters. Open a register where the existing attendance rules allow it.
+4. Open pending leave requests, available admission decisions or overdue student setup from **Needs attention**. Decisions are made in their existing workspaces.
+5. Use the **Class-wise strength** action to open the active-enrollment Student List for a class. The header count and **Student list** action use the full selected cohort.
 
 ## Applicant 360 compact verification and assessment actions (2026-10-10)
 
@@ -1102,7 +1122,7 @@ An empty fee candidate list shows the shared empty state, a short class/year exp
 Credentials uses the selected Father, Mother or Other guardian's saved profile email; the Recipient selector is shown only when a choice is needed and includes the saved email beside each parent. A single saved parent email is selected automatically, including a contact-only profile whose structured name is not captured. Form-only custom answers do not establish a credential recipient; use the corresponding Student record field binding.
 The App Login email-only editor above is the normal Student/Father/Mother path. Historical generic-guardian accounts and wider account-owner/contact repairs retain Correct saved profile email through the normal audited Records change flow for authorized Records editors.
 If the backend reports `Students:Records:OnboardingIncomplete`, the correction dialog explains the activation prerequisite instead of presenting a generic load error and ineffective retry. It does not bypass Records eligibility.
-If review is required, follow Review correction in Changes & Approvals and wait for a different authorized reviewer.
+For a missing or invalid saved family email, open **Student Profile → Details → Family** and use **Add email** or **Correct email** for that person. After a correction is submitted, **View request** opens the original request in **History** for independent review. Staff with Records correction access who lack Student List access can use the same correction and review from App Login.
 Refresh after the change is applied, review the correct recipient and use Send Credentials.
 The account owner verifies their own mailbox and chooses a password through the secure setup link; staff do not attest mailbox verification in this form.
 

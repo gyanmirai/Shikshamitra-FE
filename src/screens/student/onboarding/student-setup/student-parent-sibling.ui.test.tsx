@@ -51,7 +51,6 @@ vi.mock('src/components/custom-select', () => ({
     </>
   ),
 }));
-vi.mock('./guardian-profile-email-dialog', () => ({ default: () => null }));
 vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
   useGetStudentOnboardingCredentialsQuery: () => ({
     currentData: state.workspace,

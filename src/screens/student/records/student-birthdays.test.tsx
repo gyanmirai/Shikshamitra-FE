@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   year: 'year1',
   permissions: [] as { name: string; isGranted: boolean }[],
   options: {} as Record<string, unknown>,
+  optionsInput: {} as Record<string, unknown>,
   optionsSkip: false,
   query: {} as Record<string, unknown>,
   queryInput: {} as Record<string, unknown>,
@@ -80,7 +81,13 @@ vi.mock('src/components/custom-breadcrumbs', () => ({
 }));
 
 vi.mock('src/components/custom-date-range-picker', () => ({
-  CustomDateRangePicker: ({ label, helperText, value, shortcuts, onChange }: DateRangePickerProps) => (
+  CustomDateRangePicker: ({
+    label,
+    helperText,
+    value,
+    shortcuts,
+    onChange,
+  }: DateRangePickerProps) => (
     <div>
       {label} {helperText}
       <output aria-label="Selected birthday range">
@@ -96,7 +103,11 @@ vi.mock('src/components/custom-date-range-picker', () => ({
 }));
 
 vi.mock('src/redux/student/records/student-birthdays-api', () => ({
-  useGetStudentBirthdayOptionsQuery: (_: unknown, { skip }: { skip: boolean }) => {
+  useGetStudentBirthdayOptionsQuery: (
+    input: Record<string, unknown>,
+    { skip }: { skip: boolean }
+  ) => {
+    mocks.optionsInput = input;
     mocks.optionsSkip = skip;
     return mocks.options;
   },
@@ -342,6 +353,50 @@ describe('Student Birthday workspace', () => {
       { scroll: false }
     );
     expect(screen.queryByText('Diya Patel')).toBeNull();
+  });
+
+  it('keeps the linked year and all-permitted scope from the dashboard', () => {
+    mocks.params = new URLSearchParams('dashboard=birthdays&year=year0');
+    renderBirthdays();
+    expect(mocks.replace).not.toHaveBeenCalled();
+    expect(mocks.querySkip).toBe(false);
+    expect(mocks.queryInput).toMatchObject({
+      academicYearId: 'year0',
+      boardId: undefined,
+      mediumId: undefined,
+      period: 'today',
+    });
+  });
+
+  it('keeps a dashboard class and division even without explicit board or medium', () => {
+    mocks.params = new URLSearchParams(
+      'dashboard=birthdays&year=year1&class=class1&division=division1'
+    );
+    renderBirthdays();
+    expect(mocks.querySkip).toBe(false);
+    expect(mocks.queryInput).toMatchObject({
+      academicYearId: 'year1',
+      boardId: undefined,
+      mediumId: undefined,
+      standardId: 'class1',
+      divisionId: 'division1',
+      period: 'today',
+    });
+  });
+
+  it('keeps the Class Teacher birthday preset restricted to assigned classes', () => {
+    mocks.params = new URLSearchParams(
+      'dashboard=birthdays&assignedOnly=1&year=year1&period=next7Days'
+    );
+    renderBirthdays();
+    expect(mocks.optionsInput).toMatchObject({ academicYearId: 'year1', assignedOnly: true });
+    expect(mocks.queryInput).toMatchObject({
+      academicYearId: 'year1',
+      assignedOnly: true,
+      period: 'next7Days',
+      boardId: undefined,
+      divisionId: undefined,
+    });
   });
 
   it('skips both reads when Birthday View is missing', () => {

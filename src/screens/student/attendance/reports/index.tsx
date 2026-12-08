@@ -31,6 +31,11 @@ export default function AttendanceReportScreen() {
   );
   const { startDate, endDate } = range;
   const belowTargetOnly = context.params.get('belowTarget') === '1';
+  const assignedClassesOnly = context.params.get('assignedOnly') === '1';
+  const requestedBoard = context.params.get('board') || undefined;
+  const requestedMedium = context.params.get('medium') || undefined;
+  const requestedClass = context.params.get('class') || undefined;
+  const requestedDivision = context.params.get('division') || undefined;
   const page = Math.max(0, Number(context.params.get('page')) || 0);
   const valid = isAttendanceRange(startDate, endDate);
   const hasLinkedYear = reportYear.isLinked;
@@ -39,12 +44,22 @@ export default function AttendanceReportScreen() {
     ((context.params.get('class') && !context.standardId) ||
       (context.params.get('division') && !context.divisionId))
   );
-  const hasScope = Boolean(
-    context.currentYear?.id && context.currentBoard?.id && context.currentMedium?.id &&
-    !invalidLinkedPlacement
-  );
+  const assignedFiltersResolved =
+    (!requestedBoard || requestedBoard === context.currentBoard?.id) &&
+    (!requestedMedium || requestedMedium === context.currentMedium?.id) &&
+    (!requestedClass || requestedClass === context.standardId) &&
+    (!requestedDivision || requestedDivision === context.divisionId);
+  const hasScope = Boolean(context.currentYear?.id && (assignedClassesOnly
+    ? assignedFiltersResolved
+    : context.currentBoard?.id && context.currentMedium?.id && !invalidLinkedPlacement));
   const loadingScope = reportYear.isLoading || context.isScopeLoading;
-  const linkedAiScope = hasLinkedYear && hasScope ? {
+  const assignedClassLabel = assignedClassesOnly && requestedClass
+    ? context.standards.find(({ id }) => id === context.standardId)?.name
+    : undefined;
+  const assignedDivisionLabel = assignedClassesOnly && requestedDivision
+    ? context.divisions.find(({ id }) => id === context.divisionId)?.name
+    : undefined;
+  const linkedAiScope = hasLinkedYear && hasScope && !assignedClassesOnly ? {
     currentYear: context.currentYear,
     currentBoard: context.currentBoard,
     currentMedium: context.currentMedium,
@@ -52,13 +67,14 @@ export default function AttendanceReportScreen() {
   const query = useGetAttendanceRegisterQuery(
     {
       academicYearId: context.currentYear?.id ?? '',
-      boardId: context.currentBoard?.id,
-      educationMediumId: context.currentMedium?.id,
+      boardId: assignedClassesOnly ? requestedBoard : context.currentBoard?.id,
+      educationMediumId: assignedClassesOnly ? requestedMedium : context.currentMedium?.id,
       standardId: context.standardId || undefined,
       divisionId: context.divisionId || undefined,
       startDate,
       endDate,
       belowTargetOnly,
+      ...(assignedClassesOnly ? { assignedClassesOnly: true } : {}),
       skipCount: page * 50,
       maxResultCount: 50,
     },
@@ -90,7 +106,7 @@ export default function AttendanceReportScreen() {
           { name: 'Attendance', href: '/student/attendance/take-attendance' },
           { name: 'Reports' },
         ]}
-        action={(!hasLinkedYear || linkedAiScope) && (
+        action={!assignedClassesOnly && (!hasLinkedYear || linkedAiScope) && (
           <AttendanceAiReportButton
             key={linkedAiScope && [context.currentYear?.id, context.currentBoard?.id, context.currentMedium?.id].join('/')}
             academicContext={linkedAiScope}
@@ -100,7 +116,11 @@ export default function AttendanceReportScreen() {
       {reportYear.override && context.currentYear && (
         <Typography variant="body2">Academic year {context.currentYear.name}</Typography>
       )}
-      <AttendanceClassFilters context={context} />
+      {assignedClassesOnly ? (
+        <Typography variant="body2">
+          {[assignedClassLabel || 'My assigned classes', assignedDivisionLabel].filter(Boolean).join(' · ')}
+        </Typography>
+      ) : <AttendanceClassFilters context={context} />}
       <AttendanceReportFilters
         range={range}
         belowTargetOnly={belowTargetOnly}
@@ -120,7 +140,7 @@ export default function AttendanceReportScreen() {
           presentation="inline"
           severity="info"
         >
-          {invalidLinkedPlacement
+          {invalidLinkedPlacement || assignedClassesOnly
             ? 'The class or division in this link is unavailable.'
             : 'Select a board and medium to view attendance.'}
         </StudentFeedback>

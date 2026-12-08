@@ -4,6 +4,7 @@ import { validateAdmissionInquiry } from '../admission-inquiry-model';
 import { getDynamicAdmissionValidationErrors } from '../admission-form-validation';
 import { getSystemAdmissionFormTemplate } from './admission-form-template-catalog';
 import {
+  admissionFormSchema,
   getAdmissionFormInitialValues,
   getBlankAdmissionFormInitialValues,
 } from './form-dialog-model';
@@ -11,6 +12,7 @@ import {
   changeNewFormPurpose,
   isLockedInquiryField,
   withoutInquiryDefaults,
+  changeNewFormInheritance,
   ensureNewInquiryDefaults,
 } from './inquiry-default-fields';
 
@@ -52,6 +54,23 @@ describe('versioned admission core fields', () => {
       label: 'Child given name',
       translations: { hi: { label: 'School translation' } },
     });
+  });
+  it('preserves persisted system fields when toggling registration inquiry reuse', () => {
+    const saved = getBlankAdmissionFormInitialValues(1);
+    saved.sections[0].fields[0].label = 'Previously configured student first name';
+    saved.sections[0].fields[0].translations = {};
+    const original = structuredClone(saved.sections);
+    const enabled = changeNewFormInheritance(saved, true, true);
+    expect(enabled.sections).toEqual(original);
+    expect(changeNewFormInheritance(enabled, false, true).sections).toEqual(original);
+  });
+  it('accepts a persisted negative order for a legacy core section while preserving its position', async () => {
+    const form = getBlankAdmissionFormInitialValues(1);
+    const core = { ...form.sections[0], code: 'CORE_DETAILS_2', displayOrder: -1 };
+    const validate = (section: typeof core) =>
+      admissionFormSchema.validateAt('sections[0].displayOrder', { ...form, sections: [section] });
+    await expect(validate(core)).resolves.toEqual(-1);
+    await expect(validate({ ...core, code: 'CUSTOM_GROUP' })).rejects.toThrow();
   });
   it('does not upgrade historical definitions on read', () => {
     const form = getBlankAdmissionFormInitialValues(0);

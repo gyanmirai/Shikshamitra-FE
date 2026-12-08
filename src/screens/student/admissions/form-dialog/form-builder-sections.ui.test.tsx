@@ -58,6 +58,7 @@ it('moves an entire section into another step and keeps it selected', async () =
   const user = userEvent.setup({ delay: null });
   const form = { ...getBlankAdmissionFormInitialValues(1), layoutType: 1 as const };
   const [source] = form.sections;
+  source.fields = [newField(source.id, 0)];
   form.sections.push({
     ...source,
     id: 'family-section',

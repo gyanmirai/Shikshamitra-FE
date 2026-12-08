@@ -1,7 +1,7 @@
 import { it, vi, expect, describe, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import GuardianProfileEmailDialog from 'src/screens/student/studentProfile/guardian-profile-email-dialog';
 
-import GuardianProfileEmailDialog from './guardian-profile-email-dialog';
 import GuardianCredentialEmailDialog from './guardian-credential-email-dialog';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));

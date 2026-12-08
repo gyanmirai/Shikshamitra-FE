@@ -26,6 +26,7 @@ import { AdmissionFormDialog } from './admission-form-dialog';
 import { AdmissionQueryError } from './admission-query-error';
 import { useFormListActions } from './form-list/use-form-list-actions';
 import { FormLifecycleDialog } from './form-list/form-lifecycle-dialog';
+import { AdmissionPublicationReview } from './admission-publication-review';
 import { AdmissionFormPublishDialog } from './admission-form-publish-dialog';
 import { AdmissionFormHistoryDialog } from './admission-form-history-dialog';
 import { normalizeAdmissionFormFilters } from './form-list/form-column-filters';
@@ -145,10 +146,7 @@ export default function AdmissionFormsScreen() {
         editorOpen={
           actions.dialog.value ||
           Boolean(
-            actions.pendingPublish ||
-            actions.pendingDelete ||
-            lifecycle.pending ||
-            pendingVersion
+            actions.pendingPublish || actions.pendingDelete || lifecycle.pending || pendingVersion
           )
         }
         busy={
@@ -300,12 +298,24 @@ export default function AdmissionFormsScreen() {
         onPublishNow={actions.saveAndPublish}
         checkUnchangedVersion={actions.checkUnchangedVersion}
       />
-      <AdmissionFormPublishDialog
-        form={actions.pendingPublish}
-        publishing={actions.publishing}
-        onClose={actions.clearPendingPublish}
-        onPublish={actions.confirmPublish}
-      />
+      {actions.pendingPublish && actions.pendingPublish.version > 1 ? (
+        actions.canPublish && (
+          <AdmissionPublicationReview
+            kind="forms"
+            formPurpose={actions.pendingPublish.purpose}
+            draftId={actions.pendingPublish.id}
+            name={actions.pendingPublish.name}
+            onClose={actions.clearPendingPublish}
+          />
+        )
+      ) : (
+        <AdmissionFormPublishDialog
+          form={actions.pendingPublish}
+          publishing={actions.publishing}
+          onClose={actions.clearPendingPublish}
+          onPublish={actions.confirmPublish}
+        />
+      )}
       <AdmissionFormHistoryDialog
         form={actions.historyForm}
         canRestore={actions.canPublish}
@@ -335,11 +345,12 @@ export default function AdmissionFormsScreen() {
         open={Boolean(pendingVersion)}
         onClose={() => setPendingVersion(null)}
         icon="warning"
-        title="Create new version?"
+        title="Edit published form?"
         content={
           <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-            Create a new editable draft of <strong>{pendingVersion?.name}</strong> from Version{' '}
-            {pendingVersion?.version}.
+            Open the editing draft of <strong>{pendingVersion?.name}</strong>. A new version will be
+            created if needed. Version {pendingVersion?.version} stays live until you review and
+            apply the changes.
           </Typography>
         }
         action={
@@ -355,7 +366,7 @@ export default function AdmissionFormsScreen() {
               }
             }}
           >
-            Create Version
+            Open draft
           </Button>
         }
       />

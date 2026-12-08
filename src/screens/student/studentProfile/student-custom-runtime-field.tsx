@@ -8,9 +8,9 @@ import type {
 import { useCallback } from 'react';
 import { Stack, Button, Typography } from '@mui/material';
 import AdmissionRuntimeField from 'src/screens/student/admissions/admission-runtime-field';
+import { academicOptionsJson } from 'src/screens/student/admissions/admission-academic-options';
 import { isAdmissionSiblingField } from 'src/screens/student/admissions/admission-sibling-runtime-field';
 import { parseRuntimeOptionsSource } from 'src/screens/student/admissions/application-detail/application-runtime-options';
-import { academicOptionsJson } from 'src/screens/student/admissions/admission-academic-options';
 import {
   useGetStudentRecordFieldOptionsQuery,
   useLazyGetStudentRecordFieldOptionsQuery,
@@ -34,11 +34,14 @@ export function StudentCustomRuntimeField({
 }) {
   const configured = parseRuntimeOptionsSource(academicOptionsJson(field));
   const sibling = isAdmissionSiblingField(field);
+  const profileDefinitionId =
+    source.definition?.id !== source.formDefinitionId ? source.definition?.id : undefined;
   const parentId = configured?.parentField ? props.formValues?.[configured.parentField] : undefined;
   const options = useGetStudentRecordFieldOptionsQuery(
     {
       studentId,
       submissionId: source.submissionId,
+      profileDefinitionId,
       fieldCode: field.code,
       parentId,
     },
@@ -53,10 +56,11 @@ export function StudentCustomRuntimeField({
         ...input,
         studentId,
         submissionId: source.submissionId,
+        profileDefinitionId,
         fieldCode: field.code,
         selectedOnly: Boolean(input.selectedIds?.length),
       }).unwrap(),
-    [load, studentId, source.submissionId, field.code]
+    [load, studentId, source.submissionId, field.code, profileDefinitionId]
   );
   if (!configured || sibling)
     return (

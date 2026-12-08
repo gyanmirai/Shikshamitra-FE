@@ -9,7 +9,6 @@ import { useTheme } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 import CustomSelect from 'src/components/custom-select';
-import { studentPaths } from 'src/constants/student-menu';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { FormSectionCard } from 'src/components/form-section-card';
@@ -173,35 +172,15 @@ export function FormInheritancePanel() {
               sx={{ alignSelf: 'flex-start', color: 'text.secondary' }}
             />
           )}
-          {checkedPreview && (
-            <>
-              {!checkedPreview.isValid && (
-                <Typography variant="caption" color="warning.main" role="status">
-                  Review these issues before allowing the questions.
-                </Typography>
-              )}
-              {checkedPreview.issues.map((issue, index) => (
-                <Typography key={`${issue.code}-${index}`} variant="caption" color="error.main">
-                  {issue.message}
-                </Typography>
-              ))}
-              {!inheritance.approved && (
-                <Button
-                  size="small"
-                  variant="contained"
-                  disabled={
-                    !checkedPreview.isValid ||
-                    inheritance.loading ||
-                    inheritance.failed ||
-                    inheritance.sourceFailed ||
-                    formik.isSubmitting
-                  }
-                  onClick={inheritance.approve}
-                >
-                  Allow These Questions
-                </Button>
-              )}
-            </>
+          {checkedPreview && !inheritance.approved && (
+            <Button
+              size="small"
+              variant="contained"
+              disabled={!checkedPreview.isValid || inheritance.sourceFailed || formik.isSubmitting}
+              onClick={inheritance.approve}
+            >
+              Allow These Questions
+            </Button>
           )}
           {needsRecovery && (
             <Stack spacing={1}>
@@ -318,10 +297,7 @@ export function InheritedFieldDrawer() {
               title="Review this question from the source inquiry and link it to a matching registration question."
             />
           </Stack>
-          <IconButton
-            aria-label="Close Inherited Field Settings"
-            onClick={requestClose}
-          >
+          <IconButton aria-label="Close Inherited Field Settings" onClick={requestClose}>
             <Iconify icon="mdi:close" />
           </IconButton>
         </Stack>
@@ -363,7 +339,6 @@ export function InheritedFieldSettings({
   field: AdmissionFormField;
   sourceName: string;
 }) {
-  const inheritance = useFormInheritance();
   const origin = field.inheritedFrom;
   if (!origin) return null;
   const policy = formik.values.inheritance?.sources.find(
@@ -392,26 +367,9 @@ export function InheritedFieldSettings({
       <FormSectionCard
         title="Source"
         icon="mdi:link-variant"
-        descriptionTooltip="Inherited questions are managed in the source inquiry. Preview opens separately and preserves this draft."
+        descriptionTooltip="Inherited questions are managed in the source inquiry."
       >
         <Typography variant="body2">{sourceName}</Typography>
-        <Button
-          component="a"
-          href={`${studentPaths.enrollment.settings.forms}/${encodeURIComponent(origin.inquiryFormDefinitionId)}/preview`}
-          target="_blank"
-          rel="noopener noreferrer"
-          disabled={inheritance ? !inheritance.canViewSources : false}
-          size="small"
-          variant="outlined"
-          endIcon={<Iconify icon="mdi:open-in-new" />}
-        >
-          Open inquiry form
-        </Button>
-        {inheritance && !inheritance.canViewSources && (
-          <Typography variant="caption" color="text.secondary">
-            Form view permission is required to open the source Inquiry.
-          </Typography>
-        )}
       </FormSectionCard>
       <FormSectionCard
         title="Basic Settings"

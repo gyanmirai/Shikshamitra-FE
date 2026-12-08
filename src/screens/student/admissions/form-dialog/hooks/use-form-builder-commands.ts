@@ -8,6 +8,7 @@ import type {
 import { shikshaMitraToast } from 'src/components/toast';
 import { useGetAdmissionFormSystemFieldsQuery } from 'src/redux/student/admissions/admission-forms-api';
 
+import { getFormBuilderMoveOrderError } from '../reorder-form-builder';
 import { conflictsWithInquiryDefaultName } from '../inquiry-default-fields';
 import { addAddressFieldGroup, getAddressGroupChoice } from '../address-field-group';
 import { newField, nextFieldOrder, nextFieldDisplayOrder } from '../form-dialog-model';
@@ -123,15 +124,22 @@ export function useFormBuilderCommands(
         (section) => (section.stepId ?? section.id) === afterStepId
       );
       sections.splice(lastSectionIndex + 1, 0, newSection);
-      formik.setFieldValue(
-        'sections',
-        sections.map((section, index) => ({ ...section, displayOrder: index }))
-      );
-    } else if (convertingToSteps) {
-      formik.setValues({ ...formik.values, layoutType: 1, sections: [...sections, newSection] });
-    } else {
-      formik.setFieldValue('sections', [...sections, newSection]);
     }
+    const nextSections =
+      afterStepIndex >= 0
+        ? sections.map((section, index) => ({ ...section, displayOrder: index }))
+        : [...sections, newSection];
+    const next = { ...formik.values, sections: nextSections };
+    // A saved core section cannot acquire a new step or lose its position as a side effect.
+    if (formik.values.concurrencyStamp) {
+      const blocked = getFormBuilderMoveOrderError(formik.values, next);
+      if (blocked) {
+        shikshaMitraToast.warning({ message: blocked });
+        return undefined;
+      }
+    }
+    if (convertingToSteps) formik.setValues({ ...next, layoutType: 1 });
+    else formik.setFieldValue('sections', nextSections);
     onSelect(id, null);
     return stepId;
   };

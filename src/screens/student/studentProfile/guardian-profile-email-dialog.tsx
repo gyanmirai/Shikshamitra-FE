@@ -18,26 +18,23 @@ import { FormSectionCard } from 'src/components/form-section-card';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import { Stack, Button, TextField, Typography, DialogActions } from '@mui/material';
+import { Stack, Button, Skeleton, TextField, Typography, DialogActions } from '@mui/material';
 import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 import {
   useGetStudentRecordSnapshotQuery,
   useCreateStudentRecordChangeMutation,
 } from 'src/redux/student/records/student-record-changes-api';
 
-import { StudentSetupLoadingRows } from './student-setup-loading';
-
 type Props = {
   studentId: string;
   relationship: 'father' | 'mother' | 'guardian';
   caseLabel: string;
-  parentOnly?: boolean;
   onClose: () => void;
   onSaved: (change: Pick<RecordChange, 'id' | 'status'>) => void;
 };
 
 export default function GuardianProfileEmailDialog(props: Props) {
-  const { studentId, onClose, parentOnly } = props;
+  const { studentId, onClose } = props;
   const snapshot = useGetStudentRecordSnapshotQuery(
     { studentId, section: 'family' },
     { refetchOnMountOrArgChange: true }
@@ -51,7 +48,7 @@ export default function GuardianProfileEmailDialog(props: Props) {
   return (
     <CustomDialog
       open
-      title={parentOnly ? 'Correct Parent Email' : 'Correct Guardian Profile Email'}
+      title="Correct Saved Email"
       titleInfo="Review the saved family profile before requesting an email correction."
       maxWidth="sm"
       handleClose={onClose}
@@ -76,7 +73,10 @@ export default function GuardianProfileEmailDialog(props: Props) {
               : 'The current family profile could not be loaded.'}
           </StudentFeedback>
         ) : (
-          <StudentSetupLoadingRows label="Loading saved family profile" count={2} />
+          <Stack spacing={1} role="status" aria-label="Loading saved family profile">
+            <Skeleton variant="rounded" height={40} />
+            <Skeleton variant="rounded" height={72} />
+          </Stack>
         )}
       </DialogScrollContent>
       <DialogActions>
@@ -131,7 +131,7 @@ function EmailForm({ snapshot: loadedSnapshot, ...props }: Props & { snapshot: R
         }).unwrap();
         if (result.status === 'Conflict') {
           formik.setStatus(
-            'The correction was recorded but could not be applied. Review its conflict in Student Records Changes & Approvals.'
+            'The correction was recorded but could not be applied. Review it in Student Profile history.'
           );
           props.onSaved(result);
           return;
@@ -139,8 +139,8 @@ function EmailForm({ snapshot: loadedSnapshot, ...props }: Props & { snapshot: R
         shikshaMitraToast.success({
           message:
             result.status === 'Applied'
-              ? `${props.parentOnly ? 'Parent' : 'Guardian profile'} email saved and added to Records history.`
-              : 'Email correction submitted to Changes & Approvals. The saved profile updates after approval.',
+              ? 'Email saved and added to Student Profile history.'
+              : 'Email correction submitted. The saved profile updates after approval.',
         });
         props.onSaved(result);
         props.onClose();
@@ -164,7 +164,7 @@ function EmailForm({ snapshot: loadedSnapshot, ...props }: Props & { snapshot: R
   return (
     <CustomDialog
       open
-      title={props.parentOnly ? 'Correct Parent Email' : 'Correct Guardian Profile Email'}
+      title="Correct Saved Email"
       titleInfo="Request a correction to the selected person's saved email. Student Records approval rules and history apply."
       maxWidth="sm"
       handleClose={requestClose}
@@ -173,6 +173,7 @@ function EmailForm({ snapshot: loadedSnapshot, ...props }: Props & { snapshot: R
       formProps={{
         onSubmit: (event) => {
           event.preventDefault();
+          event.stopPropagation();
           formik.submitForm();
         },
         noValidate: true,

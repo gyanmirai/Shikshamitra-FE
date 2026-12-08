@@ -87,7 +87,7 @@ const definitionFor = (purpose: number | undefined, field: AdmissionFormField) =
     : undefined;
 
 export const INQUIRY_FIELD_LOCK_HELP =
-  'This core field stays on the form. You can change its label and translations, or move it to another always-visible section.';
+  'This system field is locked. Its settings and position are managed by the system.';
 
 /** Versioned form metadata and canonical bindings own locks; labels and codes never do. */
 export const isLockedInquiryField = (
@@ -165,7 +165,8 @@ const createDefault = (
 
 /** Only fresh materialization calls this. Historical definitions and answers are untouched. */
 export function ensureNewInquiryDefaults(
-  form: CreateUpdateAdmissionForm
+  form: CreateUpdateAdmissionForm,
+  preserveExisting = false
 ): CreateUpdateAdmissionForm {
   const inherited = form.purpose === 1 && form.inheritance?.enabled;
   const definitions = inherited ? registrationDefaults : definitionsFor(form.purpose);
@@ -179,40 +180,42 @@ export function ensureNewInquiryDefaults(
     coreFieldPolicyVersion: ADMISSION_CORE_FIELD_POLICY_VERSION,
     sections: form.sections.map((section) => ({
       ...section,
-      fields: section.fields
-        .filter(
-          (field) =>
-            inherited ||
-            field.bindingType !== 0 ||
-            !(
-              (field.bindingKey === 'Applicant.Name' && hasSplitName) ||
-              (form.purpose === 0 && field.bindingKey === 'Guardian.Relationship')
+      fields: preserveExisting
+        ? section.fields
+        : section.fields
+            .filter(
+              (field) =>
+                inherited ||
+                field.bindingType !== 0 ||
+                !(
+                  (field.bindingKey === 'Applicant.Name' && hasSplitName) ||
+                  (form.purpose === 0 && field.bindingKey === 'Guardian.Relationship')
+                )
             )
-        )
-        .map((original) => {
-          const field =
-            !inherited && original.bindingType === 0 && original.bindingKey === 'Applicant.Name'
-              ? { ...original, bindingKey: 'Applicant.FirstName', label: 'First name' }
-              : original;
-          const definition = definitions.find(
-            (item) => field.bindingType === 0 && item.bindingKey === field.bindingKey
-          );
-          return definition && !field.inheritedFrom
-            ? {
-                ...field,
-                fieldType: definition.fieldType,
-                required: definition.required,
-                readOnly: false,
-                visibilityRuleJson: undefined,
-                requiredRuleJson: undefined,
-                defaultValue: undefined,
-                optionsJson: definition.optionsJson,
-                validationJson: definition.validationJson,
-                label: form.coreFieldPolicyVersion === 1 ? field.label : definition.label,
-                translations: { ...definition.translations, ...field.translations },
-              }
-            : field;
-        }),
+            .map((original) => {
+              const field =
+                !inherited && original.bindingType === 0 && original.bindingKey === 'Applicant.Name'
+                  ? { ...original, bindingKey: 'Applicant.FirstName', label: 'First name' }
+                  : original;
+              const definition = definitions.find(
+                (item) => field.bindingType === 0 && item.bindingKey === field.bindingKey
+              );
+              return definition && !field.inheritedFrom
+                ? {
+                    ...field,
+                    fieldType: definition.fieldType,
+                    required: definition.required,
+                    readOnly: false,
+                    visibilityRuleJson: undefined,
+                    requiredRuleJson: undefined,
+                    defaultValue: undefined,
+                    optionsJson: definition.optionsJson,
+                    validationJson: definition.validationJson,
+                    label: form.coreFieldPolicyVersion === 1 ? field.label : definition.label,
+                    translations: { ...definition.translations, ...field.translations },
+                  }
+                : field;
+            }),
     })),
   };
   const fields = next.sections.flatMap((section) => section.fields);
@@ -225,7 +228,7 @@ export function ensureNewInquiryDefaults(
     !section.visibilityRuleJson?.trim() &&
     !section.stepVisibilityRuleJson?.trim();
   const displaced = next.sections
-    .filter((section) => !safeSection(section))
+    .filter((section) => !preserveExisting && !safeSection(section))
     .flatMap((section) =>
       section.fields.filter(
         (field) =>
@@ -286,12 +289,19 @@ export function ensureNewInquiryDefaults(
   };
 }
 export const lockNewInquiryStarter = ensureNewInquiryDefaults;
-export function changeNewFormInheritance(form: CreateUpdateAdmissionForm, enabled: boolean) {
+export function changeNewFormInheritance(
+  form: CreateUpdateAdmissionForm,
+  enabled: boolean,
+  preserveExisting = false
+) {
   const next = {
     ...form,
     inheritance: { enabled, useRegistrationSteps: true, sources: form.inheritance?.sources ?? [] },
   };
   if (form.coreFieldPolicyVersion !== ADMISSION_CORE_FIELD_POLICY_VERSION) return next;
+  // Saved local identity fields remain available for direct intake and retain their exact settings.
+  // The effective form already suppresses equivalent questions inherited from Inquiry.
+  if (preserveExisting) return ensureNewInquiryDefaults(next, true);
   return ensureNewInquiryDefaults({
     ...next,
     sections: next.sections.map((section) => ({

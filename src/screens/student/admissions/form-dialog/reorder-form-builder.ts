@@ -16,6 +16,26 @@ export function getFormBuilderMoveOrderError(
   current: CreateUpdateAdmissionForm,
   next: CreateUpdateAdmissionForm
 ) {
+  const movesCoreField = current.sections.some((section) => {
+    const locked = section.fields.filter((field) =>
+      isLockedInquiryField(current.purpose, field, current.coreFieldPolicyVersion)
+    );
+    if (!locked.length) return false;
+    const target = next.sections.find((item) => item.id === section.id);
+    return (
+      !target ||
+      target.displayOrder !== section.displayOrder ||
+      target.stepId !== section.stepId ||
+      target.stepCode !== section.stepCode ||
+      target.stepDisplayOrder !== section.stepDisplayOrder ||
+      locked.some(
+        (field) =>
+          target.fields.find((item) => item.id === field.id)?.displayOrder !== field.displayOrder
+      )
+    );
+  });
+  if (movesCoreField)
+    return 'System fields and their sections must stay in their original positions.';
   const checks = [
     [getAddressOrderViolations, addressOrderMessage],
     [getAcademicGroupOrderViolations, academicGroupOrderMessage],
@@ -59,9 +79,10 @@ export function reorderFormBuilder(
       getSectionStepId(sections[from]) !== getSectionStepId(sections[to])
     )
       return;
+    const orderSlots = sections.map((section) => section.displayOrder);
     const [moved] = sections.splice(from, 1);
     sections.splice(to, 0, moved);
-    saveMove(sections.map((section, index) => ({ ...section, displayOrder: index })));
+    saveMove(sections.map((section, index) => ({ ...section, displayOrder: orderSlots[index] })));
     return;
   }
   if (
@@ -84,10 +105,7 @@ export function reorderFormBuilder(
       formik.values.purpose,
       sourceFields[fieldIndex],
       formik.values.coreFieldPolicyVersion
-    ) &&
-    (target.isRepeatable ||
-      target.visibilityRuleJson?.trim() ||
-      target.stepVisibilityRuleJson?.trim())
+    )
   )
     return;
   // Use the original target position so a downward move lands after the target field.
@@ -101,14 +119,27 @@ export function reorderFormBuilder(
     ...moved,
     sectionId: formik.values.sections[targetIndex].id,
   });
-  const sections = formik.values.sections.map((section, index) => ({
-    ...section,
-    fields: (index === sourceIndex
-      ? sourceFields
-      : index === targetIndex
-        ? targetFields
-        : section.fields
-    ).map((field, order) => ({ ...field, displayOrder: order })),
-  }));
+  const sections = formik.values.sections.map((section, index) => {
+    if (index !== sourceIndex && index !== targetIndex) return section;
+    const fields = index === targetIndex ? targetFields : sourceFields;
+    if (
+      index !== targetIndex &&
+      fields.some((field) =>
+        isLockedInquiryField(formik.values.purpose, field, formik.values.coreFieldPolicyVersion)
+      )
+    ) {
+      return { ...section, fields };
+    }
+
+    const orderSlots = section.fields.map((field) => field.displayOrder).sort((a, b) => a - b);
+    const nextOrder = (orderSlots.at(-1) ?? -1) + 1;
+    return {
+      ...section,
+      fields: fields.map((field, position) => ({
+        ...field,
+        displayOrder: orderSlots[position] ?? nextOrder,
+      })),
+    };
+  });
   if (saveMove(sections)) selectField(target.id, moved.id);
 }
