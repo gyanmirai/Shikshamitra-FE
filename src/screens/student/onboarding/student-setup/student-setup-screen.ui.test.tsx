@@ -1276,6 +1276,7 @@ describe('Student Setup workspace selection wiring', () => {
   it.each([
     'unfinished',
     'attention',
+    'overdue',
     'ready',
     'documents',
     'credentials',

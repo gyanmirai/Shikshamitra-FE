@@ -29,6 +29,7 @@ export type WorkflowLifecycleActionsProps = {
   validating: boolean;
   publishing: boolean;
   finalStageError?: string;
+  reviewVersion?: boolean;
   onSave: () => void;
   onPublish: () => void;
 };
@@ -47,6 +48,7 @@ export function WorkflowLifecycleActions({
   validating,
   publishing,
   finalStageError,
+  reviewVersion,
   onSave,
   onPublish,
 }: WorkflowLifecycleActionsProps) {
@@ -95,7 +97,7 @@ export function WorkflowLifecycleActions({
           onClick={onPublish}
           sx={primaryActionSx}
         >
-          Publish
+          {reviewVersion ? 'Review changes' : 'Publish'}
         </LoadingButton>
       )}
     </Stack>

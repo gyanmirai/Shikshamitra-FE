@@ -29,6 +29,15 @@ const mocks = vi.hoisted(() => ({
     refetch: vi.fn(),
   },
   permissions: [] as { name: string; isGranted: boolean }[],
+  recordChanges: [] as {
+    id: string;
+    studentId: string;
+    section: string;
+    status: string;
+    payloadMasked?: boolean;
+    familyEmailRelationships?: string[];
+  }[],
+  recordChangesQuery: vi.fn(),
   send: vi.fn(),
   link: vi.fn(),
   success: vi.fn(),
@@ -115,7 +124,26 @@ vi.mock('src/components/custom-select', () => ({
     </label>
   ),
 }));
-vi.mock('./guardian-profile-email-dialog', () => ({
+vi.mock('src/redux/student/records/student-record-changes-api', () => ({
+  useGetStudentRecordChangesQuery: (query: unknown) => {
+    mocks.recordChangesQuery(query);
+    return { currentData: { items: mocks.recordChanges } };
+  },
+}));
+vi.mock('src/screens/student/studentProfile/student-record-review-dialog', () => ({
+  StudentRecordReviewDialog: ({
+    requestId,
+    studentId,
+  }: {
+    requestId: string;
+    studentId: string;
+  }) => (
+    <div role="dialog" aria-label="Review email correction">
+      {studentId} · {requestId}
+    </div>
+  ),
+}));
+vi.mock('src/screens/student/studentProfile/guardian-profile-email-dialog', () => ({
   default: ({
     onClose,
     onSaved,
@@ -372,6 +400,7 @@ it.each([false, true])(
   }
 );
 beforeEach(() => {
+  mocks.recordChanges = [];
   vi.clearAllMocks();
   mocks.query.isLoading = false;
   mocks.query.isFetching = false;
@@ -1134,20 +1163,36 @@ it('retains Person after a saved-email refresh but requires renewed selection an
   expect(screen.getByRole('checkbox', { name: /I confirm .* may access/ })).not.toBeChecked();
   expect(sendButton()).toBeDisabled();
 });
-it('keeps Records correction and review links when direct email editing is unavailable', async () => {
+it('opens the saved family email correction in Student Profile when direct editing is unavailable', () => {
+  setRecipients([{ ...fatherRecipient, email: null, canSend: false }]);
+  mocks.permissions.push(
+    { name: 'Students.Records.StudentList.View', isGranted: true },
+    { name: 'Students.Records.Changes.View', isGranted: true },
+    { name: 'Students.Records.Changes.Add', isGranted: true }
+  );
+  panel();
+  expect(screen.getByRole('link', { name: 'Correct saved email' })).toHaveAttribute(
+    'href',
+    expect.stringMatching(
+      /^\/student\/profile\?student=[^&]+&view=details&correctEmail=father#student-family-email$/
+    )
+  );
+  expect(mocks.send).not.toHaveBeenCalled();
+});
+it('keeps the focal correction available to staff with Records correction access only', () => {
   setRecipients([{ ...fatherRecipient, email: null, canSend: false }]);
   mocks.permissions.push(
     { name: 'Students.Records.Changes.View', isGranted: true },
     { name: 'Students.Records.Changes.Add', isGranted: true }
   );
   panel();
-  fireEvent.click(screen.getByRole('button', { name: 'Correct Saved Email' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Correct saved email' }));
   fireEvent.click(screen.getByRole('button', { name: 'Submit Correction' }));
   expect(mocks.query.refetch).toHaveBeenCalledOnce();
   expect(screen.getByText(/Email correction awaits Records approval/)).toBeVisible();
-  expect(screen.getByRole('link', { name: 'Review Correction' })).toHaveAttribute(
-    'href',
-    expect.stringContaining('request=correction-1')
+  fireEvent.click(screen.getByRole('button', { name: 'Review correction' }));
+  expect(screen.getByRole('dialog', { name: 'Review email correction' })).toHaveTextContent(
+    'student-1 · correction-1'
   );
   expect(mocks.send).not.toHaveBeenCalled();
 });
@@ -1155,5 +1200,40 @@ it('does not expose Records correction with only the Create grant', () => {
   setRecipients([{ ...fatherRecipient, email: null, canSend: false }]);
   mocks.permissions.push({ name: 'Students.Records.Changes.Add', isGranted: true });
   panel();
-  expect(screen.queryByRole('button', { name: 'Correct Saved Email' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Correct saved email' })).not.toBeInTheDocument();
+});
+it('finds the original pending request for this relative after reopening App Login', () => {
+  setRecipients([{ ...fatherRecipient, email: null, canSend: false }]);
+  mocks.permissions.push(
+    { name: 'Students.Records.StudentList.View', isGranted: true },
+    { name: 'Students.Records.Changes.View', isGranted: true },
+    { name: 'Students.Records.Changes.Add', isGranted: true }
+  );
+  const pending = {
+    studentId: 'student-1',
+    section: 'family',
+    status: 'Pending',
+    familyEmailRelationships: ['father'],
+  };
+  mocks.recordChanges = [
+    {
+      ...pending,
+      id: 'phone-only',
+      familyEmailRelationships: [],
+    },
+    { ...pending, id: 'masked', payloadMasked: true },
+    { ...pending, id: 'other-student', studentId: 'student-2' },
+    { ...pending, id: 'existing-father-correction' },
+  ];
+  panel();
+
+  expect(mocks.recordChangesQuery).toHaveBeenCalledWith(
+    expect.objectContaining({ studentId: 'student-1', section: 'family', inProgressOnly: true })
+  );
+  expect(screen.getByRole('link', { name: 'Review correction' })).toHaveAttribute(
+    'href',
+    '/student/profile?student=student-1&view=history&reviewRequest=existing-father-correction'
+  );
+  expect(screen.queryByRole('link', { name: 'Correct saved email' })).not.toBeInTheDocument();
+  expect(mocks.send).not.toHaveBeenCalled();
 });

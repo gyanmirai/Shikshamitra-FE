@@ -17,6 +17,7 @@ import {
 
 import { studentSetupSettings } from './student-setup-catalog';
 import { safeStudentReturnTo, canAccessStudentSetup, getStudentConfigurationSetting } from './student-setup-model';
+import { isStudentDashboardPath, StudentDashboardSkeleton } from '../dashboard/components/student-dashboard-skeleton';
 
 export default function StudentSetupEntry({ children }: { children: ReactNode }) {
   const { sessionContext, user, permissions } = useSelector((state: RootState) => state.auth);
@@ -93,7 +94,7 @@ export default function StudentSetupEntry({ children }: { children: ReactNode })
   };
 
   if (ordinaryRoute && !readFailure && (!visitStatus.currentData || shouldRedirect)) {
-    return <SplashScreen />;
+    return isStudentDashboardPath(path) ? <StudentDashboardSkeleton /> : <SplashScreen />;
   }
   return (
     <>

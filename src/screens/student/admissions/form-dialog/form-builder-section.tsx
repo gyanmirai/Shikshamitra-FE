@@ -94,22 +94,22 @@ export function FormBuilderSection({
     return () => cancelAnimationFrame(frame);
   }, [navigationRequest, section.id, expand, openSettings, readOnly]);
   const contentId = `section-content-${section.id}`;
-  const sortable = useSortable({
-    id: `section:${section.id}`,
-    disabled: readOnly || !sectionReorderEnabled || formik.isSubmitting,
-  });
-  const deleteDisabled = isSectionDeletionLocked(
+  const hasLockedFields = isSectionDeletionLocked(
     formik.values.purpose,
     formik.values.sections,
     section,
     formik.values.coreFieldPolicyVersion
   );
+  const sortable = useSortable({
+    id: `section:${section.id}`,
+    disabled: readOnly || hasLockedFields || !sectionReorderEnabled || formik.isSubmitting,
+  });
   const linkedFieldReason = [section, formik.values.sections[sectionIndex]]
     .flatMap((item) => item.fields)
     .map((field) => linkedFieldLocks?.get(field.id))
     .find(Boolean);
   const removeSection = () => {
-    if (deleteDisabled || linkedFieldReason) return;
+    if (hasLockedFields || linkedFieldReason) return;
     formik.setFieldValue(
       'sections',
       formik.values.sections.filter((_, index) => index !== sectionIndex)
@@ -155,13 +155,15 @@ export function FormBuilderSection({
               expanded={expanded}
               contentId={contentId}
               readOnly={readOnly}
-              deleteDisabled={deleteDisabled}
+              deleteDisabled={hasLockedFields}
               deleteBlockedReason={linkedFieldReason}
               onToggleExpanded={() => {
                 if (settingsOpen) settings.onFalse();
                 expansion.setValue(!expanded);
               }}
-              reorderEnabled={!readOnly && sectionReorderEnabled && !formik.isSubmitting}
+              reorderEnabled={
+                !readOnly && !hasLockedFields && sectionReorderEnabled && !formik.isSubmitting
+              }
               sortable={sortable}
               onSelect={() => {
                 expand();
@@ -178,7 +180,9 @@ export function FormBuilderSection({
                 formik.setFieldValue(`${path}.name`, value);
               }}
               onDelete={removeSection}
-              onMove={readOnly || formik.isSubmitting ? undefined : onMoveSection}
+              onMove={
+                readOnly || hasLockedFields || formik.isSubmitting ? undefined : onMoveSection
+              }
             />
           </Box>
         }

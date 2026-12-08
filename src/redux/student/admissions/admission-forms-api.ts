@@ -69,6 +69,7 @@ export type AdmissionFormField = {
   requiredRuleJson?: string | null;
   translations?: Record<string, AdmissionFormTranslation>;
   fieldIdentity?: string | null;
+  templateParentAttestation?: boolean | null;
   inheritedFrom?: AdmissionFormInheritedOrigin | null;
 };
 export type AdmissionFormSection = {

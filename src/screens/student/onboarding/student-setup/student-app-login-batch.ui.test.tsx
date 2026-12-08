@@ -54,7 +54,6 @@ vi.mock('src/components/custom-select', () => ({
     </>
   ),
 }));
-vi.mock('./guardian-profile-email-dialog', () => ({ default: () => null }));
 vi.mock('./student-credential-profile-email-dialog', () => ({
   default: ({ recipient, onClose }: any) => (
     <div role="dialog" aria-label="Edit saved email">

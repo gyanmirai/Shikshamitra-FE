@@ -60,7 +60,7 @@ import {
 import { hasAssignedRollNumber } from './student-setup-view';
 import StudentAppAccessDialog from './student-app-access-dialog';
 import { getStudentPendingTasks } from './student-setup-summary';
-import GuardianProfileEmailDialog from './guardian-profile-email-dialog';
+import { FamilyEmailCorrectionActions } from './family-email-correction-actions';
 import { requiresCredentialResendConfirmation } from './student-credential-delivery';
 import { getStudentParentSiblingActivationState } from './student-parent-sibling-state';
 import StudentCredentialProfileEmailDialog from './student-credential-profile-email-dialog';
@@ -104,6 +104,7 @@ type Props = {
   taskDrawer?: boolean;
 };
 type AccountType = StudentCredentialsRecipient['accountType'];
+
 const relationshipLabels = {
   self: 'Student',
   father: 'Father',
@@ -272,14 +273,16 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
     const [emailEditor, setEmailEditor] = useState<StudentCredentialsRecipient | null>(null);
     const [emailBusy, setEmailBusy] = useState(false);
     const [accessEditorCase, setAccessEditorCase] = useState<string | null>(null);
-    const [profileCorrection, setProfileCorrection] = useState<
-      'father' | 'mother' | 'guardian' | null
-    >(null);
-    const [profileChange, setProfileChange] = useState<{
-      id: string;
-      status: string;
-      relationship: string;
-    } | null>(null);
+    const [familyCorrectionOpen, setFamilyCorrectionOpen] = useState(false);
+    const canCorrectFamily =
+      canManage &&
+      ![4, 5].includes(student.backendStatus ?? -1) &&
+      hasGrantedPermission(permissions, 'Students.Records.Changes.View') &&
+      hasGrantedPermission(permissions, 'Students.Records.Changes.Add');
+    const canOpenProfile = hasGrantedPermission(
+      permissions,
+      studentPermissions.records.studentList
+    );
     const busy =
       working ||
       mutation.isLoading ||
@@ -287,7 +290,7 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
       linkMutation.isLoading ||
       Boolean(emailEditor) ||
       accessEditorCase === student.id ||
-      Boolean(profileCorrection) ||
+      familyCorrectionOpen ||
       emailBusy;
     const unavailable =
       credentials.isFetching || credentials.isError || mustRefresh || !workspace?.concurrencyStamp;
@@ -383,8 +386,6 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
           )
         );
         setEmailEditor(null);
-        setProfileCorrection(null);
-        if (caseChanged) setProfileChange(null);
       }
       previousIdentity.current = {
         adult: adultIdentity,
@@ -984,16 +985,13 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
             ? 'The saved email is invalid. Correct it in Student Records, then refresh.'
             : `No email is saved for this ${isAdult ? relationshipLabels[recipient?.relationship || 'guardian'].toLowerCase() : 'student'}. Add their own email in Student Records, then refresh.`
         : undefined;
-      const correctionAvailable =
-        isAdult &&
-        !validEmail &&
-        !editable &&
-        Boolean(recipient?.name?.trim()) &&
-        canManage &&
-        ![4, 5].includes(student.backendStatus ?? -1) &&
-        Boolean(student.studentId) &&
-        hasGrantedPermission(permissions, 'Students.Records.Changes.View') &&
-        hasGrantedPermission(permissions, 'Students.Records.Changes.Add');
+      const correctionRelationship = recipient?.relationship;
+      const familyRelationship =
+        correctionRelationship === 'father' ||
+        correctionRelationship === 'mother' ||
+        correctionRelationship === 'guardian'
+          ? correctionRelationship
+          : undefined;
       const reason = !canManage
         ? 'Ask authorized staff to send login details.'
         : isAdult && sibling?.enabled && !sibling.canLink && sibling.blockedReason
@@ -1363,45 +1361,19 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
               Resend login details
             </Button>
           )}
-          {correctionAvailable && (
-            <Button
-              size="small"
-              variant="outlined"
-              sx={{ alignSelf: 'flex-start' }}
-              startIcon={<Iconify icon="mdi:pencil-outline" width={18} />}
+          {isAdult && canCorrectFamily && familyRelationship && student.studentId && (
+            <FamilyEmailCorrectionActions
+              key={`${student.id}:${familyRelationship}`}
+              studentId={student.studentId}
+              studentLabel={`${student.studentName} · ${student.applicationNumber}`}
+              relationship={familyRelationship}
+              canOpenProfile={canOpenProfile}
+              canCorrect={!validEmail && !editable && Boolean(recipient?.name?.trim())}
               disabled={busy || unavailable}
-              onClick={() =>
-                setProfileCorrection(recipient!.relationship as 'father' | 'mother' | 'guardian')
-              }
-            >
-              Correct Saved Email
-            </Button>
+              onDialogChange={setFamilyCorrectionOpen}
+              onSaved={() => credentials.refetch()}
+            />
           )}
-          {isAdult &&
-            profileChange &&
-            profileChange.relationship === relationship &&
-            profileChange.status !== 'Applied' && (
-              <StudentFeedback
-                notificationKey="STU-1015"
-                presentation="inline"
-                severity="warning"
-                action={
-                  <Button
-                    component={RouterLink}
-                    href={`${studentPaths.records.changes}?request=${encodeURIComponent(profileChange.id)}`}
-                    size="small"
-                    disabled={busy}
-                    startIcon={<Iconify icon="mdi:open-in-new" width={18} />}
-                  >
-                    Review Correction
-                  </Button>
-                }
-              >
-                {profileChange.status === 'Pending'
-                  ? 'Email correction awaits Records approval. The saved email changes after approval.'
-                  : 'Review the email correction in Student Records before sending.'}
-              </StudentFeedback>
-            )}
         </>
       );
       const recipientLabel = isAdult ? 'Parent / guardian login' : 'Student login';
@@ -1779,19 +1751,6 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
             onClose={() => setAccessEditorCase(null)}
             onSaved={() => {
               refetchCurrent(student.id).catch(() => {});
-            }}
-          />
-        )}
-        {profileCorrection && student.studentId && (
-          <GuardianProfileEmailDialog
-            studentId={student.studentId}
-            relationship={profileCorrection}
-            caseLabel={`${student.studentName} · ${student.applicationNumber}`}
-            parentOnly={Boolean(sibling?.enabled && profileCorrection !== 'guardian')}
-            onClose={() => setProfileCorrection(null)}
-            onSaved={(change) => {
-              setProfileChange({ ...change, relationship: profileCorrection });
-              credentials.refetch();
             }}
           />
         )}

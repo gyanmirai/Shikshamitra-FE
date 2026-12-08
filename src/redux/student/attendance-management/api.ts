@@ -17,7 +17,7 @@ export const attendanceManagementApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getAttendanceRegister: builder.query<
       { rows: AttendanceMetrics[]; totalCount: number },
-      AttendanceRange & { belowTargetOnly: boolean }
+      AttendanceRange & { belowTargetOnly: boolean; assignedClassesOnly?: boolean }
     >({
       query: (params) => ({ url: `${base}/register`, params }),
       transformResponse: unwrap<{ rows: AttendanceMetrics[]; totalCount: number }>,

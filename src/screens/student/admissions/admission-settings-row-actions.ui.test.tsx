@@ -170,7 +170,7 @@ describe('Admissions settings row actions', () => {
     );
 
     expect(screen.getByRole('button', { name: 'Edit' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Publish' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Review changes' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
     const moreActions = screen.getByRole('button', {
       name: 'More actions for Fresh admission, version 2',
@@ -198,7 +198,7 @@ describe('Admissions settings row actions', () => {
     rerender(
       <FormRowActions form={{ ...form, status: 1 }} canManage canPublish canDelete {...handlers} />
     );
-    await user.click(screen.getByRole('button', { name: 'New Version' }));
+    await user.click(screen.getByRole('button', { name: 'Edit form' }));
     expect(handlers.onCreateVersion).toHaveBeenCalledOnce();
 
     rerender(<FormRowActions form={{ ...form, status: 2 }} canManage canPublish canDelete {...handlers} />);

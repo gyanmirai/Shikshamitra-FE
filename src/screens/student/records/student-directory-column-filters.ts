@@ -8,7 +8,18 @@ const columns = {
   rollNo: { label: 'Roll number', valueType: 'number' },
   status: { label: 'Status', valueType: 'enum' },
 } as const;
-const statuses: Record<string, string> = { '6': 'Active', '7': 'Inactive', '8': 'Left' };
+export const lifecycleStatusOptions = [
+  { value: 6, label: 'Active' },
+  { value: 7, label: 'Inactive' },
+  { value: 8, label: 'Left' },
+];
+export const pendingDetailsStatusOption = { value: 'detailsPending', label: 'Details Pending' };
+const statuses = Object.fromEntries(
+  [...lifecycleStatusOptions, pendingDetailsStatusOption].map(({ value, label }) => [
+    String(value),
+    label,
+  ])
+);
 const textOperators = ['contains', 'equals', 'startsWith', 'endsWith'];
 const numberOperators = ['equals', 'greaterThan', 'lessThan', 'between'];
 const validNumber = (value: unknown) =>

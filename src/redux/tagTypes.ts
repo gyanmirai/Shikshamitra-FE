@@ -558,6 +558,7 @@ export const studentAdmissionsCrmType = {
   admissionForm: 'AdmissionForm',
   admissionApplication: 'AdmissionApplication',
   admissionApplicant: 'AdmissionApplicant',
+  admissionReport: 'AdmissionReport',
   lead: 'Student-Admissions-Crm-Lead',
   configuration: 'Student-Admissions-Crm-Configuration',
   task: 'Student-Admissions-Crm-Task',

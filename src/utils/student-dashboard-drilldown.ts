@@ -2,6 +2,7 @@
 export const onboardingDashboardQueues = [
   'unfinished',
   'attention',
+  'overdue',
   'ready',
   'division',
   'gr-number',

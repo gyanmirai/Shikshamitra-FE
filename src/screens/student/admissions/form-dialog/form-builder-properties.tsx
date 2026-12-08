@@ -11,7 +11,6 @@ import { Scrollbar } from 'src/components/scrollbar';
 import { CustomTabs } from 'src/components/custom-tabs';
 import { useId, useRef, useState, useEffect } from 'react';
 import { FormSectionCard } from 'src/components/form-section-card';
-import { SectionCard } from 'src/screens/hr/employee/employee-form-fields/InformationFields';
 
 import { FormFieldCoreFields } from './form-field-core-fields';
 import { FormFieldAdvancedFields } from './form-field-advanced-fields';
@@ -141,13 +140,9 @@ export function FormBuilderProperties({
       <Scrollbar fillContent sx={{ height: 1, minHeight: 0 }}>
         <Stack sx={{ p: 2 }} spacing={2}>
           <FieldPropertiesHeader field={field} sectionName={section?.name} />
-          <SectionCard title="Core Field" gridProps={{ sx: { display: 'block' } }}>
-            <Stack direction="row" spacing={1} alignItems="flex-start">
-              <Iconify icon="mdi:lock-outline" sx={{ flexShrink: 0 }} />
-              <Typography variant="body2">{INQUIRY_FIELD_LOCK_HELP}</Typography>
-            </Stack>
-          </SectionCard>
-          <FormFieldCoreFields formik={formik} {...selectedLocation} />
+          <FormSectionCard title="Core Field" icon={GlobalIcons.lockIcon}>
+            <Typography variant="body2">{INQUIRY_FIELD_LOCK_HELP}</Typography>
+          </FormSectionCard>
         </Stack>
       </Scrollbar>
     );

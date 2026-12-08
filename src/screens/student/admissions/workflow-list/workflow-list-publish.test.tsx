@@ -9,6 +9,7 @@ import { mswServer } from 'src/test/mswServer';
 import { configureStore } from '@reduxjs/toolkit';
 import { shikshaMitraToast } from 'src/components/toast';
 import { it, vi, expect, afterEach, beforeEach } from 'vitest';
+import confirmPopup from 'src/redux/confirmPopup/confirmPopupSlice';
 import {
   act,
   render,
@@ -50,7 +51,7 @@ const workflow: AdmissionWorkflow = {
 };
 const makeStore = (canManage = true) =>
   configureStore({
-    reducer: { auth, [api.reducerPath]: api.reducer },
+    reducer: { auth, confirmPopup, [api.reducerPath]: api.reducer },
     preloadedState: {
       auth: {
         ...auth(undefined, { type: 'init' }),
@@ -261,7 +262,7 @@ it('guards duplicate new-version commands and identifies the pending row through
   expect(result.current.pendingConfirmation).toBeNull();
 });
 
-it('shows the existing draft guidance and opens the identified draft after a repeated version request', async () => {
+it('opens the existing workflow draft after a repeated version request', async () => {
   mswServer.use(
     http.post('*/api/student/enrollment/admissions/workflows/workflow-1/new-version', () =>
       HttpResponse.json(
@@ -282,15 +283,7 @@ it('shows the existing draft guidance and opens the identified draft after a rep
   act(() => result.current.createVersion({ ...workflow, status: 1 }));
   await act(async () => result.current.confirm());
 
-  expect(result.current.existingDraftNotice).toEqual({
-    workflowName: 'Regular admission',
-    draftId: 'workflow-draft-2',
-  });
   expect(shikshaMitraToast.error).not.toHaveBeenCalled();
-
-  await act(async () => {
-    result.current.openExistingDraft();
-  });
   await waitFor(() =>
     expect(routerPush.mock.calls[0]?.[0]).toBe(
       '/student/admissions/settings/workflows/workflow-draft-2'
@@ -298,17 +291,46 @@ it('shows the existing draft guidance and opens the identified draft after a rep
   );
 });
 
-it.each([
-  [1, 'missing-form', 'Select a published registration form.', 'Select a published registration form.'],
-  [
-    2,
-    'Admissions.WorkflowVersionUnchanged',
-    'This draft matches published v1. Make a change before publishing.',
-    'This draft is the same as the published workflow. Make and save a change before publishing.',
-  ],
-])('opens workflow v%i from the publish validation toast', async (version, code, message, expected) => {
-  validationIssue = { code, message };
-  current = { ...workflow, version };
+it('requires impact review before applying an updated stage from the table', async () => {
+  const input = { ...workflow, version: 2 };
+  const blocker = 'Eligibility requires a removed question.';
+  mswServer.use(
+    http.get('*/api/student/enrollment/admissions/workflows/workflow-1/publication-impact', () =>
+      HttpResponse.json({
+        data: {
+          draftId: input.id,
+          version: 2,
+          reviewToken: 'token',
+          concurrencyStamp: 'stamp',
+          changes: [],
+          offerings: [],
+          blockingReasons: [blocker],
+        },
+      })
+    )
+  );
+  function Harness() {
+    const actions = useWorkflowListActions();
+    return (
+      <>
+        <button type="button" onClick={() => actions.publish(input)}>
+          Review updated stages
+        </button>
+        <WorkflowListDialogs actions={actions} />
+      </>
+    );
+  }
+  render(<Harness />, { wrapper });
+  fireEvent.click(screen.getByRole('button', { name: 'Review updated stages' }));
+  expect(await screen.findByText(blocker)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Save and apply' })).toBeDisabled();
+  expect(publishedStamps).toEqual([]);
+});
+
+it('opens the initial workflow draft from the publish validation toast', async () => {
+  const expected = 'Select a published registration form.';
+  validationIssue = { code: 'missing-form', message: expected };
+  current = { ...workflow, version: 1 };
   const source = '/student/admissions/settings/workflows?search=Regular';
   const { result } = renderHook(() => useWorkflowListActions(source), { wrapper });
   await confirmPublish(result, current);

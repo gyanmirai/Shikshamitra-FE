@@ -69,7 +69,7 @@ export function FormRowActions({
   if (visible.publish)
     actions.push({
       id: 'publish',
-      label: `Publish`,
+      label: form.version > 1 ? 'Review changes' : 'Publish',
       icon: 'mdi:publish',
       onClick: onPublish,
     });
@@ -91,8 +91,8 @@ export function FormRowActions({
   if (visible.createVersion)
     actions.push({
       id: 'new-version',
-      label: `New Version`,
-      icon: 'mdi:source-branch-plus',
+      label: 'Edit form',
+      icon: 'solar:pen-bold',
       loading: creatingVersion,
       disabled: versionBusy,
       onClick: onCreateVersion,

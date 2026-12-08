@@ -5,7 +5,6 @@ import { Iconify } from 'src/components/iconify';
 import { Stack, Typography } from '@mui/material';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { LoadingButton } from 'src/components/loading-button';
-import { useGetAdmissionFormUsageQuery } from 'src/redux/student/admissions/admission-forms-api';
 
 type Props = {
   form: AdmissionForm | null;
@@ -20,7 +19,6 @@ export function AdmissionFormPublishDialog({
   onClose,
   onPublish,
 }: Props) {
-  const usage = useGetAdmissionFormUsageQuery(form?.id ?? '', { skip: !form });
 
   return (
     <ConfirmDialog
@@ -35,14 +33,9 @@ export function AdmissionFormPublishDialog({
       content={
         <Stack spacing={1.5}>
           <Typography variant="body2">
-            Version {form?.version} will become available for new admission offerings. Published
-            versions cannot be edited; create a new version for future changes.
+            Version {form?.version} will become available for new admission offerings. Later edits
+            will open in a draft for review.
           </Typography>
-          {usage.isError && (
-            <Typography variant="caption" color="warning.main">
-              Usage details are unavailable. Publishing still affects only future assignments.
-            </Typography>
-          )}
         </Stack>
       }
       action={

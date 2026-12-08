@@ -61,6 +61,50 @@ function move(active: string, over: string | null) {
 }
 
 describe('form builder reordering', () => {
+  it.each([
+    ['field:first:a', 'field:first:b'],
+    ['field:first:b', 'field:first:a'],
+    ['section:second', 'section:first'],
+  ])('preserves core field and section positions for %s dropped on %s', (active, over) => {
+    const values = makeForm();
+    values.purpose = 1;
+    values.coreFieldPolicyVersion = 1;
+    Object.assign(values.sections[0].fields[0], {
+      bindingType: 0,
+      bindingKey: 'Applicant.FirstName',
+    });
+    const setFieldValue = vi.fn();
+    reorderFormBuilder(
+      { active: { id: active }, over: { id: over } },
+      { values, setFieldValue },
+      vi.fn()
+    );
+    expect(setFieldValue).not.toHaveBeenCalled();
+  });
+  it('reorders ordinary fields without resetting sparse system-field positions', () => {
+    const values = makeForm();
+    values.purpose = 1;
+    values.coreFieldPolicyVersion = 1;
+    const first = values.sections[0];
+    first.fields.forEach((field, index) => {
+      field.displayOrder = 10 + index * 2;
+    });
+    Object.assign(first.fields[0], { bindingType: 0, bindingKey: 'Applicant.FirstName' });
+    const setFieldValue = vi.fn();
+    reorderFormBuilder(
+      { active: { id: 'field:first:c' }, over: { id: 'field:first:b' } },
+      { values, setFieldValue },
+      vi.fn()
+    );
+    const sections = setFieldValue.mock.calls[0]?.[1] as CreateUpdateAdmissionForm['sections'];
+    expect(sections?.[0].fields.map((field) => [field.id, field.displayOrder])).toEqual([
+      ['a', 10],
+      ['c', 12],
+      ['b', 14],
+    ]);
+    expect(sections?.[1]).toEqual(values.sections[1]);
+  });
+
   it('keeps Board ahead of Medium when a drag would reverse their order', () => {
     const initial = makeForm();
     const values = addAcademicClassSelector(initial, 'first').form;
@@ -93,7 +137,7 @@ describe('form builder reordering', () => {
     expect(setFieldValue).not.toHaveBeenCalled();
   });
 
-  it('moves a core Inquiry identity field without unlocking its structure', () => {
+  it('blocks moving a core Inquiry identity field', () => {
     const values = getBlankAdmissionFormInitialValues(0);
     const section = values.sections[0];
     const target = newField(section.id, 3);
@@ -108,8 +152,8 @@ describe('form builder reordering', () => {
       { values, setFieldValue },
       selectField
     );
-    expect(setFieldValue).toHaveBeenCalled();
-    expect(selectField).toHaveBeenCalledWith(section.id, section.fields[0].id);
+    expect(setFieldValue).not.toHaveBeenCalled();
+    expect(selectField).not.toHaveBeenCalled();
   });
   it.each([
     { isRepeatable: true },
@@ -138,7 +182,7 @@ describe('form builder reordering', () => {
     );
     expect(setFieldValue).not.toHaveBeenCalled();
   });
-  it('moves a core field to an empty always-visible section', () => {
+  it('preserves core field location when the destination is empty and always visible', () => {
     const values = getBlankAdmissionFormInitialValues(0);
     const source = values.sections[0];
     values.sections.push({
@@ -157,8 +201,7 @@ describe('form builder reordering', () => {
       { values, setFieldValue },
       vi.fn()
     );
-    expect(setFieldValue).toHaveBeenCalled();
-    expect(setFieldValue.mock.calls[0][1][1].fields[0].sectionId).toBe('target');
+    expect(setFieldValue).not.toHaveBeenCalled();
   });
   it.each([
     ['a', 'b', ['b', 'a', 'c']],

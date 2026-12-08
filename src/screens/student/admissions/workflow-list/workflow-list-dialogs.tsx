@@ -8,6 +8,7 @@ import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { StudentFeedback } from 'src/components/student-feedback';
 
 import { AdmissionWorkflowDialog } from '../admission-workflow-dialog';
+import { AdmissionPublicationReview } from '../admission-publication-review';
 import { useAdmissionDefinitionOptions } from '../use-admission-definition-options';
 
 import type { useWorkflowListActions } from './use-workflow-list-actions';
@@ -66,6 +67,7 @@ export function WorkflowListDialogs({ actions }: { actions: Actions }) {
   const deleting = pending?.action === 'delete';
   const reopening = pending?.action === 'reopen';
   const publishing = pending?.action === 'publish';
+  const reviewVersion = publishing && pending.workflow.version > 1;
   const busy = actions.confirmationBusy;
   const details = confirmationDetails[pending?.action ?? 'archive'];
   return (
@@ -96,8 +98,16 @@ export function WorkflowListDialogs({ actions }: { actions: Actions }) {
         }}
         onSave={actions.clone}
       />
+      {reviewVersion && actions.allowed.canPublish && (
+        <AdmissionPublicationReview
+          kind="workflows"
+          draftId={pending.workflow.id}
+          name={pending.workflow.name}
+          onClose={actions.closeConfirmation}
+        />
+      )}
       <ConfirmDialog
-        open={Boolean(pending)}
+        open={Boolean(pending) && !reviewVersion}
         onClose={actions.closeConfirmation}
         disableCancel={busy}
         disableEscapeKeyDown={busy}
