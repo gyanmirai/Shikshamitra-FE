@@ -468,7 +468,7 @@ describe('AdmissionFeeSelectionPanel', () => {
       { timeout: 10000 }
     );
     expect(await footer.findByText(/8,250/)).toBeVisible();
-    expect(screen.getByText('Full-year fees').nextElementSibling).toHaveTextContent('9,000');
+    expect(screen.queryByText('Full-year fees')).not.toBeInTheDocument();
     expect(screen.getByText('8,250 assigned', { exact: false })).toBeVisible();
     expect(
       within(proration).queryByText(/Some configured due dates are in the past/)

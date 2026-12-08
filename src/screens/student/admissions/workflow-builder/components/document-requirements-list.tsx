@@ -58,11 +58,6 @@ export function DocumentRequirementsList({ requirements, onChange, readOnly, ...
           {requirements.length} Of 30 Documents
         </Typography>
       )}
-      {!requirements.length && (
-        <Typography variant="body2" color="text.secondary">
-          Add a standard or custom document to build the applicant checklist.
-        </Typography>
-      )}
       <Stack component="ul" aria-label="Selected Documents" spacing={1} sx={{ m: 0, p: 0 }}>
         {requirements.map((item, index) => (
           <DocumentRequirementItem
@@ -157,7 +152,7 @@ export function DocumentRequirementsList({ requirements, onChange, readOnly, ...
               setRemoving(null);
             }}
           >
-            Remove Requirement
+            Remove
           </Button>
         }
       />

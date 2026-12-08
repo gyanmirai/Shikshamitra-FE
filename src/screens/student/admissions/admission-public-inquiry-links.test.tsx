@@ -8,7 +8,6 @@ import type {
 } from 'src/redux/student/admissions/admission-intake-profiles-api';
 
 import dayjs from 'dayjs';
-import { GlobalIcons } from 'src/utils/icons';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
@@ -911,16 +910,12 @@ describe('public inquiry link details and actions', () => {
     expect(within(dialog).getByText('Regular admission')).toBeVisible();
     expect(within(dialog).getByText('Inquiry form', { selector: 'dd' })).toBeVisible();
     expect(within(dialog).getByText('Active')).toBeVisible();
-    expect(
-      within(dialog)
-        .getByRole('button', { name: 'Close' })
-        .querySelector(`[data-icon="${GlobalIcons.cancel}"]`)
-    ).not.toBeNull();
+    expect(within(dialog).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
     const info = within(dialog).getByRole('button', { name: 'Link Details information' });
     expect(info).toHaveClass('MuiIconButton-colorInfo');
     await user.hover(info);
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Review this link’s source');
-    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Close dialog' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
