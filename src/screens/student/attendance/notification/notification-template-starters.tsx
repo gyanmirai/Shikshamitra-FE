@@ -11,9 +11,10 @@ import { useInitializeStudentNotificationDefaultsMutation } from 'src/redux/stud
 
 import { studentNotificationEventLabel } from './notification-events';
 
-export function NotificationTemplateStarters({ identity, eventKey }: {
+export function NotificationTemplateStarters({ identity, eventKey, onAdded }: {
   identity: StudentNotificationOwner;
   eventKey: string;
+  onAdded: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [failure, setFailure] = useState('');
@@ -25,7 +26,10 @@ export function NotificationTemplateStarters({ identity, eventKey }: {
       const count = await initialize({ ...identity, eventKey }).unwrap();
       setOpen(false);
       if (count === 0) shikshaMitraToast.info({ message: 'No starter drafts added.' });
-      else shikshaMitraToast.success({ message: count === 1 ? '1 starter draft added.' : `${count} starter drafts added.` });
+      else {
+        shikshaMitraToast.success({ message: count === 1 ? '1 starter draft added.' : `${count} starter drafts added.` });
+        onAdded();
+      }
     } catch (error) {
       setFailure(parseApiProblemDetail(error).detail);
     }
@@ -43,7 +47,8 @@ export function NotificationTemplateStarters({ identity, eventKey }: {
             <Typography variant="body2">Review and publish each draft when it is ready to use in a rule.</Typography>
             {failure && <Alert severity="error">{failure}</Alert>}
           </Stack>}
-          action={<Button variant="contained" loading={isLoading} onClick={() => addStarters()}>Add starter drafts</Button>}
+          action={<Button variant="contained" color="inherit" size="small" loading={isLoading} onClick={() => addStarters()}
+            startIcon={<Iconify icon={GlobalIcons.draftIcon} width={16} />}>Add starter drafts</Button>}
         />
       )}
     </>

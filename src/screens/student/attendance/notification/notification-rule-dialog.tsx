@@ -5,12 +5,15 @@ import type { AcademicNotificationRuleRow } from 'src/redux/academic-notificatio
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
 import { useRouter } from 'next/navigation';
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
-import SubmitButton from 'src/components/submit-button';
 import { shikshaMitraToast } from 'src/components/toast';
 import { FormBusyRegion } from 'src/components/form-busy-region';
 import ShakingTextField from 'src/components/shaking-text-field';
+import { FormSectionCard } from 'src/components/form-section-card';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
+import { useFormikErrorFocus } from 'src/hooks/use-formik-error-focus';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { CommunicationChannelType } from 'src/redux/communication/communicationTypes';
@@ -85,6 +88,7 @@ export function NotificationRuleDialog({ row, identity, scopeLabel, onClose }: {
       }
     },
   });
+  useFormikErrorFocus(form);
 
   const busy = form.isSubmitting;
   const { requestNavigation, confirmation } = useUnsavedNavigation(form.dirty, {
@@ -104,57 +108,64 @@ export function NotificationRuleDialog({ row, identity, scopeLabel, onClose }: {
 
   return (
     <>
-      <CustomDialog open title="Configure Rule" maxWidth="sm" headerContent={<Typography variant="body2">{row.name} · {scopeLabel}</Typography>}
-        titleInfo="An enabled rule sends the published template in-app."
+      <CustomDialog open title="Configure Rule" maxWidth="xs" headerContent={<Typography variant="body2" color="text.secondary">{row.name} · {scopeLabel}</Typography>}
+        titleInfo="Choose the published in-app templates this rule uses."
         handleClose={requestClose} guardUnsavedChanges={false} disableClose={busy}
         formProps={{ noValidate: true, onSubmit: (event) => {
           event.preventDefault();
           if (!busy && form.dirty) form.submitForm();
         } }}>
         <DialogScrollContent>
-          <FormBusyRegion busy={busy} showOverlay={false}>
+          <FormBusyRegion busy={busy} label="Saving rule…">
             <Stack gap={2}>
+              <FormSectionCard title="Rule Details" icon={GlobalIcons.academicFieldSettings}
+                descriptionTooltip="The fallback language is used when no published template matches the recipient’s preferred language.">
+                {isInherited && <Alert severity="info">Submitting creates a rule for this scope.</Alert>}
+                {!row.event.availability.isAvailable && <Alert severity="warning">This event is currently unavailable.</Alert>}
+                <Typography variant="body2" color="text.secondary">{eventDetails?.recipientDetails}</Typography>
+                <FormControlLabel label="Enabled" control={(
+                  <Switch checked={form.values.enabled} disabled={busy || (!row.event.availability.isAvailable && !form.values.enabled)}
+                    onChange={(_, value) => form.setFieldValue('enabled', value)} />
+                )} />
+                {row.id === 'Student.Attendance.AbsenceRecorded' && (
+                  <Typography variant="body2" color="text.secondary">Publish a template and enable the Absence updated rule first so guardians receive corrections.</Typography>
+                )}
+                {row.id === 'Student.Attendance.AbsenceUpdated' && (
+                  <Typography variant="body2" color="text.secondary">Disable Absence recorded first if you need to turn off corrections.</Typography>
+                )}
+                <ShakingTextField error={Boolean(languageError)}>
+                  <TextField {...form.getFieldProps('fallbackLanguage')} label="Fallback language" required size="small"
+                    fullWidth disabled={busy} error={Boolean(languageError)} helperText={languageError} />
+                </ShakingTextField>
+                {query.isError && (
+                  <Alert severity="error" action={<Button size="small" variant="outlined" color="inherit" onClick={query.refetch}>Retry</Button>}>
+                    Published templates could not be loaded.
+                  </Alert>
+                )}
+                <ShakingTextField error={Boolean(templateError)}>
+                  <CustomSelect multiple isSearch isLoading={query.isFetching && !query.currentData}
+                    label="Published templates" size="small" fullWidth required={form.values.enabled}
+                    disabled={busy || !query.currentData || query.isError}
+                    options={options} value={form.values.templateIds} error={Boolean(templateError)}
+                    helperText={templateError || (query.currentData && !options.length ? 'Publish a template for this event and scope.' : undefined)}
+                    onChange={(values) => form.setFieldValue('templateIds', values)} />
+                </ShakingTextField>
+                <Button size="small" variant="outlined" color="inherit" sx={{ alignSelf: 'flex-start' }} disabled={busy}
+                  startIcon={<Iconify icon={GlobalIcons.admissionDetails} width={16} />} onClick={() =>
+                  requestNavigation(() => router.push(studentNotificationHref('templates', {
+                    templateEvent: row.id, templateScope: requestedScope.mediumId ?? 'school',
+                  }), { scroll: false }))
+                }>Open templates</Button>
+              </FormSectionCard>
               {typeof form.status === 'string' && <Alert severity="error">{form.status}</Alert>}
-              {isInherited && <Alert severity="info">Submitting creates a rule for this scope.</Alert>}
-              {!row.event.availability.isAvailable && <Alert severity="warning">This event is currently unavailable.</Alert>}
-              <Typography variant="body2">{eventDetails?.recipientDetails}</Typography>
-              <FormControlLabel label="Enabled" control={(
-                <Switch checked={form.values.enabled} disabled={busy || (!row.event.availability.isAvailable && !form.values.enabled)}
-                  onChange={(_, value) => form.setFieldValue('enabled', value)} />
-              )} />
-              {row.id === 'Student.Attendance.AbsenceRecorded' && (
-                <Typography variant="body2" color="text.secondary">Publish a template and enable the Absence updated rule first so guardians receive corrections.</Typography>
-              )}
-              {row.id === 'Student.Attendance.AbsenceUpdated' && (
-                <Typography variant="body2" color="text.secondary">Disable Absence recorded first if you need to turn off corrections.</Typography>
-              )}
-              <ShakingTextField error={Boolean(languageError)}>
-                <TextField {...form.getFieldProps('fallbackLanguage')} label="Fallback language" required size="small"
-                  fullWidth disabled={busy} error={Boolean(languageError)} helperText={languageError} />
-              </ShakingTextField>
-              {query.isError && (
-                <Alert severity="error" action={<Button size="small" onClick={query.refetch}>Retry</Button>}>
-                  Published templates could not be loaded.
-                </Alert>
-              )}
-              <ShakingTextField error={Boolean(templateError)}>
-                <CustomSelect multiple isSearch isLoading={query.isFetching && !query.currentData}
-                  label="Published templates" size="small" required={form.values.enabled}
-                  disabled={busy || !query.currentData || query.isError}
-                  options={options} value={form.values.templateIds} error={Boolean(templateError)} helperText={templateError}
-                  onChange={(values) => form.setFieldValue('templateIds', values)} />
-              </ShakingTextField>
-              <Button size="small" sx={{ alignSelf: 'flex-start' }} disabled={busy} onClick={() =>
-                requestNavigation(() => router.push(studentNotificationHref('templates', {
-                  templateEvent: row.id, templateScope: requestedScope.mediumId ?? 'school',
-                }), { scroll: false }))
-              }>Open templates</Button>
             </Stack>
           </FormBusyRegion>
         </DialogScrollContent>
-        <DialogActions sx={{ p: 2, flexWrap: 'wrap' }}>
-          <Button size="small" variant="outlined" color="inherit" disabled={busy} onClick={requestClose}>Cancel</Button>
-          <SubmitButton disabled={!form.dirty || busy} loading={busy} />
+        <DialogActions>
+          <Button size="small" variant="outlined" color="inherit" disabled={busy} onClick={requestClose}
+            startIcon={<Iconify icon={GlobalIcons.cancel} width={16} />}>Cancel</Button>
+          <Button size="small" type="submit" variant="contained" color="inherit" disabled={!form.dirty || busy} loading={busy}
+            startIcon={<Iconify icon={GlobalIcons.submit} width={16} />}>Submit</Button>
         </DialogActions>
       </CustomDialog>
       {confirmation}

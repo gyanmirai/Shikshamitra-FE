@@ -4,19 +4,44 @@ import type { AcademicNotificationSource } from 'src/redux/academic-notification
 
 import { useState } from 'react';
 import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
 import { fDateTime } from 'src/utils/format-time';
 import { RouterLink } from 'src/routes/components';
+import { DetailSection } from 'src/components/detail-view';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { Box, Stack, Alert, Button, Skeleton, Typography } from '@mui/material';
+import { AcademicDispatchStatus } from 'src/redux/academic-notifications/delivery-types';
+import { CommunicationCampaignStatus } from 'src/redux/communication/communicationTypes';
 import { deliveryReason, dispatchStatusLabels, operationStatusLabels } from 'src/redux/academic-notifications/delivery-adapters';
 import { useStudentNotificationHistoryQuery, useStudentNotificationOperationQuery } from 'src/redux/student/notifications/delivery-api';
 
-import { studentNotificationHref, studentNotificationEventLabel, studentNotificationRecipientLabel } from './notification-events';
+import { studentNotificationEventLabel, studentNotificationRecipientLabel } from './notification-events';
+
+const dispatchTones = {
+  [AcademicDispatchStatus.Pending]: 'default',
+  [AcademicDispatchStatus.Processing]: 'info',
+  [AcademicDispatchStatus.ProviderAccepted]: 'info',
+  [AcademicDispatchStatus.Delivered]: 'success',
+  [AcademicDispatchStatus.Read]: 'success',
+  [AcademicDispatchStatus.Failed]: 'error',
+  [AcademicDispatchStatus.Skipped]: 'default',
+  [AcademicDispatchStatus.UnknownAcceptance]: 'warning',
+} as const;
+
+function operationTone(status: CommunicationCampaignStatus) {
+  if (status === CommunicationCampaignStatus.Failed) return 'error';
+  if (status === CommunicationCampaignStatus.PartiallyFailed) return 'warning';
+  if (status === CommunicationCampaignStatus.Sent) return 'success';
+  if (status === CommunicationCampaignStatus.Sending) return 'info';
+  return 'default';
+}
 
 const columns: IColumn[] = [
   { id: 'recipient', label: 'Recipient', minWidth: 145, rowHeader: true, isFilter: false, isSort: false },
   { id: 'channel', label: 'Channel', minWidth: 100, isFilter: false, isSort: false },
-  { id: 'status', label: 'Status', minWidth: 110, isFilter: false, isSort: false, render: (value) => <Label>{value}</Label> },
+  { id: 'status', label: 'Delivery status', minWidth: 126, isFilter: false, isSort: false,
+    render: (value, row) => <Label color={dispatchTones[row.statusCode as AcademicDispatchStatus] ?? 'default'}>{value}</Label> },
   { id: 'recordedAt', label: 'Recorded', minWidth: 160, isFilter: false, isSort: false },
   { id: 'deliveredAt', label: 'Delivered', minWidth: 160, isFilter: false, isSort: false },
   { id: 'readAt', label: 'Read', minWidth: 160, isFilter: false, isSort: false },
@@ -29,10 +54,11 @@ function displayTime(value?: string | null) {
   return value ? fDateTime(value, 'DD MMM YYYY h:mm:ss a') ?? '—' : '—';
 }
 
-export function NotificationDeliveryDetails({ identity, operationId, source }: {
+export function NotificationDeliveryDetails({ identity, operationId, source, backHref }: {
   identity: StudentNotificationOwner;
   operationId: string;
   source?: AcademicNotificationSource;
+  backHref: string;
 }) {
   const query = useStudentNotificationOperationQuery({ ...identity, operationId }, { ...refresh, skip: Boolean(source) });
   const operation = query.currentData;
@@ -40,32 +66,36 @@ export function NotificationDeliveryDetails({ identity, operationId, source }: {
 
   return (
     <>
-      <Stack direction="row" gap={1} flexWrap="wrap" alignItems="center" justifyContent="space-between" sx={{ px: 1 }}>
-        <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap">
-          <Typography variant="subtitle1" component="h2">
-            {details ? studentNotificationEventLabel(details.eventKey) : 'Delivery Details'}
-          </Typography>
-          {operation && !query.isError && <Label>{operationStatusLabels[operation.status] ?? 'Unknown'}</Label>}
-        </Stack>
-        <Button size="small" variant="outlined" color="inherit" component={RouterLink}
-          href={studentNotificationHref('history')}>Recent deliveries</Button>
-      </Stack>
-      {operation && !query.isError && (operation.deliveries?.length > 0 || operation.excludedBeforeDispatch > 0) && (
-        <Stack direction="row" gap={1} flexWrap="wrap" aria-label="Delivery totals" sx={{ px: 1 }}>
-          {operation.deliveries?.map(({ channel, status, count }) => (
-            <Label key={`${channel}:${status}`}>{dispatchStatusLabels[status] ?? 'Unknown'} · {count}</Label>
-          ))}
-          {operation.excludedBeforeDispatch > 0 && <Label>Excluded before delivery · {operation.excludedBeforeDispatch}</Label>}
-        </Stack>
-      )}
+      <DetailSection title={details ? studentNotificationEventLabel(details.eventKey) : 'Delivery Details'}
+        icon={GlobalIcons.history} helpText="Review the recorded status and delivery attempts for this notification."
+        contentSpacing={1} sx={{ flexShrink: 0 }}
+        action={<Button size="small" variant="outlined" color="inherit" component={RouterLink} href={backHref}
+          startIcon={<Iconify icon={GlobalIcons.back} width={16} />}>Back to delivery history</Button>}>
+        {operation && !query.isError && (
+          <Stack gap={1}>
+            <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap">
+              <Label color={operationTone(operation.status)}>{operationStatusLabels[operation.status] ?? 'Unknown'}</Label>
+              <Typography variant="body2" color="text.secondary">Created {displayTime(operation.createdAt)}</Typography>
+            </Stack>
+            {(operation.deliveries?.length > 0 || operation.excludedBeforeDispatch > 0) && (
+              <Stack direction="row" gap={1} flexWrap="wrap" aria-label="Delivery totals">
+                {operation.deliveries?.map(({ channel, status, count }) => (
+                  <Label color={dispatchTones[status]} key={`${channel}:${status}`}>{dispatchStatusLabels[status] ?? 'Unknown'} · {count}</Label>
+                ))}
+                {operation.excludedBeforeDispatch > 0 && <Label>Excluded before delivery · {operation.excludedBeforeDispatch}</Label>}
+              </Stack>
+            )}
+          </Stack>
+        )}
+      </DetailSection>
       {!source && query.isError ? (
-        <Alert severity="error" sx={{ mx: 1 }} action={<Button size="small" onClick={query.refetch}>Retry</Button>}>
+        <Alert severity="error" action={<Button size="small" variant="outlined" color="inherit" onClick={query.refetch}>Retry</Button>}>
           This delivery could not be loaded. Check your access to the related record.
         </Alert>
       ) : details ? (
         <DeliveryAttempts identity={identity} operationId={operationId} source={details} />
       ) : (
-        <Skeleton role="status" aria-label="Loading delivery details" variant="rounded" height={70} sx={{ mx: 1 }} />
+        <Skeleton role="status" aria-label="Loading delivery details" variant="rounded" sx={{ flex: 1, minHeight: 160 }} />
       )}
     </>
   );
@@ -91,6 +121,7 @@ function DeliveryAttempts({ identity, operationId, source }: {
           recipient: studentNotificationRecipientLabel(item.recipientKind),
           channel: item.channel == null ? '—' : 'In-app',
           status: dispatchStatusLabels[item.status] ?? 'Unknown',
+          statusCode: item.status,
           recordedAt: displayTime(item.recordedAt),
           deliveredAt: displayTime(item.deliveredAt),
           readAt: displayTime(item.readAt),
@@ -99,7 +130,7 @@ function DeliveryAttempts({ identity, operationId, source }: {
         isSearch={false} showExport={false}
         isLoading={!query.currentData && query.isFetching} isRefreshing={Boolean(query.currentData) && query.isFetching}
         error={query.error} onRetry={query.refetch} noDataText="No delivery attempts to show."
-        serverSidePagination totalCount={query.currentData?.totalCount ?? 0} maxServerRowsPerPage={100}
+        isPagination={query.currentData?.totalCount !== 0} serverSidePagination totalCount={query.currentData?.totalCount} maxServerRowsPerPage={100}
         page={pagination.page - 1} rowsPerPage={pagination.size}
         onServerPagination={(page, size) => setPagination({ page, size })}
         wrapperProps={{ sx: { height: 1, minHeight: 0 } }} tableContainerProps={{ sx: { height: 1, minHeight: 0 } }}

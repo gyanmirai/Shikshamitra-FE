@@ -3,34 +3,44 @@ import type { StudentNotificationOwner } from 'src/redux/student/notifications/r
 import type { AcademicNotificationCatalogueQueryState } from 'src/redux/academic-notifications/types';
 import type { AcademicNotificationRecentDelivery } from 'src/redux/academic-notifications/delivery-types';
 
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
 import { fDateTime } from 'src/utils/format-time';
 import { RouterLink } from 'src/routes/components';
-import { Link, Stack, Button } from '@mui/material';
+import { Box, Stack, Button } from '@mui/material';
 import CustomSelect from 'src/components/custom-select';
 import { useRouter, useSearchParams } from 'next/navigation';
 import CustomizableTable from 'src/components/customizabaleTable';
+import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { notificationRecordId } from 'src/redux/academic-notifications/delivery-adapters';
 import { useStudentNotificationRecentDeliveriesQuery } from 'src/redux/student/notifications/delivery-api';
 
 import { NotificationDeliveryDetails } from './notification-delivery-details';
+import { notificationFilterFieldSx, StudentNotificationFilters } from './notification-filters';
 import { studentNotificationHref, studentNotificationEvent, studentNotificationEventLabel } from './notification-events';
 
 const columns: IColumn[] = [
   { id: 'notification', label: 'Notification', rowHeader: true, minWidth: 175, isSort: false, isFilter: false },
   { id: 'createdAt', label: 'Created', minWidth: 170, isSort: false, isFilter: false },
+  { id: 'actions', label: 'Actions', width: 92, sticky: true, stickyPosition: 'right', isSort: false, isFilter: false,
+    render: (_, row) => <AdaptiveThreeDotsActions sx={{ justifyContent: 'flex-end' }} actions={[
+      { id: 'view', label: `View delivery details for ${row.notification}`, icon: GlobalIcons.eye, href: row.href },
+    ]} /> },
 ];
 
-function recentHref(eventKey?: string, cursor?: string) {
-  return studentNotificationHref('history', {
-    ...(eventKey ? { historyEvent: eventKey } : {}),
-    ...(cursor ? { historyCursor: cursor } : {}),
-  });
+function recentParams(params: URLSearchParams, eventKey?: string, cursor?: string) {
+  const next = new URLSearchParams(params);
+  ['operation', 'eventKey', 'sourceType', 'sourceId', 'deliveryOperation', 'historyEvent', 'historyCursor']
+    .forEach((key) => next.delete(key));
+  if (eventKey) next.set('historyEvent', eventKey);
+  if (cursor) next.set('historyCursor', cursor);
+  return Object.fromEntries(next);
 }
 
-function deliveryHref(item: AcademicNotificationRecentDelivery) {
-  if (item.canViewSummary) return studentNotificationHref('history', { operation: item.operationId });
+function deliveryHref(item: AcademicNotificationRecentDelivery, filters: Record<string, string>) {
+  if (item.canViewSummary) return studentNotificationHref('history', { ...filters, operation: item.operationId });
   return studentNotificationHref('history', {
-    eventKey: item.eventKey, sourceType: item.sourceType, sourceId: item.sourceId,
+    ...filters, eventKey: item.eventKey, sourceType: item.sourceType, sourceId: item.sourceId,
     deliveryOperation: item.operationId,
   });
 }
@@ -48,12 +58,13 @@ export function StudentNotificationHistory({ identity, catalogue }: {
     ? { eventKey: event.key, sourceType: event.sourceType, sourceId }
     : undefined;
 
-  if (operationId) return <NotificationDeliveryDetails key={operationId} identity={identity} operationId={operationId} />;
-  if (historyId && source) return <NotificationDeliveryDetails key={historyId} identity={identity} operationId={historyId} source={source} />;
+  const eventKey = studentNotificationEvent(params.get('historyEvent'))?.key;
+  const cursor = params.get('historyCursor') ?? undefined;
+  const backHref = studentNotificationHref('history', recentParams(params, eventKey, cursor));
+  if (operationId) return <NotificationDeliveryDetails key={operationId} identity={identity} operationId={operationId} backHref={backHref} />;
+  if (historyId && source) return <NotificationDeliveryDetails key={historyId} identity={identity} operationId={historyId} source={source} backHref={backHref} />;
   return (
-    <RecentDeliveries identity={identity} catalogue={catalogue}
-      eventKey={studentNotificationEvent(params.get('historyEvent'))?.key}
-      cursor={params.get('historyCursor') ?? undefined} />
+    <RecentDeliveries identity={identity} catalogue={catalogue} eventKey={eventKey} cursor={cursor} />
   );
 }
 
@@ -64,6 +75,7 @@ function RecentDeliveries({ identity, catalogue, eventKey, cursor }: {
   cursor?: string;
 }) {
   const router = useRouter();
+  const params = useSearchParams();
   const query = useStudentNotificationRecentDeliveriesQuery({ ...identity, eventKey, cursor }, {
     refetchOnMountOrArgChange: true, refetchOnFocus: true,
   });
@@ -78,30 +90,39 @@ function RecentDeliveries({ identity, catalogue, eventKey, cursor }: {
   }
   const current = query.currentData;
   const next = current?.nextCursor;
+  const filters = recentParams(params, eventKey, cursor);
+  const recentHref = (event?: string, page?: string) => studentNotificationHref('history', recentParams(params, event, page));
+  const changeEvent = (value?: string) => router.push(recentHref(value), { scroll: false });
 
   return (
     <>
-      <Stack sx={{ px: 1, width: { xs: 1, sm: 260 } }}>
-        <CustomSelect label="Notification event" size="small" value={eventKey ?? 'all'}
-          options={[{ value: 'all', label: 'All events' }, ...events]}
-          disabled={events.length === 0}
-          onChange={(value) => router.push(recentHref(value === 'all' ? undefined : String(value)), { scroll: false })} />
-      </Stack>
+      <StudentNotificationFilters label="Delivery history filters">
+        <Box sx={notificationFilterFieldSx}>
+          <CustomSelect label="Notification event" size="small" fullWidth value={eventKey ?? 'all'}
+            options={[{ value: 'all', label: 'All events' }, ...events]}
+            isLoading={!catalogue.currentData && catalogue.isFetching} disabled={events.length === 0}
+            onChange={(value) => changeEvent(value === 'all' ? undefined : String(value))} />
+        </Box>
+        {catalogue.isError && <Button size="small" variant="outlined" color="inherit" onClick={catalogue.refetch}
+          startIcon={<Iconify icon={GlobalIcons.refresh} width={16} />}>Retry loading events</Button>}
+      </StudentNotificationFilters>
       <CustomizableTable tableId="student-notification-recent-deliveries" tableTitle="Student notification delivery history"
         columns={columns} data={(current?.items ?? []).map((item) => ({
           id: item.operationId,
-          notification: <Link component={RouterLink} href={deliveryHref(item)} color="text.primary" underline="always"
-            variant="body2" sx={{ overflowWrap: 'anywhere' }}>{studentNotificationEventLabel(item.eventKey)}</Link>,
+          notification: studentNotificationEventLabel(item.eventKey),
+          href: deliveryHref(item, filters),
           createdAt: fDateTime(item.createdAt, 'DD MMM YYYY h:mm:ss a') ?? '—',
         }))}
         isPagination={false} isSearch={false} showExport={false}
         isLoading={!current && query.isFetching} isRefreshing={Boolean(current) && query.isFetching}
         error={query.error} onRetry={query.refetch}
         noDataText="No deliveries to show."
+        externalFiltersActive={Boolean(eventKey)}
+        onClearCriteria={() => changeEvent()}
         footerActions={(cursor || next) && (
           <Stack direction="row" gap={1} flexWrap="wrap" justifyContent="flex-end">
-            {cursor && <Button size="small" color="inherit" component={RouterLink} href={recentHref(eventKey)}>Newest deliveries</Button>}
-            {next && <Button size="small" color="inherit" component={RouterLink} href={recentHref(eventKey, next)}>Older deliveries</Button>}
+            {cursor && <Button size="small" variant="outlined" color="inherit" component={RouterLink} href={recentHref(eventKey)}>Newest deliveries</Button>}
+            {next && <Button size="small" variant="outlined" color="inherit" component={RouterLink} href={recentHref(eventKey, next)}>Older deliveries</Button>}
           </Stack>
         )}
         wrapperProps={{ sx: { flex: 1, minHeight: 0 } }} tableContainerProps={{ sx: { height: 1, minHeight: 0 } }}
