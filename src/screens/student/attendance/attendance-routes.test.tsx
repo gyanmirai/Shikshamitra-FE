@@ -9,7 +9,10 @@ const state = vi.hoisted(() => ({
   params: new URLSearchParams(),
   push: vi.fn(),
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: state.push }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: state.push }),
+  useSearchParams: () => state.params,
+}));
 vi.mock('react-redux', () => ({
   useSelector: (select: (value: unknown) => unknown) => select({ auth: { permissions: [] } }),
 }));
@@ -52,8 +55,8 @@ vi.mock('src/screens/student/attendance/take-attendance', () => ({
 vi.mock('src/screens/student/attendance/leave-absent', () => ({
   default: () => <section aria-label="Leave Requests workspace" />,
 }));
-vi.mock('src/screens/student/attendance/reports', () => ({
-  default: () => <section aria-label="Attendance register workspace" />,
+vi.mock('src/screens/student/attendance/reports/attendance-reports-workspace', () => ({
+  default: () => <section aria-label="Generated Reports workspace" />,
 }));
 
 describe('Attendance route entry points', () => {
@@ -74,9 +77,9 @@ describe('Attendance route entry points', () => {
   it.each([
     { Page: DailyPage, workspace: 'Daily Attendance workspace' },
     { Page: LeavePage, workspace: 'Leave Requests workspace' },
-    { Page: ReportsPage, workspace: 'Attendance register workspace' },
-  ])('opens the owning workspace for $workspace', ({ Page, workspace }) => {
+    { Page: ReportsPage, workspace: 'Generated Reports workspace' },
+  ])('opens the owning workspace for $workspace', async ({ Page, workspace }) => {
     render(<Page />);
-    expect(screen.getByRole('region', { name: workspace })).toBeVisible();
+    expect(await screen.findByRole('region', { name: workspace })).toBeVisible();
   });
 });

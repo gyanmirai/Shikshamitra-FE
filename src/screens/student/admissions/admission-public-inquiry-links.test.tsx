@@ -750,11 +750,18 @@ const activeLink: AdmissionPublicInquiryLink = {
   canCopy: true,
   concurrencyStamp: 'stamp-1',
 };
-const renderList = (canEdit = true) =>
+vi.mock('./admission-settings-delete-dialog', () => ({
+  AdmissionSettingsDeleteDialog: ({ target }: { target: { kind: string; id: string } }) => (
+    <div role="dialog">{target.kind}/{target.id}</div>
+  ),
+}));
+
+const renderList = (canEdit = true, canDelete = false) =>
   render(
     <ThemeProvider theme={createTheme(defaultSettings)}>
       <AdmissionPublicInquiryLinks
         canEdit={canEdit}
+        canDelete={canDelete}
         createOpen={false}
         onCreateClose={hooks.close}
       />
@@ -1002,6 +1009,17 @@ describe('public inquiry link details and actions', () => {
     expect(menu.getByRole('menuitem', { name: 'Revoke Link' })).toBeVisible();
     expect(menu.queryByRole('menuitem', { name: 'Set Inquiry Form' })).not.toBeInTheDocument();
     expect(hooks.revoke).not.toHaveBeenCalled();
+  });
+
+  it('lets staff with only Delete permission open review without exposing Revoke or Rename', async () => {
+    const user = userEvent.setup();
+    renderList(false, true);
+    await user.click(screen.getByRole('button', { name: `More Actions For ${activeLink.name}` }));
+    const menu = within(screen.getByRole('menu', { name: `More Actions For ${activeLink.name}` }));
+    expect(menu.queryByRole('menuitem', { name: 'Rename Link' })).not.toBeInTheDocument();
+    expect(menu.queryByRole('menuitem', { name: 'Revoke Link' })).not.toBeInTheDocument();
+    await user.click(menu.getByRole('menuitem', { name: `Delete ${activeLink.name}` }));
+    expect(screen.getByRole('dialog')).toHaveTextContent(`public-link/${activeLink.id}`);
   });
 
   it('copies a saved URL from link details and clears the token response', async () => {

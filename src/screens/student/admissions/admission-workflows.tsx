@@ -3,6 +3,7 @@
 import type { AdmissionWorkflow } from 'src/redux/student/admissions/admission-workflows-api';
 
 import { Iconify } from 'src/components/iconify';
+import { useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { studentPaths } from 'src/constants/student-menu';
 import { Box, Stack, Button, Typography } from '@mui/material';
@@ -18,6 +19,7 @@ import { AdmissionQueryError } from './admission-query-error';
 import { workflowCreatedRange } from './workflow-list/workflow-date-range';
 import { WorkflowListFilters } from './workflow-list/workflow-list-filters';
 import { WorkflowListDialogs } from './workflow-list/workflow-list-dialogs';
+import { AdmissionSettingsDeleteDialog } from './admission-settings-delete-dialog';
 import { useWorkflowListActions } from './workflow-list/use-workflow-list-actions';
 import { workflowColumnFiltersRequest } from './workflow-list/workflow-column-filters';
 import { STATUS_LABELS, createWorkflowColumns } from './workflow-list/workflow-columns';
@@ -29,6 +31,7 @@ import {
 
 export default function AdmissionWorkflowsScreen() {
   const filterState = useWorkflowFilters();
+  const [deleteId, setDeleteId] = useState<string | null>(null);
   const { embedded } = useStudentSetupEmbedding();
   const params = useSearchParams();
   const actions = useWorkflowListActions(
@@ -57,7 +60,7 @@ export default function AdmissionWorkflowsScreen() {
     onCreateVersion: actions.createVersion,
     onArchive: (workflow) => actions.requestConfirmation(workflow, 'archive'),
     onReopen: (workflow) => actions.requestConfirmation(workflow, 'reopen'),
-    onDelete: (workflow) => actions.requestConfirmation(workflow, 'delete'),
+    onDelete: (workflow) => setDeleteId(workflow.id),
     onPublish: actions.publish,
     publishingId: actions.publishingId,
     creatingVersionId: actions.creatingVersionId,
@@ -77,7 +80,7 @@ export default function AdmissionWorkflowsScreen() {
         editorOpen={
           actions.createDialog.value ||
           actions.cloneDialog.value ||
-          Boolean(actions.pendingConfirmation)
+          Boolean(actions.pendingConfirmation || deleteId)
         }
         busy={
           actions.createState.isLoading ||
@@ -228,6 +231,12 @@ export default function AdmissionWorkflowsScreen() {
         </Box>
       )}
       <WorkflowListDialogs actions={actions} />
+      {actions.allowed.canDelete && deleteId && (
+        <AdmissionSettingsDeleteDialog
+          target={{ id: deleteId, kind: 'workflow' }}
+          onClose={() => setDeleteId(null)}
+        />
+      )}
     </Box>
   );
 }

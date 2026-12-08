@@ -107,6 +107,8 @@ export type GrSequenceScope = 'school' | 'academic-year';
 
 export type GrResetPolicy = 'continuous' | 'academic-year';
 
+export type GrUniquenessScope = 'section' | 'board';
+
 export type NumberingRuleLifecycle = {
   status?: 'draft' | 'published' | 'superseded';
   version?: number;
@@ -146,6 +148,7 @@ export type GrNumberConfiguration = AcademicApplicableRule &
     applicableProfileIds: string[];
     sequenceScope: GrSequenceScope;
     resetPolicy: GrResetPolicy;
+    grUniquenessScope?: GrUniquenessScope;
     maximumNumber: number | null;
     manualEntryAllowed: boolean;
     requireManualReason: boolean;

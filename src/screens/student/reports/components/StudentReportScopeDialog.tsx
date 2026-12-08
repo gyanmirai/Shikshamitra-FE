@@ -4,15 +4,24 @@ import type { RecordsReportJob } from 'src/redux/student/records/student-record-
 import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { fDateTime, formatStr } from 'src/utils/format-time';
+import { formatDateOnly } from 'src/utils/date-only';
 import { hasGrantedPermission } from 'src/utils/permissions';
+import { fDateTime, formatStr } from 'src/utils/format-time';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { skeletonReducedMotionSx } from 'src/theme/styles/skeleton';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { Stack, Button, Skeleton, Typography, DialogActions } from '@mui/material';
-import { useGetStudentRecordsDirectoryOptionsQuery } from 'src/redux/student/records/student-records-api';
 
-import { studentReportTitle } from '../utils/compliance-report-model';
+import { useStudentReportScopeOptions } from '../hooks/use-student-report-scope-options';
+import {
+  studentReportTitle,
+  formatReportExitDates,
+  studentReportPopulation,
+  studentReportFormatLabel,
+  formatReportBirthdayDates,
+  formatReportAdmissionDates,
+  reportAdmissionTrackLabels,
+} from '../utils/compliance-report-model';
 
 export default function StudentReportScopeDialog({
   job,
@@ -22,12 +31,22 @@ export default function StudentReportScopeDialog({
   onClose: () => void;
 }) {
   const permissions = useSelector((state: RootState) => state.auth.permissions);
-  const canReadOptions = hasGrantedPermission(permissions, 'Students.Records.StudentList.View');
-  const options = useGetStudentRecordsDirectoryOptionsQuery(
-    { academicYearId: job.request.academicYearId },
-    { skip: !canReadOptions }
+  const isBirthday = job.reportType === 'BirthdayWishList';
+  const canReadOptions = hasGrantedPermission(
+    permissions,
+    isBirthday ? 'Students.Records.Birthdays.View' : 'Students.Records.StudentList.View'
+  );
+  const options = useStudentReportScopeOptions(
+    job.reportType,
+    job.request.academicYearId,
+    canReadOptions
   );
   const data = options.currentData;
+  const population = studentReportPopulation(job.reportType);
+  const admissionDates = formatReportAdmissionDates(job.request);
+  const admissionCategory = job.request.admissionTrack
+    ? reportAdmissionTrackLabels[job.request.admissionTrack]
+    : 'All categories';
   const loading = options.isFetching && !data && !options.isError;
   const name = (
     id: string | undefined,
@@ -43,6 +62,7 @@ export default function StudentReportScopeDialog({
   };
   const facts = [
     ['Report', studentReportTitle(job.reportType)],
+    ['Format', studentReportFormatLabel(job.format)],
     ['Created', fDateTime(job.creationTime, formatStr.split.dateTime)],
     ['Status', job.status],
     [
@@ -62,7 +82,21 @@ export default function StudentReportScopeDialog({
     ['Medium', name(job.request.mediumId, data?.mediums, 'All permitted mediums')],
     ['Class', name(job.request.standardId, data?.standards, 'All permitted classes')],
     ['Division', name(job.request.divisionId, data?.divisions, 'All permitted divisions')],
-    ...(job.request.studentId ? [['Student filter', 'One selected student']] : []),
+    ...(population ? [['Population', population]] : []),
+    ...(job.request.ageAsOf
+      ? [['Age as of', formatDateOnly(job.request.ageAsOf, 'DD/MM/YYYY')]]
+      : []),
+    ...(job.reportType === 'LeftStudentList'
+      ? [['Exit dates', formatReportExitDates(job.request)]]
+      : []),
+    ...(isBirthday ? [['Birthday dates', formatReportBirthdayDates(job.request)]] : []),
+    ...(admissionDates ? [['Activation dates', admissionDates]] : []),
+    ...(job.reportType === 'AdmissionCategoryList'
+      ? [['Admission category', admissionCategory]]
+      : []),
+    ...(job.request.studentId && job.reportType !== 'StudentDetailForm'
+      ? [['Student filter', 'One selected student']]
+      : []),
     ...(job.request.status ? [['Status filter', job.request.status]] : []),
   ];
   return (

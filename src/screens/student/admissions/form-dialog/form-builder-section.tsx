@@ -100,9 +100,10 @@ export function FormBuilderSection({
     section,
     formik.values.coreFieldPolicyVersion
   );
+  const canReorder = !readOnly && sectionReorderEnabled && !formik.isSubmitting;
   const sortable = useSortable({
     id: `section:${section.id}`,
-    disabled: readOnly || hasLockedFields || !sectionReorderEnabled || formik.isSubmitting,
+    disabled: !canReorder,
   });
   const linkedFieldReason = [section, formik.values.sections[sectionIndex]]
     .flatMap((item) => item.fields)
@@ -161,9 +162,7 @@ export function FormBuilderSection({
                 if (settingsOpen) settings.onFalse();
                 expansion.setValue(!expanded);
               }}
-              reorderEnabled={
-                !readOnly && !hasLockedFields && sectionReorderEnabled && !formik.isSubmitting
-              }
+              reorderEnabled={canReorder}
               sortable={sortable}
               onSelect={() => {
                 expand();
@@ -180,9 +179,7 @@ export function FormBuilderSection({
                 formik.setFieldValue(`${path}.name`, value);
               }}
               onDelete={removeSection}
-              onMove={
-                readOnly || hasLockedFields || formik.isSubmitting ? undefined : onMoveSection
-              }
+              onMove={formik.isSubmitting ? undefined : onMoveSection}
             />
           </Box>
         }

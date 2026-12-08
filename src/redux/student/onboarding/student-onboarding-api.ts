@@ -197,6 +197,19 @@ export const studentOnboardingApi = api.injectEndpoints({
       ) => unwrap(response),
       invalidatesTags: (_result, _error, { id }) => caseTags(id, _error),
     }),
+    checkStudentOnboardingPhysicalOriginal: builder.mutation<
+      void,
+      { id: string; stageId: string; code: string }
+    >({
+      query: ({ id, stageId, code }) => ({
+        url: `/student/onboarding/${id}/workflow-documents/${stageId}/${encodeURIComponent(code)}/physical-original-check`,
+        method: 'POST',
+      }),
+      invalidatesTags: (_result, error, { id }) => [
+        { type: studentOnboardingType.onboardingCaseDetail, id },
+        ...(!error ? [{ type: studentOnboardingType.onboardingCaseList, id: 'LIST' }] : []),
+      ],
+    }),
     reviewStudentOnboardingWorkflowDocument: builder.mutation<
       ApplicationDocumentVerification,
       {
@@ -1058,6 +1071,7 @@ export const {
   useGetStudentOnboardingWorkflowDocumentsQuery,
   useUploadStudentOnboardingWorkflowDocumentMutation,
   useRecordStudentOnboardingWorkflowOriginalMutation,
+  useCheckStudentOnboardingPhysicalOriginalMutation,
   useReviewStudentOnboardingWorkflowDocumentMutation,
   useAssignStudentOnboardingGrMutation,
   useAssignStudentOnboardingRollMutation,

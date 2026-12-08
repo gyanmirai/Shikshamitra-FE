@@ -130,7 +130,7 @@ export function useFormBuilderCommands(
         ? sections.map((section, index) => ({ ...section, displayOrder: index }))
         : [...sections, newSection];
     const next = { ...formik.values, sections: nextSections };
-    // A saved core section cannot acquire a new step or lose its position as a side effect.
+    // Preserve field dependencies when inserting a step into a saved form.
     if (formik.values.concurrencyStamp) {
       const blocked = getFormBuilderMoveOrderError(formik.values, next);
       if (blocked) {

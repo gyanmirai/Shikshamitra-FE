@@ -1,6 +1,5 @@
 'use client';
 
-import type { ReactNode } from 'react';
 import type { RootState } from 'src/redux/store';
 import type {
   AdmissionApplication,
@@ -8,24 +7,24 @@ import type {
   AdmissionApplicationDecisionHistory,
 } from 'src/redux/student/admissions/admission-applications-api';
 
-import Link from 'next/link';
 import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
+import Link, { useLinkStatus } from 'next/link';
 import { Iconify } from 'src/components/iconify';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { Box, Stack, Button, Skeleton } from '@mui/material';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { DetailGrid, DetailField } from 'src/components/detail-view';
 import { studentPaths, studentPermissions } from 'src/constants/student-menu';
+import { Box, Stack, Button, Skeleton, CircularProgress } from '@mui/material';
 import { useGetStudentOnboardingCaseQuery } from 'src/redux/student/onboarding/student-onboarding-api';
 
+import { ApplicationStageHeader } from './application-stage-header';
 import { ApplicationDecisionHistory } from './application-decision-history';
 import { formatWorkflowDateTime } from '../workflow-list/workflow-list-format';
 import { ApplicationFinalizedEvidence } from './application-finalized-evidence';
 import { ApplicationOnboardingHandover } from './application-onboarding-handover';
 import { AdmissionPaymentDisclosure } from '../fee-selection/admission-payment-disclosure';
-import { ApplicationStageHeader, ApplicationStageStatus } from './application-stage-header';
 
 type Props = {
   application: AdmissionApplication;
@@ -36,8 +35,6 @@ type Props = {
   onRetryHistory: () => void;
   navigationDisabled?: boolean;
   hideActions?: boolean;
-  stageStatus?: number;
-  familyEmailAction?: ReactNode;
 };
 
 function useFinalizedOnboardingCase(application: AdmissionApplication) {
@@ -68,8 +65,6 @@ export function ApplicationFinalizedSummary({
   onRetryHistory,
   navigationDisabled = false,
   hideActions = false,
-  stageStatus,
-  familyEmailAction,
 }: Props) {
   const { canViewOnboarding, caseQuery, onboardingCase, caseLoading } =
     useFinalizedOnboardingCase(application);
@@ -84,11 +79,7 @@ export function ApplicationFinalizedSummary({
 
   return (
     <Stack id="admission-decision" spacing={2} sx={{ p: 1.5, minWidth: 0, containerType: 'inline-size' }}>
-      <ApplicationStageHeader
-        title="Admission Finalized"
-        status={stageStatus !== undefined && <ApplicationStageStatus status={stageStatus} />}
-      />
-      {familyEmailAction}
+      <ApplicationStageHeader title="Admission Finalized" />
       <Box
         sx={{
           display: 'grid',
@@ -185,16 +176,39 @@ export function ApplicationFinalizedSummary({
   );
 }
 
+function StudentRecordsNavigationIcon() {
+  const { pending } = useLinkStatus();
+
+  return (
+    <>
+      {pending ? (
+        <CircularProgress size={18} color="inherit" aria-hidden />
+      ) : (
+        <Iconify icon={GlobalIcons.eye} width={18} aria-hidden />
+      )}
+      <Box
+        component="span"
+        role="status"
+        sx={{
+          position: 'absolute',
+          width: '1px',
+          height: '1px',
+          clipPath: 'inset(50%)',
+          overflow: 'hidden',
+        }}
+      >
+        {pending ? 'Opening Student Records…' : ''}
+      </Box>
+    </>
+  );
+}
+
 export function ApplicationFinalizedActions({
   application,
   disabled,
-  onBack,
-  backLabel = 'Back to Applications',
 }: {
   application: AdmissionApplication;
   disabled?: boolean;
-  onBack?: () => void;
-  backLabel?: string;
 }) {
   const { permissions, canViewOnboarding, onboardingCase, caseLoading } =
     useFinalizedOnboardingCase(application);
@@ -215,18 +229,6 @@ export function ApplicationFinalizedActions({
       flexWrap="wrap"
       sx={{ width: 1, alignItems: 'center', justifyContent: 'flex-end' }}
     >
-      {onBack ? (
-        <Button
-          size="small"
-          color="inherit"
-          variant="outlined"
-          disabled={disabled}
-          startIcon={<Iconify icon="mdi:arrow-left" />}
-          onClick={onBack}
-        >
-          {backLabel}
-        </Button>
-      ) : null}
       {!canViewOnboarding || !application.onboardingCaseId ? (
         <Label color="default">
           {application.onboardingCaseId
@@ -243,25 +245,21 @@ export function ApplicationFinalizedActions({
         />
       ) : !onboardingCase ? (
         <Label color="default">Onboarding Status Unavailable</Label>
-      ) : (
-        <>
-          {completed && <Label color="success">Onboarding Completed</Label>}
-          {onwardHref && (
-            <Button
-              component={disabled ? 'button' : Link}
-              href={disabled ? undefined : onwardHref}
-              size="small"
-              color="inherit"
-              variant="contained"
-              disabled={disabled}
-              startIcon={completed ? <Iconify icon={GlobalIcons.eye} /> : undefined}
-              endIcon={completed ? undefined : <Iconify icon="mdi:arrow-right" />}
-            >
-              {completed ? 'View in Student Records' : 'Continue Onboarding'}
-            </Button>
-          )}
-        </>
-      )}
+      ) : onwardHref ? (
+        <Button
+          component={disabled ? 'button' : Link}
+          href={disabled ? undefined : onwardHref}
+          size="small"
+          color="inherit"
+          variant="contained"
+          disabled={disabled}
+          aria-label={completed ? 'View in Student Records' : undefined}
+          startIcon={completed ? <StudentRecordsNavigationIcon /> : undefined}
+          endIcon={completed ? undefined : <Iconify icon="mdi:arrow-right" />}
+        >
+          {completed ? 'View in Student Records' : 'Continue Onboarding'}
+        </Button>
+      ) : null}
     </Stack>
   );
 }

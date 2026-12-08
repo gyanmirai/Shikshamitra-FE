@@ -95,3 +95,31 @@ it('preserves dependent lookup parameters and omits sibling-only arguments for o
     academicYearId: 'year-1',
   });
 });
+
+it('uses Student labels for applicant fields and preserves both parents in the library', async () => {
+  mswServer.use(
+    http.get('*/api/student/enrollment/admissions/forms/metadata/system-fields', () =>
+      HttpResponse.json({
+        data: [
+          { key: 'Applicant.FirstName', displayName: 'Applicant first name' },
+          { key: 'Applicant.DateOfBirth', displayName: 'Applicant date of birth' },
+          { key: 'Applicant.ProfilePhoto', displayName: 'Student profile photo' },
+          { key: 'Father.Email', displayName: "Father's email" },
+          { key: 'Mother.Email', displayName: "Mother's email" },
+        ],
+      })
+    )
+  );
+
+  const fields = await store
+    .dispatch(admissionFormsApi.endpoints.getAdmissionFormSystemFields.initiate())
+    .unwrap();
+
+  expect(fields).toEqual([
+    { key: 'Applicant.FirstName', displayName: 'Student first name' },
+    { key: 'Applicant.DateOfBirth', displayName: 'Student date of birth' },
+    { key: 'Applicant.ProfilePhoto', displayName: 'Student profile photo' },
+    { key: 'Father.Email', displayName: "Father's email" },
+    { key: 'Mother.Email', displayName: "Mother's email" },
+  ]);
+});

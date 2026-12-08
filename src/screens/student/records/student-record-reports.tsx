@@ -24,6 +24,7 @@ import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
+import { isAuthSessionOwnerCurrent, getAuthSessionCacheRevision } from 'src/redux/session-cache';
 import {
   Box,
   Tab,
@@ -44,8 +45,10 @@ import {
 
 import RecordsStudentPicker from './records-student-picker';
 import { recordsQueryUrl, positivePageValue } from './records-url-state';
+import { downloadStudentReportFile } from '../reports/utils/student-report-file';
 import {
   studentReportTitle,
+  studentReportFormatLabel,
   studentReportSourceGrants,
 } from '../reports/utils/compliance-report-model';
 
@@ -69,6 +72,9 @@ export default function StudentRecordReports() {
   const pathname = usePathname();
   const params = useSearchParams();
   const permissions = useSelector((state: RootState) => state.auth.permissions);
+  const owner = useSelector(
+    (state: RootState) => `${state.auth.sessionContext?.tenantId ?? ''}:${state.auth.user?.sub ?? ''}`
+  );
   const currentYear = useSelector((state: RootState) => state.globalState.currentYear);
   const reportType = types.some((x) => x.value === params.get('type'))
     ? (params.get('type') as RecordsReportType)
@@ -112,6 +118,11 @@ export default function StudentRecordReports() {
   const [create, createState] = useCreateRecordsReportMutation();
   const [cancel, cancelState] = useCancelRecordsReportMutation();
   const [download, downloadState] = useDownloadRecordsReportMutation();
+  const fileRequest = useRef<ReturnType<typeof download> | null>(null);
+  useEffect(() => () => {
+    fileRequest.current?.abort();
+    fileRequest.current = null;
+  }, [owner]);
   const [failure, setFailure] = useState<string | null>(null);
   const [generation, setGeneration] = useState<RecordsReportInput | null>(null);
   const [cancelId, setCancelId] = useState<string | null>(null);
@@ -141,19 +152,22 @@ export default function StudentRecordReports() {
     }
   };
   const downloadFile = async (job: RecordsReportJob) => {
+    if (fileRequest.current) return;
     setFailure(null);
+    const sessionRevision = getAuthSessionCacheRevision();
+    const request = download({ id: job.id, owner });
+    fileRequest.current = request;
     try {
-      const file = await download(job.id).unwrap();
-      const url = URL.createObjectURL(file);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `student-${job.reportType.toLowerCase()}-${job.creationTime.slice(0, 10)}.xlsx`;
-      link.click();
-      URL.revokeObjectURL(url);
+      const file = await request.unwrap();
+      if (fileRequest.current !== request || !isAuthSessionOwnerCurrent(sessionRevision, owner)) return;
+      downloadStudentReportFile(file, job);
     } catch {
+      if (fileRequest.current !== request || !isAuthSessionOwnerCurrent(sessionRevision, owner)) return;
       setFailure(
         'The report could not be downloaded. Refresh the list to check availability and access.'
       );
+    } finally {
+      if (fileRequest.current === request) fileRequest.current = null;
     }
   };
   const cancelGeneration = async () => {
@@ -174,6 +188,11 @@ export default function StudentRecordReports() {
       id: 'reportType',
       label: 'Report',
       render: (value) => studentReportTitle(value as RecordsReportType),
+    },
+    {
+      id: 'format',
+      label: 'Format',
+      render: (value) => studentReportFormatLabel(value as RecordsReportJob['format']),
     },
     {
       id: 'status',
@@ -209,7 +228,7 @@ export default function StudentRecordReports() {
         return (
           <Stack direction="row" justifyContent="flex-end">
             {job.canDownload ? (
-              <Tooltip title="Download Excel report">
+              <Tooltip title={`Download ${studentReportFormatLabel(job.format)} report`}>
                 <IconButton
                   aria-label="Download report"
                   disabled={downloadState.isLoading}

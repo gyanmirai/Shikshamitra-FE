@@ -317,6 +317,70 @@ describe('Registration source Inquiry inheritance model', () => {
       ]);
     });
   });
+  it('projects an inherited section and its context after authored sections in the saved destination step', () => {
+    const original = draft();
+    const family = {
+      ...original.sections[0],
+      id: 'family',
+      code: 'FAMILY',
+      name: 'Family',
+      stepId: 'step-family',
+      stepCode: 'FAMILY',
+      displayOrder: 1,
+      stepVisibilityRuleJson: '{"fieldCode":"DOB","operator":"Equals","value":"local"}',
+    };
+    const source = {
+      ...original.sections[0],
+      id: 'inherited',
+      code: 'INQ_CONTACTS',
+      sourceSectionCode: 'CONTACTS',
+      fields: [field()],
+    };
+    const context = {
+      ...source,
+      fields: [{ ...field(), id: 'context', code: 'CONTACT_CONTEXT' }],
+    };
+    const form: CreateUpdateAdmissionForm = {
+      ...original,
+      layoutType: 1,
+      sections: [...original.sections, family],
+      inheritance: {
+        enabled: true,
+        useRegistrationSteps: true,
+        sources: [
+          {
+            inquiryFormDefinitionId: 'inquiry-b',
+            requiredFieldIdentities: [],
+            fieldMappings: [],
+            layouts: [],
+            sectionPlacements: [{ sourceSectionCode: 'CONTACTS', targetStepCode: 'FAMILY' }],
+          },
+        ],
+      },
+    };
+
+    const view = getInheritanceBuilderValues(
+      form,
+      {
+        ...form,
+        sections: [source, ...form.sections],
+      },
+      form.sections.map(({ id }) => id),
+      [context]
+    );
+    const destination = getAdmissionFormStepGroups(view.sections).find(
+      ({ id }) => id === 'step-family'
+    )!;
+
+    expect(destination.sections.map(({ section }) => section.id)).toEqual(['family', 'inherited']);
+    expect(destination.visibilityRuleJson).toBeNull();
+    expect(destination.sections[0].section.visibilityRuleJson).toBe(family.stepVisibilityRuleJson);
+    expect(destination.sections[1].section.fields.map(({ id }) => id)).toEqual([
+      'source-dob',
+      'context',
+    ]);
+    expect(form.sections).toHaveLength(2);
+  });
   it('ignores the previous effective Inquiry questions after reuse is turned off', () => {
     const original = {
       ...draft(),

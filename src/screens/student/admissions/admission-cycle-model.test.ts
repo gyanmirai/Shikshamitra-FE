@@ -5,7 +5,6 @@ import { it, expect, describe } from 'vitest';
 import {
   canEditCycle,
   canCloseCycle,
-  canDeleteCycle,
   canReopenCycle,
   canArchiveCycle,
   canPublishCycle,
@@ -46,12 +45,5 @@ describe('admission cycle rules', () => {
     expect(canReopenCycle(cycle({ status: 2 }))).toBe(true);
     expect(canArchiveCycle(cycle({ status: 2 }))).toBe(true);
     expect(canArchiveCycle(cycle({ status: 0 }))).toBe(false);
-  });
-
-  it('only deletes a completely unused draft', () => {
-    expect(canDeleteCycle(cycle())).toBe(true);
-    expect(canDeleteCycle(cycle({ linkedOfferingCount: 1 }))).toBe(false);
-    expect(canDeleteCycle(cycle({ applicationCount: 1 }))).toBe(false);
-    expect(canDeleteCycle(cycle({ status: 2 }))).toBe(false);
   });
 });

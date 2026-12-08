@@ -1,4 +1,5 @@
-export type StudentDashboardMode = 'admin' | 'principal' | 'leadership' | 'teacher' | 'common';
+export type StudentDashboardMode =
+  'admin' | 'principal' | 'hod' | 'leadership' | 'teacher' | 'common';
 export type StudentDashboardSectionKey = 'records' | 'admissions' | 'attendance';
 export type StudentModuleDashboardLink = {
   id: string;
@@ -11,6 +12,7 @@ export type StudentModuleDashboardLink = {
 };
 export type StudentModuleDashboardContext = {
   mode: StudentDashboardMode;
+  isCommonStaff?: boolean;
   displayName: string;
   scopeLabel: string;
   sections: StudentDashboardSectionKey[];
@@ -105,6 +107,88 @@ export type StudentDashboardFilterOptions = {
 };
 // Local cache partition only; authorization always comes from the authenticated API.
 export type StudentDashboardQueryIdentity = { identityKey: string };
+
+export type StaffDashboardAttendance = Pick<
+  StudentDashboardAttendanceToday,
+  'schoolDate' | 'availability' | 'expected' | 'missing' | 'draft' | 'submitted'
+> & { schoolToday: string };
+
+export type StaffDashboardDivision = {
+  boardId: string;
+  mediumId: string;
+  standardId: string;
+  divisionId: string;
+  className: string;
+  divisionName: string;
+  studentCount: number | null;
+  registerStatus: TeacherDashboardRegister['status'] | null;
+  registerHref: string | null;
+};
+
+export type StaffStudentDashboard = {
+  options: StudentDashboardFilterOptions;
+  rows: StaffDashboardDivision[];
+  attendance: StaffDashboardAttendance | null;
+  activeStudents: number | null;
+  directoryHref: string | null;
+  pendingLeave: number | null;
+  leaveHref: string | null;
+};
+
+export type StaffStudentDashboardInput = StudentDashboardQueryIdentity &
+  StudentDashboardScope & {
+    academicYearId: string;
+    date?: string;
+  };
+
+export type HodDashboardPath = {
+  standardId: string;
+  standardName: string;
+  divisionId: string;
+  divisionName: string;
+  subjectId: string;
+  subjectName: string;
+  mediumId: string;
+  boardName?: string;
+  mediumName?: string;
+};
+
+export type HodDashboardRow = HodDashboardPath & {
+  completedChapters: number | null;
+  totalChapters: number | null;
+  pendingEvaluations: number | null;
+  pendingTasks?: { id: string; title: string; kind: string; pendingCount: number }[] | null;
+  behindChapters: number | null;
+};
+
+export type HodDashboardRegister = {
+  standardId: string;
+  divisionId: string;
+  status: TeacherDashboardRegister['status'];
+  provisional: boolean;
+  href: string | null;
+};
+
+export type HodStudentDashboard = {
+  departmentName: string | null;
+  schoolToday: string;
+  date: string;
+  attendanceAvailability: 'available' | 'outsideYear';
+  canViewAttendance: boolean;
+  canViewProgress: boolean;
+  canViewEvaluations: boolean;
+  options: HodDashboardPath[];
+  rows: HodDashboardRow[];
+  registers: HodDashboardRegister[];
+};
+
+export type HodStudentDashboardInput = StudentDashboardQueryIdentity & {
+  academicYearId: string;
+  subjectId?: string;
+  standardId?: string;
+  divisionId?: string;
+  date?: string;
+};
 export type StudentDashboardSectionInput = StudentDashboardQueryIdentity &
   StudentDashboardScope & {
     section: StudentDashboardSectionKey;

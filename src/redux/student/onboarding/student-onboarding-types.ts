@@ -18,6 +18,7 @@ export type StudentOnboardingListInput = {
   rollNumberOperator?: 'equals' | 'greaterThan' | 'lessThan' | 'between';
   pendingTask?: 'gr-number' | 'roll-number' | 'division' | 'fees' | 'credentials';
   enteredToday?: boolean;
+  physicalOriginalsPending?: boolean;
   placementDivisionId?: string;
   academicYearId?: string;
   boardId?: string;
@@ -113,6 +114,7 @@ export type StudentOnboardingCase = {
   grManualEntryAllowed?: boolean;
   requirementsNeedReview?: boolean;
   hasDocumentRequirementsSnapshot?: boolean;
+  physicalOriginalsPendingCount?: number;
   admissionConfirmed?: boolean;
   credentialsPending?: boolean;
   rollNumberLocked?: boolean;

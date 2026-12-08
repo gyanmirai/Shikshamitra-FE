@@ -4,13 +4,12 @@ import type { AdmissionWorkflow } from 'src/redux/student/admissions/admission-w
 import { Provider } from 'react-redux';
 import { api } from 'src/redux/service';
 import { http, HttpResponse } from 'msw';
-import auth from 'src/redux/auth/authSlice';
-import { setPermissions } from 'src/redux/auth/authSlice';
+import auth, { setPermissions } from 'src/redux/auth/authSlice';
 import { mswServer } from 'src/test/mswServer';
 import { configureStore } from '@reduxjs/toolkit';
 import { shikshaMitraToast } from 'src/components/toast';
 import { it, vi, expect, afterEach, beforeEach } from 'vitest';
-import { act, waitFor, renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 
 import { useWorkflowListActions } from './use-workflow-list-actions';
 
@@ -121,36 +120,6 @@ it('passes duplicate create and clone responses to their forms without a second 
   expect(result.current.openingCreatedWorkflow).toBe(false);
   expect(shikshaMitraToast.error).not.toHaveBeenCalled();
   expect(shikshaMitraToast.success).not.toHaveBeenCalled();
-});
-
-it('reloads a changed workflow and requires confirmation again before deleting', async () => {
-  const deleteStamps: string[] = [];
-  mswServer.use(
-    http.get('*/api/student/enrollment/admissions/workflows/workflow-1', () =>
-      HttpResponse.json({ data: { ...staleWorkflow, concurrencyStamp: 'fresh-stamp' } })
-    ),
-    http.delete('*/api/student/enrollment/admissions/workflows/workflow-1', ({ request }) => {
-      deleteStamps.push(new URL(request.url).searchParams.get('concurrencyStamp') ?? '');
-      return new HttpResponse(null, { status: 204 });
-    })
-  );
-
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <Provider store={store}>{children}</Provider>
-  );
-  const { result } = renderHook(() => useWorkflowListActions(), { wrapper });
-
-  act(() => result.current.requestConfirmation(staleWorkflow, 'delete'));
-  await act(async () => result.current.confirm());
-
-  expect(deleteStamps).toEqual([]);
-  expect(result.current.pendingConfirmation?.workflow.concurrencyStamp).toBe('fresh-stamp');
-  expect(result.current.confirmationNotice).toContain('latest version is now loaded');
-
-  await act(async () => result.current.confirm());
-
-  await waitFor(() => expect(result.current.pendingConfirmation).toBeNull());
-  expect(deleteStamps).toEqual(['fresh-stamp']);
 });
 
 it('rechecks the archived version before reopening that same record with its current stamp', async () => {

@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import type { FormikProps } from 'formik';
-import type { CreateUpdateAdmissionForm } from 'src/redux/student/admissions/admission-forms-api';
+import type {
+  AdmissionFormSection,
+  CreateUpdateAdmissionForm,
+} from 'src/redux/student/admissions/admission-forms-api';
 
 import { useState } from 'react';
 import Button from '@mui/material/Button';
@@ -14,7 +17,6 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 
 import { FormBuilderStep } from '../form-builder-step';
 import { formStepTransition } from '../form-step-transition';
-import { setInheritedStepName } from '../form-inheritance-model';
 import { getAdmissionFormStepGroups } from '../form-step-groups';
 import { isLockedInquiryField } from '../inquiry-default-fields';
 import { useFormInheritance } from '../hooks/use-form-inheritance';
@@ -29,6 +31,11 @@ import {
   getBuilderAddressFieldGroup,
   getLinkedFieldDeletionReasons,
 } from '../form-builder-linked-fields';
+import {
+  moveInheritedSection,
+  setInheritedStepName,
+  getInheritedSectionMoveTargets,
+} from '../form-inheritance-model';
 
 import type { BuilderNavigationRequest } from '../types/builder-navigation';
 
@@ -70,14 +77,20 @@ export function FormBuilderCanvas({
   const steps = getAdmissionFormStepGroups(effectiveForm.sections);
   const authoredSteps = getAdmissionFormStepGroups(formik.values.sections);
   const movingSection = effectiveForm.sections.find((section) => section.id === moveSectionId);
-  const sectionDestinations = moveSectionId
-    ? getSectionMoveDestinations(formik.values, moveSectionId)
-    : [];
+  const getMoveDestinations = (section: AdmissionFormSection) =>
+    section.sourceSectionCode
+      ? getInheritedSectionMoveTargets(formik.values, section).map(({ id, name, position }) => ({
+          value: id,
+          label: `Step ${position} · ${name}`,
+          group: '',
+          reason: '',
+        }))
+      : getSectionMoveDestinations(formik.values, section.id);
+  const sectionDestinations = movingSection ? getMoveDestinations(movingSection) : [];
   const sourceStep = authoredSteps.find((step) =>
     step.sections.some(({ section }) => section.id === moveSectionId)
   );
   const removesSourceStep = sourceStep?.sections.length === 1;
-  const hasDestinationSteps = formik.values.layoutType === 1 && authoredSteps.length > 1;
   const baseFields = formik.values.sections.flatMap((section) => section.fields);
   const effectiveFields = effectiveForm.sections.flatMap((section) => section.fields);
   const linkedFieldLocks = new Map([
@@ -87,13 +100,12 @@ export function FormBuilderCanvas({
   const fieldForAction = (id: string) => {
     const base = baseFields.find((field) => field.id === id);
     const effective = effectiveFields.find((field) => field.id === id);
-    if (
-      !base ||
-      base.inheritedFrom ||
-      effective?.inheritedFrom ||
-      isLockedInquiryField(formik.values.purpose, base, formik.values.coreFieldPolicyVersion)
-    )
-      return undefined;
+    if (!base || base.inheritedFrom || effective?.inheritedFrom) return undefined;
+    const coreField = isLockedInquiryField(
+      formik.values.purpose,
+      base,
+      formik.values.coreFieldPolicyVersion
+    );
     const address =
       (effective && getBuilderAddressFieldGroup(effectiveFields, effective)) ??
       getBuilderAddressFieldGroup(baseFields, base);
@@ -114,7 +126,7 @@ export function FormBuilderCanvas({
         (hasInheritedField
           ? 'Move or delete these address fields in the source Inquiry form.'
           : undefined),
-      deleteReason: !address && linkedFieldLocks.has(id),
+      deleteReason: coreField || (!address && linkedFieldLocks.has(id)),
     };
   };
   const requestFieldAction = (id: string, type: 'move' | 'delete') => {
@@ -160,7 +172,7 @@ export function FormBuilderCanvas({
       linkedFieldLocks={linkedFieldLocks}
       onFieldAction={requestFieldAction}
       onMoveSection={
-        hasDestinationSteps
+        getMoveDestinations(effectiveForm.sections[sectionIndex]).length > 0
           ? () => setMoveSectionId(effectiveForm.sections[sectionIndex].id)
           : undefined
       }
@@ -340,11 +352,26 @@ export function FormBuilderCanvas({
           onClose={() => setMoveSectionId(undefined)}
           onMove={(stepId) => {
             if (formik.isSubmitting) return 'Wait for the form to finish saving.';
+            if (movingSection.sourceSectionCode) {
+              const next = moveInheritedSection(formik.values, movingSection, stepId);
+              const destination = authoredSteps.find((step) => step.id === stepId);
+              if (!next || !destination) return 'Choose an available destination step.';
+              const orderError = getFormBuilderMoveOrderError(formik.values, next, projectForm);
+              if (orderError) return orderError;
+              formik.setFieldValue('inheritance', next.inheritance);
+              setMoveSectionId(undefined);
+              onMoveComplete(movingSection.id, null, stepId);
+              shikshaMitraToast.success({
+                message: `Moved ${movingSection.name} to ${destination.name}.`,
+              });
+              return undefined;
+            }
             const sections = moveBuilderSection(formik.values, movingSection.id, stepId);
             if (!sections) return 'Choose an available destination step.';
             const orderError = getFormBuilderMoveOrderError(
-              effectiveForm,
-              projectForm({ ...formik.values, sections })
+              formik.values,
+              { ...formik.values, sections },
+              projectForm
             );
             if (orderError) return orderError;
             formik.setFieldValue('sections', sections);
@@ -374,8 +401,9 @@ export function FormBuilderCanvas({
               sectionId
             );
             const orderError = getFormBuilderMoveOrderError(
-              effectiveForm,
-              projectForm({ ...formik.values, sections })
+              formik.values,
+              { ...formik.values, sections },
+              projectForm
             );
             if (orderError) return orderError;
             formik.setFieldValue('sections', sections);

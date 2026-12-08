@@ -1,25 +1,16 @@
 'use client';
 
 import { Iconify } from 'src/components/iconify';
+import {
+  ReportPreviewDrawer,
+  ReportPreviewPagination,
+  reportPreviewPageSizes,
+} from 'src/components/report-preview-drawer';
 import React, { useState, useEffect } from 'react';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import {
-  usePreviewAcademicReportMutation,
-} from 'src/redux/academicAPI/AcademicReportApi';
+import { usePreviewAcademicReportMutation } from 'src/redux/academicAPI/AcademicReportApi';
 import { useAcademicReportDownload } from 'src/screens/academic/components/reports/useAcademicReportDownload';
-import {
-  Box,
-  Chip,
-  Button,
-  Drawer,
-  Tooltip,
-  Divider,
-  IconButton,
-  Typography,
-  LinearProgress,
-  TablePagination,
-  CircularProgress,
-} from '@mui/material';
+import { Box, Button, CircularProgress } from '@mui/material';
 
 import { CurriculumReportPreviewTable } from './CurriculumReportPreviewTable';
 
@@ -37,8 +28,6 @@ interface CurriculumReportPreviewDrawerProps {
   existingExportJobId?: string | null;
 }
 
-const PAGE_SIZE_OPTIONS = [10, 25, 50];
-
 const CurriculumReportPreviewDrawerContent = ({
   open,
   onClose,
@@ -47,9 +36,14 @@ const CurriculumReportPreviewDrawerContent = ({
   existingExportJobId,
 }: CurriculumReportPreviewDrawerProps) => {
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [rowsPerPage, setRowsPerPage] = useState(reportPreviewPageSizes[0]);
 
-  const { downloadPhase, jobStatusLabel, handleDownload: downloadJob, handleCreateDownload } = useAcademicReportDownload();
+  const {
+    downloadPhase,
+    jobStatusLabel,
+    handleDownload: downloadJob,
+    handleCreateDownload,
+  } = useAcademicReportDownload();
 
   const [previewReport, { data: previewData, isLoading: isPreviewLoading }] = useQueryAndMutation<
     typeof usePreviewAcademicReportMutation
@@ -95,64 +89,32 @@ const CurriculumReportPreviewDrawerContent = ({
           : 'Download PDF';
 
   return (
-    <Drawer
-      anchor="right"
+    <ReportPreviewDrawer
       open={open}
       onClose={onClose}
-      PaperProps={{
-        role: 'dialog',
-        'aria-modal': true,
-        'aria-label': 'Report Preview',
-        sx: {
-          width: { xs: '100vw', sm: '80vw', md: '70vw', lg: '60vw' },
-          display: 'flex',
-          flexDirection: 'column',
-        },
-      }}
-    >
-      {/* Header */}
-      <Box
-        sx={(theme) => ({
-          px: 3,
-          py: 2,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 1,
-          background: `linear-gradient(135deg, ${theme.palette.primary.dark} 0%, ${theme.palette.primary.main} 100%)`,
-          color: theme.palette.primary.contrastText,
-          flexShrink: 0,
-        })}
-      >
-        <Iconify icon="mdi:file-chart-outline" width={22} />
-        <Typography variant="h6" fontWeight={700} sx={{ flex: 1, lineHeight: 1.2 }}>
-          {reportTitle}
-        </Typography>
-        {!isPreviewLoading && totalCount > 0 && (
-          <Chip
-            label={`${totalCount} records`}
+      title={reportTitle}
+      totalCount={totalCount}
+      isLoading={isPreviewLoading}
+      footer={
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <Button
+            variant="contained"
             size="small"
-            sx={{
-              // bgcolor: (t) => alpha(t.palette.common.white, 0.2),
-              color: 'inherit',
-              fontWeight: 600,
-              fontSize: '0.7rem',
-            }}
-          />
-        )}
-        <Tooltip title="Close">
-          <IconButton
-            aria-label="Close report preview"
-            onClick={onClose}
-            size="small"
-            sx={{ color: 'inherit', ml: 1 }}
+            disabled={isDownloadInProgress || isPreviewLoading}
+            startIcon={
+              isDownloadInProgress ? (
+                <CircularProgress size={16} color="inherit" />
+              ) : (
+                <Iconify icon="mdi:download-outline" width={18} />
+              )
+            }
+            onClick={handleDownload}
           >
-            <Iconify icon="mdi:close" width={20} />
-          </IconButton>
-        </Tooltip>
-      </Box>
-
-      {isPreviewLoading && <LinearProgress sx={{ height: 3, flexShrink: 0 }} />}
-
+            {downloadStatusText}
+          </Button>
+        </Box>
+      }
+    >
       <CurriculumReportPreviewTable
         columns={columns}
         isLoading={isPreviewLoading}
@@ -160,64 +122,31 @@ const CurriculumReportPreviewDrawerContent = ({
         rowsPerPage={rowsPerPage}
       />
 
-      {/* Pagination */}
       {!isPreviewLoading && totalCount > 0 && (
-        <Box
-          sx={(theme) => ({
-            borderTop: `1px solid ${theme.palette.divider}`,
-            px: 1,
-            flexShrink: 0,
-          })}
-        >
-          <TablePagination
-            component="div"
-            count={totalCount}
-            page={page}
-            onPageChange={handleChangePage}
-            rowsPerPage={rowsPerPage}
-            onRowsPerPageChange={handleChangeRowsPerPage}
-            rowsPerPageOptions={PAGE_SIZE_OPTIONS}
-            labelRowsPerPage="Rows:"
-            sx={{ '.MuiTablePagination-toolbar': { minHeight: 48 } }}
-          />
-        </Box>
+        <ReportPreviewPagination
+          count={totalCount}
+          page={page}
+          rowsPerPage={rowsPerPage}
+          onPageChange={handleChangePage}
+          onRowsPerPageChange={handleChangeRowsPerPage}
+        />
       )}
-
-      {/* Footer */}
-      <Divider />
-      <Box
-        sx={(theme) => ({
-          px: 3,
-          py: 2,
-          display: 'flex',
-          gap: 1,
-          justifyContent: 'flex-end',
-          // bgcolor: alpha(theme.palette.grey[100], 0.6),
-          flexShrink: 0,
-        })}
-      >
-        <Button
-          variant="contained"
-          size="small"
-          disabled={isDownloadInProgress || isPreviewLoading}
-          startIcon={
-            isDownloadInProgress ? (
-              <CircularProgress size={16} color="inherit" />
-            ) : (
-              <Iconify icon="mdi:download-outline" width={18} />
-            )
-          }
-          onClick={handleDownload}
-          sx={{ minWidth: 160 }}
-        >
-          {downloadStatusText}
-        </Button>
-      </Box>
-    </Drawer>
+    </ReportPreviewDrawer>
   );
 };
 
-const CurriculumReportPreviewDrawer = ({ open, reportRequest, ...props }: CurriculumReportPreviewDrawerProps) =>
-  open ? <CurriculumReportPreviewDrawerContent key={JSON.stringify(reportRequest)} open={open} reportRequest={reportRequest} {...props} /> : null;
+const CurriculumReportPreviewDrawer = ({
+  open,
+  reportRequest,
+  ...props
+}: CurriculumReportPreviewDrawerProps) =>
+  open ? (
+    <CurriculumReportPreviewDrawerContent
+      key={JSON.stringify(reportRequest)}
+      open={open}
+      reportRequest={reportRequest}
+      {...props}
+    />
+  ) : null;
 
 export default CurriculumReportPreviewDrawer;

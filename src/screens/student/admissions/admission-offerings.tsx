@@ -19,6 +19,7 @@ import { AdmissionOfferingMoreFilters } from './admission-offering-more-filters'
 import { AdmissionOfferingActionDialog } from './admission-offering-action-dialog';
 import { AdmissionOfferingDetailsDrawer } from './admission-offering-details-drawer';
 import { BulkAdmissionOfferingActivation } from './bulk-admission-offering-activation';
+import { AdmissionSettingsDeleteDialog } from './admission-settings-delete-dialog';
 
 export default function AdmissionOfferingsScreen() {
   const screen = useAdmissionOfferingsScreen();
@@ -68,7 +69,9 @@ export default function AdmissionOfferingsScreen() {
       }}
     >
       <CustomBreadcrumbs
-        editorOpen={Boolean(screen.dialogMode) || screen.bulkOpen || Boolean(screen.pendingAction)}
+        editorOpen={
+          screen.bulkOpen || Boolean(screen.dialogMode || screen.pendingAction || screen.deleteId)
+        }
         busy={screen.saving || screen.commanding || screen.bulkActivation.busy}
         heading="Admission Offerings"
         description="Connect Classes, Admission Periods, Processes, and Forms Before Accepting Applications."
@@ -271,6 +274,12 @@ export default function AdmissionOfferingsScreen() {
         canReviewWorkflows={screen.workflowAccess?.canView}
         onEdit={screen.editBlockedOffering}
       />
+      {screen.permissions.delete && screen.deleteId && (
+        <AdmissionSettingsDeleteDialog
+          target={{ id: screen.deleteId, kind: 'offering' }}
+          onClose={screen.closeDelete}
+        />
+      )}
     </Box>
   );
 }

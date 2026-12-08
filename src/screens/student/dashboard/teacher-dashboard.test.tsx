@@ -31,7 +31,7 @@ const classes = [
 const registerHref =
   '/student/attendance/take-attendance?year=year-1&board=board-1&medium=medium-1&class=class-5&division=division-a&date=2026-12-04';
 
-function serveTeacher(reads: URLSearchParams[]) {
+function serveTeacher(reads: URLSearchParams[], canViewTrend = false) {
   mswServer.use(
     http.get('*/api/students/dashboard/context', () =>
       HttpResponse.json({ ...adminContext, mode: 'teacher' })
@@ -46,7 +46,7 @@ function serveTeacher(reads: URLSearchParams[]) {
         availability: 'available',
         provisional: false,
         canViewBirthdays: false,
-        canViewTrend: false,
+        canViewTrend,
         schoolToday: '2026-12-04',
         schoolDate: date,
         activeStudents: division ? 20 : 47,
@@ -65,6 +65,36 @@ function serveTeacher(reads: URLSearchParams[]) {
     })
   );
 }
+
+it('opens live attendance reports with the exact teacher and date scope from the trend', async () => {
+  const reportsUrl =
+    '/student/attendance/reports?year=year-1&assignedOnly=1&from=2026-11-28&to=2026-12-04&division=division-a';
+  serveTeacher([], true);
+  mswServer.use(
+    http.get('*/api/students/dashboard/teacher/trend', () =>
+      HttpResponse.json({
+        from: '2026-11-28',
+        to: '2026-12-04',
+        points: [],
+        threshold: 75,
+        belowTargetCount: 2,
+        reportHref: reportsUrl,
+        belowTargetHref: `${reportsUrl}&belowTarget=1`,
+      })
+    )
+  );
+
+  mountAdmin(adminPermissions, 'year=year-1');
+
+  expect(await screen.findByRole('link', { name: 'View attendance report' })).toHaveAttribute(
+    'href',
+    `${reportsUrl}&view=register`
+  );
+  expect(screen.getByRole('link', { name: /2 students below/ })).toHaveAttribute(
+    'href',
+    `${reportsUrl}&belowTarget=1&view=register`
+  );
+});
 
 it('loads only assigned class options and opens the dated register with the server-supplied action', async () => {
   const reads: URLSearchParams[] = [];

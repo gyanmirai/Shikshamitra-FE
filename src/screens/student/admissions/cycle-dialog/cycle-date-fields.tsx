@@ -72,11 +72,13 @@ export function CycleDateField({
 
 export function CycleDateFields({
   formik,
-  minimumDate,
+  minimumOpeningDate,
+  minimumClosingDate,
   disabled,
 }: {
   formik: FormikProps<CreateUpdateAdmissionCycle>;
-  minimumDate?: string;
+  minimumOpeningDate: string;
+  minimumClosingDate: string;
   disabled?: boolean;
 }) {
   return (['startDate', 'endDate'] as const).map((name) => (
@@ -86,8 +88,8 @@ export function CycleDateFields({
       value={formik.values[name]}
       minimumDate={
         name === 'startDate'
-          ? minimumDate
-          : getMinimumClosingDate(formik.values.startDate, minimumDate)
+          ? minimumOpeningDate
+          : getMinimumClosingDate(formik.values.startDate, minimumClosingDate)
       }
       error={formik.touched[name] ? formik.errors[name] : undefined}
       showErrorText={false}

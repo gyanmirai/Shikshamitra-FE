@@ -44,6 +44,10 @@ export type AdmissionDocumentRequirement = {
   blockers: string[];
   canUpload: boolean;
   canRecordOriginal: boolean;
+  physicalOriginalRequired?: boolean;
+  physicalOriginalCheckedAt?: string | null;
+  physicalOriginalCheckedByName?: string | null;
+  canCheckPhysicalOriginal?: boolean;
   canReview: boolean;
   canAccept?: boolean;
   canWaive: boolean;

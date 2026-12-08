@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { StudentOnboardingFilterOptions } from 'src/redux/student/onboarding/student-onboarding-types';
 
 import { Box, Paper } from '@mui/material';
@@ -57,6 +58,7 @@ export function StudentSetupFilters({
   onMediumChange,
   onStandardChange,
   onDivisionChange,
+  actions,
 }: {
   options?: StudentOnboardingFilterOptions;
   allowAllScope?: boolean;
@@ -73,6 +75,7 @@ export function StudentSetupFilters({
   onMediumChange: (value: string) => void;
   onStandardChange: (value: string) => void;
   onDivisionChange: (value: string) => void;
+  actions?: ReactNode;
 }) {
   const mediums = (options?.mediums ?? []).filter(
     (item) => !selectedBoardId || item.parentId === selectedBoardId
@@ -172,6 +175,7 @@ export function StudentSetupFilters({
           isLoading={isLoading}
           disabled={disabled || !selectedClass}
         />
+        {actions}
       </Box>
     </Paper>
   );

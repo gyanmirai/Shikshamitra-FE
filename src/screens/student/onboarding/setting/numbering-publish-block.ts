@@ -12,7 +12,11 @@ type ProblemBody = ConflictData & {
 
 export function getNumberingPublishBlockMessage(error: unknown, isGr: boolean) {
   const problem = parseApiProblemDetail(error);
-  if (problem.errorCode?.replaceAll(':', '.') !== 'Students.Onboarding.PolicyScopeInvalid') {
+  const code = problem.errorCode?.replaceAll(':', '.');
+  if (isGr && code === 'Students.Onboarding.GrScopeConflict') {
+    return problem.detail ?? 'This GR scope conflicts with an existing series or number. Review the scope and try again.';
+  }
+  if (code !== 'Students.Onboarding.PolicyScopeInvalid') {
     return undefined;
   }
 

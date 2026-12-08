@@ -265,7 +265,7 @@ describe('signed-in notification inbox', () => {
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   });
 
-  it('links a low attendance digest to the same report scope with the below-target filter', async () => {
+  it('links a low attendance digest directly to the live register with the same report scope', async () => {
     const relativeLink = '/student/attendance/reports?year=year&class=class&division=division&from=2026-11-16&to=2026-11-22';
     mswServer.use(http.get('*/api/communication/notifications/me/inbox', () => HttpResponse.json({
       totalCount: 1,
@@ -274,7 +274,7 @@ describe('signed-in notification inbox', () => {
 
     render(inbox(createStore(), originalOwner));
     const action = await screen.findByRole('link', { name: 'Review below-target students' });
-    expect(action).toHaveAttribute('href', `${relativeLink}&belowTarget=1`);
+    expect(action).toHaveAttribute('href', `${relativeLink}&belowTarget=1&view=register`);
   });
 
   it('loads Finance receipt details only on request and clears them when access is revoked', async () => {

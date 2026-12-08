@@ -2,7 +2,7 @@ import { it, vi, expect, beforeEach } from 'vitest';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { defaultSettings } from 'src/components/settings/config-settings';
-import { screen, waitFor, fireEvent, render as renderView } from '@testing-library/react';
+import { act, screen, waitFor, fireEvent, render as renderView } from '@testing-library/react';
 
 import StudentOnboardingWorkflowDocuments from './student-onboarding-workflow-documents';
 
@@ -15,6 +15,7 @@ vi.mock('src/components/iconify', () => ({ Iconify: () => <span /> }));
 const mocks = vi.hoisted(() => ({
   empty: false,
   original: vi.fn(() => ({ unwrap: () => Promise.resolve() })),
+  checkOriginal: vi.fn(() => ({ unwrap: () => Promise.resolve() })),
   upload: vi.fn(() => ({ unwrap: () => Promise.resolve() })),
   checklist: vi.fn(),
   summary: {
@@ -22,8 +23,28 @@ const mocks = vi.hoisted(() => ({
     stageInstanceId: 'stage-1',
     concurrencyStamp: 'app-stamp',
     policy: null,
-    requirements: [{ code: 'birth', name: 'Birth certificate', evidence: [] }],
+    requirements: [{ code: 'birth', name: 'Birth certificate', evidence: [], canCheckPhysicalOriginal: true }],
   },
+}));
+vi.mock('./student-onboarding-document-workspace', () => ({
+  StudentOnboardingDocumentWorkspace: ({
+    onCheckOriginal,
+    checkOriginalDisabled,
+  }: {
+    onCheckOriginal?: (requirement: (typeof mocks.summary.requirements)[number]) => void;
+    checkOriginalDisabled: boolean;
+  }) => (
+    <button
+      type="button"
+      disabled={checkOriginalDisabled}
+      onClick={() => {
+        onCheckOriginal?.(mocks.summary.requirements[0]);
+        onCheckOriginal?.(mocks.summary.requirements[0]);
+      }}
+    >
+      Mark original checked
+    </button>
+  ),
 }));
 vi.mock('src/components/toast', () => ({
   shikshaMitraToast: {
@@ -94,9 +115,10 @@ vi.mock('src/components/customDialog', () => ({
 }));
 vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
   useGetStudentOnboardingWorkflowDocumentsQuery: () => ({
-    data: mocks.empty ? [] : [mocks.summary],
+    currentData: mocks.empty ? [] : [mocks.summary],
   }),
   useRecordStudentOnboardingWorkflowOriginalMutation: () => [mocks.original],
+  useCheckStudentOnboardingPhysicalOriginalMutation: () => [mocks.checkOriginal],
   useUploadStudentOnboardingWorkflowDocumentMutation: () => [mocks.upload],
   useReviewStudentOnboardingWorkflowDocumentMutation: () => [vi.fn()],
 }));
@@ -104,7 +126,29 @@ beforeEach(() => {
   mocks.empty = false;
   mocks.checklist.mockClear();
   mocks.original.mockClear();
+  mocks.checkOriginal.mockClear();
   mocks.upload.mockClear();
+});
+it('sends one physical check even if triggered twice before repaint and permits retry on failure', async () => {
+  let rejectCheck!: (error: Error) => void;
+  mocks.checkOriginal.mockReturnValueOnce({
+    unwrap: () => new Promise<void>((_resolve, reject) => { rejectCheck = reject; }),
+  });
+  render(<StudentOnboardingWorkflowDocuments caseId="case-1" canManage presentation="workspace" />);
+  const action = screen.getByRole('button', { name: 'Mark original checked' });
+  fireEvent.click(action);
+  expect(action).toBeDisabled();
+  expect(mocks.checkOriginal).toHaveBeenCalledExactlyOnceWith({
+    id: 'case-1',
+    stageId: 'stage-1',
+    code: 'birth',
+  });
+  await act(async () => rejectCheck(new Error('network')));
+  expect(action).toBeEnabled();
+  fireEvent.click(action);
+  await waitFor(() => expect(action).toBeEnabled());
+  expect(mocks.checkOriginal).toHaveBeenCalledTimes(2);
+  expect(mocks.original).not.toHaveBeenCalled();
 });
 it('reuses Offering requirements and disables the waiver capability', () => {
   render(<StudentOnboardingWorkflowDocuments caseId="case-1" canManage />);

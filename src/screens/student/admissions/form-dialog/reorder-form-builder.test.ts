@@ -6,9 +6,11 @@ import type {
 import { vi, it, expect, describe } from 'vitest';
 import { shikshaMitraToast } from 'src/components/toast';
 
-import { reorderFormBuilder } from './reorder-form-builder';
+import { getFieldMoveDestinations } from './form-builder-field-move';
 import { addAcademicClassSelector } from './academic-class-selector';
 import { newField, getBlankAdmissionFormInitialValues } from './form-dialog-model';
+import { reorderFormBuilder, getFormBuilderMoveOrderError } from './reorder-form-builder';
+import { moveBuilderSection, getSectionMoveDestinations } from './form-builder-section-move';
 
 vi.mock('src/components/toast', () => ({ shikshaMitraToast: { warning: vi.fn() } }));
 
@@ -60,12 +62,26 @@ function move(active: string, over: string | null) {
   return { sections, setFieldValue, selectField };
 }
 
+function inquiryWithSeparateCoreSections() {
+  const values = getBlankAdmissionFormInitialValues(0);
+  const student = values.sections[0];
+  const parent = {
+    id: 'parent',
+    code: 'PARENT_DETAILS',
+    name: 'Parent details',
+    displayOrder: 1,
+    fields: student.fields.splice(2).map((field) => ({ ...field, sectionId: 'parent' })),
+  };
+  values.sections.push(parent);
+  return values;
+}
+
 describe('form builder reordering', () => {
   it.each([
     ['field:first:a', 'field:first:b'],
     ['field:first:b', 'field:first:a'],
     ['section:second', 'section:first'],
-  ])('preserves core field and section positions for %s dropped on %s', (active, over) => {
+  ])('allows Registration core layout changes for %s dropped on %s', (active, over) => {
     const values = makeForm();
     values.purpose = 1;
     values.coreFieldPolicyVersion = 1;
@@ -79,7 +95,35 @@ describe('form builder reordering', () => {
       { values, setFieldValue },
       vi.fn()
     );
-    expect(setFieldValue).not.toHaveBeenCalled();
+    expect(setFieldValue).toHaveBeenCalledOnce();
+  });
+
+  it('offers Registration move destinations and prevents moving core sections into conditional steps', () => {
+    const values = makeForm();
+    values.purpose = 1;
+    values.layoutType = 1;
+    values.coreFieldPolicyVersion = 1;
+    const [source, destination] = values.sections;
+    const field = source.fields[0];
+    Object.assign(field, { bindingType: 0, bindingKey: 'Applicant.FirstName' });
+    source.displayOrder = -1;
+    source.stepId = 'student';
+    destination.stepId = 'family';
+
+    expect(getFieldMoveDestinations(values, values, [field])).toEqual([
+      expect.objectContaining({ value: destination.id, reason: '' }),
+    ]);
+    const sections = moveBuilderSection(values, source.id, 'family');
+    const moved = sections?.find(({ id }) => id === source.id);
+    expect(moved).toMatchObject({ stepId: 'family', fields: source.fields });
+    expect(sections?.map(({ displayOrder }) => displayOrder)).toEqual([0, 1]);
+    expect(getFormBuilderMoveOrderError(values, { ...values, sections: sections! })).toBeUndefined();
+
+    destination.stepVisibilityRuleJson = '{}';
+    expect(getSectionMoveDestinations(values, source.id)).toEqual([
+      expect.objectContaining({ value: 'family', reason: expect.stringContaining('always-visible') }),
+    ]);
+    expect(moveBuilderSection(values, source.id, 'family')).toBeUndefined();
   });
   it('reorders ordinary fields without resetting sparse system-field positions', () => {
     const values = makeForm();
@@ -137,7 +181,7 @@ describe('form builder reordering', () => {
     expect(setFieldValue).not.toHaveBeenCalled();
   });
 
-  it('blocks moving a core Inquiry identity field', () => {
+  it('reorders a core Inquiry identity field within its section', () => {
     const values = getBlankAdmissionFormInitialValues(0);
     const section = values.sections[0];
     const target = newField(section.id, 3);
@@ -152,8 +196,10 @@ describe('form builder reordering', () => {
       { values, setFieldValue },
       selectField
     );
-    expect(setFieldValue).not.toHaveBeenCalled();
-    expect(selectField).not.toHaveBeenCalled();
+    expect(setFieldValue).toHaveBeenCalledOnce();
+    const sections = setFieldValue.mock.calls[0][1] as CreateUpdateAdmissionForm['sections'];
+    expect(sections[0].fields.at(-1)?.id).toBe(section.fields[0].id);
+    expect(selectField).toHaveBeenCalledWith(section.id, section.fields[0].id);
   });
   it.each([
     { isRepeatable: true },
@@ -182,7 +228,7 @@ describe('form builder reordering', () => {
     );
     expect(setFieldValue).not.toHaveBeenCalled();
   });
-  it('preserves core field location when the destination is empty and always visible', () => {
+  it('moves a core field to an empty, always-visible section without changing its settings', () => {
     const values = getBlankAdmissionFormInitialValues(0);
     const source = values.sections[0];
     values.sections.push({
@@ -201,7 +247,90 @@ describe('form builder reordering', () => {
       { values, setFieldValue },
       vi.fn()
     );
-    expect(setFieldValue).not.toHaveBeenCalled();
+    expect(setFieldValue).toHaveBeenCalledOnce();
+    const sections = setFieldValue.mock.calls[0][1] as CreateUpdateAdmissionForm['sections'];
+    expect(sections.find((section) => section.id === 'target')?.fields).toEqual([
+      { ...source.fields[0], sectionId: 'target', displayOrder: 0 },
+    ]);
+    expect(sections.find((section) => section.id === source.id)?.fields).not.toContainEqual(
+      source.fields[0]
+    );
+  });
+
+  it('reorders default Inquiry sections without changing their field membership', () => {
+    const values = inquiryWithSeparateCoreSections();
+    const [student, parent] = values.sections;
+    const setFieldValue = vi.fn();
+    reorderFormBuilder(
+      { active: { id: `section:${student.id}` }, over: { id: `section:${parent.id}` } },
+      { values, setFieldValue },
+      vi.fn()
+    );
+    expect(setFieldValue).toHaveBeenCalledWith('sections', [
+      { ...parent, displayOrder: student.displayOrder },
+      { ...student, displayOrder: parent.displayOrder },
+    ]);
+  });
+
+  it('includes safe destinations and disables sections in a conditional step for a core field', () => {
+    const values = inquiryWithSeparateCoreSections();
+    const [student, parent] = values.sections;
+    values.layoutType = 1;
+    values.sections.push(
+      {
+        id: 'conditional-target',
+        code: 'TARGET',
+        name: 'Target',
+        displayOrder: 2,
+        stepId: 'conditional-step',
+        fields: [],
+      },
+      {
+        id: 'conditional-peer',
+        code: 'PEER',
+        name: 'Peer',
+        displayOrder: 3,
+        stepId: 'conditional-step',
+        stepVisibilityRuleJson: '{"field":"X","operator":"isNotEmpty"}',
+        fields: [],
+      }
+    );
+    const choices = getFieldMoveDestinations(values, values, [student.fields[0]]);
+    expect(choices).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ value: parent.id, reason: '' }),
+        expect.objectContaining({ value: 'conditional-target', reason: expect.any(String) }),
+      ])
+    );
+    expect(choices.find((choice) => choice.value === 'conditional-target')?.reason).not.toBe('');
+  });
+
+  it('does not assign a historical negative core-section slot to another section', () => {
+    const values = inquiryWithSeparateCoreSections();
+    const [student, parent] = values.sections;
+    student.code = 'CORE_DETAILS';
+    student.displayOrder = -1;
+    const setFieldValue = vi.fn();
+    reorderFormBuilder(
+      { active: { id: 'section:parent' }, over: { id: `section:${student.id}` } },
+      { values, setFieldValue },
+      vi.fn()
+    );
+    expect(setFieldValue).toHaveBeenCalledWith('sections', [
+      { ...parent, displayOrder: 0 },
+      { ...student, displayOrder: 1 },
+    ]);
+  });
+
+  it('rejects a move result that drops a core field', () => {
+    const values = inquiryWithSeparateCoreSections();
+    const [student, parent] = values.sections;
+    expect(
+      getFormBuilderMoveOrderError(values, {
+        ...values,
+        sections: [{ ...student, fields: student.fields.slice(1) }, parent],
+      })
+    ).toBe('System fields cannot be removed.');
   });
   it.each([
     ['a', 'b', ['b', 'a', 'c']],

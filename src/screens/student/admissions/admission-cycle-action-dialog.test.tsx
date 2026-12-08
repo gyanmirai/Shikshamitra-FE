@@ -63,23 +63,11 @@ const cycle: AdmissionCycle = {
   concurrencyStamp: 'stamp-1',
 };
 
-const renderDelete = (onConfirm = vi.fn(), onClose = vi.fn()) =>
-  render(
-    <AdmissionCycleActionDialog
-      action="delete"
-      cycle={cycle}
-      busy={false}
-      onClose={onClose}
-      onConfirm={onConfirm}
-    />
-  );
-
 it.each([
   ['publish', 'Publish', 'Success', 'mdi:publish'],
   ['close', 'Close Cycle', 'Warning', 'mdi:lock-outline'],
   ['reopen', 'Reopen Cycle', 'Success', 'mdi:lock-open-outline'],
   ['archive', 'Archive', 'Warning', 'mdi:archive'],
-  ['delete', 'Delete', 'Error', 'solar:trash-bin-trash-bold'],
 ] as const)('uses the standard title and action icon for %s', (action, name, severity, icon) => {
   impactHook.state.isFetching = false;
   impactHook.state.data = {
@@ -313,105 +301,6 @@ describe('admission cycle publish confirmation', () => {
 
     expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
-  });
-});
-
-describe('admission cycle delete confirmation', () => {
-  beforeEach(() => {
-    impactHook.trigger.mockReset();
-    impactHook.state.originalArgs = cycle.id;
-    impactHook.state.isFetching = true;
-    impactHook.state.isError = false;
-    impactHook.state.data = undefined;
-  });
-
-  it('shows loading and the cycle name without its internal code', () => {
-    renderDelete();
-
-    const deleteButton = screen.getByRole('button', { name: 'Delete' });
-    expect(deleteButton).toBeDisabled();
-    expect(within(deleteButton).getByRole('progressbar')).toBeVisible();
-    expect(screen.queryByText(/Checking Linked Offerings/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
-    expect(screen.getByText(/RTE/)).toBeInTheDocument();
-    expect(screen.queryByText(/CYCLE_INTERNAL_123/)).not.toBeInTheDocument();
-    expect(impactHook.trigger).toHaveBeenCalledWith(cycle.id);
-  });
-
-  it('keeps Delete disabled on a failed impact check and allows closing after an error toast', async () => {
-    impactHook.state.isFetching = false;
-    impactHook.state.isError = true;
-    const onClose = vi.fn();
-    const onConfirm = vi.fn();
-    renderDelete(onConfirm, onClose);
-
-    expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
-    expect(notices.error).toHaveBeenCalledWith(
-      expect.objectContaining({
-        message: 'Could not check linked records. Close this dialog and try again.',
-      })
-    );
-    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(onClose).toHaveBeenCalledOnce();
-    expect(onConfirm).not.toHaveBeenCalled();
-    expect(impactHook.trigger).toHaveBeenCalledWith(cycle.id);
-  });
-
-  it('does not use a response belonging to a different cycle', () => {
-    impactHook.state.isFetching = false;
-    impactHook.state.data = {
-      admissionCycleId: 'another-cycle',
-      linkedOfferingCount: 0,
-      activeOfferingCount: 0,
-      applicationCount: 0,
-    };
-    renderDelete();
-
-    expect(notices.error).toHaveBeenCalledWith(
-      expect.objectContaining({
-        message: 'Could not check linked records. Close this dialog and try again.',
-      })
-    );
-    expect(screen.queryByText(/Could not check linked records/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
-  });
-
-  it('shows the Delete blocker in a toast when there are linked records', () => {
-    impactHook.state.isFetching = false;
-    impactHook.state.data = {
-      admissionCycleId: cycle.id,
-      linkedOfferingCount: 1,
-      activeOfferingCount: 0,
-      applicationCount: 0,
-    };
-    renderDelete();
-
-    expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
-    expect(screen.queryByText(
-      'Only an unused draft with no offerings or applications can be deleted.'
-    )).not.toBeInTheDocument();
-    expect(notices.error).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      message: 'Only an unused draft with no offerings or applications can be deleted.',
-    }));
-  });
-
-  it('enables Delete only after a matching impact response confirms no linked records', async () => {
-    impactHook.state.isFetching = false;
-    impactHook.state.data = {
-      admissionCycleId: cycle.id,
-      linkedOfferingCount: 0,
-      activeOfferingCount: 0,
-      applicationCount: 0,
-    };
-    const onConfirm = vi.fn().mockResolvedValue(undefined);
-    renderDelete(onConfirm);
-
-    expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled();
-    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    expect(onConfirm).toHaveBeenCalledWith(
-      expect.objectContaining({ concurrencyStamp: cycle.concurrencyStamp })
-    );
   });
 });
 

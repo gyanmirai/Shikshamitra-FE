@@ -178,32 +178,37 @@ it('moves the whole address group to another step and removes only that group af
   ).toHaveLength(3);
 }, 15000);
 
-it('moves an ordinary field to another section of a single-page form', async () => {
-  const user = userEvent.setup({ delay: null });
-  const form = getBlankAdmissionFormInitialValues(0);
-  const source = form.sections[0];
-  const field = { ...newField(source.id, source.fields.length), label: 'School notes' };
-  source.fields.push(field);
-  form.sections.push({
-    ...source,
-    id: 'contact',
-    code: 'CONTACT',
-    name: 'Contact',
-    displayOrder: 1,
-    fields: [],
-  });
-  renderBuilder(form);
-  await user.click(screen.getByRole('button', { name: 'Actions For School notes field' }));
-  await user.click(screen.getByRole('menuitem', { name: 'Move to' }));
-  const dialog = screen.getByRole('dialog', { name: 'Move field' });
-  expect(within(dialog).getByRole('button', { name: 'Move field' })).toBeDisabled();
-  await user.click(within(dialog).getByRole('combobox', { name: 'Destination section' }));
-  await user.click(screen.getByRole('option', { name: 'Contact' }));
-  await user.click(within(dialog).getByRole('button', { name: 'Move field' }));
-  const moved = savedForm();
-  expect(moved.sections[0].fields.some((item) => item.id === field.id)).toBe(false);
-  expect(moved.sections[1].fields).toEqual([{ ...field, displayOrder: 0, sectionId: 'contact' }]);
-}, 15000);
+it.each(['School notes', 'Parent email'])(
+  'moves %s to another section of a single-page form',
+  async (label) => {
+    const user = userEvent.setup({ delay: null });
+    const form = getBlankAdmissionFormInitialValues(0);
+    const source = form.sections[0];
+    const existing = source.fields.find((item) => item.label === label);
+    const field = existing ?? { ...newField(source.id, source.fields.length), label };
+    if (!existing) source.fields.push(field);
+    form.sections.push({
+      ...source,
+      id: 'contact',
+      code: 'CONTACT',
+      name: 'Contact',
+      displayOrder: 1,
+      fields: [],
+    });
+    renderBuilder(form);
+    await user.click(screen.getByRole('button', { name: `Actions For ${label} field` }));
+    await user.click(screen.getByRole('menuitem', { name: 'Move to' }));
+    const dialog = screen.getByRole('dialog', { name: 'Move field' });
+    expect(within(dialog).getByRole('button', { name: 'Move field' })).toBeDisabled();
+    await user.click(within(dialog).getByRole('combobox', { name: 'Destination section' }));
+    await user.click(screen.getByRole('option', { name: 'Contact' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Move field' }));
+    const moved = savedForm();
+    expect(moved.sections[0].fields.some((item) => item.id === field.id)).toBe(false);
+    expect(moved.sections[1].fields).toEqual([{ ...field, displayOrder: 0, sectionId: 'contact' }]);
+  },
+  30000
+);
 
 it('labels and confirms deletion from the step actions menu', async () => {
   const user = userEvent.setup({ delay: null });

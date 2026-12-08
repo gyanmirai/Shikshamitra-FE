@@ -78,6 +78,7 @@ function renderWorkspace({
   disabled = false,
   access = permissions,
   onAction = vi.fn(),
+  onCheckOriginal = vi.fn(),
 } = {}) {
   const store = renderDocumentUi(
     <StudentOnboardingDocumentWorkspace
@@ -86,17 +87,38 @@ function renderWorkspace({
       disabled={disabled}
       readOnly={readOnly}
       onAction={onAction}
+      onCheckOriginal={onCheckOriginal}
     />
   );
-  return { store, onAction };
+  return { store, onAction, onCheckOriginal };
 }
+
+it.each([false, true])('can check the original on a read-only online copy (mobile: %s)', async (compact) => {
+  responsive.compact = compact;
+  const summary = uploadedSummary();
+  const requirement = {
+    ...summary.requirements[0],
+    physicalOriginalRequired: true,
+    canCheckPhysicalOriginal: true,
+  };
+  summary.requirements = [requirement];
+  const { onCheckOriginal } = renderWorkspace({ summary, readOnly: true });
+  expect(screen.getByText('Accepted')).toBeVisible();
+  expect(screen.getByText('Pending check')).toBeVisible();
+  expect(screen.getByText('0 of 1 originals checked')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Mark original checked for Birth certificate' }));
+  expect(onCheckOriginal).toHaveBeenCalledOnce();
+  expect(onCheckOriginal).toHaveBeenCalledWith(requirement);
+});
 
 it('keeps View and Download direct while History remains reachable in overflow', async () => {
   const { store } = renderWorkspace();
   const confirm = vi.fn(() => false);
   vi.stubGlobal('confirm', confirm);
   const table = screen.getByRole('table');
-  expect(within(table).getAllByRole('columnheader')).toHaveLength(3);
+  expect(within(table).getAllByRole('columnheader')).toHaveLength(4);
+  expect(within(table).getByText('Online Copy')).toBeVisible();
+  expect(within(table).getByText('Physical Original')).toBeVisible();
   expect(within(table).getByText('Accepted')).toBeVisible();
   expect(screen.getByText('1 of 1 required documents resolved')).toBeVisible();
   const view = screen.getByRole('button', { name: 'View Birth certificate' });
@@ -107,7 +129,7 @@ it('keeps View and Download direct while History remains reachable in overflow',
   [view, download].forEach((button) => expect(button).toHaveTextContent(''));
   const actionCell = view.closest('td')!;
   expect(actionCell).toHaveStyle({ textAlign: 'left' });
-  expect(within(table).getAllByRole('columnheader')[2]).toHaveStyle({ textAlign: 'left' });
+  expect(within(table).getAllByRole('columnheader')[3]).toHaveStyle({ textAlign: 'left' });
   expect(view.closest('.MuiBox-root')).toHaveStyle({ justifyContent: 'flex-start' });
   expect(screen.queryByText('Admission documents · Read-only')).not.toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Documents' })).not.toBeInTheDocument();
@@ -144,7 +166,7 @@ it('keeps Document and icon Actions readable on mobile while retaining status in
   const cells = within(row).getAllByRole('cell');
   expect(within(cells[0]).getByText('Accepted')).toBeVisible();
   expect(within(cells[1]).getByRole('button', { name: 'View Birth certificate' })).toBeVisible();
-  expect(within(table).queryByRole('button', { name: 'Sort by Status' })).not.toBeInTheDocument();
+  expect(within(table).queryByRole('button', { name: 'Sort by Online Copy' })).not.toBeInTheDocument();
 });
 
 it('loads only selected protected evidence in a dialog and releases the private URL on close', async () => {
@@ -377,6 +399,7 @@ it('retains genuine missing or approval blockers alongside an inactive-stage rea
   const summary = uploadedSummary();
   summary.isActive = false;
   summary.requirements[0].status = 'missing';
+  summary.requirements[0].evidence = [];
   summary.blockers = [
     'This document verification stage is read-only.',
     'Birth certificate is required.',

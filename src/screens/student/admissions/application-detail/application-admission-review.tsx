@@ -47,7 +47,6 @@ export type ApplicationAdmissionReviewProps = {
   disabled?: boolean;
   navigationDisabled?: boolean;
   footerElement?: HTMLElement | null;
-  onCancel?: () => void;
   onBusyChange?: (busy: boolean) => void;
   onDirtyChange?: (dirty: boolean) => void;
   onFinalizationOpenChange?: (open: boolean) => void;
@@ -62,7 +61,6 @@ export function ApplicationAdmissionReview({
   disabled = false,
   navigationDisabled = disabled,
   footerElement,
-  onCancel,
   onBusyChange,
   onDirtyChange,
   onFinalizationOpenChange,
@@ -162,11 +160,7 @@ export function ApplicationAdmissionReview({
       Open Student Setup
     </Button>
   ) : finalized ? (
-    <ApplicationFinalizedActions
-      application={application}
-      disabled={navigationDisabled}
-      onBack={onCancel}
-    />
+    <ApplicationFinalizedActions application={application} disabled={navigationDisabled} />
   ) : (
     <>
       {decisions.canManage && (
@@ -270,9 +264,6 @@ export function ApplicationAdmissionReview({
           historyError={decisions.historyQuery.isError}
           onRetryHistory={() => decisions.historyQuery.refetch()}
           hideActions
-          stageStatus={stageStatus}
-          navigationDisabled={navigationDisabled}
-          familyEmailAction={familyEmailAction}
         />
         {renderFooter}
       </>

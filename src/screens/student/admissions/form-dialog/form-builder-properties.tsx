@@ -7,17 +7,17 @@ import Stack from '@mui/material/Stack';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import Typography from '@mui/material/Typography';
+import { useId, useState, useEffect } from 'react';
 import { Scrollbar } from 'src/components/scrollbar';
 import { CustomTabs } from 'src/components/custom-tabs';
-import { useId, useRef, useState, useEffect } from 'react';
 import { FormSectionCard } from 'src/components/form-section-card';
 
 import { FormFieldCoreFields } from './form-field-core-fields';
+import { isLockedInquiryField } from './inquiry-default-fields';
 import { FormFieldAdvancedFields } from './form-field-advanced-fields';
 import { FormFieldLocationSettings } from './form-field-location-settings';
 import { FieldPropertiesHeader } from './components/field-properties-header';
 import { FieldGuidanceSettings } from './components/field-guidance-settings';
-import { isLockedInquiryField, INQUIRY_FIELD_LOCK_HELP } from './inquiry-default-fields';
 
 import type { BuilderNavigationRequest } from './types/builder-navigation';
 
@@ -41,18 +41,25 @@ export function FormBuilderProperties({
 }: Props) {
   const settingsId = useId();
   const [activeTab, setActiveTab] = useState<'basic' | 'rules'>('basic');
-  const settingsRef = useRef<HTMLDivElement>(null);
   const section = selectedLocation
     ? formik.values.sections[selectedLocation.sectionIndex]
     : undefined;
   const field = selectedLocation ? section?.fields[selectedLocation.fieldIndex] : undefined;
   const selectedFieldId = field?.id;
+  const locked = Boolean(
+    field &&
+    isLockedInquiryField(formik.values.purpose, field, formik.values.coreFieldPolicyVersion)
+  );
+  const displayedTab = locked ? 'basic' : activeTab;
+  const panelId = `${settingsId}-${displayedTab}-panel`;
   const property =
     navigationRequest?.target.kind === 'field'
       ? navigationRequest.target.settingPath?.split('.').at(-1)
       : undefined;
   const requestedTab =
-    property && ['visibilityRuleJson', 'requiredRuleJson', 'validationJson'].includes(property)
+    !locked &&
+    property &&
+    ['visibilityRuleJson', 'requiredRuleJson', 'validationJson'].includes(property)
       ? 'rules'
       : 'basic';
   useEffect(() => {
@@ -62,11 +69,11 @@ export function FormBuilderProperties({
     if (
       navigationRequest?.target.kind !== 'field' ||
       navigationRequest.target.fieldId !== selectedFieldId ||
-      activeTab !== requestedTab
+      displayedTab !== requestedTab
     )
       return undefined;
     const frame = requestAnimationFrame(() => {
-      const panel = settingsRef.current?.querySelector<HTMLElement>('[role="tabpanel"]');
+      const panel = document.getElementById(panelId);
       if (!panel) return;
       const labelNames =
         property === 'visibilityRuleJson'
@@ -105,7 +112,7 @@ export function FormBuilderProperties({
       control?.focus();
     });
     return () => cancelAnimationFrame(frame);
-  }, [navigationRequest, property, requestedTab, activeTab, selectedFieldId]);
+  }, [navigationRequest, panelId, property, requestedTab, displayedTab, selectedFieldId]);
   if (!selectedLocation || !field) {
     return (
       <Stack sx={{ height: 1, p: 2, bgcolor: 'background.paper' }}>
@@ -135,66 +142,58 @@ export function FormBuilderProperties({
       </Stack>
     );
   }
-  if (isLockedInquiryField(formik.values.purpose, field, formik.values.coreFieldPolicyVersion)) {
-    return (
-      <Scrollbar fillContent sx={{ height: 1, minHeight: 0 }}>
-        <Stack sx={{ p: 2 }} spacing={2}>
-          <FieldPropertiesHeader field={field} sectionName={section?.name} />
-          <FormSectionCard title="Core Field" icon={GlobalIcons.lockIcon}>
-            <Typography variant="body2">{INQUIRY_FIELD_LOCK_HELP}</Typography>
-          </FormSectionCard>
-        </Stack>
-      </Scrollbar>
-    );
-  }
   const settingsProps = { formik, ...selectedLocation, linkedFieldReason };
   return (
-    <Stack ref={settingsRef} sx={{ height: 1, minHeight: 0, bgcolor: 'background.paper' }}>
+    <Stack sx={{ height: 1, minHeight: 0, bgcolor: 'background.paper' }}>
       <FieldPropertiesHeader field={field} sectionName={section?.name} />
-      <CustomTabs
-        density="compact"
-        guardUnsavedChanges={false}
-        value={activeTab}
-        onChange={(_, value: 'basic' | 'rules') => setActiveTab(value)}
-        variant="fullWidth"
-        aria-label="Field Settings Categories"
-        sx={{ borderBottom: 1, borderColor: 'divider' }}
-      >
-        {SETTINGS_TABS.map(({ value, label, icon }) => (
-          <Tab
-            key={value}
-            value={value}
-            label={label}
-            icon={<Iconify icon={icon} width={20} aria-hidden="true" />}
-            iconPosition="start"
-            id={`${settingsId}-${value}-tab`}
-            aria-controls={`${settingsId}-${value}-panel`}
-          />
-        ))}
-      </CustomTabs>
+      {!locked && (
+        <CustomTabs
+          density="compact"
+          guardUnsavedChanges={false}
+          value={displayedTab}
+          onChange={(_, value: 'basic' | 'rules') => setActiveTab(value)}
+          variant="fullWidth"
+          aria-label="Field Settings Categories"
+          sx={{ borderBottom: 1, borderColor: 'divider' }}
+        >
+          {SETTINGS_TABS.map(({ value, label, icon }) => (
+            <Tab
+              key={value}
+              value={value}
+              label={label}
+              icon={<Iconify icon={icon} width={20} aria-hidden="true" />}
+              iconPosition="start"
+              id={`${settingsId}-${value}-tab`}
+              aria-controls={`${settingsId}-${value}-panel`}
+            />
+          ))}
+        </CustomTabs>
+      )}
       <Scrollbar fillContent sx={{ flex: 1, minHeight: 0 }}>
         <Stack
           key={field.id}
-          role="tabpanel"
-          id={`${settingsId}-${activeTab}-panel`}
-          aria-labelledby={`${settingsId}-${activeTab}-tab`}
+          role={locked ? undefined : 'tabpanel'}
+          id={panelId}
+          aria-labelledby={locked ? undefined : `${settingsId}-${displayedTab}-tab`}
           spacing={1.5}
           sx={{ p: 1.5, bgcolor: 'background.neutral' }}
         >
-          {activeTab === 'basic' && (
+          {displayedTab === 'basic' && (
             <>
               <FormFieldCoreFields {...settingsProps} />
-              <FormSectionCard
-                title="More Options"
-                icon={GlobalIcons.admissionDetails}
-                descriptionTooltip="Set a hint, a default answer, or make the field read-only."
-                sx={{ minWidth: 0 }}
-              >
-                <FieldGuidanceSettings {...settingsProps} />
-              </FormSectionCard>
+              {!locked && (
+                <FormSectionCard
+                  title="More Options"
+                  icon={GlobalIcons.admissionDetails}
+                  descriptionTooltip="Set a hint, a default answer, or make the field read-only."
+                  sx={{ minWidth: 0 }}
+                >
+                  <FieldGuidanceSettings {...settingsProps} />
+                </FormSectionCard>
+              )}
             </>
           )}
-          {activeTab === 'rules' && (
+          {displayedTab === 'rules' && (
             <>
               <FormFieldLocationSettings {...settingsProps} />
               <FormFieldAdvancedFields {...settingsProps} />

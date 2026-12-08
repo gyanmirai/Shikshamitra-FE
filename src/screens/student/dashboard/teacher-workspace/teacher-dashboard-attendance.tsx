@@ -18,7 +18,7 @@ import { AdminDashboardPanel } from '../admin-workspace/admin-dashboard-panel';
 type Registers = NonNullable<TeacherStudentDashboard['registers']>;
 type Register = Registers[number];
 
-const registerStatuses = {
+export const registerStatuses = {
   missing: { label: 'Not started', tone: 'warning' },
   draft: { label: 'Draft', tone: 'info' },
   submitted: { label: 'Submitted', tone: 'success' },
@@ -29,7 +29,7 @@ const registerStatuses = {
   { label: string; tone: 'default' | 'warning' | 'info' | 'success' }
 >;
 
-export const registerNeedsSubmission = ({ status }: Register) =>
+export const registerNeedsSubmission = ({ status }: Pick<Register, 'status'>) =>
   status === 'missing' || status === 'draft';
 
 function countCell(count: unknown) {

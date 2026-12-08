@@ -50,7 +50,7 @@ beforeEach(() => {
 });
 
 it('shows direct small decisions and pending setup without a manual verification checkbox', () => {
-  render(<ApplicationAdmissionReview application={application} onCancel={vi.fn()} />);
+  render(<ApplicationAdmissionReview application={application} />);
   expect(screen.getByRole('button', { name: 'Waitlist' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Reject' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();

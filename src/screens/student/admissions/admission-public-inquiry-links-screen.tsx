@@ -7,14 +7,14 @@ import { useSelector } from 'react-redux';
 import { Box, Button } from '@mui/material';
 import { Iconify } from 'src/components/iconify';
 import { studentPaths } from 'src/constants/student-menu';
-import { hasGrantedPermission } from 'src/utils/permissions';
 import { StudentSetupManagerHeader as CustomBreadcrumbs } from 'src/screens/student/setup/embedding';
 
 import { AdmissionPublicInquiryLinks } from './admission-public-inquiry-links';
+import { getAdmissionOfferingPermissions } from './admission-offering-permissions';
 
 export default function AdmissionPublicInquiryLinksScreen() {
   const permissions = useSelector((state: RootState) => state.auth.permissions);
-  const canEdit = hasGrantedPermission(permissions, 'Students.Admissions.Offerings.Add');
+  const { edit: canEdit, delete: canDelete } = getAdmissionOfferingPermissions(permissions);
   const [createOpen, setCreateOpen] = useState(false);
 
   return (
@@ -59,6 +59,7 @@ export default function AdmissionPublicInquiryLinksScreen() {
       />
       <AdmissionPublicInquiryLinks
         canEdit={canEdit}
+        canDelete={canDelete}
         createOpen={createOpen}
         onCreateClose={() => setCreateOpen(false)}
       />

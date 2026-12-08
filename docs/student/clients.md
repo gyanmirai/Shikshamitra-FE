@@ -12,7 +12,7 @@ audience: humans-and-agents
 
 ## Admissions Reports
 
-`src/redux/student/admissions/admission-reports-api.ts` injects report options, server-paged preview, requester history, queueing, and the authorized XLSX download into the shared API. Report cache keys include the authenticated owner. The preview cache is released on close. Successful queueing invalidates report history, and pending rows poll while the history is visible. Query and download errors preserve the current workspace.
+`src/redux/student/admissions/admission-reports-api.ts` injects report options, server-paged preview, requester history, queueing, and the authorized XLSX download into the shared API. Report cache keys include the authenticated owner. The preview cache is released on close. Queue requests send the selected format. The new row is visible during the transition to history, and pending rows poll while that list is visible. The authenticated Admissions PDF route streams ready PDFs inline to the browser viewer. Query and download errors preserve the current workspace.
 
 New reports use the selected global academic year. Saved filters use the original job year and are checked against the current catalog before preview. The queue request keeps the report criteria, search, and sort across all pages. A retry of the same criteria reuses the request key. See the [backend Student API](../../../Shikshamitra-BE/docs/modules/student/api.md) for report permissions, scope, and file lifecycle.
 
@@ -140,6 +140,8 @@ The GR settings table reads `getStudentGrNumberPreviews` for the selected academ
 
 Student Setup prepares case and fee-selection reads only for known onboarding-case rows with the existing Onboarding View permission, after the unsaved-navigation guard permits opening. Credentials and workflow-document summaries prepare only after successful exact-case resolution in the same auth context. These are the same keys used by the destination hooks; legacy rows, placement/candidate lookups, delivery polling and save/activation preflights retain their existing owners.
 
+Setup Status groups **Added today** and **Physical originals pending** under **Filters**. The `today` and `originalsPending` URL flags drive the server worklist query, combine with the academic filters, and can be removed independently through chips. The worklist shows pending-original counts for active and pending students. **Admission & Documents** shows online review and physical checks separately, with both statuses stacked in the document cell on small screens. Staff with the existing edit and original-recording grants can use **Mark original checked** when the case allows it. Saving refreshes the case, document checklist, and worklist through the existing RTK Query cache keys.
+
 Onboarding Settings contains GR Number and Roll Number only. Retired App Login bookmarks fall back to GR Number. The shared configuration client/provider remains because numbering uses the same schema-version-1 JSON document; legacy login fields are retained as compatibility data.
 
 The numbering table reads saved settings without requesting next-GR previews. The numbering screen owns save and publish toasts, including the outcome of saving and publishing an inherited draft.
@@ -188,7 +190,7 @@ The take-attendance client reads `/students/attendance/context` for scoped acade
 The class-register request explicitly sends `IncludeCumulativeSummary: false` because this screen consumes daily facts rather than annual metric fields.
 Reports and profile summaries retain their owning reads; [backend contracts](../../../Shikshamitra-BE/docs/modules/student/api.md#student-attendance-api-families) define the compatible cumulative default and unchanged authorization.
 
-Attendance Reports resolves a digest link's `year`, `board`, `medium`, `class`, `division`, `from`, and `to` before requesting the register report.
+Attendance Reports defaults to generated history at `/student/attendance/reports`. `view=register` and older scoped report links open the live register. It resolves a digest link's `year`, `board`, `medium`, `class`, `division`, `from`, and `to` before requesting the register report. `view=picker` opens the report picker and can restore the saved report type, scope, dates, and format.
 Linked reports use the complete hierarchy for the selected year and the signed-in user's academic scope.
 It maps `belowTarget=1` to `belowTargetOnly` on the server-paged register request and resets `page` when staff toggle the filter.
 An explicitly linked year stays local to the report.
@@ -196,6 +198,8 @@ The AI report action uses that linked year, board, and medium for its planning r
 If the linked class or division is unavailable, the report waits for a valid selection.
 
 The Class Teacher dashboard links to Attendance Reports with `assignedOnly=1`. That preset sends `assignedClassesOnly=true` and keeps the link's placement and date range local to the report. An all-assigned-classes link keeps every authorized assigned class in scope, including assignments across boards or mediums. The existing below-target toggle keeps this scope and resets pagination.
+
+The Eligible Attendance Register preview uses the existing paged register read. Daily and Monthly Summaries use the paged `/api/students/attendance/reports/preview` read. Daily reports submit one date. Monthly reports submit the calendar month's first and last dates or the selected inclusive custom bounds, with an optional gender filter. The generated-history client queues and polls `/api/students/attendance/reports/exports` for the signed-in owner, with a filter for each report type. It keeps the accepted job visible during the transition to history. PDF opens through the session-authenticated inline file route and Excel is fetched as a protected download. The live register's immediate table export remains available in that view.
 
 The shared bell uses `src/redux/communication/notification-self-api.ts` to load guardian attendance and leave details by signed-in owner and inbox item ID when a recipient expands the record action.
 The detail cache is released when the record closes, and the action revalidates the record when it reopens.
@@ -532,7 +536,7 @@ The shared response types are in `src/redux/student/admissions/admission-assessm
 Assessment stage configuration uses `src/redux/student/admissions/admission-assessment-policy.ts`, preserving unrelated stage configuration and defaulting Assessment to managed result collection without independent review.
 Document stage configuration uses `admission-document-policy.ts`, `admission-document-policy-validation.ts`, and `admission-condition-rule.ts`. The editor preserves unrelated settings and rejects unsupported policy versions. `admission-document-settings-api.ts` loads optional student document categories and class options using workflow-view access.
 Document requirements retain selected class IDs in `standardIds`; omitted/null means All classes, while an empty selection is invalid.
-Document settings normalize collection to uploads at the active stage; early Form collection, physical-original checks, independent review and waivers are unavailable. Documents View and Add retain existing backend permission identifiers for reads, uploads and acceptance/replacement decisions.
+Document settings collect uploads at the active verification stage. **Check original in Student Setup** adds a separate check to the onboarding case. Documents View and Add retain their existing permission identifiers for evidence access and actions.
 
 Eligibility, Review, and Offer are retired Admission Stage types. New drafts cannot select them, publication rejects them, application workspaces do not mount their working panels, and their direct admission operations reject unsupported stages. Existing enum numbers and stored audit records remain intact. Inquiry qualification, Student Records reviews, division placement, and Finance ownership are separate contracts.
 
@@ -655,6 +659,10 @@ The Student Dashboard opens the workspace determined by the signed-in account's 
 
 The Class Teacher dashboard uses `GET /api/students/dashboard/teacher` for assigned class options, live student totals, the dated attendance register table and the merged follow-up panel. `GET /api/students/dashboard/teacher/trend` uses the same assignment scope and its own date range, and loads only with Attendance Reports access. The compact Birthdays card reuses the owning roster with `assignedOnly=true` and forwards the same period and division to the Birthday page. An all-classes leave total opens class-specific lists when more than one assignment is available. With no active assignment the dedicated workspace shows its empty state.
 
+The HOD workspace uses `GET /api/students/dashboard/hod` for the HR reporting team's authorized academic assignments. Subject, Class and Division selections narrow the returned rows, and the attendance date selects the register snapshot. Classes and pending registers each count a division once, even when the filtered table displays multiple subjects for it. Evaluation totals sum the pending counts listed for each task. The workspace uses the same filtered response for the cards and their lists.
+
+The common staff workspace opens for server-confirmed common staff, with its own `GET /api/students/dashboard/staff` read. Board, Medium, Class and Division selections are URL-backed, and the attendance date applies to the register snapshot. The Assigned divisions card uses the class table rows. The pending registers card and dialog use the same missing and draft rows. Directory, leave and register actions use their scoped URLs and require each destination's effective access. Other permitted workspaces remain available as shortcuts.
+
 The `dashboard=open-inquiries`, `pipeline`, `birthdays`, `directory` and `class-strength` presets preserve the displayed year and scope when the owning page opens. The final preset selects the active-enrollment population. The Attendance section and its owning register queue use the same optional `date` (`YYYY-MM-DD`). The queue client reads `/api/students/dashboard/attendance-registers` with server pagination and optional `status=missing` for the Not started row.
 
 See [backend dashboard API](../../../Shikshamitra-BE/docs/modules/student/api.md#student-dashboard-live-reads). Existing Reporting preview APIs remain available to their existing consumers.
@@ -760,12 +768,21 @@ The shared Registration presentation accepts resolved safe options and explicit 
 
 The decision and document verification panels use `admission-family-notifications-api.ts` to load server capabilities, saved recipient names and the linked campaign status and preview. A transient read failure gives staff a Retry action in the owning panel. Preparation sends the reviewed application stamp and retains the same request key for an uncertain response. Preparing a retry also sends the reviewed failed campaign ID. Review actions use the shared Communication request-approval, approval and publish endpoints and refresh the Admissions context after each command.
 
-## Student compliance report clients
+## Student Records report clients
 
-`src/screens/student/reports/` sends the four Compliance catalog purposes through `src/redux/student/records/student-record-reports-api.ts` and the existing Records preview/job/list/cancel/download endpoints.
-The original Records picker retains its four report types; both histories recognize the additional Compliance types without relabelling them as Records outputs.
-The other 21 legacy catalog entries remain visible with an explicit unavailable state because their `/app/student-report` generation contracts have no backend implementation.
-`common-report` remains the catalog/picker presentation; it is not a report-generation transport.
+`src/screens/student/reports/` sends Compliance, active-student summaries and student lists through `src/redux/student/records/student-record-reports-api.ts` and the existing Records preview/job/list/cancel/download endpoints.
+The original Records picker retains its four report types. Both histories recognize the additional catalog report types.
+All 21 legacy catalog entries use the Records preview and export job flow.
+`common-report` provides the report picker. The scoped Records form and paged preview drawer share the same saved filters and queue command. The selected PDF or Excel format is sent with the queued job. The preview and the matching-row check use the same data query for both formats.
+Generated Reports filters the current user's jobs by report type and matches search against the display title, file name prefix or lifecycle status. The API applies filters and the selected column sort before paging. The history uses the saved filters for **View report** and restores both filters and format for **Generate again**. **Open PDF** uses an authenticated, private inline file route and **Download Excel** uses the existing Records download. The Records API authorizes both file actions.
 The Compliance form captures the displayed academic year and sends optional board/medium/class/division IDs, resetting dependent selectors when their parent changes.
 Read access requires Reports View, Student List View and Identity Compliance View; missing access is explained before submission, and Reports Add separately controls export generation.
 The backend owns report columns, masks, status selection and authority checks in [Student report contracts](../../../Shikshamitra-BE/docs/modules/student/api.md#compliance-report-projections).
+
+The summary reports send `DivisionStrength`, `GenderStrength`, `GenderSummary`, `MotherTongueSummary` or `AgeSummary` with the displayed academic year and selected board, medium, class or division. `AgeSummary` also captures `ageAsOf` as a calendar date and preserves it for regeneration. These reports use Reports View and Student List View for preview and add Reports Add for queueing. The preview shows the server-provided grand total across all groups, and Excel uses the same saved scope. See [Student Records summary report contracts](../../../Shikshamitra-BE/docs/modules/student/api.md#student-records-summary-reports).
+
+The individual lists send `DivisionStudentList`, `GrNumberStudentList`, `AgeStudentList` or `LeftStudentList` with the same academic selectors. The age list requires `ageAsOf`. The left list accepts optional inclusive `exitFrom` and `exitTo` dates and also requires Transitions View. Dates are saved as calendar dates and appear in the saved request scope. See [Student Records list report contracts](../../../Shikshamitra-BE/docs/modules/student/api.md#student-records-list-reports).
+
+`StudentContactList` uses the active-student academic selectors and exports the masked primary phone where visible. `BirthdayWishList` uses the Birthday options endpoint so available placements follow Birthday access. Its required `birthdayFrom` and `birthdayTo` are inclusive calendar dates and stay in saved request scope. Religion, caste category and blood group use the scoped summaries drawer and show counts plus the full-scope grand total. See [the additional Records report contracts](../../../Shikshamitra-BE/docs/modules/student/api.md#contact-birthday-and-demographic-reports).
+
+Address Labels and Student Detail Information Form default to PDF. The detail form uses the scoped student picker and sends `studentId`. New Student Admission Report sends the inclusive `admissionFrom` and `admissionTo` dates. Admission Categorywise List can send `admissionTrack`. Address Labels preview displays `skippedCount`, and the history reads the server-provided `format` and `fileName` for file actions. See [the operational report contracts](../../../Shikshamitra-BE/docs/modules/student/api.md#operational-student-records-reports).

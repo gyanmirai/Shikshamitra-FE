@@ -72,6 +72,7 @@ export function ApplicationPaymentStage({
         readOnly={readOnly}
         canContinue={canAdvance && !feeEditor.blocked}
         completionStageId={stage.id}
+        completionReason={stage.status === 2 ? stage.completionReason : undefined}
         currentStageName={currentStageName}
         continuing={advancing}
         onContinue={showCompletionAction ? onComplete : undefined}

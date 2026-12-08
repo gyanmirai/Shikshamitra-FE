@@ -193,7 +193,7 @@ export function FormBuilderReview({ formik }: Props) {
           slotProps={{ contentWrapper: { overflowX: 'hidden' } }}
         >
           <Stack spacing={1.5} sx={{ minWidth: 0, pb: 1, pr: 1 }}>
-            {inheritance?.enabled && <FormInheritancePanel expandWhenEnabled={false} />}
+            {inheritance && <FormInheritancePanel compact />}
             {sections.map(({ section, sectionIndex }) => (
               <FormReviewSection
                 key={section.id}

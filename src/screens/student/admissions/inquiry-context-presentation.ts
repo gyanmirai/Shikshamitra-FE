@@ -7,14 +7,27 @@ type ContextField = {
   requiredRuleJson?: string | null;
   inheritedFrom?: unknown;
 };
-type ContextSection = { id: string; displayOrder: number; fields: ContextField[] };
+type ContextSection = {
+  id: string;
+  displayOrder: number;
+  stepDisplayOrder?: number | null;
+  sourceSectionCode?: string | null;
+  fields: ContextField[];
+};
 
 /** Display projection only. Context never joins editable Registration definitions or answers. */
 export function mergeInquiryContextSections<T extends ContextSection>(
   sections: T[],
   contextSections: T[] = []
 ): T[] {
-  if (!contextSections.length) return sections;
+  const usesComposedOrder = [...sections, ...contextSections].some(
+    (section) => section.sourceSectionCode
+  );
+  const compareComposedOrder = (left: T, right: T) =>
+    (left.stepDisplayOrder ?? left.displayOrder) - (right.stepDisplayOrder ?? right.displayOrder) ||
+    left.displayOrder - right.displayOrder;
+  if (!contextSections.length)
+    return usesComposedOrder ? [...sections].sort(compareComposedOrder) : sections;
   const result = new Map(
     sections.map((section) => [section.id, { ...section, fields: [...section.fields] }])
   );
@@ -40,7 +53,9 @@ export function mergeInquiryContextSections<T extends ContextSection>(
       fields: [...fields.values()].sort((left, right) => left.displayOrder - right.displayOrder),
     });
   });
-  return [...result.values()].sort(
+  const merged = [...result.values()];
+  if (usesComposedOrder) return merged.sort(compareComposedOrder);
+  return merged.sort(
     (left, right) =>
       Number(!sourceIds.has(left.id)) - Number(!sourceIds.has(right.id)) ||
       left.displayOrder - right.displayOrder

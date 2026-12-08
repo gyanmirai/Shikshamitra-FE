@@ -47,6 +47,7 @@ export const sectionTitles: Record<StudentDashboardSectionKey, string> = {
 export const modeLabels: Record<StudentDashboardMode, string> = {
   admin: 'School operations',
   principal: 'Student overview',
+  hod: 'My department',
   leadership: 'Student overview',
   teacher: 'My academic scope',
   common: 'My student workspace',

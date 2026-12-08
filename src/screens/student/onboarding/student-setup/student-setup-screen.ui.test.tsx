@@ -320,6 +320,7 @@ vi.mock('./student-setup-table', () => ({
     divisionEditorIds = [],
     onManualChange,
     onAssignDivision,
+    toolbarFilters,
   }: ComponentProps<typeof StudentSetupTable>) => (
     <section
       data-testid="worklist"
@@ -329,6 +330,7 @@ vi.mock('./student-setup-table', () => ({
       data-refreshing={String(isRefreshing)}
     >
       <input aria-label="Search table" />
+      {toolbarFilters}
       <output data-testid="selected-students">{selectedStudentIds.join(',')}</output>
       <output data-testid="column-filters">{JSON.stringify(columnFilters)}</output>
       {rows.map((row) => (
@@ -569,6 +571,28 @@ describe('Student Setup workspace selection wiring', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Filter owner' }));
     expect(mocks.params.get('status')).toBe('5');
+  });
+
+  it('applies both readiness filters and individually removes a filter chip', () => {
+    setRoute('readiness');
+    const { rerender } = render(element);
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Added today' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Physical originals pending' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    rerender(element);
+    expect(mocks.query).toHaveBeenLastCalledWith(
+      expect.objectContaining({ enteredToday: true, physicalOriginalsPending: true }),
+      { skip: false }
+    );
+    fireEvent.keyUp(screen.getByRole('button', { name: 'Remove Added today filter' }), {
+      key: 'Delete',
+    });
+    rerender(element);
+    expect(mocks.query).toHaveBeenLastCalledWith(
+      expect.objectContaining({ enteredToday: undefined, physicalOriginalsPending: true }),
+      { skip: false }
+    );
   });
 
   it.each([3, 4] as const)(

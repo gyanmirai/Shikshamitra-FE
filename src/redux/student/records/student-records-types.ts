@@ -93,6 +93,7 @@ export type StudentDirectoryInput = {
   studentId?: string;
   studentIds?: string[];
   includeActiveStudentList?: boolean;
+  requireEnrollment?: boolean;
   activeEnrollmentOnly?: boolean;
   includePendingDetails?: boolean;
   boardId?: string;

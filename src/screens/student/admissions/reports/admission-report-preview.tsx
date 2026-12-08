@@ -1,34 +1,24 @@
-import type { IColumn } from 'src/components/customizabaleTable/types';
 import type { AdmissionReportRequest } from 'src/redux/student/admissions/admission-reports-api';
 
-import { GlobalIcons } from 'src/utils/icons';
+import { useEffect, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
-import { useId, useRef, useMemo, useState } from 'react';
-import { shikshaMitraToast } from 'src/components/toast';
+import { Box, Stack, Button, Typography } from '@mui/material';
 import { StudentFeedback } from 'src/components/student-feedback';
-import CustomizableTable from 'src/components/customizabaleTable';
-import { FormSectionHeader } from 'src/components/form-section-card/section-header';
-import { Box, Stack, Button, Drawer, Tooltip, IconButton, Typography } from '@mui/material';
+import { usePreviewAdmissionReportQuery } from 'src/redux/student/admissions/admission-reports-api';
+import { CurriculumReportPreviewTable } from 'src/screens/academic/curriculum-management/reports/CurriculumReportPreviewTable';
 import {
-  usePreviewAdmissionReportQuery,
-  useCreateAdmissionReportExportMutation,
-} from 'src/redux/student/admissions/admission-reports-api';
+  ReportPreviewDrawer,
+  ReportPreviewPagination,
+  reportPreviewPageSizes,
+} from 'src/components/report-preview-drawer';
 
 import {
-  reportPageSize,
   canQueueReport,
-  reportPageSizes,
   reportDefinitions,
   reportExportInput,
   isReportAccessError,
   isCurrentQueueTotal,
 } from './admission-report-model';
-
-const loadingColumns: IColumn[] = [
-  { id: 'record', label: 'Record', isSort: false },
-  { id: 'class', label: 'Class', isSort: false },
-  { id: 'status', label: 'Status', isSort: false },
-];
 
 const summaryLabels: Record<string, string> = {
   verifiedCases: 'Verified cases',
@@ -43,255 +33,167 @@ const summaryLabels: Record<string, string> = {
 export default function AdmissionReportPreview({
   owner,
   request,
-  canGenerate,
+  onQueue,
+  isQueueing,
+  onDownload,
+  isDownloading,
   onClose,
-  onQueued,
 }: {
   owner: string;
   request: AdmissionReportRequest;
-  canGenerate: boolean;
+  onQueue?: (request: AdmissionReportRequest) => Promise<void>;
+  isQueueing?: boolean;
+  onDownload?: () => Promise<void>;
+  isDownloading?: boolean;
   onClose: () => void;
-  onQueued: () => void;
 }) {
-  const titleId = useId();
   const [page, setPage] = useState(0);
-  const [pageSize, setPageSize] = useState(reportPageSize);
-  const [search, setSearch] = useState(request.search ?? '');
-  const [searchInput, setSearchInput] = useState(request.search ?? '');
-  const [sorting, setSorting] = useState(request.sorting ?? '');
-  const exportAttempt = useRef<{ signature: string; key: string } | null>(null);
-  const queueLock = useRef(false);
-  const [queue, queueState] = useCreateAdmissionReportExportMutation();
+  const [pageSize, setPageSize] = useState(reportPreviewPageSizes[0]);
+  const [sorting, setSorting] = useState(request.sorting);
 
-  const input = {
-    ...request,
-    skipCount: page * pageSize,
-    maxResultCount: pageSize,
-    search: search.trim() || undefined,
-    sorting: sorting || undefined,
-  };
+  const input = { ...request, skipCount: page * pageSize, maxResultCount: pageSize, sorting };
   const preview = usePreviewAdmissionReportQuery(
     { owner, request: input },
     { refetchOnMountOrArgChange: true }
   );
   const accessDenied = isReportAccessError(preview.error);
-  const data = accessDenied ? undefined : preview.currentData;
-  const headers = accessDenied ? undefined : preview.data?.columns;
-  const columns = useMemo<IColumn[]>(
-    () =>
-      headers?.map((label, index) => ({
-        id: `value-${index}`,
-        label,
-        isSort: label.toLowerCase() !== 'next action',
-        isFilter: false,
-        minWidth: 130,
-      })) ?? loadingColumns,
-    [headers]
-  );
-  const rows = useMemo(
-    () =>
-      data?.rows.map((row) =>
-        Object.fromEntries(
-          data.columns.map((header, index) => [`value-${index}`, row[header] ?? '—'])
-        )
-      ) ?? [],
-    [data]
-  );
+  const data = preview.error ? undefined : preview.currentData;
+  const totalCount = accessDenied ? 0 : (data?.totalCount ?? preview.data?.totalCount ?? 0);
+  const maxPage = Math.max(0, Math.ceil(totalCount / pageSize) - 1);
+  const isLoading = preview.isFetching && !data && !preview.error;
+  const title = reportDefinitions[request.reportType].name;
+  const columns = (data?.columns ?? []).map((label) => ({
+    id: label,
+    label,
+    sortable: label.toLowerCase() !== 'next action',
+  }));
   const sortedColumn = columns.find(
-    (column) => sorting === `${column.label} asc` || sorting === `${column.label} desc`
+    ({ id }) => sorting === `${id} asc` || sorting === `${id} desc`
   );
-  const sortDirection = sorting.endsWith(' desc') ? 'desc' : 'asc';
+  const sortDirection = sorting?.endsWith(' desc') ? 'desc' : 'asc';
   const summary = Object.entries(data?.summary ?? {});
   const queueTotals = summary.filter(([key]) => isCurrentQueueTotal(key));
   const eventTotals = summary.filter(([key]) => !isCurrentQueueTotal(key));
   const hasExportData = canQueueReport(request.reportType, data);
-  const exportUnavailable =
-    searchInput !== search || preview.isFetching || preview.isError || !hasExportData;
 
-  const close = () => {
-    if (!queueLock.current) onClose();
-  };
-
-  const submitExport = async () => {
-    if (queueLock.current || exportUnavailable || !canGenerate) return;
-    queueLock.current = true;
-    const scope = reportExportInput(input);
-    const signature = JSON.stringify(scope);
-    if (exportAttempt.current?.signature !== signature) {
-      exportAttempt.current = { signature, key: crypto.randomUUID() };
-    }
-    try {
-      await queue({ owner, request: { ...scope, clientKey: exportAttempt.current.key } }).unwrap();
-      shikshaMitraToast.success({
-        message: 'Report queued. Download it from your report history when it is ready.',
-      });
-      onQueued();
-    } catch {
-      shikshaMitraToast.error({
-        message: 'The report could not be queued. Your filters are still available.',
-      });
-    } finally {
-      queueLock.current = false;
-    }
-  };
+  useEffect(() => {
+    if (data && page > maxPage) setPage(maxPage);
+  }, [data, maxPage, page]);
 
   return (
-    <Drawer
+    <ReportPreviewDrawer
       open
-      anchor="right"
-      onClose={close}
-      slotProps={{
-        paper: {
-          role: 'dialog',
-          'aria-modal': true,
-          'aria-labelledby': titleId,
-          sx: { width: { xs: '100%', sm: 'min(1040px, 96vw)' }, minWidth: 0 },
-        },
-      }}
+      title={title}
+      totalCount={totalCount}
+      isLoading={isLoading}
+      closeDisabled={isQueueing}
+      onClose={onClose}
+      footer={
+        !accessDenied &&
+        (onQueue || onDownload) && (
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+            {onQueue ? (
+              <Button
+                size="small"
+                variant="contained"
+                loading={isQueueing}
+                disabled={preview.isFetching || !hasExportData}
+                startIcon={<Iconify icon="mdi:tray-arrow-down" />}
+                onClick={() => onQueue(reportExportInput(input))}
+              >
+                Queue export
+              </Button>
+            ) : (
+              <Button
+                size="small"
+                variant="contained"
+                loading={isDownloading}
+                startIcon={
+                  <Iconify
+                    icon={request.format === 'pdf' ? 'mdi:file-pdf-box' : 'mdi:download-outline'}
+                  />
+                }
+                onClick={onDownload}
+              >
+                {request.format === 'pdf' ? 'Open PDF' : 'Download Excel'}
+              </Button>
+            )}
+          </Box>
+        )
+      }
     >
-      <Stack
-        direction="row"
-        alignItems="center"
-        justifyContent="space-between"
-        gap={1}
-        sx={{ px: { xs: 2, sm: 3 }, py: 2, borderBottom: 1, borderColor: 'divider' }}
-      >
-        <Box id={titleId} sx={{ minWidth: 0 }}>
-          <FormSectionHeader
-            icon={GlobalIcons.generateReport}
-            title={reportDefinitions[request.reportType].name}
-            descriptionTooltip="The preview shows the current matching records. An Excel export includes all matching records across pages."
-          />
-        </Box>
-        <Tooltip title="Close preview">
-          <IconButton
-            aria-label="Close report preview"
-            onClick={close}
-            disabled={queueState.isLoading}
-            sx={{ width: 44, height: 44, flexShrink: 0 }}
-          >
-            <Iconify icon={GlobalIcons.cancel} />
-          </IconButton>
-        </Tooltip>
-      </Stack>
-
-      <Stack sx={{ px: { xs: 2, sm: 3 }, py: 2, flex: 1, minHeight: 0, minWidth: 0 }} gap={1}>
-        {eventTotals.length > 0 && (
-          <ReportTotals
-            title={request.reportType === 'Overview' ? 'Activity totals' : undefined}
-            totals={eventTotals}
-          />
-        )}
-        {queueTotals.length > 0 && <ReportTotals title="Current queue" totals={queueTotals} />}
-        {accessDenied ? (
+      {preview.error ? (
+        <Stack sx={{ p: 2, flex: 1 }} spacing={1} alignItems="flex-start">
           <StudentFeedback
-            notificationKey="admissions-report-preview-access"
+            notificationKey="admissions-report-preview-error"
             presentation="inline"
-            severity="warning"
+            severity={accessDenied ? 'warning' : 'error'}
           >
-            You no longer have access to preview this report.
+            {accessDenied
+              ? 'You no longer have access to preview this report.'
+              : 'The report preview could not be loaded.'}
           </StudentFeedback>
-        ) : (
-          <CustomizableTable
-            tableId={`admissions-report-preview-${request.reportType.toLowerCase()}`}
-            tableTitle="Report preview"
-            wrapperProps={{ sx: { flex: 1, height: 1, minHeight: 0, minWidth: 0 } }}
-            columns={columns}
-            data={rows}
-            totalCount={data?.totalCount ?? preview.data?.totalCount ?? 0}
-            page={page}
-            rowsPerPage={pageSize}
-            defaultRowsPerPage={reportPageSize}
-            rowsPerPageOptions={reportPageSizes}
-            onServerPagination={(nextPage, size) => {
-              setPageSize(size);
-              setPage(nextPage - 1);
-            }}
-            serverSidePagination
-            serverSideSearch
-            searchTerm={search}
-            onSearchInputChange={setSearchInput}
-            onServerSearch={(value) => {
-              if (value === search) return;
-              setSearch(value);
-              setPage(0);
-            }}
-            searchFieldProps={{
-              placeholder:
-                request.reportType === 'Documents'
-                  ? 'Search applicant or reference'
-                  : 'Search report',
-              inputProps: { 'aria-label': 'Search report preview', maxLength: 128 },
-            }}
-            serverSideSort
-            serverSideSortMode="single"
-            sorts={sortedColumn ? [{ column: sortedColumn.id, direction: sortDirection }] : []}
-            onServerSort={(_, sorts) => {
-              const sort = sorts[0];
-              const column = columns.find((candidate) => candidate.id === sort?.column);
-              setSorting(column && sort ? `${column.label} ${sort.direction}` : '');
-              setPage(0);
-            }}
-            isLoading={preview.isFetching && !data}
-            isRefreshing={preview.isFetching && Boolean(data)}
-            isFilter={false}
-            showExport={false}
-            showFullScreen={false}
-            error={preview.error}
-            onRetry={() => preview.refetch()}
-            noDataText={
-              <Stack alignItems="center" spacing={1}>
-                <span>
-                  {hasExportData
-                    ? 'No activity matches the selected dates.'
-                    : 'No records match this report’s filters.'}
-                </span>
-                <Button
-                  size="small"
-                  onClick={() => {
-                    if (search) {
-                      setSearch('');
-                      setSearchInput('');
-                      setPage(0);
-                    } else close();
-                  }}
-                >
-                  {search ? 'Clear search' : 'Review filters'}
-                </Button>
-              </Stack>
-            }
-          />
-        )}
-      </Stack>
-
-      {canGenerate && !accessDenied && (
-        <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          alignItems={{ xs: 'stretch', sm: 'center' }}
-          justifyContent="space-between"
-          gap={1}
-          sx={{ px: { xs: 2, sm: 3 }, py: 1.75, borderTop: 1, borderColor: 'divider' }}
-        >
-          <Typography variant="caption" color="text.secondary">
-            {data?.totalCount
-              ? 'The Excel file will include every matching row.'
-              : hasExportData
-                ? 'The Excel file will include the current queue totals.'
-                : 'An Excel export requires matching records.'}
-          </Typography>
-          <Button
-            size="small"
-            variant="contained"
-            loading={queueState.isLoading}
-            disabled={exportUnavailable}
-            startIcon={<Iconify icon={GlobalIcons.excel} />}
-            onClick={() => submitExport()}
-          >
-            Queue Excel export
-          </Button>
+          {!accessDenied && (
+            <Button size="small" onClick={() => preview.refetch()}>
+              Retry
+            </Button>
+          )}
         </Stack>
+      ) : (
+        <>
+          <CurriculumReportPreviewTable
+            label={`${title} preview`}
+            columns={columns}
+            rows={data?.rows ?? []}
+            isLoading={isLoading}
+            isRefreshing={preview.isFetching && Boolean(data)}
+            rowsPerPage={pageSize}
+            emptyText={
+              hasExportData
+                ? 'No activity matches the selected dates.'
+                : 'No records match this report’s filters.'
+            }
+            sort={{
+              columnId: sortedColumn?.id,
+              direction: sortDirection,
+              onSort: (columnId) => {
+                if (isQueueing) return;
+                const next =
+                  columnId !== sortedColumn?.id ? 'asc' : sortDirection === 'asc' ? 'desc' : null;
+                setSorting(next ? `${columnId} ${next}` : undefined);
+                setPage(0);
+              },
+            }}
+          />
+          {(eventTotals.length > 0 || queueTotals.length > 0) && (
+            <Stack spacing={0.5} sx={{ px: 2, py: 1, flexShrink: 0 }}>
+              {eventTotals.length > 0 && (
+                <ReportTotals
+                  title={request.reportType === 'Overview' ? 'Activity totals' : undefined}
+                  totals={eventTotals}
+                />
+              )}
+              {queueTotals.length > 0 && (
+                <ReportTotals title="Current queue" totals={queueTotals} />
+              )}
+            </Stack>
+          )}
+          {totalCount > 0 && (
+            <ReportPreviewPagination
+              count={totalCount}
+              page={Math.min(page, maxPage)}
+              rowsPerPage={pageSize}
+              disabled={isQueueing || isLoading}
+              onPageChange={(_, nextPage) => setPage(nextPage)}
+              onRowsPerPageChange={(event) => {
+                setPageSize(Number(event.target.value));
+                setPage(0);
+              }}
+            />
+          )}
+        </>
       )}
-    </Drawer>
+    </ReportPreviewDrawer>
   );
 }
 

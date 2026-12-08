@@ -9,8 +9,6 @@ import type {
 
 import { useSelector } from 'react-redux';
 import { useState, useEffect } from 'react';
-import { Box, Button } from '@mui/material';
-import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { RouterLink } from 'src/routes/components';
 import CommonReport from 'src/components/common-report';
@@ -20,12 +18,14 @@ import { StudentFeedback } from 'src/components/student-feedback';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { studentPaths, studentPermissions } from 'src/constants/student-menu';
+import { Box, Stack, Button, Typography, CircularProgress } from '@mui/material';
 import { useGetAdmissionReportOptionsQuery } from 'src/redux/student/admissions/admission-reports-api';
 
 import AdmissionReportFilters from './admission-report-filters';
 import AdmissionReportHistory from './admission-report-history';
 import AdmissionReportPreview from './admission-report-preview';
 import { recordsQueryUrl } from '../../records/records-url-state';
+import { useAdmissionReportQueue } from './use-admission-report-queue';
 import {
   reportTypes,
   reportDefinitions,
@@ -37,7 +37,7 @@ const categories = [
   {
     id: 'admissions',
     name: 'Admissions Reports',
-    icon: GlobalIcons.generateReport,
+    icon: 'mdi:file-document-multiple-outline',
   },
 ];
 
@@ -72,9 +72,14 @@ function ReportWorkspace({
   const params = useSearchParams();
   const pickerOpen = params.get('view') === 'picker';
   const [savedJob, setSavedJob] = useState<AdmissionReportJob | null>(null);
+  const [recentJob, setRecentJob] = useState<AdmissionReportJob | null>(null);
+  const [openingHistory, setOpeningHistory] = useState(false);
   const [previewRequest, setPreviewRequest] = useState<AdmissionReportRequest | null>(null);
   const canAdd = hasGrantedPermission(permissions, studentPermissions.enrollment.reports.generate);
-  const savedRequest = pickerOpen ? savedJob?.request : undefined;
+  const savedRequest =
+    pickerOpen && savedJob
+      ? { ...savedJob.request, format: savedJob.format ?? savedJob.request.format ?? 'excel' }
+      : undefined;
   const yearId = savedRequest?.academicYearId ?? currentYear?.id ?? '';
   const options = useGetAdmissionReportOptionsQuery(
     { owner, academicYearId: yearId },
@@ -108,6 +113,7 @@ function ReportWorkspace({
 
   useEffect(() => {
     if (!pickerOpen) {
+      setOpeningHistory(false);
       setSavedJob(null);
       setPreviewRequest(null);
     }
@@ -115,7 +121,19 @@ function ReportWorkspace({
 
   const historyHref = recordsQueryUrl(pathname, params.toString(), { view: undefined });
   const pickerHref = recordsQueryUrl(pathname, params.toString(), { view: 'picker' });
-  const closePicker = () => router.replace(historyHref, { scroll: false });
+  const { queueReport, isQueueing } = useAdmissionReportQueue({
+    owner,
+    scope: pickerOpen ? yearId : null,
+    onQueued: (job) => {
+      setRecentJob(job);
+      setOpeningHistory(true);
+      router.replace(latestReportHistoryUrl(pathname, params.toString()), { scroll: false });
+    },
+  });
+  const queueBusy = isQueueing || (pickerOpen && openingHistory);
+  const closePicker = () => {
+    if (!queueBusy) router.replace(historyHref, { scroll: false });
+  };
 
   return (
     <Box
@@ -133,35 +151,21 @@ function ReportWorkspace({
         headingComponent="h1"
         description={
           pickerOpen
-            ? 'Choose a report, configure the scope, and preview matching records.'
-            : 'View the Excel reports you’ve generated for Admissions.'
+            ? 'Choose a report and configure its filters to preview records or queue an export.'
+            : 'View the PDF and Excel reports you’ve generated for Admissions.'
         }
         links={[
           { name: 'Student', href: studentPaths.dashboard },
           { name: 'Admissions', href: studentPaths.enrollment.root },
           ...(pickerOpen
-            ? [{ name: 'Reports', href: historyHref }, { name: pickerTitle }]
+            ? [
+                { name: 'Reports', href: queueBusy ? undefined : historyHref },
+                { name: pickerTitle },
+              ]
             : [{ name: 'Reports' }]),
         ]}
         isBack={pickerOpen}
         onBack={closePicker}
-        action={
-          !pickerOpen ? (
-            <Button
-              component={RouterLink}
-              href={pickerHref}
-              scroll={false}
-              variant="contained"
-              size="small"
-              disabled={!yearId || options.isFetching || options.isError || !canPreview}
-              startIcon={
-                <Iconify icon={canGenerate ? GlobalIcons.generateReport : GlobalIcons.eye} />
-              }
-            >
-              {canGenerate || (canAdd && !catalog) ? 'Generate report' : 'Preview report'}
-            </Button>
-          ) : undefined
-        }
       />
 
       {options.isError && !catalogDenied && (
@@ -197,8 +201,17 @@ function ReportWorkspace({
         </StudentFeedback>
       )}
 
+      {queueBusy && (
+        <Stack role="status" direction="row" alignItems="center" spacing={1}>
+          <CircularProgress size={16} aria-hidden="true" />
+          <Typography variant="body2" color="text.secondary">
+            {openingHistory ? 'Opening report history…' : 'Queueing report…'}
+          </Typography>
+        </Stack>
+      )}
+
       {pickerOpen ? (
-        <Box sx={{ flex: 1, minHeight: 0, minWidth: 0 }}>
+        <Box inert={queueBusy} sx={{ flex: 1, minHeight: 0, minWidth: 0 }}>
           {catalogDenied || (savedType && catalog && !permittedTypes.includes(savedType)) ? (
             <EmptyContent title="This report is unavailable with your current access." />
           ) : options.isError && !catalog ? (
@@ -225,6 +238,8 @@ function ReportWorkspace({
                       options={catalog}
                       savedRequest={savedType === type ? savedRequest : undefined}
                       onPreview={setPreviewRequest}
+                      onQueue={canGenerate ? queueReport : undefined}
+                      isQueueing={queueBusy}
                     />
                   ),
               }))}
@@ -233,7 +248,23 @@ function ReportWorkspace({
         </Box>
       ) : (
         <AdmissionReportHistory
+          actions={
+            <Button
+              component={RouterLink}
+              href={pickerHref}
+              scroll={false}
+              variant="contained"
+              size="small"
+              disabled={!yearId || options.isFetching || options.isError || !canPreview}
+              startIcon={<Iconify icon={canGenerate ? 'mdi:plus' : 'mdi:eye-outline'} />}
+            >
+              {canGenerate ? 'Generate report' : 'Preview report'}
+            </Button>
+          }
           owner={owner}
+          canGenerate={canAdd}
+          recentJob={recentJob}
+          onHistoryLoaded={() => setRecentJob(null)}
           onOpenFilters={(job) => {
             setSavedJob(job);
             router.push(pickerHref, { scroll: false });
@@ -244,11 +275,9 @@ function ReportWorkspace({
         <AdmissionReportPreview
           owner={owner}
           request={activePreview}
-          canGenerate={canGenerate}
+          onQueue={canGenerate ? (request) => queueReport(request, true) : undefined}
+          isQueueing={queueBusy}
           onClose={() => setPreviewRequest(null)}
-          onQueued={() =>
-            router.replace(latestReportHistoryUrl(pathname, params.toString()), { scroll: false })
-          }
         />
       )}
     </Box>
