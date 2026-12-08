@@ -22,17 +22,20 @@ import { getAdmissionHierarchyOptions } from './admission-hierarchy-options';
 import { studentAcademicFilterRowSx } from '../student-academic-filter-layout';
 
 const ALL = '__all__';
+const DASHBOARD_PRESETS = new Set([
+  'active-applications',
+  'admission-decisions',
+  'inquiry-followups',
+  'open-inquiries',
+  'pipeline',
+]);
 
 export function useAdmissionAcademicFilters() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const currentYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
-  const dashboardScope = [
-    'active-applications',
-    'admission-decisions',
-    'inquiry-followups',
-  ].includes(params.get('dashboard') ?? '');
+  const dashboardScope = DASHBOARD_PRESETS.has(params.get('dashboard') ?? '');
   const boardId = readAcademicFilterIds(params.get('board'))[0] ?? '';
   const mediumId = readAcademicFilterIds(params.get('medium'))[0] ?? '';
   const [standardId, setStandardId] = useUrlFilterValue(params.get('class') ?? '');
@@ -111,11 +114,8 @@ export function AdmissionAcademicFilters({
 }) {
   const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
   const params = useSearchParams();
-  const dashboardScope = [
-    'active-applications',
-    'admission-decisions',
-    'inquiry-followups',
-  ].includes(params.get('dashboard') ?? '');
+  const dashboardScope = DASHBOARD_PRESETS.has(params.get('dashboard') ?? '');
+  const showAllHierarchy = dashboardScope || allowAllHierarchy;
   const effectiveYearId = dashboardScope ? params.get('year') || academicYearId : academicYearId;
   const hierarchy = useGetAcademicOrganizationOptionsQuery(
     { academicYearId: effectiveYearId ?? '' },
@@ -180,7 +180,7 @@ export function AdmissionAcademicFilters({
 
   return (
     <>
-      {!academicYearId && (
+      {!effectiveYearId && (
         <StudentFeedback notificationKey="STU-0001" presentation="inline" severity="info">
           Select an academic year to view admissions.
         </StudentFeedback>
@@ -238,14 +238,10 @@ export function AdmissionAcademicFilters({
             label="Board"
             labelKey="name"
             valueKey="id"
-            options={
-              dashboardScope || allowAllHierarchy
-                ? [{ id: allowAllHierarchy ? ALL : '', name: 'All Boards' }, ...boards]
-                : boards
-            }
-            value={allowAllHierarchy && !boardId ? ALL : boardId}
+            options={showAllHierarchy ? [{ id: ALL, name: 'All Boards' }, ...boards] : boards}
+            value={showAllHierarchy && !boardId ? ALL : boardId}
             isLoading={hierarchy.isFetching}
-            disabled={disabled || !academicYearId || hierarchy.isError}
+            disabled={disabled || !effectiveYearId || hierarchy.isError}
             onChange={(value) => onChange('board', String(value))}
           />
           <CustomSelect
@@ -253,12 +249,8 @@ export function AdmissionAcademicFilters({
             label="Medium"
             labelKey="name"
             valueKey="id"
-            options={
-              dashboardScope || allowAllHierarchy
-                ? [{ id: allowAllHierarchy ? ALL : '', name: 'All Mediums' }, ...mediums]
-                : mediums
-            }
-            value={allowAllHierarchy && !mediumId ? ALL : mediumId}
+            options={showAllHierarchy ? [{ id: ALL, name: 'All Mediums' }, ...mediums] : mediums}
+            value={showAllHierarchy && !mediumId ? ALL : mediumId}
             isLoading={hierarchy.isFetching}
             disabled={disabled || !boardId || hierarchy.isError}
             onChange={(value) => onChange('medium', String(value))}

@@ -40,7 +40,7 @@ export function useWorkflowListPublish(canPublish: boolean) {
     keepForRetry: (workflow: AdmissionWorkflow) => void,
     onBlocked: (workflow: AdmissionWorkflow, message: string) => void
   ) => {
-    if (!canPublish || active.current || !isAdmissionWorkflowPublishable(row.status)) return false;
+    if (!canPublish || row.version > 1 || active.current || !isAdmissionWorkflowPublishable(row.status)) return false;
     active.current = true;
     setPublishingId(row.id);
     const loadLatest = async () => {

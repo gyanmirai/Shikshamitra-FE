@@ -1,7 +1,8 @@
 'use client';
 
+import { Box, Button } from '@mui/material';
 import { Iconify } from 'src/components/iconify';
-import { Box, Button, Skeleton } from '@mui/material';
+import { toDateOnly } from 'src/utils/date-only';
 import { studentPaths } from 'src/constants/student-menu';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
@@ -9,6 +10,8 @@ import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import useStudentDashboard from './hooks/use-student-dashboard';
 import StudentDashboardWorkspace from './components/student-dashboard-workspace';
 import AdminDashboardWorkspace from './admin-workspace/admin-dashboard-workspace';
+import { StudentDashboardSkeleton } from './components/student-dashboard-skeleton';
+import TeacherDashboardWorkspace from './teacher-workspace/teacher-dashboard-workspace';
 
 export default function StudentDashboardScreen() {
   const {
@@ -24,14 +27,29 @@ export default function StudentDashboardScreen() {
     isError,
     refetch,
   } = useStudentDashboard();
-  if (context?.mode === 'admin') {
+
+  if (context?.mode === 'admin' || context?.mode === 'principal') {
     return (
       <AdminDashboardWorkspace
+        key={`${identityKey}:${year.id ?? ''}:${context.mode}`}
         context={context}
         links={links}
         permissions={permissions}
         identityKey={identityKey}
         year={year}
+        refresh={refresh}
+        confirmingAccess={isFetching}
+      />
+    );
+  }
+  if (context?.mode === 'teacher') {
+    return (
+      <TeacherDashboardWorkspace
+        key={`${identityKey}:${year.id ?? ''}`}
+        identityKey={identityKey}
+        academicYearId={year.id}
+        yearStart={toDateOnly(year.startDate) || undefined}
+        yearEnd={toDateOnly(year.endDate) || undefined}
         refresh={refresh}
         confirmingAccess={isFetching}
       />
@@ -89,9 +107,7 @@ export default function StudentDashboardScreen() {
           year={year}
         />
       ) : (
-        (!initialized || canRead) && (
-          <Skeleton variant="rounded" height={240} aria-label="Loading student dashboard" />
-        )
+        (!initialized || canRead) && <StudentDashboardSkeleton showHeading={false} />
       )}
     </Box>
   );

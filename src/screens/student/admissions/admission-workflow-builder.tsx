@@ -28,6 +28,7 @@ import {
 import { findMatchingWorkflowTemplate } from './workflow-template';
 import { useAdmissionDraftGuard } from './use-admission-draft-guard';
 import { AdmissionWorkflowDialog } from './admission-workflow-dialog';
+import { AdmissionPublicationReview } from './admission-publication-review';
 import { useAdmissionDefinitionOptions } from './use-admission-definition-options';
 import { getWorkflowFinalStageError } from './workflow-builder/workflow-final-stage';
 import { WorkflowSidePanel } from './workflow-builder/components/workflow-side-panel';
@@ -57,6 +58,8 @@ export default function AdmissionWorkflowBuilder({ workflowId }: Props) {
     studentPaths.enrollment.settings.workflows;
   const standardTemplateDialog = useBoolean();
   const detailsDialog = useBoolean();
+  const publicationReview = useBoolean();
+  const preparingReview = useRef(false);
   const detailsResetRef = useRef<(() => void) | null>(null);
   const [detailsFormState, setDetailsFormState] = useState<WorkflowDetailsFormState>({
     dirty: false,
@@ -163,6 +166,18 @@ export default function AdmissionWorkflowBuilder({ workflowId }: Props) {
   const finalStageError = getWorkflowFinalStageError(draft.stages, draft.transitions);
   const requestPublish = async () => {
     if (!canPublishCurrent) return;
+    if (workflow.version > 1) {
+      if (preparingReview.current || publicationReview.value) return;
+      preparingReview.current = true;
+      commands.cancelDraftPreview();
+      try {
+        const result = await commands.validateSavedWorkflow(false);
+        if (result?.isValid) publicationReview.onTrue();
+      } finally {
+        preparingReview.current = false;
+      }
+      return;
+    }
     const published = await commands.publish();
     if (published) router.push(returnTo);
   };
@@ -246,6 +261,7 @@ export default function AdmissionWorkflowBuilder({ workflowId }: Props) {
                 validating={commands.validateState.isLoading}
                 publishing={commands.publishState.isLoading}
                 finalStageError={finalStageError}
+                reviewVersion={workflow.version > 1}
                 onSave={commands.saveDraft}
                 onPublish={requestPublish}
               />
@@ -380,6 +396,15 @@ export default function AdmissionWorkflowBuilder({ workflowId }: Props) {
         governanceLoading={false}
         onClose={() => draft.setSidePanel(null)}
       />
+      {publicationReview.value && canPublishCurrent && (
+        <AdmissionPublicationReview
+          kind="workflows"
+          draftId={workflow.id}
+          name={workflow.name}
+          onClose={publicationReview.onFalse}
+          onApplied={() => router.push(returnTo)}
+        />
+      )}
       {leaveGuard.confirmation}
     </Box>
   );

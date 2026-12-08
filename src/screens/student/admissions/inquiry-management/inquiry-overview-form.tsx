@@ -145,6 +145,7 @@ export function InquiryOverviewForm({
             id: current.id,
             body: {
               admissionOfferingId: selectedOffering.id,
+              expectedInquiryFormId: form.id,
               boardId: values.boardId,
               mediumId: values.mediumId,
               standardId: values.standardId,

@@ -105,7 +105,8 @@ export function FormInheritanceProvider({
       formik,
       editingId,
       enabled,
-      setEnabled: (next) => formik.setValues(changeNewFormInheritance(formik.values, next)),
+      setEnabled: (next) =>
+        formik.setValues(changeNewFormInheritance(formik.values, next, Boolean(editingId))),
       sourceId: null,
       selectSource: () => undefined,
       loading: false,
@@ -210,6 +211,13 @@ const EnabledInheritanceController = memo(
     const refetchConnected = connected.refetch;
     const refetchSource = source.refetch;
     const sequence = useRef(0);
+    const compatibilityWarning = useRef<{ key: string; id: string | number } | null>(null);
+    const dismissCompatibilityWarning = useCallback(() => {
+      if (!compatibilityWarning.current) return;
+      shikshaMitraToast.dismiss(compatibilityWarning.current.id);
+      compatibilityWarning.current = null;
+    }, []);
+    useEffect(() => dismissCompatibilityWarning, [dismissCompatibilityWarning, sourceId, revision]);
     const valuesKey = JSON.stringify(formik.values);
     const approved = Boolean(
       formik.values.inheritance?.sources.some((item) => item.inquiryFormDefinitionId === sourceId)
@@ -251,10 +259,38 @@ const EnabledInheritanceController = memo(
               setPreview(result);
               setPreviewKey(valuesKey);
               setPreviewBaseSectionIds(draft.sections.map((section) => section.id));
+              const messages = [
+                ...new Set(result.issues.map(({ message }) => message).filter(Boolean)),
+              ];
+              const key =
+                !result.isValid || messages.length
+                  ? JSON.stringify([result.isValid, messages])
+                  : null;
+              if (key !== (compatibilityWarning.current?.key ?? null)) {
+                dismissCompatibilityWarning();
+                if (key) {
+                  const id = shikshaMitraToast.warning({
+                    message: (
+                      <>
+                        <strong>
+                          {result.isValid
+                            ? 'Review the Inquiry compatibility notes.'
+                            : 'Review these issues before allowing the questions.'}
+                        </strong>
+                        {messages.map((message) => (
+                          <div key={message}>{message}</div>
+                        ))}
+                      </>
+                    ),
+                  });
+                  compatibilityWarning.current = { key, id };
+                }
+              }
             }
           })
           .catch((error) => {
             if (ticket !== sequence.current) return;
+            dismissCompatibilityWarning();
             setFailed(true);
             shikshaMitraToast.error({
               message:
@@ -270,7 +306,7 @@ const EnabledInheritanceController = memo(
         clearTimeout(timer);
         if (sequence.current === ticket) sequence.current += 1;
       };
-    }, [editingId, loadPreview, sourceId, valuesKey, revision]);
+    }, [dismissCompatibilityWarning, editingId, loadPreview, sourceId, valuesKey, revision]);
     const fetchSources = useCallback(
       async (search: string, page: number) => {
         if (!canViewSources) return { data: [], hasMore: false };
@@ -300,7 +336,8 @@ const EnabledInheritanceController = memo(
         formik,
         editingId,
         enabled: true,
-        setEnabled: (enabled) => formik.setValues(changeNewFormInheritance(formik.values, enabled)),
+        setEnabled: (enabled) =>
+          formik.setValues(changeNewFormInheritance(formik.values, enabled, Boolean(editingId))),
         sourceId,
         selectSource: (id) => {
           selectSource(id);

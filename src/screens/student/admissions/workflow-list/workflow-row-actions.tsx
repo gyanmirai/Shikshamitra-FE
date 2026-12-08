@@ -63,7 +63,7 @@ export function WorkflowRowActions({
   if (showPublish)
     actions.push({
       id: 'publish',
-      label: 'Publish',
+      label: workflow.version > 1 ? 'Review changes' : 'Publish',
       icon: 'mdi:publish',
       loading: publishing,
       onClick: onPublish,
@@ -75,7 +75,7 @@ export function WorkflowRowActions({
       icon: 'mdi:archive-arrow-up-outline',
       onClick: onReopen,
     });
-  if (canEdit)
+  if (canEdit && !(canCreateVersion && workflow.status === 1))
     actions.push({
       id: 'edit',
       label: 'Edit',
@@ -92,7 +92,7 @@ export function WorkflowRowActions({
   if (canCreateVersion && [1, 2, 7].includes(workflow.status))
     actions.push({
       id: 'new-version',
-      label: 'Create New Version',
+      label: workflow.status === 1 ? 'Edit stages' : 'Create New Version',
       icon: 'mdi:file-plus-outline',
       loading: creatingVersion,
       onClick: onCreateVersion,

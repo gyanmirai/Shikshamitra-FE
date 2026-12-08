@@ -19,6 +19,7 @@ type Props = {
   options?: StudentDirectoryOptions;
   isLoading: boolean;
   disabled: boolean;
+  allowAllScope?: boolean;
   includeAllClasses?: boolean;
   includeAllDivisions?: boolean;
   children?: ReactNode;
@@ -47,13 +48,22 @@ export default function StudentDirectoryAcademicFilters({
   options,
   isLoading,
   disabled,
+  allowAllScope = false,
   includeAllClasses = true,
   includeAllDivisions = true,
   children,
   onChange,
 }: Props) {
-  const mediums = options?.mediums.filter((item) => item.parentId === scope.board) ?? [];
-  const classes = options?.standards.filter((item) => item.parentId === scope.medium) ?? [];
+  const mediums =
+    options?.mediums.filter(
+      (item) => (allowAllScope && !scope.board) || item.parentId === scope.board
+    ) ?? [];
+  const classes =
+    options?.standards.filter(
+      (item) =>
+        item.parentId === scope.medium ||
+        (allowAllScope && !scope.medium && mediums.some((medium) => medium.id === item.parentId))
+    ) ?? [];
   const hasSingleClass = scope.classes.length === 1;
   const selectedClass = hasSingleClass ? scope.classes[0] : '';
   const divisions = (options?.divisions ?? []).filter(
@@ -68,15 +78,19 @@ export default function StudentDirectoryAcademicFilters({
     <Box sx={studentAcademicFilterRowSx}>
       <CustomSelect
         label="Board"
-        value={scope.board}
-        options={options?.boards ?? []}
+        value={scope.board || (allowAllScope ? ALL : '')}
+        options={
+          allowAllScope
+            ? [{ id: ALL, name: 'All boards' }, ...(options?.boards ?? [])]
+            : (options?.boards ?? [])
+        }
         labelKey="name"
         valueKey="id"
         isLoading={isLoading}
         disabled={disabled}
         onChange={(value) =>
           onChange({
-            board: String(value),
+            board: value === ALL ? undefined : String(value),
             medium: undefined,
             class: undefined,
             division: undefined,
@@ -85,14 +99,18 @@ export default function StudentDirectoryAcademicFilters({
       />
       <CustomSelect
         label="Medium"
-        value={scope.medium}
-        options={mediums}
+        value={scope.medium || (allowAllScope ? ALL : '')}
+        options={allowAllScope ? [{ id: ALL, name: 'All mediums' }, ...mediums] : mediums}
         labelKey="name"
         valueKey="id"
         isLoading={isLoading}
-        disabled={disabled || !scope.board}
+        disabled={disabled || (!allowAllScope && !scope.board)}
         onChange={(value) =>
-          onChange({ medium: String(value), class: undefined, division: undefined })
+          onChange({
+            medium: value === ALL ? undefined : String(value),
+            class: undefined,
+            division: undefined,
+          })
         }
       />
       <CustomSelect
@@ -104,7 +122,7 @@ export default function StudentDirectoryAcademicFilters({
         labelKey="name"
         valueKey="id"
         isLoading={isLoading}
-        disabled={disabled || !scope.medium || noClasses}
+        disabled={disabled || (!allowAllScope && !scope.medium) || noClasses}
         helperText={noClasses ? 'No classes are configured for this medium.' : undefined}
         endAdornment={
           showAvailability && !includeAllClasses && selectedClass ? (
@@ -130,7 +148,7 @@ export default function StudentDirectoryAcademicFilters({
         labelKey="name"
         valueKey="id"
         isLoading={isLoading}
-        disabled={disabled || !scope.medium || !hasSingleClass || noDivisions}
+        disabled={disabled || (!allowAllScope && !scope.medium) || !hasSingleClass || noDivisions}
         helperText={noDivisions ? 'No divisions are configured for this class.' : undefined}
         endAdornment={
           showDivisionHelp ? (

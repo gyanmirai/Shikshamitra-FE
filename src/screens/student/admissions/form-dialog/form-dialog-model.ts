@@ -1,6 +1,7 @@
 import type {
   AdmissionForm,
   AdmissionFormField,
+  AdmissionFormSection,
   CreateUpdateAdmissionForm,
   AdmissionFormPrintSettings,
 } from 'src/redux/student/admissions/admission-forms-api';
@@ -11,11 +12,16 @@ import {
   MAX_ADMISSION_PRINT_INSTRUCTIONS_HTML_LENGTH,
 } from 'src/redux/student/admissions/admission-form-print-settings';
 
-import { ensureNewInquiryDefaults, withInquiryDefaultTranslations } from './inquiry-default-fields';
 import {
   createAdmissionCustomFieldIdentity,
   ensureAdmissionCustomFieldIdentities,
 } from './form-field-identity';
+import {
+  hasLockedInquiryFields,
+  ensureNewInquiryDefaults,
+  withInquiryDefaultTranslations,
+  ADMISSION_CORE_FIELD_POLICY_VERSION,
+} from './inquiry-default-fields';
 import {
   isClassInterestQuestion,
   duplicateClassInterestMessage,
@@ -56,7 +62,21 @@ const admissionFormSectionSchema = Yup.object({
     .matches(/^[A-Z][A-Z0-9_-]*$/, 'Use uppercase letters, numbers, hyphens, or underscores')
     .required('Section code is required'),
   name: Yup.string().trim().required('Section name is required'),
-  displayOrder: Yup.number().integer().min(0).required(),
+  displayOrder: Yup.number()
+    .integer()
+    .required()
+    .test('section-order', 'Section order must be nonnegative', function (value) {
+      if (value >= 0) return true;
+      // Older upgrades inserted a system-owned section before the first school-authored section.
+      const section = this.parent as AdmissionFormSection;
+      return (
+        /^CORE_DETAILS(?:_\d+)?$/.test(section.code) &&
+        Array.isArray(section.fields) &&
+        [0, 1].some((purpose) =>
+          hasLockedInquiryFields(purpose, [section], ADMISSION_CORE_FIELD_POLICY_VERSION)
+        )
+      );
+    }),
   stepId: Yup.string().nullable().optional(),
   stepCode: Yup.string().nullable().optional(),
   stepName: Yup.string().nullable().optional(),
@@ -259,6 +279,7 @@ export const newField = (
   fieldType: preset?.fieldType ?? fieldType,
   bindingType: 1,
   bindingKey: `FIELD_${order + 1}`,
+  templateParentAttestation: false,
   fieldIdentity:
     (preset?.fieldType ?? fieldType) === 12 ? undefined : createAdmissionCustomFieldIdentity(),
   required: preset?.required ?? false,

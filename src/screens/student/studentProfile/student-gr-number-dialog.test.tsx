@@ -11,6 +11,7 @@ import {
   profilePath,
   studentProfile,
   profileStudentId,
+  profileNavigation,
   renderStudentProfile,
 } from './student-profile-test-fixture';
 
@@ -73,7 +74,7 @@ it.each<Partial<StudentRecordProfile>>([
 });
 
 it.each([grants.slice(0, 2), [grants[0], grants[2]]])(
-  'requires both Changes & Approvals permissions %#',
+  'requires both record request permissions to assign a GR number %#',
   async (...permissions) => {
     setup({}, permissions);
     await screen.findByRole('tab', { name: 'Overview' });
@@ -101,6 +102,17 @@ it('requires a register reference and submits a trimmed Manual request for revie
   );
   const requests: CreateRecordChange[] = [];
   mswServer.use(
+    http.get(`${changesPath}/${requestId}`, () =>
+      HttpResponse.json({
+        id: requestId,
+        studentId: profileStudentId,
+        section: 'gr-number',
+        status: 'Pending',
+        decisions: [],
+        canApprove: false,
+        canCancel: true,
+      })
+    ),
     http.post(changesPath, async ({ request }) => {
       requests.push((await request.json()) as CreateRecordChange);
       return HttpResponse.json({ data: { id: requestId, status: 'Pending' } });
@@ -119,8 +131,7 @@ it('requires a register reference and submits a trimmed Manual request for revie
     target: { value: '  Volume 2, page 7  ' },
   });
   await userEvent.click(dialog.getByRole('button', { name: 'Submit for approval' }));
-  const review = await screen.findByRole('link', { name: 'View GR number request' });
-  expect(review).toHaveAttribute('href', expect.stringContaining(`request=${requestId}`));
+  expect(await screen.findByRole('dialog', { name: 'Review GR Number Request' })).toBeVisible();
   expect(requests).toEqual([
     {
       studentId: profileStudentId,
@@ -232,7 +243,60 @@ it('attaches a duplicate Manual number error to the field and retains the verifi
   expect(dialog.getByDisplayValue('Volume 2, entry 7')).toBeVisible();
 });
 
-it('links to the existing review workflow when a GR assignment is already pending', async () => {
+it('finds a pending GR assignment in Student Profile after reload and submits a scoped decision', async () => {
+  const pending = {
+    id: requestId,
+    studentId: profileStudentId,
+    section: 'gr-number',
+    status: 'Pending',
+    reason: 'Missing GR number',
+    proposed: { mode: 'manual', grNumber: 'GR-00125', registerReference: 'Register page 42' },
+    decisions: [],
+    approvalCount: 0,
+    requiredApprovals: 1,
+    canApprove: true,
+    canCancel: false,
+    concurrencyStamp: 'record-version',
+  };
+  const decisions: unknown[] = [];
+  let current = pending;
+  setup();
+  mswServer.use(
+    http.get(changesPath, ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      return HttpResponse.json({
+        items:
+          params.get('studentId') === profileStudentId &&
+          params.get('section') === 'gr-number' &&
+          params.get('inProgressOnly') === 'true' &&
+          current.status === 'Pending'
+            ? [current]
+            : [],
+        totalCount: current.status === 'Pending' ? 1 : 0,
+      });
+    }),
+    http.get(`${changesPath}/${requestId}`, () => HttpResponse.json(current)),
+    http.post(`${changesPath}/${requestId}/approve`, async ({ request }) => {
+      decisions.push(await request.json());
+      current = { ...current, status: 'Applied', canApprove: false };
+      return HttpResponse.json(current);
+    })
+  );
+  await userEvent.click(await screen.findByRole('button', { name: 'View GR number request' }));
+  const review = within(await screen.findByRole('dialog', { name: 'Review GR Number Request' }));
+  expect(await review.findByText('Register page 42')).toBeVisible();
+  const approve = review.getByRole('button', { name: 'Approve' });
+  expect(approve).toBeDisabled();
+  await userEvent.type(
+    review.getByRole('textbox', { name: /Decision reason/ }),
+    'Register checked'
+  );
+  await userEvent.click(approve);
+  expect(await review.findByText('Applied')).toBeVisible();
+  expect(decisions).toEqual([{ reason: 'Register checked', concurrencyStamp: 'record-version' }]);
+});
+
+it('keeps the GR form blocked when the server detects a pending request during submission setup', async () => {
   setup();
   mswServer.use(
     http.get(snapshotPath, () =>
@@ -241,8 +305,50 @@ it('links to the existing review workflow when a GR assignment is already pendin
   );
   await userEvent.click(await screen.findByRole('button', { name: 'Assign GR number' }));
   const dialog = within(await screen.findByRole('dialog', { name: 'Assign GR Number' }));
-  const review = await dialog.findByRole('link', { name: 'View changes and approvals' });
-  expect(review).toHaveAttribute('href', expect.stringContaining(`student=${profileStudentId}`));
+  expect(await dialog.findByRole('button', { name: 'Find GR number request' })).toBeVisible();
   expect(dialog.getByRole('button', { name: 'Submit for approval' })).toBeDisabled();
   expect(dialog.queryByRole('radio')).not.toBeInTheDocument();
+});
+
+it('reviews a saved family email request in Profile History using its original request ID', async () => {
+  const id = 'family-email-change';
+  const pending = {
+    id,
+    studentId: profileStudentId,
+    section: 'family',
+    status: 'Pending',
+    reason: 'Verified contact correction',
+    before: { fatherDetails: { email: 'old@example.test' } },
+    proposed: { fatherDetails: { email: 'fixed@example.test' } },
+    creationTime: '2026-12-01T10:00:00Z',
+    decisions: [],
+    canApprove: true,
+    canCancel: false,
+    concurrencyStamp: 'family-version',
+  };
+  let current = pending;
+  const decisions: unknown[] = [];
+  profileNavigation.query = `?view=history&reviewRequest=${id}`;
+  setup();
+  mswServer.use(
+    http.get(`${changesPath}/${id}`, () => HttpResponse.json(current)),
+    http.post(`${changesPath}/${id}/approve`, async ({ request }) => {
+      decisions.push(await request.json());
+      current = { ...current, status: 'Applied', canApprove: false };
+      return HttpResponse.json(current);
+    })
+  );
+  const review = within(await screen.findByRole('dialog', { name: 'Record Change History' }));
+  expect(await review.findByText(/fixed@example\.test/)).toBeVisible();
+  await userEvent.type(
+    review.getByRole('textbox', { name: /Decision reason/ }),
+    'Confirmed with parent'
+  );
+  await userEvent.click(review.getByRole('button', { name: 'Approve' }));
+  expect(await review.findByText('Applied')).toBeVisible();
+  expect(decisions).toEqual([
+    { reason: 'Confirmed with parent', concurrencyStamp: 'family-version' },
+  ]);
+  await userEvent.click(review.getByRole('button', { name: 'Close record change history' }));
+  await waitFor(() => expect(profileNavigation.query).toBe('?view=history'));
 });

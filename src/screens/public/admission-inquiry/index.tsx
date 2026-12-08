@@ -553,6 +553,7 @@ function InquiryForm({
       }
       const payload = {
         admissionOfferingId: offering.id,
+        expectedInquiryFormId: context.form?.id,
         boardId: offering.boardId,
         mediumId: offering.mediumId,
         standardId: offering.standardId,

@@ -77,7 +77,7 @@ export function FormBuilderField({
   const compactFourColumnCard = formik.values.fieldsPerRow === 4;
   const sortable = useSortable({
     id: `field:${formik.values.sections[sectionIndex].id}:${field.id}`,
-    disabled: !reorderEnabled,
+    disabled: !reorderEnabled || locked,
   });
   return (
     <Box
@@ -109,7 +109,7 @@ export function FormBuilderField({
         alignItems="flex-start"
         sx={{ p: 0.5, position: 'relative' }}
       >
-        {reorderEnabled && (
+        {reorderEnabled && !locked && (
           <CustomTooltip title="Drag to Reorder. With a Keyboard, Press Space, Then Arrow Keys.">
             <IconButton
               size="small"
@@ -137,7 +137,7 @@ export function FormBuilderField({
         <ButtonBase
           id={`field-select-${field.id}`}
           onClick={onSelect}
-          aria-label={`Edit ${name} Field`}
+          aria-label={`${locked ? 'View' : 'Edit'} ${name} Field`}
           aria-pressed={selected}
           sx={{
             flex: 1,
@@ -232,7 +232,7 @@ export function FormBuilderField({
             zIndex: 1,
           }}
         >
-          {locked && !onMove ? (
+          {locked ? (
             <CustomTooltip title={INQUIRY_FIELD_LOCK_HELP}>
               <IconButton
                 size="small"
@@ -249,10 +249,9 @@ export function FormBuilderField({
               onEdit={onSelect}
               onDelete={onDelete}
               onMove={onMove}
-              moreLabel={locked ? `Locked ${name} Field` : undefined}
               disabled={formik.isSubmitting}
               deleteDisabled={Boolean(field.inheritedFrom)}
-              deleteBlockedReason={locked ? INQUIRY_FIELD_LOCK_HELP : deleteBlockedReason}
+              deleteBlockedReason={deleteBlockedReason}
             />
           )}
         </Box>

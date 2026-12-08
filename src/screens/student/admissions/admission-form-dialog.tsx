@@ -322,7 +322,7 @@ function AdmissionFormEditor({
             showSaveButton
             saveButtonLabel="Draft"
             nextButtonLabel="Continue"
-            finalButtonLabel="Publish"
+            finalButtonLabel={editing && editing.version > 1 ? 'Review changes' : 'Publish'}
             validateFinalStep
             disableSubmit={busy}
             backButtonProps={{ size: 'small', disabled: busy }}

@@ -11,6 +11,7 @@ export function getSectionMoveDestinations(form: CreateUpdateAdmissionForm, sect
   const hasCoreFields = section.fields.some((field) =>
     isLockedInquiryField(form.purpose, field, form.coreFieldPolicyVersion)
   );
+  if (hasCoreFields) return [];
   return getAdmissionFormStepGroups(form.sections).flatMap((step, index) =>
     step.id === getSectionStepId(section)
       ? []
@@ -19,10 +20,7 @@ export function getSectionMoveDestinations(form: CreateUpdateAdmissionForm, sect
             value: step.id,
             label: `Step ${index + 1} · ${step.name}`,
             group: '',
-            reason:
-              hasCoreFields && step.visibilityRuleJson?.trim()
-                ? 'Core fields need an always-visible step.'
-                : '',
+            reason: '',
           },
         ]
   );
@@ -40,13 +38,17 @@ export function moveBuilderSection(
   if (!section || !destination) return undefined;
 
   const steps = getAdmissionFormStepGroups(form.sections);
+  const sectionOrders = form.sections.map((item) => item.displayOrder).sort((a, b) => a - b);
   return steps
     .filter((group) => group.id !== getSectionStepId(section) || group.sections.length > 1)
-    .flatMap((group, stepDisplayOrder) => {
+    .flatMap((group, stepIndex) => {
+      const stepDisplayOrder = steps[stepIndex].displayOrder;
       const sections = group.sections
         .map((item) => item.section)
         .filter((item) => item.id !== sectionId)
-        .map((item) => ({ ...item, stepDisplayOrder }));
+        .map((item) =>
+          stepDisplayOrder === group.displayOrder ? item : { ...item, stepDisplayOrder }
+        );
       if (group.id !== destinationId) return sections;
       return [
         ...sections,
@@ -60,5 +62,5 @@ export function moveBuilderSection(
         },
       ];
     })
-    .map((item, displayOrder) => ({ ...item, displayOrder }));
+    .map((item, index) => ({ ...item, displayOrder: sectionOrders[index] }));
 }

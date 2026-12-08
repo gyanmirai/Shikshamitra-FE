@@ -3,12 +3,16 @@ import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots
 import type { StudentDirectoryItem } from 'src/redux/student/records/student-records-types';
 
 import { Link, Stack } from '@mui/material';
-import { formatStudentName } from 'src/utils/format-student-name';
 import { Label } from 'src/components/label';
 import { RouterLink } from 'src/routes/components';
+import { formatStudentName } from 'src/utils/format-student-name';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 
 import StudentPhotoAvatar from '../components/student-photo-avatar';
+import {
+  lifecycleStatusOptions,
+  pendingDetailsStatusOption,
+} from './student-directory-column-filters';
 
 export const directoryStudentName = (student: StudentDirectoryItem) =>
   formatStudentName(student.firstName, student.middleName, student.lastName) ||
@@ -17,15 +21,17 @@ export const directoryStudentName = (student: StudentDirectoryItem) =>
 export type DirectoryRowActions = (row: StudentDirectoryItem) => AdaptiveThreeDotsAction[];
 
 type Options = {
-  profileHref: (studentId: string) => string;
+  profileHref: (studentId: string, pendingDetails?: boolean) => string;
   rowActions?: DirectoryRowActions;
   compact?: boolean;
+  canFilterPendingDetails: boolean;
 };
 
 export const buildDirectoryColumns = ({
   profileHref,
   rowActions,
   compact = false,
+  canFilterPendingDetails,
 }: Options): IColumn[] => [
   {
     id: 'name',
@@ -106,29 +112,45 @@ export const buildDirectoryColumns = ({
     id: 'status',
     label: 'Status',
     align: 'left',
-    minWidth: compact ? 96 : 112,
-    width: compact ? 96 : 112,
+    minWidth: compact ? 112 : 124,
+    width: compact ? 112 : 124,
     cellSx: compact ? { px: 1 } : undefined,
     headerSx: compact ? { px: 1 } : undefined,
     isSort: false,
     isFilter: true,
     filterType: 'enum',
-    enumOptions: [
-      { value: 6, label: 'Active' },
-      { value: 7, label: 'Inactive' },
-      { value: 8, label: 'Left' },
-    ],
+    enumOptions: canFilterPendingDetails
+      ? [...lifecycleStatusOptions, pendingDetailsStatusOption]
+      : lifecycleStatusOptions,
     sticky: true,
     stickyPosition: 'right',
-    render: (value) => (
-      <Label color={value === 'Enrolled' || value === 6 ? 'success' : 'default'}>
-        {typeof value === 'number'
-          ? ({ 6: 'Active', 7: 'Inactive', 8: 'Left' }[value] ?? 'Unknown')
-          : value === 'Enrolled'
-            ? 'Active'
-            : value || 'Unknown'}
-      </Label>
-    ),
+    render: (value, row) => {
+      const student = row as StudentDirectoryItem;
+      const active = value === 6 || value === 'Enrolled' || value === 'Active';
+      const status = active
+        ? 'Active'
+        : typeof value === 'number'
+          ? ({ 7: 'Inactive', 8: 'Left' }[value] ?? 'Unknown')
+          : value || 'Unknown';
+      return (
+        <Stack spacing={0.5} alignItems="flex-start">
+          <Label color={active ? 'success' : 'default'}>{status}</Label>
+          {active && (student.pendingDetailsCount ?? 0) > 0 && (
+            <Link
+              component={RouterLink}
+              href={profileHref(student.studentId, true)}
+              prefetch={false}
+              aria-label={`${pendingDetailsStatusOption.label} for ${directoryStudentName(student)}`}
+              color="inherit"
+              underline="none"
+              sx={{ '&:hover, &:focus-visible': { textDecoration: 'underline' } }}
+            >
+              <Label color="warning">{pendingDetailsStatusOption.label}</Label>
+            </Link>
+          )}
+        </Stack>
+      );
+    },
   },
   {
     id: 'actions',

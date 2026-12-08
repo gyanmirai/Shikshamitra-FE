@@ -2,11 +2,14 @@ import { api } from 'src/redux/service';
 import { studentType, studentTakeAttendanceType } from 'src/redux/tagTypes';
 
 export type AttendanceRegisterQueueInput = {
+  identityKey: string;
   academicYearId: string;
   boardId?: string;
   mediumId?: string;
   standardId?: string;
   divisionId?: string;
+  date?: string;
+  status?: 'missing' | 'all';
   skipCount: number;
   maxResultCount: number;
 };
@@ -17,11 +20,14 @@ export type AttendanceRegisterQueueItem = {
   className: string;
   divisionName: string;
   date: string;
-  status: 'missing' | 'draft' | 'review';
+  status: 'missing' | 'draft' | 'review' | 'submitted';
   href: string;
 };
 
-export const buildAttendanceRegisterQueueRequest = (params: AttendanceRegisterQueueInput) => ({
+export const buildAttendanceRegisterQueueRequest = ({
+  identityKey: _identityKey,
+  ...params
+}: AttendanceRegisterQueueInput) => ({
   url: '/students/dashboard/attendance-registers',
   params,
 });

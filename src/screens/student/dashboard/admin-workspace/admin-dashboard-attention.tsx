@@ -1,182 +1,239 @@
-import type { IColumn } from 'src/components/customizabaleTable/types';
-import type { StudentDashboardAttentionItem } from 'src/redux/student/dashboard/student-module-dashboard-types';
+import type { GrantedPermission } from 'src/utils/permissions';
+import type { StudentModuleDashboardLink } from 'src/redux/student/dashboard/student-module-dashboard-types';
 
-import Link from 'next/link';
-import { useMemo } from 'react';
 import { Label } from 'src/components/label';
-import { Iconify } from 'src/components/iconify';
 import { fNumber } from 'src/utils/format-number';
-import { fDate, fDateTime } from 'src/utils/format-time';
-import CustomizableTable from 'src/components/customizabaleTable';
-import { Box, Stack, Tooltip, Typography, IconButton } from '@mui/material';
+import { Scrollbar } from 'src/components/scrollbar';
+import { Box, Skeleton, Typography } from '@mui/material';
+import { EmptyContent } from 'src/components/empty-content';
+import { hasGrantedPermission } from 'src/utils/permissions';
 
-import { AdminDashboardPanel, DashboardWorkspaceLink } from './admin-dashboard-panel';
+import { ADMISSION_APPLICATION_PERMISSIONS } from '../../admissions/admission-application-permissions';
+import {
+  AdminDashboardPanel,
+  DashboardActionLink,
+  DashboardMetricIcon,
+  DashboardRetryButton,
+} from './admin-dashboard-panel';
 
-import type { StudentSectionQuery } from '../hooks/use-student-dashboard-sections';
+import type { StudentSectionQueries } from '../hooks/use-student-dashboard-sections';
 
-export function AdminDashboardAttention({ query }: { query: StudentSectionQuery }) {
-  const data = !query.isError ? query.currentData : undefined;
-  const rows = data?.attentionItems ?? [];
-  const href = data?.metrics.find((metric) => metric.id === 'attention')?.href;
-  const at = data?.generatedAt;
-  const columns = useMemo<IColumn[]>(
-    () => [
-      {
-        id: 'studentName',
-        label: 'Student',
-        filterType: 'string' as const,
-        isFilter: true,
-        isSort: false,
-        minWidth: 140,
-        render: (value) => (
-          <Stack direction="row" alignItems="center" spacing={1}>
-            <Iconify icon="mdi:account-school-outline" width={18} sx={{ color: 'primary.main' }} />
-            <Typography variant="body2" fontWeight={600}>
-              {value || 'Restricted student'}
-            </Typography>
-          </Stack>
-        ),
-      },
-      {
-        id: 'placement',
-        label: 'Class / Division',
-        filterType: 'string' as const,
-        isSort: false,
-        isFilter: true,
-        minWidth: 120,
-      },
-      {
-        id: 'blocker',
-        label: 'Pending work',
-        filterType: 'string' as const,
-        isSort: false,
-        isFilter: true,
-        minWidth: 165,
-      },
-      {
-        id: 'ownerName',
-        label: 'Owner',
-        filterType: 'string' as const,
-        isSort: false,
-        isFilter: true,
-        minWidth: 100,
-      },
-      {
-        id: 'dueAt',
-        label: 'Due',
-        filterType: 'date' as const,
-        isFilter: true,
-        isSort: false,
-        minWidth: 120,
-        render: (value: string | null) => {
-          const overdue = Boolean(
-            value && at && new Date(value).getTime() < new Date(at).getTime()
-          );
-          return value ? (
-            <Tooltip title={fDateTime(value) ?? ''}>
-              <Stack spacing={0.5} alignItems="flex-start">
-                <Typography variant="caption">{fDate(value)}</Typography>
-                {overdue && <Label color="warning">Overdue</Label>}
-              </Stack>
-            </Tooltip>
-          ) : (
-            <Typography variant="caption" color="text.secondary">
-              Not set
-            </Typography>
-          );
-        },
-      },
-      {
-        id: 'action',
-        label: 'Action',
-        isFilter: false,
-        align: 'right',
-        isSort: false,
-        sticky: true,
-        stickyPosition: 'right',
-        width: 64,
-        render: (_, dataRow) => {
-          const row = dataRow as StudentDashboardAttentionItem;
-          return (
-            <Tooltip title={`Open setup for ${row.studentName}`}>
-              <IconButton
-                component={Link}
-                href={row.href}
-                prefetch={false}
-                aria-label={`Open setup for ${row.studentName}`}
-              >
-                <Iconify icon="mdi:arrow-right" />
-              </IconButton>
-            </Tooltip>
-          );
-        },
-      },
-    ],
-    [at]
-  );
-  return (
-    <AdminDashboardPanel
-      title="Students needing attention"
-      description="Resolve the blocker with the right owner"
-      action={<DashboardWorkspaceLink href={href}>View all</DashboardWorkspaceLink>}
-    >
-      {/* Bounded four-row preview inside a dashboard; it is not a full-height directory workspace. */}
-      <Box data-testid="dashboard-attention-preview" sx={{ minWidth: 0 }}>
-        <CustomizableTable
-          tableId="student-dashboard-attention-preview"
-          tableTitle="Students needing attention"
-          columns={columns}
-          data={rows.map((row) => ({
-            ...row,
-            id: row.caseId,
-            placement: `${row.className || 'Unassigned class'} / ${row.divisionName || 'Unassigned'}`,
-            blocker: row.blocker || 'Review setup',
-            ownerName: row.ownerName || 'Not assigned',
-          }))}
-          isLoading={!data && !query.isError}
-          showToolbar={false}
-          isSearch={false}
-          isFilter={false}
-          isPagination={false}
-          defaultRowsPerPage={4}
-          isShowedDense={false}
-          showCheckbox={false}
-          errorContent={
-            query.isError ? (
-              <Stack alignItems="center" spacing={1}>
-                <Typography>Student setup could not be loaded.</Typography>
-                <DashboardRetry query={query} />
-              </Stack>
-            ) : undefined
-          }
-          noDataText={
-            <Stack spacing={0.5} alignItems="center">
-              <Typography variant="body2" fontWeight={600} color="text.primary">
-                No setup cases need attention
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                No setup blockers in the selected scope.
-              </Typography>
-            </Stack>
-          }
-          wrapperProps={{ sx: { boxShadow: 'none', border: 0 } }}
-          tableContainerProps={{ sx: { overflowX: 'auto' } }}
-        />
-        {data && rows.length > 0 && (
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-            Showing {fNumber(rows.length)} of {fNumber(data.attentionTotalCount ?? 0)} setup cases
-            needing attention
-          </Typography>
-        )}
-      </Box>
-    </AdminDashboardPanel>
+type AttentionRow = {
+  id: string;
+  section: keyof StudentSectionQueries;
+  link: string;
+  actionPermission?: string;
+  label: string;
+  status?: string;
+  color?: 'warning' | 'default';
+  action: string;
+  actionIcon?: string;
+  icon: string;
+};
+
+const admissionDecisions = {
+  id: 'admissionDecisions',
+  section: 'admissions',
+  link: 'applications',
+  actionPermission: ADMISSION_APPLICATION_PERMISSIONS.manage,
+  label: 'Admission decisions',
+  action: 'Review decisions',
+  icon: 'mdi:clipboard-list-outline',
+} satisfies AttentionRow;
+
+const adminRows: AttentionRow[] = [
+  {
+    ...admissionDecisions,
+    status: 'Decision pending',
+    color: 'warning',
+    actionIcon: 'mdi:file-find-outline',
+  },
+  {
+    id: 'attention',
+    section: 'admissions',
+    link: 'onboarding',
+    label: 'Student setup',
+    status: 'Needs attention',
+    color: 'warning',
+    action: 'Open setup',
+    actionIcon: 'mdi:clipboard-arrow-right-outline',
+    icon: 'mdi:alert-outline',
+  },
+  {
+    id: 'registers',
+    section: 'attendance',
+    link: 'attendance',
+    label: 'Attendance registers',
+    status: 'Not started',
+    color: 'default',
+    action: 'Open registers',
+    actionIcon: 'mdi:calendar-check-outline',
+    icon: 'mdi:calendar-blank-outline',
+  },
+];
+
+const principalRows: AttentionRow[] = [
+  {
+    id: 'leave',
+    section: 'attendance',
+    link: 'leave',
+    label: 'Leave requests',
+    action: 'Review leave requests',
+    icon: 'mdi:calendar-outline',
+  },
+  admissionDecisions,
+  {
+    id: 'overdueSetup',
+    section: 'admissions',
+    link: 'onboarding',
+    label: 'Overdue student setup',
+    action: 'View overdue student setup',
+    icon: 'mdi:alert-outline',
+  },
+];
+
+function permittedAttentionRows(
+  links: StudentModuleDashboardLink[],
+  permissions: GrantedPermission[],
+  principal: boolean
+) {
+  return (principal ? principalRows : adminRows).filter(
+    (row) =>
+      links.some((link) => link.id === row.link) &&
+      (!row.actionPermission || hasGrantedPermission(permissions, row.actionPermission))
   );
 }
 
-function DashboardRetry({ query }: { query: StudentSectionQuery }) {
+export function hasAdminDashboardAttention(
+  queries: StudentSectionQueries,
+  links: StudentModuleDashboardLink[],
+  permissions: GrantedPermission[],
+  principal = false
+) {
+  return permittedAttentionRows(links, permissions, principal).some(
+    ({ section }) => !queries[section].isUninitialized
+  );
+}
+
+export function AdminDashboardAttention({
+  queries,
+  links,
+  permissions,
+  principal = false,
+}: {
+  queries: StudentSectionQueries;
+  links: StudentModuleDashboardLink[];
+  permissions: GrantedPermission[];
+  principal?: boolean;
+}) {
+  const items = permittedAttentionRows(links, permissions, principal).flatMap((row) => {
+    const query = queries[row.section];
+    if (query.isUninitialized) return [];
+    const data = query.isError ? undefined : query.currentData;
+    const today = data?.attendanceToday;
+    const metric = [...(data?.workGroups ?? []), ...(data?.metrics ?? [])].find(
+      (item) => item.id === row.id && hasGrantedPermission(permissions, item.permission)
+    );
+    const attendance = row.id === 'registers' && today?.availability === 'available';
+    if (data && !metric && !attendance) return [];
+    return [
+      {
+        ...row,
+        value: attendance ? today.missing : metric?.value,
+        href: attendance ? today.missingHref : metric?.href,
+        error: query.isError,
+        retry: query.refetch,
+      },
+    ];
+  });
+  const hasWork = items.some((item) => item.error || item.value !== 0);
+
   return (
-    <IconButton aria-label="Retry student setup" onClick={query.refetch}>
-      <Iconify icon="mdi:refresh" />
-    </IconButton>
+    <AdminDashboardPanel title="Needs attention" icon="mdi:clipboard-alert-outline">
+      {hasWork ? (
+        <Scrollbar ariaLabel="Needs attention list" sx={{ maxHeight: 240 }}>
+          <Box
+            component="ul"
+            aria-label="Work needing attention"
+            sx={{ m: 0, pl: 0, pr: 1.5, listStyle: 'none' }}
+          >
+            {items.map((item) => (
+              <Box
+                component="li"
+                key={item.id}
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: {
+                    xs: 'auto minmax(0, 1fr) auto 44px',
+                    sm: principal
+                      ? 'auto minmax(0, 1fr) auto 36px'
+                      : 'auto minmax(90px, 1.4fr) minmax(100px, 1fr) 32px 36px',
+                  },
+                  columnGap: { xs: 1.5, sm: 2 },
+                  rowGap: 1,
+                  alignItems: 'center',
+                  borderTop: 1,
+                  borderColor: 'divider',
+                  minHeight: principal ? 65 : 51,
+                  py: 0.75,
+                }}
+              >
+                <DashboardMetricIcon icon={item.icon} />
+                <Typography variant="subtitle2">{item.label}</Typography>
+                {item.status && (
+                  <Box
+                    sx={{
+                      gridColumn: { xs: 2, sm: 'auto' },
+                      gridRow: { xs: 2, sm: 'auto' },
+                      minWidth: 0,
+                    }}
+                  >
+                    {item.error ? (
+                      <Typography variant="caption" color="text.secondary">
+                        Unavailable
+                      </Typography>
+                    ) : (
+                      <Label color={item.value === 0 ? 'default' : item.color} sx={{ maxWidth: 1 }}>
+                        {item.value === 0 ? 'None pending' : item.status}
+                      </Label>
+                    )}
+                  </Box>
+                )}
+                <Box sx={{ textAlign: 'right', minWidth: 24, gridColumn: { xs: 3, sm: 'auto' } }}>
+                  {item.value != null ? (
+                    <Typography variant="subtitle1" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                      {fNumber(item.value)}
+                    </Typography>
+                  ) : !item.error ? (
+                    <Skeleton width={24} aria-label={`Loading ${item.label}`} />
+                  ) : principal ? (
+                    <Typography variant="caption" color="text.secondary">
+                      Unavailable
+                    </Typography>
+                  ) : null}
+                </Box>
+                <Box sx={{ gridColumn: { xs: 4, sm: 'auto' } }}>
+                  {item.error ? (
+                    <DashboardRetryButton label={`Retry ${item.label}`} onClick={item.retry} />
+                  ) : (
+                    <DashboardActionLink
+                      href={item.href}
+                      label={item.action}
+                      icon={item.actionIcon}
+                    />
+                  )}
+                </Box>
+              </Box>
+            ))}
+          </Box>
+        </Scrollbar>
+      ) : (
+        <EmptyContent
+          title="Nothing needs attention in this scope."
+          sx={{ py: 2 }}
+          slotProps={{ img: { maxWidth: 84 } }}
+        />
+      )}
+    </AdminDashboardPanel>
   );
 }

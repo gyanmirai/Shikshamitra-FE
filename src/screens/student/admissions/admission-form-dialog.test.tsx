@@ -404,7 +404,7 @@ it('keeps the version blocker beside the Print layout actions until a print sett
   await clickContinue(user);
 
   expect(await screen.findByText(message)).toBeVisible();
-  const publish = screen.getByRole('button', { name: 'Publish' });
+  const publish = screen.getByRole('button', { name: 'Review changes' });
   expect(publish).toBeDisabled();
   expect(publish).toHaveAccessibleDescription(message);
   expect(screen.getByRole('button', { name: 'Draft' })).toBeEnabled();

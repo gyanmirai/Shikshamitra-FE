@@ -386,7 +386,8 @@ describe('Inherited Registration field settings', () => {
         </Formik>
       </ThemeProvider>
     );
-    expect(screen.getByText('Review the removed field override.')).toBeVisible();
+    expect(screen.queryByText('Review the removed field override.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Check Again' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'More Options' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Reset Question Adjustments' }));
     fireEvent.click(screen.getByRole('button', { name: 'Reset Adjustments' }));
@@ -406,14 +407,8 @@ describe('Inherited Registration field settings', () => {
     expect(screen.getByLabelText('Field Type')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Delete field' })).toBeDisabled();
     expect(screen.getByText('Inherited fields are managed in Inquiry.')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Open inquiry form' })).toHaveAttribute(
-      'href',
-      '/student/admissions/settings/forms/inquiry-b/preview'
-    );
-    expect(screen.getByRole('link', { name: 'Open inquiry form' })).toHaveAttribute(
-      'target',
-      '_blank'
-    );
+    expect(screen.getByText('Inquiry B · v3')).toBeVisible();
+    expect(screen.queryByText('Open inquiry form')).not.toBeInTheDocument();
   });
   it('locks optional Inquiry requiredness and does not offer Registration placement or order overrides', () => {
     const initialValues = setup();
@@ -455,8 +450,12 @@ it('gives the inherited question drawer an accessible title and retains its sele
     </ThemeProvider>
   );
   expect(screen.getByRole('dialog', { name: 'Inquiry Question Settings' })).toBeVisible();
-  expect(screen.getByRole('heading', { name: 'Inquiry Question Settings', level: 2 })).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Inquiry question settings information' })).toBeVisible();
+  expect(
+    screen.getByRole('heading', { name: 'Inquiry Question Settings', level: 2 })
+  ).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: 'Inquiry question settings information' })
+  ).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Close Inherited Field Settings' }));
   expect(selectField).not.toHaveBeenCalled();
   await waitFor(() => expect(selectField).toHaveBeenCalledWith(null));

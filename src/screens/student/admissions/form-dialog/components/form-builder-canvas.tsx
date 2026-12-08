@@ -87,7 +87,13 @@ export function FormBuilderCanvas({
   const fieldForAction = (id: string) => {
     const base = baseFields.find((field) => field.id === id);
     const effective = effectiveFields.find((field) => field.id === id);
-    if (!base || base.inheritedFrom || effective?.inheritedFrom) return undefined;
+    if (
+      !base ||
+      base.inheritedFrom ||
+      effective?.inheritedFrom ||
+      isLockedInquiryField(formik.values.purpose, base, formik.values.coreFieldPolicyVersion)
+    )
+      return undefined;
     const address =
       (effective && getBuilderAddressFieldGroup(effectiveFields, effective)) ??
       getBuilderAddressFieldGroup(baseFields, base);
@@ -108,9 +114,7 @@ export function FormBuilderCanvas({
         (hasInheritedField
           ? 'Move or delete these address fields in the source Inquiry form.'
           : undefined),
-      deleteReason:
-        isLockedInquiryField(formik.values.purpose, base, formik.values.coreFieldPolicyVersion) ||
-        (!address && linkedFieldLocks.has(id)),
+      deleteReason: !address && linkedFieldLocks.has(id),
     };
   };
   const requestFieldAction = (id: string, type: 'move' | 'delete') => {

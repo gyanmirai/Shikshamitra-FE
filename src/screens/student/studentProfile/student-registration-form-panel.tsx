@@ -1,4 +1,5 @@
 import type { RootState } from 'src/redux/store';
+import type { StudentRecordProfile } from 'src/redux/student/student-profile-types';
 import type { StudentRecordDetails } from 'src/redux/student/records/student-record-details-api';
 
 import { useSelector } from 'react-redux';
@@ -13,15 +14,22 @@ import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { useGetStudentRecordFormSnapshotQuery } from 'src/redux/student/records/student-record-details-api';
 
 import { CustomRecordChangeForm } from './custom-record-change-form';
+import { pendingRegistrationFields } from './student-record-profile-model';
+import { isFamilyRegistrationSection } from './student-family-email-correction';
 import { StudentRegistrationFormFields } from './student-registration-form-fields';
+import { FamilyEmailFallback, StudentFamilyEmailSection } from './student-family-email-section';
 
 export function StudentRegistrationFormPanel({
   details,
+  student,
+  focusPending = false,
   onSaved,
   onEditingChange,
   onNavigationGuardChange,
 }: {
   details: StudentRecordDetails;
+  student: StudentRecordProfile;
+  focusPending?: boolean;
   onSaved: () => void;
   onEditingChange?: (editing: boolean) => void;
   onNavigationGuardChange?: (requestNavigation: ((proceed: () => void) => void) | null) => void;
@@ -29,11 +37,18 @@ export function StudentRegistrationFormPanel({
   const router = useRouter();
   const permissions = useSelector((root: RootState) => root.auth.permissions);
   const sources = details.formSources;
+  const familySource =
+    sources?.find((source) => source.definition?.sections.some(isFamilyRegistrationSection)) ??
+    sources?.find((source) => source.definition);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [draftVersion, setDraftVersion] = useState(0);
+  const pendingSourceId =
+    focusPending && draftVersion === 0
+      ? sources?.find((source) => pendingRegistrationFields(source).length > 0)?.formInstanceId
+      : undefined;
   const currentSections = useRef<Record<string, string>>({});
   const rememberStep = useCallback((instanceId: string, sectionId: string) => {
     currentSections.current[instanceId] = sectionId;
@@ -141,7 +156,13 @@ export function StudentRegistrationFormPanel({
   );
 
   return (
-    <>
+    <StudentFamilyEmailSection
+      student={student}
+      family={details.structuredSections.find((section) => section.section === 'family')}
+      formInstanceId={familySource?.formInstanceId}
+      onSaved={onSaved}
+      navigate={(href) => guard.requestNavigation(() => router.push(href))}
+    >
       <Paper
         variant="outlined"
         sx={{
@@ -183,6 +204,7 @@ export function StudentRegistrationFormPanel({
               onDirtyChange={setDirty}
               onBusyChange={setBusy}
               initialSections={currentSections.current}
+              pendingSourceId={pendingSourceId}
               onStepChange={rememberStep}
               onDiscard={() => guard.requestNavigation(refreshDraft)}
               onSubmitted={async () => {
@@ -208,12 +230,13 @@ export function StudentRegistrationFormPanel({
                   </StudentFeedback>
                 )}
                 {readOnlyForms}
+                {!familySource && <FamilyEmailFallback />}
               </Stack>
             </ReadOnlyContent>
           )}
         </Stack>
       </Paper>
       {guard.confirmation}
-    </>
+    </StudentFamilyEmailSection>
   );
 }

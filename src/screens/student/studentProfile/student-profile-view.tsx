@@ -28,10 +28,10 @@ import {
 import { StudentProfileHeader } from './student-profile-header';
 import { StudentGrNumberAction } from './student-gr-number-dialog';
 import { StudentProfileOverview } from './student-profile-overview';
-import { LEGACY_PROFILE_SECTIONS } from './student-record-profile-model';
 import { StudentProfilePhotoAction } from './student-profile-photo-action';
 import { StudentRecordHistoryPanel } from './student-record-history-panel';
 import { StudentRegistrationFormPanel } from './student-registration-form-panel';
+import { LEGACY_PROFILE_SECTIONS, pendingRegistrationFields } from './student-record-profile-model';
 
 import type { ProfileAcademicYearContext } from './student-profile-data-boundary';
 
@@ -116,16 +116,16 @@ export function StudentProfileView({
     hasGrantedPermission(permissions, 'Students.Records.Changes.Add') &&
     student.recordsAccess === 'Full' &&
     !student.maskedFields?.includes('Identity');
-  const canAssignGrNumber =
+  const canReadGrRequest =
     view === 'overview' &&
     canViewChanges &&
-    hasGrantedPermission(permissions, 'Students.Records.Changes.Add') &&
     student.recordsAccess === 'Full' &&
     student.status === 6 &&
     !student.grNumber?.trim() &&
     student.grNo == null &&
     !student.maskedFields?.includes('Identity') &&
     [student.firstName, student.middleName, student.lastName].some((name) => name?.trim());
+  const canAssignGrNumber = hasGrantedPermission(permissions, 'Students.Records.Changes.Add');
   const detailsQuery = useGetStudentRecordDetailsQuery(
     {
       studentId: student.studentId,
@@ -146,6 +146,11 @@ export function StudentProfileView({
       ? detailsQuery.currentData
       : undefined;
   const historyStart = view === 'history' ? historyDate?.startOf('day') : undefined;
+  const pendingDetails =
+    details?.formSources?.reduce(
+      (count, source) => count + pendingRegistrationFields(source).length,
+      0
+    ) ?? 0;
   const changes = useGetStudentRecordChangesQuery(
     {
       studentId: student.studentId,
@@ -165,6 +170,9 @@ export function StudentProfileView({
       section: undefined,
       tab: undefined,
       edit: undefined,
+      correctEmail: undefined,
+      reviewRequest: undefined,
+      pendingDetails: undefined,
       ...(nextView !== 'academic' && academicProfileQueryReset),
       ...(nextView !== 'finance' && financeProfileQueryReset),
     });
@@ -183,6 +191,9 @@ export function StudentProfileView({
                   : String(value),
             tab: undefined,
             edit: undefined,
+            correctEmail: undefined,
+            reviewRequest: undefined,
+            pendingDetails: undefined,
             ...(value !== 'academic' && academicProfileQueryReset),
             ...(value !== 'finance' && financeProfileQueryReset),
           }),
@@ -195,6 +206,9 @@ export function StudentProfileView({
             view: String(next),
             tab: undefined,
             edit: undefined,
+            correctEmail: undefined,
+            reviewRequest: undefined,
+            pendingDetails: undefined,
             ...(next !== 'academic' && academicProfileQueryReset),
             ...(next !== 'finance' && financeProfileQueryReset),
           }),
@@ -223,14 +237,20 @@ export function StudentProfileView({
         photoAction={
           canChangePhoto && (
             <StudentProfilePhotoAction
-              key={student.studentId}
+              key={`profile-photo-${student.studentId}`}
               studentId={student.studentId}
               hasPhoto={student.hasPhoto}
             />
           )
         }
         grNumberAction={
-          canAssignGrNumber && <StudentGrNumberAction key={student.studentId} student={student} />
+          canReadGrRequest && (
+            <StudentGrNumberAction
+              key={`profile-gr-${student.studentId}`}
+              student={student}
+              canAssign={canAssignGrNumber}
+            />
+          )
         }
       />
       <Paper
@@ -264,7 +284,16 @@ export function StudentProfileView({
               value={item.value}
               icon={item.icon}
               iconPosition="start"
-              label={item.label}
+              label={
+                item.value === 'details' && pendingDetails ? (
+                  <Stack direction="row" alignItems="center" spacing={0.75}>
+                    <span>{item.label}</span>
+                    <Label color="warning">{pendingDetails} pending</Label>
+                  </Stack>
+                ) : (
+                  item.label
+                )
+              }
               aria-controls={`student-profile-panel-${item.value}`}
             />
           ))}
@@ -379,6 +408,8 @@ export function StudentProfileView({
                 <StudentRegistrationFormPanel
                   key={details.studentId}
                   details={details}
+                  student={student}
+                  focusPending={params.get('pendingDetails') === '1'}
                   onEditingChange={onFormEditingChange}
                   onNavigationGuardChange={onNavigationGuardChange}
                   onSaved={() => {
@@ -399,7 +430,11 @@ export function StudentProfileView({
                   ...(details?.registrationSources ?? []),
                 ].filter(
                   (source, index, sources) =>
-                    sources.findIndex((item) => item.submissionId === source.submissionId) === index
+                    sources.findIndex(
+                      (item) =>
+                        item.submissionId === source.submissionId &&
+                        item.definition?.id === source.definition?.id
+                    ) === index
                 )}
                 canReadChanges={canViewChanges}
                 isLoading={changes.isLoading || (changes.isFetching && !changes.currentData)}
@@ -415,6 +450,21 @@ export function StudentProfileView({
                 pageSize={25}
                 totalCount={changes.currentData?.totalCount ?? 0}
                 onPageChange={setHistoryPage}
+                linkedRequestId={params.get('reviewRequest') ?? undefined}
+                canReviewCustomDetails={Boolean(
+                  details &&
+                  !details.customDetailsMasked &&
+                  !detailsQuery.isError &&
+                  !detailsQuery.isFetching
+                )}
+                onCloseLinkedRequest={() =>
+                  router.replace(
+                    recordsQueryUrl(pathname, params.toString(), { reviewRequest: undefined }),
+                    {
+                      scroll: false,
+                    }
+                  )
+                }
               />
             )}
             {Module && <Module student={student} tabs={tabs} refetch={refetch} />}

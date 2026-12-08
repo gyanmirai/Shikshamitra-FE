@@ -1,5 +1,5 @@
 import { useEffect, useCallback } from 'react';
-import { useRouter, usePathname, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useGetStudentModuleDashboardFiltersQuery } from 'src/redux/student/dashboard/student-module-dashboard-api';
 
 import {
@@ -15,10 +15,7 @@ export function useAdminDashboardScope(
   academicYearId: string,
   enabled: boolean
 ) {
-  const router = useRouter();
-  const pathname = usePathname();
   const params = useSearchParams();
-  const currentQuery = params.toString();
   const filters = dashboardFiltersFromUrl(params, academicYearId);
   const query = useGetStudentModuleDashboardFiltersQuery(
     { identityKey, academicYearId },
@@ -33,17 +30,22 @@ export function useAdminDashboardScope(
   const valid = Boolean(options && validDashboardFilters(filters, options));
   const update = useCallback(
     (changes: Partial<DirectoryFilters>) => {
-      const next = new URLSearchParams(currentQuery);
+      const { search, hash } = window.location;
+      const next = new URLSearchParams(search);
+      const currentQuery = next.toString();
       const values = { ...dashboardFiltersFromUrl(next, academicYearId), ...changes };
       Object.entries(values).forEach(([key, value]) => {
         if (value) next.set(key, value);
         else next.delete(key);
       });
       next.set('year', academicYearId);
-      const search = next.toString();
-      if (search !== currentQuery) router.replace(`${pathname}?${search}`, { scroll: false });
+      const nextQuery = next.toString();
+      if (nextQuery !== currentQuery) {
+        // Next syncs useSearchParams for history updates without waiting for a route load.
+        window.history.replaceState(null, '', `?${nextQuery}${hash}`);
+      }
     },
-    [academicYearId, currentQuery, pathname, router]
+    [academicYearId]
   );
   // A year change must not carry class IDs from the previous year's hierarchy.
   useEffect(() => {

@@ -1,24 +1,23 @@
 import type { StudentRecordProfile } from 'src/redux/student/student-profile-types';
+import type { RecordChange } from 'src/redux/student/records/student-record-changes-api';
 
 import * as Yup from 'yup';
-import { formatStudentName } from 'src/utils/format-student-name';
 import { useFormik } from 'formik';
 import { useRouter } from 'next/navigation';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
-import { RouterLink } from 'src/routes/components';
 import { shikshaMitraToast } from 'src/components/toast';
-import { studentPaths } from 'src/constants/student-menu';
 import { useId, useRef, useState, useEffect } from 'react';
 import ShakingTextField from 'src/components/shaking-text-field';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import { recordsQueryUrl } from 'src/screens/student/records/records-url-state';
 import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 import {
+  useGetStudentRecordChangesQuery,
   useGetStudentRecordSnapshotQuery,
   useCreateStudentRecordChangeMutation,
 } from 'src/redux/student/records/student-record-changes-api';
@@ -37,6 +36,8 @@ import {
   FormHelperText,
   FormControlLabel,
 } from '@mui/material';
+
+import { StudentRecordReviewDialog } from './student-record-review-dialog';
 
 type GrAssignmentDraft = {
   mode: '' | 'auto' | 'manual';
@@ -98,26 +99,54 @@ function grEligibilityFailure(error: unknown, code?: string): SubmissionFeedback
   return undefined;
 }
 
-function changesUrl(studentId: string, request?: string) {
-  return recordsQueryUrl(studentPaths.records.changes, '', { student: studentId, request });
-}
-
-export function StudentGrNumberAction({ student }: { student: StudentRecordProfile }) {
+export function StudentGrNumberAction({
+  student,
+  canAssign = true,
+}: {
+  student: StudentRecordProfile;
+  canAssign?: boolean;
+}) {
   const dialog = useBoolean();
   const [requestId, setRequestId] = useState<string>();
-  const reviewLink = useRef<HTMLAnchorElement>(null);
+  const reviewButton = useRef<HTMLButtonElement>(null);
+  const focusReview = useRef(false);
+  const requests = useGetStudentRecordChangesQuery(
+    { studentId: student.studentId, section: 'gr-number', inProgressOnly: true, maxResultCount: 1 },
+    { refetchOnMountOrArgChange: true }
+  );
+  const findPending = (items: RecordChange[]) =>
+    items.find(
+      (item) =>
+        item.studentId === student.studentId &&
+        item.section === 'gr-number' &&
+        ['Pending', 'Approved', 'Scheduled'].includes(item.status)
+    );
+  const existingId = !requests.isError
+    ? findPending(requests.currentData?.items ?? [])?.id
+    : undefined;
 
   useEffect(() => {
-    if (requestId) reviewLink.current?.focus();
+    if (!requestId && focusReview.current && reviewButton.current) {
+      focusReview.current = false;
+      reviewButton.current.focus();
+    }
   }, [requestId]);
+
+  const findRequest = async () => {
+    const latest = await requests.refetch().unwrap();
+    const item = findPending(latest.items);
+    if (!item) return false;
+    dialog.onFalse();
+    setRequestId(item.id);
+    return true;
+  };
 
   return (
     <>
-      {requestId ? (
+      {existingId ? (
         <Button
-          ref={reviewLink}
-          component={RouterLink}
-          href={changesUrl(student.studentId, requestId)}
+          ref={reviewButton}
+          onClick={() => setRequestId(existingId)}
           color="inherit"
           size="small"
           sx={{ display: 'flex', width: 'fit-content', textAlign: 'left' }}
@@ -125,24 +154,35 @@ export function StudentGrNumberAction({ student }: { student: StudentRecordProfi
           View GR number request
         </Button>
       ) : (
-        <Button
-          onClick={dialog.onTrue}
-          color="inherit"
-          size="small"
-          startIcon={<Iconify icon={GlobalIcons.addIcon} />}
-          sx={{ display: 'flex', width: 'fit-content', textAlign: 'left' }}
-        >
-          Assign GR number
-        </Button>
+        canAssign && (
+          <Button
+            onClick={dialog.onTrue}
+            color="inherit"
+            size="small"
+            startIcon={<Iconify icon={GlobalIcons.addIcon} />}
+            sx={{ display: 'flex', width: 'fit-content', textAlign: 'left' }}
+          >
+            Assign GR number
+          </Button>
+        )
       )}
-      {dialog.value && (
+      {dialog.value && canAssign && (
         <StudentGrNumberDialog
           student={student}
           onClose={dialog.onFalse}
+          onFindRequest={findRequest}
           onSubmitted={(id) => {
+            focusReview.current = true;
             setRequestId(id);
             dialog.onFalse();
           }}
+        />
+      )}
+      {requestId && (
+        <StudentRecordReviewDialog
+          requestId={requestId}
+          studentId={student.studentId}
+          onClose={() => setRequestId(undefined)}
         />
       )}
     </>
@@ -153,10 +193,12 @@ function StudentGrNumberDialog({
   student,
   onClose,
   onSubmitted,
+  onFindRequest,
 }: {
   student: StudentRecordProfile;
   onClose: () => void;
   onSubmitted: (id: string) => void;
+  onFindRequest: () => Promise<boolean>;
 }) {
   const id = useId();
   const router = useRouter();
@@ -362,12 +404,20 @@ function StudentGrNumberDialog({
                 action={
                   feedback.action === 'review' ? (
                     <Button
-                      component={RouterLink}
                       color="inherit"
                       size="small"
-                      href={changesUrl(studentId)}
+                      onClick={async () => {
+                        try {
+                          if (await onFindRequest()) return;
+                        } catch {
+                          // The request lookup is retryable without changing the assignment.
+                        }
+                        shikshaMitraToast.error({
+                          message: 'The pending GR number request could not be loaded. Try again.',
+                        });
+                      }}
                     >
-                      View changes and approvals
+                      Find GR number request
                     </Button>
                   ) : (
                     feedback.action && (

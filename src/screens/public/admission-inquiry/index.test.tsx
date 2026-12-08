@@ -318,6 +318,7 @@ describe('public admission availability gate', () => {
       .mocked(fetch)
       .mock.calls.find(([, options]) => options?.method === 'POST');
     expect(JSON.parse(String(submission?.[1]?.body))).toMatchObject({
+      expectedInquiryFormId: legacyForm.id,
       applicantFirstName: 'Riya',
       guardianFirstName: 'Meera',
       guardianPhone: '9876543210',

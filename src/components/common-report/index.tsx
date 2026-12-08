@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { useTheme } from '@mui/material/styles';
 import { EmptyContent } from 'src/components/empty-content';
 import { Box, Card, Stack, Typography, CircularProgress } from '@mui/material';
@@ -13,6 +13,7 @@ import type { ReportCategory, ReportSubCategory } from './types';
 interface CommonReportProps {
   categories: ReportCategory[];
   subCategories: ReportSubCategory[];
+  initialReportId?: string;
   isLoading?: boolean;
   emptyText?: string;
 }
@@ -20,26 +21,36 @@ interface CommonReportProps {
 export default function CommonReport({
   categories,
   subCategories,
+  initialReportId,
   isLoading = false,
   emptyText = 'No reports available.',
 }: CommonReportProps) {
   const theme = useTheme();
 
-  const [categoryId, setCategoryId] = useState(categories[0]?.id ?? '');
-  const [reportId, setReportId] = useState<string | null>(null);
-  const selectedCategory = categories.find((category) => category.id === categoryId)?.id ??
-    categories[0]?.id ?? '';
-  const selectedReport = subCategories.find((report) =>
-    report.id === reportId && report.categoryId === selectedCategory) ?? null;
+  const [categoryId, setCategoryId] = useState(
+    () =>
+      (initialReportId
+        ? subCategories.find((report) => report.id === initialReportId)?.categoryId
+        : undefined) ??
+      categories[0]?.id ??
+      ''
+  );
+  const [reportId, setReportId] = useState<string | null>(initialReportId ?? null);
+  const selectedCategory =
+    categories.find((category) => category.id === categoryId)?.id ?? categories[0]?.id ?? '';
+  const selectedReport =
+    subCategories.find(
+      (report) => report.id === reportId && report.categoryId === selectedCategory
+    ) ?? null;
 
-  function selectCategory(id: string) {
+  const selectCategory = useCallback((id: string) => {
     setCategoryId(id);
     setReportId(null);
-  }
+  }, []);
 
-  function selectReport(report: ReportSubCategory | null) {
+  const selectReport = useCallback((report: ReportSubCategory | null) => {
     setReportId(report?.id ?? null);
-  }
+  }, []);
 
   if (isLoading) {
     return (
@@ -78,6 +89,7 @@ export default function CommonReport({
             height: '100%',
             minWidth: 0,
             minHeight: 0,
+            overflowY: { xs: 'auto', lg: 'hidden' },
           }}
         >
           <Box sx={{ display: { xs: 'block', lg: 'none' }, flexShrink: 0 }}>

@@ -108,6 +108,19 @@ function renderAudit(overrides: Partial<Props> = {}) {
   return render(auditElement(overrides));
 }
 
+it('shows the submitted version and its original answers only with history access', async () => {
+  const sources = [
+    { ...source, submittedDetails: [{ label: 'Admission note', value: 'Original answer' }] },
+  ];
+  const { rerender } = renderAudit({ sources });
+  await userEvent.click(
+    screen.getByRole('button', { name: /Expand Original submission.*APP-001.*Version 1/ })
+  );
+  expect(screen.getByText('Original answer')).toBeVisible();
+  rerender(auditElement({ sources, canReadChanges: false }));
+  expect(screen.queryByText('Original answer')).not.toBeInTheDocument();
+});
+
 function renderToastAction() {
   return render(
     <ThemeProvider theme={createTheme(defaultSettings)}>
@@ -147,7 +160,7 @@ it('shows a newest-first audit table with aligned dates, actors and statuses', (
   expect(within(table).getAllByText('Anita Shah')).toHaveLength(2);
   expect(screen.queryByText('Enrollment history')).not.toBeInTheDocument();
   expect(screen.queryAllByRole('link')).toHaveLength(0);
-  expect(query.read).toHaveBeenCalledWith('', { skip: true });
+  expect(query.read).toHaveBeenCalledWith('', expect.objectContaining({ skip: true }));
 });
 
 it('offers keyboard-accessible audit scope help while retaining the audit table', async () => {
@@ -164,7 +177,7 @@ it('offers keyboard-accessible audit scope help while retaining the audit table'
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
   expect(screen.getByRole('table', { name: 'Student record audit history table' })).toBe(table);
-  expect(query.read).toHaveBeenCalledWith('', { skip: true });
+  expect(query.read).toHaveBeenCalledWith('', expect.objectContaining({ skip: true }));
 });
 
 it('uses history placeholders only before the current page has entries', () => {
@@ -179,7 +192,7 @@ it('uses history placeholders only before the current page has entries', () => {
   expect(
     screen.getByRole('button', { name: 'View Registration form change history' })
   ).toBeDisabled();
-  expect(query.read).toHaveBeenLastCalledWith('', { skip: true });
+  expect(query.read).toHaveBeenLastCalledWith('', expect.objectContaining({ skip: true }));
 });
 
 it('opens source-bound before and after values from a click anywhere in a history row', async () => {
@@ -203,12 +216,14 @@ it('opens source-bound before and after values from a click anywhere in a histor
   expect(within(dialog).getByText('B+')).toBeVisible();
   expect(within(dialog).getByText('O+')).toBeVisible();
   expect(diff.read).toHaveBeenLastCalledWith(change, [source]);
-  expect(query.read).toHaveBeenLastCalledWith('change-1', { skip: false });
+  expect(query.read).toHaveBeenLastCalledWith('change-1', expect.objectContaining({ skip: false }));
   expect(within(dialog).queryAllByRole('link')).toHaveLength(0);
   await userEvent.click(
     within(dialog).getByRole('button', { name: 'Close record change history' })
   );
-  await waitFor(() => expect(query.read).toHaveBeenLastCalledWith('', { skip: true }));
+  await waitFor(() =>
+    expect(query.read).toHaveBeenLastCalledWith('', expect.objectContaining({ skip: true }))
+  );
   await waitFor(() => expect(row).toHaveFocus());
 });
 
@@ -254,7 +269,7 @@ it('does not fetch or render audit entries when access is unavailable', () => {
   renderAudit({ canReadChanges: false });
   expect(screen.getByText(/not available with your current access/)).toBeVisible();
   expect(screen.queryByRole('button', { name: /View .* change history/ })).not.toBeInTheDocument();
-  expect(query.read).toHaveBeenCalledWith('', { skip: true });
+  expect(query.read).toHaveBeenCalledWith('', expect.objectContaining({ skip: true }));
   expect(screen.queryByText('Verified with guardian')).not.toBeInTheDocument();
 });
 
@@ -282,15 +297,17 @@ it('allows dismissal during detail loading without displaying data from the clos
   const close = within(dialog).getByRole('button', { name: 'Close record change history' });
   expect(close).toBeEnabled();
   await userEvent.click(close);
-  expect(query.read).toHaveBeenLastCalledWith(change.id, { skip: false });
+  expect(query.read).toHaveBeenLastCalledWith(change.id, expect.objectContaining({ skip: false }));
   expect(within(dialog).getByLabelText('Loading record change details')).toBeInTheDocument();
-  await waitFor(() => expect(query.read).toHaveBeenLastCalledWith('', { skip: true }));
+  await waitFor(() =>
+    expect(query.read).toHaveBeenLastCalledWith('', expect.objectContaining({ skip: true }))
+  );
 
   query.currentData = change;
   query.isFetching = false;
   view.rerender(auditElement());
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  expect(query.read).toHaveBeenLastCalledWith('', { skip: true });
+  expect(query.read).toHaveBeenLastCalledWith('', expect.objectContaining({ skip: true }));
   expect(diff.read).toHaveBeenLastCalledWith(undefined, [source]);
 });
 
@@ -319,7 +336,9 @@ it('reports detail read failures as a toast', async () => {
   recovery.unmount();
   expect(closeButton).toBeEnabled();
   await userEvent.click(closeButton);
-  await waitFor(() => expect(query.read).toHaveBeenLastCalledWith('', { skip: true }));
+  await waitFor(() =>
+    expect(query.read).toHaveBeenLastCalledWith('', expect.objectContaining({ skip: true }))
+  );
 });
 
 it('reports a label lookup error as a toast without displaying a partial diff', async () => {

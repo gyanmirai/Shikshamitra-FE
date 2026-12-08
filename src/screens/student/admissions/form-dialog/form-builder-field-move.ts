@@ -16,6 +16,7 @@ export function getFieldMoveDestinations(
   const protectedField = fields.some((field) =>
     isLockedInquiryField(form.purpose, field, form.coreFieldPolicyVersion)
   );
+  if (protectedField) return [];
   const systemField = fields.some((field) => field.bindingType === 0);
   const optionFor = (section: AdmissionFormSection, group = '') => {
     const draft = editable.get(section.id);
@@ -23,13 +24,6 @@ export function getFieldMoveDestinations(
       return [];
     let reason = '';
     if (draft.isRepeatable && systemField) reason = 'Student fields need a non-repeatable section.';
-    else if (
-      protectedField &&
-      (draft.isRepeatable ||
-        draft.visibilityRuleJson?.trim() ||
-        draft.stepVisibilityRuleJson?.trim())
-    )
-      reason = 'Core fields need an always-visible section.';
     return [{ value: draft.id, label: section.name, group, reason }];
   };
   if (effectiveForm.layoutType !== 1) {
@@ -54,14 +48,18 @@ export function changeBuilderFieldLocations(
     const remaining = section.fields
       .filter((field) => !ids.has(field.id))
       .sort((a, b) => a.displayOrder - b.displayOrder);
-    const updated = isTarget ? [...remaining, ...fields] : remaining;
+    if (!isTarget) return { ...section, fields: remaining };
+    const firstNewOrder = (remaining.at(-1)?.displayOrder ?? -1) + 1;
     return {
       ...section,
-      fields: updated.map((field, displayOrder) => ({
-        ...field,
-        displayOrder,
-        sectionId: section.id,
-      })),
+      fields: [
+        ...remaining,
+        ...fields.map((field, index) => ({
+          ...field,
+          displayOrder: firstNewOrder + index,
+          sectionId: section.id,
+        })),
+      ],
     };
   });
 }

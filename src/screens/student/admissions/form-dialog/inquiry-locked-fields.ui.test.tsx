@@ -60,8 +60,8 @@ it('shows Inquiry field locks and keeps ordinary field actions', async () => {
   expect(
     screen.queryByRole('button', { name: 'Actions For First Name field' })
   ).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Reorder First name' })).toBeEnabled();
-  expect(screen.getByRole('button', { name: 'Edit First name Field' })).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'Reorder First name' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'View First name Field' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Edit School notes Field' })).toBeEnabled();
   await userEvent
     .setup()
@@ -79,34 +79,18 @@ it('blocks step deletion containing locked fields', async () => {
   ).toHaveLength(7);
 });
 
-it('edits core labels and translations while its structure and required state stay locked', async () => {
+it('makes all core field settings read-only, including labels and translations', () => {
   renderLockedCanvas(false, true);
-  const user = userEvent.setup();
   expect(screen.getByText('Core Field')).toBeVisible();
-  const labels = screen.getAllByRole('textbox', { name: /Field Label/ });
-  await user.clear(labels[0]);
-  await user.type(labels[0], 'Child given name');
-  await user.clear(labels[1]);
-  await user.type(labels[1], 'School translation');
-  expect(screen.getByRole('switch', { name: /Required Field/ })).toBeDisabled();
-  expect(screen.getByRole('combobox', { name: 'Field Type' })).toHaveAttribute(
-    'aria-disabled',
-    'true'
-  );
-  expect(screen.queryByRole('tab', { name: 'Rules' })).not.toBeInTheDocument();
-  const field = JSON.parse(screen.getByTestId('form-values').textContent!).sections[0].fields[0];
-  expect(field).toMatchObject({
-    label: 'Child given name',
-    required: true,
-    bindingKey: 'Applicant.FirstName',
-    translations: { hi: { label: 'School translation' } },
-  });
+  expect(screen.queryByRole('textbox', { name: /Field Label/ })).toBeNull();
+  expect(screen.queryByRole('tab', { name: 'Rules' })).toBeNull();
+  expect(screen.getByText(/This system field is locked/)).toBeVisible();
 });
 
 it('protects Registration core fields and their containing section', async () => {
   renderLockedCanvas(false, false, 1);
   expect(screen.getByRole('button', { name: 'Locked First name Field' })).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Edit First name Field' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'View First name Field' })).toBeEnabled();
   await userEvent
     .setup()
     .click(screen.getByRole('button', { name: 'More Actions For Student Details Section' }));
@@ -115,19 +99,20 @@ it('protects Registration core fields and their containing section', async () =>
 
 it('retains core ownership after a renamed label is saved and reopened', async () => {
   const user = userEvent.setup();
-  const view = renderLockedCanvas(false, true);
-  const label = screen.getAllByRole('textbox', { name: /Field Label/ })[0];
-  await user.clear(label);
-  await user.type(label, 'Child given name');
+  const legacy = getBlankAdmissionFormInitialValues(0);
+  legacy.sections[0].fields[0].label = 'Child given name';
   const saved = getAdmissionFormInitialValues({
-    ...JSON.parse(screen.getByTestId('form-values').textContent!),
-    id: 'saved', version: 1, status: 0, sectionCount: 1,
-  });
-  view.unmount();
+    ...legacy,
+    id: 'saved',
+    version: 1,
+    status: 0,
+    sectionCount: 1,
+    purpose: 0,
+  } as Parameters<typeof getAdmissionFormInitialValues>[0]);
   renderLockedCanvas(false, false, 0, saved);
   expect(screen.getByRole('button', { name: 'Locked Child given name Field' })).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Edit Child given name Field' })).toBeEnabled();
-  expect(screen.getByRole('button', { name: 'Reorder Child given name' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'View Child given name Field' })).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'Reorder Child given name' })).toBeNull();
   await user.click(screen.getByRole('button', { name: 'More Actions For Student Details Section' }));
   expect(screen.getByRole('button', { name: 'Delete Student Details Section' })).toBeDisabled();
 });

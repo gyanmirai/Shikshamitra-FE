@@ -137,6 +137,9 @@ export function StudentProfile() {
       edit: view === 'details' ? 'details' : undefined,
       section: undefined,
       tab: undefined,
+      correctEmail: undefined,
+      reviewRequest: undefined,
+      pendingDetails: undefined,
       ...academicProfileQueryReset,
       ...financeProfileQueryReset,
     });
@@ -146,6 +149,9 @@ export function StudentProfile() {
     section: undefined,
     tab: undefined,
     edit: undefined,
+    correctEmail: undefined,
+    reviewRequest: undefined,
+    pendingDetails: undefined,
     ...academicProfileQueryReset,
     ...financeProfileQueryReset,
   });

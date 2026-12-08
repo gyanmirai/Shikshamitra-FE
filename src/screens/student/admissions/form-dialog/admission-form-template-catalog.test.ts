@@ -2,7 +2,7 @@ import type { AdmissionForm } from 'src/redux/student/admissions/admission-forms
 
 import { it, expect, describe } from 'vitest';
 
-import { admissionFormSchema, getAdmissionFormInitialValues } from './form-dialog-model';
+import { newField, admissionFormSchema, getAdmissionFormInitialValues } from './form-dialog-model';
 import {
   ADMISSION_FORM_SECTION_TEMPLATES,
   materializeAdmissionFormSectionTemplate,
@@ -13,6 +13,23 @@ import {
   SYSTEM_ADMISSION_FORM_TEMPLATES,
   getNewAdmissionFormInitialValues,
 } from './admission-form-template-catalog';
+
+it('marks template parent attestations separately from manually created lookalikes', () => {
+  const template = getSystemAdmissionFormTemplate('consent-declaration');
+  const fields = template.sections.flatMap((section) => section.fields);
+  expect(fields.find((field) => field.code === 'PHOTO_CONSENT')?.templateParentAttestation).toBe(
+    true
+  );
+  expect(fields.find((field) => field.code === 'CONSENT_NOTES')?.templateParentAttestation).toBe(
+    false
+  );
+  const manual = {
+    ...newField('section', 0, 6),
+    code: 'PHOTO_CONSENT',
+    bindingKey: 'PHOTO_CONSENT',
+  };
+  expect(manual.templateParentAttestation).toBe(false);
+});
 
 it('starts a new Inquiry with only the six core questions and a two-column grid', () => {
   const form = getNewAdmissionFormInitialValues(0);

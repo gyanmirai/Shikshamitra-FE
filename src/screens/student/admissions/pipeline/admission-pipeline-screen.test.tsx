@@ -97,12 +97,13 @@ vi.mock('react-redux', () => ({
 }));
 vi.mock('../admission-academic-filters', () => ({
   useAdmissionAcademicFilters: () => ({
-    academicYearId: context.year,
+    academicYearId: context.params.get('year') ?? context.year,
     boardId: context.board,
     mediumId: context.medium,
-    standardId: '',
+    standardId: context.params.get('class') ?? '',
     update: context.academicUpdate,
     clear: vi.fn(),
+    dashboardScope: context.params.get('dashboard') === 'pipeline',
   }),
   AdmissionAcademicFilters: function Filters({
     filterAction,
@@ -220,6 +221,49 @@ beforeEach(() => {
 });
 
 describe('Pipeline worklist', () => {
+  it('reads dashboard scope without Board and Medium and retains its preset in applicant details', () => {
+    context.params = new URLSearchParams('dashboard=pipeline&year=dashboard-year');
+    context.board = '';
+    context.medium = '';
+    render(<AdmissionInquiryPipelineScreen />);
+    expect(context.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        academicYearId: 'dashboard-year',
+        boardId: undefined,
+        mediumId: undefined,
+      }),
+      expect.objectContaining({ skip: false })
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Open row' }));
+    expect(context.push).toHaveBeenCalledWith(
+      '/student/admissions/pipeline?dashboard=pipeline&year=dashboard-year&application=app-1',
+      { scroll: false }
+    );
+  });
+
+  it('applies the dashboard division to the Pipeline list and its stage options', () => {
+    context.params = new URLSearchParams(
+      'dashboard=pipeline&year=dashboard-year&class=class-1&division=division-1'
+    );
+    render(<AdmissionInquiryPipelineScreen />);
+    const input = expect.objectContaining({ standardId: 'class-1', divisionId: 'division-1' });
+    const options = expect.objectContaining({ skip: false });
+    expect(context.list).toHaveBeenLastCalledWith(input, options);
+    expect(context.options).toHaveBeenLastCalledWith(input, options);
+  });
+
+  it('reads a changed dashboard year immediately without resetting the URL scope', () => {
+    context.params = new URLSearchParams('dashboard=pipeline&year=year-a&division=division-a');
+    const view = render(<AdmissionInquiryPipelineScreen />);
+    context.params = new URLSearchParams('dashboard=pipeline&year=year-b&division=division-b');
+    view.rerender(<AdmissionInquiryPipelineScreen />);
+    expect(context.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ academicYearId: 'year-b', divisionId: 'division-b' }),
+      expect.objectContaining({ skip: false })
+    );
+    expect(context.replace).not.toHaveBeenCalled();
+  });
+
   it('starts the Form renderer on row intent without waiting for workflow data', () => {
     context.data.items[0].stageType = 1;
     render(<AdmissionInquiryPipelineScreen />);

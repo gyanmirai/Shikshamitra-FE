@@ -39,9 +39,18 @@ vi.mock('src/routes/components', () => ({
 }));
 vi.mock('src/components/customizabaleTable', () => ({
   default: ({ columns, data }: { columns: IColumn[]; data: StudentDirectoryItem[] }) => (
-    <section aria-label="Student actions">
-      {columns.find((column) => column.id === 'actions')?.render?.(undefined, data[0])}
-    </section>
+    <>
+      <section aria-label="Student statuses">
+        {data.map((row) => (
+          <div key={row.studentId}>
+            {columns.find((column) => column.id === 'status')?.render?.(row.status, row)}
+          </div>
+        ))}
+      </section>
+      <section aria-label="Student actions">
+        {columns.find((column) => column.id === 'actions')?.render?.(undefined, data[0])}
+      </section>
+    </>
   ),
 }));
 
@@ -63,8 +72,10 @@ beforeEach(() => {
     columnFilters: [],
     update: vi.fn(),
     population: 'Active',
+    canFilterPendingDetails: true,
     academicYearReady: true,
-    profileHref: (id) => `/student/profile?student=${id}`,
+    profileHref: (id, pending) =>
+      `/student/profile?student=${id}${pending ? '&view=details&pendingDetails=1' : ''}`,
     rowActions: () => [
       {
         id: 'edit-details',
@@ -80,9 +91,9 @@ beforeEach(() => {
       },
       {
         id: 'change-status',
-        label: 'Change Status',
-        icon: 'mdi:account-edit-outline',
-        href: '/student/records/changes?student=student-1&section=status',
+        label: 'School Exit',
+        icon: 'mdi:account-arrow-right-outline',
+        onClick: vi.fn(),
       },
     ],
     onClearFilters: vi.fn(),
@@ -110,6 +121,22 @@ function render() {
   );
 }
 
+it('shows a Details Pending link beside Active only when editable details are missing', () => {
+  props.query.currentData!.items = [
+    { ...student, pendingDetailsCount: 2 },
+    { ...student, studentId: 'student-2', firstName: 'Amar', pendingDetailsCount: 0 },
+    { ...student, studentId: 'student-3', status: 7, pendingDetailsCount: 1 },
+  ];
+  render();
+  const statuses = screen.getByRole('region', { name: 'Student statuses' });
+  expect(within(statuses).getAllByText('Active')).toHaveLength(2);
+  expect(within(statuses).getByText('Inactive')).toBeVisible();
+  expect(within(statuses).getAllByRole('link')).toHaveLength(1);
+  expect(
+    within(statuses).getByRole('link', { name: 'Details Pending for Riya Shah' })
+  ).toHaveAttribute('href', '/student/profile?student=student-1&view=details&pendingDetails=1');
+});
+
 it('shows two direct actions and retains certificate, print and status actions in overflow', async () => {
   render();
   const group = screen.getByRole('region', { name: 'Student actions' });
@@ -136,14 +163,11 @@ it('shows two direct actions and retains certificate, print and status actions i
     within(menu)
       .getAllByRole('menuitem')
       .map((action) => action.textContent)
-  ).toEqual(['Generate Certificate', 'Print I-Card', 'Change Status']);
+  ).toEqual(['Generate Certificate', 'Print I-Card', 'School Exit']);
   expect(within(menu).getByTestId('menu-action-certificate')).toHaveAccessibleName(
     'Generate Certificate for Riya Shah'
   );
-  expect(within(menu).getByRole('menuitem', { name: 'Change Status' })).toHaveAttribute(
-    'href',
-    '/student/records/changes?student=student-1&section=status'
-  );
+  expect(within(menu).getByRole('menuitem', { name: 'School Exit' })).not.toHaveAttribute('href');
   fireEvent.click(
     within(menu).getByRole('menuitem', { name: 'Generate Certificate for Riya Shah' })
   );
@@ -245,10 +269,7 @@ it.each([
       ).toEqual(overflow.map((id) => `menu-action-${id}`));
     } else {
       expect(screen.queryByTestId('table-action-more')).not.toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Change Status' })).toHaveAttribute(
-        'href',
-        '/student/records/changes?student=student-1&section=status'
-      );
+      expect(screen.getByRole('button', { name: 'School Exit' })).toBeEnabled();
     }
     ['edit-details', 'attendance-history', 'certificate', 'print-id', 'change-status'].forEach(
       (id) => {
