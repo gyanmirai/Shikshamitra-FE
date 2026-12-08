@@ -1,0 +1,668 @@
+{
+  "id": "security",
+  "title": "Security",
+  "description": "Use Security to configure staff roles, review user accounts, and control which menus, actions and academic records staff can access.",
+  "areas": [
+    {
+      "id": "role-and-permission",
+      "title": "Role And Permission",
+      "description": "Set up access for a role, handle exceptions for individual users, and assign academic access for the correct year."
+    }
+  ],
+  "submodules": [
+    {
+      "id": "role-management",
+      "area": "role-and-permission",
+      "title": "Role Management",
+      "actions": [
+        {
+          "id": "review-and-export-roles",
+          "title": "Find and export roles",
+          "location": "Security › Role And Permission › Role Management",
+          "access": "You need access to Role Management. The Actions column shows the controls your account can use.",
+          "steps": [
+            "Enter part of a role name in Search Role. Check the role name beside its color marker and use the page controls to review more matches.",
+            "To download the list, set Search Role first and check which data columns are visible.",
+            "Choose Export, then Excel or PDF. While Preparing export appears, use Cancel export if you need to change the search."
+          ],
+          "result": "The export includes the visible data columns for roles matching the search across all pages. The Actions column is omitted.",
+          "help": "Clear the search if a known role is absent. If the table fails to load, use Retry. For a large export, choose Excel or narrow the search.",
+          "sources": [
+            "src/constants/security-menu.ts",
+            "docs/security/routes.md",
+            "src/screens/security/role/role-table.tsx",
+            "src/screens/security/identity-table-export.ts",
+            "src/components/customizabaleTable/components/TableToolbar.tsx"
+          ]
+        },
+        {
+          "id": "create-role",
+          "title": "Create a role for an employee group",
+          "location": "Security › Role And Permission › Role Management",
+          "access": "You need permission to create roles.",
+          "steps": [
+            "Select the + Role button at the top of Role Management. If the list is empty, you can also choose Add Role in the table.",
+            "Enter Role Name and set Employee Group Availability. Select Available for employee onboarding if HR should be able to select this role during staff onboarding.",
+            "Choose a Color and select Submit.",
+            "Find the role in the list. Open Set Module Visibility and Manage Permissions to configure the access its members should receive."
+          ],
+          "fieldGuide": {
+            "title": "Role Details",
+            "entries": [
+              {
+                "label": "Role Name",
+                "purpose": "Identifies the role in Security and in role selectors.",
+                "requirement": "Required.",
+                "details": "Use a name that describes the staff responsibility."
+              },
+              {
+                "label": "Employee Group Availability",
+                "purpose": "Controls which employee groups can select the role.",
+                "requirement": "Required. Defaults to Both groups for a new role.",
+                "details": "Choose Teaching only, Non Teaching only or Both groups."
+              },
+              {
+                "label": "Available for employee onboarding",
+                "purpose": "Lets authorized HR staff select an eligible employee role during onboarding.",
+                "requirement": "Optional. Off for a new role.",
+                "details": "The app disables this option for the reserved admin and super-admin roles. HR also checks employee group compatibility."
+              },
+              {
+                "label": "Color",
+                "purpose": "Adds a visual marker beside the role name.",
+                "requirement": "Required.",
+                "details": "Pick a color in the role form. The marker also appears next to assigned roles in User Management when color information is available."
+              }
+            ]
+          },
+          "example": {
+            "title": "Prepare a library staff role",
+            "scenario": "A school wants to make a Library Assistant role available to non-teaching staff.",
+            "steps": [
+              "Create Library Assistant with Non Teaching only and turn on Available for employee onboarding.",
+              "Choose a color, submit, then configure the Library menu and approved actions for the role."
+            ],
+            "result": "Authorized HR staff can select the eligible role for non-teaching onboarding. Its members receive the configured Library access through their role, subject to any user-specific rules."
+          },
+          "result": "The new role appears in Role Management. Its onboarding settings control where staff can select it, and the two access editors set what it can see and do.",
+          "help": "If Submit returns an error, correct the marked fields or follow the message at the top of the dialog before trying again.",
+          "sources": [
+            "src/screens/security/role/index.tsx",
+            "src/screens/security/role/role-form-dialog.tsx",
+            "src/screens/security/role/role-form-fields.tsx",
+            "src/screens/security/role/role-form-values.ts",
+            "src/screens/security/role/role-color-field.tsx",
+            "src/screens/security/role/employee-onboarding-role.ts",
+            "src/screens/security/role/use-role-form.ts",
+            "src/screens/hr/employee-onboarding/finalize-role-field.tsx"
+          ]
+        },
+        {
+          "id": "edit-role",
+          "title": "Edit a role’s name, color or employee availability",
+          "location": "Security › Role And Permission › Role Management",
+          "access": "You need permission to edit roles.",
+          "steps": [
+            "Search for the role and choose Edit on its row. Open More actions if Edit is in the row menu.",
+            "Check the existing Role Details. Change the name, Employee Group Availability, onboarding option or Color as needed.",
+            "Choose Submit and verify the updated role in the list."
+          ],
+          "result": "The list shows the saved role details. HR uses the role’s saved eligibility when offering it for assignment.",
+          "help": "To leave without saving, select Cancel. If Discard Unsaved Changes? appears, choose Keep Editing to return to the form or Discard Changes to close it.",
+          "sources": [
+            "src/screens/security/role/role-row-actions.tsx",
+            "src/screens/security/role/role-form-dialog.tsx",
+            "src/screens/security/role/role-form-fields.tsx",
+            "src/screens/security/role/use-role-form.ts",
+            "src/screens/hr/employee/employee-role-options.ts"
+          ]
+        },
+        {
+          "id": "delete-role",
+          "title": "Delete an unused role",
+          "location": "Security › Role And Permission › Role Management",
+          "access": "You need permission to delete roles. The school can delete eligible roles after their user and employee references have been resolved.",
+          "steps": [
+            "Find the role and choose Delete on its row. Open More actions if Delete is in the row menu.",
+            "In Delete Role, check the name carefully. Choose Delete only after confirming the school no longer needs the role. Deletion is permanent.",
+            "Wait for Role deleted successfully, then check that the role has disappeared from the list."
+          ],
+          "statusGuide": {
+            "title": "Role deletion messages",
+            "entries": [
+              {
+                "label": "Role deleted successfully",
+                "meaning": "The role was removed.",
+                "next": "Leave it out of future assignments."
+              },
+              {
+                "label": "This role is assigned to … user(s) and cannot be deleted",
+                "meaning": "User accounts still use the role.",
+                "next": "Use the Role filter in User Management to review listed members. Ask the authorized account owner to reassign or remove the remaining memberships, then retry."
+              },
+              {
+                "label": "This role is referenced by … employee record(s) and cannot be deleted",
+                "meaning": "Employee records still reference the role. Archived records also count.",
+                "next": "Ask the authorized HR administrator to reassign the referenced employee records, including archived records, before retrying."
+              }
+            ]
+          },
+          "result": "Successful deletion closes the confirmation and refreshes the role list. If the request fails, the dialog stays open with the recovery message.",
+          "help": "If a system role is protected, close the dialog and keep the role. For other errors, follow the message in the confirmation before trying again.",
+          "sources": [
+            "docs/security/workflows.md",
+            "src/screens/security/role/role-row-actions.tsx",
+            "src/screens/security/role/role-delete-dialog.tsx",
+            "src/screens/security/user/user-role-filter.tsx"
+          ]
+        },
+        {
+          "id": "set-role-visibility",
+          "title": "Choose which menus a role can see",
+          "location": "Security › Role And Permission › Role Management › Set Module Visibility",
+          "access": "You need permission to manage role permissions. The built-in admin role opens in read-only mode.",
+          "steps": [
+            "On the role’s row, select the eye icon labeled Set Module Visibility. Confirm the role in the Set Visibility for dialog title.",
+            "Choose a module. Review the module and feature rows, including parent groups that need to be visible for a nested item to appear.",
+            "Choose Allow to grant visibility or Revoke to remove a direct visibility grant. Expand a group to inspect its children before you change several entries.",
+            "Choose Review changes, check the affected entries and effective results, then choose Save changes."
+          ],
+          "result": "After the app verifies the save, it shows Updated Visibility successfully. Set the corresponding action access in Manage Permissions, including View where the page requires it.",
+          "help": "If a menu row has disabled controls, the visibility option may be unavailable for the role. If a menu is still missing, check the parent visibility rows, page View permission and any user-specific override.",
+          "sources": [
+            "docs/security/routes.md",
+            "docs/security/workflows.md",
+            "src/screens/security/role/role-permission-dialogs.tsx",
+            "src/screens/security/role/permission-visibility-panel.tsx",
+            "src/screens/security/role/permission-workspace.tsx",
+            "src/screens/security/role/permission-access-form.tsx"
+          ]
+        },
+        {
+          "id": "set-role-permissions",
+          "title": "Choose the actions a role can perform",
+          "location": "Security › Role And Permission › Role Management › Manage Permissions",
+          "access": "You need permission to manage role permissions. The built-in admin role opens in read-only mode.",
+          "steps": [
+            "Select the role’s lock icon labeled Manage Permissions to open Permissions of the selected role.",
+            "Choose a module and, if needed, a submodule. Use Search permissions to locate a feature. Use the chevron to expand groups.",
+            "Choose Allow for the approved actions and Revoke to remove direct grants. If Allow is disabled because a feature is hidden, enable the feature and its required parents in Set Module Visibility first.",
+            "Choose Review changes. Check every change and its effective result, including any linked actions the editor has added or removed.",
+            "Choose Save changes. Use Back to editing if the review shows changes you want to adjust."
+          ],
+          "fieldGuide": {
+            "title": "Permission matrix controls",
+            "entries": [
+              {
+                "label": "Module and submodule",
+                "purpose": "Choose which action rows to review.",
+                "requirement": "Select a module. Narrow to a submodule when useful.",
+                "details": "Expand groups to inspect their rows. Expanding or collapsing a group leaves the draft as it was."
+              },
+              {
+                "label": "Allow and Revoke",
+                "purpose": "Add or remove a direct role grant.",
+                "requirement": "Choose only for actions that should change.",
+                "details": "Inherited access can remain after a direct grant is removed. Hover over or focus a selector to inspect the result and its source."
+              },
+              {
+                "label": "View, Add/Update and Delete",
+                "purpose": "Control common Student Records actions.",
+                "requirement": "Available actions vary by feature.",
+                "details": "Add/Update includes View. Where Delete is offered, it includes Add/Update and View. Revoking View clears the dependent actions. Other modules can use a different grouping."
+              }
+            ]
+          },
+          "result": "The app verifies the saved draft before showing Updated Permissions successfully. Users who follow the role receive its grants alongside the effects of their other assigned roles.",
+          "help": "Read the error if a save fails. If another administrator changed one of the same permissions, use Reload, confirm discarding the conflicting draft when prompted, and review the current values before making your changes again.",
+          "sources": [
+            "docs/security/workflows.md",
+            "src/screens/security/role/role-permission-dialogs.tsx",
+            "src/screens/security/role/permission-matrix-toolbar.tsx",
+            "src/screens/security/role/permission-inline-editor.tsx",
+            "src/screens/security/role/permission-change-review.tsx",
+            "src/screens/security/role/permission-access-body.tsx",
+            "src/screens/security/role/use-permission-draft.ts",
+            "src/screens/security/role/student-permission-actions.test.ts"
+          ]
+        },
+        {
+          "id": "review-bulk-permission-drafts",
+          "title": "Apply, review or discard bulk access changes",
+          "location": "Security › Role And Permission › Role Management or User Management › Manage Permissions or Set Module Visibility",
+          "access": "You need permission to manage the selected role or user's permissions and an editable subject.",
+          "steps": [
+            "Open the appropriate editor for the role or user. Choose the narrowest module, submodule or feature group that covers the change. Use All modules only when the change should cover the entire editor.",
+            "Choose Grant all or Revoke all for the intended scope. In a user editor, choose Follow role if you want to clear user-specific exceptions and restore the assigned-role defaults.",
+            "If Grant all opens Enable Navigation Visibility?, review the list of menus. Choose Enable visibility and grant to include them in the draft, or cancel the prompt to leave the draft as it was.",
+            "Choose Review changes to read the full set of changes and their effective results. Choose Save changes to apply them, or Back to editing to revise the draft.",
+            "To clear the draft while staying in the editor, choose Discard changes and confirm. To leave, choose Cancel and confirm discarding the draft if prompted."
+          ],
+          "fieldGuide": {
+            "title": "What the bulk controls change",
+            "entries": [
+              {
+                "label": "Grant all",
+                "purpose": "Adds all available grants in the chosen scope.",
+                "requirement": "Optional.",
+                "details": "Adds direct grants for a role or explicit Allow overrides for a user. Read any visibility prompt before confirming."
+              },
+              {
+                "label": "Revoke all",
+                "purpose": "Removes direct role grants or denies access for an individual.",
+                "requirement": "Optional.",
+                "details": "A role can retain inherited access. In a user editor, this sets explicit Deny overrides even where assigned roles grant access."
+              },
+              {
+                "label": "Follow role",
+                "purpose": "Clears a user's overrides in the chosen scope.",
+                "requirement": "Optional. User editor only.",
+                "details": "Effective access then comes from the user’s assigned roles."
+              }
+            ]
+          },
+          "statusGuide": {
+            "title": "Draft status",
+            "entries": [
+              {
+                "label": "No unsaved changes",
+                "meaning": "The editor has no changes to review or save.",
+                "next": "Close the editor if the saved settings already match the intended access."
+              },
+              {
+                "label": "Unsaved permission changes",
+                "meaning": "The count shows permission entries changed in the draft.",
+                "next": "Choose Review changes before saving, or Discard changes to clear the draft."
+              }
+            ]
+          },
+          "result": "Bulk controls include eligible entries in their scope even when search, Overrides only or a collapsed group keeps them out of view. Saving applies the reviewed draft.",
+          "help": "After a bulk edit, review the actual list of changes before you save. A filtered view can hide rows that the bulk action affected.",
+          "sources": [
+            "docs/security/workflows.md",
+            "src/screens/security/role/permission-workspace.tsx",
+            "src/screens/security/role/permission-bulk-actions.tsx",
+            "src/screens/security/role/visibility-prerequisite-dialog.tsx",
+            "src/screens/security/role/permission-draft-footer.tsx",
+            "src/screens/security/role/permission-change-review.tsx"
+          ]
+        }
+      ],
+      "faq": [
+        {
+          "id": "role-missing-from-onboarding",
+          "question": "Why is a newly created role missing in Staff Onboarding?",
+          "answer": "Open Edit Role. Check that Available for employee onboarding is selected and Employee Group Availability includes the employee's group. If finalization is already open in HR, choose Refresh roles to load the updated choices.",
+          "related": [
+            "role-management--create-role",
+            "role-management--edit-role"
+          ]
+        },
+        {
+          "id": "action-granted-menu-hidden",
+          "question": "Why is the menu still missing after I granted an action?",
+          "answer": "Check Set Module Visibility for the module, its enclosing groups and the feature. Then check the feature’s View permission if available. If the role grants both, check User Management for a user-specific denial.",
+          "related": [
+            "role-management--set-role-visibility",
+            "role-management--set-role-permissions",
+            "user-management--set-user-visibility"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "user-management",
+      "area": "role-and-permission",
+      "title": "User Management",
+      "actions": [
+        {
+          "id": "find-user",
+          "title": "Find a staff account and check its assigned roles",
+          "location": "Security › Role And Permission › User Management",
+          "access": "You need access to User Management. Each row shows the access editors your account can use.",
+          "steps": [
+            "Use Search Users to find an account by name, email or mobile number.",
+            "Use the Role dropdown to narrow the list to direct members of a selected role, or choose All Roles. Changing Role starts at page one and keeps the search.",
+            "Read the Role column to see all the user's assigned roles, including their identifying colors when available. Use Columns to show Role if the column is hidden.",
+            "Confirm the Full Name and any contact information before opening the user's access controls."
+          ],
+          "fieldGuide": {
+            "title": "Account directory fields",
+            "entries": [
+              {
+                "label": "Search Users",
+                "purpose": "Finds accounts by name, email or mobile number.",
+                "requirement": "Optional.",
+                "details": "Clear the search to return to the full result for the selected Role filter."
+              },
+              {
+                "label": "Role dropdown",
+                "purpose": "Filters the directory by direct role membership.",
+                "requirement": "Optional. Defaults to All Roles.",
+                "details": "Choose a role from the alphabetized list. Student and Parent are excluded from this filter."
+              },
+              {
+                "label": "Role column",
+                "purpose": "Shows assigned roles for the account.",
+                "requirement": "Optional display column.",
+                "details": "Multiple roles are listed separately in the same cell. Use the lock icon to review user-specific action rules."
+              }
+            ]
+          },
+          "statusGuide": {
+            "title": "Directory indicators",
+            "entries": [
+              {
+                "label": "No role assigned",
+                "meaning": "The directory shows no direct role membership for the account.",
+                "next": "Confirm with the account owner whether an assignment is needed. Review any existing individual access rules before changing it."
+              },
+              {
+                "label": "Not provided",
+                "meaning": "The account has no value for the displayed email or mobile field.",
+                "next": "Search by another known detail, or ask the account owner to verify the account record."
+              },
+              {
+                "label": "Roles could not be loaded.",
+                "meaning": "Role options could not be loaded for the filter.",
+                "next": "Use Search Users to find the account, or reopen User Management to try loading role options again."
+              }
+            ]
+          },
+          "result": "The directory shows matching accounts for the current school. Accounts assigned directly to Student or Parent are excluded.",
+          "help": "If the list is empty, clear Search Users and choose All Roles. Accounts created in staff setup or HR should be verified using their saved account details.",
+          "sources": [
+            "docs/security/workflows.md",
+            "docs/security/clients.md",
+            "src/screens/security/user/user-table.tsx",
+            "src/screens/security/user/user-role-filter.tsx",
+            "src/screens/security/user/user-role-column.tsx"
+          ]
+        },
+        {
+          "id": "handoff-account-lifecycle",
+          "title": "Find the right workflow for staff account changes",
+          "location": "Security › Role And Permission › User Management",
+          "access": "Use the authorized staff setup or HR workflow for account creation and employee role assignment. Access editors in User Management have their own permissions.",
+          "steps": [
+            "During initial setup, open the Additional staff card and choose Add user if your setup allows it. For an employee onboarding case, go to HR › Staff › Staff Onboarding and review the Role during finalization.",
+            "For changes to an existing employee's recorded role or employment status, locate the employee in HR › Staff › Staff Directory and use the authorized employee profile workflow.",
+            "Return to User Management to check the account and the roles displayed on its row. Use Set Module Visibility, Manage Permissions or Academic Permission to review the account’s access."
+          ],
+          "result": "The staff or HR workflow manages the relevant account or employment record. User Management brings together the account lookup and its access editors.",
+          "help": "If an expected role is missing in HR, check the role's employee group and onboarding availability in Role Management.",
+          "sources": [
+            "src/screens/security/user/user-row-actions.tsx",
+            "src/screens/security/user/index.tsx",
+            "src/screens/initial-setup-screen/components/users-step.tsx",
+            "src/screens/hr/employee-onboarding/finalize-role-field.tsx",
+            "src/screens/hr/employee/employee.tsx",
+            "src/constants/hr-menus.ts"
+          ]
+        },
+        {
+          "id": "export-users",
+          "title": "Download the staff user list",
+          "location": "Security › Role And Permission › User Management",
+          "access": "You need access to User Management. The export can contain staff contact details, depending on the visible columns.",
+          "steps": [
+            "Set Search Users and Role to select the accounts you need.",
+            "Open Columns and keep only the data columns you want in the file.",
+            "Select Export and choose Excel or PDF. Use Cancel export while the app prepares the file if you need to revise your selection."
+          ],
+          "result": "The file includes matching accounts across all pages for the current search and Role filter, using the visible exportable columns.",
+          "help": "If export fails, check the table still loads with the same criteria and try again. Choose Excel or narrow the list if PDF reports a size limit.",
+          "sources": [
+            "src/screens/security/user/user-table.tsx",
+            "src/screens/security/identity-table-export.ts",
+            "src/components/customizabaleTable/components/TableToolbar.tsx",
+            "src/components/customizabaleTable/table-export.ts"
+          ]
+        },
+        {
+          "id": "set-user-visibility",
+          "title": "Show or hide a menu for one user",
+          "location": "Security › Role And Permission › User Management › Set Module Visibility",
+          "access": "You need permission to manage user permissions. Users assigned to the built-in admin role open in read-only mode.",
+          "steps": [
+            "Find the user and select the eye icon labeled Set Module Visibility.",
+            "Select a module and find the menu entry. Check its status and the visibility of any required parent groups.",
+            "Choose Allow to show the item for the user, Deny to hide it, or Role to follow the visibility from assigned roles.",
+            "Select Review changes, check the effective visibility, then select Save changes."
+          ],
+          "statusGuide": {
+            "title": "User visibility results",
+            "entries": [
+              {
+                "label": "Visible by role / Hidden by role",
+                "meaning": "Assigned roles determine visibility for the entry.",
+                "next": "Leave Role selected if the role defaults match the intended visibility."
+              },
+              {
+                "label": "Visible by user override / Hidden by user override",
+                "meaning": "An explicit rule for the user determines visibility. Role default appears separately.",
+                "next": "Keep the override if the exception is still needed. Select Role to restore the role default."
+              },
+              {
+                "label": "Role value unavailable",
+                "meaning": "The required visibility setting is unavailable in this editor.",
+                "next": "Leave the unavailable entry and review the associated feature with the school administrator if access is still needed."
+              }
+            ]
+          },
+          "result": "After the app verifies the save, it shows Updated Visibility successfully. Use Manage Permissions to check the user’s action access for the visible page.",
+          "help": "If the entry says Visible but the page still does not appear, check its parent menus and required View permission. In Academics, a page needs its action and navigation access before its scoped data can appear.",
+          "sources": [
+            "docs/security/routes.md",
+            "docs/security/workflows.md",
+            "src/screens/security/user/user-row-actions.tsx",
+            "src/screens/security/user/index.tsx",
+            "src/screens/security/role/permission-role-result.tsx",
+            "src/screens/security/role/permission-rule-selector.tsx",
+            "src/screens/security/role/permission-access-form.tsx"
+          ]
+        },
+        {
+          "id": "set-user-permission-override",
+          "title": "Make or clear an exception for one user",
+          "location": "Security › Role And Permission › User Management › Manage Permissions",
+          "access": "You need permission to manage user permissions. Users assigned to the built-in admin role open in read-only mode.",
+          "steps": [
+            "Find the user and select the lock icon labeled Manage Permissions to open Permissions of the selected user.",
+            "Choose the module and feature. Use Search permissions to find it, or turn on Overrides only to find existing individual exceptions.",
+            "Read the effective result. Where the user has an exception, read Role default beneath it. Hover over or focus the selector to see the contributing role names.",
+            "Choose Allow or Deny to set an exception. Choose Role, announced as Follow role, to clear an exception and use the current assigned-role grants.",
+            "Choose Review changes and check the resulting access before choosing Save changes."
+          ],
+          "statusGuide": {
+            "title": "User permission results",
+            "entries": [
+              {
+                "label": "Allowed by role / Denied by role",
+                "meaning": "The result comes from the combined assigned-role defaults.",
+                "next": "Leave Role selected if the result matches the user's work."
+              },
+              {
+                "label": "Allowed by user override / Denied by user override",
+                "meaning": "A rule for this user determines the result and persists when the assigned roles' permissions change.",
+                "next": "Keep the exception while the user needs it. Choose Role and save when the user should follow their roles again."
+              },
+              {
+                "label": "Mixed role access / Mixed access with user overrides",
+                "meaning": "A grouped control represents several permissions with differing effective results.",
+                "next": "Review the tooltip and the resulting changes before setting a blanket rule for the group."
+              },
+              {
+                "label": "Role value unavailable",
+                "meaning": "The full permission value is unavailable for this control.",
+                "next": "Leave that control and check whether the required action is offered for the feature."
+              }
+            ]
+          },
+          "example": {
+            "title": "Remove a temporary exception for one staff member",
+            "scenario": "A staff member had an individual Deny while covering a temporary assignment. Their regular role now provides the appropriate access.",
+            "steps": [
+              "Open Manage Permissions for that staff member and turn on Overrides only.",
+              "Find the exception, verify Role default, then choose Role.",
+              "Review the resulting access and select Save changes."
+            ],
+            "result": "The exception is cleared and the action follows the staff member's assigned roles."
+          },
+          "result": "After the app verifies the save, it shows Updated Permissions successfully. The saved rules apply to the selected user.",
+          "help": "If Allow is disabled because navigation is hidden, check Set Module Visibility for the module and required parents. Deny and Role can still be used when those controls are eligible.",
+          "sources": [
+            "docs/security/workflows.md",
+            "src/screens/security/user/user-row-actions.tsx",
+            "src/screens/security/user/index.tsx",
+            "src/screens/security/role/permission-inline-editor.tsx",
+            "src/screens/security/role/permission-rule-selector.tsx",
+            "src/screens/security/role/permission-role-result.tsx",
+            "src/screens/security/role/permission-matrix-toolbar.tsx",
+            "src/screens/security/role/permission-access-form.tsx",
+            "e2e/fixtures/permission-inheritance/preview.tsx"
+          ],
+          "walkthrough": {
+            "image": "security-user-permission-matrix.png",
+            "alt": "User permission editor showing the institute module, role default, Overrides only filter, and Role, Allow, and Deny choices on Buildings.",
+            "title": "Reviewing a user’s permission choices",
+            "callouts": [
+              {
+                "x": 17,
+                "y": 27,
+                "label": "Choose the module or submodule to view its permission matrix."
+              },
+              {
+                "x": 52,
+                "y": 86,
+                "label": "Each action offers Role, Allow and Deny. The badge below shows the effective access."
+              },
+              {
+                "x": 69,
+                "y": 58,
+                "label": "Use Overrides only to see exceptions to assigned-role defaults."
+              }
+            ]
+          }
+        },
+        {
+          "id": "set-academic-scope",
+          "title": "Assign or clear academic access for a year",
+          "location": "Security › Role And Permission › User Management › Academic Permission",
+          "access": "You need permission to open Academic Permission and permission to save academic scope assignments. The school needs an academic year and hierarchy configured in Academic Setup.",
+          "steps": [
+            "Find the staff account and choose Academic Permission. Open More actions if the control is in the row menu.",
+            "Confirm the user's name and choose Academic year. Wait for the saved access and hierarchy to load.",
+            "Expand the relevant medium, stage and class. Select only the boards, mediums, stages, classes or divisions the user should access. Selecting a parent also selects its descendants.",
+            "Review the full selection for the year. The tree can show access inherited from other scope assignments. To clear the direct assignments for the selected year, clear every selected branch before submitting.",
+            "Choose Submit. Reopen Academic Permission and choose the same year to review the saved selection. Use Cancel to leave without submitting."
+          ],
+          "fieldGuide": {
+            "title": "Academic scope controls",
+            "entries": [
+              {
+                "label": "Academic year",
+                "purpose": "Chooses which year you are reviewing or updating.",
+                "requirement": "Required.",
+                "details": "The current year selection from elsewhere in the app can prefill the dialog when it appears in the year list. Choose a year here if the field is blank. Switching years with a draft can discard it after confirmation."
+              },
+              {
+                "label": "Board, medium, stage, class and division",
+                "purpose": "Choose the academic branches to include in the selected year.",
+                "requirement": "Select the needed scope. An empty selection clears the direct assignments for the year when submitted.",
+                "details": "Expand a branch for narrower access. A parent saved as a full branch can include items added under that parent later in the year. Stage and class can appear as organizations and standards in the tree."
+              }
+            ]
+          },
+          "statusGuide": {
+            "title": "Academic selection indicators",
+            "entries": [
+              {
+                "label": "Checked",
+                "meaning": "The item and any descendants in its branch are selected.",
+                "next": "Keep it checked for access to the whole branch, or expand it to deselect individual items."
+              },
+              {
+                "label": "Partially checked",
+                "meaning": "Some descendants are selected. The parent checkbox displays a dash.",
+                "next": "Expand the branch before submitting to verify exactly which items are selected."
+              },
+              {
+                "label": "Unchecked",
+                "meaning": "The item and its descendants are outside the current selection.",
+                "next": "Leave it unchecked if the user should have no direct assignment to that branch."
+              },
+              {
+                "label": "Academic hierarchy is not available for the selected year.",
+                "meaning": "The editor has no board hierarchy to show for that year.",
+                "next": "Confirm the Academic year and ask the Academic Setup administrator to check that its boards and lower levels are configured."
+              }
+            ]
+          },
+          "example": {
+            "title": "Use one class division for a teaching assignment",
+            "scenario": "For the 2026-27 academic year, a staff member needs access to Division B of Class 7 in the school's English medium.",
+            "steps": [
+              "Choose 2026-27 and expand the English medium, its stage and Class 7.",
+              "Select Division B and check that the other divisions are unchecked before submitting."
+            ],
+            "result": "The direct selection for 2026-27 includes Division B and any other branches you deliberately left selected."
+          },
+          "result": "Submit replaces the user's direct academic assignments for the selected year. Other sources of access, such as role-based scope, can still affect the records the user can see. Menu visibility and action permission are configured in the other editors.",
+          "help": "If years or access controls fail to load, choose Retry in the relevant message. If Submit is disabled, confirm the selected year and wait for both the hierarchy and the user's access to load.",
+          "sources": [
+            "docs/security/routes.md",
+            "src/screens/security/user/user-row-actions.tsx",
+            "src/screens/security/user/academic-permission-dialog.tsx",
+            "src/screens/security/accessControl/access-control-form.tsx",
+            "src/screens/security/accessControl/board-screen-step.tsx",
+            "src/screens/security/accessControl/academic-selection-model.ts",
+            "src/screens/security/accessControl/academic-selection-row.tsx",
+            "src/screens/security/accessControl/hooks/use-access-control-form.ts",
+            "src/utils/academicHierarchyUtils.ts",
+            "src/utils/userScopeBulkAssignPayload.ts",
+            "src/redux/hr/employeeApi.ts"
+          ]
+        }
+      ],
+      "faq": [
+        {
+          "id": "user-account-missing",
+          "question": "Why can't I find an account in User Management?",
+          "answer": "Try the person's saved name, email or mobile number with Role set to All Roles. The directory excludes accounts assigned directly to Student or Parent. If the staff account has yet to be created, check staff setup or the HR onboarding case.",
+          "related": [
+            "user-management--find-user",
+            "user-management--handoff-account-lifecycle"
+          ]
+        },
+        {
+          "id": "user-exception-after-role-edit",
+          "question": "Why did the user keep the same access after I changed a role?",
+          "answer": "The user may receive a grant from another role or have an explicit Allow or Deny. Open Manage Permissions for that user to inspect the effective result and Role default. If the user should follow their roles, select Role and save.",
+          "related": [
+            "role-management--set-role-permissions",
+            "user-management--set-user-permission-override"
+          ]
+        },
+        {
+          "id": "protected-admin-editor",
+          "question": "Why are the permission controls disabled for an administrator?",
+          "answer": "The built-in admin role and users assigned to it are read-only in Manage Permissions and Set Module Visibility. You can review the effective access in those dialogs.",
+          "related": [
+            "role-management--set-role-permissions",
+            "user-management--set-user-visibility"
+          ]
+        },
+        {
+          "id": "academic-scope-empty-page",
+          "question": "What should I check if the user can open an Academic page but sees no records?",
+          "answer": "Confirm the year and academic context the user is viewing. In Academic Permission, review the board, medium, class and division for that same year and confirm the expected branch is selected.",
+          "related": [
+            "user-management--set-academic-scope",
+            "user-management--set-user-visibility"
+          ]
+        }
+      ]
+    }
+  ]
+}
