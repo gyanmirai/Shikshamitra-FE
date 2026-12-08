@@ -140,7 +140,9 @@ it.each([false, true])(
     fireEvent.click(option);
     await waitFor(() => expect(input).toHaveValue('A002'));
     expect(screen.getByLabelText(pipeline ? 'Capacity' : 'Session capacity')).toHaveValue('40');
-    expect(screen.getByRole('textbox', { name: 'Room Capacity' })).toHaveValue('40 seats');
+    const roomCapacity = screen.getByRole('textbox', { name: 'Room Capacity' });
+    expect(roomCapacity).toHaveValue('40 seats');
+    expect(roomCapacity).toHaveAttribute('readonly');
     expect(screen.getByText('Main Academic Block / Ground Floor')).toBeInTheDocument();
   }
 );
