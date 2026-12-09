@@ -1,6 +1,5 @@
 'use client';
 
-import type { Theme } from '@mui/material/styles';
 import type { StudentOnboardingCase } from 'src/redux/student/onboarding/student-onboarding-types';
 
 import { ValidationError } from 'yup';
@@ -9,9 +8,9 @@ import { Iconify } from 'src/components/iconify';
 import { useRef, useState, useEffect } from 'react';
 import { Scrollbar } from 'src/components/scrollbar';
 import { shikshaMitraToast } from 'src/components/toast';
+import { Box, Stack, Button, Skeleton } from '@mui/material';
 import { LoadingButton } from 'src/components/loading-button';
 import { StudentFeedback } from 'src/components/student-feedback';
-import { Box, Stack, Button, Skeleton, buttonClasses } from '@mui/material';
 import {
   useActivateStudentOnboardingMutation,
   useLazyGetStudentOnboardingCaseQuery,
@@ -31,8 +30,12 @@ import StudentQuickSetupFeesSection from './student-quick-setup-fees-section';
 import { useStudentQuickSetupAcademic } from './use-student-quick-setup-academic';
 import StudentOnboardingPortalAccounts from './student-onboarding-portal-accounts';
 import StudentOnboardingWorkflowDocuments from './student-onboarding-workflow-documents';
-import { getOnboardingMessage, getOnboardingErrorMessage } from './student-onboarding-messages';
 import { studentSetupStatusMeta, getStudentSetupStatusDisplayLabel } from './student-setup-summary';
+import {
+  getOnboardingMessage,
+  getOnboardingErrorMessage,
+  getOnboardingDivisionFullWarning,
+} from './student-onboarding-messages';
 
 import type { StudentSetupView } from './student-setup-view';
 import type { StudentOnboardingItem } from './student-onboarding-model';
@@ -77,16 +80,6 @@ const setupActionStatus = {
   activate: 'Saving and activating student',
   send: 'Sending login details',
   refresh: 'Checking setup completion',
-};
-
-const setupActionLoadingProps = {
-  loadingIndicator: <Skeleton aria-hidden variant="rounded" sx={{ width: 1, height: 1 }} />,
-  sx: (theme: Theme) => ({
-    [`& .${buttonClasses.loadingIndicator}`]: {
-      inset: theme.spacing(0.5, 1),
-      transform: 'none',
-    },
-  }),
 };
 
 export default function StudentQuickSetupPage({
@@ -337,6 +330,21 @@ export default function StudentQuickSetupPage({
         });
       }
     } catch (error) {
+      const divisionWarning = getOnboardingDivisionFullWarning(error);
+      if (divisionWarning) {
+        shikshaMitraToast.warning({ message: divisionWarning });
+        editor.placements.refetch();
+        window.requestAnimationFrame(() => {
+          const section = bodyRef.current?.querySelector<HTMLElement>('#quick-setup-academic');
+          section?.scrollIntoView({ block: 'nearest' });
+          section
+            ?.querySelector<HTMLElement>(
+              '[aria-label="Edit Class & Numbers"], [aria-label="Division"]:not([aria-disabled="true"])'
+            )
+            ?.focus();
+        });
+        return;
+      }
       if (!(error instanceof ValidationError) && documentsNeedAttention) {
         setDocumentsOpen(true);
         window.requestAnimationFrame(() => {
@@ -498,7 +506,7 @@ export default function StudentQuickSetupPage({
               )}
               {enrolled && !cancelled && current?.status !== 4 && canManage && (
                 <LoadingButton
-                  {...setupActionLoadingProps}
+                  loadingPosition="start"
                   size="small"
                   variant="outlined"
                   loading={saving === 'refresh'}
@@ -761,7 +769,7 @@ export default function StudentQuickSetupPage({
                 !editor.permissionDenied &&
                 (loginOpen || credentialSelection.selectedCount > 0) && (
                   <LoadingButton
-                    {...setupActionLoadingProps}
+                    loadingPosition="start"
                     size="small"
                     variant="contained"
                     loading={saving === 'send'}
@@ -793,7 +801,7 @@ export default function StudentQuickSetupPage({
           ) : (
             <>
               <LoadingButton
-                {...setupActionLoadingProps}
+                loadingPosition="start"
                 size="small"
                 variant="outlined"
                 loading={saving === 'later'}
@@ -803,7 +811,7 @@ export default function StudentQuickSetupPage({
                 Save for Later
               </LoadingButton>
               <LoadingButton
-                {...setupActionLoadingProps}
+                loadingPosition="start"
                 size="small"
                 variant="contained"
                 loading={saving === 'activate'}

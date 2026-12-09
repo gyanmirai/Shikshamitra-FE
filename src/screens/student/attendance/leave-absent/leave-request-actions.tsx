@@ -1,7 +1,5 @@
-import { MenuItem } from '@mui/material';
 import { GlobalIcons } from 'src/utils/icons';
-import { Iconify } from 'src/components/iconify';
-import ThreeDotsActions from 'src/components/three-dots-actions';
+import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 
 type LeaveRequestActionsProps = {
   studentName: string;
@@ -19,10 +17,10 @@ export function LeaveRequestActions({
   editDisabled = false,
 }: LeaveRequestActionsProps) {
   return (
-    <ThreeDotsActions
+    <AdaptiveThreeDotsActions
       sx={{ justifyContent: 'flex-end' }}
       moreLabel={`More actions for ${studentName}`}
-      directActions={[
+      actions={[
         {
           id: 'approve',
           label: `Approve leave request for ${studentName}`,
@@ -37,22 +35,16 @@ export function LeaveRequestActions({
           color: 'error.main',
           onClick: onReject,
         },
+        {
+          id: 'edit',
+          label: 'Edit request',
+          ariaLabel: `Edit leave request for ${studentName}`,
+          icon: GlobalIcons.edit,
+          disabled: editDisabled,
+          tooltip: editDisabled ? 'Select a medium to edit a leave request.' : undefined,
+          onClick: onEdit,
+        },
       ]}
-      actions={({ popover }) => (
-        <MenuItem
-          aria-label={`Edit leave request for ${studentName}`}
-          disabled={editDisabled}
-          title={editDisabled ? 'Select a medium to edit a leave request.' : undefined}
-          onClick={() => {
-            if (editDisabled) return;
-            popover.onClose();
-            onEdit();
-          }}
-        >
-          <Iconify icon={GlobalIcons.edit} width={16} sx={{ mr: 1 }} />
-          Edit request
-        </MenuItem>
-      )}
     />
   );
 }

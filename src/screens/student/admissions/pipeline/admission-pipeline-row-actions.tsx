@@ -86,7 +86,7 @@ export function AdmissionPipelineRowActions({
       </CustomTooltip>
       {(onOpenHistory || onPrint) && (
         <AdaptiveThreeDotsActions
-          directActionLimit={2}
+          directActionLimit={3}
           actions={[
             ...(onOpenHistory
               ? [

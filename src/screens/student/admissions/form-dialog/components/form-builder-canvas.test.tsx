@@ -11,7 +11,7 @@ import { defaultSettings } from 'src/components/settings/config-settings';
 import { render, screen, within, cleanup, fireEvent } from '@testing-library/react';
 
 import { FormBuilderCanvas } from './form-builder-canvas';
-import { getInheritancePreviewValues } from '../form-inheritance-model';
+import { getInheritanceBuilderValues } from '../form-inheritance-model';
 import { getSystemAdmissionFormTemplate } from '../admission-form-template-catalog';
 import {
   newField,
@@ -111,7 +111,7 @@ function renderCombinedCanvas(
 ) {
   const base = saved ?? { ...getBlankAdmissionFormInitialValues(1), inheritance: undefined };
   const baseField = { ...newField(base.sections[0].id, 0), label: 'Registration question' };
-  base.sections[0].fields = [baseField];
+  if (!base.sections[0].fields.length) base.sections[0].fields = [baseField];
   if (includeProtectedFields) {
     base.sections[0].fields.push({
       ...newField(base.sections[0].id, 1),
@@ -156,7 +156,7 @@ function renderCombinedCanvas(
       <Formik initialValues={base} onSubmit={() => undefined}>
         {(formik) => {
           const project = (values: CreateUpdateAdmissionForm) =>
-            getInheritancePreviewValues(values, {
+            getInheritanceBuilderValues(values, {
               ...values,
               layoutType: effectiveLayout,
               sections: [
@@ -200,6 +200,68 @@ function renderCombinedCanvas(
 }
 
 describe('combined Inquiry and Registration canvas', () => {
+  it('moves a Registration field into a reused section and keeps it editable', async () => {
+    const user = userEvent.setup({ delay: null });
+    const initial = getBlankAdmissionFormInitialValues(1);
+    const section = initial.sections[0];
+    section.fields.push({
+      ...newField(section.id, section.fields.length),
+      label: 'Disability details',
+    });
+    initial.inheritance = {
+      enabled: true,
+      useRegistrationSteps: true,
+      sources: [
+        {
+          inquiryFormDefinitionId: 'inquiry-a',
+          requiredFieldIdentities: [],
+          fieldMappings: [],
+          layouts: [],
+        },
+      ],
+    };
+    renderCombinedCanvas(1, 1, initial);
+
+    await user.click(screen.getByRole('button', { name: /actions for disability details field/i }));
+    await user.click(screen.getByRole('menuitem', { name: 'Move to' }));
+    await user.click(screen.getByRole('combobox', { name: 'Destination section' }));
+    await user.click(screen.getByRole('option', { name: 'Student questions' }));
+    await user.click(screen.getByRole('button', { name: 'Move field' }));
+
+    const saved = JSON.parse(screen.getByTestId('base-draft').textContent!);
+    expect(
+      saved.sections[0].fields.find(
+        (field: { label: string }) => field.label === 'Disability details'
+      )
+    ).toMatchObject({ inquirySectionPlacements: { 'inquiry-a': 'SOURCE_0' } });
+    const reused = screen.getByRole('region', { name: 'Student questions Questions From Inquiry' });
+    expect(
+      within(reused).getByRole('button', { name: 'Edit Disability details Field' })
+    ).toBeVisible();
+    expect(screen.getAllByText('Disability details')).toHaveLength(1);
+
+    cleanup();
+    renderCombinedCanvas(1, 1, saved);
+    const reopened = screen.getByRole('region', {
+      name: 'Student questions Questions From Inquiry',
+    });
+    expect(
+      within(reopened).getByRole('button', { name: 'Edit Disability details Field' })
+    ).toBeVisible();
+    expect(
+      within(reopened).getByRole('button', { name: 'View Inquiry question 1 Field' })
+    ).toBeVisible();
+    await user.click(
+      within(reopened).getByRole('button', { name: /actions for disability details field/i })
+    );
+    await user.click(screen.getByRole('menuitem', { name: 'Move to' }));
+    await user.click(screen.getByRole('combobox', { name: 'Destination section' }));
+    await user.click(screen.getByRole('option', { name: 'Student Details' }));
+    await user.click(screen.getByRole('button', { name: 'Move field' }));
+    expect(within(reopened).queryByText('Disability details')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit Disability details Field' })).toBeVisible();
+  }, 12000);
+
   it('moves a reused section with core fields while preserving the authored core field positions', async () => {
     const user = userEvent.setup({ delay: null });
     const initial = getBlankAdmissionFormInitialValues(1);

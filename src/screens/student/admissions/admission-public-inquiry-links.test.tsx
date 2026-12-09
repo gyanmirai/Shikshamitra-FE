@@ -948,10 +948,9 @@ describe('public inquiry link details and actions', () => {
       });
     renderList();
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: `More Actions For ${activeLink.name}` }));
-    expect(screen.queryByRole('menuitem', { name: 'Set Inquiry Form' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Revoke Link' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('menuitem', { name: 'Rename Link' }));
+    expect(screen.queryByRole('button', { name: 'Set Inquiry Form' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Revoke Link' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Rename Link' }));
     const dialog = within(screen.getByRole('dialog', { name: 'Rename Inquiry Link' }));
     const name = dialog.getByRole('textbox', { name: 'Link Name' });
     expect(name).toHaveValue(activeLink.name);
@@ -989,36 +988,27 @@ describe('public inquiry link details and actions', () => {
     expect(screen.getByRole('dialog', { name: 'Inquiry Link Details' })).toBeVisible();
   });
 
-  it('shows Copy and More Actions with only Rename Link and Revoke Link in the menu', async () => {
-    const user = userEvent.setup();
+  it('shows Copy, Rename, and Revoke directly when they are the only allowed actions', () => {
     renderList();
     const row = screen.getByRole('row', { name: /School website/ });
-    expect(within(row).getAllByRole('button')).toHaveLength(2);
+    expect(within(row).getAllByRole('button')).toHaveLength(3);
     expect(
       within(row).getByRole('button', { name: `Copy Inquiry Link For ${activeLink.name}` })
     ).toBeVisible();
-    const moreActions = within(row).getByRole('button', {
-      name: `More Actions For ${activeLink.name}`,
-    });
-    fireEvent.mouseOver(moreActions);
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(/^More actions$/);
-    await user.click(moreActions);
-    const menu = within(screen.getByRole('menu', { name: `More Actions For ${activeLink.name}` }));
-    expect(menu.getAllByRole('menuitem')).toHaveLength(2);
-    expect(menu.getByRole('menuitem', { name: 'Rename Link' })).toBeVisible();
-    expect(menu.getByRole('menuitem', { name: 'Revoke Link' })).toBeVisible();
-    expect(menu.queryByRole('menuitem', { name: 'Set Inquiry Form' })).not.toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'Rename Link' })).toBeVisible();
+    expect(within(row).getByRole('button', { name: 'Revoke Link' })).toBeVisible();
+    expect(
+      within(row).queryByRole('button', { name: `More Actions For ${activeLink.name}` })
+    ).not.toBeInTheDocument();
     expect(hooks.revoke).not.toHaveBeenCalled();
   });
 
   it('lets staff with only Delete permission open review without exposing Revoke or Rename', async () => {
     const user = userEvent.setup();
     renderList(false, true);
-    await user.click(screen.getByRole('button', { name: `More Actions For ${activeLink.name}` }));
-    const menu = within(screen.getByRole('menu', { name: `More Actions For ${activeLink.name}` }));
-    expect(menu.queryByRole('menuitem', { name: 'Rename Link' })).not.toBeInTheDocument();
-    expect(menu.queryByRole('menuitem', { name: 'Revoke Link' })).not.toBeInTheDocument();
-    await user.click(menu.getByRole('menuitem', { name: `Delete ${activeLink.name}` }));
+    expect(screen.queryByRole('button', { name: 'Rename Link' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Revoke Link' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: `Delete ${activeLink.name}` }));
     expect(screen.getByRole('dialog')).toHaveTextContent(`public-link/${activeLink.id}`);
   });
 
@@ -1100,16 +1090,10 @@ describe('public inquiry link details and actions', () => {
     expect(hooks.getCopyToken).not.toHaveBeenCalled();
   });
 
-  it('disables Revoke Link while revocation is in progress', async () => {
+  it('disables Revoke Link while revocation is in progress', () => {
     hooks.revokeLoading = true;
     renderList();
-    await userEvent.click(
-      screen.getByRole('button', { name: `More Actions For ${activeLink.name}` })
-    );
-    expect(screen.getByRole('menuitem', { name: 'Revoke Link' })).toHaveAttribute(
-      'aria-disabled',
-      'true'
-    );
+    expect(screen.getByRole('button', { name: 'Revoke Link' })).toBeDisabled();
   });
 
   it('keeps revoked links viewable while hiding unavailable actions', async () => {
@@ -1130,7 +1114,7 @@ describe('public inquiry link details and actions', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('uses a row-labelled mobile menu with concise actions', async () => {
+  it('keeps the first three actions direct on mobile and puts only Delete in the menu', async () => {
     const originalMatchMedia = window.matchMedia;
     window.matchMedia = vi.fn().mockImplementation((query: string) => ({
       matches: query.includes('max-width'),
@@ -1144,17 +1128,17 @@ describe('public inquiry link details and actions', () => {
     }));
     try {
       const user = userEvent.setup();
-      renderList();
+      renderList(true, true);
       expect(
         screen.getByRole('button', { name: `Copy Inquiry Link For ${activeLink.name}` })
       ).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Rename Link' })).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Revoke Link' })).toBeVisible();
       await user.click(screen.getByRole('button', { name: `More Actions For ${activeLink.name}` }));
       const menu = screen.getByRole('menu', { name: `More Actions For ${activeLink.name}` });
-      expect(within(menu).getByRole('menuitem', { name: 'Rename Link' })).toBeVisible();
-      expect(within(menu).getByRole('menuitem', { name: 'Revoke Link' })).toBeVisible();
-      expect(
-        within(menu).queryByRole('menuitem', { name: 'Set Inquiry Form' })
-      ).not.toBeInTheDocument();
+      expect(within(menu).getAllByRole('menuitem')).toEqual([
+        within(menu).getByRole('menuitem', { name: `Delete ${activeLink.name}` }),
+      ]);
       expect(screen.queryByRole('dialog', { name: 'Set Inquiry Form' })).not.toBeInTheDocument();
     } finally {
       window.matchMedia = originalMatchMedia;

@@ -10,22 +10,13 @@ export function CycleWindowFields({
   state: CycleConfigurationState;
   disabled: boolean;
 }) {
-  const {
-    startDate,
-    setStartDate,
-    endDate,
-    setEndDate,
-    startDateError,
-    endDateError,
-    minimumDate,
-  } = state;
+  const { startDate, setStartDate, endDate, setEndDate, startDateError, endDateError } = state;
   return (
     <>
       <CycleDateField
         name="startDate"
         value={startDate}
         onChange={setStartDate}
-        minimumDate={minimumDate}
         error={startDateError}
         disabled={disabled}
       />
@@ -33,7 +24,7 @@ export function CycleWindowFields({
         name="endDate"
         value={endDate}
         onChange={setEndDate}
-        minimumDate={getMinimumClosingDate(startDate, minimumDate)}
+        minimumDate={getMinimumClosingDate(startDate)}
         error={endDateError}
         disabled={disabled}
       />

@@ -23,6 +23,7 @@ import { getDocumentReviewActions } from './document-review-model';
 import { useDocumentPermissions } from './use-document-permissions';
 import { DocumentChecklistContent } from './document-checklist-content';
 import { DocumentRequirementTable } from './document-requirement-table';
+import { DocumentPhysicalReceiptDialog } from './document-physical-receipt-dialog';
 import { AdmissionFormToolbarIcon } from '../form-print/admission-form-toolbar-icon';
 import { useApplicationStageReadiness } from '../application-detail/application-stage-readiness';
 import { ParentRegistrationPanel } from '../application-detail/parent-registration/parent-registration-panel';
@@ -76,7 +77,7 @@ export function ApplicationDocumentsPanel({
     { skip: !permissions.view }
   );
   const [selected, setSelected] = useState<{
-    action: DocumentAction | 'view';
+    action: DocumentAction | 'view' | 'physicalReceipt';
     requirement: AdmissionDocumentRequirement;
     summary: ApplicationDocumentVerification;
     readOnly?: boolean;
@@ -103,6 +104,7 @@ export function ApplicationDocumentsPanel({
         (requirement) =>
           requirement.canUpload ||
           requirement.canRecordOriginal ||
+          requirement.canRecordPhysicalReceipt ||
           requirement.canReview ||
           requirement.canWaive
       )
@@ -263,6 +265,9 @@ export function ApplicationDocumentsPanel({
               disabled={disabled || query.isFetching || advancing || parentMutationBusy}
               readOnly={readOnly}
               onAction={(action, requirement) => setSelected({ action, requirement, summary })}
+              onRecordPhysicalReceipt={(requirement) =>
+                setSelected({ action: 'physicalReceipt', requirement, summary })
+              }
               onView={(requirement) =>
                 setSelected({ action: 'view', requirement, summary, readOnly })
               }
@@ -302,6 +307,23 @@ export function ApplicationDocumentsPanel({
               readOnly={historical || selected.readOnly === true}
               disabled={disabled || query.isFetching || advancing}
               permissions={permissions}
+              onClose={() => setSelected(null)}
+            />
+          ) : selected.action === 'physicalReceipt' ? (
+            <DocumentPhysicalReceiptDialog
+              documentName={selected.requirement.name}
+              target={{
+                applicationId,
+                stageInstanceId: stage.id,
+                code: selected.requirement.code,
+                concurrencyStamp: summary?.concurrencyStamp ?? selected.summary.concurrencyStamp,
+              }}
+              canSubmit={Boolean(
+                permissions.original && !readOnly && !disabled && !query.isFetching &&
+                !query.isError && !advancing && !parentMutationBusy &&
+                summary?.requirements.find((row) => row.code === selected.requirement.code)
+                  ?.canRecordPhysicalReceipt
+              )}
               onClose={() => setSelected(null)}
             />
           ) : (

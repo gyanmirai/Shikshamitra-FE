@@ -47,6 +47,7 @@ import { FormBuilderFieldDragPreview } from './form-builder-field';
 import { FormBuilderCanvas } from './components/form-builder-canvas';
 import { FormBuilderWorkspace } from './components/form-builder-workspace';
 import { useFormBuilderCommands } from './hooks/use-form-builder-commands';
+import { getInquiryFieldPlacementTarget } from './form-builder-field-move';
 import { getLinkedFieldDeletionReasons } from './form-builder-linked-fields';
 import { useFormBuilderSelection } from './hooks/use-form-builder-selection';
 import { FormBuilderLivePreview } from './components/form-builder-live-preview';
@@ -184,12 +185,18 @@ export function FormBuilderSections({
     ? (formik.values.sections.find((section) => section.id === selection.selectedSectionId) ??
       formik.values.sections.find((section) => getSectionStepId(section) === selectedStepId))
     : undefined;
+  const inquiryFieldTarget =
+    selection.selectedSection &&
+    getInquiryFieldPlacementTarget(formik.values, selection.selectedSection)
+      ? selection.selectedSection
+      : undefined;
   const commands = useFormBuilderCommands(
     formik,
     authoredSection?.id ?? selection.selectedSectionId,
     selection.select,
     inheritedFields,
-    (field) => inheritance?.selectField(field)
+    (field) => inheritance?.selectField(field),
+    inquiryFieldTarget
   );
   const addStep = (afterStepId?: string) => {
     const stepId = commands.addStep(afterStepId);
@@ -427,7 +434,9 @@ export function FormBuilderSections({
                       .map((field) => field.bindingKey!)
                   ),
                 ]}
-                targetLabel={authoredSection?.name ?? selectedSection?.name}
+                targetLabel={
+                  inquiryFieldTarget?.name ?? authoredSection?.name ?? selectedSection?.name
+                }
                 loading={commands.systemFieldsQuery.isLoading}
                 error={commands.systemFieldsQuery.isError}
                 onAddField={commands.addField}

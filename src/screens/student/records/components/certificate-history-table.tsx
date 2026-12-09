@@ -209,6 +209,9 @@ export default function CertificateHistoryTable({ studentId }: { studentId: stri
     {
       id: 'actions',
       label: 'Actions',
+      minWidth: 160,
+      cellSx: { px: 1 },
+      headerSx: { px: 1 },
       isFilter: false,
       isSort: false,
       excludeFromExport: true,
@@ -263,7 +266,7 @@ export default function CertificateHistoryTable({ studentId }: { studentId: stri
         return (
           <AdaptiveThreeDotsActions
             actions={actions}
-            directActionLimit={2}
+            directActionLimit={3}
             collapseOnOverflow={false}
             moreLabel={`More actions for ${certificate.certificateNumber}`}
             placement="right-top"

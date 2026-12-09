@@ -135,12 +135,10 @@ describe('Offering table selection', () => {
         <AdmissionOfferingRowActions row={row} {...actions} />
       </ThemeProvider>
     );
-    const moreActions = screen.getByRole('button', { name: 'More actions for ADM-CLASS-2' });
-    fireEvent.mouseOver(moreActions);
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(/^More actions$/);
-    fireEvent.click(moreActions);
-    expect(screen.getByRole('menu', { name: 'More actions for ADM-CLASS-2' })).toBeVisible();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Deactivate' }));
+    expect(
+      screen.queryByRole('button', { name: 'More actions for ADM-CLASS-2' })
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate' }));
     expect(actions.onToggleActive).toHaveBeenCalledWith(row);
     fireEvent.click(await screen.findByRole('button', { name: `Delete ${row.name || row.code}` }));
     expect(actions.onDelete).toHaveBeenCalledWith(row);

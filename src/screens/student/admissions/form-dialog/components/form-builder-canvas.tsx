@@ -26,11 +26,15 @@ import { getFormBuilderMoveOrderError } from '../reorder-form-builder';
 import { EffectiveFormBuilderSection } from './inherited-form-sections';
 import { AdmissionFormStepNavigation } from '../../components/admission-form-step-navigation';
 import { moveBuilderSection, getSectionMoveDestinations } from '../form-builder-section-move';
-import { getFieldMoveDestinations, changeBuilderFieldLocations } from '../form-builder-field-move';
 import {
   getBuilderAddressFieldGroup,
   getLinkedFieldDeletionReasons,
 } from '../form-builder-linked-fields';
+import {
+  moveBuilderFields,
+  getFieldMoveDestinations,
+  changeBuilderFieldLocations,
+} from '../form-builder-field-move';
 import {
   moveInheritedSection,
   setInheritedStepName,
@@ -97,6 +101,17 @@ export function FormBuilderCanvas({
     ...getLinkedFieldDeletionReasons(baseFields),
     ...getLinkedFieldDeletionReasons(effectiveFields),
   ]);
+  const sectionFieldLocks = new Map(linkedFieldLocks);
+  effectiveForm.sections.forEach((section) => {
+    if (!section.sourceSectionCode) return;
+    section.fields.forEach((field) => {
+      if (!field.inheritedFrom)
+        sectionFieldLocks.set(
+          field.id,
+          'Move the Registration fields out of the reused Inquiry section first.'
+        );
+    });
+  });
   const fieldForAction = (id: string) => {
     const base = baseFields.find((field) => field.id === id);
     const effective = effectiveFields.find((field) => field.id === id);
@@ -170,6 +185,7 @@ export function FormBuilderCanvas({
       onSelect={onSelect}
       navigationRequest={navigationRequest}
       linkedFieldLocks={linkedFieldLocks}
+      sectionFieldLocks={sectionFieldLocks}
       onFieldAction={requestFieldAction}
       onMoveSection={
         getMoveDestinations(effectiveForm.sections[sectionIndex]).length > 0
@@ -284,7 +300,7 @@ export function FormBuilderCanvas({
                             : undefined
                         }
                         navigationRequest={navigationRequest}
-                        linkedFieldLocks={linkedFieldLocks}
+                        linkedFieldLocks={sectionFieldLocks}
                         selected={index === activeStepIndex}
                         onSelect={() => selectSection(steps[index].sections[0].section.id)}
                         newlyAdded={steps[index].id === newStepId}
@@ -396,11 +412,9 @@ export function FormBuilderCanvas({
             const destination = destinations.find((option) => option.value === sectionId);
             if (!destination || destination.reason || formik.isSubmitting)
               return 'Choose an available destination section.';
-            const sections = changeBuilderFieldLocations(
-              formik.values.sections,
-              action.fields,
-              sectionId
-            );
+            const target = effectiveForm.sections.find((section) => section.id === sectionId);
+            if (!target) return 'Choose an available destination section.';
+            const sections = moveBuilderFields(formik.values, effectiveForm, action.fields, target);
             const orderError = getFormBuilderMoveOrderError(
               formik.values,
               { ...formik.values, sections },

@@ -31,6 +31,8 @@ const mocks = vi.hoisted(() => ({
   },
   success: vi.fn(),
   error: vi.fn(),
+  warning: vi.fn(),
+  refreshPlacements: vi.fn(),
   events: [] as string[],
   parentContext: undefined as
     | {
@@ -85,7 +87,7 @@ vi.mock('src/components/form-section-card', () => ({
 vi.mock('src/components/toast', () => ({
   shikshaMitraToast: {
     error: mocks.error,
-    warning: vi.fn(),
+    warning: mocks.warning,
     info: vi.fn(),
     dismiss: vi.fn(),
     success: mocks.success,
@@ -126,6 +128,7 @@ vi.mock('./use-student-quick-setup-academic', () => ({
     readError: mocks.readError,
     permissionDenied: mocks.permissionDenied,
     retry: vi.fn(),
+    placements: { refetch: mocks.refreshPlacements },
     save: mocks.saveAcademic,
   }),
 }));
@@ -750,6 +753,70 @@ describe('single-student setup page', () => {
     expect(mocks.activate).not.toHaveBeenCalled();
   });
 
+  it('warns once when the saved division is full and leaves another division for staff to choose', async () => {
+    mocks.credentialSelection = { selectedCount: 1, canSend: true };
+    mocks.previewActivation.mockReturnValueOnce({
+      unwrap: async () =>
+        makeCase({
+          status: 1,
+          divisionName: '8-A',
+          activationBlockerCode: 'Students.Onboarding.DivisionFull',
+        }),
+    });
+    const { props } = renderPage();
+
+    const activateButton = screen.getByRole('button', { name: 'Save, Activate & Send Login Details' });
+    fireEvent.click(activateButton);
+
+    await waitFor(() => expect(activateButton).toBeEnabled());
+    expect(mocks.warning).toHaveBeenCalledExactlyOnceWith({
+      message: 'Division 8-A is full. Select another division and try again.',
+    });
+    expect(mocks.refreshPlacements).toHaveBeenCalledOnce();
+    expect(screen.getByText('Setup pending')).toBeInTheDocument();
+    expect(mocks.error).not.toHaveBeenCalled();
+    expect(mocks.success).not.toHaveBeenCalled();
+    expect(mocks.activate).not.toHaveBeenCalled();
+    expect(mocks.sendCredentials).not.toHaveBeenCalled();
+    expect(props.onClose).not.toHaveBeenCalled();
+  });
+
+  it.each(['placement', 'activation'] as const)(
+    'warns if the division fills before the %s request',
+    async (request) => {
+      mocks.credentialSelection = { selectedCount: 1, canSend: true };
+      const problem = {
+        status: 400,
+        data: {
+          errorCode: 'Students.Onboarding.DivisionFull',
+          data: { DivisionName: '8-A' },
+        },
+      };
+      if (request === 'placement') {
+        mocks.saveAcademic.mockRejectedValueOnce(problem);
+      } else {
+        mocks.activate.mockReturnValueOnce({ unwrap: async () => Promise.reject(problem) });
+      }
+      renderPage();
+
+      const activateButton = screen.getByRole('button', {
+        name: 'Save, Activate & Send Login Details',
+      });
+      fireEvent.click(activateButton);
+
+      await waitFor(() => expect(activateButton).toBeEnabled());
+      expect(mocks.warning).toHaveBeenCalledExactlyOnceWith({
+        message: 'Division 8-A is full. Select another division and try again.',
+      });
+      expect(mocks.refreshPlacements).toHaveBeenCalledOnce();
+      expect(screen.getByText('Setup pending')).toBeInTheDocument();
+      expect(mocks.error).not.toHaveBeenCalled();
+      expect(mocks.success).not.toHaveBeenCalled();
+      expect(mocks.activate).toHaveBeenCalledTimes(request === 'placement' ? 0 : 1);
+      expect(mocks.sendCredentials).not.toHaveBeenCalled();
+    }
+  );
+
   it('does not expose activation actions without management permission', () => {
     renderPage({ canManage: false, initialSection: 'credentials' });
     expect(screen.queryByRole('button', { name: 'Save & Activate' })).not.toBeInTheDocument();
@@ -785,6 +852,8 @@ describe('single-student setup page', () => {
     expect(screen.getByRole('button', { name: 'Back to Students' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Save for Later' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Save & Activate' })).toBeDisabled();
+    expect(within(screen.getByRole('button', { name: 'Save & Activate' })).getByRole('progressbar'))
+      .toBeInTheDocument();
     expect(
       screen.getByRole('status', { name: 'Saving and activating student' })
     ).toBeInTheDocument();

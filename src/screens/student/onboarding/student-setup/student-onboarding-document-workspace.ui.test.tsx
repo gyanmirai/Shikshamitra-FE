@@ -111,7 +111,7 @@ it.each([false, true])('can check the original on a read-only online copy (mobil
   expect(onCheckOriginal).toHaveBeenCalledWith(requirement);
 });
 
-it('keeps View and Download direct while History remains reachable in overflow', async () => {
+it('keeps View, Download, and History direct', async () => {
   const { store } = renderWorkspace();
   const confirm = vi.fn(() => false);
   vi.stubGlobal('confirm', confirm);
@@ -123,10 +123,8 @@ it('keeps View and Download direct while History remains reachable in overflow',
   expect(screen.getByText('1 of 1 required documents resolved')).toBeVisible();
   const view = screen.getByRole('button', { name: 'View Birth certificate' });
   const download = screen.getByRole('button', { name: 'Download Birth certificate' });
-  expect(
-    screen.queryByRole('button', { name: 'History for Birth certificate' })
-  ).not.toBeInTheDocument();
-  [view, download].forEach((button) => expect(button).toHaveTextContent(''));
+  const historyAction = screen.getByRole('button', { name: 'History for Birth certificate' });
+  [view, download, historyAction].forEach((button) => expect(button).toHaveTextContent(''));
   const actionCell = view.closest('td')!;
   expect(actionCell).toHaveStyle({ textAlign: 'left' });
   expect(within(table).getAllByRole('columnheader')[3]).toHaveStyle({ textAlign: 'left' });
@@ -141,15 +139,13 @@ it('keeps View and Download direct while History remains reachable in overflow',
     screen.queryByText('This document verification stage is read-only.')
   ).not.toBeInTheDocument();
   store.dispatch(setIsChanges(true));
-  await userEvent.click(screen.getByRole('button', { name: 'More actions for Birth certificate' }));
-  await userEvent.click(screen.getByRole('menuitem', { name: 'History for Birth certificate' }));
+  await userEvent.click(historyAction);
   const history = screen.getByRole('dialog');
   expect(within(history).getByText('Version 1 · Latest')).toBeVisible();
   expect(within(history).getByText(/^Recorded 10\/09\/2026 \d{1,2}:\d{2} (am|pm)$/)).toBeVisible();
   await userEvent.click(within(history).getByRole('button', { name: 'Close' }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'More actions for Birth certificate' }));
-  await userEvent.click(screen.getByRole('menuitem', { name: 'History for Birth certificate' }));
+  await userEvent.click(historyAction);
   await userEvent.keyboard('{Escape}');
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(confirm).not.toHaveBeenCalled();
@@ -301,8 +297,7 @@ it('preserves uploaded copy when a later original was recorded and shows all evi
   });
   renderWorkspace({ summary });
   expect(screen.getByRole('button', { name: 'View Birth certificate' })).toBeEnabled();
-  await userEvent.click(screen.getByRole('button', { name: 'More actions for Birth certificate' }));
-  await userEvent.click(screen.getByRole('menuitem', { name: 'History for Birth certificate' }));
+  await userEvent.click(screen.getByRole('button', { name: 'History for Birth certificate' }));
   const history = await screen.findByRole('dialog');
   expect(within(history).getByText(/Physical original recorded/i)).toBeVisible();
   expect(within(history).getByText('birth-certificate.pdf')).toBeVisible();
@@ -321,7 +316,7 @@ it('keeps missing requirements honest and exposes only permitted write actions',
   expect(screen.queryByRole('menuitem', { name: /waiv/i })).not.toBeInTheDocument();
 });
 
-it('respects read-only and access guards without fetching private bytes', async () => {
+it('respects read-only and access guards without fetching private bytes', () => {
   const request = vi.fn();
   mswServer.use(
     http.get(endpoint, () => {
@@ -330,21 +325,13 @@ it('respects read-only and access guards without fetching private bytes', async 
     })
   );
   renderWorkspace({ summary: documentSummary, readOnly: true });
-  await userEvent.click(screen.getByRole('button', { name: /More actions/ }));
-  expect(screen.queryByRole('menuitem', { name: 'Upload document' })).not.toBeInTheDocument();
-  expect(screen.getByRole('menuitem', { name: 'History for Birth certificate' })).toHaveAttribute(
-    'aria-disabled',
-    'true'
-  );
+  expect(screen.queryByRole('button', { name: 'Upload document' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'History for Birth certificate' })).toBeDisabled();
   cleanup();
   renderWorkspace({ access: { ...permissions, view: false, download: false } });
   expect(screen.getByRole('button', { name: /View Birth certificate:/ })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Download Birth certificate' })).toBeDisabled();
-  await userEvent.click(screen.getByRole('button', { name: /More actions/ }));
-  expect(screen.getByRole('menuitem', { name: 'History for Birth certificate' })).toHaveAttribute(
-    'aria-disabled',
-    'true'
-  );
+  expect(screen.getByRole('button', { name: 'History for Birth certificate' })).toBeDisabled();
   expect(request).not.toHaveBeenCalled();
 });
 

@@ -71,7 +71,7 @@ export function AdmissionOfferingRowActions({ row, ...actions }: Props) {
       placement="right-top"
       moreLabel={`More actions for ${row.code}`}
       moreTooltip="More actions"
-      directActionLimit={2}
+      directActionLimit={3}
       collapseOnOverflow={false}
       sx={{
         gap: 0,

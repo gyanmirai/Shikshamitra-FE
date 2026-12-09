@@ -20,6 +20,7 @@ export function DocumentChecklistContent({
   readOnly,
   onAction,
   onView,
+  onRecordPhysicalReceipt,
   layout = 'cards',
   showStageGuidance = true,
 }: {
@@ -29,6 +30,7 @@ export function DocumentChecklistContent({
   readOnly: boolean;
   onAction: (action: DocumentAction, requirement: AdmissionDocumentRequirement) => void;
   onView?: (requirement: AdmissionDocumentRequirement) => void;
+  onRecordPhysicalReceipt?: (requirement: AdmissionDocumentRequirement) => void;
   layout?: 'cards' | 'table';
   showStageGuidance?: boolean;
 }) {
@@ -86,6 +88,7 @@ export function DocumentChecklistContent({
           readOnly={readOnly}
           onAction={onAction}
           onView={onView}
+          onRecordPhysicalReceipt={onRecordPhysicalReceipt}
         />
       ) : (
         visible.map((requirement) => (

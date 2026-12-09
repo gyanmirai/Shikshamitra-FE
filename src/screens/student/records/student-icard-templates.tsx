@@ -182,7 +182,7 @@ export default function StudentICardTemplates() {
                   ]
                 : []),
             ]}
-            directActionLimit={2}
+            directActionLimit={3}
             collapseOnOverflow={false}
             placement="right-top"
             moreLabel={`More actions for ${row.name}`}

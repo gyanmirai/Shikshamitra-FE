@@ -512,7 +512,7 @@ export default function HouseManagement({
               const row = data as House;
               return (
                 <AdaptiveThreeDotsActions
-                  directActionLimit={2}
+                  directActionLimit={3}
                   collapseOnOverflow={false}
                   moreLabel={`More actions for ${row.name}`}
                   actions={[
@@ -735,7 +735,7 @@ export default function HouseManagement({
       if (!houseStudent && !divisionStudent) return '—';
       return (
         <AdaptiveThreeDotsActions
-          directActionLimit={2}
+          directActionLimit={3}
           sx={{ justifyContent: 'flex-end' }}
           actions={[
             ...(houseStudent

@@ -7,6 +7,7 @@ import type {
 } from 'src/redux/student/admissions/admission-forms-api';
 
 import { isClassInterestQuestion } from '../admission-class-question';
+import { getInquiryFieldPlacementTarget } from './form-builder-field-move';
 import { mergeInquiryContextSections } from '../inquiry-context-presentation';
 import {
   getSectionStepId,
@@ -425,13 +426,30 @@ export function getInheritanceBuilderValues(
   const suppressedAcademicParents = getSuppressedAcademicParents(form, effective, inherited);
   const sourceSections = effective.sections
     .filter((section) => !snapshotBaseIds.has(section.id))
-    .sort((left, right) => left.displayOrder - right.displayOrder);
+    .sort((left, right) => left.displayOrder - right.displayOrder)
+    .map((section) =>
+      section.sourceSectionCode
+        ? { ...section, fields: section.fields.filter((field) => field.inheritedFrom) }
+        : section
+    );
+  const placementTargets = new Map(
+    sourceSections.flatMap((section) => {
+      const target = getInquiryFieldPlacementTarget(form, section);
+      return target
+        ? [[`${target.sourceId}:${target.sectionCode.toUpperCase()}`, section] as const]
+        : [];
+    })
+  );
+  const placedFields = new Map<
+    string,
+    { field: AdmissionFormField; section: AdmissionFormSection }[]
+  >();
   const baseSections = [...form.sections]
     .sort((left, right) => left.displayOrder - right.displayOrder)
     .flatMap((base) => {
       if (isRegistrationStepSection(base)) return [];
       const section = effective.sections.find((item) => item.id === base.id);
-      const editableFields = base.fields.filter(
+      const eligibleFields = base.fields.filter(
         (field) =>
           !suppressedAcademicParents.has(field.id) &&
           !inherited.some(
@@ -450,6 +468,16 @@ export function getInheritanceBuilderValues(
               )
           )
       );
+      const editableFields = eligibleFields.filter((field) => {
+        const target = Object.entries(field.inquirySectionPlacements ?? {})
+          .map(([sourceId, code]) => placementTargets.get(`${sourceId}:${code.toUpperCase()}`))
+          .find(Boolean);
+        if (!target) return true;
+        const fields = placedFields.get(target.id) ?? [];
+        fields.push({ field, section: base });
+        placedFields.set(target.id, fields);
+        return false;
+      });
       const fields = (section?.fields ?? []).flatMap((field) => {
         if (field.inheritedFrom) return [field];
         const current = editableFields.find((item) => item.id === field.id);
@@ -459,7 +487,12 @@ export function getInheritanceBuilderValues(
       fields.push(...editableFields.filter((field) => !displayed.has(field.id)));
       // Composition deliberately omits duplicate-only sections. Keep them omitted,
       // but show a new Registration question immediately while its preview is pending.
-      if (!fields.length && snapshotBaseIds.has(base.id) && (!section || base.fields.length > 0))
+      if (
+        !fields.length &&
+        eligibleFields.length === 0 &&
+        snapshotBaseIds.has(base.id) &&
+        (!section || base.fields.length > 0)
+      )
         return [];
       return [
         {
@@ -470,6 +503,28 @@ export function getInheritanceBuilderValues(
         },
       ];
     });
+  sourceSections.forEach((section) => {
+    const fields = placedFields.get(section.id);
+    if (!fields) return;
+    const order = Math.max(-1, ...section.fields.map((field) => field.displayOrder)) + 1;
+    section.fields.push(
+      ...fields
+        .sort(
+          (left, right) =>
+            (form.layoutType === 1
+              ? (left.section.stepDisplayOrder ?? left.section.displayOrder) -
+                (right.section.stepDisplayOrder ?? right.section.displayOrder)
+              : 0) ||
+            left.section.displayOrder - right.section.displayOrder ||
+            left.field.displayOrder - right.field.displayOrder
+        )
+        .map(({ field }, index) => ({
+          ...field,
+          sectionId: section.id,
+          displayOrder: order + index,
+        }))
+    );
+  });
   if (form.inheritance?.useRegistrationSteps) {
     return getInheritancePreviewValues(form, {
       ...effective,

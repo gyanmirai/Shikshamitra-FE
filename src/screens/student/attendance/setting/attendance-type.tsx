@@ -165,7 +165,7 @@ export default function AttendanceType() {
         excludeFromExport: true,
         render: (_, row) => (
           <AdaptiveThreeDotsActions
-            directActionLimit={2}
+            directActionLimit={3}
             collapseOnOverflow={false}
             moreLabel={`More Actions for ${row.leaveTypeName}`}
             actions={[

@@ -46,7 +46,6 @@ import StudentSetupDrawer from './student-setup-drawer';
 import { preloadStudentSetup } from './preload-student-setup';
 import { useOnboardingSettings } from '../onboarding-settings-context';
 import StudentRollNumberWorkspace from './student-roll-number-workspace';
-import { getOnboardingErrorMessage } from './student-onboarding-messages';
 import { useStudentSetupAssignment } from './use-student-setup-assignment';
 import StudentSetupAssignmentToolbar from './student-setup-assignment-toolbar';
 import StudentIdentifierLockControls from './student-identifier-lock-controls';
@@ -55,6 +54,10 @@ import StudentOnboardingOperationDialog from './student-onboarding-operation-dia
 import StudentSetupAutoAssignmentDialog from './student-setup-auto-assignment-dialog';
 import StudentSetupTaskNavigation, { StudentSetupTaskPanel } from './student-setup-task-navigation';
 import StudentQuickSetupPage, { type StudentQuickSetupPageState } from './student-quick-setup-page';
+import {
+  getOnboardingErrorMessage,
+  getOnboardingDivisionFullWarning,
+} from './student-onboarding-messages';
 import {
   getStudentSetupRollAutoTargets,
   getStudentSetupAssignmentValue,
@@ -1031,6 +1034,11 @@ export default function StudentSetupScreen() {
         message: `Setup checks updated for ${student.studentName}.`,
       });
     } catch (error) {
+      const divisionWarning = getOnboardingDivisionFullWarning(error);
+      if (divisionWarning) {
+        shikshaMitraToast.warning({ message: divisionWarning });
+        return;
+      }
       shikshaMitraToast.error({
         message: getOnboardingErrorMessage(
           error,

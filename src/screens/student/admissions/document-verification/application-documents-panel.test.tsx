@@ -63,12 +63,13 @@ describe('applicant document checklist interactions', { timeout: 15000 }, () => 
       expect(table.getAllByRole('columnheader').map((header) => header.textContent?.trim())).toEqual([
         'Document Name',
         'Format',
+        'Physical Copy',
         'Status',
         'Actions',
       ]);
       const [, firstBodyRow] = table.getAllByRole('row');
-      expect(within(firstBodyRow).getAllByRole('cell')).toHaveLength(4);
-      expect(firstBodyRow.querySelectorAll('.MuiSkeleton-root')).toHaveLength(4);
+      expect(within(firstBodyRow).getAllByRole('cell')).toHaveLength(5);
+      expect(firstBodyRow.querySelectorAll('.MuiSkeleton-root')).toHaveLength(5);
       expect(table.queryByText('No Applicable Document Requirements.')).not.toBeInTheDocument();
     } finally {
       finish();

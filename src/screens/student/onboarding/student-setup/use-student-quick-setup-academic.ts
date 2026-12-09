@@ -95,9 +95,6 @@ export function useStudentQuickSetupAcademic({
   const placements = useGetStudentOnboardingPlacementOptionsQuery(caseId, {
     skip: !caseId || !item || !canManage || closed || readError,
   });
-  const seriesQuery = useGetAvailableStudentIdentifierSeriesQuery(caseId, {
-    skip: !caseId || !item || !canManage || closed || readError || Boolean(item.grNumberLocked),
-  });
   const settingsQuery = useGetStudentOnboardingSettingsQuery(
     { academicYearId: item?.academicYearId },
     { skip: !item?.academicYearId || !canManage || closed || readError }
@@ -137,8 +134,10 @@ export function useStudentQuickSetupAcademic({
       grReason: Yup.string()
         .max(1000, 'Reason must be 1000 characters or fewer.')
         .when('grValue', {
-          is: (value: string) =>
-            Boolean(editingGr && item?.grNumber && value.trim() !== item.grNumber),
+          is: (value?: string) => {
+            const replacement = value?.trim();
+            return Boolean(editingGr && item?.grNumber && replacement && replacement !== item.grNumber);
+          },
           then: (field) => field.trim().required('Explain why this number needs to change.'),
         }),
       rollMode: Yup.string().oneOf(['', 'manual', 'automatic']),
@@ -177,6 +176,21 @@ export function useStudentQuickSetupAcademic({
   });
   const { resetForm } = form;
   const targetDivision = form.values.divisionId;
+  const draftDivisionId =
+    baselineRef.current?.id === caseId && targetDivision && targetDivision !== item?.divisionId
+      ? targetDivision
+      : undefined;
+  const skipSeries =
+    !caseId ||
+    !item ||
+    !canManage ||
+    closed ||
+    readError ||
+    Boolean(item.grNumberLocked && item.grNumber);
+  const seriesQuery = useGetAvailableStudentIdentifierSeriesQuery(
+    draftDivisionId ? { id: caseId, divisionId: draftDivisionId } : caseId,
+    { skip: skipSeries }
+  );
   const rollPlacementChanged = Boolean(
     item?.divisionId && targetDivision !== item.divisionId && !item.rollNumberLocked
   );
@@ -311,7 +325,7 @@ export function useStudentQuickSetupAcademic({
       caseQuery.refetch();
       if (item && canManage && !closed && !readError) {
         placements.refetch();
-        if (!item.grNumberLocked) seriesQuery.refetch();
+        if (!skipSeries) seriesQuery.refetch();
         if (item?.academicYearId) settingsQuery.refetch();
       }
     },
@@ -332,6 +346,8 @@ export function useStudentQuickSetupAcademic({
     },
     changeDivision: (divisionId: string) => {
       form.setFieldValue('divisionId', divisionId);
+      if (form.values.numberSeriesId && divisionId !== targetDivision)
+        form.setFieldValue('numberSeriesId', '');
       if (item?.rollNumber && !item.rollNumberLocked && !editingRoll) {
         const policy = item.rollAssignmentMode;
         form.setFieldValue(
@@ -349,6 +365,14 @@ export function useStudentQuickSetupAcademic({
     changeGr: () => {
       setEditingGr(true);
       form.setFieldValue('grMode', 'manual');
+    },
+    cancelGrEdit: () => {
+      if (!item) return;
+      const { grMode, grValue } = quickAcademicInitialValues(item, grPolicy);
+      setEditingGr(false);
+      form.setValues((values) => ({ ...values, grMode, grValue, grReason: '' }), false);
+      form.setFieldTouched('grValue', false, false);
+      form.setFieldTouched('grReason', false, false);
     },
     changeRoll: () => {
       setEditingRoll(true);

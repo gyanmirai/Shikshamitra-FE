@@ -2,7 +2,6 @@ import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots
 import type { AdmissionWorkflow } from 'src/redux/student/admissions/admission-workflows-api';
 
 import { GlobalIcons } from 'src/utils/icons';
-import { useResponsive } from 'src/hooks/use-responsive';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 
 import { isAdmissionWorkflowPublishable } from '../workflow-access';
@@ -47,8 +46,6 @@ export function WorkflowRowActions({
   onDelete,
   onPublish,
 }: Props) {
-  const isMobile = useResponsive('down', 'sm');
-  const directActionLimit = 2;
   const actions: AdaptiveThreeDotsAction[] = [];
   const showPublish = Boolean(canPublish && isAdmissionWorkflowPublishable(workflow.status));
   const deleteAction: AdaptiveThreeDotsAction = {
@@ -109,7 +106,7 @@ export function WorkflowRowActions({
     <AdaptiveThreeDotsActions
       placement="right-top"
       moreLabel="More actions"
-      directActionLimit={directActionLimit}
+      directActionLimit={3}
       collapseOnOverflow={false}
       sx={{
         justifyContent: 'flex-start',

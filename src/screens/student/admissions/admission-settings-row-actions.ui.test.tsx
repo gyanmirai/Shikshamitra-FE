@@ -4,7 +4,7 @@ import type { AdmissionOfferingListItem } from 'src/redux/student/admissions/adm
 
 import { it, vi, expect, describe } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 
 import { FormRowActions } from './form-list/form-row-actions';
 import { WorkflowRowActions } from './workflow-list/workflow-row-actions';
@@ -32,7 +32,7 @@ vi.mock('src/components/custom-popover', async () => {
 });
 
 describe('Admissions settings row actions', () => {
-  it('keeps two direct offering actions and deactivation in overflow without Clone', async () => {
+  it('shows all three offering actions directly and hides the overflow trigger', async () => {
     const user = userEvent.setup();
     const handlers = {
       onView: vi.fn(),
@@ -66,10 +66,8 @@ describe('Admissions settings row actions', () => {
     expect(handlers.onEdit).toHaveBeenCalledWith(row);
     expect(handlers.onDelete).toHaveBeenCalledWith(row);
     expect(screen.queryByRole('button', { name: 'Clone' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'More actions for ADM-G6' }));
-    expect(screen.queryByRole('menuitem', { name: 'Clone' })).not.toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: 'Deactivate' })).toBeVisible();
-    await user.click(screen.getByRole('menuitem', { name: 'Deactivate' }));
+    expect(screen.queryByRole('button', { name: 'More actions for ADM-G6' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Deactivate' }));
     expect(handlers.onToggleActive).toHaveBeenCalledWith(row);
   });
 
@@ -103,8 +101,7 @@ describe('Admissions settings row actions', () => {
     );
 
     expect(screen.queryByRole('button', { name: 'Activate' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'More actions for ADM-G7' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Resolve Activation Issues' }));
+    await user.click(screen.getByRole('button', { name: 'Resolve Activation Issues' }));
 
     expect(handlers.onToggleActive).toHaveBeenCalledWith(row);
     expect(handlers.onEdit).not.toHaveBeenCalled();
@@ -145,7 +142,7 @@ describe('Admissions settings row actions', () => {
     expect(handlers.onEdit).not.toHaveBeenCalled();
   });
 
-  it('keeps draft edit and publish direct with delete and secondary actions in overflow', async () => {
+  it('shows draft Edit, Review changes, and Delete directly and keeps history in overflow', async () => {
     const user = userEvent.setup();
     const handlers = {
       onEdit: vi.fn(),
@@ -171,20 +168,17 @@ describe('Admissions settings row actions', () => {
 
     expect(screen.getByRole('button', { name: 'Edit' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Review changes' })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Delete Fresh admission, version 2' }));
+    expect(handlers.onDelete).toHaveBeenCalledOnce();
     const moreActions = screen.getByRole('button', {
       name: 'More actions for Fresh admission, version 2',
     });
-    fireEvent.mouseOver(moreActions);
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(/^More actions$/);
+    await user.hover(moreActions);
+    expect(await screen.findByRole('tooltip', { name: 'More actions' })).toBeVisible();
     await user.click(moreActions);
-    await user.click(screen.getByRole('menuitem', { name: 'Delete Fresh admission, version 2' }));
-    expect(handlers.onDelete).toHaveBeenCalledOnce();
-
-    await user.click(
-      screen.getByRole('button', { name: 'More actions for Fresh admission, version 2' })
-    );
-    expect(screen.getByRole('menuitem', { name: 'Delete Fresh admission, version 2' })).toBeVisible();
+    expect(
+      screen.queryByRole('menuitem', { name: 'Delete Fresh admission, version 2' })
+    ).not.toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Validate' })).not.toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Clone as Draft' })).not.toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'History & Versions' })).toBeVisible();
@@ -205,8 +199,8 @@ describe('Admissions settings row actions', () => {
     expect(screen.getByRole('button', { name: 'Restore' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'History & Versions' })).toBeVisible();
     expect(screen.queryByRole('menuitem', { name: 'Clone as Draft' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'More actions for Fresh admission, version 2' }));
-    expect(screen.getByRole('menuitem', { name: 'Delete Fresh admission, version 2' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Delete Fresh admission, version 2' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^More actions/ })).not.toBeInTheDocument();
 
     rerender(<FormRowActions form={{ ...form, status: 2 }} canManage={false} canPublish={false} canDelete={false} {...handlers} />);
     expect(screen.queryByRole('button', { name: 'More Actions' })).not.toBeInTheDocument();
