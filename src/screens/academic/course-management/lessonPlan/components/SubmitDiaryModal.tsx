@@ -10,14 +10,13 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import LoadingButton from '@mui/lab/LoadingButton';
 import CustomSelect from 'src/components/custom-select';
-import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
-import React, { useRef, useMemo, useState, useCallback } from 'react';
+import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+import React, { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
 import {
   Box,
-  List,
   Alert,
   Paper,
   Stack,
@@ -27,14 +26,15 @@ import {
   Divider,
   TextField,
   Typography,
-  IconButton,
   DialogActions,
   LinearProgress,
   FormControlLabel,
 } from '@mui/material';
 
+import { DiaryEvidenceFields } from './DiaryEvidenceFields';
 import { TeacherDiaryPlanContext } from './TeacherDiaryPlanContext';
 import { getPrimaryTeachingMethod } from '../lessonPlanTeachingMethods';
+import { useDiaryEvidenceDraft } from '../hooks/use-diary-evidence-draft';
 import {
   type TeacherDiaryStep,
   TeacherDiaryStepNavigation,
@@ -42,7 +42,6 @@ import {
 import {
   todayIso,
   missedReasonOptions,
-  evidenceTypeOptions,
   teachingMethodOptions,
   engagementLevelOptions,
   understandingLevelOptions,
@@ -125,7 +124,11 @@ type Props = {
   maxBackdateDays?: number;
   loading?: boolean;
   onClose: () => void;
-  onSave: (form: DiaryFormState, submit: boolean) => void;
+  onSave: (
+    form: DiaryFormState,
+    submit: boolean,
+    saveEvidence?: (diaryId: string) => Promise<void>
+  ) => void | Promise<void>;
   onAiSummary?: () => void;
 };
 
@@ -223,27 +226,20 @@ const SubmitDiaryModal = ({
   });
 
   const { currentYear, currentMedium } = useSelector((state: RootState) => state.globalState);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const evidenceDraft = useDiaryEvidenceDraft(existingDiary?.id ?? plan?.teacherDiaryId);
   const [error, setError] = useState('');
-  const [previewFile, setPreviewFile] = useState<{
-    name: string;
-    type: string;
-    size: string;
-    previewUrl?: string;
-  } | null>(null);
-
-  const [mockFiles, setMockFiles] = useState<
-    {
-      id: string;
-      name: string;
-      size: string;
-      type: string;
-      status: 'staged' | 'uploading' | 'uploaded' | 'failed';
-      progress: number;
-      previewUrl?: string;
-      error?: string;
-    }[]
-  >([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLock = useRef(false);
+  const errorRef = useRef<HTMLDivElement>(null);
+  const busy = loading || isSubmitting;
+  const { requestNavigation, confirmation } = useUnsavedNavigation(
+    open && evidenceDraft.files.length > 0,
+    { guardContextChanges: true, blockNavigation: open && busy, onNavigationApproved: onClose }
+  );
+  const requestClose = () => requestNavigation(() => {});
+  useEffect(() => {
+    if (error) errorRef.current?.focus();
+  }, [error, tab]);
 
   const mediumMinDate = useMemo(() => {
     const startStr = (currentMedium as any)?.startDate || (currentYear as any)?.startDate;
@@ -254,48 +250,6 @@ const SubmitDiaryModal = ({
     const endStr = (currentMedium as any)?.endDate || (currentYear as any)?.endDate;
     return endStr ? dayjs(endStr) : undefined;
   }, [currentMedium, currentYear]);
-
-  const handleSelectActualFiles = (files: FileList | File[] | null) => {
-    if (!files || files.length === 0) return;
-
-    const filesArray: File[] = Array.from(files);
-    const newUploadedFiles = filesArray.map((file, i) => {
-      const isPdf = file.type.includes('pdf') || file.name.endsWith('.pdf');
-      const isDoc = file.name.endsWith('.doc') || file.name.endsWith('.docx');
-      const isImage = file.type.startsWith('image/') || /\.(jpg|jpeg|png|webp)$/i.test(file.name);
-
-      const defaultType = isPdf ? 'PdfNotes' : isDoc ? 'Worksheet' : 'ClassPhoto';
-      const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
-      const sizeStr =
-        file.size >= 1024 * 1024 ? `${sizeMb} MB` : `${Math.round(file.size / 1024)} KB`;
-      const previewUrl = isImage ? URL.createObjectURL(file) : undefined;
-
-      return {
-        id: `file-${Date.now()}-${i}-${Math.random().toString(36).substring(2, 6)}`,
-        name: file.name,
-        size: sizeStr,
-        type: defaultType,
-        status: 'uploaded' as const,
-        progress: 100,
-        previewUrl,
-      };
-    });
-
-    setMockFiles((prev) => [...prev, ...newUploadedFiles]);
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  };
-
-  const handleTriggerFilePicker = () => {
-    fileInputRef.current?.click();
-  };
-
-  const handleFileTypeChange = (id: string, newType: string) => {
-    setMockFiles((prev) => prev.map((f) => (f.id === id ? { ...f, type: newType } : f)));
-  };
-
-  const handleRemoveFile = (id: string) => {
-    setMockFiles((prev) => prev.filter((f) => f.id !== id));
-  };
 
   const set = useCallback(
     <K extends keyof DiaryFormState>(key: K, value: DiaryFormState[K]) =>
@@ -327,11 +281,13 @@ const SubmitDiaryModal = ({
     return '';
   };
 
-  const handleSave = (submit: boolean) => {
+  const handleSave = async (submit: boolean) => {
+    if (busy || submitLock.current) return;
     const err = validate();
     if (err) {
+      setTab('Teaching');
       setError(err);
-      shikshaMitraToast.error({ message: err });
+      errorRef.current?.focus();
       return;
     }
 
@@ -345,12 +301,21 @@ const SubmitDiaryModal = ({
     ) {
       const businessErr = 'Teacher diary can be submitted only against an approved lesson plan.';
       setError(businessErr);
-      shikshaMitraToast.error({ message: businessErr });
+      errorRef.current?.focus();
       return;
     }
 
     setError('');
-    onSave(form, submit);
+    submitLock.current = true;
+    setIsSubmitting(true);
+    try {
+      await onSave(form, submit, evidenceDraft.files.length > 0 ? evidenceDraft.save : undefined);
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Could not save the diary. Try again.');
+    } finally {
+      submitLock.current = false;
+      setIsSubmitting(false);
+    }
   };
 
   const diaryQualityScore = (): number => {
@@ -363,11 +328,10 @@ const SubmitDiaryModal = ({
       if (form.reflection) score += 15;
       if (form.whatWentWell) score += 5;
       if (form.nextClassFollowUp) score += 10;
-      if (mockFiles.length > 0) score += 5;
     } else {
       score = form.missedReason ? 60 : 0;
     }
-    return Math.min(100, score);
+    return form.classConducted ? Math.round((score / 95) * 100) : score;
   };
 
   const qualityScore = diaryQualityScore();
@@ -389,13 +353,13 @@ const SubmitDiaryModal = ({
     form.teacherRemarks.trim()
   );
 
-  const isEvidenceComplete = mockFiles.length > 0;
-
   return (
     <>
       <CustomDialog
         open={open}
-        handleClose={onClose}
+        handleClose={requestClose}
+        disableClose={busy}
+        guardUnsavedChanges={false}
         title={
           <Box display="flex" flexDirection="row" gap={1} alignItems="center" component="span" sx={{ fontWeight: 'normal' }}>
             <Box component="span" sx={{ fontWeight: 700, fontSize: '1.15rem' }}>
@@ -430,10 +394,10 @@ const SubmitDiaryModal = ({
           completedSteps={{
             Teaching: isTeachingComplete,
             Reflection: isReflectionComplete,
-            Evidence: isEvidenceComplete,
+            Evidence: false,
           }}
           onChange={setTab}
-          disabled={loading}
+          disabled={busy}
         />
 
         <DialogScrollContent onSubmit={() => handleSave(true)}>
@@ -444,7 +408,7 @@ const SubmitDiaryModal = ({
             aria-labelledby={`diary-step-${tab}`}
           >
             {error && (
-              <Alert severity="error" icon={<Iconify icon="mdi:alert-circle-outline" />}>
+              <Alert ref={errorRef} tabIndex={-1} severity="error">
                 {error}
               </Alert>
             )}
@@ -740,195 +704,8 @@ const SubmitDiaryModal = ({
             )}
 
             {tab === 'Evidence' && (
-              <SectionCard title="Supporting Evidence" icon="mdi:paperclip">
-                <Stack spacing={2}>
-                  {/* Hidden File Input */}
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    multiple
-                    accept="image/*,.pdf,.doc,.docx,.png,.jpg,.jpeg"
-                    style={{ display: 'none' }}
-                    onChange={(e) => handleSelectActualFiles(e.target.files)}
-                  />
-
-                  {/* Dropzone */}
-                  <Box
-                    sx={{
-                      border: '2px dashed',
-                      borderColor: 'divider',
-                      borderRadius: 1.5,
-                      p: 3,
-                      textAlign: 'center',
-                      cursor: 'pointer',
-                      bgcolor: 'background.neutral',
-                      transition: 'all 0.2s',
-                      '&:hover': { bgcolor: 'action.hover', borderColor: 'primary.main' },
-                    }}
-                    onClick={handleTriggerFilePicker}
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      if (e.dataTransfer.files?.length) {
-                        handleSelectActualFiles(e.dataTransfer.files);
-                      }
-                    }}
-                  >
-                    <Iconify
-                      icon={GlobalIcons.upload}
-                      width={36}
-                      sx={{ color: 'primary.main', mb: 1 }}
-                    />
-                    <Typography variant="body2" color="text.primary" sx={{ fontWeight: 600 }}>
-                      Click or drag files to select evidence (Images, PDF, Worksheets)
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      Select classroom evidence files to attach. Max 10 MB each.
-                    </Typography>
-                  </Box>
-
-                  {/* File List */}
-                  {mockFiles.length > 0 && (
-                    <Stack spacing={1.5}>
-                      <Typography variant="subtitle2" sx={{ color: 'text.secondary', fontSize: '0.75rem' }}>
-                        Evidence Files ({mockFiles.length})
-                      </Typography>
-
-                      <List disablePadding>
-                        {mockFiles.map((file) => {
-                          const isPhoto =
-                            file.type.includes('Photo') ||
-                            file.name.endsWith('.jpg') ||
-                            file.name.endsWith('.png');
-                          const isPdf = file.type.includes('Pdf') || file.name.endsWith('.pdf');
-
-                          return (
-                            <Box
-                              key={file.id}
-                              sx={{
-                                p: 1.5,
-                                mb: 1,
-                                borderRadius: 1.5,
-                                border: '1px solid',
-                                borderColor: 'divider',
-                                bgcolor: 'background.neutral',
-                                transition: 'all 0.2s',
-                              }}
-                            >
-                              <Stack
-                                direction="row"
-                                spacing={1.5}
-                                alignItems="center"
-                                justifyContent="space-between"
-                              >
-                                <Stack
-                                  direction="row"
-                                  spacing={1.5}
-                                  alignItems="center"
-                                  sx={{ minWidth: 0, flex: 1, cursor: 'pointer' }}
-                                  onClick={() =>
-                                    setPreviewFile({
-                                      name: file.name,
-                                      type: file.type,
-                                      size: file.size,
-                                      previewUrl: file.previewUrl,
-                                    })
-                                  }
-                                >
-                                  <Box
-                                    sx={{
-                                      width: 38,
-                                      height: 38,
-                                      borderRadius: 1,
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      justifyContent: 'center',
-                                      bgcolor: isPdf ? 'error.lighter' : 'primary.lighter',
-                                      color: isPdf ? 'error.main' : 'primary.main',
-                                      flexShrink: 0,
-                                      overflow: 'hidden',
-                                    }}
-                                  >
-                                    {file.previewUrl ? (
-                                      <Box
-                                        component="img"
-                                        src={file.previewUrl}
-                                        alt={file.name}
-                                        sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                                      />
-                                    ) : (
-                                      <Iconify
-                                        icon={
-                                          isPdf
-                                            ? GlobalIcons.pdf
-                                            : isPhoto
-                                              ? GlobalIcons.image
-                                              : GlobalIcons.doc
-                                        }
-                                        width={22}
-                                      />
-                                    )}
-                                  </Box>
-
-                                  <Box sx={{ minWidth: 0, flex: 1 }}>
-                                    <Typography
-                                      variant="body2"
-                                      sx={{
-                                        fontWeight: 600,
-                                        whiteSpace: 'nowrap',
-                                        overflow: 'hidden',
-                                        textOverflow: 'ellipsis',
-                                      }}
-                                    >
-                                      {file.name}
-                                    </Typography>
-                                    <Typography variant="caption" color="text.secondary">
-                                      {file.size}
-                                    </Typography>
-                                  </Box>
-                                </Stack>
-
-                                <CustomSelect
-                                  label="Type"
-                                  options={evidenceTypeOptions}
-                                  value={file.type}
-                                  onChange={(val) => handleFileTypeChange(file.id, val as string)}
-                                  formControlProps={{ sx: { minWidth: 160 } }}
-                                />
-
-                                <Stack direction="row" spacing={0.5} alignItems="center">
-                                  <IconButton
-                                    size="small"
-                                    color="info"
-                                    title="Preview File"
-                                    onClick={() =>
-                                      setPreviewFile({
-                                        name: file.name,
-                                        type: file.type,
-                                        size: file.size,
-                                        previewUrl: file.previewUrl,
-                                      })
-                                    }
-                                  >
-                                    <Iconify icon={GlobalIcons.eye} />
-                                  </IconButton>
-                                  <IconButton
-                                    size="small"
-                                    color="default"
-                                    title="Remove"
-                                    onClick={() => handleRemoveFile(file.id)}
-                                  >
-                                    <Iconify icon={GlobalIcons.cancel} />
-                                  </IconButton>
-                                </Stack>
-                              </Stack>
-                            </Box>
-                          );
-                        })}
-                      </List>
-                    </Stack>
-                  )}
-                </Stack>
+              <SectionCard title="Supporting Evidence" icon={GlobalIcons.upload}>
+                <DiaryEvidenceFields draft={evidenceDraft} busy={busy} />
               </SectionCard>
             )}
           </Stack>
@@ -942,7 +719,7 @@ const SubmitDiaryModal = ({
               size="small"
               variant="outlined"
               color="inherit"
-              disabled={tab === 'Teaching'}
+              disabled={busy || tab === 'Teaching'}
               onClick={() => {
                 if (tab === 'Reflection') setTab('Teaching');
                 else if (tab === 'Evidence') setTab('Reflection');
@@ -955,7 +732,7 @@ const SubmitDiaryModal = ({
               size="small"
               variant="outlined"
               color="inherit"
-              disabled={tab === 'Evidence'}
+              disabled={busy || tab === 'Evidence'}
               onClick={() => {
                 if (tab === 'Teaching') setTab('Reflection');
                 else if (tab === 'Reflection') setTab('Evidence');
@@ -971,14 +748,15 @@ const SubmitDiaryModal = ({
               size="small"
               variant="outlined"
               startIcon={<Iconify icon={GlobalIcons.cancel} />}
-              onClick={onClose}
+              onClick={requestClose}
+              disabled={busy}
             >
               Cancel
             </Button>
             <LoadingButton
               size="small"
               variant="contained"
-              loading={loading}
+              loading={busy}
               startIcon={<Iconify icon={GlobalIcons.submit} />}
               onClick={() => handleSave(true)}
             >
@@ -988,65 +766,7 @@ const SubmitDiaryModal = ({
         </DialogActions>
       </CustomDialog>
 
-      {/* File Preview Lightbox Dialog */}
-      {previewFile && (
-        <CustomDialog
-          open={Boolean(previewFile)}
-          handleClose={() => setPreviewFile(null)}
-          title={
-            <Stack direction="row" spacing={1} alignItems="center">
-              <Iconify icon={GlobalIcons.eye} width={20} color="primary.main" />
-              <Typography variant="subtitle1" fontWeight={700} noWrap>
-                {previewFile.name}
-              </Typography>
-            </Stack>
-          }
-          maxWidth="sm"
-          hasForm={false}
-        >
-          <DialogScrollContent>
-            <Stack spacing={2} alignItems="center" sx={{ py: 1 }}>
-              {previewFile.previewUrl ? (
-                <Box
-                  component="img"
-                  src={previewFile.previewUrl}
-                  alt={previewFile.name}
-                  sx={{
-                    maxHeight: 400,
-                    maxWidth: '100%',
-                    borderRadius: 1.5,
-                    boxShadow: '0 8px 24px rgba(0,0,0,0.18)',
-                    objectFit: 'contain',
-                  }}
-                />
-              ) : (
-                <Box sx={{ py: 4, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
-                  <Iconify icon={GlobalIcons.doc} width={56} sx={{ color: 'text.secondary' }} />
-                  <Typography variant="body2" color="text.primary" fontWeight={600}>
-                    {previewFile.name}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    Size: {previewFile.size}
-                  </Typography>
-                </Box>
-              )}
-              <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ width: '100%', pt: 1 }}>
-                <Label color="primary" variant="soft">
-                  Type: {previewFile.type}
-                </Label>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  startIcon={<Iconify icon={GlobalIcons.cancel} />}
-                  onClick={() => setPreviewFile(null)}
-                >
-                  Close
-                </Button>
-              </Stack>
-            </Stack>
-          </DialogScrollContent>
-        </CustomDialog>
-      )}
+      {confirmation}
     </>
   );
 };

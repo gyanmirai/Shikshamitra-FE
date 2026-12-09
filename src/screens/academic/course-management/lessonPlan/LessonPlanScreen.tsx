@@ -15,13 +15,13 @@ import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { useMemo, useState, useEffect, useCallback } from 'react';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { academicPermissions } from 'src/constants/academic-menu';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { datePickerToDateTimeOffset } from 'src/utils/dateConvertor';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
+import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { useGetMyEmployeesUnderManagerQuery } from 'src/redux/hr/employeeApi';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
@@ -1015,13 +1015,15 @@ const LessonPlanScreen = () => {
 
   // ─── Diary Handlers ──────────────────────────────────────────────────────────
 
+  const savedDiaryId = useRef<string | undefined>(undefined);
   const openDiary = useCallback((plan: LessonPlanRow) => {
+    savedDiaryId.current = plan.teacherDiaryId;
     setActivePlanForDiary(plan);
     setDiaryModalOpen(true);
   }, []);
 
   const handleSaveDiary = useCallback(
-    async (form: DiaryFormState, submit: boolean) => {
+    async (form: DiaryFormState, submit: boolean, saveEvidence?: (diaryId: string) => Promise<void>) => {
       try {
         const existingDiary = getDiaryForLesson(form.lessonPlanId);
         const body = {
@@ -1050,16 +1052,19 @@ const LessonPlanScreen = () => {
           teacherRemarks: form.teacherRemarks,
         };
 
-        let diaryId = existingDiary?.id;
-        if (existingDiary) {
-          await updateTeacherDiary({ id: existingDiary.id, body }).unwrap();
+        let diaryId = savedDiaryId.current ?? existingDiary?.id;
+        if (diaryId) {
+          await updateTeacherDiary({ id: diaryId, body }).unwrap();
         } else {
           const createdDiary = await createTeacherDiary(body).unwrap();
           diaryId = createdDiary.id;
         }
 
+        if (!diaryId) throw new Error('Teacher diary could not be identified after saving.');
+        savedDiaryId.current = diaryId;
+        await saveEvidence?.(diaryId);
+
         if (submit) {
-          if (!diaryId) throw new Error('Teacher diary could not be identified after saving.');
           await submitTeacherDiary({ id: diaryId }).unwrap();
         }
 
@@ -1075,10 +1080,8 @@ const LessonPlanScreen = () => {
           err?.data?.error?.message ||
           err?.detail ||
           err?.message ||
-          'Teacher diary can be submitted only against an approved lesson plan.';
-        shikshaMitraToast.error({
-          message: errorMsg,
-        });
+          'Could not save the diary. Try again.';
+        throw new Error(errorMsg);
       }
     },
     [
@@ -1802,17 +1805,19 @@ const LessonPlanScreen = () => {
         isLoading={isSavingLesson}
       />
 
-      <SubmitDiaryModal
-        key={activePlanForDiary?.id ?? 'new-teacher-diary'}
-        open={diaryModalOpen}
-        plan={activePlanForDiary}
-        existingDiary={activePlanForDiary ? getDiaryForLesson(activePlanForDiary.id) : null}
-        allowBackdated
-        maxBackdateDays={3}
-        loading={isSavingDiary}
-        onClose={() => setDiaryModalOpen(false)}
-        onSave={handleSaveDiary}
-      />
+      {diaryModalOpen && (
+        <SubmitDiaryModal
+          key={activePlanForDiary?.id ?? 'new-teacher-diary'}
+          open={diaryModalOpen}
+          plan={activePlanForDiary}
+          existingDiary={activePlanForDiary ? getDiaryForLesson(activePlanForDiary.id) : null}
+          allowBackdated
+          maxBackdateDays={3}
+          loading={isSavingDiary}
+          onClose={() => setDiaryModalOpen(false)}
+          onSave={handleSaveDiary}
+        />
+      )}
 
       <LessonDiaryDetailsDrawer
         open={detailDrawerOpen}
