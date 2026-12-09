@@ -4,13 +4,11 @@ import type { Dayjs } from 'dayjs';
 import type { RootState } from 'src/redux/store';
 
 import dayjs from 'dayjs';
+import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
 import { alpha } from '@mui/material/styles';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import LoadingButton from '@mui/lab/LoadingButton';
-import { Scrollbar } from 'src/components/scrollbar';
-import { useSelector, useDispatch } from 'react-redux';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
@@ -18,10 +16,11 @@ import { hasGrantedPermission } from 'src/utils/permissions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { academicPermissions } from 'src/constants/academic-menu';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { FormSectionCard } from 'src/components/form-section-card';
 import { datePickerToDateTimeOffset } from 'src/utils/dateConvertor';
+import { useId, useRef, useMemo, useState, useCallback } from 'react';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
-import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
+import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { useGetMyEmployeesUnderManagerQuery } from 'src/redux/hr/employeeApi';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
@@ -30,14 +29,14 @@ import { useGetHomeworkTypesQuery } from 'src/redux/academicAPI/HomeworkAssignme
 import { useUpdateHomeworkStatusMutation } from 'src/redux/academicAPI/HomeworkAssignmentApi/LearningTasksApi/homework-api';
 import {
   Box,
+  Chip,
   Stack,
   Alert,
   Paper,
   Button,
-  Divider,
   TextField,
   Typography,
-  IconButton,
+  DialogActions,
   LinearProgress,
 } from '@mui/material';
 import {
@@ -67,9 +66,9 @@ import AiLessonBuilderDrawer from './components/AiLessonBuilderDrawer';
 import { usePendingReviewCount } from './hooks/use-pending-review-count';
 import { useLessonPlanWorkspace } from './hooks/use-lesson-plan-workspace';
 import LessonDiaryDetailsDrawer from './components/LessonDiaryDetailsDrawer';
-import { LessonPlanNavigationTabs } from './components/LessonPlanNavigationTabs';
 import { initialReviewWorkspaceCriteria } from './hooks/use-review-queue-filters';
 import { canEditLessonPlan, getLessonPlanEditLockMessage } from './lessonPlanEditability';
+import { LESSON_PLAN_TABS, LessonPlanNavigationTabs } from './components/LessonPlanNavigationTabs';
 import {
   getLessonPlanTabQueryState,
   getLessonPlanTabLoadingState,
@@ -396,16 +395,12 @@ const renderDiaryStatus = (status: DiaryStatus) => {
 };
 
 const LessonPlanScreen = () => {
-  const dispatch = useDispatch();
+  const tabIds = useId();
   const { currentYear, currentMedium } = useSelector((state: RootState) => state.globalState);
   const { employee, user, permissions } = useSelector((state: RootState) => state.auth);
   const lessonPlanPermission = academicPermissions.curriculum.lessonPlan;
   const canView = hasGrantedPermission(permissions, `${lessonPlanPermission}.View`);
   const canAdd = hasGrantedPermission(permissions, `${lessonPlanPermission}.Add`);
-
-  useEffect(() => {
-    dispatch(setIsChanges(false));
-  }, [dispatch]);
 
   const { data: mySubordinates } = useGetMyEmployeesUnderManagerQuery(undefined, {
     skip: !employee?.id,
@@ -424,7 +419,10 @@ const LessonPlanScreen = () => {
     academicYearId: currentYear?.id,
     enabled: canReviewSubmissions,
   });
-  const [activeTab, setActiveTab] = useState<TabValue>('dailyTimeline');
+  const [selectedTab, setActiveTab] = useState<TabValue>('dailyTimeline');
+  const activeTab = selectedTab === 'reviewQueue' && !canReviewSubmissions
+    ? 'dailyTimeline'
+    : selectedTab;
   const activeTabQueries = getLessonPlanTabQueryState(activeTab);
   const [reviewStatusFilter, setReviewStatusFilter] = useState<ReviewStatusFilter>('pending');
   const [reviewCriteria, setReviewCriteria] = useState(initialReviewWorkspaceCriteria);
@@ -676,7 +674,10 @@ const LessonPlanScreen = () => {
     publishAt: dayjs(),
     dueAt: dayjs().add(1, 'day'),
   });
+  const [homeworkInitial, setHomeworkInitial] = useState<HomeworkFromPlanForm | null>(null);
   const [homeworkError, setHomeworkError] = useState('');
+  const [homeworkSaveMode, setHomeworkSaveMode] = useState<'draft' | 'publish' | 'schedule' | null>(null);
+  const homeworkSaveLock = useRef(false);
   const [homeworkTouched, setHomeworkTouched] = useState(false);
 
   const mediumMinDate = useMemo(() => {
@@ -831,7 +832,7 @@ const LessonPlanScreen = () => {
     };
 
     setHomeworkPlan(normalizedPlan);
-    setHomeworkForm({
+    const initialForm: HomeworkFromPlanForm = {
       homeworkTypeId: '',
       title: normalizedPlan.topic || `${normalizedPlan.subjectName} Homework`,
       description: [
@@ -847,7 +848,9 @@ const LessonPlanScreen = () => {
       submissionType: 0,
       publishAt: dayjs(),
       dueAt: dayjs().add(1, 'day'),
-    });
+    };
+    setHomeworkInitial(initialForm);
+    setHomeworkForm(initialForm);
     setHomeworkError('');
     setHomeworkTouched(false);
   }, []);
@@ -859,8 +862,9 @@ const LessonPlanScreen = () => {
   };
 
   const saveHomeworkFromPlan = async (mode: 'draft' | 'publish' | 'schedule') => {
-    if (!homeworkPlan) return;
+    if (!homeworkPlan || homeworkSaveLock.current) return;
     setHomeworkTouched(true);
+    setHomeworkError('');
 
     if (!currentMedium?.id) {
       shikshaMitraToast.error({ message: 'Academic medium is required before creating homework.' });
@@ -871,6 +875,8 @@ const LessonPlanScreen = () => {
       return;
     }
 
+    homeworkSaveLock.current = true;
+    setHomeworkSaveMode(mode);
     try {
       const response = await createHomeworkFromLessonPlan({
         id: homeworkPlan.id,
@@ -903,16 +909,29 @@ const LessonPlanScreen = () => {
               : 'Homework saved as draft successfully.',
       });
     } catch (err: any) {
-      shikshaMitraToast.error({
-        message: err?.data?.error?.message || 'Failed to create homework from lesson plan.',
-      });
+      setHomeworkError(err?.data?.error?.message || err?.message || 'Unable to save homework.');
+    } finally {
+      homeworkSaveLock.current = false;
+      setHomeworkSaveMode(null);
     }
   };
 
   const shouldScheduleHomework = Boolean(
     homeworkForm.publishAt && homeworkForm.publishAt.isAfter(dayjs())
   );
-  const isSavingHomeworkFromPlan = isCreatingHomeworkFromPlan || isPublishingHomeworkFromPlan;
+  const isSavingHomeworkFromPlan =
+    homeworkSaveMode !== null || isCreatingHomeworkFromPlan || isPublishingHomeworkFromPlan;
+  const { requestNavigation: requestHomeworkNavigation, confirmation: homeworkConfirmation } =
+    useUnsavedNavigation(
+      Boolean(homeworkPlan && JSON.stringify(homeworkForm) !== JSON.stringify(homeworkInitial)),
+      {
+        guardContextChanges: true,
+        blockNavigation: Boolean(homeworkPlan) && isSavingHomeworkFromPlan,
+        onNavigationApproved: closeHomeworkFromPlan,
+      }
+    );
+  const requestHomeworkClose = () => requestHomeworkNavigation(() => {});
+
 
   const handleSaveLesson = useCallback(
     async (form: LessonFormState, submitAfterSave: boolean) => {
@@ -1569,9 +1588,10 @@ const LessonPlanScreen = () => {
       sx={{
         display: 'flex',
         flexDirection: 'column',
-        height: 'calc(100vh - 91px)',
-        maxHeight: 'calc(100vh - 91px)',
-        overflow: 'hidden',
+        height: { md: 1 },
+        minHeight: 0,
+        minWidth: 0,
+        overflow: { md: 'hidden' },
       }}
     >
       {/* Sticky Top Header Area */}
@@ -1591,7 +1611,8 @@ const LessonPlanScreen = () => {
           variant="outlined"
           sx={{
             mb: 1,
-            p: 0.75,
+            px: 1,
+            py: 0.5,
             display: 'flex',
             alignItems: { xs: 'stretch', sm: 'center' },
             justifyContent: 'space-between',
@@ -1603,12 +1624,10 @@ const LessonPlanScreen = () => {
         >
           <LessonPlanNavigationTabs
             value={activeTab}
+            idPrefix={tabIds}
             canReviewSubmissions={canReviewSubmissions}
             pendingReviewCount={pendingReviewCount}
-            onChange={(value) => {
-              dispatch(setIsChanges(false));
-              setActiveTab(value);
-            }}
+            onChange={setActiveTab}
           />
 
           <TeachingKpiCards
@@ -1618,6 +1637,7 @@ const LessonPlanScreen = () => {
             onCardClick={(key) => {
               if (key === 'pending_approvals') {
                 if (canReviewSubmissions) {
+                  setReviewStatusFilter('pending');
                   setActiveTab('reviewQueue');
                 } else {
                   setQuickFilter('pending_approval');
@@ -1635,11 +1655,21 @@ const LessonPlanScreen = () => {
         </Paper>
       </Box>
 
-      {/* Scrollable Tab Content Area using custom Scrollbar */}
-      <Box
-        sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
-      >
-        <Scrollbar fillContent sx={{ flex: 1, minHeight: 0 }}>
+      <Box sx={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+        <Box
+          key={activeTab}
+          role="tabpanel"
+          id={`${tabIds}-${activeTab}-panel`}
+          aria-labelledby={`${tabIds}-${activeTab}-tab`}
+          sx={{
+            display: 'flex',
+            flex: 1,
+            flexDirection: 'column',
+            minHeight: 0,
+            minWidth: 0,
+            overflow: { md: activeTab === 'dailyTimeline' ? 'auto' : 'hidden' },
+          }}
+        >
           {activeTab === 'dailyTimeline' && (
             <DailyTimelineTab
               selectedDate={selectedDate}
@@ -1716,9 +1746,21 @@ const LessonPlanScreen = () => {
             />
           )}
 
+          {activeTab === 'lessonList' && quickFilter && (
+            <Box sx={{ px: 1, pb: 1 }}>
+              <Chip
+                label={QUICK_FILTER_LABELS[quickFilter]}
+                size="small"
+                onDelete={() => setQuickFilter(null)}
+              />
+            </Box>
+          )}
+
           {activeTab === 'lessonList' && (
             <CustomizableTable
               {...workspace.tableProps}
+              wrapperProps={{ sx: { flex: 1, minHeight: 0, overflow: 'hidden' } }}
+              tableContainerProps={{ sx: { height: 1 } }}
               tableId="lesson-plan-list-table"
               tableTitle={`Lesson Plans (${workspace.totalCount})`}
               data={filteredPlans}
@@ -1728,29 +1770,11 @@ const LessonPlanScreen = () => {
             />
           )}
 
-          {/* {activeTab === 'weeklyPlanner' && (
-            <WeeklyPlannerTab
-              lessonPlans={lessonPlans}
-              currentTeacherId={currentTeacherId}
-              onAddLesson={openAddLesson}
-              onEditLesson={openEditLesson}
-              onViewDetails={openDetails}
-              onSubmitDiary={openDiary}
-              onCreateHomework={openHomeworkFromPlan}
-              onMarkMissed={(plan) => {
-                shikshaMitraToast.info({
-                  message: `Mark missed for ${plan.topic} is not wired yet.`,
-                });
-              }}
-              onCopyPreviousWeek={() =>
-                shikshaMitraToast.info({ message: 'Previous week lessons copied as draft.' })
-              }
-            />
-          )} */}
-
           {activeTab === 'teacherDiary' && (
             <CustomizableTable
               {...workspace.tableProps}
+              wrapperProps={{ sx: { flex: 1, minHeight: 0, overflow: 'hidden' } }}
+              tableContainerProps={{ sx: { height: 1 } }}
               tableId="teacher-diary-tab-table"
               tableTitle="Teacher Diary"
               data={lessonPlans}
@@ -1782,7 +1806,18 @@ const LessonPlanScreen = () => {
               }}
             />
           )}
-        </Scrollbar>
+        </Box>
+        {LESSON_PLAN_TABS.filter(({ value }) =>
+          value !== activeTab && (value !== 'reviewQueue' || canReviewSubmissions)
+        ).map(({ value }) => (
+          <Box
+            key={value}
+            role="tabpanel"
+            hidden
+            id={`${tabIds}-${value}-panel`}
+            aria-labelledby={`${tabIds}-${value}-tab`}
+          />
+        ))}
       </Box>
 
       {/* Modals */}
@@ -1828,38 +1863,16 @@ const LessonPlanScreen = () => {
 
       <CustomDialog
         open={Boolean(homeworkPlan)}
-        title={
-          <Box display="flex" alignItems="center" gap={1}>
-            <Typography variant="h6" fontWeight={700}>
-              Create Homework From Lesson Plan
-            </Typography>
-            <CustomTooltip
-              arrow
-              placement="bottom-start"
-              title={
-                <Box sx={{ p: 1, maxWidth: 320 }}>
-                  <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 0.5 }}>
-                    Homework Guidance
-                  </Typography>
-                  <Typography variant="caption" display="block">
-                    Generate homework assignments directly from planned topics. Pre-fills topic and
-                    objectives, allowing you to configure submission type, deadlines, and publishing
-                    rules.
-                  </Typography>
-                </Box>
-              }
-            >
-              <IconButton size="small" color="info">
-                <Iconify icon="lucide:info" width={18} />
-              </IconButton>
-            </CustomTooltip>
-          </Box>
-        }
+        title="Create Homework From Lesson Plan"
+        titleInfo="The lesson topic and objectives prefill the homework. Review them before saving."
         maxWidth="sm"
-        handleClose={closeHomeworkFromPlan}
+        handleClose={requestHomeworkClose}
+        guardUnsavedChanges={false}
+        disableClose={isSavingHomeworkFromPlan}
       >
-        <DialogScrollContent sx={{ p: 2.5 }}>
+        <DialogScrollContent inert={isSavingHomeworkFromPlan || undefined} aria-busy={isSavingHomeworkFromPlan}>
           <Stack spacing={2}>
+            {homeworkError && <Alert severity="error">{homeworkError}</Alert>}
             {homeworkPlan && (
               <Paper
                 elevation={0}
@@ -1908,143 +1921,151 @@ const LessonPlanScreen = () => {
               </Paper>
             )}
 
-            <CustomSelect
-              label="Homework Type *"
-              options={homeworkTypeOptions}
-              isLoading={isHomeworkTypesLoading}
-              value={homeworkForm.homeworkTypeId}
-              onChange={(value) =>
-                setHomeworkForm((current) => ({
-                  ...current,
-                  homeworkTypeId: value as string,
-                }))
-              }
-              formControlProps={{ fullWidth: true }}
-              error={homeworkTouched && Boolean(homeworkFieldErrors.homeworkTypeId)}
-              helperText={homeworkTouched ? homeworkFieldErrors.homeworkTypeId : undefined}
-            />
+            <FormSectionCard title="Homework Details" icon={GlobalIcons.notebook}>
+              <Stack spacing={2}>
+                <CustomSelect
+                  label="Homework type"
+                  required
+                  options={homeworkTypeOptions}
+                  isLoading={isHomeworkTypesLoading}
+                  value={homeworkForm.homeworkTypeId}
+                  onChange={(value) =>
+                    setHomeworkForm((current) => ({
+                      ...current,
+                      homeworkTypeId: value as string,
+                    }))
+                  }
+                  formControlProps={{ fullWidth: true }}
+                  error={homeworkTouched && Boolean(homeworkFieldErrors.homeworkTypeId)}
+                  helperText={homeworkTouched ? homeworkFieldErrors.homeworkTypeId : undefined}
+                />
 
-            <TextField
-              size="small"
-              label="Homework Title *"
-              value={homeworkForm.title}
-              onChange={(event) =>
-                setHomeworkForm((current) => ({ ...current, title: event.target.value }))
-              }
-              fullWidth
-              error={homeworkTouched && Boolean(homeworkFieldErrors.title)}
-              helperText={homeworkTouched ? homeworkFieldErrors.title : undefined}
-            />
+                <TextField
+                  size="small"
+                  label="Homework title"
+                  required
+                  value={homeworkForm.title}
+                  onChange={(event) =>
+                    setHomeworkForm((current) => ({ ...current, title: event.target.value }))
+                  }
+                  fullWidth
+                  error={homeworkTouched && Boolean(homeworkFieldErrors.title)}
+                  helperText={homeworkTouched ? homeworkFieldErrors.title : undefined}
+                />
 
-            <TextField
-              size="small"
-              label="Description *"
-              value={homeworkForm.description}
-              onChange={(event) =>
-                setHomeworkForm((current) => ({ ...current, description: event.target.value }))
-              }
-              fullWidth
-              multiline
-              minRows={3}
-              error={homeworkTouched && Boolean(homeworkFieldErrors.description)}
-              helperText={homeworkTouched ? homeworkFieldErrors.description : undefined}
-            />
+                <TextField
+                  size="small"
+                  label="Description"
+                  required
+                  value={homeworkForm.description}
+                  onChange={(event) =>
+                    setHomeworkForm((current) => ({ ...current, description: event.target.value }))
+                  }
+                  fullWidth
+                  multiline
+                  minRows={3}
+                  error={homeworkTouched && Boolean(homeworkFieldErrors.description)}
+                  helperText={homeworkTouched ? homeworkFieldErrors.description : undefined}
+                />
 
-            <CustomSelect
-              label="Submission Type *"
-              options={[
-                { value: 0, label: 'Online Text' },
-                { value: 1, label: 'File Upload' },
-                { value: 2, label: 'In-Person' },
-              ]}
-              value={homeworkForm.submissionType}
-              onChange={(value) =>
-                setHomeworkForm((current) => ({
-                  ...current,
-                  submissionType: Number(value),
-                }))
-              }
-              formControlProps={{ fullWidth: true }}
-            />
+                <CustomSelect
+                  label="Submission type"
+                  required
+                  options={[
+                    { value: 0, label: 'Online Text' },
+                    { value: 1, label: 'File Upload' },
+                    { value: 2, label: 'In-Person' },
+                  ]}
+                  value={homeworkForm.submissionType}
+                  onChange={(value) =>
+                    setHomeworkForm((current) => ({
+                      ...current,
+                      submissionType: Number(value),
+                    }))
+                  }
+                  formControlProps={{ fullWidth: true }}
+                />
 
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-              <DateTimePicker
-                label="Publish Date *"
-                value={homeworkForm.publishAt}
-                onChange={(value) =>
-                  setHomeworkForm((current) => ({ ...current, publishAt: value }))
-                }
-                format="DD/MM/YYYY HH:mm"
-                ampm={false}
-                minDate={mediumMinDate}
-                maxDate={mediumMaxDate}
-                disablePast
-                slotProps={{
-                  popper: { placement: 'top-start', sx: { zIndex: 1300 } },
-                  textField: {
-                    size: 'small',
-                    fullWidth: true,
-                    error: homeworkTouched && Boolean(homeworkFieldErrors.publishAt),
-                    helperText: homeworkTouched ? homeworkFieldErrors.publishAt : undefined,
-                  },
-                }}
-              />
-              <DateTimePicker
-                label="Due Date *"
-                value={homeworkForm.dueAt}
-                onChange={(value) => setHomeworkForm((current) => ({ ...current, dueAt: value }))}
-                format="DD/MM/YYYY HH:mm"
-                ampm={false}
-                minDate={
-                  homeworkForm.publishAt && homeworkForm.publishAt.isValid()
-                    ? homeworkForm.publishAt
-                    : mediumMinDate
-                }
-                maxDate={mediumMaxDate}
-                disablePast
-                slotProps={{
-                  popper: { placement: 'top-start', sx: { zIndex: 1300 } },
-                  textField: {
-                    size: 'small',
-                    fullWidth: true,
-                    error: homeworkTouched && Boolean(homeworkFieldErrors.dueAt),
-                    helperText: homeworkTouched ? homeworkFieldErrors.dueAt : undefined,
-                  },
-                }}
-              />
-            </Stack>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                  <DateTimePicker
+                    label="Publish date"
+                    value={homeworkForm.publishAt}
+                    onChange={(value) =>
+                      setHomeworkForm((current) => ({ ...current, publishAt: value }))
+                    }
+                    format="DD/MM/YYYY HH:mm"
+                    ampm={false}
+                    minDate={mediumMinDate}
+                    maxDate={mediumMaxDate}
+                    disablePast
+                    slotProps={{
+                      popper: { placement: 'top-start', sx: { zIndex: 1300 } },
+                      textField: {
+                        size: 'small',
+                        fullWidth: true,
+                        required: true,
+                        error: homeworkTouched && Boolean(homeworkFieldErrors.publishAt),
+                        helperText: homeworkTouched ? homeworkFieldErrors.publishAt : undefined,
+                      },
+                    }}
+                  />
+                  <DateTimePicker
+                    label="Due date"
+                    value={homeworkForm.dueAt}
+                    onChange={(value) => setHomeworkForm((current) => ({ ...current, dueAt: value }))}
+                    format="DD/MM/YYYY HH:mm"
+                    ampm={false}
+                    minDate={
+                      homeworkForm.publishAt && homeworkForm.publishAt.isValid()
+                        ? homeworkForm.publishAt
+                        : mediumMinDate
+                    }
+                    maxDate={mediumMaxDate}
+                    disablePast
+                    slotProps={{
+                      popper: { placement: 'top-start', sx: { zIndex: 1300 } },
+                      textField: {
+                        size: 'small',
+                        fullWidth: true,
+                        required: true,
+                        error: homeworkTouched && Boolean(homeworkFieldErrors.dueAt),
+                        helperText: homeworkTouched ? homeworkFieldErrors.dueAt : undefined,
+                      },
+                    }}
+                  />
+                </Stack>
+              </Stack>
+            </FormSectionCard>
           </Stack>
         </DialogScrollContent>
 
-        <Divider />
-        <Stack
-          direction="row"
-          spacing={1.5}
-          justifyContent="flex-end"
-          sx={{ p: 2, bgcolor: 'background.paper' }}
-        >
+        <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
           <Button
             size="small"
             variant="outlined"
             color="inherit"
             startIcon={<Iconify icon={GlobalIcons.cancel} />}
-            onClick={closeHomeworkFromPlan}
+            onClick={requestHomeworkClose}
+            disabled={isSavingHomeworkFromPlan}
           >
             Cancel
           </Button>
-          <LoadingButton
+          <Button
             size="small"
-            variant="contained"
-            loading={isSavingHomeworkFromPlan}
+            variant="outlined"
+            color="inherit"
+            loading={homeworkSaveMode === 'draft'}
+            disabled={isSavingHomeworkFromPlan || isHomeworkTypesLoading}
             startIcon={<Iconify icon={GlobalIcons.submit} width={18} height={18} />}
             onClick={() => saveHomeworkFromPlan('draft')}
           >
-            Save Draft
-          </LoadingButton>
-          <LoadingButton
+            Save draft
+          </Button>
+          <Button
             size="small"
             variant="contained"
-            loading={isSavingHomeworkFromPlan}
+            loading={homeworkSaveMode !== null && homeworkSaveMode !== 'draft'}
+            disabled={isSavingHomeworkFromPlan || isHomeworkTypesLoading}
             startIcon={
               <Iconify
                 icon={shouldScheduleHomework ? 'solar:calendar-mark-bold' : GlobalIcons.publish}
@@ -2052,10 +2073,11 @@ const LessonPlanScreen = () => {
             }
             onClick={() => saveHomeworkFromPlan(shouldScheduleHomework ? 'schedule' : 'publish')}
           >
-            {shouldScheduleHomework ? 'Schedule Publish' : 'Publish Now'}
-          </LoadingButton>
-        </Stack>
+            {shouldScheduleHomework ? 'Schedule publish' : 'Publish now'}
+          </Button>
+        </DialogActions>
       </CustomDialog>
+      {homeworkConfirmation}
 
       <AiLessonBuilderDrawer
         open={aiDrawerOpen}

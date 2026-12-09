@@ -53,16 +53,16 @@ describe('TimelineLessonItem editability', () => {
   it('does not expose Edit for an approved plan', () => {
     const { onEditLesson } = renderPlan('Approved');
 
-    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'View' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit plan' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'View details' })).toBeInTheDocument();
     expect(onEditLesson).not.toHaveBeenCalled();
   });
 
   it('replaces Edit with Create New Plan for a rejected plan', () => {
     const { onAddLesson, onEditLesson } = renderPlan('Rejected');
 
-    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Create New Plan' }));
+    expect(screen.queryByRole('button', { name: 'Edit plan' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Create lesson plan' }));
     expect(onEditLesson).not.toHaveBeenCalled();
     expect(onAddLesson).toHaveBeenCalledWith(
       dayjs('2030-09-16'),

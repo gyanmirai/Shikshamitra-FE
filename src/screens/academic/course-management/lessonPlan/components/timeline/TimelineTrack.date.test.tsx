@@ -82,25 +82,25 @@ describe('daily timeline date navigation', () => {
     );
     const { rerender, unmount } = render(timeline('2026-09-08'));
     expect(screen.queryByText('Topic two')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Record Diary' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add diary notes' })).not.toBeInTheDocument();
     expect(screen.getByText('No lesson plan assigned to this slot')).toBeInTheDocument();
 
     rerender(timeline('2026-09-09'));
     expect(screen.getByText('Topic two')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'View' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View details' }));
     expect(onViewDetails).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         period: 'Period 4',
         plannedTime: '08:30 AM - 09:00 AM',
       })
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Record Diary' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add diary notes' }));
     expect(onSubmitDiary).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(futurePlan));
 
     ['2026-09-08', '2026-09-10'].forEach((date) => {
       rerender(timeline(date));
       expect(screen.queryByText('Topic two')).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Record Diary' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Add diary notes' })).not.toBeInTheDocument();
     });
     unmount();
   });

@@ -8,9 +8,7 @@ import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import LoadingButton from '@mui/lab/LoadingButton';
 import CustomSelect from 'src/components/custom-select';
-import CustomTooltip from 'src/components/custom-tooltip';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import React, { useRef, useMemo, useState, useEffect, useCallback } from 'react';
@@ -23,7 +21,6 @@ import {
   Button,
   Switch,
   Slider,
-  Divider,
   TextField,
   Typography,
   DialogActions,
@@ -190,7 +187,7 @@ const SubmitDiaryModal = ({
   onAiSummary,
 }: Props) => {
   const [tab, setTab] = useState<TeacherDiaryStep>('Teaching');
-  const [form, setForm] = useState<DiaryFormState>(() => {
+  const [initialForm] = useState<DiaryFormState>(() => {
     if (existingDiary) {
       return {
         lessonPlanId: existingDiary.lessonPlanId,
@@ -225,15 +222,16 @@ const SubmitDiaryModal = ({
     return defaultDiaryForm;
   });
 
-  const { currentYear, currentMedium } = useSelector((state: RootState) => state.globalState);
+  const [form, setForm] = useState(initialForm);
   const evidenceDraft = useDiaryEvidenceDraft(existingDiary?.id ?? plan?.teacherDiaryId);
+  const { currentYear, currentMedium } = useSelector((state: RootState) => state.globalState);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitLock = useRef(false);
   const errorRef = useRef<HTMLDivElement>(null);
   const busy = loading || isSubmitting;
   const { requestNavigation, confirmation } = useUnsavedNavigation(
-    open && evidenceDraft.files.length > 0,
+    open && (evidenceDraft.files.length > 0 || JSON.stringify(form) !== JSON.stringify(initialForm)),
     { guardContextChanges: true, blockNavigation: open && busy, onNavigationApproved: onClose }
   );
   const requestClose = () => requestNavigation(() => {});
@@ -253,7 +251,10 @@ const SubmitDiaryModal = ({
 
   const set = useCallback(
     <K extends keyof DiaryFormState>(key: K, value: DiaryFormState[K]) =>
-      setForm((prev) => ({ ...prev, [key]: value })),
+      {
+      setForm((prev) => ({ ...prev, [key]: value }));
+      setError('');
+    },
     []
   );
 
@@ -358,32 +359,11 @@ const SubmitDiaryModal = ({
       <CustomDialog
         open={open}
         handleClose={requestClose}
-        disableClose={busy}
         guardUnsavedChanges={false}
-        title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center" component="span" sx={{ fontWeight: 'normal' }}>
-            <Box component="span" sx={{ fontWeight: 700, fontSize: '1.15rem' }}>
-              {existingDiary ? 'Edit Teacher Diary' : 'Submit Teacher Diary'}
-            </Box>
-            <CustomTooltip
-              arrow
-              placement="right"
-              title="Record actual classroom coverage, student responses, teacher reflections, and attach evidence."
-            >
-              <Iconify
-                icon={GlobalIcons.info}
-                sx={{ color: 'text.secondary', cursor: 'pointer' }}
-                width={16}
-                height={16}
-              />
-            </CustomTooltip>
-            {form.isBackdated && (
-              <Label color="warning" variant="soft" startIcon={<Iconify icon={GlobalIcons.history} />}>
-                Backdated
-              </Label>
-            )}
-          </Box>
-        }
+        disableClose={busy}
+        title={existingDiary ? 'Edit Teacher Diary' : 'Submit Teacher Diary'}
+        titleInfo="Record what was taught, how students responded, and what to follow up next time."
+        titleStatus={form.isBackdated && <Label color="warning">Backdated</Label>}
         maxWidth="md"
         hasForm
       >
@@ -400,7 +380,7 @@ const SubmitDiaryModal = ({
           disabled={busy}
         />
 
-        <DialogScrollContent onSubmit={() => handleSave(true)}>
+        <DialogScrollContent inert={busy || undefined} aria-busy={busy}>
           <Stack
             spacing={1}
             role="tabpanel"
@@ -712,8 +692,7 @@ const SubmitDiaryModal = ({
         </DialogScrollContent>
 
         {/* Dialog Action Footer - Fixed at bottom outside scroll area */}
-        <Divider />
-        <DialogActions sx={{ p: 2, justifyContent: 'space-between', bgcolor: 'background.paper', boxShadow: 'var(--shadows-10)' }}>
+        <DialogActions sx={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
           <Stack direction="row" spacing={1}>
             <Button
               size="small"
@@ -748,12 +727,13 @@ const SubmitDiaryModal = ({
               size="small"
               variant="outlined"
               startIcon={<Iconify icon={GlobalIcons.cancel} />}
-              onClick={requestClose}
+              color="inherit"
               disabled={busy}
+              onClick={requestClose}
             >
               Cancel
             </Button>
-            <LoadingButton
+            <Button
               size="small"
               variant="contained"
               loading={busy}
@@ -761,11 +741,10 @@ const SubmitDiaryModal = ({
               onClick={() => handleSave(true)}
             >
               Submit
-            </LoadingButton>
+            </Button>
           </Stack>
         </DialogActions>
       </CustomDialog>
-
       {confirmation}
     </>
   );

@@ -25,9 +25,9 @@ beforeEach(async () => {
 
 describe('lesson plan API validation feedback', () => {
   it.each([
-    ['create', 'Draft'],
+    ['create', 'Save draft'],
     ['create', 'Submit'],
-    ['update', 'Draft'],
+    ['update', 'Save draft'],
     ['update', 'Submit'],
   ] as const)(
     'maps both field errors on %s / %s and permits a corrected retry',
@@ -113,9 +113,9 @@ describe('lesson plan API validation feedback', () => {
         });
       },
     });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Draft' })).toBeEnabled());
-    fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     expect(await screen.findByText('This period already has a lesson plan.')).toBeVisible();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Draft' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled());
   });
 });

@@ -12,8 +12,8 @@ beforeEach(prepareReviewNetwork);
 
 describe('review comment requirements remain unchanged', () => {
   it.each([
-    ['Request changes', 'Submit Request', 'Please describe the changes required.'],
-    ['Reject', 'Confirm Reject', 'Rejection reason is required.'],
+    ['Request changes', 'Request changes', 'Please describe the changes required.'],
+    ['Reject', 'Reject', 'Rejection reason is required.'],
   ])('%s still requires a non-whitespace comment', async (action, submitLabel, requiredMessage) => {
     const mutation = vi.fn(() => HttpResponse.json({}));
     mswServer.use(http.post(`${reviewUrl}/:action`, mutation));
@@ -22,7 +22,7 @@ describe('review comment requirements remain unchanged', () => {
     const dialog = within(await screen.findByRole('dialog'));
     fireEvent.click(dialog.getByRole('button', { name: submitLabel }));
     expect(dialog.getByText(requiredMessage)).toBeInTheDocument();
-    const comment = dialog.getByRole('textbox', { name: 'Review Remarks / Comments' });
+    const comment = dialog.getByRole('textbox', { name: 'Review remarks' });
     fireEvent.change(comment, { target: { value: ' \n\t ' } });
     fireEvent.keyDown(comment, { key: 'Enter', ctrlKey: true });
     expect(dialog.getByText(requiredMessage)).toBeInTheDocument();
@@ -41,7 +41,7 @@ describe('review comment requirements remain unchanged', () => {
     renderReviewQueue();
     fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
     const dialog = within(await screen.findByRole('dialog'));
-    fireEvent.click(dialog.getByRole('button', { name: 'Confirm Approve' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(payloads).toEqual([{ comment: '' }]);
   });

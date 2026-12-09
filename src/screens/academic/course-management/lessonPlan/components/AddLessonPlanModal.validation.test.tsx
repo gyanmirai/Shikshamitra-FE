@@ -21,11 +21,11 @@ beforeEach(async () => {
 
 describe('lesson plan descriptive field limits', () => {
   it.each([
-    ['Draft', 'Topic *', 'topic', 256],
-    ['Submit', 'Topic *', 'topic', 256],
-    ['Draft', 'Learning Objective', 'learningObjective', 1024],
+    ['Save draft', 'Topic', 'topic', 256],
+    ['Submit', 'Topic', 'topic', 256],
+    ['Save draft', 'Learning Objective', 'learningObjective', 1024],
     ['Submit', 'Learning Objective', 'learningObjective', 1024],
-    ['Draft', 'Resources Required', 'resourcesRequired', 512],
+    ['Save draft', 'Resources Required', 'resourcesRequired', 512],
     ['Submit', 'Resources Required', 'resourcesRequired', 512],
   ] as const)('blocks %s when %s contains oversized data', async (action, label, field, limit) => {
     const onSave = vi.fn();
@@ -56,14 +56,14 @@ describe('lesson plan descriptive field limits', () => {
   it('allows both descriptions at their exact limits in the same draft', async () => {
     const onSave = vi.fn();
     renderProgressModal({ onSave });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Draft' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled());
     fireEvent.change(screen.getByRole('textbox', { name: 'Learning Objective' }), {
       target: { value: 'a'.repeat(1024) },
     });
     fireEvent.change(screen.getByRole('textbox', { name: 'Resources Required' }), {
       target: { value: 'b'.repeat(512) },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({
         learningObjective: 'a'.repeat(1024),
