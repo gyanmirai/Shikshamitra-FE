@@ -238,7 +238,7 @@ const ConcessionTypeForm: React.FC<IConcessionTypeFormProps> = ({
             flex: 1,
             minHeight: 0,
             bgcolor: 'background.neutral',
-            '& .simplebar-content': { p: { xs: 2, sm: 3 } },
+            p: { xs: 2, sm: 3 },
           }}
         >
           <FormBusyRegion busy={isSubmitting} label="Saving concession type…">
@@ -361,7 +361,7 @@ const ConcessionTypeForm: React.FC<IConcessionTypeFormProps> = ({
                               <Paper
                                 variant="outlined"
                                 sx={{
-                                  p: 1.5,
+                                  p: { xs: 1.5, sm: 2 },
                                   minWidth: 0,
                                   bgcolor: 'background.neutral',
                                   borderRadius: 2,
@@ -755,7 +755,6 @@ const ConcessionTypeForm: React.FC<IConcessionTypeFormProps> = ({
                 ].filter(Boolean)
               : ['Existing concession requests']
           }
-          impactDetails="Future requests use the new version. Updating existing uses also refreshes the type name shown on eligible requests. Submitted and decided requests retain their recorded name, evidence, and amounts."
           canUpdateExisting={canUpdateExistingUses}
           unavailableMessage="There are no concession requests you can update in your scope."
           requireReason

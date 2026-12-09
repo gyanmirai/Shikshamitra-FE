@@ -46,6 +46,7 @@ import {
   useRestorePaymentTermMutation,
   useLazyGetPaymentTermByIdQuery,
 } from 'src/redux/finance/paymentTerm';
+import { FINANCE_ARCHIVE_AUDIT_NOTE } from 'src/screens/finance/components/finance-archive';
 
 import PaymentTermForm from './Components/PaymentTermForm';
 import { getCloneAcademicYears } from './cloneAcademicYears';
@@ -263,10 +264,13 @@ const PaymentTerm = () => {
   }, [fetchPaymentTermById, publishTarget, publishVersion]);
 
   const handleArchiveConfirm = useCallback(
-    async (reason: string) => {
+    async () => {
       if (!archiveTarget) return;
 
-      await archivePaymentTerm({ paymentTermId: archiveTarget.id, body: { reason } }).unwrap();
+      await archivePaymentTerm({
+        paymentTermId: archiveTarget.id,
+        body: { reason: FINANCE_ARCHIVE_AUDIT_NOTE },
+      }).unwrap();
       shikshaMitraToast.success({ message: `Payment term "${archiveTarget.name}" archived successfully.` });
       setArchiveTarget(null);
     },

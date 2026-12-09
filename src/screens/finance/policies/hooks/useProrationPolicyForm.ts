@@ -2,7 +2,6 @@
 
 import type { RootState } from 'src/redux/store';
 import type { PolicyVersionChoice } from 'src/redux/finance/policyVersionImpact';
-import type { PolicyVersionReviewRequest } from '../components/PolicyVersionReview';
 import type { ProrationPolicySavePayload } from 'src/redux/finance/prorationPolicy';
 
 import * as Yup from 'yup';
@@ -23,8 +22,8 @@ import {
   useUpdateProrationPolicyMutation,
 } from 'src/redux/finance/prorationPolicy';
 
-import { prorationPolicyPrerequisites } from '../utils/policy-prerequisites';
 import { willBecomeDefaultAutomatically } from '../utils/policy-default';
+import { prorationPolicyPrerequisites } from '../utils/policy-prerequisites';
 import { useRefreshFinancePrerequisites } from '../../hooks/useRefreshFinancePrerequisites';
 import {
   isProratedRule,
@@ -37,6 +36,7 @@ import {
   DUPLICATE_POLICY_NAME_MESSAGE,
 } from '../utils/policy-name';
 
+import type { PolicyVersionReviewRequest } from '../components/PolicyVersionReview';
 import type {
   IProrationPolicy,
   IFinancePolicyRow,
@@ -154,7 +154,7 @@ function getInitialValues(
     concurrencyStamp: policy?.concurrencyStamp ?? row?.concurrencyStamp ?? null,
     changeReason: '',
     policyType: 'proration',
-    feeHeadRules: buildFeeHeadRules(feeHeads, existingRules),
+    feeHeadRules: editData?.id ? existingRules : buildFeeHeadRules(feeHeads, existingRules),
   };
 }
 
@@ -449,7 +449,6 @@ export function useProrationPolicyForm({
           id: editData.id,
           name: normalizePolicyName(values.policyName),
           version: policyDetails?.version ?? editData.version,
-          active: values.status === 'Active',
           save,
         });
       } else {
@@ -459,7 +458,7 @@ export function useProrationPolicyForm({
   });
 
   useEffect(() => {
-    if (!feeHeads.length || isPolicyLoading) return;
+    if (editData?.id || !feeHeads.length || isPolicyLoading) return;
     const rebuilt = buildFeeHeadRules(feeHeads, formik.values.feeHeadRules);
     const currentIds = formik.values.feeHeadRules.map((rule) => rule.feeHeadId).join(',');
     const rebuiltIds = rebuilt.map((rule) => rule.feeHeadId).join(',');

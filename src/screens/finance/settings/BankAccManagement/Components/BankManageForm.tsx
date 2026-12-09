@@ -446,7 +446,6 @@ const BankAccountForm: React.FC<IBankAccountFormProps> = ({ open, onClose, editD
           canUpdateExisting={updateCount > 0 && !!token}
           requireReason
           reasonTarget="existing uses"
-          impactDetails="Future use keeps existing register labels. Updating existing uses shows the new bank name on eligible manual income and expense entries. Payment evidence keeps its original bank details."
           unavailableMessage={
             pendingFormValues.bankName.trim() === editData.bankName
               ? 'Change the bank name to refresh existing register labels.'

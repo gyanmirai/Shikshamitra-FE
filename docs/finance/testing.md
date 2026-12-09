@@ -701,9 +701,9 @@ repeated clone-code uniqueness, normalized names, and Status ordering before pag
 Existing historical duplicate records are preserved; no reconciliation migration is included.
 
 Run the Payment Term version dialog with `e2e/finance/payment-term-version.config.ts`.
-The fixture checks cancellation, both save choices, reason validation, and a published-only use
-on desktop and mobile. The real Collection Policy browser scenario in `e2e/collection-policy-real`
-checks that an edit revises an eligible published fee structure after it was used for an assignment.
+The fixture checks cancellation and the future-use save on desktop and mobile.
+The real Collection Policy browser scenario in `e2e/collection-policy-real` checks that an edit
+creates a version for future use and keeps the existing published fee structure.
 
 ## Finance list and request regressions
 

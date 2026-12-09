@@ -246,7 +246,7 @@ describe('Charge category approval configuration', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Update' }));
       const dialog = await screen.findByRole('dialog');
       expect(within(dialog).getByText(usage)).toBeVisible();
-      expect(within(dialog).getByText(copy, { exact: false })).toBeVisible();
+      expect(within(dialog).queryByText(copy, { exact: false })).not.toBeInTheDocument();
       const apply = within(dialog).getByRole('button', {
         name: 'Create version and update existing uses',
       });

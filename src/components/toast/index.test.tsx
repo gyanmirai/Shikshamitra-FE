@@ -1,7 +1,10 @@
 import { it, vi, expect, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, within, fireEvent } from '@testing-library/react';
 
 import { shikshaMitraToast } from './index';
+import { defaultToastPreferences } from './toast-preferences';
+import { NotificationDialogHost } from './notification-dialog';
+import { setActiveToastPreferences } from './toast-preferences-store';
 
 const { toast } = vi.hoisted(() => ({ toast: { custom: vi.fn(), dismiss: vi.fn() } }));
 
@@ -9,7 +12,30 @@ vi.mock('sonner', () => ({ toast }));
 
 beforeEach(() => {
   shikshaMitraToast.dismiss();
+  setActiveToastPreferences(defaultToastPreferences);
   toast.custom.mockReset().mockReturnValue('toast-id');
+});
+
+it('applies separate severity settings through the shared feedback entry points', () => {
+  setActiveToastPreferences({
+    ...defaultToastPreferences,
+    error: { presentation: 'dialog', dialogButtonMode: 'ok-only' },
+    success: { toastPosition: 'top-end', toastButtonMode: 'cancel-only' },
+  });
+
+  render(<NotificationDialogHost />);
+  act(() => shikshaMitraToast.error({ message: 'Student could not be updated.' }));
+  expect(toast.custom).not.toHaveBeenCalled();
+  const dialog = screen.getByRole('dialog', { name: 'Error' });
+  expect(within(dialog).getByText('Student could not be updated.')).toBeVisible();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'OK' }));
+
+  shikshaMitraToast.success({ message: 'Report exported.' });
+  const [renderToast, options] = toast.custom.mock.calls[0];
+  expect(options.position).toBe('top-right');
+  render(renderToast('toast-id'));
+  expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'OK' })).not.toBeInTheDocument();
 });
 
 it.each(['error', 'success', 'warning', 'info'] as const)(
@@ -50,6 +76,10 @@ it.each(['error', 'success', 'warning', 'info'] as const)(
 it.each(['error', 'success', 'warning'] as const)(
   'renders compact %s toasts with a dismiss icon and no acknowledgement buttons',
   (severity) => {
+    setActiveToastPreferences({
+      ...defaultToastPreferences,
+      [severity]: { presentation: 'dialog' },
+    });
     shikshaMitraToast[severity]({ message: 'Admission cycle update', compact: true });
     const [renderToast] = toast.custom.mock.calls[0];
     render(renderToast('toast-id'));

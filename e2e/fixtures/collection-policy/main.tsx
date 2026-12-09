@@ -12,7 +12,11 @@ import CollectionLateFeeSection from 'src/screens/finance/policies/components/co
 import CollectionSummaryPanel from 'src/screens/finance/policies/components/collection/CollectionSummaryPanel';
 import { useCollectionPolicyForm } from 'src/screens/finance/policies/hooks/useCollectionPolicyForm';
 const store = configureStore({
-  reducer: { globalState: () => ({ currentYear: { id: 'synthetic-year', name: '2026–27' } }) },
+  reducer: {
+    globalState: () => ({ currentYear: { id: 'synthetic-year', name: '2026–27' } }),
+    auth: () => ({ permissions: [] }),
+    confirmPopup: () => ({ isChanges: false }),
+  },
 });
 const saved = {
   id: 'saved-policy',

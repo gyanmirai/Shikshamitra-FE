@@ -116,6 +116,17 @@ describe('collection policy drawer sessions', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('locks payment priority and receipts when editing a saved policy', () => {
+    const editData = { id: 'policy-1', policyName: 'Saved policy', status: 'Draft' } as IFinancePolicyRow;
+    render(<CollectionPolicyDrawer open onClose={vi.fn()} editData={editData} />);
+
+    expect(screen.getByLabelText('Policy name')).toBeEnabled();
+    expect(screen.getByRole('combobox', { name: 'Prioritize automatic payments by' }))
+      .toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('combobox', { name: 'Receipts for fees and charges' }))
+      .toHaveAttribute('aria-disabled', 'true');
+  });
+
   it.each(['Close drawer', 'Cancel form'])(
     'discards all draft values after %s and reopens cleanly',
     async (closeAction) => {

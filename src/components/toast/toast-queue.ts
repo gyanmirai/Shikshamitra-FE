@@ -3,6 +3,7 @@ type ToastId = string | number;
 type Entry = {
   id: ToastId;
   scope?: string;
+  stackKey?: string;
   dedupeKey?: string;
   actionPath?: string;
   show: () => void;
@@ -34,9 +35,11 @@ export function createToastQueue(initialLimit: number, maxWaiting = 20) {
 
   return {
     add(entry: Entry) {
-      const stack = stacks.get(entry.scope) ?? { visible: [], waiting: [] };
+      const key = entry.stackKey ?? entry.scope;
+      const stack = stacks.get(key) ?? { visible: [], waiting: [] };
       const duplicate = [...stack.visible, ...stack.waiting].find(
-        (item) => item.id === entry.id || (entry.dedupeKey && item.dedupeKey === entry.dedupeKey)
+        (item) => item.id === entry.id ||
+          (item.scope === entry.scope && entry.dedupeKey && item.dedupeKey === entry.dedupeKey)
       );
       if (duplicate) return duplicate.id;
       if (stack.waiting.length >= maxWaiting) {
@@ -44,7 +47,7 @@ export function createToastQueue(initialLimit: number, maxWaiting = 20) {
         if (discard === -1) return entry.id;
         stack.waiting.splice(discard, 1);
       }
-      stacks.set(entry.scope, stack);
+      stacks.set(key, stack);
       stack.waiting.push(entry);
       advance(stack);
       return entry.id;

@@ -2,7 +2,6 @@ import type { AlertProps } from '@mui/material/Alert';
 
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Button from '@mui/material/Button';
 import { styled } from '@mui/material/styles';
 import COLORS from 'src/theme/core/colors.json';
 import { Iconify } from 'src/components/iconify';
@@ -11,6 +10,7 @@ import Typography from '@mui/material/Typography';
 import { stylesMode } from 'src/theme/styles/utils';
 import { useState, useSyncExternalStore } from 'react';
 import Alert, { alertClasses } from '@mui/material/Alert';
+import Button, { buttonClasses } from '@mui/material/Button';
 
 import { useToastTimeout } from './use-toast-timeout';
 import { createToastLifecycle } from './toast-lifecycle';
@@ -18,11 +18,28 @@ import { getToastPresentation, defaultToastPreferences } from './toast-preferenc
 
 import type { ToastButtonMode } from './toast-preferences';
 
-const ToastAlert = styled(Alert)({
+const ToastAlert = styled(Alert)(({ theme }) => ({
   [`${stylesMode.light}.${alertClasses.filled}.${alertClasses.colorWarning}`]: {
     backgroundColor: COLORS.toast.warningLightBackground,
+    boxShadow: theme.shadows[2],
+    [`& .${alertClasses.icon}`]: { color: (theme.vars ?? theme).palette.warning.dark },
   },
-});
+  [`& .${alertClasses.action}`]: {
+    paddingInlineStart: theme.spacing(1),
+  },
+  [theme.breakpoints.down('sm')]: {
+    [`&:has(> .${alertClasses.action} .${buttonClasses.root})`]: {
+      flexWrap: 'wrap',
+      [`& .${alertClasses.message}`]: { flex: '1 1 0%' },
+      [`& .${alertClasses.action}`]: {
+        flexBasis: '100%',
+        justifyContent: 'flex-end',
+        marginInline: 0,
+        paddingInlineStart: 0,
+      },
+    },
+  },
+}));
 
 export type ToastAction = {
   prompt: string;
@@ -85,31 +102,42 @@ export function ToastCard({
         <Stack
           direction="row"
           useFlexGap
-          spacing={0.25}
-          sx={{ flexWrap: 'wrap', alignItems: 'center' }}
+          spacing={0.5}
+          sx={{ flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end' }}
         >
           {alertProps?.action}
-          {ok && (
-            <Button size="small" color="inherit" disabled={working} onClick={handleOk}>
-              {working ? 'Working…' : state === 'failed' ? 'Retry' : 'OK'}
-            </Button>
-          )}
-          {cancel && (
-            <Button size="small" color="inherit" disabled={working} onClick={dismissFromButton}>
-              Cancel
-            </Button>
-          )}
-          {close && (
-            <IconButton
-              size="small"
-              color="inherit"
-              aria-label="Dismiss notification"
-              disabled={working}
-              onClick={dismissFromButton}
-            >
-              <Iconify icon="mdi:close" width={18} />
-            </IconButton>
-          )}
+          <Stack
+            direction="row"
+            alignItems="center"
+            spacing={0.5}
+            useFlexGap
+            sx={{
+              flexShrink: 0,
+              [`& > .${buttonClasses.root}`]: { minWidth: 44, px: 1, whiteSpace: 'nowrap' },
+            }}
+          >
+            {ok && (
+              <Button size="small" color="inherit" disabled={working} onClick={handleOk}>
+                {working ? 'Working…' : state === 'failed' ? 'Retry' : 'OK'}
+              </Button>
+            )}
+            {cancel && (
+              <Button size="small" color="inherit" disabled={working} onClick={dismissFromButton}>
+                Cancel
+              </Button>
+            )}
+            {close && (
+              <IconButton
+                size="small"
+                color="inherit"
+                aria-label="Dismiss notification"
+                disabled={working}
+                onClick={dismissFromButton}
+              >
+                <Iconify icon="mdi:close" width={18} />
+              </IconButton>
+            )}
+          </Stack>
         </Stack>
       }
     >

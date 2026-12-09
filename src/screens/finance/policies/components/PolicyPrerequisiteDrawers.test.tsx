@@ -6,6 +6,8 @@ import RefundPolicyDrawer from './RefundPolicyDrawer';
 import ProrationPolicyDrawer from './ProrationPolicyDrawer';
 import CollectionPolicyDrawer from './CollectionPolicyDrawer';
 
+import type { IFinancePolicyRow } from '../types/finance-policy.types';
+
 const state = vi.hoisted(() => ({
   submit: vi.fn(),
   close: vi.fn(),
@@ -35,11 +37,12 @@ vi.mock('src/screens/finance/components/FinancePrerequisiteState', () => ({
 }));
 vi.mock('src/components/scrollbar', () => ({ Scrollbar: ({ children }: any) => children }));
 vi.mock('src/components/custom-select', () => ({
-  default: ({ name, label, value, onChange, options, multiple }: any) => (
+  default: ({ name, label, value, onChange, options, multiple, disabled }: any) => (
     <select
       aria-label={label}
       name={name}
       multiple={multiple}
+      disabled={disabled}
       value={value}
       onChange={(event) =>
         onChange(
@@ -58,12 +61,22 @@ vi.mock('src/components/custom-select', () => ({
   ),
 }));
 vi.mock('src/components/confirm-dialog', () => ({ ConfirmDialog: () => null }));
+vi.mock('src/redux/finance/financeRoutingApi', () => ({
+  useGetFinanceRoutingOptionsQuery: () => ({
+    currentData: {
+      expenseCategories: [{ id: 'refund-expense', label: 'Refunds' }],
+      bankAccounts: [{ id: 'school-bank', label: 'School bank' }],
+    },
+  }),
+}));
 vi.mock('./FinancePolicyDrawerHeader', () => ({ default: ({ title }: any) => <h2>{title}</h2> }));
 vi.mock('../hooks/useProrationValidationFocus', () => ({ useProrationValidationFocus: () => {} }));
 const hookState = () => ({
   formik: {
     values: state.values,
     initialValues: {},
+    touched: {},
+    errors: {},
     isSubmitting: false,
     setFieldValue: state.setFieldValue,
   },
@@ -140,6 +153,7 @@ describe('policy prerequisite drawers', () => {
       status: 'Draft',
       academicYearId: 'year',
       feeHeadScope: 'SelectedFeeHeads',
+      applicableFeeHeadIds: ['tuition'],
       allowedPayoutMethods: ['Cash'],
       enableLateFee: true,
       feeHeadRules: [],
@@ -187,6 +201,38 @@ describe('policy prerequisite drawers', () => {
     render(<CollectionPolicyDrawer open onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('switch', { name: 'Enable late fee charges' }));
     expect(state.setFieldValue).toHaveBeenCalledWith('enableLateFee', false);
+    expect(screen.getByLabelText('Status')).toBeEnabled();
+  });
+
+  it('locks refund scope and payment methods during a blocked edit', () => {
+    const editData = { id: 'policy-1', status: 'Draft' } as IFinancePolicyRow;
+    render(<RefundPolicyDrawer open onClose={vi.fn()} editData={editData} />);
+    expect(screen.getByLabelText('Refundable fee heads')).toBeDisabled();
+    expect(screen.getByLabelText('Payment methods')).toBeDisabled();
+    expect(screen.getByLabelText('Status')).toBeEnabled();
+  });
+
+  it('locks refund eligibility and accounting when editing a saved policy', () => {
+    state.requirements = [];
+    state.values.allowedPayoutMethods = ['Cash', 'Cheque'];
+    state.values.expenseCategoryId = 'refund-expense';
+    state.values.defaultPayingBankAccountId = 'school-bank';
+    const editData = { id: 'policy-1', status: 'Draft' } as IFinancePolicyRow;
+    render(<RefundPolicyDrawer open onClose={vi.fn()} editData={editData} />);
+
+    expect(screen.getByLabelText('Refundable fee heads')).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: /applicable fee heads/i })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: 'Include paid charges' })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: 'Include paid late fees' })).toBeDisabled();
+    expect(screen.getByLabelText('Payment methods *')).toBeDisabled();
+    expect(screen.getByLabelText('Expense category')).toBeDisabled();
+    expect(screen.getByLabelText('Default paying bank account')).toBeDisabled();
+  });
+
+  it('locks the late-fee switch during a blocked collection edit', () => {
+    const editData = { id: 'policy-1', status: 'Draft' } as IFinancePolicyRow;
+    render(<CollectionPolicyDrawer open onClose={vi.fn()} editData={editData} />);
+    expect(screen.getByRole('switch', { name: 'Enable late fee charges' })).toBeDisabled();
     expect(screen.getByLabelText('Status')).toBeEnabled();
   });
 });

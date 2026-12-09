@@ -1,10 +1,11 @@
 import { vi, it, expect } from 'vitest';
-import { render, screen, within, fireEvent } from '@testing-library/react';
+import { render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import { ThemeProvider } from '@mui/material/styles';
 
 import { createTheme } from 'src/theme/create-theme';
 import { useBoolean } from 'src/hooks/use-boolean';
+import { financePermissions } from 'src/constants/finance-menu';
 import { defaultSettings } from 'src/components/settings';
 
 import FeeCategoryTable from './FeeCategoryTable';
@@ -13,21 +14,32 @@ const query = vi.hoisted(() => ({
   currentData: {
     totalCount: 1,
     items: [
-      { id: 'category-1', name: 'Academic fees', isActive: true, feeHeads: [], totalFeeHeads: 0 },
+      { id: 'category-1', name: 'Academic fees', isActive: true, isUsedInDownstream: true, feeHeads: [], totalFeeHeads: 0 },
     ],
   },
   isLoading: false,
   isFetching: false,
 }));
+const { patchCategory } = vi.hoisted(() => ({
+  patchCategory: vi.fn(() => ({ unwrap: async () => ({}) })),
+}));
 
 vi.mock('react-redux', () => ({
   useDispatch: () => vi.fn(),
   useSelector: (select: (state: unknown) => unknown) =>
-    select({ globalState: { currentYear: { id: 'year-1' } }, auth: { permissions: [] } }),
+    select({
+      globalState: { currentYear: { id: 'year-1' } },
+      confirmPopup: { isChanges: false },
+      auth: {
+        permissions: Object.values(financePermissions.fees.settings.feeCategoryActions).map(
+          (name) => ({ name, isGranted: true })
+        ),
+      },
+    }),
 }));
 
 vi.mock('src/redux/customQueryAndMutation', () => ({
-  default: ({ type }: { type: string }) => (type === 'query' ? query : [vi.fn(), {}]),
+  default: ({ type }: { type: string }) => (type === 'query' ? query : [patchCategory, {}]),
 }));
 
 vi.mock('src/redux/feeCategory/feeCategoryApi', () => ({
@@ -57,6 +69,28 @@ function FeeCategoriesFixture() {
     </ThemeProvider>
   );
 }
+
+it('can archive a referenced fee category with the future-use confirmation', async () => {
+  render(<FeeCategoriesFixture />);
+  fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+
+  const dialog = within(screen.getByRole('dialog', { name: 'Archive Fee Category?' }));
+  expect(dialog.getByRole('region', { name: 'scrollable content' })).toHaveTextContent(
+    /^Academic fees will be unavailable for future use\.$/
+  );
+  expect(dialog.queryByRole('textbox')).not.toBeInTheDocument();
+  fireEvent.click(dialog.getByRole('button', { name: 'Archive' }));
+
+  await waitFor(() =>
+    expect(patchCategory).toHaveBeenCalledExactlyOnceWith({
+      id: 'category-1',
+      body: {
+        isActive: false,
+        deactivationReason: 'Archived through Finance settings (automatic audit note).',
+      },
+    })
+  );
+});
 
 it('shows fee category headers and the Columns menu in the same order', () => {
   const expected = ['Category name', 'Mapped fee heads', 'Description', 'Status', 'Actions'];

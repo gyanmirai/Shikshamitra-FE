@@ -22,18 +22,19 @@ import {
 
 import { defaultToastPreferences } from './toast-preferences';
 import { shikshaMitraToast, clearPreviousRouteToastActions } from './index';
+import { getLoginToastPreferences, rememberLoginErrorDialog } from './login-error-preference';
 import { setActiveToastPreferences, createToastPreferencesStore } from './toast-preferences-store';
 
-import type { ToastPreferences } from './toast-preferences';
+import type { NotificationPatch, NotificationPreferences } from './toast-preferences';
 
 type ContextValue = {
-  preferences: ToastPreferences;
+  preferences: NotificationPreferences;
   available: boolean;
   loading: boolean;
   loadFailed: boolean;
   saving: boolean;
   saveFailed: boolean;
-  update: (patch: Partial<ToastPreferences>) => void;
+  update: (patch: NotificationPatch) => void;
   retryLoad: () => void;
   retrySave: () => void;
 };
@@ -54,6 +55,7 @@ export const useToastPreferences = () => useContext(ToastPreferencesContext);
 
 export function ToastPreferencesProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const isLogin = pathname === '/login' || pathname === '/login/';
   const profile = useSelector((state: RootState) =>
     state.auth.isAuthenticated ? state.auth.user : null
   ) as { sub?: string; tenantid?: string } | null;
@@ -72,20 +74,26 @@ export function ToastPreferencesProvider({ children }: { children: React.ReactNo
   const store = useMemo(
     () =>
       createToastPreferencesStore(
-        async (patch) => {
+        async ({ position, buttonMode, displayTimeMs, ...notifications }) => {
           if (!owner) throw new Error('No signed-in account.');
-          const response = await save({ owner, toast: patch }).unwrap();
-          return response.toast;
+          const toast = { position, buttonMode, displayTimeMs };
+          const legacyPatch = Object.values(toast).some((value) => value !== undefined) ? toast : undefined;
+          const response = await save({
+            owner,
+            toast: legacyPatch,
+            notifications: Object.keys(notifications).length ? notifications : undefined,
+          }).unwrap();
+          return { ...response.toast, ...response.notifications };
         },
         async () => {
           if (!owner) throw new Error('No signed-in account.');
           const response = await reload(owner).unwrap();
-          return response.toast;
+          return { ...response.toast, ...response.notifications };
         }
       ),
     [owner, reload, save]
   );
-  const { preferences, failed, saving } = useSyncExternalStore(
+  const { preferences, savedPreferences, failed, saving } = useSyncExternalStore(
     store.subscribe,
     store.snapshot,
     store.snapshot
@@ -93,14 +101,21 @@ export function ToastPreferencesProvider({ children }: { children: React.ReactNo
   const previousOwner = useRef(owner);
 
   useLayoutEffect(() => {
-    if (currentData) store.hydrate(currentData.toast);
+    if (currentData) store.hydrate({ ...currentData.toast, ...currentData.notifications });
   }, [currentData, store]);
 
   useLayoutEffect(() => {
     if (previousOwner.current && previousOwner.current !== owner) shikshaMitraToast.dismiss();
     previousOwner.current = owner;
-    setActiveToastPreferences(preferences);
-  }, [owner, preferences]);
+    setActiveToastPreferences(!owner && isLogin ? getLoginToastPreferences() : savedPreferences);
+  }, [owner, savedPreferences, isLogin]);
+
+  useLayoutEffect(() => {
+    // Each account store starts with the shared defaults until the server confirms preferences.
+    if (owner && savedPreferences !== defaultToastPreferences) {
+      rememberLoginErrorDialog(savedPreferences);
+    }
+  }, [owner, savedPreferences]);
 
   useLayoutEffect(() => {
     if (pathname) clearPreviousRouteToastActions(pathname);

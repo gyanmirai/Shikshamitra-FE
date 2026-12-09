@@ -6,7 +6,6 @@ import type {
 import { useRef } from 'react';
 import { useGetTransactionCategoryVersionImpactQuery } from 'src/redux/finance/transactionCategoryVersions';
 
-import { usageCount } from './FinanceLifecycleImpact';
 import { FinanceVersionImpactDialog } from './FinanceVersionImpactDialog';
 
 interface TransactionCategoryVersionDialogProps {
@@ -43,11 +42,6 @@ export function TransactionCategoryVersionDialog({
       saving={saving}
       requireReason
       reasonTarget="existing uses"
-      impactDetails={[
-        'Future use keeps saved transaction labels and category links.',
-        count > 0 ? `Updating existing uses shows the revised name on ${usageCount(count, `${kind} transaction`)}.` : '',
-        'Recorded amounts, category versions, and accounting stay as saved.',
-      ].filter(Boolean).join(' ')}
       unavailableMessage="There are no eligible transactions whose category label you can update."
       onCancel={() => {
         if (!savingRef.current) onCancel();

@@ -23,6 +23,7 @@ export const GlobalIcons = {
   copy: 'mdi:content-copy',
   distributeAmount: 'mdi:equal',
   addIcon: 'si:add-duotone',
+  assignFeeStructure: 'mdi:plus-circle',
   issueBook: 'mingcute:book-5-line',
   reservation: 'fluent-mdl2:reservation-orders',
   cancel: 'basil:cross-solid',

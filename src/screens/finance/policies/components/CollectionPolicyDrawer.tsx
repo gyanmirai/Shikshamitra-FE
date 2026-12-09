@@ -47,6 +47,7 @@ function CollectionPolicyDrawerSession({
   nested = false,
 }: CollectionPolicyDrawerProps) {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
+  const isEditing = Boolean(editData?.id);
 
   const {
     formik,
@@ -85,7 +86,7 @@ function CollectionPolicyDrawerSession({
     [removeSlab]
   );
 
-  const isAlreadyActive = editData?.status === 'Active';
+  const isAlreadyActive = isEditing && editData?.status === 'Active';
   const selectedStatus = formik.values.status === 'Active' ? 'Active' : 'Draft';
   const handleSubmit = useCallback(
     (event?: React.FormEvent<HTMLFormElement>) => {
@@ -130,8 +131,8 @@ function CollectionPolicyDrawerSession({
         }}
       >
         <FinancePolicyDrawerHeader
-          description={`Configure payment priority, receipts, and late fees · ${editData?.academicYearName || currentYear?.name || 'Current academic year'}`}
-          title={editData ? 'Edit Collection Policy' : 'Create Collection Policy'}
+          description={`${isEditing ? 'Update general information' : 'Configure payment priority, receipts, and late fees'} · ${editData?.academicYearName || currentYear?.name || 'Current academic year'}`}
+          title={isEditing ? 'Edit Collection Policy' : 'Create Collection Policy'}
           titleId="collection-policy-title"
 
           descriptionDisplay="tooltip"
@@ -197,6 +198,7 @@ function CollectionPolicyDrawerSession({
                       control={
                         <Switch
                           size="small"
+                          disabled={isEditing}
                           checked={formik.values.enableLateFee}
                           onChange={(_, checked) => formik.setFieldValue('enableLateFee', checked)}
                         />
@@ -215,10 +217,11 @@ function CollectionPolicyDrawerSession({
                       automaticallyDefault={automaticallyDefault}
                       activeEdit={isAlreadyActive}
                     />
-                    <CollectionAllocationSection formik={formik} />
-                    <CollectionReceiptSection formik={formik} />
+                    <CollectionAllocationSection formik={formik} disabled={isEditing} />
+                    <CollectionReceiptSection formik={formik} disabled={isEditing} />
                     <CollectionLateFeeSection
                       formik={formik}
+                      disabled={isEditing}
                       addSlab={handleAddSlab}
                       removeSlab={handleRemoveSlab}
                     />

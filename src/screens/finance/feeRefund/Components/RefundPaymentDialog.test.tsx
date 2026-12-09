@@ -60,9 +60,10 @@ function setup(
   return { onClose, onSubmit };
 }
 
-it('shows both routing prerequisites and blocks payout even when saved IDs remain in the form', async () => {
+it('requires an available bank for a new payout even when the saved expense category can be retained', async () => {
   const { onSubmit } = setup({ _refundMethod: 'BankTransfer' }, undefined, { bankAccounts: [], expenseCategories: [] });
-  expect(screen.getByText('expense-category,bank-account')).toBeInTheDocument();
+  expect(screen.getByText('bank-account')).toBeInTheDocument();
+  expect(screen.queryByText('expense-category,bank-account')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Record Payment' })).toBeDisabled();
   fireEvent.submit(document.querySelector('form')!);
@@ -155,14 +156,19 @@ it('requires a bank reference for a new non-cash payment', async () => {
   );
 });
 
-it('preserves the reference and bank of an existing pending payment', async () => {
+it('preserves the reference, bank, and expense category of a recorded pending payment', async () => {
   const { onSubmit } = setup({
     _refundMethod: 'BankTransfer',
     _payingBankAccountId: 'bank-1',
+    _payingBankLabel: 'Original bank',
+    _expenseCategoryId: 'category-1',
+    _expenseCategoryName: 'Original expense category',
     _payoutPending: true,
     _payoutReference: 'ORIGINAL-UTR',
-  });
+  }, undefined, { bankAccounts: [], expenseCategories: [] });
   expect(screen.getByRole('textbox', { name: 'Bank UTR / transaction reference' })).toBeDisabled();
+  expect(screen.getByText('Original bank')).toBeVisible();
+  expect(screen.getByText('Original expense category')).toBeVisible();
   expect(screen.getByRole('combobox', { name: 'Source school bank account' })).toHaveAttribute(
     'aria-disabled',
     'true'

@@ -1,6 +1,6 @@
 import React from 'react';
 import { it, vi, expect, describe } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
 
 import BankAccountTable from './BankAccountTable';
 
@@ -14,7 +14,10 @@ vi.mock('react-redux', () => ({
 vi.mock('src/hooks/useAccountSettingPermissions', () => ({
   useAccountSettingPermissions: () => ({ canChangeStatus: true, canEdit: true, canDelete: true }),
 }));
-vi.mock('src/redux/customQueryAndMutation', () => ({ default: () => [vi.fn(), {}] }));
+const { patchStatus } = vi.hoisted(() => ({
+  patchStatus: vi.fn(() => ({ unwrap: async () => ({}) })),
+}));
+vi.mock('src/redux/customQueryAndMutation', () => ({ default: () => [patchStatus, {}] }));
 vi.mock('src/redux/finance/BankAccountManage/bankAccountApi', () => ({
   useGetBankAccountVersionsQuery: () => ({}),
   usePatchBankAccountStatusMutation: vi.fn(),
@@ -70,14 +73,14 @@ function show(account = bank) {
   return props;
 }
 describe('bank list activity entry', () => {
-  it('identifies and protects the default account', async () => {
-    const props = show({ ...bank, isDefault: true });
+  it('identifies the default account and offers Archive', async () => {
+    const props = show({ ...bank, isDefault: true, usageAreas: ['Fee collections'] });
     expect(screen.getByRole('img', { name: 'Default bank account' })).toBeVisible();
-    fireEvent.click(screen.getByRole('switch', { name: 'Deactivate School Bank' }));
-    const dialog = screen.getByRole('dialog', { name: 'Deactivate Bank Account?' });
-    expect(dialog).toHaveTextContent('Set another active bank account as the default first.');
-    expect(dialog).not.toHaveTextContent('Deactivation reason');
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Archive School Bank' }));
+    const dialog = screen.getByRole('dialog', { name: 'Archive Bank Account?' });
+    expect(dialog).toHaveTextContent('will be unavailable for future use.');
+    expect(within(dialog).getByRole('button', { name: 'Archive' })).toBeEnabled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(screen.getByRole('button', { name: 'Set as default' })).toBeDisabled();
     const deleteButton = screen.getByRole('button', { name: 'Delete' });
@@ -86,7 +89,32 @@ describe('bank list activity entry', () => {
     expect(props.onDelete).toHaveBeenCalled();
     expect(deleteButton).toHaveAttribute(
       'title',
-      'Set another active bank account as the default before deleting this account.'
+      'Archive this bank account before deleting it.'
+    );
+  });
+  it('archives a bank account used by payment routing without asking for a reason', async () => {
+    show({
+      ...bank,
+      concurrencyStamp: 'account-version',
+      maskedAccountNumber: '**1234',
+      deactivationBlockers: ['Active refund policies'],
+      usageAreas: ['Refund policies'],
+    });
+    fireEvent.click(screen.getByRole('switch', { name: 'Archive School Bank' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Archive Bank Account?' }));
+    expect(dialog.getByText(/will be unavailable for future use/)).toBeVisible();
+    expect(dialog.queryByText(/refund policies/i)).not.toBeInTheDocument();
+    expect(dialog.queryByRole('textbox')).not.toBeInTheDocument();
+    fireEvent.click(dialog.getByRole('button', { name: 'Archive' }));
+    await waitFor(() =>
+      expect(patchStatus).toHaveBeenCalledWith({
+        id: 'bank',
+        body: {
+          isActive: false,
+          deactivationReason: 'Archived through Finance settings (automatic audit note).',
+          concurrencyStamp: 'account-version',
+        },
+      })
     );
   });
   it('places Edit and Delete before the overflow actions', () => {
@@ -107,7 +135,7 @@ describe('bank list activity entry', () => {
     ['Version history', 'Edit', 'Delete'].forEach((name) =>
       fireEvent.click(screen.getByRole('button', { name }))
     );
-    fireEvent.click(screen.getByRole('switch', { name: 'Activate School Bank' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Restore School Bank' }));
     expect(props.onView).not.toHaveBeenCalled();
     expect(props.onEdit).toHaveBeenCalledWith(deletableBank);
     expect(props.onDelete).toHaveBeenCalledWith(deletableBank);

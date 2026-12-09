@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   deleting: false,
   addCategory: vi.fn(),
   deleteCategory: vi.fn(),
+  updateStatus: vi.fn(),
   success: vi.fn(),
 }));
 
@@ -72,12 +73,19 @@ vi.mock('src/redux/finance/incomeCategory', () => ({
   usePutIncomeCategoryMutation: () => [vi.fn(), { isLoading: false }],
   useDeleteIncomeCategoryMutation: () => [mocks.deleteCategory, { isLoading: mocks.deleting }],
   useGetIncomeCategoryVersionsQuery: () => ({}),
-  usePatchIncomeCategoryStatusMutation: () => [vi.fn(), { isLoading: false }],
+  usePatchIncomeCategoryStatusMutation: () => [mocks.updateStatus, { isLoading: false }],
 }));
 vi.mock('src/redux/finance/expenseCategory', () => ({
   useGetExpenseCategoryQuery: () => ({
     currentData: {
-      items: [{ id: 'expense', name: 'Supplies', isActive: false, canDelete: true, tags: [] }],
+      items: [{
+        id: 'expense',
+        name: 'Supplies',
+        isActive: mocks.isActive,
+        canDelete: !mocks.isActive && !mocks.isUsed,
+        isUsedInDownstream: mocks.isUsed,
+        tags: [],
+      }],
       totalCount: 1,
     },
     isLoading: false,
@@ -85,7 +93,7 @@ vi.mock('src/redux/finance/expenseCategory', () => ({
   }),
   useDeleteExpenseCategoryMutation: () => [mocks.deleteCategory, { isLoading: mocks.deleting }],
   useGetExpenseCategoryVersionsQuery: () => ({}),
-  usePatchExpenseCategoryStatusMutation: () => [vi.fn(), { isLoading: false }],
+  usePatchExpenseCategoryStatusMutation: () => [mocks.updateStatus, { isLoading: false }],
 }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 vi.mock('src/components/toast', () => ({ shikshaMitraToast: { success: mocks.success } }));
@@ -141,6 +149,7 @@ describe('Income category deletion', () => {
     mocks.deleting = false;
     mocks.addCategory.mockReset();
     mocks.deleteCategory.mockReset();
+    mocks.updateStatus.mockReset().mockReturnValue({ unwrap: () => Promise.resolve() });
     mocks.success.mockReset();
   });
 
@@ -190,10 +199,29 @@ describe('Income category deletion', () => {
     mocks.isSystem = true;
     mocks.isActive = true;
     render(<FinanceIncomeCategoriesScreen />);
-    expect(screen.getByRole('switch', { name: 'Deactivate None' })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: 'Archive None' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Version history' })).toBeEnabled();
+  });
+
+  it.each([
+    ['Income', 'Donations', 'income', FinanceIncomeCategoriesScreen],
+    ['Expense', 'Supplies', 'expense', FinanceExpenseCategoriesScreen],
+  ] as const)('archives a referenced %s category with the future-use message', async (kind, name, id, Screen) => {
+    mocks.isActive = true;
+    mocks.isUsed = true;
+    render(<Screen />);
+
+    fireEvent.click(screen.getByRole('switch', { name: `Archive ${name}` }));
+    const dialog = within(screen.getByRole('dialog', { name: `Archive ${kind} Category?` }));
+    expect(dialog.getByText('will be unavailable for future use.')).toBeVisible();
+    expect(dialog.queryByRole('textbox')).not.toBeInTheDocument();
+    fireEvent.click(dialog.getByRole('button', { name: 'Archive' }));
+    await waitFor(() => expect(mocks.updateStatus).toHaveBeenCalledWith({
+      id,
+      body: expect.objectContaining({ isActive: false }),
+    }));
   });
 
   it('explains that active categories must be deactivated before deletion', () => {

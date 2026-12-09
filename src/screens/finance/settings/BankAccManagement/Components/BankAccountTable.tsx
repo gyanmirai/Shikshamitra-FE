@@ -8,15 +8,14 @@ import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
-import { FinanceLifecycleImpact } from '../../components/FinanceLifecycleImpact';
-import { getFinanceSettingErrorMessage } from '../../components/finance-setting-error';
-import { accountDeactivationBlocker } from '../../components/account-setting-lifecycle';
+import { FinanceArchiveMessage } from 'src/screens/finance/components/FinanceArchiveMessage';
+import { FINANCE_ARCHIVE_AUDIT_NOTE } from 'src/screens/finance/components/finance-archive';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
-import { Alert, Box, Chip, Stack, Switch, TextField, Typography } from '@mui/material';
+import { Alert, Box, Chip, Stack, Switch, Typography } from '@mui/material';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useAccountSettingPermissions } from 'src/hooks/useAccountSettingPermissions';
 import AccountCategoryVersionDrawer from 'src/screens/finance/settings/components/AccountCategoryVersionDrawer';
@@ -26,6 +25,7 @@ import {
   useSetDefaultBankAccountMutation,
 } from 'src/redux/finance/BankAccountManage/bankAccountApi';
 
+import { getFinanceSettingErrorMessage } from '../../components/finance-setting-error';
 import { BankAccountType, type IBankAccount, type IBankAccountTableProps } from './type';
 
 const BankAccountTable: React.FC<IBankAccountTableProps> = ({
@@ -57,7 +57,6 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
 
   const statusConfirm = useBoolean();
   const [statusData, setStatusData] = useState<null | IBankAccount>(null);
-  const [deactivationReason, setDeactivationReason] = useState('');
   const [statusError, setStatusError] = useState('');
   const [historyItem, setHistoryItem] = useState<IBankAccount | null>(null);
   const historyPage = useAccountSettingHistoryPage(historyItem?.id);
@@ -65,13 +64,11 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
 
   const handleOpenStatusConfirm = (row: IBankAccount) => {
     setStatusData(row);
-    setDeactivationReason('');
     setStatusError('');
     statusConfirm.onTrue();
   };
 
   const nextStatus = statusData ? !statusData.isActive : false;
-  const blocker = nextStatus ? undefined : accountDeactivationBlocker(statusData);
 
   const columns: IColumn[] = useMemo(
     () => [
@@ -216,7 +213,7 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
         filterType: 'enum' as const,
         enumOptions: [
           { label: 'Active', value: 1 },
-          { label: 'Inactive', value: 0 },
+          { label: 'Archived', value: 0 },
         ],
         minWidth: 140,
         sticky: true,
@@ -228,12 +225,12 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
             <Stack direction="row" spacing={1} alignItems="center">
               <Chip
                 size="small"
-                label={bank.isActive ? 'Active' : 'Inactive'}
+                label={bank.isActive ? 'Active' : 'Archived'}
                 color={bank.isActive ? 'success' : 'default'}
                 variant="soft"
               />
               <CustomTooltip
-                title={bank.isDefault ? 'Set another active bank account as the default before deactivating this account.' : ''}
+                title={bank.isActive ? 'Archive' : 'Restore'}
                 arrow
               >
                 <Box
@@ -244,7 +241,7 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
                   <Switch
                     slotProps={{
                       input: {
-                        'aria-label': `${bank.isActive ? 'Deactivate' : 'Activate'} ${bank.bankName}`,
+                        'aria-label': `${bank.isActive ? 'Archive' : 'Restore'} ${bank.bankName}`,
                       },
                     }}
                     size="small"
@@ -296,11 +293,9 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
                       ? 'You do not have permission to delete this bank account.'
                       : (row as IBankAccount).canDelete
                         ? undefined
-                        : (row as IBankAccount).isDefault
-                          ? 'Set another active bank account as the default before deleting this account.'
-                          : (row as IBankAccount).isActive
-                            ? 'Deactivate this record before deleting it.'
-                            : 'This record is referenced by other Finance records and cannot be deleted.',
+                        : (row as IBankAccount).isActive
+                          ? 'Archive this bank account before deleting it.'
+                          : 'This record is referenced by other Finance records and cannot be deleted.',
                     color: 'error.main',
                   },
                   {
@@ -373,73 +368,53 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
         onClose={() => {
           statusConfirm.onFalse();
           setStatusData(null);
-          setDeactivationReason('');
         }}
-        cancelText={blocker ? 'Close' : 'Cancel'}
-        title={nextStatus ? 'Activate Bank Account' : 'Deactivate Bank Account?'}
+        title={nextStatus ? 'Restore Bank Account?' : 'Archive Bank Account?'}
         content={
           <Stack spacing={2}>
-            <Typography variant="body2">
-              {nextStatus && 'Activate '}
-              <Box component="span" fontWeight="bold" color="text.primary">
-                {statusData?.bankName} ({statusData?.maskedAccountNumber})
-              </Box>
-              {nextStatus ? '?' : ' will be unavailable for new payment routing. Saved transactions will keep this account.'}
-            </Typography>
-            {!nextStatus && (
-              <FinanceLifecycleImpact
-                usages={statusData?.usageAreas}
-                blockingUsages={statusData?.deactivationBlockers}
-                blocker={blocker}
+            {nextStatus ? (
+              <Typography variant="body2">
+                Restore <strong>{statusData?.bankName} ({statusData?.maskedAccountNumber})</strong>?
+              </Typography>
+            ) : (
+              <FinanceArchiveMessage
+                name={<>{statusData?.bankName} ({statusData?.maskedAccountNumber})</>}
               />
             )}
             {statusError && <Alert severity="error">{statusError}</Alert>}
-            {!nextStatus && !blocker && (
-              <TextField
-                fullWidth
-                multiline
-                minRows={2}
-                size="small"
-                label="Deactivation reason"
-                value={deactivationReason}
-                onChange={(event) => setDeactivationReason(event.target.value)}
-              />
-            )}
           </Stack>
         }
         action={
-          blocker ? null : <LoadingButton
+          <LoadingButton
             type="button"
-            startIcon={<Iconify icon={nextStatus ? 'mdi:check-circle-outline' : 'mdi:cancel'} />}
+            startIcon={<Iconify icon={nextStatus ? 'mdi:archive-arrow-up-outline' : 'mdi:archive-outline'} />}
             loading={isStatusLoading}
-            disabled={!nextStatus && !deactivationReason.trim()}
             variant="contained"
             color={nextStatus ? 'primary' : 'warning'}
             size="small"
             onClick={async () => {
-              if (!statusData || blocker || isStatusLoading) return;
+              if (!statusData || isStatusLoading) return;
               setStatusError('');
               try {
                 await patchBankAccountStatus({
                   id: statusData.id,
                   body: {
                     isActive: nextStatus,
-                    deactivationReason: nextStatus ? null : deactivationReason || null,
+                    deactivationReason: nextStatus ? null : FINANCE_ARCHIVE_AUDIT_NOTE,
                     concurrencyStamp: statusData.concurrencyStamp,
                   },
                 }).unwrap();
                 shikshaMitraToast.success({
-                  message: `Bank Account ${nextStatus ? 'activated' : 'deactivated'} successfully`,
+                  message: `Bank Account ${nextStatus ? 'restored' : 'archived'} successfully`,
                 });
                 statusConfirm.onFalse();
                 setStatusData(null);
-                setDeactivationReason('');
-              } catch (error) {
-                setStatusError(getFinanceSettingErrorMessage(error, 'Could not update this bank account. Refresh the list to check its usage and retry.'));
+              } catch (requestError) {
+                setStatusError(getFinanceSettingErrorMessage(requestError, 'Could not update this bank account. Refresh the list and retry.'));
               }
             }}
           >
-            {nextStatus ? 'Activate' : 'Deactivate'}
+            {nextStatus ? 'Restore' : 'Archive'}
           </LoadingButton>
         }
       />

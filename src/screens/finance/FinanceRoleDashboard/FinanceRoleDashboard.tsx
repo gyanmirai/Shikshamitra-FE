@@ -1,4 +1,3 @@
-import { FinanceInsights, FinanceInsightsHeaderSlot } from 'src/screens/finance/components/FinanceInsights';
 import type { Dayjs } from 'dayjs';
 import type { ReactNode } from 'react';
 import type { RootState } from 'src/redux/store';
@@ -414,33 +413,6 @@ function FinanceRoleWorkspace({
 
   return (
     <Stack spacing={1} sx={{ minWidth: 0 }}>
-      <FinanceInsights
-        inHeader
-        title="Finance Dashboard Insights"
-        description={activityData?.yearWideAccounts
-          ? 'Fee balances reflect the selected academic scope. Income and expenses cover the whole school for the selected dates.'
-          : 'Fee balances reflect the selected academic scope. Income and expenses cover the selected dates within your access.'}
-        loading={position.isFetching && !position.currentData}
-        error={position.isError}
-        onRetry={position.refetch}
-        counts={[
-          ['Students with overdue fees', hasFees ? balances?.studentsWithOverdueFees : undefined],
-          ['Students without a fee structure', assignmentCount],
-          ...queue.map(({ title, count }) => [title, count] as const),
-        ]}
-        amounts={[
-          ...(hasFees && balances ? [
-            ['Outstanding fees', balances.outstanding],
-            ['Overdue fees', balances.overdue],
-          ] as const : []),
-          ...(activityData && can(`${financePermissions.accounts.income}.View`)
-            ? [['Confirmed income for selected dates', activityData.confirmedIncome]] as const
-            : []),
-          ...(activityData && can(`${financePermissions.accounts.expense}.View`)
-            ? [['Confirmed expenses for selected dates', activityData.confirmedExpenses]] as const
-            : []),
-        ]}
-      />
       {hasActivity && (
         <Stack
           role="group"
@@ -582,22 +554,12 @@ export default function FinanceRoleDashboard({ view }: { view: FinanceDashboardV
     );
   }
   return (
-    <Box sx={{ pb: 3, minWidth: 0 }}>
+    <Stack spacing={0.5} sx={{ pb: 3, minWidth: 0 }}>
       <CustomBreadcrumbs
         heading="Finance Dashboard"
-        action={!loading && permissionsInitialized && canOpenDashboard && (
-          needsAcademicYear ? (
-            <FinanceInsights
-              title="Finance Dashboard Insights"
-              description="Finance activity and fee balances for the academic year."
-              guidance="Select an academic year to view dashboard insights."
-            />
-          ) : <FinanceInsightsHeaderSlot />
-        )}
         links={[{ name: 'Finance', href: financePaths.dashboard }, { name: 'Dashboard' }]}
-        sx={{ mb: 0.5 }}
       />
       {content}
-    </Box>
+    </Stack>
   );
 }

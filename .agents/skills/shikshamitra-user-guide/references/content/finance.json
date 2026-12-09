@@ -978,7 +978,7 @@
           "location": "Finance › Fees › Settings › Fee Category",
           "access": "Fee Category View and Add for Archive or Restore. Delete is separate and requires an eligible unused category.",
           "steps": [
-            "Open the category’s action menu and select Archive. Confirm the category and enter Archive reason.",
+            "Open the category’s action menu and select Archive. Review the future-use message and select Archive again to confirm.",
             "Use the Status filter to find an archived category. Select Restore if the category and its relevant heads are needed again.",
             "Open the restored category and check each fee head’s Status before using it in a new structure."
           ],
@@ -1163,7 +1163,7 @@
           "steps": [
             "Open the category’s create or edit action. Enter Charge Category Name and choose Income Category.",
             "Set Approval Required and add a Description if needed. Leave approval enabled when new charges in this category should undergo the reviewer workflow.",
-            "Submit and use View to confirm the saved mapping and approval setting. For a category you are taking out of use, use the offered Archive action and enter the reason."
+            "Submit and use View to confirm the saved mapping and approval setting. To take a category out of future use, select Archive and confirm."
           ],
           "result": "New charges use the category’s saved income mapping and approval requirement. Existing requests retain the rule that applied when they were created.",
           "sources": [
@@ -1494,7 +1494,7 @@
           "access": "Income Category View and Add for create or edit (Finance.Accounts.Settings.IncomeCategory). Changes to active status depend on the available action and existing use.",
           "steps": [
             "Open the category create or edit action. Enter Income Category Name and an optional Description indicating when to use the category.",
-            "Submit and confirm the saved category. Check its current use for receipt and income entries before deactivating it.",
+            "Submit and confirm the saved category. To archive it, use the status switch and select Archive in the confirmation.",
             "Use Version history to compare the saved category changes. Use the Status switch only after checking whether an existing configuration still needs the category."
           ],
           "result": "Active categories are available in the relevant Finance forms for the selected year. Existing transaction history retains its category evidence.",
@@ -1519,7 +1519,7 @@
           "access": "Expense Category View and Add for create or edit (Finance.Accounts.Settings.ExpenseCategory). Changes to active status depend on the available action and existing use.",
           "steps": [
             "Open the category create or edit action. Enter Expense Category Name and an optional Description indicating when to use the category.",
-            "Submit and confirm the saved category. Check its current use for expenses and refund payouts before deactivating it.",
+            "Submit and confirm the saved category. To archive it, use the status switch and select Archive in the confirmation.",
             "Use Version history to compare the saved category changes. Use the Status switch only after checking whether an existing configuration still needs the category."
           ],
           "result": "Active categories are available in the relevant Finance forms for the selected year. Existing transaction history retains its category evidence.",
@@ -1545,7 +1545,7 @@
           "steps": [
             "Select the academic year and open the bank account add or edit action.",
             "Enter Bank Name, Branch Name, Account Holder Name, Account Type, Account Number and IFSC Code. Review the optional account details before submitting.",
-            "Check the saved account and masked identifier. If permitted, use Set as default on the desired active account. Select a replacement before deactivating the current default."
+            "Check the saved account and masked identifier. If permitted, use Set as default on the desired active account. Select a replacement before archiving the current default."
           ],
           "result": "Eligible Finance forms can use the active school bank account for non-cash receipts, payouts, account entries and deposits.",
           "sources": [
@@ -1585,7 +1585,7 @@
           "access": "Concession Policy View (Finance.Policies.ConcessionPolicy.View). Add permits creation, edits and cloning. Archive requires the Concession Policy Delete grant and an eligible policy.",
           "steps": [
             "Select the academic year. Open the create or edit action, or use Clone in a policy’s row menu to start with a copy.",
-            "Review which fee heads and concession types qualify, how the amount is calculated and which staff may apply the rule.",
+            "Set Calculation Rules and Application Scope when creating a policy. When editing an existing policy, you can change only General Information.",
             "Keep incomplete rules in Draft. Activate when ready, reviewing the rules and the default before confirming.",
             "Use View and Version History to review the saved rules. To retire an eligible policy, use Archive and review the confirmation. For an archived policy, use Restore as draft if offered."
           ],
@@ -1612,7 +1612,7 @@
           "access": "Refund Policy View (Finance.Policies.RefundPolicy.View). Add permits creation, edits and cloning. Archive requires the Refund Policy Delete grant and an eligible policy.",
           "steps": [
             "Select the academic year. Open the create or edit action, or use Clone in a policy’s row menu to start with a copy.",
-            "Review eligible fee heads and timing, refund amounts and deductions, Payment methods and any payout defaults. Check that non-cash methods have the necessary bank setup.",
+            "Set Refund Eligibility and Refund Accounting when creating a policy. Check that non-cash methods have the necessary bank setup. When editing an existing policy, you can change only General Information.",
             "Keep incomplete rules in Draft. Activate when ready, reviewing the rules and the default before confirming.",
             "Use View and Version History to review the saved rules. To retire an eligible policy, use Archive and review the confirmation. For an archived policy, use Restore as draft if offered."
           ],
@@ -1639,7 +1639,7 @@
           "access": "Collection Policy View (Finance.Policies.CollectionPolicy.View). Add permits creation, edits and cloning. Archive requires the Collection Policy Delete grant and an eligible policy.",
           "steps": [
             "Select the academic year. Open the create or edit action, or use Clone in a policy’s row menu to start with a copy.",
-            "Set the allowed collection methods, optional late-fee rules, receipt options and Automatic Payment Priority. Use Installment first (earliest due) or Fee structure order as appropriate.",
+            "Set Automatic Payment Priority, Receipt Generation and Late Fee Rules when creating a policy. When editing an existing policy, you can change only General Information.",
             "Keep incomplete rules in Draft. Activate when ready, reviewing the rules and the default before confirming.",
             "Use View and Version History to review the saved rules. To retire an eligible policy, use Archive and review the confirmation. For an archived policy, use Restore as draft if offered."
           ],
@@ -1719,7 +1719,7 @@
           "access": "Proration Policy View (Finance.Policies.ProrationPolicy.View). Add permits creation, edits and cloning. Archive requires the Proration Policy Delete grant and an eligible policy.",
           "steps": [
             "Select the academic year. Open the create or edit action, or use Clone in a policy’s row menu to start with a copy.",
-            "Set the eligible fee heads and the admission and early-withdrawal rules. Check daily or monthly behavior, the cutoff when applicable and the calculated examples shown by the form.",
+            "Set admission and early withdrawal rules per fee head when creating a policy. When editing an existing policy, you can change only General Information. Expand a fee-head row to review its saved rules.",
             "Keep incomplete rules in Draft. Activate when ready, reviewing the rules and the default before confirming.",
             "Use View and Version History to review the saved rules. To retire an eligible policy, use Archive and review the confirmation. For an archived policy, use Restore as draft if offered."
           ],

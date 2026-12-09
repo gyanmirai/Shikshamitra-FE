@@ -250,17 +250,12 @@ function PaymentTermFormSession({ open, onClose, editData }: IPaymentTermFormPro
                 ),
               ].filter(Boolean)}
               emptyUsageMessage="No fee structure uses were found in your scope."
-              impactDetails="Future use keeps existing version references. Updating existing uses changes eligible draft fee heads and publishes revisions of eligible fee structures. Customized schedules and existing student dues keep their recorded versions."
-              canUpdateExisting={Boolean(
-                termUsage?.editableDraftMappingCount || termUsage?.eligiblePublishedStructureCount
-              )}
-              requireReason={Boolean(termUsage?.eligiblePublishedStructureCount)}
               loading={revisionUsageLoading}
               error={revisionUsageError}
               saving={isSubmitting}
               onRetry={refreshRevisionUsage}
               onCancel={cancelRevisionConfirmation}
-              onSave={(updateExisting, reason) => handleSubmit(false, updateExisting, reason)}
+              onSave={() => handleSubmit(false, false)}
             />
           )}
           {confirmationImpact && (

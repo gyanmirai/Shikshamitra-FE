@@ -10,10 +10,10 @@ import { FinanceLifecycleImpact } from './FinanceLifecycleImpact';
 interface FinanceVersionImpactDialogProps {
   name: string;
   usages: readonly string[];
-  canUpdateExisting: boolean;
+  /** Omit when this dialog only creates versions for future use. */
+  canUpdateExisting?: boolean;
   requireReason?: boolean;
   reasonTarget?: 'published uses' | 'existing uses';
-  impactDetails?: string;
   emptyUsageMessage?: string;
   unavailableMessage?: string;
   loading?: boolean;
@@ -30,7 +30,6 @@ export function FinanceVersionImpactDialog({
   canUpdateExisting,
   requireReason = false,
   reasonTarget = 'published uses',
-  impactDetails = 'Future use keeps current version references. Updating existing uses updates eligible drafts and publishes revised versions of affected fee structures. Student dues and financial records retain their saved versions.',
   emptyUsageMessage = 'No uses were found in your scope.',
   unavailableMessage = 'There are no eligible uses you can update.',
   loading,
@@ -42,6 +41,7 @@ export function FinanceVersionImpactDialog({
 }: FinanceVersionImpactDialogProps) {
   const descriptionId = useId();
   const saveDisabled = loading || error || saving;
+  const showsUpdateExisting = canUpdateExisting !== undefined;
   const reasonInput = useRef<HTMLTextAreaElement>(null);
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState(false);
@@ -64,7 +64,11 @@ export function FinanceVersionImpactDialog({
     <CustomDialog
       open
       title="Create a New Version?"
-      titleInfo="Review the affected records before choosing where to apply the new version."
+      titleInfo={
+        showsUpdateExisting
+          ? 'Review the affected records before choosing where to apply the new version.'
+          : 'Review where the current version is used before saving.'
+      }
       maxWidth="sm"
       aria-describedby={descriptionId}
       headerSx={{ boxShadow: 'none' }}
@@ -100,8 +104,7 @@ export function FinanceVersionImpactDialog({
               ) : (
                 <Typography variant="body2">{emptyUsageMessage}</Typography>
               )}
-              <Typography variant="body2">{impactDetails}</Typography>
-              {!canUpdateExisting && (
+              {showsUpdateExisting && !canUpdateExisting && (
                 <Typography variant="body2" color="text.secondary">
                   {unavailableMessage}
                 </Typography>
@@ -174,16 +177,18 @@ export function FinanceVersionImpactDialog({
         >
           Create version for future use
         </Button>
-        <Button
-          type="button"
-          size="small"
-          variant="outlined"
-          startIcon={<Iconify icon={GlobalIcons.edit} />}
-          disabled={saveDisabled || !canUpdateExisting}
-          onClick={updateExisting}
-        >
-          Create version and update existing uses
-        </Button>
+        {showsUpdateExisting && (
+          <Button
+            type="button"
+            size="small"
+            variant="outlined"
+            startIcon={<Iconify icon={GlobalIcons.edit} />}
+            disabled={saveDisabled || !canUpdateExisting}
+            onClick={updateExisting}
+          >
+            Create version and update existing uses
+          </Button>
+        )}
       </DialogActions>
     </CustomDialog>
   );

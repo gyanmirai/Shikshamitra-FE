@@ -40,10 +40,12 @@ const rule = (overrides: Partial<IProrationFeeHeadRule> = {}): IProrationFeeHead
 function Harness({
   rules = [rule()],
   feeHeads,
+  disabled = false,
   onSubmit = vi.fn(),
 }: {
   rules?: IProrationFeeHeadRule[];
   feeHeads?: { id: string; feeCategoryName?: string }[];
+  disabled?: boolean;
   onSubmit?: (payload: ProrationPolicySavePayload) => void;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
@@ -66,7 +68,7 @@ function Harness({
   useProrationValidationFocus(formik, formRef);
   return (
     <form ref={formRef} onSubmit={formik.handleSubmit} noValidate>
-      <ProrationFeeHeadsSection formik={formik} feeHeads={feeHeads} />
+      <ProrationFeeHeadsSection formik={formik} feeHeads={feeHeads} disabled={disabled} />
       <ProrationSummaryPanel
         formik={formik}
         checks={getProrationFormChecks(formik.values)}
@@ -94,6 +96,18 @@ beforeEach(() => {
 });
 
 describe('proration fee-head interactions', () => {
+  it('allows inspecting saved rules while disabling their switches and editors', async () => {
+    render(<Harness disabled />);
+    fireEvent.click(screen.getByRole('button', { name: 'View Tuition fee' }));
+
+    expect(admission().getByRole('switch', { name: 'Apply on admission' })).toBeDisabled();
+    expect(admission().getByRole('combobox', { name: 'Proration model' })).toHaveAttribute(
+      'aria-disabled', 'true'
+    );
+    expect(withdrawal().getByRole('switch', { name: 'Apply on early withdrawal' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Reset Admission' })).toBeDisabled();
+  });
+
   it('shows categories beside duplicate fee-head names and searches those categories', () => {
     render(
       <Harness

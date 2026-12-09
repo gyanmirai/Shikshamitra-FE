@@ -41,7 +41,9 @@ export interface IStudentFeeData {
   _refundMethod?: string;
   _allowedPayoutMethods?: string[];
   _expenseCategoryId?: string;
+  _expenseCategoryName?: string;
   _payingBankAccountId?: string;
+  _payingBankLabel?: string;
   _defaultExpenseCategoryId?: string;
   _defaultPayingBankAccountId?: string;
   _voucherNumber?: string;

@@ -237,7 +237,7 @@ const CustomSelect = <T extends string, J extends boolean>({
                           disabled={disabled}
                           variant="soft"
                           label={options.find((option) => option[valueKey] === val)?.[labelKey]}
-                          onDelete={() => handleDelete(val)}
+                          onDelete={disabled ? undefined : () => handleDelete(val)}
                           onMouseDown={(event) => {
                             event.stopPropagation();
                           }}

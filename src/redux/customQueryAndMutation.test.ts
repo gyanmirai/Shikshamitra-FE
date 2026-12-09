@@ -3,6 +3,27 @@ import { it, vi, expect, describe } from 'vitest';
 
 import useQueryAndMutation, { shouldShowQueryMutationError } from './customQueryAndMutation';
 
+const notify = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock('src/components/toast', () => ({ shikshaMitraToast: notify }));
+
+it('routes an opted-in business failure returned with HTTP 2xx through shared Error feedback', () => {
+  const mutation = vi.fn(() => [vi.fn(), {
+    data: { success: false, error: { code: 'Invalid' } },
+    isError: false,
+    isSuccess: true,
+  }]);
+
+  renderHook(() => useQueryAndMutation({
+    type: 'mutation',
+    currentQueryAndMutation: mutation,
+    popupConfig: { success: true, errorMessage: 'The request failed.' },
+  }));
+
+  expect(notify.error).toHaveBeenCalledOnce();
+  expect(notify.error).toHaveBeenCalledWith({ message: 'The request failed.' });
+  expect(notify.success).not.toHaveBeenCalled();
+});
+
 describe('custom query and mutation error ownership', () => {
   it('suppresses the automatic toast only when the caller explicitly disables it', () => {
     expect(shouldShowQueryMutationError(true, false)).toBe(false);

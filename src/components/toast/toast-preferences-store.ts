@@ -1,31 +1,77 @@
-import { defaultToastPreferences } from './toast-preferences';
+import { notificationSeverities, defaultToastPreferences } from './toast-preferences';
 
-import type { ToastPreferences } from './toast-preferences';
+import type { NotificationPatch, NotificationPreferences } from './toast-preferences';
 
-type ToastPatch = Partial<ToastPreferences>;
-type Save = (patch: ToastPatch) => Promise<ToastPreferences>;
-type Reload = () => Promise<ToastPreferences>;
-type Snapshot = { preferences: ToastPreferences; saving: boolean; failed: boolean };
+type Save = (patch: NotificationPatch) => Promise<NotificationPreferences>;
+type Reload = () => Promise<NotificationPreferences>;
+type Snapshot = {
+  preferences: NotificationPreferences;
+  savedPreferences: NotificationPreferences;
+  saving: boolean;
+  failed: boolean;
+};
 
-let activePreferences = defaultToastPreferences;
+let activePreferences: NotificationPreferences = defaultToastPreferences;
 
 export const getActiveToastPreferences = () => activePreferences;
 
-export function setActiveToastPreferences(preferences: ToastPreferences) {
+export function setActiveToastPreferences(preferences: NotificationPreferences) {
   activePreferences = preferences;
 }
 
+function mergePatches(patch: NotificationPatch, next?: NotificationPatch): NotificationPatch {
+  const merged = { ...patch, ...next };
+  for (const severity of notificationSeverities) {
+    if (patch[severity] && next?.[severity]) {
+      merged[severity] = { ...patch[severity], ...next[severity] };
+    }
+  }
+  return merged;
+}
+
+function omitChanges(
+  patch: NotificationPatch,
+  other: NotificationPatch,
+  onlyEqual = false
+): NotificationPatch {
+  const retained = { ...patch };
+  const shouldOmit = <T extends object>(value: T, compare: T, key: keyof T) =>
+    Object.hasOwn(compare, key) && (!onlyEqual || value[key] === compare[key]);
+
+  for (const key of ['position', 'buttonMode', 'displayTimeMs'] as const) {
+    if (shouldOmit(patch, other, key)) delete retained[key];
+  }
+  for (const severity of notificationSeverities) {
+    const fields = patch[severity];
+    const comparison = other[severity];
+    if (!fields || !comparison) continue;
+    const remaining = { ...fields };
+    for (const field of Object.keys(fields) as (keyof typeof fields)[]) {
+      if (shouldOmit(fields, comparison, field)) delete remaining[field];
+    }
+    if (Object.keys(remaining).length) retained[severity] = remaining;
+    else delete retained[severity];
+  }
+  return retained;
+}
+
 export function createToastPreferencesStore(save: Save, reload?: Reload) {
-  let confirmed = defaultToastPreferences;
-  let inFlight: ToastPatch | undefined;
-  let pending: ToastPatch = {};
-  let failed: ToastPatch = {};
-  let current: Snapshot = { preferences: confirmed, saving: false, failed: false };
+  let confirmed: NotificationPreferences = defaultToastPreferences;
+  let inFlight: NotificationPatch | undefined;
+  let pending: NotificationPatch = {};
+  let failed: NotificationPatch = {};
+  let current: Snapshot = {
+    preferences: confirmed,
+    savedPreferences: confirmed,
+    saving: false,
+    failed: false,
+  };
   const listeners = new Set<() => void>();
 
   function publish() {
     current = {
-      preferences: { ...confirmed, ...inFlight, ...pending },
+      preferences: { ...confirmed, ...mergePatches(mergePatches(confirmed, inFlight), pending) },
+      savedPreferences: confirmed,
       saving: Boolean(inFlight),
       failed: Object.keys(failed).length > 0,
     };
@@ -42,7 +88,7 @@ export function createToastPreferencesStore(save: Save, reload?: Reload) {
     try {
       confirmed = await save(patch);
     } catch (error) {
-      const relevant = { ...patch };
+      let relevant = patch;
       if (
         reload &&
         typeof error === 'object' &&
@@ -53,13 +99,10 @@ export function createToastPreferencesStore(save: Save, reload?: Reload) {
         const server = await reload().catch(() => undefined);
         if (server) {
           confirmed = server;
-          (Object.keys(relevant) as (keyof ToastPreferences)[]).forEach((key) => {
-            if (server[key] === relevant[key]) delete relevant[key];
-          });
+          relevant = omitChanges(relevant, server, true);
         }
       }
-      (Object.keys(pending) as (keyof ToastPreferences)[]).forEach((key) => delete relevant[key]);
-      failed = { ...failed, ...relevant };
+      failed = mergePatches(failed, omitChanges(relevant, pending));
     } finally {
       inFlight = undefined;
       publish();
@@ -67,9 +110,9 @@ export function createToastPreferencesStore(save: Save, reload?: Reload) {
     }
   }
 
-  function update(patch: ToastPatch) {
-    (Object.keys(patch) as (keyof ToastPreferences)[]).forEach((key) => delete failed[key]);
-    pending = { ...pending, ...patch };
+  function update(patch: NotificationPatch) {
+    failed = omitChanges(failed, patch);
+    pending = mergePatches(pending, patch);
     if (inFlight) publish();
     else flush();
   }
@@ -82,7 +125,7 @@ export function createToastPreferencesStore(save: Save, reload?: Reload) {
         listeners.delete(listener);
       };
     },
-    hydrate(preferences: ToastPreferences) {
+    hydrate(preferences: NotificationPreferences) {
       confirmed = preferences;
       publish();
     },

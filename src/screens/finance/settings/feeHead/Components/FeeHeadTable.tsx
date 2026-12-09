@@ -10,14 +10,15 @@ import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpac
 import { financePermissions } from 'src/constants/finance-menu';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { Alert, Box, Button, Chip, Stack, Switch, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, Stack, Switch, Typography } from '@mui/material';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import {
   useGetFeeHeadByIdQuery,
   usePatchFeeHeadMutation,
 } from 'src/redux/feeHeadManage/feeHeadManageApi';
 
-import FeeHeadDependencies from '../../components/FeeHeadDependencies';
+import { FinanceArchiveMessage } from 'src/screens/finance/components/FinanceArchiveMessage';
+import { FINANCE_ARCHIVE_AUDIT_NOTE } from 'src/screens/finance/components/finance-archive';
 import { useFinancePermissions } from '../../../hooks/useFinancePermissions';
 
 import type { IFeeHead, IFeeHeadTableProps } from './type';
@@ -45,7 +46,6 @@ const FeeHeadTable: React.FC<IFeeHeadTableProps> = ({
 
   const statusConfirm = useBoolean();
   const [statusData, setStatusData] = useState<null | IFeeHead>(null);
-  const [deactivationReason, setDeactivationReason] = useState('');
   const dependencyCheck = useGetFeeHeadByIdQuery(statusData?.id ?? '', {
     skip: !statusConfirm.value || !statusData?.isActive,
     refetchOnMountOrArgChange: true,
@@ -56,7 +56,6 @@ const FeeHeadTable: React.FC<IFeeHeadTableProps> = ({
   const handleOpenStatusConfirm = (row: IFeeHead) => {
     if (!access.canAdd) return;
     setStatusData(row);
-    setDeactivationReason('');
     statusConfirm.onTrue();
   };
 
@@ -128,7 +127,7 @@ const FeeHeadTable: React.FC<IFeeHeadTableProps> = ({
         filterType: 'enum' as const,
         enumOptions: [
           { label: 'Active', value: 1 },
-          { label: 'Inactive', value: 0 },
+          { label: 'Archived', value: 0 },
         ],
         minWidth: 140,
         sticky: true,
@@ -138,7 +137,7 @@ const FeeHeadTable: React.FC<IFeeHeadTableProps> = ({
             <Stack direction="row" spacing={1} alignItems="center">
               <Chip
                 size="small"
-                label={head.isActive ? 'Active' : 'Inactive'}
+                label={head.isActive ? 'Active' : 'Archived'}
                 color={head.isActive ? 'success' : 'default'}
                 variant="soft"
               />
@@ -146,6 +145,10 @@ const FeeHeadTable: React.FC<IFeeHeadTableProps> = ({
                 disabled={!access.canAdd}
                 size="small"
                 checked={head.isActive || false}
+                title={head.isActive ? 'Archive' : 'Restore'}
+                slotProps={{
+                  input: { 'aria-label': `${head.isActive ? 'Archive' : 'Restore'} ${head.name}` },
+                }}
                 onClick={(event) => event.stopPropagation()}
                 onChange={() => handleOpenStatusConfirm(head)}
               />
@@ -239,7 +242,7 @@ const FeeHeadTable: React.FC<IFeeHeadTableProps> = ({
       />
       <FinanceImpactDialog
         open={statusConfirm.value}
-        icon="info"
+        icon={nextStatus ? 'info' : 'warning'}
         disableCancel={isStatusLoading}
         disableEscapeKeyDown={isStatusLoading}
         disableBackdropClick={isStatusLoading}
@@ -247,20 +250,19 @@ const FeeHeadTable: React.FC<IFeeHeadTableProps> = ({
           if (isStatusLoading) return;
           statusConfirm.onFalse();
           setStatusData(null);
-          setDeactivationReason('');
         }}
-        title={nextStatus ? 'Activate Fee Head' : 'Deactivate Fee Head'}
+        title={nextStatus ? 'Restore Fee Head?' : 'Archive Fee Head?'}
         content={
           <Stack spacing={2}>
-            <Typography variant="body2">
-              {nextStatus ? 'Activate' : 'Deactivate'}{' '}
-              <Box component="span" fontWeight="bold" color="text.primary">
-                {statusData?.name}
-              </Box>
-              ?
-            </Typography>
-            {!nextStatus && dependencyCheck.isFetching && (
-              <Typography role="status">Checking fee head dependencies…</Typography>
+            {nextStatus ? (
+              <Typography variant="body2">
+                Restore <strong>{statusData?.name}</strong>?
+              </Typography>
+            ) : (
+              <FinanceArchiveMessage
+                name={statusData?.name}
+                blocker={blocked ? 'Remove or reassign active references first.' : undefined}
+              />
             )}
             {!nextStatus && dependencyCheck.isError && (
               <Alert
@@ -271,48 +273,23 @@ const FeeHeadTable: React.FC<IFeeHeadTableProps> = ({
                   </Button>
                 }
               >
-                Could not verify dependencies. Retry before deactivating.
+                Could not verify dependencies. Retry before archiving.
               </Alert>
-            )}
-            {!nextStatus && blocked && (
-              <FeeHeadDependencies
-                name={statusData?.name ?? 'Fee head'}
-                feeHeadId={statusData?.id}
-                dependencies={dependencies}
-              />
-            )}
-            {!nextStatus && !blocked && (
-              <TextField
-                fullWidth
-                multiline
-                minRows={2}
-                size="small"
-                label="Deactivation reason"
-                required
-                error={!!deactivationReason && !deactivationReason.trim()}
-                helperText={
-                  deactivationReason && !deactivationReason.trim()
-                    ? 'Enter a reason containing text.'
-                    : undefined
-                }
-                value={deactivationReason}
-                onChange={(event) => setDeactivationReason(event.target.value)}
-              />
             )}
           </Stack>
         }
         action={
           <LoadingButton
-            startIcon={<Iconify icon={nextStatus ? 'mdi:check-circle-outline' : 'mdi:cancel'} />}
+            startIcon={<Iconify icon={nextStatus ? 'mdi:archive-arrow-up-outline' : 'mdi:archive-outline'} />}
             loading={isStatusLoading}
+            aria-busy={!nextStatus && dependencyCheck.isFetching}
             variant="contained"
             color={nextStatus ? 'primary' : 'warning'}
             size="small"
             disabled={
               !access.canAdd ||
               (!nextStatus &&
-                (!deactivationReason.trim() ||
-                  dependencyCheck.isFetching ||
+                (dependencyCheck.isFetching ||
                   dependencyCheck.isError ||
                   !dependencyCheck.currentData ||
                   Boolean(blocked)))
@@ -324,21 +301,20 @@ const FeeHeadTable: React.FC<IFeeHeadTableProps> = ({
                   feeHeadId: statusData.id,
                   body: {
                     isActive: nextStatus,
-                    deactivationReason: nextStatus ? null : deactivationReason.trim(),
+                    deactivationReason: nextStatus ? null : FINANCE_ARCHIVE_AUDIT_NOTE,
                   },
                 }).unwrap();
                 shikshaMitraToast.success({
-                  message: `Fee Head ${nextStatus ? 'activated' : 'deactivated'} successfully`,
+                  message: `Fee Head ${nextStatus ? 'restored' : 'archived'} successfully`,
                 });
                 statusConfirm.onFalse();
                 setStatusData(null);
-                setDeactivationReason('');
               } catch {
                 // Keep dialog open on error
               }
             }}
           >
-            {nextStatus ? 'Activate' : 'Deactivate'}
+            {nextStatus ? 'Restore' : 'Archive'}
           </LoadingButton>
         }
       />

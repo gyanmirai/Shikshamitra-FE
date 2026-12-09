@@ -120,6 +120,7 @@ export const StyledToaster = styled(Toaster)(({ theme }) => {
      * Icon
      */
     [`& .${toasterClasses.icon}`]: {
+      display: 'flex',
       margin: 0,
       width: 48,
       height: 48,
@@ -127,7 +128,6 @@ export const StyledToaster = styled(Toaster)(({ theme }) => {
       alignItems: 'center',
       borderRadius: 'inherit',
       justifyContent: 'center',
-      alignSelf: 'stretch',
       [`& .${toasterClasses.iconSvg}`]: {
         width: 24,
         height: 24,

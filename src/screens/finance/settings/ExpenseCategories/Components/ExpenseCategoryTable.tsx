@@ -6,13 +6,12 @@ import React, { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
-import { FinanceLifecycleImpact } from '../../components/FinanceLifecycleImpact';
-import { getFinanceSettingErrorMessage } from '../../components/finance-setting-error';
-import { accountDeactivationBlocker } from '../../components/account-setting-lifecycle';
+import { FinanceArchiveMessage } from 'src/screens/finance/components/FinanceArchiveMessage';
+import { FINANCE_ARCHIVE_AUDIT_NOTE } from 'src/screens/finance/components/finance-archive';
 import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { Alert, Box, Chip, Stack, Switch, TextField, Typography } from '@mui/material';
+import { Alert, Box, Chip, Stack, Switch, Typography } from '@mui/material';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { useAccountSettingPermissions } from 'src/hooks/useAccountSettingPermissions';
 import AccountCategoryVersionDrawer from 'src/screens/finance/settings/components/AccountCategoryVersionDrawer';
@@ -20,6 +19,8 @@ import {
   useGetExpenseCategoryVersionsQuery,
   usePatchExpenseCategoryStatusMutation,
 } from 'src/redux/finance/expenseCategory';
+
+import { getFinanceSettingErrorMessage } from '../../components/finance-setting-error';
 
 import type { IExpenseCategory, IExpenseCategoryTableProps } from './type';
 
@@ -47,7 +48,6 @@ const ExpenseCategoryTable: React.FC<IExpenseCategoryTableProps> = ({
 
   const statusConfirm = useBoolean();
   const [statusData, setStatusData] = useState<null | IExpenseCategory>(null);
-  const [deactivationReason, setDeactivationReason] = useState('');
   const [statusError, setStatusError] = useState('');
   const [historyItem, setHistoryItem] = useState<IExpenseCategory | null>(null);
   const historyPage = useAccountSettingHistoryPage(historyItem?.id);
@@ -55,13 +55,11 @@ const ExpenseCategoryTable: React.FC<IExpenseCategoryTableProps> = ({
 
   const handleOpenStatusConfirm = (row: IExpenseCategory) => {
     setStatusData(row);
-    setDeactivationReason('');
     setStatusError('');
     statusConfirm.onTrue();
   };
 
   const nextStatus = statusData ? !statusData.isActive : false;
-  const blocker = nextStatus ? undefined : accountDeactivationBlocker(statusData);
 
   const columns: IColumn[] = useMemo(
     () => [
@@ -107,7 +105,7 @@ const ExpenseCategoryTable: React.FC<IExpenseCategoryTableProps> = ({
         filterType: 'enum' as const,
         enumOptions: [
           { label: 'Active', value: 1 },
-          { label: 'Inactive', value: 0 },
+          { label: 'Archived', value: 0 },
         ],
         minWidth: 140,
         sticky: true,
@@ -119,14 +117,15 @@ const ExpenseCategoryTable: React.FC<IExpenseCategoryTableProps> = ({
             <Stack direction="row" spacing={1} alignItems="center">
               <Chip
                 size="small"
-                label={expense.isActive ? 'Active' : 'Inactive'}
+                label={expense.isActive ? 'Active' : 'Archived'}
                 color={expense.isActive ? 'success' : 'default'}
                 variant="soft"
               />
               <Switch
+                title={expense.isActive ? 'Archive' : 'Restore'}
                 slotProps={{
                   input: {
-                    'aria-label': `${expense.isActive ? 'Deactivate' : 'Activate'} ${expense.name}`,
+                    'aria-label': `${expense.isActive ? 'Archive' : 'Restore'} ${expense.name}`,
                   },
                 }}
                 size="small"
@@ -231,73 +230,51 @@ const ExpenseCategoryTable: React.FC<IExpenseCategoryTableProps> = ({
         onClose={() => {
           statusConfirm.onFalse();
           setStatusData(null);
-          setDeactivationReason('');
         }}
-        cancelText={blocker ? 'Close' : 'Cancel'}
-        title={nextStatus ? 'Activate Expense Category' : 'Deactivate Expense Category?'}
+        title={nextStatus ? 'Restore Expense Category?' : 'Archive Expense Category?'}
         content={
           <Stack spacing={2}>
-            <Typography variant="body2">
-              {nextStatus && 'Activate '}
-              <Box component="span" fontWeight="bold" color="text.primary">
-                {statusData?.name}
-              </Box>
-              {nextStatus ? '?' : ' will be unavailable for new expense setup. Saved transactions will keep this category.'}
-            </Typography>
-            {!nextStatus && (
-              <FinanceLifecycleImpact
-                usages={statusData?.usageAreas}
-                blockingUsages={statusData?.deactivationBlockers}
-                blocker={blocker}
-              />
+            {nextStatus ? (
+              <Typography variant="body2">
+                Restore <strong>{statusData?.name}</strong>?
+              </Typography>
+            ) : (
+              <FinanceArchiveMessage name={statusData?.name} />
             )}
             {statusError && <Alert severity="error">{statusError}</Alert>}
-            {!nextStatus && !blocker && (
-              <TextField
-                fullWidth
-                multiline
-                minRows={2}
-                size="small"
-                label="Deactivation reason"
-                value={deactivationReason}
-                onChange={(event) => setDeactivationReason(event.target.value)}
-              />
-            )}
           </Stack>
         }
         action={
-          blocker ? null : <LoadingButton
+          <LoadingButton
             type="button"
-            startIcon={<Iconify icon={nextStatus ? 'mdi:check-circle-outline' : 'mdi:cancel'} />}
+            startIcon={<Iconify icon={nextStatus ? 'mdi:archive-arrow-up-outline' : 'mdi:archive-outline'} />}
             loading={isStatusLoading}
-            disabled={!nextStatus && !deactivationReason.trim()}
             variant="contained"
             color={nextStatus ? 'primary' : 'warning'}
             size="small"
             onClick={async () => {
-              if (!statusData || blocker || isStatusLoading) return;
+              if (!statusData || isStatusLoading) return;
               setStatusError('');
               try {
                 await patchExpenseCategoryStatus({
                   id: statusData.id,
                   body: {
                     isActive: nextStatus,
-                    deactivationReason: nextStatus ? null : deactivationReason || null,
+                    deactivationReason: nextStatus ? null : FINANCE_ARCHIVE_AUDIT_NOTE,
                     concurrencyStamp: statusData.concurrencyStamp,
                   },
                 }).unwrap();
                 shikshaMitraToast.success({
-                  message: `Expense Category ${nextStatus ? 'activated' : 'deactivated'} successfully`,
+                  message: `Expense Category ${nextStatus ? 'restored' : 'archived'} successfully`,
                 });
                 statusConfirm.onFalse();
                 setStatusData(null);
-                setDeactivationReason('');
-              } catch (error) {
-                setStatusError(getFinanceSettingErrorMessage(error, 'Could not update this expense category. Refresh the list to check its usage and retry.'));
+              } catch (requestError) {
+                setStatusError(getFinanceSettingErrorMessage(requestError, 'Could not update this expense category. Refresh the list and retry.'));
               }
             }}
           >
-            {nextStatus ? 'Activate' : 'Deactivate'}
+            {nextStatus ? 'Restore' : 'Archive'}
           </LoadingButton>
         }
       />
