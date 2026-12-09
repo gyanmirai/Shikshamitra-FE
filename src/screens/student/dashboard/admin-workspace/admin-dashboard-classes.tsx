@@ -114,7 +114,7 @@ export function AdminDashboardClasses({
 
           return (
             <AdaptiveThreeDotsActions
-              directActionLimit={2}
+              directActionLimit={3}
               sx={{ justifyContent: 'flex-end' }}
               actions={[
                 {

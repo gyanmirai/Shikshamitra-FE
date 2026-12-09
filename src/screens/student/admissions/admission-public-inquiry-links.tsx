@@ -60,9 +60,9 @@ import {
 import { AdmissionTableText } from './admission-table-text';
 import { AdmissionQueryError } from './admission-query-error';
 import { AdmissionIntakeNotice } from './admission-intake-notice';
-import { AdmissionSettingsDeleteDialog } from './admission-settings-delete-dialog';
 import { useAdmissionCloseGuard } from './use-admission-close-guard';
 import { ADMISSION_DATE_TIME_FORMAT } from './admission-date-formats';
+import { AdmissionSettingsDeleteDialog } from './admission-settings-delete-dialog';
 import { INQUIRY_SOURCE_OPTIONS } from './inquiry-management/admission-inquiry-list-options';
 
 const publicSources = INQUIRY_SOURCE_OPTIONS.filter((item) =>
@@ -610,13 +610,14 @@ export function AdmissionPublicInquiryLinks({
       label: 'Actions',
       sticky: true,
       stickyPosition: 'right',
+      stickyOnMobile: false,
       isSort: false,
       isFilter: false,
       excludeFromExport: true,
       align: 'right',
-      minWidth: 100,
-      headerSx: { width: { xs: 128, sm: 100 }, minWidth: { xs: 128, sm: 100 } },
-      cellSx: { width: { xs: 128, sm: 100 }, minWidth: { xs: 128, sm: 100 } },
+      minWidth: 160,
+      headerSx: { px: 1, minWidth: { xs: 216, sm: 160 } },
+      cellSx: { px: 1, minWidth: { xs: 216, sm: 160 } },
       render: (_value, row) => {
         const link = row as LinkRow;
         const canShare = canEdit && link.isActive;
@@ -654,7 +655,7 @@ export function AdmissionPublicInquiryLinks({
 
         return (
           <AdaptiveThreeDotsActions
-            directActionLimit={canShare ? 1 : 0}
+            directActionLimit={3}
             placement="top-right"
             moreLabel={`More Actions For ${link.name}`}
             moreTooltip="More actions"

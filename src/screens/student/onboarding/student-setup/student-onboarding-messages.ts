@@ -173,6 +173,8 @@ const messages: Record<string, string> = {
     'Update saved student numbers in Student Records.',
 };
 
+export const onboardingDivisionFullCode = 'Students.Onboarding.DivisionFull';
+
 const errorMessages: Record<string, string> = {
   'Students.Onboarding.RollNumberDuplicate':
     'This roll number is already in use or reserved. Enter a different number.',
@@ -183,7 +185,7 @@ const errorMessages: Record<string, string> = {
     'Student details have changed. Refresh and review them before saving again.',
   'Students.Records.RollProposalChanged':
     'The next roll number has changed. Refresh and review it before saving.',
-  'Students.Onboarding.DivisionFull': 'This division is full. Select another division.',
+  [onboardingDivisionFullCode]: 'This division is full. Select another division.',
   'Students.Onboarding.PlacementInvalid':
     'The selected class or division is unavailable. Refresh and select it again.',
   'Students.Onboarding.IdentifierSeriesUnavailable':
@@ -232,6 +234,27 @@ export function getOnboardingMessage(message: string | null | undefined, fallbac
   return messages[text] || (technicalMessage.test(text) ? fallback : text);
 }
 
+function onboardingProblemData(error: unknown): Record<string, unknown> {
+  const record = (value: unknown): Record<string, unknown> =>
+    value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+  const source = record(error);
+  const isProblemBody = 'errorCode' in source || 'code' in source || typeof source.error === 'object';
+  const body = record(
+    record(source.response).data ?? (isProblemBody ? source : (source.data ?? source))
+  );
+  return record(record(body.error).data ?? body.data);
+}
+
+export function getOnboardingDivisionFullWarning(error: unknown): string | undefined {
+  const { errorCode } = parseApiProblemDetail(error);
+  if (errorCode?.replace(/:/g, '.') !== onboardingDivisionFullCode) return undefined;
+
+  const { DivisionName: name } = onboardingProblemData(error);
+  const divisionName = typeof name === 'string' ? name.trim() : '';
+  const division = divisionName ? `Division ${divisionName}` : 'The selected division';
+  return `${division} is full. Select another division and try again.`;
+}
+
 /** Presentation only: keep codes, payloads, permissions and backend validation untouched. */
 export function getOnboardingErrorMessage(error: unknown, fallback: string): string {
   const problem = parseApiProblemDetail(error);
@@ -247,15 +270,7 @@ export function getOnboardingErrorMessage(error: unknown, fallback: string): str
     code === 'Students.Onboarding.RollNumberInvalid' ||
     code === 'Students.Onboarding.GrSequenceOutOfRange'
   ) {
-    const record = (value: unknown): Record<string, unknown> =>
-      value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
-    const source = record(error);
-    const isProblemBody =
-      'errorCode' in source || 'code' in source || typeof source.error === 'object';
-    const body = record(
-      record(source.response).data ?? (isProblemBody ? source : (source.data ?? source))
-    );
-    const data = record(record(body.error).data ?? body.data);
+    const data = onboardingProblemData(error);
     if (code === 'Students.Onboarding.RollNumberInvalid' && typeof data.MinimumRoll === 'number')
       return `Enter a roll number of ${data.MinimumRoll} or higher, as required by the published rule.`;
     if (

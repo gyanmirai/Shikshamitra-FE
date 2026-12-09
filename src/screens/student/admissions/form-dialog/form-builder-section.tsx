@@ -33,6 +33,7 @@ type Props = {
   readOnly?: boolean;
   navigationRequest?: BuilderNavigationRequest;
   linkedFieldLocks?: ReadonlyMap<string, string>;
+  sectionFieldLocks?: ReadonlyMap<string, string>;
   onFieldAction?: (fieldId: string, type: 'move' | 'delete') => void;
   onMoveSection?: () => void;
   onSelectSection: (sectionId: string) => void;
@@ -49,6 +50,7 @@ export function FormBuilderSection({
   readOnly = false,
   navigationRequest,
   linkedFieldLocks,
+  sectionFieldLocks = linkedFieldLocks,
   onFieldAction,
   onMoveSection,
   onSelectSection,
@@ -108,7 +110,7 @@ export function FormBuilderSection({
   });
   const linkedFieldReason = [section, formik.values.sections[sectionIndex]]
     .flatMap((item) => item.fields)
-    .map((field) => linkedFieldLocks?.get(field.id))
+    .map((field) => sectionFieldLocks?.get(field.id))
     .find(Boolean);
   const removeSection = () => {
     if (hasLockedFields || linkedFieldReason) return;
@@ -212,7 +214,7 @@ export function FormBuilderSection({
               sectionIndex={sectionIndex}
               displaySection={section}
               linkedFieldLocks={linkedFieldLocks}
-              onFieldAction={readOnly ? undefined : onFieldAction}
+              onFieldAction={onFieldAction}
               selectedFieldId={selectedFieldId}
               onSelectField={onSelectField}
             />

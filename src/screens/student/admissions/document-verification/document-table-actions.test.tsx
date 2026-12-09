@@ -19,7 +19,7 @@ const permissions = {
 };
 
 describe('DocumentTableActions', () => {
-  it('opens History from More and hides Download without its permission', async () => {
+  it('opens History directly and hides Download without its permission', async () => {
     renderDocumentUi(
       <DocumentTableActions
         requirement={{ ...documentSummary.requirements[0], evidence: [documentEvidence] }}
@@ -28,11 +28,13 @@ describe('DocumentTableActions', () => {
         onView={vi.fn()}
       />
     );
-    await userEvent.click(
-      screen.getByRole('button', { name: 'More Actions For Birth certificate' })
-    );
-    expect(screen.queryByRole('menuitem', { name: 'Download' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('menuitem', { name: 'History' }));
+    expect(
+      screen.queryByRole('button', { name: /More Actions For Birth certificate/ })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Download Birth certificate' })
+    ).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'History for Birth certificate' }));
     expect(screen.getByRole('dialog', { name: /Birth certificate.*History/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Download' })).not.toBeInTheDocument();
   });
@@ -44,7 +46,7 @@ describe('DocumentTableActions', () => {
         requirement={{ ...documentSummary.requirements[0], evidence: [documentEvidence] }}
         permissions={permissions}
         onView={vi.fn()}
-        readOnly
+        onAction={vi.fn()}
       />
     );
     const view = screen.getByRole('button', { name: 'View Document For Birth certificate' });
@@ -54,7 +56,8 @@ describe('DocumentTableActions', () => {
     await user.hover(more);
     expect(await screen.findByRole('tooltip', { name: 'More actions' })).toBeVisible();
     await user.click(more);
-    expect(screen.getByRole('menuitem', { name: 'History' })).toBeVisible();
+    expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+    expect(screen.getByRole('menuitem', { name: 'Download Birth certificate' })).toBeVisible();
     await user.keyboard('{Escape}');
     expect(more).toHaveFocus();
   });
@@ -62,14 +65,19 @@ describe('DocumentTableActions', () => {
   it('prefers right-side heading help for Student photograph history', async () => {
     renderDocumentUi(
       <DocumentTableActions
-        requirement={{ ...documentSummary.requirements[0], name: 'Student photograph', evidence: [documentEvidence] }}
+        requirement={{
+          ...documentSummary.requirements[0],
+          name: 'Student photograph',
+          evidence: [documentEvidence],
+        }}
         permissions={permissions}
         readOnly
       />
     );
-    await userEvent.click(screen.getByRole('button', { name: 'More Actions For Student photograph' }));
-    await userEvent.click(screen.getByRole('menuitem', { name: 'History' }));
-    await userEvent.hover(screen.getByRole('button', { name: 'Student photograph · History information' }));
+    await userEvent.click(screen.getByRole('button', { name: 'History for Student photograph' }));
+    await userEvent.hover(
+      screen.getByRole('button', { name: 'Student photograph · History information' })
+    );
     const tooltip = await screen.findByRole('tooltip');
     expect(tooltip).toHaveTextContent('Review uploaded versions, decisions and rejection reasons.');
     expect(tooltip.querySelector('.MuiTooltip-tooltipPlacementRight')).toBeInTheDocument();
@@ -95,7 +103,7 @@ describe('DocumentTableActions', () => {
     expect(onView).not.toHaveBeenCalled();
   });
 
-  it('keeps original and waiver collection available from missing-evidence overflow', async () => {
+  it('shows original collection directly and keeps waiver in overflow', async () => {
     const onAction = vi.fn();
     renderDocumentUi(
       <DocumentTableActions
@@ -110,7 +118,8 @@ describe('DocumentTableActions', () => {
       screen.getByRole('button', { name: 'More Actions For Birth certificate' })
     );
     expect(screen.getByRole('menuitem', { name: 'Waive Requirement' })).toBeEnabled();
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Record Physical Original' }));
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('button', { name: 'Record Physical Original' }));
     expect(onAction).toHaveBeenCalledExactlyOnceWith('original');
   });
 

@@ -131,8 +131,7 @@ function DocumentWorkspaceActions({
     : 'Document access is not available.';
   return (
     <AdaptiveThreeDotsActions
-      directActionLimit={2}
-      mobileDirectActionLimit={2}
+      directActionLimit={3}
       collapseOnOverflow={false}
       actions={[
         {
@@ -317,8 +316,8 @@ export function StudentOnboardingDocumentWorkspace({
         excludeFromExport: true,
         sticky: true,
         stickyPosition: 'right',
-        width: compact ? 116 : 176,
-        minWidth: compact ? 116 : 176,
+        width: compact ? 140 : 176,
+        minWidth: compact ? 140 : 176,
         cellSx: { px: 0.5 },
         headerSx: { px: 0.5 },
         align: 'left',

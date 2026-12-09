@@ -201,10 +201,10 @@ describe('Student profile documents', { timeout: 15000 }, () => {
     const buttons = [
       'View Student photo',
       'Download Student photo',
-      'More actions for Student photo',
+      'Upload document for Student photo',
     ].map((name) => screen.getByRole('button', { name }));
     buttons.forEach((button) => expect(button).toHaveStyle({ width: '44px', height: '44px' }));
-    expect(buttons[0].closest('td')).toHaveStyle({ position: 'sticky', minWidth: '156px' });
+    expect(buttons[0].closest('td')).toHaveStyle({ position: 'sticky', minWidth: '160px' });
   });
   it('skips both document sources when Student List access is unavailable', async () => {
     let reads = 0;
@@ -295,13 +295,13 @@ describe('Student profile documents', { timeout: 15000 }, () => {
       ['Students.Records.StudentList.View', 'Students.Admissions.Documents.View'],
       studentDocumentUploadStatuses.registration
     );
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'More actions for Student photo' })
-    );
-    expect(screen.getByRole('button', { name: 'Upload document' })).toBeDisabled();
     expect(
-      screen.getByText('Student record update access is required to upload documents.')
-    ).toBeVisible();
+      await screen.findByRole('button', { name: 'Upload document for Student photo' })
+    ).toBeDisabled();
+    await userEvent.hover(screen.getByRole('group', { name: 'Upload document for Student photo' }));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Student record update access is required to upload documents.'
+    );
     const input = screen.getByLabelText('Upload Student photo');
     expect(input).toBeDisabled();
     await userEvent.upload(input, new File(['image'], 'photo.png', { type: 'image/png' }));
@@ -350,13 +350,13 @@ describe('Student profile documents', { timeout: 15000 }, () => {
         })
       );
       showDocuments(undefined, status);
-      await userEvent.click(
-        await screen.findByRole('button', { name: 'More actions for Student photo' })
-      );
-      expect(screen.getByRole('button', { name: 'Upload document' })).toBeDisabled();
       expect(
-        screen.getByText('Student documents can be uploaded during registration.')
-      ).toBeVisible();
+        await screen.findByRole('button', { name: 'Upload document for Student photo' })
+      ).toBeDisabled();
+      await userEvent.hover(screen.getByRole('group', { name: 'Upload document for Student photo' }));
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        'Student documents can be uploaded during registration.'
+      );
       const input = screen.getByLabelText('Upload Student photo');
       expect(input).toBeDisabled();
       await userEvent.upload(input, new File(['image'], 'photo.png', { type: 'image/png' }));
@@ -458,9 +458,9 @@ describe('Student profile documents', { timeout: 15000 }, () => {
       })
     );
     showDocuments(undefined, studentDocumentUploadStatuses.registration);
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'More actions for Student photo' })
-    );
+    expect(
+      await screen.findByRole('button', { name: 'Upload document for Student photo' })
+    ).toBeEnabled();
     const input = screen.getByLabelText('Upload Student photo');
     await userEvent.upload(input, new File(['invalid'], 'photo.txt', { type: 'text/plain' }));
     expect(

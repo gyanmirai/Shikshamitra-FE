@@ -77,7 +77,7 @@ export function StudentNotificationRules({ access, catalogue }: {
     id: 'actions', label: 'Actions', width: 92, sticky: true, stickyPosition: 'right',
     isFilter: false, isSort: false, excludeFromExport: true,
     render: (_, row) => (
-      <AdaptiveThreeDotsActions directActionLimit={2} sx={{ justifyContent: 'flex-end' }} actions={[{
+      <AdaptiveThreeDotsActions directActionLimit={3} sx={{ justifyContent: 'flex-end' }} actions={[{
         id: 'configure', label: `Configure ${row.name}`, icon: GlobalIcons.academicFieldSettings,
         disabled: refreshing || Boolean(catalogue.error || query.error),
         onClick: () => setEditor({ contextKey, row: row as AcademicNotificationRuleRow }),

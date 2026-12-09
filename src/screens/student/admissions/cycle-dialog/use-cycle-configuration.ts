@@ -1,17 +1,13 @@
 import dayjs from 'dayjs';
 import { useState, useEffect } from 'react';
-import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { shikshaMitraToast } from 'src/components/toast';
+import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 
+import { getCycleNameError } from './cycle-name-error';
 import { suggestCloneName } from '../admission-cycle-model';
 import { useAdmissionCloseGuard } from '../use-admission-close-guard';
 import { cycleConfigurationPayload } from './cycle-configuration-payload';
-import { getCycleNameError } from './cycle-name-error';
-import {
-  getCycleDateError,
-  isAdmissionCycleDate,
-  getAdmissionCycleToday,
-} from './cycle-date-limits';
+import { getCycleDateError, isAdmissionCycleDate } from './cycle-date-limits';
 
 import type {
   CycleConfigurationMode,
@@ -65,12 +61,10 @@ export function useCycleConfiguration({
   const guard = useAdmissionCloseGuard(dirty, busy, Boolean(mode && cycle));
   const requestClose = () => guard.requestNavigation(onClose);
 
-  const minimumDate = mode === 'window' ? getAdmissionCycleToday() : undefined;
-  const dateError = (value: string, existing?: string) =>
-    value ? getCycleDateError(value, minimumDate ?? '', existing) : undefined;
-  const startDateError = dateError(startDate, cycle?.startDate);
+  const dateError = (value: string) => (value ? getCycleDateError(value, '') : undefined);
+  const startDateError = dateError(startDate);
   const endDateError =
-    dateError(endDate, cycle?.endDate) ??
+    dateError(endDate) ??
     (isAdmissionCycleDate(startDate) && isAdmissionCycleDate(endDate) && endDate < startDate
       ? 'Applications close date must be on or after the open date.'
       : undefined);
@@ -136,7 +130,6 @@ export function useCycleConfiguration({
     setDismissedNotice,
     guard,
     requestClose,
-    minimumDate,
     startDateError,
     endDateError,
     scheduleInvalid,

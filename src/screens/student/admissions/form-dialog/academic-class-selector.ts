@@ -144,5 +144,10 @@ export function addAcademicClassSelector(
   const sections = placeLinkedFormFields(form, section, [...group]);
   const sectionId =
     sections.find((item) => item.fields.some((field) => field.id === target.id))?.id ?? null;
-  return { form: { ...form, sections }, sectionId, fieldId: target.id };
+  return {
+    form: { ...form, sections },
+    sectionId,
+    fieldId: target.id,
+    groupFieldIds: group.map(({ id }) => id),
+  };
 }

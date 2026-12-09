@@ -7,7 +7,7 @@ import { defaultSettings } from 'src/components/settings/config-settings';
 import { LeaveRequestActions } from './leave-request-actions';
 
 describe('Leave request row actions', () => {
-  it('disables editing without a medium while retaining both decisions', async () => {
+  it('disables direct editing without a medium while retaining both decisions', () => {
     const onApprove = vi.fn();
     const onReject = vi.fn();
     const onEdit = vi.fn();
@@ -28,16 +28,14 @@ describe('Leave request row actions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reject leave request for Riya Katariya' }));
     expect(onApprove).toHaveBeenCalledOnce();
     expect(onReject).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole('button', { name: 'More actions for Riya Katariya' }));
-    const edit = await screen.findByRole('menuitem', {
+    const edit = screen.getByRole('button', {
       name: 'Edit leave request for Riya Katariya',
     });
-    expect(edit).toHaveAttribute('aria-disabled', 'true');
-    expect(edit).toHaveAttribute('title', 'Select a medium to edit a leave request.');
+    expect(edit).toBeDisabled();
     fireEvent.click(edit);
     expect(onEdit).not.toHaveBeenCalled();
   });
-  it('shows only the two decisions directly and keeps Edit in the overflow menu', async () => {
+  it('shows Approve, Reject, and Edit directly without an overflow menu', () => {
     const onApprove = vi.fn();
     const onReject = vi.fn();
     const onEdit = vi.fn();
@@ -59,11 +57,11 @@ describe('Leave request row actions', () => {
     expect(onApprove).toHaveBeenCalledOnce();
     expect(onReject).toHaveBeenCalledOnce();
     expect(screen.queryByRole('button', { name: /View leave request/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Edit leave request/ })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'More actions for Riya Katariya' }));
+    expect(
+      screen.queryByRole('button', { name: 'More actions for Riya Katariya' })
+    ).not.toBeInTheDocument();
     fireEvent.click(
-      await screen.findByRole('menuitem', {
+      screen.getByRole('button', {
         name: 'Edit leave request for Riya Katariya',
       })
     );

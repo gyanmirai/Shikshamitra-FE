@@ -30,6 +30,10 @@ export type AdmissionDocumentEvidence = {
   canDownload: boolean;
   reviews: AdmissionDocumentReview[];
 };
+export type AdmissionDocumentPhysicalReceipt = {
+  receivedAt: string;
+  receivedByName?: string | null;
+};
 export type AdmissionDocumentRequirement = {
   code: string;
   name: string;
@@ -44,6 +48,8 @@ export type AdmissionDocumentRequirement = {
   blockers: string[];
   canUpload: boolean;
   canRecordOriginal: boolean;
+  canRecordPhysicalReceipt?: boolean;
+  physicalReceipt?: AdmissionDocumentPhysicalReceipt | null;
   physicalOriginalRequired?: boolean;
   physicalOriginalCheckedAt?: string | null;
   physicalOriginalCheckedByName?: string | null;

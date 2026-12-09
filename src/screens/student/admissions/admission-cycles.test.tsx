@@ -346,18 +346,14 @@ describe('Admission periods table states', () => {
     expect(screen.getByRole('button', { name: /full.?screen/i })).toBeInTheDocument();
   });
 
-  it('places Publish and Edit before the draft period menu', async () => {
+  it('shows Publish, Edit, and Delete directly on a draft period', () => {
     mocks.result.currentData = { items: [cycle], totalCount: 1 };
     renderScreen();
 
     const publish = screen.getByRole('button', { name: 'Publish' });
     const edit = screen.getByRole('button', { name: 'Edit' });
-    const more = screen.getByRole('button', { name: 'More actions for Fresh Admission' });
-    expect(within(publish.closest('td')!).getAllByRole('button')).toEqual([publish, edit, more]);
-    fireEvent.click(more);
-    expect(screen.queryByRole('menuitem', { name: 'Edit' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Publish' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Clone as Draft' })).not.toBeInTheDocument();
+    const remove = screen.getByRole('button', { name: 'Delete Fresh Admission' });
+    expect(within(publish.closest('td')!).getAllByRole('button')).toEqual([publish, edit, remove]);
   });
 
   it('retains records and headings without a visible refresh loader', () => {
@@ -434,8 +430,7 @@ describe('Admission periods table states', () => {
     mocks.reopen.mockReturnValueOnce({ unwrap: () => Promise.resolve() });
     renderScreen();
 
-    fireEvent.click(screen.getByRole('button', { name: /more actions for fresh admission/i }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Reopen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reopen' }));
     expect(mocks.guardedProps?.action).toBe('reopen');
 
     await act(async () => {

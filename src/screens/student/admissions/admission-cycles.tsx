@@ -416,11 +416,12 @@ export default function AdmissionCyclesScreen() {
       label: 'Actions',
       width: 160,
       minWidth: 150,
-      headerSx: { width: { xs: 76, sm: 160 }, minWidth: { xs: 76, sm: 150 } },
-      cellSx: { width: { xs: 76, sm: 160 }, minWidth: { xs: 76, sm: 150 } },
+      headerSx: { px: 1, minWidth: { xs: 216, sm: 160 } },
+      cellSx: { px: 1, minWidth: { xs: 216, sm: 160 } },
       align: 'left',
       sticky: true,
       stickyPosition: 'right',
+      stickyOnMobile: false,
       isSort: false,
       isFilter: false,
       excludeFromExport: true,
@@ -511,7 +512,7 @@ export default function AdmissionCyclesScreen() {
             placement="right-top"
             moreLabel={`More actions for ${cycle.name}`}
             moreTooltip="More actions"
-            directActionLimit={2}
+            directActionLimit={3}
             collapseOnOverflow={false}
             sx={{ justifyContent: 'flex-start' }}
             actions={actions}

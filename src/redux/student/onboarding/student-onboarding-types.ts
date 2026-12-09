@@ -164,6 +164,7 @@ export type StudentOnboardingCase = {
   cancelledAt?: string | null;
   cancellationReason?: string | null;
   lastError?: string | null;
+  activationBlockerCode?: string | null;
   primaryBlocker?: string | null;
   progressPercent: number;
   requiredServiceHandoffs?: StudentOnboardingServiceHandoff[];

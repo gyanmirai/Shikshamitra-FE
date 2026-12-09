@@ -213,7 +213,9 @@ export default function CertificateSettings() {
       sticky: true,
       stickyPosition: 'right',
       align: 'right',
-      minWidth: 132,
+      minWidth: 160,
+      cellSx: { px: 1 },
+      headerSx: { px: 1 },
       isFilter: false,
       isSort: false,
       excludeFromExport: true,
@@ -222,7 +224,7 @@ export default function CertificateSettings() {
         const { id, name, isArchived, isDefault, draftVersion, publishedVersion } = template;
         return (
           <AdaptiveThreeDotsActions
-            directActionLimit={2}
+            directActionLimit={3}
             collapseOnOverflow={false}
             placement="right-top"
             moreLabel={`More actions for ${name}`}

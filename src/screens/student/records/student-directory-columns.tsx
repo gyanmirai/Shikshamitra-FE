@@ -158,12 +158,13 @@ export const buildDirectoryColumns = ({
     isSort: false,
     isFilter: false,
     align: 'left',
-    minWidth: compact ? 160 : 144,
-    width: compact ? 160 : 144,
-    cellSx: compact ? { px: 1 } : undefined,
-    headerSx: compact ? { px: 1 } : undefined,
+    minWidth: compact ? 204 : 160,
+    width: compact ? 204 : 160,
+    cellSx: { px: 1 },
+    headerSx: { px: 1 },
     sticky: true,
     stickyPosition: 'right',
+    stickyOnMobile: false,
     excludeFromExport: true,
     render: (_value, row) => {
       const actions = rowActions?.(row as StudentDirectoryItem) ?? [];
@@ -172,7 +173,7 @@ export const buildDirectoryColumns = ({
           actions={actions}
           moreLabel={`More actions for ${directoryStudentName(row as StudentDirectoryItem)}`}
           moreTooltip="More actions"
-          directActionLimit={2}
+          directActionLimit={3}
           collapseOnOverflow={false}
           placement="right-top"
           sx={{

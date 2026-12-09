@@ -7,6 +7,24 @@ import type {
 import { isLockedInquiryField } from './inquiry-default-fields';
 import { getSectionStepId, getAdmissionFormStepGroups } from './form-step-groups';
 
+export function getInquirySectionSourceId(section: AdmissionFormSection) {
+  return section.fields.find((field) => field.inheritedFrom)?.inheritedFrom
+    ?.inquiryFormDefinitionId;
+}
+
+export function getInquiryFieldPlacementTarget(
+  form: CreateUpdateAdmissionForm,
+  section: AdmissionFormSection
+) {
+  const sourceId = getInquirySectionSourceId(section);
+  return form.inheritance?.enabled &&
+    sourceId &&
+    section.sourceSectionCode &&
+    form.inheritance.sources.some((source) => source.inquiryFormDefinitionId === sourceId)
+    ? { sourceId, sectionCode: section.sourceSectionCode }
+    : undefined;
+}
+
 export function getCoreFieldDestinationError(
   section: AdmissionFormSection,
   sections: AdmissionFormSection[]
@@ -32,15 +50,17 @@ export function getFieldMoveDestinations(
   );
   const systemField = fields.some((field) => field.bindingType === 0);
   const optionFor = (section: AdmissionFormSection, group = '') => {
-    const draft = editable.get(section.id);
-    if (!draft || fields.every((field) => draft.fields.some((item) => item.id === field.id)))
+    if (
+      (!editable.has(section.id) && !getInquiryFieldPlacementTarget(form, section)) ||
+      fields.every((field) => section.fields.some((item) => item.id === field.id))
+    )
       return [];
     const reason = protectedField
-      ? (getCoreFieldDestinationError(draft, form.sections) ?? '')
-      : draft.isRepeatable && systemField
+      ? (getCoreFieldDestinationError(section, effectiveForm.sections) ?? '')
+      : section.isRepeatable && systemField
         ? 'Student fields need a non-repeatable section.'
         : '';
-    return [{ value: draft.id, label: section.name, group, reason }];
+    return [{ value: section.id, label: section.name, group, reason }];
   };
   if (effectiveForm.layoutType !== 1) {
     return [...effectiveForm.sections]
@@ -50,6 +70,58 @@ export function getFieldMoveDestinations(
   return getAdmissionFormStepGroups(effectiveForm.sections).flatMap((step, index) =>
     step.sections.flatMap(({ section }) => optionFor(section, `Step ${index + 1} · ${step.name}`))
   );
+}
+
+export function placeBuilderFieldsInInquirySection(
+  sections: AdmissionFormSection[],
+  fieldIds: ReadonlySet<string>,
+  target: { sourceId: string; sectionCode: string }
+) {
+  return sections.map((section) =>
+    section.fields.some((field) => fieldIds.has(field.id))
+      ? {
+          ...section,
+          fields: section.fields.map((field) =>
+            fieldIds.has(field.id)
+              ? {
+                  ...field,
+                  inquirySectionPlacements: {
+                    ...field.inquirySectionPlacements,
+                    [target.sourceId]: target.sectionCode,
+                  },
+                }
+              : field
+          ),
+        }
+      : section
+  );
+}
+
+export function moveBuilderFields(
+  form: CreateUpdateAdmissionForm,
+  effectiveForm: CreateUpdateAdmissionForm,
+  fields: AdmissionFormField[],
+  destination: AdmissionFormSection
+) {
+  const target = getInquiryFieldPlacementTarget(form, destination);
+  if (target)
+    return placeBuilderFieldsInInquirySection(
+      form.sections,
+      new Set(fields.map(({ id }) => id)),
+      target
+    );
+
+  const sourceId = effectiveForm.sections.map(getInquirySectionSourceId).find(Boolean);
+  const moved = fields.map((field) => {
+    if (!sourceId || !field.inquirySectionPlacements?.[sourceId]) return field;
+    const placements = { ...field.inquirySectionPlacements };
+    delete placements[sourceId];
+    return {
+      ...field,
+      inquirySectionPlacements: Object.keys(placements).length ? placements : undefined,
+    };
+  });
+  return changeBuilderFieldLocations(form.sections, moved, destination.id);
 }
 
 export function changeBuilderFieldLocations(

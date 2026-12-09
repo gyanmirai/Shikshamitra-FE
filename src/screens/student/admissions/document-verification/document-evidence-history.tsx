@@ -1,4 +1,7 @@
-import type { AdmissionDocumentEvidence } from 'src/redux/student/admissions/admission-document-types';
+import type {
+  AdmissionDocumentEvidence,
+  AdmissionDocumentPhysicalReceipt,
+} from 'src/redux/student/admissions/admission-document-types';
 
 import { fDateTime } from 'src/utils/format-time';
 import { Stack, Paper, Divider, Typography } from '@mui/material';
@@ -8,17 +11,30 @@ import { DocumentDownloadButton } from './document-download-button';
 
 export function DocumentEvidenceHistory({
   evidence,
+  physicalReceipt,
   allowDownload,
   studentId,
   dateTimeFormat,
 }: {
   evidence: AdmissionDocumentEvidence[];
+  physicalReceipt?: AdmissionDocumentPhysicalReceipt | null;
   allowDownload: boolean;
   studentId?: string;
   dateTimeFormat?: string;
 }) {
   return (
     <Stack spacing={1}>
+      {physicalReceipt && (
+        <Paper variant="outlined" sx={{ p: 1.5 }}>
+          <Stack spacing={0.5}>
+            <Typography variant="subtitle2">Physical copy received</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+              {fDateTime(physicalReceipt.receivedAt, dateTimeFormat)}
+              {physicalReceipt.receivedByName ? ` · ${physicalReceipt.receivedByName}` : ''}
+            </Typography>
+          </Stack>
+        </Paper>
+      )}
       {[...evidence].reverse().map((version, index) => (
         <Paper key={version.id} variant="outlined" sx={{ p: 1.5 }}>
           <Stack spacing={0.75}>

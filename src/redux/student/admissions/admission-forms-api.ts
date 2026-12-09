@@ -73,6 +73,7 @@ export type AdmissionFormField = {
   fieldIdentity?: string | null;
   templateParentAttestation?: boolean | null;
   inheritedFrom?: AdmissionFormInheritedOrigin | null;
+  inquirySectionPlacements?: Record<string, string> | null;
 };
 export type AdmissionFormSection = {
   /** Original section code on an effective Inquiry section. */

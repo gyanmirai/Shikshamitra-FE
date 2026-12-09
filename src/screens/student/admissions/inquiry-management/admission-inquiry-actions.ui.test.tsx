@@ -97,6 +97,7 @@ it.each(['below', 'above'] as const)(
   async (side) => {
     const onMove = vi.fn(async () => true);
     const onFollowUp = vi.fn();
+    const onHistory = vi.fn();
     const row = {
       id: 'inquiry',
       inquiryNumber: 'INQ-2026-000058',
@@ -114,7 +115,7 @@ it.each(['below', 'above'] as const)(
       offeringOptions: [],
       onManage: vi.fn(),
       onFollowUp,
-      onHistory: vi.fn(),
+      onHistory,
       onMove,
     }).find((item) => item.id === 'actions')!;
     render(
@@ -123,6 +124,9 @@ it.each(['below', 'above'] as const)(
       </ThemeProvider>
     );
     expect(screen.getByRole('button', { name: 'Edit' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Start Application' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Follow-Up' }));
+    expect(onFollowUp).toHaveBeenCalledExactlyOnceWith(row);
     const trigger = screen.getByRole('button', { name: 'Actions For QA Student' });
     const top = side === 'above' ? window.innerHeight - 40 : 150;
     vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue({
@@ -143,8 +147,9 @@ it.each(['below', 'above'] as const)(
     });
     try {
       fireEvent.click(trigger);
-      const followUp = await screen.findByRole('menuitem', { name: 'Follow-Up' });
+      const history = await screen.findByRole('menuitem', { name: 'Handling History' });
       const menu = screen.getByRole('menu', { name: 'Actions For QA Student' });
+      expect(screen.getAllByRole('menuitem')).toEqual([history]);
       const paper = menu.closest('.MuiPopover-paper')!;
       await waitFor(() =>
         // JSDOM retains MUI's negative-spacing calc instead of resolving it to pixels.
@@ -156,8 +161,8 @@ it.each(['below', 'above'] as const)(
       expect(arrow).toHaveStyle(
         side === 'above' ? { bottom: '-6.5px', right: '17px' } : { top: '-6.5px', right: '17px' }
       );
-      fireEvent.click(followUp);
-      expect(onFollowUp).toHaveBeenCalledWith(row);
+      fireEvent.click(history);
+      expect(onHistory).toHaveBeenCalledExactlyOnceWith(row);
       expect(onMove).not.toHaveBeenCalled();
     } finally {
       if (original) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', original);

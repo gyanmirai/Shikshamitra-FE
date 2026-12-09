@@ -23,6 +23,7 @@ import { useStudentQuickSetupAcademic } from './use-student-quick-setup-academic
 
 const mocks = vi.hoisted(() => ({
   optionsQuery: vi.fn(),
+  availableSeries: vi.fn(),
   toastError: vi.fn(),
   caseQuery: {
     currentData: undefined as StudentOnboardingCase | undefined,
@@ -111,9 +112,9 @@ vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
     mocks.optionsQuery(options);
     return { ...mocks.placementQuery, currentData: mocks.placementQuery.data };
   },
-  useGetAvailableStudentIdentifierSeriesQuery: () => ({
+  useGetAvailableStudentIdentifierSeriesQuery: (...args: unknown[]) => ({
     ...mocks.seriesQuery,
-    currentData: mocks.seriesQuery.data,
+    currentData: mocks.availableSeries(...args),
   }),
   useLazyGetStudentOnboardingCaseQuery: () => [mocks.getCase],
   useLazyGetAvailableStudentIdentifierSeriesQuery: () => [mocks.getSeries],
@@ -169,6 +170,7 @@ beforeEach(() => {
   mocks.caseQuery.error = undefined;
   mocks.seriesQuery.isError = false;
   mocks.seriesQuery.error = undefined;
+  mocks.availableSeries.mockReturnValue(mocks.seriesQuery.data);
   mocks.settingsQuery.currentData[0].configurationJson = JSON.stringify({
     grNumber: { assignmentMode: 'both' },
   });
@@ -248,10 +250,10 @@ it('shows the matched GR series and the backend roll rule before assigning numbe
   }));
   render(<Harness />);
   const table = screen.getByRole('table', { name: 'Class & Numbers' });
-  const gr = within(table).getByRole('group', { name: 'GR number assignment method' });
   const roll = within(table).getByRole('group', { name: 'Roll number assignment method' });
-  fireEvent.click(within(gr).getByRole('button', { name: 'Auto' }));
   fireEvent.click(within(roll).getByRole('button', { name: 'Auto' }));
+  expect(within(table).getByRole('textbox', { name: 'GR number' })).toHaveValue('001');
+  expect(within(table).queryByRole('group', { name: 'GR number assignment method' })).toBeNull();
   expect(screen.getByText('Series: GR')).toBeVisible();
   await waitFor(() =>
     expect(within(table).getByRole('textbox', { name: 'Roll number' })).toHaveValue('7')
@@ -262,28 +264,50 @@ it('shows the matched GR series and the backend roll rule before assigning numbe
   expect(mocks.roll).not.toHaveBeenCalled();
 });
 
-it('renders accessible icon-only mode buttons and changes only the chosen number', async () => {
+it('opens manual GR entry with Edit and restores the automatic preview on cancel', async () => {
   render(<Harness />);
   expect(screen.getByRole('combobox', { name: 'Division' })).toHaveAccessibleDescription(
     '19 seats available'
   );
-  const gr = screen.getByRole('group', { name: 'GR number assignment method' });
   const roll = screen.getByRole('group', { name: 'Roll number assignment method' });
-  const grManual = within(gr).getByRole('button', { name: 'Manual' });
+  const grEdit = screen.getByRole('button', { name: 'Change GR number' });
+  const grField = screen.getByRole('textbox', { name: 'GR number' });
   const rollAuto = within(roll).getByRole('button', { name: 'Auto' });
 
-  expect(grManual).toHaveTextContent(/^$/);
+  expect(grField).toHaveAttribute('readonly');
+  expect(grEdit).toHaveTextContent(/^$/);
   expect(rollAuto).toHaveTextContent(/^$/);
-  await act(async () => fireEvent.click(grManual));
-  expect(grManual).toHaveAttribute('aria-pressed', 'true');
+  await act(async () => fireEvent.click(grEdit));
   expect(rollAuto).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByRole('textbox', { name: 'GR number' })).not.toHaveAttribute('readonly');
+  expect(grField).not.toHaveAttribute('readonly');
+  expect(grField).toHaveFocus();
+  expect(screen.queryByRole('textbox', { name: 'GR change reason' })).not.toBeInTheDocument();
+  await act(async () => fireEvent.change(grField, { target: { value: '045' } }));
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Cancel GR number edit' })));
+  expect(grField).toHaveValue('001');
+  expect(grField).toHaveAttribute('readonly');
   expect(screen.getByRole('textbox', { name: 'Roll number' })).toHaveAttribute('readonly');
   expect(mocks.gr).not.toHaveBeenCalled();
   expect(mocks.roll).not.toHaveBeenCalled();
 });
 
-it('uses rules for an unsaved division without reusing an old GR preview or requesting a manual roll preview', async () => {
+it('requires a replacement GR number before saving a correction', async () => {
+  mocks.caseQuery.currentData = makeCase({ grNumber: '001', rollNumber: 3 });
+  const { result } = renderHook(() =>
+    useStudentQuickSetupAcademic({ caseId: 'case', canManage: true })
+  );
+
+  await act(async () => result.current.changeGr());
+  await act(async () => result.current.form.setFieldValue('grValue', '', false));
+  await act(async () => {
+    await expect(result.current.save()).rejects.toThrow('Review the highlighted fields.');
+  });
+
+  expect(result.current.form.errors).toEqual({ grValue: 'Enter a GR number.' });
+  expect(mocks.gr).not.toHaveBeenCalled();
+});
+
+it('previews the GR series for an unsaved division without writing a placement or a number', async () => {
   const original = mocks.placementQuery.data;
   mocks.placementQuery.data = [
     ...original,
@@ -296,6 +320,11 @@ it('uses rules for an unsaved division without reusing an old GR preview or requ
     },
   ];
   try {
+    mocks.availableSeries.mockImplementation((arg) =>
+      arg?.divisionId === 'B'
+        ? [{ ...mocks.seriesQuery.data[0], id: 'series-b', name: 'Division B GR', nextPreview: 'B-014' }]
+        : mocks.seriesQuery.data
+    );
     mocks.caseQuery.currentData = makeCase({ rollAssignmentMode: 'manual', rollNumberRuleName: 'Division A roll rule' });
     const { result } = renderHook(() =>
       useStudentQuickSetupAcademic({ caseId: 'case', canManage: true })
@@ -310,9 +339,14 @@ it('uses rules for an unsaved division without reusing an old GR preview or requ
     expect(screen.getByText('Series: Division B GR')).toBeVisible();
     fireEvent.click(screen.getAllByRole('button', { name: 'Roll number rule' })[0]);
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Rule: Division B roll rule');
-    expect(screen.getByRole('textbox', { name: 'GR number' })).toHaveValue('Next available on save');
+    expect(mocks.availableSeries).toHaveBeenLastCalledWith(
+      { id: 'case', divisionId: 'B' },
+      { skip: false }
+    );
+    expect(screen.getByRole('textbox', { name: 'GR number' })).toHaveValue('B-014');
     expect(mocks.preview).not.toHaveBeenCalled();
     expect(mocks.place).not.toHaveBeenCalled();
+    expect(mocks.gr).not.toHaveBeenCalled();
   } finally {
     mocks.placementQuery.data = original;
   }
@@ -381,6 +415,51 @@ it('does not offer compact edits for closed cases', async () => {
   expect(screen.queryByRole('button', { name: 'Change GR number' })).not.toBeInTheDocument();
 });
 
+it.each(['automatic', 'manual'] as const)(
+  'uses the %s GR assignment on save only',
+  async (mode) => {
+    mocks.caseQuery.currentData = makeCase({ rollNumber: 3 });
+    const { result } = renderHook(() =>
+      useStudentQuickSetupAcademic({ caseId: 'case', canManage: true })
+    );
+    if (mode === 'manual') {
+      await act(async () => result.current.changeGr());
+      await act(async () => result.current.form.setFieldValue('grValue', '045'));
+    }
+    expect(mocks.gr).not.toHaveBeenCalled();
+
+    await act(async () => result.current.save());
+
+    expect(mocks.gr).toHaveBeenCalledOnce();
+    const [request] = mocks.gr.mock.calls[0];
+    expect(request).toMatchObject({ id: 'case', numberSeriesId: 'series' });
+    expect(request.manualValue).toBe(mode === 'manual' ? '045' : undefined);
+    expect(mocks.roll).not.toHaveBeenCalled();
+  }
+);
+
+it('opens manual-only GR setup read-only until staff selects Edit', async () => {
+  mocks.settingsQuery.currentData[0].configurationJson = JSON.stringify({
+    grNumber: { assignmentMode: 'manual' },
+  });
+  render(<Harness />);
+  const field = await screen.findByRole('textbox', { name: 'GR number' });
+  expect(field).toHaveValue('');
+  expect(field).toHaveAttribute('readonly');
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Change GR number' })));
+  expect(field).not.toHaveAttribute('readonly');
+  expect(mocks.gr).not.toHaveBeenCalled();
+});
+
+it('shows the automatic GR preview without Edit when manual entry is disallowed', async () => {
+  mocks.caseQuery.currentData = makeCase({ grManualEntryAllowed: false });
+  render(<Harness />);
+  const field = await screen.findByRole('textbox', { name: 'GR number' });
+  expect(field).toHaveValue('001');
+  expect(field).toHaveAttribute('readonly');
+  expect(screen.queryByRole('button', { name: 'Change GR number' })).not.toBeInTheDocument();
+});
+
 it('shows an Auto preview in the compact academic card without assigning anything on open', async () => {
   render(<Harness />);
   expect(await screen.findByRole('heading', { name: 'Class & Numbers' })).toBeInTheDocument();
@@ -409,16 +488,16 @@ it('keeps zero and plain prerequisite guidance when no division is selected', as
   expect(mocks.roll).not.toHaveBeenCalled();
 });
 
-it('allows either GR method and keeps Roll methods disabled without a division', async () => {
+it('offers the GR preview and Edit while Roll methods are disabled without a division', async () => {
   mocks.caseQuery.currentData = makeCase({ divisionId: null });
   render(<Harness />);
-  const gr = await screen.findByRole('group', { name: 'GR number assignment method' });
+  const grEdit = await screen.findByRole('button', { name: 'Change GR number' });
   const roll = screen.getByRole('group', { name: 'Roll number assignment method' });
-  expect(within(gr).getByRole('button', { name: 'Auto' })).toBeEnabled();
-  expect(within(gr).getByRole('button', { name: 'Manual' })).toBeEnabled();
+  expect(screen.getByRole('textbox', { name: 'GR number' })).toHaveValue('001');
+  expect(grEdit).toBeEnabled();
   expect(within(roll).getByRole('button', { name: 'Auto' })).toBeDisabled();
   expect(within(roll).getByRole('button', { name: 'Manual' })).toBeDisabled();
-  fireEvent.click(within(gr).getByRole('button', { name: 'Manual' }));
+  fireEvent.click(grEdit);
   const grField = screen.getByRole('textbox', { name: 'GR number' });
   expect(grField).toBeEnabled();
   expect(grField).not.toHaveAttribute('readonly');

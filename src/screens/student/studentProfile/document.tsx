@@ -8,6 +8,7 @@ import base64ToFile from 'src/utils/base64ToFile';
 import UploadButton from 'src/components/upload-button';
 import { useResponsive } from 'src/hooks/use-responsive';
 import { shikshaMitraToast } from 'src/components/toast';
+import CustomTooltip from 'src/components/custom-tooltip';
 import { fDateTime, formatStr } from 'src/utils/format-time';
 import { useRef, useMemo, useState, useEffect } from 'react';
 import { hasGrantedPermission } from 'src/utils/permissions';
@@ -15,8 +16,8 @@ import ThreeDotsActions from 'src/components/three-dots-actions';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
-import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { Box, Stack, Button, Skeleton, Typography } from '@mui/material';
+import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { useGetStudentAdmissionEvidenceQuery } from 'src/redux/student/admissions/student-admission-evidence-api';
 import { useDownloadAdmissionDocumentMutation } from 'src/redux/student/admissions/admission-document-download-api';
 import { useDocumentPermissions } from 'src/screens/student/admissions/document-verification/use-document-permissions';
@@ -325,8 +326,8 @@ const Document = ({ student }: StudentTabsComponentType) => {
     {
       id: 'actions',
       label: 'Actions',
-      width: compact ? 156 : 126,
-      minWidth: compact ? 156 : 126,
+      width: compact ? 160 : 126,
+      minWidth: compact ? 160 : 126,
       cellSx: { px: 1 },
       headerSx: { px: 1 },
       align: 'right',
@@ -337,78 +338,88 @@ const Document = ({ student }: StudentTabsComponentType) => {
       excludeFromExport: true,
       render: (_, value) => {
         const row = value as StudentDocumentTableRow;
+        const uploadLabel = row.document?.isUploaded ? 'Upload replacement' : 'Upload document';
+        const uploadTooltip = !canUpload
+          ? registrationAllowsUpload
+            ? 'Student record update access is required to upload documents.'
+            : 'Student documents can be uploaded during registration.'
+          : uploadingId === row.id
+            ? 'Uploading…'
+            : uploadLabel;
         return (
-          <ThreeDotsActions
-            showViewIcon
-            viewIcon="mdi:eye-outline"
-            viewLabel={`View ${row.name}`}
-            disableViewIcon={!row.canView}
-            handleViewClick={() => setSelectedId(row.id)}
-            showThreeDots={Boolean(row.document)}
-            moreLabel={`More actions for ${row.name}`}
-            sx={{
-              justifyContent: 'flex-end',
-              gap: compact ? 0.5 : 1,
-              ...(compact && {
-                '& .MuiIconButton-root': { width: 44, height: 44, minWidth: 44, minHeight: 44 },
-              }),
-            }}
-            directActions={[
-              {
-                id: 'download',
-                label: `Download ${row.name}`,
-                icon: 'mdi:download',
-                disabled: !row.canDownload || Boolean(downloadingId),
-                tooltip: !row.canDownload
-                  ? 'No downloadable file is available.'
-                  : downloadingId === row.id
-                    ? 'Downloading…'
-                    : `Download ${row.name}`,
-                onClick: async () => {
-                  await download(row);
+          <Stack
+            direction="row"
+            alignItems="center"
+            justifyContent="flex-end"
+            spacing={compact ? 0.5 : 1}
+          >
+            <ThreeDotsActions
+              showViewIcon
+              viewIcon="mdi:eye-outline"
+              viewLabel={`View ${row.name}`}
+              disableViewIcon={!row.canView}
+              handleViewClick={() => setSelectedId(row.id)}
+              showThreeDots={false}
+              sx={{
+                justifyContent: 'flex-end',
+                gap: compact ? 0.5 : 1,
+                ...(compact && {
+                  '& .MuiIconButton-root': { width: 44, height: 44, minWidth: 44, minHeight: 44 },
+                }),
+              }}
+              directActions={[
+                {
+                  id: 'download',
+                  label: `Download ${row.name}`,
+                  icon: 'mdi:download',
+                  disabled: !row.canDownload || Boolean(downloadingId),
+                  tooltip: !row.canDownload
+                    ? 'No downloadable file is available.'
+                    : downloadingId === row.id
+                      ? 'Downloading…'
+                      : `Download ${row.name}`,
+                  onClick: async () => {
+                    await download(row);
+                  },
                 },
-              },
-            ]}
-            actions={({ popover }) =>
-              row.document ? (
-                <Box sx={{ p: 1 }}>
+              ]}
+            />
+            {row.document && (
+              <CustomTooltip title={uploadTooltip} arrow>
+                <Box
+                  component="span"
+                  sx={{ display: 'inline-flex' }}
+                  {...((!canUpload || Boolean(uploadingId)) && {
+                    role: 'group',
+                    tabIndex: 0,
+                    'aria-label': `${uploadLabel} for ${row.name}`,
+                  })}
+                >
                   <UploadButton
                     size="small"
-                    fullWidth
+                    color="inherit"
+                    aria-label={`${uploadLabel} for ${row.name}`}
                     disabled={!canUpload || Boolean(uploadingId)}
-                    startIcon={<Iconify icon="mdi:upload" />}
+                    sx={{
+                      p: 0,
+                      minWidth: 0,
+                      width: compact ? 44 : 30,
+                      height: compact ? 44 : 30,
+                    }}
+                    onClick={(event) => event.stopPropagation()}
                     fileInputProps={{
                       'aria-label': `Upload ${row.name}`,
                       disabled: !canUpload || Boolean(uploadingId),
+                      onClick: (event) => event.stopPropagation(),
                     }}
-                    onChange={async (event) => {
-                      if (event.currentTarget.files?.length) {
-                        await upload(event, row);
-                        popover.onClose();
-                      }
-                    }}
+                    onChange={(event) => upload(event, row)}
                   >
-                    {uploadingId === row.id
-                      ? 'Uploading…'
-                      : row.document.isUploaded
-                        ? 'Upload replacement'
-                        : 'Upload document'}
+                    <Iconify icon="mdi:upload" width={16} />
                   </UploadButton>
-                  {!canUpload && (
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                      sx={{ display: 'block', maxWidth: 240, mt: 1 }}
-                    >
-                      {registrationAllowsUpload
-                        ? 'Student record update access is required to upload documents.'
-                        : 'Student documents can be uploaded during registration.'}
-                    </Typography>
-                  )}
                 </Box>
-              ) : null
-            }
-          />
+              </CustomTooltip>
+            )}
+          </Stack>
         );
       },
     },

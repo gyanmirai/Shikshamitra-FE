@@ -142,7 +142,7 @@ function InquiryRowActions({ inquiry, options }: { inquiry: AdmissionInquiry; op
   return (
     <Stack>
       <AdaptiveThreeDotsActions
-        directActionLimit={2}
+        directActionLimit={3}
         collapseOnOverflow={false}
         disablePopoverClose={moving}
         moreLabel={`Actions For ${inquiry.applicantName}`}
@@ -296,11 +296,13 @@ export function buildAdmissionInquiryColumns(options: Options): IColumn[] {
       label: 'Actions',
       width: 172,
       minWidth: 172,
-      maxWidth: 172,
+      headerSx: { px: 1, minWidth: { xs: 216, sm: 172 } },
+      cellSx: { px: 1, minWidth: { xs: 216, sm: 172 } },
       align: 'left',
       headerAlign: 'left',
       sticky: true,
       stickyPosition: 'right',
+      stickyOnMobile: false,
       isSort: false,
       isFilter: false,
       excludeFromExport: true,

@@ -608,14 +608,26 @@ export const studentOnboardingApi = api.injectEndpoints({
         ],
       }
     ),
-    getAvailableStudentIdentifierSeries: builder.query<StudentIdentifierSeries[], string>({
-      query: (id) => `/student/onboarding/${id}/identifier-series`,
+    getAvailableStudentIdentifierSeries: builder.query<
+      StudentIdentifierSeries[],
+      string | { id: string; divisionId: string }
+    >({
+      query: (input) =>
+        typeof input === 'string'
+          ? `/student/onboarding/${input}/identifier-series`
+          : {
+              url: `/student/onboarding/${input.id}/identifier-series`,
+              params: { divisionId: input.divisionId },
+            },
       transformResponse: (
         response: Result<StudentIdentifierSeries[]> | StudentIdentifierSeries[]
       ) => unwrap(response),
-      providesTags: (_result, _error, id) => [
+      providesTags: (_result, _error, input) => [
         { type: studentOnboardingType.onboardingIdentifierSeries, id: 'AVAILABLE' },
-        { type: studentOnboardingType.onboardingIdentifierSeries, id },
+        {
+          type: studentOnboardingType.onboardingIdentifierSeries,
+          id: typeof input === 'string' ? input : input.id,
+        },
       ],
     }),
     refreshStudentOnboardingReadiness: builder.mutation<

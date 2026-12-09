@@ -1,6 +1,7 @@
 import type { FormikProps } from 'formik';
 import type {
   AdmissionFormField,
+  AdmissionFormSection,
   CreateUpdateAdmissionForm,
   AdmissionFormSystemFieldMetadata,
 } from 'src/redux/student/admissions/admission-forms-api';
@@ -16,6 +17,10 @@ import { addressOrderMessage, getAddressLocationField } from '../form-address-de
 import { classInterestOptions, isClassInterestQuestion } from '../../admission-class-question';
 import { nextStepNumber, nextSectionNumber, getAdmissionFormStepGroups } from '../form-step-groups';
 import { configureStudentField, connectStudentAddressFields } from '../student-field-configuration';
+import {
+  getInquiryFieldPlacementTarget,
+  placeBuilderFieldsInInquirySection,
+} from '../form-builder-field-move';
 import {
   getAcademicGroupChoice,
   addAcademicClassSelector,
@@ -54,7 +59,8 @@ export function useFormBuilderCommands(
   selectedSectionId: string | null,
   onSelect: (sectionId: string, fieldId: string | null) => void,
   inheritedFields: AdmissionFormField[] = [],
-  onSelectInherited?: (field: AdmissionFormField) => void
+  onSelectInherited?: (field: AdmissionFormField) => void,
+  selectedInquirySection?: AdmissionFormSection
 ) {
   const isStepper = formik.values.layoutType === 1;
   const steps = getAdmissionFormStepGroups(formik.values.sections);
@@ -62,6 +68,33 @@ export function useFormBuilderCommands(
     refetchOnMountOrArgChange: true,
   });
   const systemFields = systemFieldsQuery.data ?? [];
+  const commitAddedFields = (
+    sections: AdmissionFormSection[],
+    sectionId: string,
+    fieldId: string,
+    placementIds = [fieldId]
+  ) => {
+    const target = selectedInquirySection
+      ? getInquiryFieldPlacementTarget(formik.values, selectedInquirySection)
+      : undefined;
+    if (target && selectedInquirySection && sections !== formik.values.sections) {
+      const ids = new Set(placementIds);
+      if (
+        selectedInquirySection.isRepeatable &&
+        sections.some(({ fields }) =>
+          fields.some((field) => ids.has(field.id) && field.bindingType === 0)
+        )
+      ) {
+        shikshaMitraToast.warning({ message: 'Student fields need a non-repeatable section.' });
+        return;
+      }
+      formik.setFieldValue('sections', placeBuilderFieldsInInquirySection(sections, ids, target));
+      onSelect(selectedInquirySection.id, fieldId);
+      return;
+    }
+    if (sections !== formik.values.sections) formik.setFieldValue('sections', sections);
+    onSelect(sectionId, fieldId);
+  };
   const addCanvasUnit = (afterStepId?: string, forceStep = false) => {
     const convertingToSteps = forceStep && !isStepper;
     if (convertingToSteps && formik.values.purpose === 0) return undefined;
@@ -193,10 +226,14 @@ export function useFormBuilderCommands(
         });
         return;
       }
-      if (result.form.sections !== formik.values.sections)
-        formik.setFieldValue('sections', result.form.sections);
       if (result.inheritedField) onSelectInherited?.(result.inheritedField);
-      else if (result.sectionId && result.fieldId) onSelect(result.sectionId, result.fieldId);
+      else if (result.sectionId && result.fieldId)
+        commitAddedFields(
+          result.form.sections,
+          result.sectionId,
+          result.fieldId,
+          result.groupFieldIds
+        );
       return;
     }
     const addressChoice = getAddressGroupChoice(systemBinding, preset?.key);
@@ -214,14 +251,13 @@ export function useFormBuilderCommands(
         });
         return;
       }
-      if (result.sections !== formik.values.sections)
-        formik.setFieldValue('sections', result.sections);
       if (result.inheritedField) onSelectInherited?.(result.inheritedField);
       else if (result.selected) {
         const section = result.sections.find((item) =>
           item.fields.some((field) => field.id === result.selected?.id)
         );
-        if (section) onSelect(section.id, result.selected.id);
+        if (section)
+          commitAddedFields(result.sections, section.id, result.selected.id, result.groupFieldIds);
       }
       return;
     }
@@ -347,16 +383,16 @@ export function useFormBuilderCommands(
         )
       : [{ ...section, fields: [field] }];
     const connected = connectStudentAddressFields(sections.flatMap((item) => item.fields));
-    formik.setFieldValue(
-      'sections',
+    commitAddedFields(
       sections.map((item) => ({
         ...item,
         fields: item.fields.map(
           (itemField) => connected.find((next) => next.id === itemField.id) ?? itemField
         ),
-      }))
+      })),
+      section.id,
+      field.id
     );
-    onSelect(section.id, field.id);
     if (getAddressLocationField(field)) {
       shikshaMitraToast.info({ message: addressOrderMessage });
     }

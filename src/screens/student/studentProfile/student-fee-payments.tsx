@@ -123,8 +123,8 @@ export function StudentFeePayments({ payments }: { payments?: PaymentHistoryItem
       id: 'actions',
       label: 'Actions',
       sticky: true,
-      width: 100,
-      minWidth: 100,
+      width: 168,
+      minWidth: 168,
 
       isFilter: false,
       isSort: false,
@@ -135,7 +135,7 @@ export function StudentFeePayments({ payments }: { payments?: PaymentHistoryItem
         if (!saved?.length) return 'Unavailable';
         return (
           <AdaptiveThreeDotsActions
-            directActionLimit={2}
+            directActionLimit={3}
             collapseOnOverflow={false}
             moreLabel={`More receipts for ${payment.receiptNumber}`}
             sx={{ justifyContent: 'flex-end' }}

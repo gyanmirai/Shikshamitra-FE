@@ -91,11 +91,68 @@ function reviewedSummary(): ApplicationDocumentVerification {
 }
 
 async function openHistory() {
-  await userEvent.click(screen.getByRole('button', { name: 'More Actions For Birth certificate' }));
-  await userEvent.click(screen.getByRole('menuitem', { name: 'History' }));
+  await userEvent.click(screen.getByRole('button', { name: 'History for Birth certificate' }));
 }
 
 describe('admission document table', { timeout: 15000 }, () => {
+  it('records physical receipt for an upload-only requirement without approving the copy', async () => {
+    const requirement = {
+      ...documentSummary.requirements[0],
+      canRecordPhysicalReceipt: true,
+      status: 'pendingReview' as const,
+      evidence: [documentEvidence],
+    };
+    let summary: ApplicationDocumentVerification = {
+      ...documentSummary,
+      requirements: [requirement],
+    };
+    const receive = vi.fn();
+    renderTable(summary);
+    mswServer.use(
+      http.get(documentStagePath, () => HttpResponse.json(summary)),
+      http.post(`${documentStagePath}/requirements/BIRTH_CERTIFICATE/physical-receipt`, async ({ request }) => {
+        receive(await request.json());
+        summary = {
+          ...summary,
+          concurrencyStamp: 'updated-stamp',
+          requirements: [{
+            ...requirement,
+            canRecordPhysicalReceipt: false,
+            physicalReceipt: { receivedAt: '2026-12-09T06:00:00Z', receivedByName: 'Office Admin' },
+          }],
+        };
+        return HttpResponse.json(summary);
+      })
+    );
+    await screen.findByText('Not received');
+    fireEvent.click(screen.getByRole('button', { name: 'More Actions For Birth certificate' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark physical copy received' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Mark Physical Copy Received' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Mark received' }));
+    const table = await screen.findByRole('table', { name: 'Document Requirements table' });
+    expect(await within(table).findByText('Received', { exact: true })).toBeVisible();
+    expect(within(table).getByText('Pending Review')).toBeVisible();
+    expect(receive).toHaveBeenCalledExactlyOnceWith({ concurrencyStamp: 'application-stamp' });
+    await openHistory();
+    const history = await screen.findByRole('dialog', { name: 'Birth certificate · History' });
+    expect(within(history).getByText('Physical copy received')).toBeVisible();
+    expect(within(history).getByText(/Office Admin/)).toBeVisible();
+  });
+
+  it('allows history on a receipt-only row and keeps historical and view-only rows read-only', async () => {
+    const requirement = {
+      ...documentSummary.requirements[0],
+      canRecordPhysicalReceipt: true,
+      physicalReceipt: { receivedAt: '2026-12-09T06:00:00Z', receivedByName: 'Office Admin' },
+    };
+    renderTable({ ...documentSummary, requirements: [requirement] }, ['View'], true);
+    expect(await screen.findByText('Received', { exact: true })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'View Document For Birth certificate' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Mark physical copy received' })).not.toBeInTheDocument();
+    await openHistory();
+    expect(await screen.findByText('Physical copy received')).toBeVisible();
+  });
+
   it('keeps upcoming document guidance on the affected row', async () => {
     const notice =
       'Documents can be prepared now. Continue admission from the current journey stage.';
@@ -179,7 +236,7 @@ describe('admission document table', { timeout: 15000 }, () => {
     expect(within(row).getAllByRole('button')).toEqual([
       view,
       upload,
-      screen.getByRole('button', { name: 'More Actions For Birth certificate' }),
+      screen.getByRole('button', { name: 'Waive Requirement' }),
     ]);
     await userEvent.hover(upload);
     expect(
@@ -348,7 +405,7 @@ describe('admission document table', { timeout: 15000 }, () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'More Actions For Birth certificate' })
     );
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Download' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Download Birth certificate' }));
     await waitFor(() => expect(click).toHaveBeenCalledOnce());
     expect(evidenceRequests).toBe(2);
   });
