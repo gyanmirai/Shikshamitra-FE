@@ -1,16 +1,31 @@
 'use client';
 
 import dayjs from 'dayjs';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { Box, Card, Stack, Typography } from '@mui/material';
 
+import { DiaryEvidenceList } from './DiaryEvidenceList';
 import { LessonDiaryDetailSection } from './LessonDiaryDetailSection';
 import { DetailTile, ProgressTile, DetailTileGrid } from './LessonDiaryDetailFields';
 
 import type { TeacherDiaryRow } from '../lessonPlanData';
 
-export function TeacherDiaryDetailSections({ diary }: { diary?: TeacherDiaryRow | null }) {
+export function TeacherDiaryDetailSections({ diary, evidenceDiaryId }: {
+  diary?: TeacherDiaryRow | null;
+  evidenceDiaryId?: string;
+}) {
+  const evidence = evidenceDiaryId && (
+    <LessonDiaryDetailSection
+      icon={GlobalIcons.upload}
+      title="Supporting Evidence"
+      subtitle="Files attached to this diary"
+    >
+      <DiaryEvidenceList key={evidenceDiaryId} diaryId={evidenceDiaryId} />
+    </LessonDiaryDetailSection>
+  );
   if (!diary) {
+    if (evidence) return evidence;
     return (
       <Card
         variant="outlined"
@@ -71,6 +86,8 @@ export function TeacherDiaryDetailSections({ diary }: { diary?: TeacherDiaryRow 
           />
         </DetailTileGrid>
       </LessonDiaryDetailSection>
+
+      {evidence}
 
       <LessonDiaryDetailSection
         icon="mdi:chart-bar"

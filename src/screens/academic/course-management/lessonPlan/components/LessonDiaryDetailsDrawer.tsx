@@ -113,7 +113,10 @@ const LessonDiaryDetailsDrawer = ({ open, plan, diary, onClose }: Props) => {
       >
         <Stack spacing={1.5}>
           <LessonPlanDetailSection plan={plan} />
-          <TeacherDiaryDetailSections diary={diary} />
+          <TeacherDiaryDetailSections
+            diary={diary}
+            evidenceDiaryId={open ? diary?.id ?? plan.teacherDiaryId : undefined}
+          />
         </Stack>
       </Scrollbar>
 

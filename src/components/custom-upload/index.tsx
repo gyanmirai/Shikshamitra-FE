@@ -1,5 +1,5 @@
 import type { BoxProps } from '@mui/material';
-import type { DragEvent, ChangeEvent } from 'react';
+import type { ReactNode, DragEvent, ChangeEvent } from 'react';
 
 import React, { useState } from 'react';
 import { Close } from '@mui/icons-material';
@@ -59,6 +59,7 @@ interface FileUploaderProps<T extends boolean = true> {
   accept?: string;
   maxFileSizeMb?: number;
   showPreview?: boolean;
+  renderFileDetails?: (file: File | FileData) => ReactNode;
 }
 
 const getAbsoluteFileUrl = (url: string) => {
@@ -175,6 +176,7 @@ const FileUploader = <T extends boolean = true>({
   accept,
   maxFileSizeMb = 5,
   showPreview = true,
+  renderFileDetails,
 }: FileUploaderProps<T>) => {
   const { sx: parentSx = {}, ...remainingProps } = parentsProps;
   const { sx = {}, ...dragRemainingProps } = dragProps;
@@ -412,6 +414,7 @@ const FileUploader = <T extends boolean = true>({
           </CustomTooltip>
         </Box>
       </Box>
+      {renderFileDetails?.(file)}
     </Card>
   );
 

@@ -16,6 +16,13 @@ const followUp = vi.hoisted(() => ({
   context: vi.fn(),
 }));
 
+const evidence = vi.hoisted(() => ({ read: vi.fn(), download: vi.fn() }));
+
+vi.mock('src/redux/academicAPI/CurriculumManagementApi/LessonPlanApi/lesson-plan-api', () => ({
+  useGetDiaryEvidenceQuery: evidence.read,
+  useDownloadDiaryEvidenceMutation: () => [evidence.download, {}],
+}));
+
 vi.mock('src/redux/academic-notifications/manual-api', () => ({
   useDiaryFollowUpRecipientsQuery: followUp.recipients,
 }));
@@ -89,6 +96,7 @@ describe('LessonDiaryDetailsDrawer presentation', () => {
     followUp.context.mockReturnValue(context);
     followUp.recipients.mockReturnValue({ currentData: [teacher, reviewer] });
     followUp.action.mockReturnValue(null);
+    evidence.read.mockReturnValue({});
     const { rerender } = render(
       <ThemeProvider theme={createTheme(defaultSettings)}>
         <LessonDiaryDetailsDrawer open plan={plan} diary={{ ...diary, id }} onClose={vi.fn()} />
@@ -113,5 +121,22 @@ describe('LessonDiaryDetailsDrawer presentation', () => {
     );
     expect(screen.queryByRole('button', { name: 'Notify teacher' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Notify reviewer' })).not.toBeInTheDocument();
+  });
+
+  it('loads and downloads saved evidence from the selected diary', () => {
+    const id = '129d243c-f785-4d08-b4e1-6d76b847dfd1';
+    const file = { id: 'attachment-one', name: 'worksheet.pdf', type: 'Worksheet' };
+    evidence.read.mockReturnValue({ currentData: { evidence: [file] } });
+    evidence.download.mockReturnValue({ unwrap: vi.fn().mockResolvedValue(undefined) });
+    render(
+      <ThemeProvider theme={createTheme(defaultSettings)}>
+        <LessonDiaryDetailsDrawer open plan={plan} diary={{ ...diary, id, diaryStatus: 'Draft' }} onClose={vi.fn()} />
+      </ThemeProvider>
+    );
+
+    expect(evidence.read).toHaveBeenCalledWith({ diaryId: id }, { refetchOnMountOrArgChange: true });
+    expect(screen.getByText('worksheet.pdf')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Download worksheet.pdf' }));
+    expect(evidence.download).toHaveBeenCalledWith({ diaryId: id, file });
   });
 });
