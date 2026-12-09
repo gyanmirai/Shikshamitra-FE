@@ -1,5 +1,6 @@
 'use client';
 
+import type { FormEvent } from 'react';
 import type { AdmissionInquirySource } from 'src/redux/student/admissions/admission-inquiries-api';
 import type { AdmissionOfferingListItem } from 'src/redux/student/admissions/admission-offerings-api';
 import type {
@@ -667,20 +668,21 @@ function InquiryForm({
     contactRoleField && formik.values.fields[contactRoleField.code]?.toLowerCase() === 'guardian'
   );
 
+  const submitInquiry = (linkSibling: boolean, event?: FormEvent<HTMLFormElement>) => {
+    if (formik.isSubmitting || siblingReview) {
+      event?.preventDefault();
+      return;
+    }
+    reviewRequested.current = linkSibling;
+    formik.handleSubmit(event);
+  };
+
   const inquiryForm = (
     <Box
       component="form"
       ref={formRef}
       noValidate
-      onSubmit={(event) => {
-        if (formik.isSubmitting || siblingReview) {
-          event.preventDefault();
-          return;
-        }
-        const { submitter } = event.nativeEvent as SubmitEvent;
-        reviewRequested.current = submitter?.getAttribute('value') === 'link-sibling';
-        formik.handleSubmit(event);
-      }}
+      onSubmit={(event) => submitInquiry(false, event)}
     >
       <Stack spacing={2}>
         {context.form && (
@@ -808,25 +810,23 @@ function InquiryForm({
         )}
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} justifyContent="flex-end">
           <Button
+            type="button"
+            size="small"
+            variant="outlined"
+            disabled={readingPhoto || formik.isSubmitting}
+            onClick={() => submitInquiry(true)}
+            sx={{ minHeight: 44 }}
+          >
+            Link a sibling
+          </Button>
+          <Button
             type="submit"
             size="small"
             variant="contained"
             disabled={readingPhoto || formik.isSubmitting}
             sx={{ minHeight: 44 }}
           >
-            {formik.isSubmitting && !reviewRequested.current
-              ? 'Sending inquiry...'
-              : 'Send inquiry'}
-          </Button>
-          <Button
-            type="submit"
-            value="link-sibling"
-            size="small"
-            variant="outlined"
-            disabled={readingPhoto || formik.isSubmitting}
-            sx={{ minHeight: 44 }}
-          >
-            Link a sibling
+            {formik.isSubmitting && !reviewRequested.current ? 'Sending...' : 'Send'}
           </Button>
         </Stack>
       </Stack>

@@ -1,3 +1,5 @@
+import { isRegistrationStepSection } from './form-dialog/form-step-groups';
+
 type ContextField = {
   id: string;
   code: string;
@@ -9,6 +11,7 @@ type ContextField = {
 };
 type ContextSection = {
   id: string;
+  code?: string;
   displayOrder: number;
   stepDisplayOrder?: number | null;
   sourceSectionCode?: string | null;
@@ -20,6 +23,9 @@ export function mergeInquiryContextSections<T extends ContextSection>(
   sections: T[],
   contextSections: T[] = []
 ): T[] {
+  if (sections.some(isRegistrationStepSection)) {
+    sections = sections.filter((section) => !isRegistrationStepSection(section));
+  }
   const usesComposedOrder = [...sections, ...contextSections].some(
     (section) => section.sourceSectionCode
   );

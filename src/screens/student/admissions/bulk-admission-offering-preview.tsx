@@ -1,13 +1,15 @@
 import type { IColumn } from 'src/components/customizabaleTable/types';
 import type { BulkAdmissionOfferingResult } from 'src/redux/student/admissions/admission-offerings-api';
 
+import { useState } from 'react';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { Box, Stack, Button, Typography } from '@mui/material';
+import CustomTooltip from 'src/components/custom-tooltip';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { FormSectionCard } from 'src/components/form-section-card';
+import { Box, Stack, IconButton, Typography } from '@mui/material';
 
 import {
   bulkOfferingFieldLabels,
@@ -32,6 +34,7 @@ export function BulkAdmissionOfferingPreview({
   onEdit,
   busy = false,
 }: Props) {
+  const [collapsedPreview, setCollapsedPreview] = useState<Props['preview']>();
   const items = preview?.items ?? [];
   const blockedCount = items.filter((item) => !item.canSaveInactive).length;
   const fieldIssues = getBulkOfferingFieldIssues(preview, standardNameById);
@@ -150,18 +153,24 @@ export function BulkAdmissionOfferingPreview({
       icon="mdi:clipboard-check-outline"
       title="Preview Offerings"
       descriptionTooltip="Check each class and offering code before creating the batch."
+      collapsible
+      expanded={collapsedPreview !== preview}
+      onExpandedChange={(expanded) => setCollapsedPreview(expanded ? undefined : preview)}
       action={
         items.length > 0 && onEdit ? (
-          <Button
-            type="button"
-            size="small"
-            variant="outlined"
-            disabled={busy}
-            startIcon={<Iconify icon={GlobalIcons.edit} width={18} />}
-            onClick={onEdit}
-          >
-            Edit
-          </Button>
+          <CustomTooltip title="Edit offering configuration">
+            <Box component="span" sx={{ display: 'inline-flex' }}>
+              <IconButton
+                type="button"
+                size="small"
+                aria-label="Edit offering configuration"
+                disabled={busy}
+                onClick={onEdit}
+              >
+                <Iconify icon={GlobalIcons.edit} width={18} aria-hidden />
+              </IconButton>
+            </Box>
+          </CustomTooltip>
         ) : undefined
       }
       titleTypographyProps={{ sx: { fontSize: { xs: '1rem', sm: '1.05rem' }, fontWeight: 700 } }}

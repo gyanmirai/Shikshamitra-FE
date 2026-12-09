@@ -11,7 +11,9 @@ import { shikshaMitraToast } from 'src/components/toast';
 import { useAdmissionFormWizard } from './use-admission-form-wizard';
 import { getBlankAdmissionFormInitialValues } from '../form-dialog-model';
 
-vi.mock('src/components/toast', () => ({ shikshaMitraToast: { error: vi.fn() } }));
+vi.mock('src/components/toast', () => ({
+  shikshaMitraToast: { error: vi.fn(), warning: vi.fn() },
+}));
 
 describe('admission form wizard identity', () => {
   it.each([{ purpose: 0 as const, lastStep: 2 }, { purpose: 1 as const, lastStep: 3 }])('advances through all purpose $purpose stages before publishing', async ({ purpose, lastStep }) => {
@@ -100,10 +102,20 @@ describe('admission form wizard identity', () => {
     const formik = { resetForm: vi.fn() } as unknown as FormikProps<CreateUpdateAdmissionForm>;
     await act(async () => result.current.next(false, values, formik, vi.fn()));
     expect(result.current.activeStep).toBe(1);
-    await act(async () => result.current.next(false, values, formik, vi.fn()));
+    const setLoading = vi.fn();
+    await act(async () => result.current.next(false, values, formik, setLoading));
     expect(result.current.activeStep).toBe(1);
+    expect(setLoading).toHaveBeenCalledWith(false);
+    expect(shikshaMitraToast.warning).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ compact: true })
+    );
     act(() => result.current.goTo(2));
     expect(result.current.activeStep).toBe(1);
+    expect(shikshaMitraToast.warning).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ compact: true })
+    );
     canContinue.mockReturnValue(true);
     await act(async () => result.current.next(false, values, formik, vi.fn()));
     expect(result.current.activeStep).toBe(2);

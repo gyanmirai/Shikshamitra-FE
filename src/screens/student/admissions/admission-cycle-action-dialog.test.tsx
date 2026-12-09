@@ -413,34 +413,28 @@ describe('admission cycle archive and reopen confirmations', () => {
     };
   });
 
-  it('shows archive context and blocker without internal IDs or impact counts', () => {
+  it('closes the blocked archive confirmation and shows one compact error toast', () => {
+    const onClose = vi.fn();
+    const onConfirm = vi.fn();
     render(
       <AdmissionCycleActionDialog
         action="archive"
         cycle={cycle}
         busy={false}
-        onClose={vi.fn()}
-        onConfirm={vi.fn()}
+        onClose={onClose}
+        onConfirm={onConfirm}
       />
     );
 
-    expect(
-      screen.getByText(
-        (_, element) =>
-          element?.tagName === 'P' && element.textContent === 'Archive the admission cycle “RTE”?'
-      )
-    ).toBeVisible();
-    expect(screen.queryByText(/CYCLE_INTERNAL_123/)).not.toBeInTheDocument();
-    expect(screen.queryByText('Offerings')).not.toBeInTheDocument();
-    expect(screen.queryByText('Active')).not.toBeInTheDocument();
-    expect(screen.queryByText('Applications')).not.toBeInTheDocument();
-    expect(
-      screen.queryByText('Close or deactivate active offerings before archiving this cycle.')
-    ).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Archive' })).toBeDisabled();
-    expect(notices.error).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      message: 'Close or deactivate active offerings before archiving this cycle.',
-    }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(notices.error).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        message: 'Close or deactivate active offerings before archiving this cycle.',
+        compact: true,
+      })
+    );
   });
 
   it('uses a simple archive confirmation without asking staff for a reason', async () => {

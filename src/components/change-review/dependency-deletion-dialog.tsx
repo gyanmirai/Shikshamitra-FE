@@ -32,6 +32,7 @@ type Props = {
   getResourceLabel?: (item: DeletionReviewItem) => string;
   contextIcon?: string;
   closeOnBlocked?: boolean;
+  pendingConfirmationLabel?: string;
   onRefresh: () => Promise<unknown>;
   onDelete: (item: DeletionReviewItem) => Promise<void>;
   onClose: () => void;
@@ -152,6 +153,7 @@ export function DependencyDeletionDialog({
   getResourceLabel,
   contextIcon,
   closeOnBlocked = false,
+  pendingConfirmationLabel,
   onRefresh,
   onDelete,
   onClose,
@@ -186,7 +188,10 @@ export function DependencyDeletionDialog({
     if (isLoading || isSubmitting || lastReviewNotice.current === reviewNotice) return;
     lastReviewNotice.current = reviewNotice;
     if (reviewNotice && (!rejectedDeletion.current || hasLoadError)) {
-      shikshaMitraToast[noticeSeverity]({ message: reviewNotice });
+      shikshaMitraToast[noticeSeverity]({
+        message: reviewNotice,
+        ...(!hasLoadError && { compact: true }),
+      });
     }
     if (dismissBlockedReview) onClose();
   }, [
@@ -248,10 +253,14 @@ export function DependencyDeletionDialog({
     }
   };
 
-  if (dismissBlockedReview || (closeOnBlocked && isLoading && !review)) return null;
+  const checkingConfirmation = Boolean(pendingConfirmationLabel && isLoading && !stayOnReview);
+  if (!checkingConfirmation && (dismissBlockedReview || (closeOnBlocked && isLoading && !review)))
+    return null;
 
-  if (confirmation) {
-    const resourceLabel = getResourceLabel?.(confirmation) ?? confirmation.label;
+  if (confirmation || checkingConfirmation) {
+    const resourceLabel = confirmation
+      ? getResourceLabel?.(confirmation) ?? confirmation.label
+      : pendingConfirmationLabel;
     return (
       <ConfirmDialog
         open
@@ -259,17 +268,23 @@ export function DependencyDeletionDialog({
         icon="error"
         content={
           <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-            <strong>{confirmation.name}</strong> will be permanently deleted.
+            {confirmation ? (
+              <><strong>{confirmation.name}</strong> will be permanently deleted.</>
+            ) : (
+              'Checking whether this form can be deleted.'
+            )}
           </Typography>
         }
         onClose={selected ? () => setSelected(undefined) : onClose}
+        lockOnActionLoading={!checkingConfirmation}
+        disableCancel={isSubmitting}
         action={
           <LoadingButton
             type="button"
             size="small"
             variant="contained"
             color="error"
-            loading={isSubmitting}
+            loading={isSubmitting || checkingConfirmation}
             loadingPosition="start"
             disabled={isLoading || Boolean(loadError)}
             startIcon={<Iconify icon={GlobalIcons.delete} />}
@@ -490,18 +505,8 @@ export function DependencyDeletionDialog({
           )}
         </Stack>
       </DialogScrollContent>
-      <DialogActions>
-        <Button
-          size="small"
-          variant="outlined"
-          color="inherit"
-          disabled={isSubmitting}
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-          onClick={onClose}
-        >
-          Close
-        </Button>
-        {original && !isSubmitting && (
+      {original && !isSubmitting && (
+        <DialogActions>
           <Button
             size="small"
             variant="contained"
@@ -511,8 +516,8 @@ export function DependencyDeletionDialog({
           >
             Delete
           </Button>
-        )}
-      </DialogActions>
+        </DialogActions>
+      )}
     </CustomDialog>
   );
 }

@@ -81,6 +81,7 @@ it('offers permission-aware navigation to active offerings after a blocked archi
   act(() => result.current.requestConfirmation(published, 'archive'));
   await act(async () => result.current.confirm());
   const options = vi.mocked(shikshaMitraToast.error).mock.lastCall?.[0];
+  expect(options?.compact).toBe(true);
   expect(options?.alertProps).toBeTypeOf('function');
   const action = (
     options!.alertProps as (id: string) => { action: React.ReactElement<{ onClick: () => void }> }
@@ -187,6 +188,7 @@ it.each([1, 13])(
     expect(result.current.pendingConfirmation).toBeNull();
     expect(result.current.confirmationNotice).toBeNull();
     expect(shikshaMitraToast.error).toHaveBeenCalledExactlyOnceWith({
+      compact: true,
       message:
         count === 1
           ? '1 active offering uses this workflow. Deactivate it or change its workflow before archiving.'

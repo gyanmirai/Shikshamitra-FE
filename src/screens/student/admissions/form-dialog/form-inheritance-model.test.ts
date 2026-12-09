@@ -25,6 +25,7 @@ import {
   getInheritanceBuilderValues,
   findExistingStudentFieldAlias,
   resetInheritedSourceOverrides,
+  removeRegistrationFormSection,
   markInheritedRegistrationFields,
 } from './form-inheritance-model';
 
@@ -380,6 +381,36 @@ describe('Registration source Inquiry inheritance model', () => {
       'context',
     ]);
     expect(form.sections).toHaveLength(2);
+
+    const afterDeletion = { ...form, sections: removeRegistrationFormSection(form, 1) };
+    const retainedStep = afterDeletion.sections[1];
+    expect(retainedStep).toMatchObject({ stepId: 'step-family', stepCode: 'FAMILY', fields: [] });
+    expect(retainedStep.code).not.toBe(family.code);
+    const previousDefinition = { ...form, sections: [source, ...form.sections] };
+    const refreshedDefinition = {
+      ...afterDeletion,
+      sections: [source, ...afterDeletion.sections],
+    };
+    const projected = [
+      getInheritanceBuilderValues(
+        afterDeletion,
+        previousDefinition,
+        form.sections.map(({ id }) => id),
+        [context]
+      ),
+      getInheritancePreviewValues(afterDeletion, refreshedDefinition, [context]),
+    ];
+    projected.forEach(({ sections }) => {
+      const familyStep = getAdmissionFormStepGroups(sections).find(({ id }) => id === 'step-family');
+      expect(familyStep?.sections.map(({ section }) => section.id)).toEqual(['inherited']);
+      expect(sections.some(({ id }) => id === family.id)).toBe(false);
+    });
+    const visible = getVisibleAdmissionFormSteps(
+      [retainedStep, { ...source, stepId: retainedStep.stepId }],
+      {},
+      true
+    );
+    expect(visible[0].sections.map(({ section }) => section.id)).toEqual(['inherited']);
   });
   it('ignores the previous effective Inquiry questions after reuse is turned off', () => {
     const original = {

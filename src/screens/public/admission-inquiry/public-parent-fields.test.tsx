@@ -222,7 +222,7 @@ describe('public parent inquiry with real configured fields', () => {
       expect(screen.queryByRole('radio')).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Back to form' }));
       expect(screen.getByRole('textbox', { name: 'Student name' })).toHaveValue('Riya');
-      fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
       await screen.findByRole('heading', { name: 'Thank you!' });
       expect(posts).toHaveLength(2);
       expect(posts[1]).toMatch(/public-token$/);
@@ -306,7 +306,7 @@ describe('public parent inquiry with real configured fields', () => {
       );
       await openForm();
       completeForm();
-      fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
       await screen.findByRole('heading', { name: 'Thank you!' });
       const post = vi.mocked(fetch).mock.calls.find(([, options]) => options?.method === 'POST');
       const payload = JSON.parse(String(post?.[1]?.body));
@@ -336,7 +336,7 @@ describe('public parent inquiry with real configured fields', () => {
     expect(screen.getByText('Single-parent child')).toBeVisible();
     expect(screen.getByRole('textbox', { name: 'Sibling interests' })).toBeVisible();
     completeForm();
-    fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await screen.findByRole('heading', { name: 'Thank you!' });
     const post = vi.mocked(fetch).mock.calls.find(([, options]) => options?.method === 'POST');
     const payload = JSON.parse(String(post?.[1]?.body));
@@ -381,19 +381,19 @@ describe('public parent inquiry with real configured fields', () => {
     );
     await openForm();
     completeForm();
-    fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await screen.findByText('Please retry your inquiry.');
     expect(submissions[0].requestId).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(submissions).toHaveLength(2));
-    await screen.findByRole('button', { name: 'Send inquiry' });
+    await screen.findByRole('button', { name: 'Send' });
     expect(submissions[1].requestId).toBe(submissions[0].requestId);
     fireEvent.change(screen.getByRole('textbox', { name: 'Sibling interests' }), {
       target: { value: 'Music' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(submissions).toHaveLength(3));
     expect(submissions[2].requestId).not.toBe(submissions[1].requestId);
   });

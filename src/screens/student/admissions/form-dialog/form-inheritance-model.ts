@@ -8,7 +8,12 @@ import type {
 
 import { isClassInterestQuestion } from '../admission-class-question';
 import { mergeInquiryContextSections } from '../inquiry-context-presentation';
-import { getSectionStepId, getAdmissionFormStepGroups } from './form-step-groups';
+import {
+  getSectionStepId,
+  isRegistrationStepSection,
+  getAdmissionFormStepGroups,
+  registrationStepSectionCode,
+} from './form-step-groups';
 import { parseRuntimeOptionsSource } from '../application-detail/application-runtime-options';
 
 type FormSections = Pick<CreateUpdateAdmissionForm, 'sections'>;
@@ -116,6 +121,53 @@ export function getInheritedSectionMoveTargets(
     return [];
   return getAdmissionFormStepGroups(form.sections).flatMap(({ id, code, name }, index) =>
     id === getSectionStepId(section) ? [] : [{ id, code, name, position: index + 1 }]
+  );
+}
+
+function targetsRegistrationStep(source: AdmissionFormInheritanceSource, stepCode: string) {
+  return source.sectionPlacements?.some(
+    ({ targetStepCode }) => targetStepCode.trim().toUpperCase() === stepCode.trim().toUpperCase()
+  );
+}
+
+export function removeRegistrationFormSection(form: CreateUpdateAdmissionForm, sectionIndex: number) {
+  const removed = form.sections[sectionIndex];
+  const remaining = form.sections.filter((_, index) => index !== sectionIndex);
+  if (
+    !removed ||
+    form.purpose !== 1 ||
+    form.layoutType !== 1 ||
+    !form.inheritance?.enabled ||
+    !form.inheritance.useRegistrationSteps
+  )
+    return remaining;
+
+  const step = getAdmissionFormStepGroups(form.sections).find(
+    ({ id }) => id === getSectionStepId(removed)
+  );
+  if (
+    !step ||
+    step.sections.length !== 1 ||
+    !form.inheritance.sources.some((source) => targetsRegistrationStep(source, step.code))
+  )
+    return remaining;
+
+  // The API stores step metadata on sections. Keep the destination without keeping the deleted fields.
+  return form.sections.map((section, index) =>
+    index === sectionIndex
+      ? {
+          id: section.id,
+          code: registrationStepSectionCode(section.id),
+          name: step.name,
+          displayOrder: section.displayOrder,
+          stepId: step.id,
+          stepCode: step.code,
+          stepName: step.name,
+          stepDisplayOrder: step.displayOrder,
+          stepVisibilityRuleJson: step.visibilityRuleJson,
+          fields: [],
+        }
+      : section
   );
 }
 
@@ -260,7 +312,10 @@ function placeQuestionsWithinRegistrationSteps(
   };
   const firstStep = steps[0] ?? registrationPage;
   const placedSections = sections
-    .filter((section) => sourceIds.has(section.id) || baseById.has(section.id))
+    .filter(
+      (section) =>
+        !isRegistrationStepSection(section) && (sourceIds.has(section.id) || baseById.has(section.id))
+    )
     .map((section) => {
       const source = sourceIds.has(section.id);
       const placements = source
@@ -325,7 +380,10 @@ export function getInheritancePreviewValues(
   effective?: ComposedForm | null,
   contextSections: CreateUpdateAdmissionForm['sections'] = []
 ): CreateUpdateAdmissionForm {
-  if (!effective || form.inheritance?.enabled === false) return form;
+  if (!effective || form.inheritance?.enabled === false)
+    return form.sections.some(isRegistrationStepSection)
+      ? { ...form, sections: form.sections.filter((section) => !isRegistrationStepSection(section)) }
+      : form;
   const sections = mergeInquiryContextSections(effective.sections, contextSections);
   const useRegistrationSteps = form.inheritance?.useRegistrationSteps;
   return {
@@ -351,7 +409,10 @@ export function getInheritanceBuilderValues(
   previewBaseSectionIds: readonly string[] = form.sections.map((section) => section.id),
   contextSections: CreateUpdateAdmissionForm['sections'] = []
 ): CreateUpdateAdmissionForm {
-  if (!effective || form.inheritance?.enabled === false) return form;
+  if (!effective || form.inheritance?.enabled === false)
+    return form.sections.some(isRegistrationStepSection)
+      ? { ...form, sections: form.sections.filter((section) => !isRegistrationStepSection(section)) }
+      : form;
   effective = {
     ...effective,
     sections: mergeInquiryContextSections(effective.sections, contextSections).map((section) => ({
@@ -368,6 +429,7 @@ export function getInheritanceBuilderValues(
   const baseSections = [...form.sections]
     .sort((left, right) => left.displayOrder - right.displayOrder)
     .flatMap((base) => {
+      if (isRegistrationStepSection(base)) return [];
       const section = effective.sections.find((item) => item.id === base.id);
       const editableFields = base.fields.filter(
         (field) =>

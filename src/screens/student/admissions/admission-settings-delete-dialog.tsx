@@ -104,6 +104,7 @@ function SettingsDeletionReview({
       getResourceLabel={getResourceLabel}
       contextIcon={GlobalIcons.calendar}
       closeOnBlocked={targetKind === 'form'}
+      pendingConfirmationLabel={targetKind === 'form' ? labels.form.resource : undefined}
       onRefresh={refetch}
       onDelete={removeSetting}
       onClose={onClose}

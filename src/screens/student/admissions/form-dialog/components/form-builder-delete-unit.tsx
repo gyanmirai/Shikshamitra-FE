@@ -38,7 +38,7 @@ export function FormBuilderDeleteUnit({ name, unit, onDelete, open, onClose, hid
             This removes <strong>{name}</strong> and all its{' '}
             {unit === 'step' ? 'sections and fields' : 'fields'} from this draft.
             {unit === 'section' &&
-              ' In a step form, removing the last section of a step removes that step too.'}
+              ' A step is removed if it has no sections left.'}
           </>
         }
         action={
@@ -53,7 +53,7 @@ export function FormBuilderDeleteUnit({ name, unit, onDelete, open, onClose, hid
               onDelete();
             }}
           >
-            {unit === 'section' ? 'Delete section' : 'Delete'}
+            Delete
           </Button>
         }
       />

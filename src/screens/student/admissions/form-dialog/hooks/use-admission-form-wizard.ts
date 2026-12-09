@@ -28,6 +28,13 @@ type Props = {
   canContinue?: () => boolean;
 };
 
+function showInquiryApprovalWarning() {
+  shikshaMitraToast.warning({
+    message: 'Review and approve the inquiry questions to continue.',
+    compact: true,
+  });
+}
+
 export function useAdmissionFormWizard({
   editing,
   initialPurpose,
@@ -140,9 +147,7 @@ export function useAdmissionFormWizard({
       values.inheritance?.enabled &&
       (!values.inheritance.sources.length || (canContinue && !canContinue()))
     ) {
-      shikshaMitraToast.error({
-        message: 'Review and approve the current Inquiry field compatibility before continuing.',
-      });
+      showInquiryApprovalWarning();
       setLoading(false);
       return;
     }
@@ -169,9 +174,7 @@ export function useAdmissionFormWizard({
     goTo: (step: number) => {
       if (savingRef.current) return;
       if (step > activeStep && step >= 2 && canContinue && !canContinue()) {
-        shikshaMitraToast.error({
-          message: 'Review and approve the current Inquiry field compatibility before continuing.',
-        });
+        showInquiryApprovalWarning();
         return;
       }
       setActiveStep(step);

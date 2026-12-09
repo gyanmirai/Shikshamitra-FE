@@ -281,10 +281,17 @@ export default function AdmissionCyclesScreen() {
         reopen: 'Admission cycle reopened',
         archive: 'Admission cycle archived',
       };
-      shikshaMitraToast.success({ message: successMessages[guardedAction] });
+      shikshaMitraToast.success({
+        message: successMessages[guardedAction],
+        ...(guardedAction === 'reopen' && { compact: true }),
+      });
       closeGuardedDialog();
     } catch (error) {
-      shikshaMitraToast.error({ message: getErrorMessage(error) });
+      shikshaMitraToast.error({
+        message: getErrorMessage(error),
+        ...(guardedAction === 'archive' && { compact: true }),
+      });
+      if (guardedAction === 'archive') closeGuardedDialog();
     }
   };
 

@@ -77,6 +77,11 @@ it('moves an entire section into another step and keeps it selected', async () =
   await user.click(screen.getByRole('button', { name: `Move ${source.name} Section` }));
   const dialog = screen.getByRole('dialog', { name: 'Move section' });
   expect(within(dialog).getByText(/current step will be removed/i)).toBeVisible();
+  expect(within(dialog).queryByText(/and all its fields to the end of another step/i)).toBeNull();
+  await user.click(within(dialog).getByRole('button', { name: 'Move section information' }));
+  expect(await screen.findByRole('tooltip')).toHaveTextContent(
+    `Move ${source.name} and all its fields to the end of another step.`
+  );
   expect(within(dialog).getByRole('button', { name: 'Move section' })).toBeDisabled();
   await user.click(within(dialog).getByRole('combobox', { name: 'Destination step' }));
   await user.click(screen.getByRole('option', { name: 'Step 2 · Family' }));
@@ -429,7 +434,7 @@ it.each([0, 1] as const)(
     await waitFor(() => expect(actions).toHaveFocus());
     expect(savedForm()).toEqual(values);
     await openDelete();
-    await user.click(screen.getByRole('button', { name: 'Delete section' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Delete section?' })).getByRole('button', { name: 'Delete' }));
     expect(savedForm().sections).toEqual([]);
     expect(screen.getByTestId('form-dirty')).toHaveTextContent('true');
   },

@@ -16,6 +16,7 @@ import { useBoolean } from 'src/hooks/use-boolean';
 import CustomAccordion from 'src/components/custom-accordian';
 
 import { getAdmissionLanguageLabel } from './form-languages';
+import { removeRegistrationFormSection } from './form-inheritance-model';
 import { isSectionDeletionLocked } from './inquiry-default-fields';
 import { FormBuilderSectionHeader } from './components/form-builder-section-header';
 import { FormBuilderSectionFields } from './components/form-builder-section-fields';
@@ -113,7 +114,7 @@ export function FormBuilderSection({
     if (hasLockedFields || linkedFieldReason) return;
     formik.setFieldValue(
       'sections',
-      formik.values.sections.filter((_, index) => index !== sectionIndex)
+      removeRegistrationFormSection(formik.values, sectionIndex)
     );
   };
 

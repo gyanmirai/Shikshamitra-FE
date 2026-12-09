@@ -1,13 +1,14 @@
+import { it, vi, expect, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
-
-const { toast } = vi.hoisted(() => ({ toast: { custom: vi.fn() } }));
-
-vi.mock('sonner', () => ({ toast: { custom: toast.custom } }));
 
 import { shikshaMitraToast } from './index';
 
+const { toast } = vi.hoisted(() => ({ toast: { custom: vi.fn(), dismiss: vi.fn() } }));
+
+vi.mock('sonner', () => ({ toast }));
+
 beforeEach(() => {
+  shikshaMitraToast.dismiss();
   toast.custom.mockReset().mockReturnValue('toast-id');
 });
 
@@ -43,5 +44,18 @@ it.each(['error', 'success', 'warning', 'info'] as const)(
         }),
       })
     );
+  }
+);
+
+it.each(['error', 'success', 'warning'] as const)(
+  'renders compact %s toasts with a dismiss icon and no acknowledgement buttons',
+  (severity) => {
+    shikshaMitraToast[severity]({ message: 'Admission cycle update', compact: true });
+    const [renderToast] = toast.custom.mock.calls[0];
+    render(renderToast('toast-id'));
+
+    expect(screen.getByRole('alert')).toHaveStyle({ flexWrap: 'nowrap' });
+    expect(screen.getByRole('button', { name: 'Dismiss notification' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^(OK|Cancel)$/ })).not.toBeInTheDocument();
   }
 );
