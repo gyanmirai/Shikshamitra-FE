@@ -44,6 +44,8 @@ const mocks = vi.hoisted(() => ({
     refetch: vi.fn(),
   },
   errorToast: vi.fn(),
+  successToast: vi.fn(),
+  reopen: vi.fn(),
   dismissToast: vi.fn(),
   validate: vi.fn(),
   editProps: null as null | { open: boolean; editingCycle: AdmissionCycle | null },
@@ -54,6 +56,7 @@ const mocks = vi.hoisted(() => ({
     onRetryValidation?: () => void;
     onReviseWindow?: () => void;
     onClose: () => void;
+    onConfirm: (payload: { concurrencyStamp: string; newEndDate: string }) => Promise<void>;
   },
 }));
 
@@ -82,7 +85,6 @@ vi.mock('src/redux/student/admissions/admission-cycles-api', () => ({
       'Update',
       'Publish',
       'Close',
-      'Reopen',
       'Archive',
       'Clone',
       'UpdateAdmissionCycleWindow',
@@ -95,10 +97,11 @@ vi.mock('src/redux/student/admissions/admission-cycles-api', () => ({
       () => [vi.fn(), { isLoading: false }],
     ])
   ),
+  useReopenAdmissionCycleMutation: () => [mocks.reopen, { isLoading: false }],
   useValidateAdmissionCycleMutation: () => [mocks.validate, { isLoading: false }],
 }));
 vi.mock('src/components/toast', () => ({
-  shikshaMitraToast: { error: mocks.errorToast, dismiss: mocks.dismissToast },
+  shikshaMitraToast: { error: mocks.errorToast, dismiss: mocks.dismissToast, success: mocks.successToast },
 }));
 // Dialog workflows have their own tests. Keep the real table, toolbar, row actions,
 // skeletons, empty-state illustration and Student error presentation mounted here.
@@ -424,6 +427,29 @@ describe('Admission periods table states', () => {
       columnFilters: '',
     });
     expect(mocks.query).toHaveBeenLastCalledWith(expect.objectContaining({ status: 2 }));
+  });
+
+  it('shows a compact success toast after reopening an admission cycle', async () => {
+    mocks.result.currentData = { items: [{ ...cycle, status: 2 }], totalCount: 1 };
+    mocks.reopen.mockReturnValueOnce({ unwrap: () => Promise.resolve() });
+    renderScreen();
+
+    fireEvent.click(screen.getByRole('button', { name: /more actions for fresh admission/i }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Reopen' }));
+    expect(mocks.guardedProps?.action).toBe('reopen');
+
+    await act(async () => {
+      await mocks.guardedProps?.onConfirm({
+        concurrencyStamp: cycle.concurrencyStamp,
+        newEndDate: '2027-02-28',
+      });
+    });
+
+    expect(mocks.successToast).toHaveBeenCalledExactlyOnceWith({
+      message: 'Admission cycle reopened',
+      compact: true,
+    });
+    expect(mocks.guardedProps?.action).toBeNull();
   });
 
   it('announces API failure through the Student toast without a successful-empty result', async () => {

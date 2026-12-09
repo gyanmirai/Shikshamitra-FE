@@ -162,7 +162,7 @@ it('submits exact public parent and class IDs without protected reads', async ()
   await select('Study medium', 'English');
   await select('Study class', 'Class 4');
   fillCore();
-  fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
   await waitFor(() => expect(posts()).toHaveLength(1));
   expect(JSON.parse(String(posts()[0][1]?.body)).formValues).toEqual(
     expect.arrayContaining([
@@ -186,7 +186,7 @@ it('rejects a restored selected child without its configured parent before publi
     }))
   );
   fillCore();
-  fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
   await screen.findByText('Select Study medium first.');
   expect(posts()).toHaveLength(0);
 });
@@ -194,7 +194,7 @@ it('rejects a restored selected child without its configured parent before publi
 it('focuses the required Parent email after a failed public submission', async () => {
   await open();
   fillCore('');
-  fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
   await screen.findByText('Parent email is required.');
   await waitFor(() => expect(screen.getByRole('textbox', { name: 'Parent email' })).toHaveFocus());
   expect(posts()).toHaveLength(0);

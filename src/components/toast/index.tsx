@@ -15,14 +15,14 @@ import { ToastCard } from './toast-card';
 import { toasterClasses } from '../snackbar/classes';
 import { createToastQueue } from './toast-queue';
 import { createToastLifecycle } from './toast-lifecycle';
-import { getToastPresentation } from './toast-preferences';
+import { getToastPresentation, defaultToastPreferences } from './toast-preferences';
 import { getActiveToastPreferences } from './toast-preferences-store';
 
 import type { ToastAction } from './toast-card';
 
-const getToastAlertSx = (permissionDenied = false): AlertProps['sx'] => ({
+const getToastAlertSx = (permissionDenied = false, compact = false): AlertProps['sx'] => ({
   display: 'flex',
-  flexWrap: 'wrap',
+  flexWrap: compact ? 'nowrap' : 'wrap',
   alignItems: 'center',
   width: 'fit-content',
   maxWidth: '100%',
@@ -62,6 +62,7 @@ type ToastOptions<Message = React.ReactNode> = {
   toasterId?: string;
   dedupeKey?: string;
   action?: ToastAction;
+  compact?: boolean;
 };
 
 type InfoToastOptions = ToastOptions<React.ReactNode | ((id: ToastId) => React.ReactNode)>;
@@ -89,6 +90,7 @@ function showToast(
     toasterId,
     dedupeKey,
     action,
+    compact,
   }: ToastOptions<React.ReactNode | ((id: ToastId) => React.ReactNode)>
 ) {
   if (severity === 'error' && isHrRecoveryVisible()) return 'hr-recovery-dialog';
@@ -114,17 +116,24 @@ function showToast(
     dedupeKey: identity,
     actionPath: action && typeof window !== 'undefined' ? window.location.pathname : undefined,
     show: () =>
-      displayToast(id, severity, { message, alertProps, toasterId, action }, permissionDenied),
+      displayToast(id, severity, { message, alertProps, toasterId, action, compact }, permissionDenied),
   });
 }
 
 function displayToast(
   id: ToastId,
   severity: Severity,
-  { message, alertProps, toasterId, action }: InfoToastOptions,
+  { message, alertProps, toasterId, action, compact }: InfoToastOptions,
   permissionDenied: boolean
 ) {
-  const preferences = getActiveToastPreferences();
+  const savedPreferences = getActiveToastPreferences();
+  const preferences = compact
+    ? {
+        ...savedPreferences,
+        buttonMode: 'none' as const,
+        displayTimeMs: savedPreferences.displayTimeMs ?? defaultToastPreferences.displayTimeMs,
+      }
+    : savedPreferences;
   const presentation = getToastPresentation(preferences, Boolean(action));
   const lifecycle = createToastLifecycle();
 
@@ -148,7 +157,7 @@ function displayToast(
           alertProps={{
             severity: permissionDenied ? 'warning' : severity,
             variant: permissionDenied ? 'standard' : 'filled',
-            sx: getToastAlertSx(permissionDenied),
+            sx: getToastAlertSx(permissionDenied, compact),
             ...overrides,
           }}
           onDismiss={() => dismiss(id)}
@@ -158,6 +167,13 @@ function displayToast(
     {
       toasterId,
       ...toastLayout,
+      ...(compact && {
+        style: {
+          ...toastLayout.style,
+          width: 'max-content',
+          maxWidth: 'min(520px, calc(100vw - 32px))',
+        },
+      }),
       id,
       duration: Infinity,
       dismissible: !presentation.showAction,

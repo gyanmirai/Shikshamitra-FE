@@ -230,6 +230,7 @@ export function useWorkflowListActions(returnTo?: string) {
         clearConfirmation();
         shikshaMitraToast.error({
           message: workflowArchiveErrorMessage(error),
+          compact: true,
           ...(hasGrantedPermission(permissions, studentPermissions.enrollment.settings.offerings) && {
             alertProps: (toastId: string | number) => ({
               action: createElement(Button, {

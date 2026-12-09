@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
+import { shikshaMitraToast } from 'src/components/toast';
 import { parseDateOnly } from 'src/utils/date-only';
 import { LoadingButton } from 'src/components/loading-button';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
@@ -83,26 +84,39 @@ export function AdmissionCycleActionDialog({
     if (cycle && action && action !== 'publish') loadImpact(cycle.id);
   }, [action, cycle, loadImpact]);
 
-  if (!action || !cycle) return null;
-
-  const needsImpact = action !== 'publish';
+  const cycleId = cycle?.id;
+  const needsImpact = Boolean(action && action !== 'publish');
   const impactError =
     needsImpact &&
-    impactQuery.originalArgs === cycle.id &&
+    impactQuery.originalArgs === cycleId &&
     (impactQuery.isError ||
       Boolean(
         impactQuery.data &&
         !impactQuery.isFetching &&
-        impactQuery.data.admissionCycleId !== cycle.id
+        impactQuery.data.admissionCycleId !== cycleId
       ));
   const impactReady =
     needsImpact &&
-    impactQuery.originalArgs === cycle.id &&
-    impactQuery.data?.admissionCycleId === cycle.id &&
+    impactQuery.originalArgs === cycleId &&
+    impactQuery.data?.admissionCycleId === cycleId &&
     !impactQuery.isFetching &&
     !impactError;
   const impactPending = needsImpact && !impactReady && !impactError;
   const impact = impactReady ? impactQuery.data : null;
+  const cannotArchive = action === 'archive' && Boolean(impact?.activeOfferingCount);
+
+  useEffect(() => {
+    if (!cannotArchive || busy) return;
+    shikshaMitraToast.error({
+      message: 'Close or deactivate active offerings before archiving this cycle.',
+      compact: true,
+      dedupeKey: `admission-cycle:archive:active-offerings:${cycleId}`,
+    });
+    onClose();
+  }, [busy, cannotArchive, cycleId, onClose]);
+
+  if (!action || !cycle || (cannotArchive && !busy)) return null;
+
   const needsReason = action === 'reopen';
   const hasBlockingValidation = action === 'publish' && Boolean(validation?.errors.length);
   const reviseWindow =
@@ -120,14 +134,12 @@ export function AdmissionCycleActionDialog({
   const startDate = parseDateOnly(cycle.startDate);
   const endDate = parseDateOnly(cycle.endDate);
   const windowDays = startDate && endDate ? endDate.diff(startDate, 'day') + 1 : 0;
-  const cannotArchive = action === 'archive' && Boolean(impact?.activeOfferingCount);
   const disabled =
     busy ||
     checking ||
     (action === 'publish' && (!validation?.isValid || Boolean(validationError))) ||
     impactError ||
     hasBlockingValidation ||
-    cannotArchive ||
     (needsReason && !reason.trim()) ||
     (action === 'reopen' && (!newEndDate || dayjs(newEndDate).isBefore(dayjs(), 'day')));
 
@@ -230,16 +242,6 @@ export function AdmissionCycleActionDialog({
             </>
           )}
 
-          {cannotArchive && (
-            <StudentFeedback
-              notificationKey="STU-0029"
-              scopeKey={cycle.id}
-              presentation="toast"
-              severity="error"
-            >
-              Close or deactivate active offerings before archiving this cycle.
-            </StudentFeedback>
-          )}
           {action === 'reopen' && (
             <DatePicker
               label="New Applications Close Date"

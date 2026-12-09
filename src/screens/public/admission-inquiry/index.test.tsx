@@ -1,4 +1,5 @@
 import { shikshaMitraToast } from 'src/components/toast';
+import userEvent from '@testing-library/user-event';
 import { vi, it, expect, describe, afterEach, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
@@ -187,7 +188,7 @@ describe('public admission availability gate', () => {
       fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } })
     );
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() =>
       expect(fetch).toHaveBeenCalledWith(
         expect.anything(),
@@ -257,7 +258,7 @@ describe('public admission availability gate', () => {
       target: { value: '9876543210' },
     });
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() =>
       expect(shikshaMitraToast.error).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -307,7 +308,7 @@ describe('public admission availability gate', () => {
       fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } });
     });
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() =>
       expect(fetch).toHaveBeenCalledWith(
         expect.anything(),
@@ -364,7 +365,7 @@ describe('public admission availability gate', () => {
       fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } });
     });
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() =>
       expect(fetch).toHaveBeenCalledWith(
         expect.anything(),
@@ -389,7 +390,7 @@ describe('public admission availability gate', () => {
     expect(screen.queryByRole('textbox', { name: 'Student name' })).not.toBeInTheDocument();
     expect(fetch).toHaveBeenCalledTimes(1);
   });
-  it('loads the selected offering form and submits the offering context', async () => {
+  it('puts Send last and submits the offering context with Enter', async () => {
     render(<PublicAdmissionInquiryScreen token="public-token" />);
     await screen.findByRole('combobox', { name: 'Board' });
     const banner = screen.getByRole('img', { name: 'School banner' });
@@ -415,7 +416,11 @@ describe('public admission availability gate', () => {
       fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } });
     });
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }));
+    const send = screen.getByRole('button', { name: 'Send' });
+    const linkSibling = screen.getByRole('button', { name: 'Link a sibling' });
+    expect(linkSibling.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    screen.getByRole('textbox', { name: 'Note' }).focus();
+    await userEvent.setup().keyboard('{Enter}');
     await waitFor(() =>
       expect(fetch).toHaveBeenCalledWith(
         expect.anything(),
@@ -442,7 +447,7 @@ describe('public admission availability gate', () => {
     );
     expect(screen.getByRole('img', { name: 'School banner' })).toBe(banner);
     expect(screen.queryByText(instructions)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Send inquiry' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Thank you!' })).toBeVisible();
     expect(
       screen.getByText('Your inquiry has been received. The school will contact you soon.')

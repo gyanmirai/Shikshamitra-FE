@@ -345,9 +345,10 @@ export function FormBuilderCanvas({
         <FormBuilderMoveDialog
           key={movingSection.id}
           unit="section"
-          description={`Move ${movingSection.name} and all its fields to the end of another step.${
-            removesSourceStep ? ' The current step will be removed if it has no sections left.' : ''
-          }`}
+          description={`Move ${movingSection.name} and all its fields to the end of another step.`}
+          warning={
+            removesSourceStep ? 'The current step will be removed if it has no sections left.' : undefined
+          }
           destinations={sectionDestinations}
           onClose={() => setMoveSectionId(undefined)}
           onMove={(stepId) => {

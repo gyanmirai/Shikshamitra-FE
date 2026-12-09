@@ -74,8 +74,8 @@ describe('FormBuilderCanvas section deletion', () => {
 
     await user.click(screen.getByRole('button', { name: 'More Actions For Bank Details Section' }));
     await user.click(screen.getByRole('button', { name: 'Delete Bank Details Section' }));
-    expect(screen.getByText(/removes that step too/i)).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Delete section' }));
+    expect(screen.getByText(/a step is removed if it has no sections left/i)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
 
     expect(screen.getByTestId('section-codes')).not.toHaveTextContent('BANK_DETAILS');
     expect(screen.getByTestId('section-codes').textContent).not.toBe('');
@@ -90,7 +90,7 @@ describe('FormBuilderCanvas section deletion', () => {
 
     await user.click(screen.getByRole('button', { name: 'More Actions For Bank Details Section' }));
     await user.click(screen.getByRole('button', { name: 'Delete Bank Details Section' }));
-    await user.click(screen.getByRole('button', { name: 'Delete section' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
 
     expect(screen.getByTestId('section-codes').textContent).toBe('');
     expect(screen.getByText(/This draft has no Sections/i)).toBeVisible();

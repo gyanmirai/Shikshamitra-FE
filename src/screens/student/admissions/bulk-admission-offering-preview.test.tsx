@@ -5,8 +5,8 @@ import { vi, it, expect, describe } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
-import { screen, within } from '@testing-library/react';
 import { renderWithProviders } from 'src/test/test-utils';
+import { screen, within, waitFor } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
 
 import { BulkAdmissionOfferingPreview } from './bulk-admission-offering-preview';
@@ -210,14 +210,71 @@ describe('Bulk offering preview', () => {
     expect(screen.getByText('Other Checks')).toBeVisible();
   });
 
-  it('provides an edit action and disables it during a request', async () => {
+  it('provides an icon-only edit action and disables it during a request', async () => {
     const onEdit = vi.fn();
     const props = { preview: preview([item]), canCreate: true, standardNameById: {}, onEdit };
     const view = render(<BulkAdmissionOfferingPreview {...props} />);
-    await userEvent.setup().click(screen.getByRole('button', { name: /^Edit$/ }));
+    const edit = screen.getByRole('button', { name: 'Edit offering configuration' });
+    expect(edit).toHaveTextContent(/^$/);
+    await userEvent.setup().click(edit);
     expect(onEdit).toHaveBeenCalledOnce();
     view.rerender(themed(<BulkAdmissionOfferingPreview {...props} busy />));
-    expect(screen.getByRole('button', { name: /^Edit$/ })).toBeDisabled();
+    expect(edit).toBeDisabled();
+  });
+
+  it('collapses and expands the preview by keyboard while keeping the edit action available', async () => {
+    const user = userEvent.setup();
+    const onEdit = vi.fn();
+    render(
+      <BulkAdmissionOfferingPreview
+        preview={preview([item])}
+        canCreate
+        standardNameById={{ 'class-1': 'Class 1' }}
+        onEdit={onEdit}
+      />
+    );
+    const toggle = screen.getByRole('button', { name: 'Collapse Preview Offerings' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    toggle.focus();
+    await user.keyboard('{Enter}');
+    expect(toggle).toHaveAccessibleName('Expand Preview Offerings');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => expect(screen.queryByRole('table')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Edit offering configuration' })).toBeVisible();
+    await user.keyboard(' ');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('rowheader', { name: 'Class 1' })).toBeVisible();
+    expect(onEdit).not.toHaveBeenCalled();
+  });
+
+  it('reveals new class issues when validation refreshes a collapsed preview', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderPreview(preview([item]));
+    await user.click(screen.getByRole('button', { name: 'Collapse Preview Offerings' }));
+    await waitFor(() => expect(screen.queryByRole('table')).not.toBeInTheDocument());
+
+    rerender(
+      themed(
+        <BulkAdmissionOfferingPreview
+          preview={preview(
+            [
+              {
+                ...item,
+                canSaveInactive: false,
+                errors: [
+                  { code: 'OfferingDuplicate', message: 'An offering now exists for this class.' },
+                ],
+              },
+            ],
+            false
+          )}
+          canCreate={false}
+          standardNameById={{ 'class-1': 'Class 1' }}
+        />
+      )
+    );
+    expect(screen.getByRole('button', { name: 'Collapse Preview Offerings' })).toBeVisible();
+    expect(screen.getByText('An offering now exists for this class.')).toBeVisible();
   });
 
   it('keeps the whole batch visible in a compact review table without pagination or utilities', () => {
