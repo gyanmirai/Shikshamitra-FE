@@ -61,11 +61,14 @@ vi.mock('src/components/detail-view', () => ({
 }));
 vi.mock('src/components/customizabaleTable', () => ({ default: () => null }));
 vi.mock('src/screens/finance/policies/components/FinancePolicyDrawerHeader', () => ({
-  default: ({ title, titleId, helpText, badges }: any) => (
+  default: ({ title, titleId, helpText, badges, onClose, disabled }: any) => (
     <header>
       <h2 id={titleId}>{title}</h2>
       <span>{helpText}</span>
       {badges}
+      {onClose && (
+        <button type="button" aria-label={`Close ${title}`} onClick={onClose} disabled={disabled} />
+      )}
     </header>
   ),
 }));
@@ -183,9 +186,9 @@ it('opens the existing bank credit confirmation for an eligible legacy deposit w
   expect(screen.getByRole('dialog', { name: 'Bank credit confirmation' })).toHaveTextContent(
     'confirm:deposit-1:selected-year'
   );
-  expect(screen.getByRole('button', { name: /^Close$/ })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Close REC-001' })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Cancel confirmation' }));
-  expect(screen.getByRole('button', { name: /^Close$/ })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Close REC-001' })).toBeEnabled();
 });
 
 it.each([
@@ -216,12 +219,12 @@ it.each([
     loading: testCase.loading,
   });
   expect(screen.queryByRole('button', { name: 'Confirm bank credit' })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /^Close$/ })).toBeEnabled();
+  expect(screen.getByRole('button', { name: /^Close / })).toBeEnabled();
 });
 
 it('closes the read-only source view without a refresh action', () => {
   setup();
   expect(screen.queryByRole('button', { name: 'Refresh details' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: /^Close$/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Close REC-001' }));
   expect(mock.onClose).toHaveBeenCalledOnce();
 });

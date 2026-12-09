@@ -1,12 +1,16 @@
 import React from 'react';
 import { it, vi, expect, describe } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 import BankAccountTable from './BankAccountTable';
 
 import type { IBankAccount } from './type';
 
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
+vi.mock('react-redux', () => ({
+  useSelector: () => ({ isChanges: false }),
+  useDispatch: () => vi.fn(),
+}));
 vi.mock('src/hooks/useAccountSettingPermissions', () => ({
   useAccountSettingPermissions: () => ({ canChangeStatus: true, canEdit: true, canDelete: true }),
 }));
@@ -19,7 +23,6 @@ vi.mock('src/redux/finance/BankAccountManage/bankAccountApi', () => ({
 vi.mock('src/screens/finance/settings/components/AccountCategoryVersionDrawer', () => ({
   default: () => null,
 }));
-vi.mock('src/components/confirm-dialog', () => ({ ConfirmDialog: () => null }));
 vi.mock('src/components/adaptive-three-dots-actions', () => ({
   default: ({ actions, directActionLimit }: any) => (
     <div data-testid="row-actions" data-limit={directActionLimit}>
@@ -67,13 +70,20 @@ function show(account = bank) {
   return props;
 }
 describe('bank list activity entry', () => {
-  it('identifies and protects the default account', () => {
-    show({ ...bank, isDefault: true });
+  it('identifies and protects the default account', async () => {
+    const props = show({ ...bank, isDefault: true });
     expect(screen.getByRole('img', { name: 'Default bank account' })).toBeVisible();
-    expect(screen.getByRole('switch', { name: 'Deactivate School Bank' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('switch', { name: 'Deactivate School Bank' }));
+    const dialog = screen.getByRole('dialog', { name: 'Deactivate Bank Account?' });
+    expect(dialog).toHaveTextContent('Set another active bank account as the default first.');
+    expect(dialog).not.toHaveTextContent('Deactivation reason');
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(screen.getByRole('button', { name: 'Set as default' })).toBeDisabled();
     const deleteButton = screen.getByRole('button', { name: 'Delete' });
-    expect(deleteButton).toBeDisabled();
+    expect(deleteButton).toBeEnabled();
+    fireEvent.click(deleteButton);
+    expect(props.onDelete).toHaveBeenCalled();
     expect(deleteButton).toHaveAttribute(
       'title',
       'Set another active bank account as the default before deleting this account.'

@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import dayjs from 'dayjs';
 import userEvent from '@testing-library/user-event';
 import { vi, it, expect, describe, beforeEach } from 'vitest';
@@ -8,7 +10,11 @@ import { bankAccountValidationSchema } from './BankValidationSchema';
 
 import type { IBankAccount } from './type';
 
-const { save, unwrap } = vi.hoisted(() => ({ save: vi.fn(), unwrap: vi.fn() }));
+const { save, unwrap, impact } = vi.hoisted(() => ({
+  save: vi.fn(),
+  unwrap: vi.fn(),
+  impact: vi.fn(),
+}));
 
 vi.mock('react-redux', () => ({
   useSelector: (select: any) => select({ globalState: { currentYear: { id: 'year' } } }),
@@ -19,6 +25,7 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
 vi.mock('src/redux/finance/BankAccountManage/bankAccountApi', () => ({
   usePutBankAccountMutation: vi.fn(),
   usePostBankAccountMutation: vi.fn(),
+  useGetBankAccountVersionImpactQuery: (...args: unknown[]) => impact(...args),
 }));
 vi.mock('src/components/toast', () => ({ shikshaMitraToast: { success: vi.fn() } }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
@@ -26,10 +33,12 @@ vi.mock('src/components/back-popup-check/BackPopUpCheck', () => ({
   BackPopUpChecked: ({ children }: any) => children,
 }));
 vi.mock('src/components/customDialog', () => ({
+  default: ({ children, title }: { children: ReactNode; title: string }) => (
+    <div role="dialog" aria-label={title}>
+      {children}
+    </div>
+  ),
   DialogScrollContent: ({ children }: any) => <div>{children}</div>,
-}));
-vi.mock('src/screens/finance/settings/components/DownstreamUsageWarning', () => ({
-  default: () => null,
 }));
 
 const account = {
@@ -52,6 +61,7 @@ function renderForm(overrides: Partial<IBankAccount> = {}) {
 beforeEach(() => {
   save.mockReset().mockReturnValue({ unwrap });
   unwrap.mockReset().mockResolvedValue({});
+  impact.mockReset().mockReturnValue({ currentData: { updatableUseCount: 0 } });
 });
 
 describe('bank account effective dates', { timeout: 30000 }, () => {
@@ -80,6 +90,7 @@ describe('bank account effective dates', { timeout: 30000 }, () => {
     const user = userEvent.setup();
     renderForm({ effectiveFrom: '2026-10-24T00:00:00+05:30' });
     await user.click(screen.getByRole('button', { name: 'Update' }));
+    await user.click(await screen.findByRole('button', { name: 'Create version for future use' }));
     await waitFor(() =>
       expect(save).toHaveBeenCalledWith({
         bankAccountId: 'bank',
@@ -104,12 +115,25 @@ describe('bank account effective dates', { timeout: 30000 }, () => {
     expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
   });
 
+  it('keeps an existing bank account without an effective start date open-ended', async () => {
+    renderForm({ effectiveFrom: undefined });
+    fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Create version for future use' }));
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith({
+        bankAccountId: 'bank',
+        body: expect.objectContaining({ effectiveFrom: null }),
+      })
+    );
+  });
+
   it('preserves the existing effective period when editing other account details', async () => {
     const user = userEvent.setup();
     renderForm({ effectiveTo: '2027-03-31T23:59:59Z' });
     await user.clear(screen.getByLabelText('Bank Name *'));
     await user.type(screen.getByLabelText('Bank Name *'), 'Updated bank');
     await user.click(screen.getByRole('button', { name: 'Update' }));
+    await user.click(await screen.findByRole('button', { name: 'Create version for future use' }));
     await waitFor(() =>
       expect(save).toHaveBeenCalledWith({
         bankAccountId: 'bank',
@@ -122,6 +146,60 @@ describe('bank account effective dates', { timeout: 30000 }, () => {
       })
     );
   });
+
+  it.each([false, true])(
+    'sends the selected Bank Account version choice (update existing: %s)',
+    async (updateExisting) => {
+      impact.mockReturnValue({
+        currentData: {
+          updatableUseCount: 1,
+          updatableIncomeCount: 1,
+          updatableExpenseCount: 0,
+          existingUsesToken: 'review',
+        },
+      });
+      renderForm({ isUsedInDownstream: true, usageAreas: ['Account transactions'] });
+      fireEvent.change(screen.getByLabelText('Bank Name *'), { target: { value: 'Updated bank' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+      const existing = await screen.findByRole('button', {
+        name: 'Create version and update existing uses',
+      });
+      expect(existing).toBeEnabled();
+      expect(save).not.toHaveBeenCalled();
+      expect(impact).toHaveBeenCalledWith(
+        { id: 'bank', bankName: 'Updated bank' },
+        expect.objectContaining({ skip: false })
+      );
+      if (updateExisting) {
+        fireEvent.click(existing);
+        expect(save).not.toHaveBeenCalled();
+        fireEvent.change(
+          screen.getByRole('textbox', { name: 'Reason for updating existing uses' }),
+          {
+            target: { value: 'Correct the register display name' },
+          }
+        );
+        fireEvent.click(existing);
+      } else {
+        fireEvent.click(screen.getByRole('button', { name: 'Create version for future use' }));
+      }
+      await waitFor(() => expect(save).toHaveBeenCalledOnce());
+      expect(save.mock.calls[0][0]).toMatchObject({
+        bankAccountId: 'bank',
+        body: {
+          bankName: 'Updated bank',
+          ...(updateExisting && {
+            updateExistingUses: true,
+            expectedExistingUseCount: 1,
+            existingUsesToken: 'review',
+            existingUsesChangeReason: 'Correct the register display name',
+          }),
+        },
+      });
+      if (!updateExisting)
+        expect(save.mock.calls[0][0].body).not.toHaveProperty('updateExistingUses');
+    }
+  );
 
   it('creates an account with the existing default start date and no end date', async () => {
     const user = userEvent.setup();
@@ -144,7 +222,7 @@ describe('bank account effective dates', { timeout: 30000 }, () => {
         academicYearId: 'year',
         body: expect.objectContaining({
           bankName: account.bankName,
-          effectiveFrom: today + 'T00:00:00.000Z',
+          effectiveFrom: `${today}T00:00:00.000Z`,
           effectiveTo: null,
         }),
       })

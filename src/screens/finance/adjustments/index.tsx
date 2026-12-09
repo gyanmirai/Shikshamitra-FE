@@ -9,7 +9,7 @@ import { FinanceListSkeleton } from 'src/screens/finance/components/FinanceConte
 import { GlobalIcons } from 'src/utils/icons';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { Iconify } from 'src/components/iconify';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import { shikshaMitraToast } from 'src/components/toast';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { financePaths, financePermissions } from 'src/constants/finance-menu';
@@ -311,10 +311,10 @@ export default function Adjustments() {
           loading={isRejecting}
         />
       )}
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={Boolean(deleteTarget) && access.canDelete}
         onClose={() => { if (!isDeleting) setDeleteTarget(null); }}
-        title="Delete pending adjustment?"
+        title="Delete Pending Adjustment?"
         content={
           <Stack spacing={2}>
             {deleteTarget && <AdjustmentDialogStudentDetails adjustment={deleteTarget} />}

@@ -2,6 +2,8 @@
 
 import { financeNameSchema } from 'src/utils/finance-name';
 import type { RootState } from 'src/redux/store';
+import type { PolicyVersionChoice } from 'src/redux/finance/policyVersionImpact';
+import type { PolicyVersionReviewRequest } from '../components/PolicyVersionReview';
 
 import * as Yup from 'yup';
 import isEqual from 'lodash/isEqual';
@@ -199,7 +201,10 @@ export function useRefundPolicyForm({
   const policyId = editData?.id;
   const { currentYear, academicYears } = useSelector((state: RootState) => state.globalState);
   const canViewPolicies = useSelector((state: RootState) =>
-    hasGrantedPermission(state.auth.permissions, financePermissions.policies.refundPolicyActions.view)
+    hasGrantedPermission(
+      state.auth.permissions,
+      financePermissions.policies.refundPolicyActions.view
+    )
   );
   const activeAcademicYearId = editData?.academicYearId || academicYearId || currentYear?.id || '';
 
@@ -275,6 +280,7 @@ export function useRefundPolicyForm({
   useRefreshFinancePrerequisites(refreshPrerequisites, open && Boolean(activeAcademicYearId));
 
   // Mutations
+  const [versionReview, setVersionReview] = useState<PolicyVersionReviewRequest | null>(null);
   const [createPolicy, { isLoading: isCreating }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useCreateRefundPolicyMutation,
@@ -360,30 +366,44 @@ export function useRefundPolicyForm({
         concurrencyStamp: policyId ? detail?.concurrencyStamp || values.concurrencyStamp : null,
       };
 
-      try {
-        if (policyId) {
-          await updatePolicy({ id: policyId, body }).unwrap();
-          shikshaMitraToast.success({
-            message: `Refund policy “${values.policyName}” updated successfully.`,
-          });
-        } else {
-          await createPolicy(body).unwrap();
-          shikshaMitraToast.success({
-            message: `Refund policy “${values.policyName}” created successfully.`,
+      const save = async (choice?: PolicyVersionChoice) => {
+        try {
+          if (policyId) {
+            await updatePolicy({ id: policyId, body: { ...body, ...choice } }).unwrap();
+            shikshaMitraToast.success({
+              message: `Refund policy “${values.policyName}” updated successfully.`,
+            });
+          } else {
+            await createPolicy(body).unwrap();
+            shikshaMitraToast.success({
+              message: `Refund policy “${values.policyName}” created successfully.`,
+            });
+          }
+          resetForm();
+          onClose();
+        } catch (error) {
+          const parsed = parseApiProblemDetail(error);
+          if (isDuplicatePolicyNameError(parsed.errorCode)) {
+            await formik.setFieldTouched('policyName', true, false);
+            formik.setFieldError('policyName', DUPLICATE_POLICY_NAME_MESSAGE);
+            return;
+          }
+          shikshaMitraToast.error({
+            message: POLICY_ERROR_MESSAGES[parsed.errorCode ?? ''] || parsed.detail,
           });
         }
-        resetForm();
-        onClose();
-      } catch (error) {
-        const parsed = parseApiProblemDetail(error);
-        if (isDuplicatePolicyNameError(parsed.errorCode)) {
-          await formik.setFieldTouched('policyName', true, false);
-          formik.setFieldError('policyName', DUPLICATE_POLICY_NAME_MESSAGE);
-          return;
-        }
-        shikshaMitraToast.error({
-          message: POLICY_ERROR_MESSAGES[parsed.errorCode ?? ''] || parsed.detail,
+      };
+      if (policyId) {
+        setVersionReview({
+          family: 'refund',
+          id: policyId,
+          name: body.policyName,
+          version: detail?.version ?? editData?.version,
+          active: body.status === 'Active',
+          save,
         });
+      } else {
+        await save();
       }
     },
   });
@@ -638,6 +658,8 @@ export function useRefundPolicyForm({
     checks,
     handleCloseAttempt,
     handleCustomSubmit,
+    versionReview,
+    cancelVersionReview: () => setVersionReview(null),
     handleRunSimulation,
   };
 }

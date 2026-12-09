@@ -1,5 +1,6 @@
 'use client';
 
+import { FinanceInsights } from 'src/screens/finance/components/FinanceInsights';
 import { Box } from '@mui/material';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 
@@ -9,6 +10,11 @@ export default function DraftPostingQueue() {
       <CustomBreadcrumbs
         description="An accounting exception queue will appear after automatic journals are implemented."
         heading="Posting exceptions unavailable"
+        action={<FinanceInsights
+          title="Posting Exception Insights"
+          description="Readiness of the accounting exception queue."
+          guidance="Posting exception counts will be available once automatic journals are implemented."
+        />}
 
         links={[
           { name: 'Finance', href: '/finance/dashboard' },

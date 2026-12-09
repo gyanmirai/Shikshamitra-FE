@@ -24,6 +24,7 @@ import {
 
 import BankAccountForm from './Components/BankManageForm';
 import BankAccountTable from './Components/BankAccountTable';
+import { accountDeletionBlocker } from '../components/account-setting-lifecycle';
 import { FinanceSettingAddButton } from '../components/FinanceSettingAddButton';
 import { BankActivityDrawerShell, BankActivityDrawerLoading } from './Components/BankActivityDrawerShell';
 
@@ -210,14 +211,17 @@ const BankAccountManagement: React.FC = () => {
         <BankAccountTable
           onView={openActivity}
           onDelete={(data) => {
-            if (!access.canDelete || !data.canDelete) return;
+            if (!access.canDelete) return;
             setSelectedBankAccount(data);
             deleteBankAccountDialog.onTrue();
           }}
           onEdit={async (data) => {
             try {
               const detail = await getBankAccountDetail(data.id).unwrap();
-              setSelectedBankAccount(detail);
+              setSelectedBankAccount({
+                ...detail,
+                usageAreas: detail.usageAreas?.length ? detail.usageAreas : data.usageAreas,
+              });
               addBankAccountDialog.onTrue();
             } catch {
               // Global API handler displays the error.
@@ -309,6 +313,8 @@ const BankAccountManagement: React.FC = () => {
       <FinanceSettingDeleteDialog
         open={deleteBankAccountDialog.value}
         title="Delete Bank Account"
+        usages={selectedBankAccount?.usageAreas}
+        blocker={accountDeletionBlocker(selectedBankAccount)}
         onClose={() => {
           setSelectedBankAccount(null);
           deleteBankAccountDialog.onFalse();
@@ -320,8 +326,8 @@ const BankAccountManagement: React.FC = () => {
         }
         successMessage="Bank account deleted successfully."
       >
-        Delete <strong>{selectedBankAccount?.bankName}</strong> (
-        {selectedBankAccount?.branchName}, <strong>{selectedBankAccount?.maskedAccountNumber}</strong>)?
+        Deleting <strong>{selectedBankAccount?.bankName}</strong> ({selectedBankAccount?.branchName},{' '}
+        <strong>{selectedBankAccount?.maskedAccountNumber}</strong>) permanently removes the account from Accounts Settings.
       </FinanceSettingDeleteDialog>
     </Box>
   );

@@ -2,6 +2,8 @@
 
 import { financeNameSchema, sanitizeFinanceName } from 'src/utils/finance-name';
 import type { RootState } from 'src/redux/store';
+import type { PolicyVersionChoice } from 'src/redux/finance/policyVersionImpact';
+import type { PolicyVersionReviewRequest } from '../components/PolicyVersionReview';
 
 import * as Yup from 'yup';
 import { useMemo, useState } from 'react';
@@ -196,6 +198,7 @@ export function useConcessionPolicyForm({
   const [simLateFee, setSimLateFee] = useState(0);
 
   // ─── API Mutations ────────────────────────────────────────────────────────
+  const [versionReview, setVersionReview] = useState<PolicyVersionReviewRequest | null>(null);
   const [createPolicy, { isLoading: isCreating }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useCreateConcessionPolicyMutation,
@@ -214,46 +217,62 @@ export function useConcessionPolicyForm({
     validationSchema,
     enableReinitialize: true,
     onSubmit: async (values, { resetForm }) => {
-      try {
-        const payload = {
-          academicYearId: values.academicYearId,
-          policyName: normalizePolicyName(values.policyName),
-          policyCode: values.policyCode || null,
-          description: values.description,
-          status: values.status,
-          isDefault: values.status === 'Active' ? Boolean(values.isDefault) : false,
-          valueSource: values.valueSource,
-          calculationMethod: values.calculationMethod,
-          percentageValue:
-            values.valueSource === 'PolicyFixed' ? percentagePayload(values.percentageValue) : null,
-          fixedAmount: values.valueSource === 'PolicyFixed' ? values.fixedAmount : null,
-          maximumPercentage: percentagePayload(values.maximumPercentage),
-          maximumFixedAmount: values.maximumFixedAmount,
-          applyOn: values.applyOn,
-          autoCreateRefund: values.applyOn === 'AllFees' && Boolean(values.autoCreateRefund),
-          roundingMethod: 'RoundUp',
-          changeReason: values.changeReason?.trim() || null,
-          concurrencyStamp: editData?.id ? values.concurrencyStamp : null,
-        };
-        if (editData?.id) {
-          await updatePolicy({ id: editData.id, body: payload }).unwrap();
-          shikshaMitraToast.success({ message: `Policy "${values.policyName}" updated.` });
-        } else {
-          await createPolicy(payload).unwrap();
-          shikshaMitraToast.success({ message: `Policy "${values.policyName}" created.` });
+      const save = async (choice?: PolicyVersionChoice) => {
+        try {
+          const payload = {
+            academicYearId: values.academicYearId,
+            policyName: normalizePolicyName(values.policyName),
+            policyCode: values.policyCode || null,
+            description: values.description,
+            status: values.status,
+            isDefault: values.status === 'Active' ? Boolean(values.isDefault) : false,
+            valueSource: values.valueSource,
+            calculationMethod: values.calculationMethod,
+            percentageValue:
+              values.valueSource === 'PolicyFixed'
+                ? percentagePayload(values.percentageValue)
+                : null,
+            fixedAmount: values.valueSource === 'PolicyFixed' ? values.fixedAmount : null,
+            maximumPercentage: percentagePayload(values.maximumPercentage),
+            maximumFixedAmount: values.maximumFixedAmount,
+            applyOn: values.applyOn,
+            autoCreateRefund: values.applyOn === 'AllFees' && Boolean(values.autoCreateRefund),
+            roundingMethod: 'RoundUp',
+            changeReason: values.changeReason?.trim() || null,
+            concurrencyStamp: editData?.id ? values.concurrencyStamp : null,
+          };
+          if (editData?.id) {
+            await updatePolicy({ id: editData.id, body: { ...payload, ...choice } }).unwrap();
+            shikshaMitraToast.success({ message: `Policy "${values.policyName}" updated.` });
+          } else {
+            await createPolicy(payload).unwrap();
+            shikshaMitraToast.success({ message: `Policy "${values.policyName}" created.` });
+          }
+          resetForm();
+          onClose();
+        } catch (error: any) {
+          const parsed = parseApiProblemDetail(error);
+          if (isDuplicatePolicyNameError(parsed.errorCode)) {
+            await formik.setFieldTouched('policyName', true, false);
+            formik.setFieldError('policyName', DUPLICATE_POLICY_NAME_MESSAGE);
+            return;
+          }
+          shikshaMitraToast.error({
+            message: POLICY_ERROR_MESSAGES[parsed.errorCode ?? ''] || parsed.detail,
+          });
         }
-        resetForm();
-        onClose();
-      } catch (error: any) {
-        const parsed = parseApiProblemDetail(error);
-        if (isDuplicatePolicyNameError(parsed.errorCode)) {
-          await formik.setFieldTouched('policyName', true, false);
-          formik.setFieldError('policyName', DUPLICATE_POLICY_NAME_MESSAGE);
-          return;
-        }
-        shikshaMitraToast.error({
-          message: POLICY_ERROR_MESSAGES[parsed.errorCode ?? ''] || parsed.detail,
+      };
+      if (editData?.id) {
+        setVersionReview({
+          family: 'concession',
+          id: editData.id,
+          name: normalizePolicyName(values.policyName),
+          version: editData.version,
+          active: values.status === 'Active',
+          save,
         });
+      } else {
+        await save();
       }
     },
   });
@@ -409,5 +428,7 @@ export function useConcessionPolicyForm({
     handleNameChange,
     handleCloseAttempt,
     handleCustomSubmit,
+    versionReview,
+    cancelVersionReview: () => setVersionReview(null),
   };
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import dayjs from 'dayjs';
-import { toast } from 'sonner';
+import { shikshaMitraToast } from 'src/components/toast';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
 import { hrPaths } from 'src/constants/hr-menus';
@@ -142,7 +142,7 @@ const reviewStatusLabels: Record<number, string> = {
 };
 
 const showPerformanceError = (error: unknown, fallback: string) => {
-  toast.error(getPerformanceErrorMessage(error, fallback));
+  shikshaMitraToast.error({ message: getPerformanceErrorMessage(error, fallback) });
 };
 
 const isActiveReview = (review: ProfessionalReview) =>
@@ -645,7 +645,7 @@ function GuidedSetupTab() {
       new Map<string, any>(candidates.map((item: any) => [presetKey(item), item])).values()
     );
     if (!uniqueCandidates.length) {
-      toast.info('Board presets are already available');
+      shikshaMitraToast.info({ message: 'Board presets are already available' });
       return;
     }
 
@@ -656,7 +656,7 @@ function GuidedSetupTab() {
           await publishTemplate(created.id).unwrap();
         })
       );
-      toast.success(`${boardTypeLabels[boardType]} appraisal presets added`);
+      shikshaMitraToast.success({ message: `${boardTypeLabels[boardType]} appraisal presets added` });
     } catch (error) {
       showPerformanceError(error, 'Unable to add board presets');
     }
@@ -664,15 +664,15 @@ function GuidedSetupTab() {
 
   const createAndStartCycle = async () => {
     if (!selectedTemplate?.id) {
-      toast.error('Add and publish a board preset before starting a cycle');
+      shikshaMitraToast.error({ message: 'Add and publish a board preset before starting a cycle' });
       return;
     }
     if (isCyclePeriodInvalid) {
-      toast.error('Period end must be after period start');
+      shikshaMitraToast.error({ message: 'Period end must be after period start' });
       return;
     }
     if (isDuplicateCycle) {
-      toast.error(duplicateCycleMessage);
+      shikshaMitraToast.error({ message: duplicateCycleMessage });
       return;
     }
 
@@ -705,7 +705,7 @@ function GuidedSetupTab() {
           staffCategory,
         },
       }).unwrap();
-      toast.success('Cycle created, published, and assigned to active staff');
+      shikshaMitraToast.success({ message: 'Cycle created, published, and assigned to active staff' });
     } catch (error) {
       showPerformanceError(error, 'Unable to create and assign the performance cycle');
     }
@@ -1284,7 +1284,7 @@ function TemplatesTab() {
       (item: any) => !existingNames.has(String(item.name).toLowerCase())
     );
     if (!candidates.length) {
-      toast.info('Default Indian school templates are already available');
+      shikshaMitraToast.info({ message: 'Default Indian school templates are already available' });
       return;
     }
 
@@ -1295,7 +1295,7 @@ function TemplatesTab() {
           await publishTemplate(created.id).unwrap();
         })
       );
-      toast.success('Default Indian school templates created and published');
+      shikshaMitraToast.success({ message: 'Default Indian school templates created and published' });
     } catch (error) {
       showPerformanceError(error, 'Unable to create default templates');
     }
@@ -1454,7 +1454,7 @@ function TemplatesTab() {
                         popover.onClose();
                         try {
                           await publishTemplate(row.id).unwrap();
-                          toast.success('Template published');
+                          shikshaMitraToast.success({ message: 'Template published' });
                         } catch (error) {
                           showPerformanceError(error, 'Unable to publish template');
                         }
@@ -1467,7 +1467,7 @@ function TemplatesTab() {
                         popover.onClose();
                         try {
                           await cloneTemplate(row.id).unwrap();
-                          toast.success('Template cloned');
+                          shikshaMitraToast.success({ message: 'Template cloned' });
                         } catch (error) {
                           showPerformanceError(error, 'Unable to clone template');
                         }
@@ -1481,7 +1481,7 @@ function TemplatesTab() {
                         popover.onClose();
                         try {
                           await archiveTemplate(row.id).unwrap();
-                          toast.success('Template archived');
+                          shikshaMitraToast.success({ message: 'Template archived' });
                         } catch (error) {
                           showPerformanceError(error, 'Unable to archive template');
                         }
@@ -1506,7 +1506,7 @@ function TemplatesTab() {
         onCreate={async (body) => {
           try {
             await createTemplate(body).unwrap();
-            toast.success('Template saved as draft');
+            shikshaMitraToast.success({ message: 'Template saved as draft' });
             setBuilderOpen(false);
           } catch (error) {
             showPerformanceError(error, 'Unable to save template');
@@ -1985,7 +1985,7 @@ function CyclesTab() {
                         popover.onClose();
                         try {
                           await publishCycle(row.id).unwrap();
-                          toast.success('Cycle published');
+                          shikshaMitraToast.success({ message: 'Cycle published' });
                         } catch (error) {
                           showPerformanceError(error, 'Unable to publish cycle');
                         }
@@ -2006,7 +2006,7 @@ function CyclesTab() {
                               activeEmployeesOnly: true,
                             },
                           }).unwrap();
-                          toast.success('Eligible staff assigned to cycle');
+                          shikshaMitraToast.success({ message: 'Eligible staff assigned to cycle' });
                         } catch (error) {
                           showPerformanceError(error, 'Unable to assign staff to cycle');
                         }
@@ -2020,7 +2020,7 @@ function CyclesTab() {
                         popover.onClose();
                         try {
                           await moveToCalibration(row.id).unwrap();
-                          toast.success('Cycle moved to calibration');
+                          shikshaMitraToast.success({ message: 'Cycle moved to calibration' });
                         } catch (error) {
                           showPerformanceError(error, 'Unable to move cycle to calibration');
                         }
@@ -2034,7 +2034,7 @@ function CyclesTab() {
                         popover.onClose();
                         try {
                           await finalizeCycle(row.id).unwrap();
-                          toast.success('Cycle finalized');
+                          shikshaMitraToast.success({ message: 'Cycle finalized' });
                         } catch (error) {
                           showPerformanceError(error, 'Unable to finalize cycle');
                         }
@@ -2058,7 +2058,7 @@ function CyclesTab() {
         onCreate={async (body) => {
           try {
             await createCycle(body).unwrap();
-            toast.success('Cycle created');
+            shikshaMitraToast.success({ message: 'Cycle created' });
             setOpen(false);
           } catch (error) {
             showPerformanceError(error, 'Unable to create cycle');
@@ -2548,9 +2548,9 @@ function SqaaAuditPackSection() {
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
-      toast.success('SQAAF audit pack export is ready');
+      shikshaMitraToast.success({ message: 'SQAAF audit pack export is ready' });
     } catch {
-      toast.error('Unable to export SQAAF audit pack');
+      shikshaMitraToast.error({ message: 'Unable to export SQAAF audit pack' });
     }
   };
 
@@ -2910,7 +2910,7 @@ function CycleDialog({
           disabled={!name.trim() || isCyclePeriodInvalid}
           onClick={() => {
             if (isCyclePeriodInvalid) {
-              toast.error('Period end must be after period start');
+              shikshaMitraToast.error({ message: 'Period end must be after period start' });
               return;
             }
 
@@ -3092,7 +3092,7 @@ function ReviewWorkspace({
   const handleSaveEvidence = async () => {
     if (!reviewId || !evidenceCriterion?.id) return;
     if (!evidenceForm.title.trim()) {
-      toast.error('Evidence title is required');
+      shikshaMitraToast.error({ message: 'Evidence title is required' });
       return;
     }
 
@@ -3111,7 +3111,7 @@ function ReviewWorkspace({
         ...current.filter((item) => item.id !== created.id),
         created as PerformanceEvidence,
       ]);
-      toast.success('Evidence added');
+      shikshaMitraToast.success({ message: 'Evidence added' });
       closeEvidenceDialog();
     } catch (error) {
       showPerformanceError(error, 'Unable to add evidence');
@@ -3132,7 +3132,7 @@ function ReviewWorkspace({
       } else {
         await saveReviewerStage({ id: reviewId, body }).unwrap();
       }
-      toast.success('Draft saved');
+      shikshaMitraToast.success({ message: 'Draft saved' });
     } catch (error) {
       showPerformanceError(error, 'Unable to save draft');
     }
@@ -3143,8 +3143,8 @@ function ReviewWorkspace({
     if (missingRequiredCriteria.length) {
       const missingNames = missingRequiredCriteria.map((criterion) => criterion.name).slice(0, 4);
       const remaining = missingRequiredCriteria.length - missingNames.length;
-      toast.error(
-        `Add evidence for each required criterion before submitting. Missing: ${missingNames.join(', ')}${remaining > 0 ? ` and ${remaining} more` : ''}.`
+      shikshaMitraToast.error(
+        { message: `Add evidence for each required criterion before submitting. Missing: ${missingNames.join(', ')}${remaining > 0 ? ` and ${remaining} more` : ''}.` }
       );
       return;
     }
@@ -3158,7 +3158,7 @@ function ReviewWorkspace({
           responses,
         },
       }).unwrap();
-      toast.success(`${stageLabels[stageType]} submitted`);
+      shikshaMitraToast.success({ message: `${stageLabels[stageType]} submitted` });
     } catch (error) {
       showPerformanceError(error, `Unable to submit ${stageLabels[stageType]}`);
     }
@@ -3405,7 +3405,7 @@ function ReviewWorkspace({
                         notes: summary || 'Classroom observation recorded.',
                       },
                     }).unwrap();
-                    toast.success('Observation added');
+                    shikshaMitraToast.success({ message: 'Observation added' });
                   } catch (error) {
                     showPerformanceError(error, 'Unable to add observation');
                   }
@@ -3427,7 +3427,7 @@ function ReviewWorkspace({
                         feedbackText: summary || 'Qualitative feedback recorded.',
                       },
                     }).unwrap();
-                    toast.success('Feedback added');
+                    shikshaMitraToast.success({ message: 'Feedback added' });
                   } catch (error) {
                     showPerformanceError(error, 'Unable to add feedback');
                   }
@@ -3450,7 +3450,7 @@ function ReviewWorkspace({
                         status: 0,
                       },
                     }).unwrap();
-                    toast.success('Development plan added');
+                    shikshaMitraToast.success({ message: 'Development plan added' });
                   } catch (error) {
                     showPerformanceError(error, 'Unable to add development plan');
                   }
@@ -3479,7 +3479,7 @@ function ReviewWorkspace({
                         promotionRecommended: false,
                       },
                     }).unwrap();
-                    toast.success('Outcome finalized');
+                    shikshaMitraToast.success({ message: 'Outcome finalized' });
                     onClose();
                   } catch (error) {
                     showPerformanceError(error, 'Unable to finalize outcome');

@@ -11,6 +11,7 @@ import { ProgressBar } from 'src/components/progress-bar';
 import { detectSettings } from 'src/components/settings/server';
 import KeyboardShortcut from 'src/components/keyboard-shortcut';
 import InitColorSchemeScript from '@mui/material/InitColorSchemeScript';
+import { ToastPreferencesProvider } from 'src/components/toast/toast-preferences-provider';
 import { SettingsDrawer, defaultSettings, SettingsProvider } from 'src/components/settings';
 import { LocalizationProvider } from 'src/components/Localization-provider/localization-provider';
 
@@ -55,10 +56,12 @@ export default async function RootLayout({ children }: Props) {
                 // caches={CONFIG.isStaticExport ? 'localStorage' : 'cookie'}
               >
                 <ThemeProvider>
-                  <Snackbar />
-                  <ProgressBar />
-                  <SettingsDrawer />
-                  <AppContent>{children}</AppContent>
+                  <ToastPreferencesProvider>
+                    <Snackbar />
+                    <ProgressBar />
+                    <SettingsDrawer />
+                    <AppContent>{children}</AppContent>
+                  </ToastPreferencesProvider>
                 </ThemeProvider>
               </SettingsProvider>
             </LocalizationProvider>

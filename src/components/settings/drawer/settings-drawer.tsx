@@ -18,6 +18,7 @@ import { BaseOption } from './base-option';
 import { NavOptions } from './nav-options';
 import { Scrollbar } from '../../scrollbar';
 import { FontOptions } from './font-options';
+import { ToastOptions } from './toast-options';
 import { useSettingsContext } from '../context';
 import { PresetsOptions } from './presets-options';
 import { defaultSettings } from '../config-settings';
@@ -182,6 +183,7 @@ export function SettingsDrawer({
           {!hidePresets && renderPresets}
           {!hideFont && renderFont}
           {!hideFont && <FontSizeOptionsConnected />}
+          <ToastOptions />
         </Stack>
       </Scrollbar>
     </Drawer>

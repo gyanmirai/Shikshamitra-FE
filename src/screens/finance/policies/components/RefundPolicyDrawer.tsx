@@ -13,20 +13,14 @@ import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { financePermissions } from 'src/constants/finance-menu';
 import FinanceRoutingFields from 'src/screens/finance/components/FinanceRoutingFields';
-import {
-  Box,
-  Stack,
-  Alert,
-  Drawer,
-  Button,
-  Skeleton,
-} from '@mui/material';
+import { Box, Stack, Alert, Drawer, Button, Skeleton } from '@mui/material';
 
 import { SectionCard } from './refund/RefundCommon';
 import PolicyFormSkeleton from './PolicyFormSkeleton';
 import RefundFooterActions from './refund/RefundFooterActions';
 import RefundGeneralSection from './refund/RefundGeneralSection';
 import FinancePolicyDrawerHeader from './FinancePolicyDrawerHeader';
+import { PolicyVersionReview } from './PolicyVersionReview';
 import RefundEligibilitySection from './refund/RefundEligibilitySection';
 import FinancePrerequisiteState from '../../components/FinancePrerequisiteState';
 import { PAYOUT_METHODS, useRefundPolicyForm } from '../hooks/useRefundPolicyForm';
@@ -83,6 +77,8 @@ function RefundPolicyDrawerSession({
     unsavedChangesDialog,
     handleCloseAttempt,
     handleCustomSubmit,
+    versionReview,
+    cancelVersionReview,
   } = useRefundPolicyForm({ open, onClose, editData, academicYearId });
   const isPrerequisiteBlocked = prerequisites.length > 0;
   const busy = isSaving || formik.isSubmitting;
@@ -326,6 +322,9 @@ function RefundPolicyDrawerSession({
           />
         </Box>
       </Drawer>
+      {versionReview && (
+        <PolicyVersionReview request={versionReview} onCancel={cancelVersionReview} />
+      )}
       <ConfirmDialog
         open={unsavedChangesDialog.value}
         icon={null}

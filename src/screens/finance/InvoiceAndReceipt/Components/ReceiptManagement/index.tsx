@@ -1,3 +1,4 @@
+import { FinanceInsights } from 'src/screens/finance/components/FinanceInsights';
 import type { RootState } from 'src/redux/store';
 import type { IColumn, IParams } from 'src/components/customizabaleTable/types';
 import type {
@@ -164,6 +165,11 @@ const ReceiptManagement = () => {
 
   const tableData: FeeReceiptListItem[] = currentData?.items ?? [];
   const totalCount: number = currentData?.totalCount ?? 0;
+  const receiptKinds = new Map<string, number>();
+  for (const receipt of tableData) {
+    receiptKinds.set(receipt.receiptKindLabel, (receiptKinds.get(receipt.receiptKindLabel) ?? 0) + 1);
+  }
+  const receiptMetrics = [['Matching receipts', currentData?.totalCount] as const, ...receiptKinds];
 
   // ── Columns ───────────────────────────────────────────────────────────────
 
@@ -272,6 +278,17 @@ const ReceiptManagement = () => {
 
   return (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+      <FinanceInsights
+        inHeader
+        title="Receipt Insights"
+        description="Matching receipts follow the active filters. Receipt kinds on the chart cover the current table page."
+        guidance={queryParams === null ? 'Select an academic year, board and medium to view receipt insights.' : undefined}
+        loading={isReceiptListFetching && !currentData}
+        error={Boolean(receiptListError)}
+        onRetry={refetchReceipts}
+        counts={receiptMetrics}
+        comparison={{ title: 'Receipt Kinds on This Page', counts: receiptMetrics.slice(1) }}
+      />
       {/* ── Filter bar ──────────────────────────────────────────────────────── */}
       <Box
         display="flex"

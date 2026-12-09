@@ -22,6 +22,7 @@ export interface IExpenseRecord {
 export interface IExpenseFormValues {
   id?: string;
   categoryId: string;
+  categoryName?: string;
   categoryTags: string[];
   name: string;
   amount: number | null;

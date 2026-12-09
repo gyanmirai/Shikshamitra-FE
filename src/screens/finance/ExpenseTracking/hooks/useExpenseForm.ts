@@ -38,11 +38,18 @@ export const useExpenseForm = ({
     currentQueryAndMutation: usePutExpenseDetailsMutation,
   });
 
-  const { data: categoryOptions, isLoading: categoryOptionsLoading } = useQueryAndMutation({
+  const { data: categoryData, isLoading: categoryOptionsLoading } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetExpenseCategoryQuery,
     params: { academicYearId: currentYear?.id },
   });
+  const items: { id: string; name: string }[] = categoryData?.items ?? [];
+  const savedCategoryId = editData?.categoryId;
+  const categoryOptions = {
+    items: savedCategoryId && !items.some((item) => item.id === savedCategoryId)
+      ? [...items, { id: savedCategoryId, name: editData.categoryName || 'Saved category' }]
+      : items,
+  };
 
   // Form Submission Handler - payload matches API contract exactly
   const handleSubmit = async (values: IExpenseFormValues) => {

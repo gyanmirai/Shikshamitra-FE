@@ -16,6 +16,7 @@ import { financePermissions } from 'src/constants/finance-menu';
 import { Box, Alert, Stack, Drawer, Button } from '@mui/material';
 
 import FinancePolicyDrawerHeader from './FinancePolicyDrawerHeader';
+import { PolicyVersionReview } from './PolicyVersionReview';
 import ProrationFooterActions from './proration/ProrationFooterActions';
 import { useProrationPolicyForm } from '../hooks/useProrationPolicyForm';
 import ProrationGeneralSection from './proration/ProrationGeneralSection';
@@ -72,6 +73,8 @@ function ProrationPolicyDrawerSession({
     unsavedChangesDialog,
     handleCloseAttempt,
     handleCustomSubmit,
+    versionReview,
+    cancelVersionReview,
   } = useProrationPolicyForm({ open, onClose, editData, academicYearId });
 
   const isPrerequisiteBlocked = prerequisites.length > 0;
@@ -230,6 +233,9 @@ function ProrationPolicyDrawerSession({
         />
 
         {/* ── Unsaved Changes Dialog ──────────────────────────────────────── */}
+        {versionReview && (
+          <PolicyVersionReview request={versionReview} onCancel={cancelVersionReview} />
+        )}
         <ConfirmDialog
           open={unsavedChangesDialog.value}
           icon={null}

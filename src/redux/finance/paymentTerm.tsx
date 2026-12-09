@@ -1,6 +1,6 @@
 import type { IFeeStructureSchedulePreview } from 'src/screens/finance/settings/PaymentTerm/type';
 
-import { paymentTermType } from 'src/redux/tagTypes';
+import { paymentTermType, financeModuleType } from 'src/redux/tagTypes';
 
 import { api } from '../service';
 
@@ -17,6 +17,10 @@ export interface PaymentTermUsage {
   feeHeadCount: number;
   feeStructureCount: number;
   classCount: number;
+  editableDraftMappingCount?: number;
+  publishedStructureCount?: number;
+  eligiblePublishedStructureCount?: number;
+  publishedVersionId?: string | null;
   assignments: {
     classId: string;
     className: string;
@@ -52,6 +56,7 @@ export interface PaymentTermListItem {
   hasPublishedVersion: boolean;
   installmentCount: number;
   referencedStructureCount: number;
+  archiveBlockingMappingCount?: number;
   canDirectEdit: boolean;
 }
 
@@ -155,6 +160,12 @@ export interface CreateInstallmentRequest {
 }
 
 export interface UpdatePaymentTermDraftRequest {
+  updateExistingDraftUses?: boolean;
+  updateExistingUses?: boolean;
+  expectedPublishedVersionId?: string;
+  expectedEditableDraftMappingCount?: number;
+  expectedPublishedUseCount?: number;
+  existingUsesChangeReason?: string;
   name: string;
   code: string;
   description?: string;
@@ -461,9 +472,12 @@ export const PaymentTermApi = api.injectEndpoints({
         body,
       }),
       transformResponse: normalizePaymentTermDetailResponse,
-      invalidatesTags: (result, error, { paymentTermId }) => [
+      invalidatesTags: (result, error, { body, paymentTermId }) => [
         paymentTermType.paymentTerm,
         { type: paymentTermType.paymentTerm, id: paymentTermId },
+        ...(result && (body.updateExistingDraftUses || body.updateExistingUses)
+          ? [financeModuleType.feeStructure, financeModuleType.classWiseFeeStructure]
+          : []),
       ],
     }),
 

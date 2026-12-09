@@ -21,6 +21,26 @@ Finance tables right-align monetary body values, including embedded detail, rece
 reconciliation and report tables. Shared-table columns use `cellSx.textAlign: 'right'`
 so headings retain their existing alignment; custom MUI amount cells use `align="right"`.
 
+## View Finance insights
+
+Open **View full insights** from the workspace header or the active worklist's action row.
+The drawer shows metrics from the workspace's existing scoped queries. A change to the academic
+context, table filters, or page updates the applicable metrics in the drawer.
+
+| Workspace | Insight coverage |
+| --- | --- |
+| Dashboard and Setup Guide | Fee balances and assignment or review workload, and configuration checks for settings visible in the guide. |
+| Collections | Matching student count across pages. Status, total fees, collected fees, outstanding fees, overdue fees, and concessions for the current page. Outstanding fees include overdue fees. |
+| Charges, Refunds, Concessions, and Adjustments | Workflow counts for the current filters. Groups follow the owning worklist definitions. |
+| Receipts, Structure Assignment, and Policies & Rules | Matching record count and a current-page breakdown of receipt kinds, assignment coverage, or policy status. |
+| Incomes and Expenses | Matching entries and the current page's activity sources. |
+| Cash Management and Reconciliation | Cash activity and the academic-year available cash balance, and payment verification counts for the selected method and month. |
+| Audit Trail, Reports, and Notifications | Matching and loaded events, report availability and export statuses, and sample notification template rules for the active tab. |
+
+The action is available on the operational workspaces. Settings pages and record-level forms
+retain their existing page actions. Missing academic context and failed requests have dedicated
+drawer states.
+
 ## Admission fee handoff and assignment
 
 The assignment list distinguishes pending Finance selection, prepared admission fees, assigned fees
@@ -367,11 +387,10 @@ through provisional receipts, reconciliation month filtering and final receipts.
 
 ## Fee settings and charge authoring
 
-Payment Terms display usage across all versions with a class, Fee Structure, Fee Head and version breakdown. Create, Edit and Duplicate show the current-to-new default and current-default usage when Default is on; saving a replacement requires Confirm/Cancel. The server impact is refreshed before confirmation. Existing structure assignments retain their saved versions. Archived Fee Category mapped-head status switches are disabled with a restore-category explanation.
+Payment Terms display usage across all versions with a class, Fee Structure, Fee Head and version breakdown. Create, Edit and Duplicate show the current-to-new default and current-default usage when Default is on; saving a replacement requires Confirm/Cancel. The server impact is refreshed before confirmation. Changing the board default retains existing structure version pins. Archived Fee Category mapped-head status switches are disabled with a restore-category explanation.
 
 The Fee Category table applies category name and description text filters, fee-head-count numeric filters, status options, and single-column sorting on the server before pagination. Active and Archived categories appear together by default; the Status column can optionally filter either state. Clicking a category row, or pressing Enter or Space on a focused row, opens its detail view; View is not an Actions-column item. The fee-head drawer loads the full category detail, so its search, filters, and sorting cover every mapped head even if the parent table page changes. Its status switch sits in the Actions column and is disabled while the category is archived.
-Fee Category, Payment Term, Concession Type, and Charge Category can be archived even when referenced. Replace a board's default Payment Term before archiving it. The confirmation explains the impact and requires a reason. Existing records retain their references, new setup choices exclude archived items, and Restore makes them eligible for selection again.
-Finance archive confirmations use the shared warning icon, a short consequence message naming the record, and an outlined Cancel beside a neutral Archive action.
+Archive, Deactivate, and Delete impact dialogs use the shared `CustomDialog` with a fixed header and footer. The scrollable body names the record, explains which references to resolve, and aligns usage counts with their labels. A blocked confirmation offers Close and any available review action. Eligible actions keep their required reasons and labeled confirmation buttons. Restore makes eligible records available for selection again.
 Export retrieves every page matching the current query and visible column order; cancellation or incomplete results do not produce a partial file.
 Category details keep one income-category value per fee head, labeled concession badges, wrapping text, and responsive cards inside the shared scrollable dialog.
 The category editor numbers fee heads with the same neutral circular badges as payment-term installments. Category and fee-head names accept letters, numbers, and whitespace; input filters special characters and Yup validation blocks invalid names before submission. Descriptions retain punctuation.
@@ -696,9 +715,15 @@ Concession and adjustment workflows should preserve approval and audit behavior.
 
 ### Concession Type and evidence lifecycle
 
+Saving a used Concession Type opens the shared version dialog. **Create version for future use**
+keeps the name displayed on existing requests. **Create version and update existing uses** also
+refreshes the name shown on eligible requests in scope and requires a reason. Submitted and decided
+requests retain their recorded name, evidence, and amounts.
+
 1. Settings shows active and inactive types so historical configuration stays visible. The list and archived count wait for the selected academic year before sending requests, including on a direct first visit.
 2. `Add Concession Type` and record edit open the same responsive drawer, with General Information and Document Requirements sections. The form collects a Concession Type Name, description, and document definitions with mandatory/optional, maximum file size, and accepted formats. New document rows start with backend defaults. Edit shows matching field skeletons while details load; the header and Cancel/Submit footer remain visible, with Submit disabled until the record is ready. Failed detail requests offer Retry. Saving locks fields and dismissal; unsaved changes use the existing guarded close path.
 3. The server is authoritative for normalized-name uniqueness. Active types cannot be deleted. After deactivation, Delete is available only while the type is unused; used types remain undeletable and lock document-definition changes.
+   The Archive and blocked Delete dialogs list requests using that type for staff with Concessions View access. The list shows the student, GR number where available, request date, and status. Draft and pending requests appear first; request visibility follows the Concessions workspace scope.
 4. A new concession request lists active types only. Editing an existing request may resolve its inactive historical type.
 5. Before upload, the shared upload control filters extensions and checks size; the concession upload API repeats extension, MIME, signature, and size validation. The backend expires unattached staged files after 24 hours. Saved evidence opens in the shared preview dialog through an authenticated request-scoped URL only when `ViewDocument` is granted.
 6. Missing mandatory evidence blocks approval. Optional evidence is shown and uploadable but is not required.
@@ -788,7 +813,7 @@ The form labels the demand date as **Invoice Date** and the coverage range as **
 7. The list separates current and archived records and presents one user-facing status: `Draft`, `Active`, or `Archived`. Internal version lifecycle states remain available in version history and assignment checks.
 8. Activation is a one-way Draft-to-Published version action exposed through row actions. Archive requires a reason and preserves versions pinned by existing fee structures and student schedules. Restore returns the term to Draft or Active according to its saved versions.
 9. Version History opens in the details drawer as a simple audit table showing version/status, action, creation date and user, and change reason. Its paged data is loaded only when the history tab opens.
-10. A user with Delete permission can confirm removal of an unused Draft, including a draft revision. The list refreshes after the API confirms deletion. Fee structure usage and the board default disable the action, and the confirmation displays any server validation that blocks deletion.
+10. A user with Delete permission can confirm removal of an unused Draft, including a draft revision. The list refreshes after the API confirms deletion. The confirmation shows fee-structure usage, a required default replacement, or any server validation that blocks deletion.
 10. Collection shows an installment only when its server-calculated bill generation date has arrived. If a structure is assigned late, all dates already reached are available immediately.
 
 The four bill-generation rules are: installment start date, X days before due date, due date, and a specific per-installment date. The frontend previews calculated dates, but the backend remains authoritative.
@@ -796,6 +821,8 @@ The four bill-generation rules are: installment start date, X days before due da
 Invoice dates must be on or after both the installment start and selected board start, and on or before the payment due date. Historical dates remain allowed for backfilled terms. Days Before Due accepts whole days from 1 through the smallest start-to-due gap across all installments and identifies the limiting installment. The date picker, inline validation, and Submit readiness use these same bounds. Create, Edit, Duplicate, and applied templates revalidate immediately; Submit stays disabled until all form checks pass, with a tooltip explaining the correction needed.
 
 The Payment Term editor follows the Collection Policy drawer: a bounded width on desktop, full width on mobile, one scrolling form body, and fixed Cancel/Submit actions. Name/status and description/default controls share rows on desktop and stack on mobile. Drawer and section guidance uses keyboard-accessible information tooltips. Default replacement and mapped-term impact stay beside the related fields; the auxiliary live summary and validation-checklist sidebar are omitted. Loading and saving lock the form and close actions with a progress overlay, and closing a changed form requires a discard decision.
+
+Publishing an edit opens the shared usage confirmation. **Cancel** returns to the editor with the draft values. **Create version for future use** retains existing version references. **Create version and update existing uses** applies the new term to eligible inherited fee-head mappings. The action is available with eligible drafts or eligible published fee structures. Enter a reason to publish revisions of the affected structures. Inherited monthly-rate and one-time mappings are eligible. Customized installment amounts can be reviewed in the fee structure editor. Existing assignments and dues keep their recorded versions.
 
 Within Installment Schedule, the installment cards have a bounded internal scroll area. The section title, Apply Template, Add Installment, invoice controls, and validation messages remain outside that list. Short lists keep their natural height; long lists scroll within the section, with the drawer footer outside both scroll areas. Adding an installment reveals and focuses its name field without scrolling the surrounding form.
 
@@ -872,6 +899,23 @@ comparison. Accessible info icons explain read-only history, the Latest badge,
 recorded change reasons, and Before/After values. The selected version remains
 visible when a search returns no matches, and clearing search restores the list.
 
+Saving a new active version of a Collection, Concession, Refund, or Proration Policy first shows
+scoped usage in the shared version dialog. Staff with Fee Structure Add permission can apply the
+version to eligible drafts and current published structures. Applying it to published structures
+requires a reason and publishes new revisions. Concession requests and retired Concession Policy
+attachments keep their recorded versions.
+
+Publishing a Charge Category edit uses the same dialog. With Charges View and Update permissions,
+staff can refresh the category name shown on eligible existing student charges. With Transport Fee
+Configuration Add permission, staff can apply the version to eligible active configurations for
+future billing. Existing student charges and Transport dues retain their recorded category versions.
+
+Income and Expense Category edits and edits to used Bank Accounts use the same two version
+choices. **Create version for future use** preserves the names shown on existing records.
+**Create version and update existing uses** requires a reason and refreshes the names shown in
+eligible income and expense register rows. For Bank Accounts this option applies to bank name
+changes. Posted amounts, account identifiers, and saved payment evidence keep their original values.
+
 Collection, Concession, Refund and Proration Policy version drawers share Payment Terms'
 rounded history cards. Changes starts expanded.
 Saved version details starts collapsed and displays the selected recorded snapshot, including
@@ -900,7 +944,7 @@ the read-only drawer shows status in the header and the active version in Genera
 Policy name and Status share a row; Description and the concise Set as default toggle
 share the next row on wider screens. The create/edit form has a neutral Submit action, no
 submit shortcut, and no policy-summary, balance-preview or completion-checklist sidebar.
-Collection, Concession, Refund, and Proration Policy archive actions require confirmation before changing status. Restore returns a policy to Draft. Concession Policy also confirms before restoring.
+Collection, Concession, Refund, and Proration Policy archive actions preview policy usage and default replacement requirements before changing status. Restore returns a policy to Draft. Concession Policy also confirms before restoring.
 
 All four policy editors trim names and collapse repeated internal whitespace at the payload
 boundary. Server duplicate-name rules appear inline under Policy name, retain entered values,
@@ -935,6 +979,12 @@ Actual request eligibility and amounts remain server-owned. The offline
 mounts the actual components with synthetic data for responsive and lifecycle checks.
 
 ## Student fee assignment
+
+In **Manage Fee Structure**, a star appears before **Published** on the class default. The first
+publication becomes the default automatically. To replace it, select another published structure
+and choose **Set as class default**.
+New individual and class-bulk assignments preselect the class default when no confirmed
+admission selection applies. Staff can change the selection before previewing and assigning.
 
 Student row checkboxes and select-all require a specific Class selection. They stay disabled
 for All Classes or an empty selection. Changing class clears selected students; inactive and

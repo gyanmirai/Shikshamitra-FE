@@ -222,7 +222,7 @@ describe('PaymentTermTable', () => {
     expect(getPaymentTermDisplayStatus({ ...archived, status: 'Draft' })).toBe('Draft');
   });
 
-  it('offers Archive for a referenced term while keeping Delete disabled', () => {
+  it('opens both impact reviews for a referenced term', () => {
     const term = createTerm({ referencedStructureCount: 1 });
 
     render(<PaymentTermTable {...baseProps} data={[term]} totalCount={1} />);
@@ -232,17 +232,18 @@ describe('PaymentTermTable', () => {
     expect(archive).not.toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(archive);
     expect(callbacks.onArchive).toHaveBeenCalledWith(term);
-    expect(row.getByRole('menuitem', { name: 'Delete' })).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(row.getByRole('menuitem', { name: 'Delete' }));
+    expect(callbacks.onDelete).toHaveBeenCalledWith(term);
   });
 
-  it('disables Archive while an active term is the board default', () => {
+  it('opens the archive impact review for the active board default', () => {
     const term = createTerm({ status: 'Active', hasDraft: false, isDefault: true });
     const { rerender } = render(<PaymentTermTable {...baseProps} data={[term]} totalCount={1} />);
 
     const archive = screen.getByRole('button', { name: 'Archive' });
-    expect(archive).toBeDisabled();
+    expect(archive).toBeEnabled();
     fireEvent.click(archive);
-    expect(callbacks.onArchive).not.toHaveBeenCalled();
+    expect(callbacks.onArchive).toHaveBeenCalledWith(term);
 
     const replaced = { ...term, isDefault: false };
     rerender(<PaymentTermTable {...baseProps} data={[replaced]} totalCount={1} />);

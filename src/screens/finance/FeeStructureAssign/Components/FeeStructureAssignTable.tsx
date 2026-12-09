@@ -1,3 +1,4 @@
+import { FinanceInsights } from 'src/screens/finance/components/FinanceInsights';
 import type { RootState } from 'src/redux/store';
 import type { CheckboxProps } from '@mui/material/Checkbox';
 import type { IData, IParams } from 'src/components/customizabaleTable/types';
@@ -151,6 +152,11 @@ export default function FeeStructureAssignTable({
     ...student,
     id: student.enrollmentId,
   }));
+  const assignmentMetrics = [
+    ['Matching students', query.currentData?.totalCount],
+    ['Assigned on this page', query.currentData?.items.filter((student) => student.isFeeStructureAssigned).length],
+    ['Unassigned on this page', query.currentData?.items.filter((student) => !student.isFeeStructureAssigned).length],
+  ] as const;
   const selectionGroup = selected[0] ? assignmentSelectionGroup(selected[0]) : undefined;
   const eligible = rows.filter((row) => {
     const group = assignmentSelectionGroup(row);
@@ -168,6 +174,19 @@ export default function FeeStructureAssignTable({
   );
   return (
     <Stack sx={{ flex: 1, minHeight: 0, gap: 1 }}>
+      {canView && (
+        <FinanceInsights
+          inHeader
+          title="Structure Assignment Insights"
+          description="Matching students reflect the active filters. Assignment coverage is for students on the current page."
+          guidance={!currentYear?.id || !context.isReady ? 'Select an academic year, board and medium to view assignment insights.' : undefined}
+          loading={query.isFetching && !query.currentData}
+          error={query.isError}
+          onRetry={query.refetch}
+          counts={assignmentMetrics}
+          comparison={{ title: 'Assignment Coverage on This Page', counts: assignmentMetrics.slice(1) }}
+        />
+      )}
       {unassignedOnly && (
         <Alert
           severity="info"

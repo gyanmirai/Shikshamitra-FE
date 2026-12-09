@@ -361,11 +361,12 @@ export default function AssignmentWorkflow({
   );
 }
 
-function AdmissionDefaults({
+function AssignmentDefaults({
   formik,
   contexts,
   students,
   candidates,
+  canUseClassDefault,
   academicYearId,
   editingStructure = false,
 }: {
@@ -374,6 +375,7 @@ function AdmissionDefaults({
   contexts: AssignmentContext[];
   students: Student[];
   candidates?: AssignmentCandidate[];
+  canUseClassDefault: boolean;
   academicYearId: string;
 }) {
   const initialized = useRef(false);
@@ -385,31 +387,32 @@ function AdmissionDefaults({
           contexts.find((context) => context.studentId === student.studentId)?.structureId
       )
       .filter(Boolean);
-    if (!selected[0] || !selected.every((id) => id === selected[0])) return;
-    const candidate = candidates.find((item) => item.id === selected[0]);
+    if (selected.some((id) => id !== selected[0])) return;
+    const candidate = selected[0]
+      ? candidates.find((item) => item.id === selected[0])
+      : canUseClassDefault && candidates.find((item) => item.isClassDefault);
     if (!candidate) return;
     initialized.current = true;
-    formik.setValues(
-      {
-        structureId: candidate.id,
-        requests: students.map((student) =>
-          editingStructure
-            ? assignmentEditRequest(
-                contexts.find((item) => item.studentId === student.studentId)!,
-                candidate,
-                academicYearId
-              )
-            : admissionAssignmentRequest(
-                student.studentId,
-                academicYearId,
-                candidate,
-                contexts.find((context) => context.studentId === student.studentId)
-              )
-        ),
-      },
-      false
-    );
-  }, [academicYearId, candidates, contexts, editingStructure, formik, students]);
+    const values = {
+      structureId: candidate.id,
+      requests: students.map((student) =>
+        editingStructure
+          ? assignmentEditRequest(
+              contexts.find((item) => item.studentId === student.studentId)!,
+              candidate,
+              academicYearId
+            )
+          : admissionAssignmentRequest(
+              student.studentId,
+              academicYearId,
+              candidate,
+              contexts.find((context) => context.studentId === student.studentId)
+            )
+      ),
+    };
+    if (selected[0]) formik.setValues(values, false);
+    else formik.resetForm({ values });
+  }, [academicYearId, candidates, canUseClassDefault, contexts, editingStructure, formik, students]);
   return null;
 }
 
@@ -486,7 +489,7 @@ function AssignmentEditor({
     !editAssignedStructure && students.length === 1 && !!students[0].isFeeStructureAssigned;
   const candidates = useAssignmentCandidatesQuery(
     { studentId: students[0]?.studentId, academicYearId },
-    { skip: !academicYearId || viewing || !canAssign }
+    { skip: !academicYearId || viewing || !canAssign, refetchOnMountOrArgChange: true }
   );
   const serviceBounds = (candidate?: AssignmentCandidate) =>
     assignmentBoardBounds(candidate, academicYearId) ?? academicYearBounds;
@@ -1167,12 +1170,17 @@ function AssignmentEditor({
             </Alert>
           )}
         {creating && error && !previewDialogOpen && <Alert severity="error">{error}</Alert>}
-        <AssignmentDirtyState dirty={values.requests.some((r) => !committedIds.has(r.studentId))} />
-        <AdmissionDefaults
+        <AssignmentDirtyState
+          dirty={formik.dirty && values.requests.some((r) => !committedIds.has(r.studentId))}
+        />
+        <AssignmentDefaults
           formik={formik}
           contexts={contexts}
           students={students}
           candidates={candidates.data}
+          canUseClassDefault={
+            !viewing && !editAssignedStructure && !candidates.isFetching && !candidates.isError
+          }
           academicYearId={academicYearId}
           editingStructure={editAssignedStructure}
         />

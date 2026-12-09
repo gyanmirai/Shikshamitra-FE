@@ -53,12 +53,25 @@ test('browser-created common policy persists and charges once through partial an
   await dialog
     .getByRole('textbox', { name: 'Description', exact: true })
     .fill('Browser verified common late fee across all overdue fees.');
+  await dialog.getByRole('button', { name: 'Submit', exact: true }).click();
+  const review = page.getByRole('dialog', { name: 'Create a New Version?', exact: true });
+  await expect(review.getByText('No fee structure uses were found in your scope.')).toBeVisible();
+  await expect(
+    review.getByRole('button', { name: 'Create version and update existing uses', exact: true })
+  ).toBeDisabled();
+  await review.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(review).toBeHidden();
+  await expect(dialog.getByRole('textbox', { name: 'Description', exact: true })).toHaveValue(
+    'Browser verified common late fee across all overdue fees.'
+  );
+
   const updateResponse = page.waitForResponse(
     (response) =>
       response.url().endsWith(`/api/finance/collection-policies/${created.id}`) &&
       response.request().method() === 'PUT'
   );
   await dialog.getByRole('button', { name: 'Submit', exact: true }).click();
+  await review.getByRole('button', { name: 'Create version for future use', exact: true }).click();
   expect((await updateResponse).status()).toBe(200);
   await expect(dialog).toBeHidden();
   const readbackResponse = await request.get(`/api/finance/collection-policies/${created.id}`);
@@ -68,6 +81,7 @@ test('browser-created common policy persists and charges once through partial an
   expect(readback.lateFeeApplyOnFeeHeads).toEqual([]);
   expect(readback.feeHeadOverrides).toEqual([]);
   expect(readback.description).toBe('Browser verified common late fee across all overdue fees.');
+  expect(readback.version).toBe(created.version + 1);
   const versionsResponse = await request.get(
     `/api/finance/collection-policies/${created.id}/versions?maxResultCount=100`
   );
@@ -85,11 +99,51 @@ test('browser-created common policy persists and charges once through partial an
   });
   expect(verificationResponse.ok(), await verificationResponse.text()).toBeTruthy();
   const verification = await verificationResponse.json();
+
+  await page.getByRole('button', { name: 'Edit saved policy', exact: true }).click();
+  await dialog
+    .getByRole('textbox', { name: 'Description', exact: true })
+    .fill('Apply the reviewed policy to the published fee structure.');
+  await dialog.getByRole('button', { name: 'Submit', exact: true }).click();
+  await expect(review.getByText('1 published fee structure to revise')).toBeVisible();
+  const apply = review.getByRole('button', {
+    name: 'Create version and update existing uses',
+    exact: true,
+  });
+  await apply.click();
+  await expect(review.getByText('Enter a reason to update published uses.')).toBeVisible();
+  await review
+    .getByRole('textbox', { name: 'Reason for updating published uses', exact: true })
+    .fill('Use this collection policy for future assignments.');
+  const adoptResponse = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/api/finance/collection-policies/${created.id}`) &&
+      response.request().method() === 'PUT'
+  );
+  await apply.click();
+  expect((await adoptResponse).status()).toBe(200);
+  await expect(dialog).toBeHidden();
+  const adoptedPolicyResponse = await request.get(`/api/finance/collection-policies/${created.id}`);
+  expect(adoptedPolicyResponse.ok()).toBeTruthy();
+  const adoptedPolicy = await adoptedPolicyResponse.json();
+  expect(adoptedPolicy.version).toBe(readback.version + 1);
+  const revisedImpactResponse = await request.get(
+    `/api/finance/collection-policies/${created.id}/version-impact`
+  );
+  expect(revisedImpactResponse.ok()).toBeTruthy();
+  const revisedImpact = await revisedImpactResponse.json();
+  expect(revisedImpact.publishedFeeStructureCount).toBe(2);
+  expect(revisedImpact.eligiblePublishedFeeStructureCount).toBe(1);
+
   const output = process.env.COLLECTION_LATEFEE_ARTIFACTS || '.artifacts/collection-latefee';
   await mkdir(output, { recursive: true });
   await writeFile(
     `${output}/browser-evidence.json`,
-    JSON.stringify({ created, readback, versions, verification, errors }, null, 2)
+    JSON.stringify(
+      { created, readback, versions, verification, adoptedPolicy, revisedImpact, errors },
+      null,
+      2
+    )
   );
   await page.getByRole('button', { name: 'Dark theme', exact: true }).click();
   await page.getByRole('button', { name: 'Edit saved policy', exact: true }).click();

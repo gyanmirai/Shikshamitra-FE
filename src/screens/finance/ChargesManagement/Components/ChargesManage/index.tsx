@@ -21,6 +21,7 @@ import {
   DialogActions,
 } from '@mui/material';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { shikshaMitraToast } from 'src/components/toast';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
@@ -467,13 +468,13 @@ const ChargesManagement = () => {
           selectedCharge={selectedChargeData}
         />
       </CustomDialog>
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={removeChargeDialog.value}
         onClose={() => {
           setSelectedChargeData(null);
           removeChargeDialog.onFalse();
         }}
-        title="Delete"
+        title="Delete Charge?"
         content={
           <>
             Are you sure you want to delete charge{' '}
@@ -501,7 +502,7 @@ const ChargesManagement = () => {
               }
             }}
           >
-            Yes
+            Delete
           </Button>
         }
       />

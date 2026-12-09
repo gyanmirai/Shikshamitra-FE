@@ -1,12 +1,14 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
+import type { PolicyVersionChoice } from 'src/redux/finance/policyVersionImpact';
+import type { PolicyVersionReviewRequest } from '../components/PolicyVersionReview';
 import type { ProrationPolicySavePayload } from 'src/redux/finance/prorationPolicy';
 
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
 import { useSelector } from 'react-redux';
-import { useRef, useMemo, useEffect } from 'react';
+import { useRef, useMemo, useEffect, useState } from 'react';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
@@ -337,10 +339,14 @@ export function useProrationPolicyForm({
 }: UseProrationPolicyFormOptions) {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const canViewPolicies = useSelector((state: RootState) =>
-    hasGrantedPermission(state.auth.permissions, financePermissions.policies.prorationPolicyActions.view)
+    hasGrantedPermission(
+      state.auth.permissions,
+      financePermissions.policies.prorationPolicyActions.view
+    )
   );
   const unsavedChangesDialog = useBoolean();
-  const resolvedAcademicYearId = editData?.academicYearId || academicYearId || currentYear?.id || '';
+  const resolvedAcademicYearId =
+    editData?.academicYearId || academicYearId || currentYear?.id || '';
   const { data: policyDetails, isFetching: isPolicyLoading } = useGetProrationPolicyByIdQuery(
     editData?.id ?? '',
     { skip: !open || !editData?.id }
@@ -376,12 +382,13 @@ export function useProrationPolicyForm({
   useRefreshFinancePrerequisites(refreshPrerequisites, open && Boolean(resolvedAcademicYearId));
 
   const feeHeads = useMemo<FeeHeadLookup[]>(
-    () => feeHeadsData.map((head) => ({
-      id: head.id,
-      name: head.name,
-      feeType: 'Recurring',
-      feeCategoryName: head.feeCategoryName,
-    })),
+    () =>
+      feeHeadsData.map((head) => ({
+        id: head.id,
+        name: head.name,
+        feeType: 'Recurring',
+        feeCategoryName: head.feeCategoryName,
+      })),
     [feeHeadsData]
   );
   // Capture initial lookup choices once per scope. Later setup refreshes append
@@ -393,6 +400,7 @@ export function useProrationPolicyForm({
     initialHeads.current = { scope: resolvedAcademicYearId };
   if (!initialHeads.current.heads && feeHeadsQuery.currentData)
     initialHeads.current.heads = feeHeads;
+  const [versionReview, setVersionReview] = useState<PolicyVersionReviewRequest | null>(null);
   const [createPolicy, { isLoading: isCreating }] = useCreateProrationPolicyMutation();
   const [updatePolicy, { isLoading: isUpdating }] = useUpdateProrationPolicyMutation();
 
@@ -413,25 +421,39 @@ export function useProrationPolicyForm({
         prorationPolicyPrerequisites(values.feeHeadRules, feeHeadsQuery).length
       )
         return;
-      try {
-        const payload = toProrationPolicyPayload(values);
-        if (editData?.id) {
-          await updatePolicy({ id: editData.id, body: payload }).unwrap();
-          shikshaMitraToast.success({ message: `Policy "${values.policyName}" updated.` });
-        } else {
-          await createPolicy(payload).unwrap();
-          shikshaMitraToast.success({ message: `Policy "${values.policyName}" created.` });
+      const save = async (choice?: PolicyVersionChoice) => {
+        try {
+          const payload = toProrationPolicyPayload(values);
+          if (editData?.id) {
+            await updatePolicy({ id: editData.id, body: { ...payload, ...choice } }).unwrap();
+            shikshaMitraToast.success({ message: `Policy "${values.policyName}" updated.` });
+          } else {
+            await createPolicy(payload).unwrap();
+            shikshaMitraToast.success({ message: `Policy "${values.policyName}" created.` });
+          }
+          resetForm();
+          onClose();
+        } catch (error) {
+          const parsed = parseApiProblemDetail(error);
+          if (isDuplicatePolicyNameError(parsed.errorCode)) {
+            await formik.setFieldTouched('policyName', true, false);
+            formik.setFieldError('policyName', DUPLICATE_POLICY_NAME_MESSAGE);
+            return;
+          }
+          shikshaMitraToast.error({ message: parsed.detail });
         }
-        resetForm();
-        onClose();
-      } catch (error) {
-        const parsed = parseApiProblemDetail(error);
-        if (isDuplicatePolicyNameError(parsed.errorCode)) {
-          await formik.setFieldTouched('policyName', true, false);
-          formik.setFieldError('policyName', DUPLICATE_POLICY_NAME_MESSAGE);
-          return;
-        }
-        shikshaMitraToast.error({ message: parsed.detail });
+      };
+      if (editData?.id) {
+        setVersionReview({
+          family: 'proration',
+          id: editData.id,
+          name: normalizePolicyName(values.policyName),
+          version: policyDetails?.version ?? editData.version,
+          active: values.status === 'Active',
+          save,
+        });
+      } else {
+        await save();
       }
     },
   });
@@ -488,5 +510,7 @@ export function useProrationPolicyForm({
     checks,
     handleCloseAttempt,
     handleCustomSubmit,
+    versionReview,
+    cancelVersionReview: () => setVersionReview(null),
   };
 }

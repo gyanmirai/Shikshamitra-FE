@@ -91,7 +91,12 @@ export const concessionTypeApi = financeModuleApi.injectEndpoints({
         method: 'PUT',
         body,
       }),
-      invalidatesTags: [financeModuleType.concessionType],
+      invalidatesTags: [
+        financeModuleType.concessionType,
+        financeModuleType.concessionRequest,
+        financeModuleType.concessionApplications,
+        financeModuleType.concessionContext,
+      ],
     }),
     deleteConcessionType: builder.mutation({
       query: ({ concessionTypeId }) => ({

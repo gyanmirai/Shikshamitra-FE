@@ -11,7 +11,7 @@ import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
 
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import ShakingTextField from 'src/components/shaking-text-field';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -219,13 +219,13 @@ const FinanceBudgetCategorySettings = () => {
       />
 
       {/* Delete Confirmation Dialog */}
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={confirm.value}
         onClose={() => {
           confirm.onFalse();
           setSelectedItem(null);
         }}
-        title="Delete"
+        title="Delete Budget Category?"
         content={
           <>
             Are you sure you want to delete budget category <b>{selectedItem?.categoryName}</b>
@@ -241,7 +241,7 @@ const FinanceBudgetCategorySettings = () => {
             size="small"
             onClick={handleDelete}
           >
-            Yes
+            Delete
           </LoadingButton>
         }
       />

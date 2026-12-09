@@ -53,6 +53,10 @@ describe('Payment term default replacement', () => {
     await act(async () => {
       await result.current.handleSubmit();
     });
+    expect(result.current.revisionConfirmation).toBe(true);
+    await act(async () => {
+      await result.current.handleSubmit(false, false);
+    });
     expect(result.current.confirmationImpact?.currentDefaultVersionNumber).toBe(2);
     expect((window as any).paymentTermWrites).toHaveLength(0);
     expect(onClose).not.toHaveBeenCalled();
@@ -63,10 +67,13 @@ describe('Payment term default replacement', () => {
       await result.current.handleSubmit();
     });
     await act(async () => {
+      await result.current.handleSubmit(false, false);
+    });
+    await act(async () => {
       await result.current.handleSubmit(true);
     });
-    expect((window as any).paymentTermWrites).toHaveLength(2);
-    expect((window as any).paymentTermWrites[1].body.isDefault).toBe(true);
+    expect((window as any).paymentTermWrites).toHaveLength(1);
+    expect((window as any).paymentTermWrites[0].body.isDefault).toBe(true);
     expect(onClose).toHaveBeenCalledWith(null, true);
   });
 
@@ -77,10 +84,25 @@ describe('Payment term default replacement', () => {
     await act(async () => {
       await result.current.formik.setFieldValue('paymentTermName', '  monthly revised \t');
     });
-    await act(async () => { await result.current.handleSubmit(); });
-    expect((window as any).paymentTermWrites).toHaveLength(2);
-    expect((window as any).paymentTermWrites[1].body).toMatchObject({
-      name: 'monthly revised', code,
+    await act(async () => {
+      await result.current.handleSubmit();
+    });
+    act(() => result.current.cancelRevisionConfirmation());
+    expect((window as any).paymentTermWrites).toHaveLength(0);
+    await act(async () => {
+      await result.current.handleSubmit();
+    });
+    await act(async () => {
+      await result.current.handleSubmit(false, true, 'Correct the schedule');
+    });
+    expect((window as any).paymentTermWrites).toHaveLength(1);
+    expect((window as any).paymentTermWrites[0].body).toMatchObject({
+      name: 'monthly revised',
+      code,
+      updateExistingUses: true,
+      expectedEditableDraftMappingCount: 0,
+      expectedPublishedUseCount: 1,
+      existingUsesChangeReason: 'Correct the schedule',
     });
   });
 });

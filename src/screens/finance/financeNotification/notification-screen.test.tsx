@@ -10,6 +10,7 @@ import { it, vi, expect, describe, beforeEach } from 'vitest';
 import { clearCachedAuthSession } from 'src/redux/session-cache';
 import confirmReducer from 'src/redux/confirmPopup/confirmPopupSlice';
 import { defaultSettings } from 'src/components/settings/config-settings';
+import { FinanceInsightsProvider } from 'src/screens/finance/components/FinanceInsights';
 import { render, screen, within, fireEvent, waitForElementToBeRemoved } from '@testing-library/react';
 
 import FinanceNotificationScreen from './index';
@@ -39,7 +40,15 @@ function setup(permissions: string[]) {
     },
     middleware: (defaults) => defaults().concat(api.middleware),
   });
-  return render(<Provider store={store}><ThemeProvider theme={theme}><FinanceNotificationScreen /></ThemeProvider></Provider>);
+  return render(
+    <Provider store={store}>
+      <ThemeProvider theme={theme}>
+        <FinanceInsightsProvider>
+          <FinanceNotificationScreen />
+        </FinanceInsightsProvider>
+      </ThemeProvider>
+    </Provider>
+  );
 }
 
 beforeEach(() => {
@@ -85,6 +94,9 @@ describe('Finance notification workspace', () => {
     expect(await screen.findByText('Receipt notice')).toBeVisible();
     expect(screen.getByText('Published')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'New template' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'View full insights' }));
+    const insights = screen.getByRole('dialog', { name: 'Notification Template Insights' });
+    expect(within(insights).getByText('Matching templates')).toBeVisible();
   });
 
   it('opens a shared publish confirmation from the draft row actions', async () => {

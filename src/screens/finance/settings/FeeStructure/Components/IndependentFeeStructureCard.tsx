@@ -21,6 +21,7 @@ import { FeeMonth } from 'src/enums/fee-collection-type';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { EmptyContent } from 'src/components/empty-content';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import React, { useRef, useMemo, useState, useEffect } from 'react';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
 import { useGetRefundPoliciesQuery } from 'src/redux/finance/refundPolicy';
@@ -1313,7 +1314,7 @@ const IndependentFeeStructureCard: React.FC<IndependentFeeStructureCardProps> = 
         />
       </CustomDialog>
 
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={deleteDlg.value}
         icon="error"
         onClose={deleteDlg.onFalse}

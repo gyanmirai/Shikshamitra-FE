@@ -19,6 +19,7 @@ import ViewFeeDetails from './Components/ViewFeeDetails';
 import FeeCollectionTable from './Components/FeeCollectionTable';
 import AdjustmentForm from '../adjustments/components/AdjustmentForm';
 import { useFinancePermissions } from '../hooks/useFinancePermissions';
+import { FinanceInsightsHeaderSlot } from '../components/FinanceInsights';
 import FeeCollectComponentForm from './FeeCollectionComponent/FeeCollectionForm';
 import { buildAdjustmentApiPayload } from '../adjustments/types/adjustmentFormValues';
 
@@ -162,6 +163,7 @@ function FeeCollectionWorkspace({
         <CustomBreadcrumbs
           description="Select class and division to view students. Click a student to see their fee details and collect fees or send reminders."
           heading="Collections"
+          action={access.canView && <FinanceInsightsHeaderSlot />}
 
           links={[
             { name: 'Finance', href: '/finance/dashboard' },

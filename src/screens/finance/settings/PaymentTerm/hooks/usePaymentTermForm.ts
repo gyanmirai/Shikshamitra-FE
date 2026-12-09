@@ -1,7 +1,5 @@
 'use client';
 
-import { financeNameSchema } from 'src/utils/finance-name';
-
 import type { FormikTouched } from 'formik';
 import type { RootState } from 'src/redux/store';
 
@@ -11,14 +9,14 @@ import { useSelector } from 'react-redux';
 import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
 import { shikshaMitraToast } from 'src/components/toast';
 import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
-import { useGetAcademicHierarchyQuery } from 'src/redux/board/boardApi';
-import { useMemo, useState, useEffect, useCallback } from 'react';
+import { financeNameSchema } from 'src/utils/finance-name';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
+import { useGetAcademicHierarchyQuery } from 'src/redux/board/boardApi';
+import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { useRefreshFinancePrerequisites } from 'src/screens/finance/hooks/useRefreshFinancePrerequisites';
 import {
   type PaymentTermUsage,
-  useCreateRevisionMutation,
   useGetPaymentTermUsageQuery,
   useCreatePaymentTermMutation,
   type PaymentTermDefaultImpact,
@@ -92,11 +90,16 @@ export interface UsePaymentTermFormReturn {
   isSubmitting: boolean;
   isLoadingDetail: boolean;
   isLoadingOptions: boolean;
-  handleSubmit: (confirmed?: boolean) => Promise<void>;
+  handleSubmit: (confirmed?: boolean, updateExisting?: boolean, reason?: string) => Promise<void>;
   defaultImpact?: PaymentTermDefaultImpact;
   termUsage?: PaymentTermUsage;
   confirmationImpact: PaymentTermDefaultImpact | null;
   cancelDefaultConfirmation: () => void;
+  revisionConfirmation: boolean;
+  cancelRevisionConfirmation: () => void;
+  revisionUsageLoading: boolean;
+  revisionUsageError: boolean;
+  refreshRevisionUsage: () => void;
   isLoadingImpact: boolean;
   impactError: boolean;
   addInstallment: () => void;
@@ -194,6 +197,12 @@ export function usePaymentTermForm(
   const { currentYear } = useSelector((state: RootState) => state.globalState);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const writeInFlight = useRef(false);
+  const [revisionConfirmation, setRevisionConfirmation] = useState(false);
+  const [revisionChoice, setRevisionChoice] = useState<{
+    updateExisting: boolean;
+    reason?: string;
+  }>();
   const [confirmationImpact, setConfirmationImpact] = useState<PaymentTermDefaultImpact | null>(
     null
   );
@@ -230,11 +239,6 @@ export function usePaymentTermForm(
   const [updateDraft] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useUpdatePaymentTermDraftMutation,
-    popupConfig: { error: false },
-  });
-  const [createRevision] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useCreateRevisionMutation,
     popupConfig: { error: false },
   });
   const [getPaymentTermDetail, { isFetching: isLoadingDetail }] = useLazyGetPaymentTermByIdQuery();
@@ -276,10 +280,14 @@ export function usePaymentTermForm(
   } = useGetPaymentTermDefaultImpactQuery(impactParams, {
     skip: !formik.values.isDefaultTerm || !impactParams.academicYearId || !impactParams.boardId,
   });
-  const { currentData: termUsage } = useGetPaymentTermUsageQuery(
+  const termUsageQuery = useGetPaymentTermUsageQuery(
     { paymentTermId: editData?.id ?? '' },
     { skip: !editData?.id }
   );
+  const { currentData: termUsage, refetch: refetchTermUsage } = termUsageQuery;
+  const refreshRevisionUsage = useCallback(() => {
+    refetchTermUsage?.();
+  }, [refetchTermUsage]);
 
   useEffect(() => {
     if (!editData?.id) return undefined;
@@ -338,70 +346,74 @@ export function usePaymentTermForm(
   );
 
   // ── Submit to API ─────────────────────────────────────────────────────────
-  const submitToAPI = useCallback(async () => {
-    const { values } = formik;
-    const academicYearId = currentYear?.id ?? values.academicYearId;
+  const { values } = formik;
+  const submitToAPI = useCallback(
+    async (choice?: { updateExisting: boolean; reason?: string }) => {
+      const academicYearId = currentYear?.id ?? values.academicYearId;
 
-    if (editData?.id) {
-      const needsRevision =
-        editData.canDirectEdit === false || editData.isUsedInDownstream === true;
+      if (editData?.id) {
+        const needsRevision =
+          Boolean(termUsage?.publishedVersionId) ||
+          editData.canDirectEdit === false ||
+          editData.isUsedInDownstream === true;
 
-      if (needsRevision) {
-        await createRevision({
+        await updateDraft({
           paymentTermId: editData.id,
-          body: { changeReason: 'Updated via Payment Term editor' },
+          body: {
+            ...buildDraftBody(values),
+            ...(choice === undefined
+              ? {}
+              : {
+                  updateExistingUses: choice.updateExisting,
+                  expectedPublishedVersionId: termUsage?.publishedVersionId ?? undefined,
+                  expectedEditableDraftMappingCount: termUsage?.editableDraftMappingCount,
+                  expectedPublishedUseCount: choice.updateExisting
+                    ? (termUsage?.eligiblePublishedStructureCount ?? 0)
+                    : undefined,
+                  existingUsesChangeReason: choice.reason,
+                }),
+          },
         }).unwrap();
+
+        let outcome = 'updated successfully';
+        if (choice?.updateExisting) {
+          outcome = 'published and eligible fee structure uses updated';
+        } else if (needsRevision) {
+          outcome =
+            values.status === 'Active'
+              ? 'published as a new revision'
+              : 'saved as a draft revision';
+        }
+        shikshaMitraToast.success({ message: `"${values.paymentTermName}" ${outcome}.` });
+      } else {
+        await createTerm({
+          academicYearId,
+          boardId: values.boardId,
+          name: values.paymentTermName.trim(),
+          code: values.paymentTermCode,
+          description: values.description || undefined,
+          isDefault: values.status === 'Active' && values.isDefaultTerm,
+          status: values.status === 'Active' ? 'Active' : 'Draft',
+          holidayShiftingMethod: values.holidayShiftingMethod,
+          demandGenerationRule: values.demandGenerationRule,
+          demandOffsetDays: values.demandOffsetDays,
+          installments: values.installments.map((item, index) =>
+            mapUiInstallmentToApi(
+              item,
+              index,
+              values.demandGenerationRule,
+              values.invoiceCreationEnabled
+            )
+          ),
+        }).unwrap();
+        shikshaMitraToast.success({
+          message: `"${values.paymentTermName}" created successfully.`,
+        });
       }
-
-      await updateDraft({
-        paymentTermId: editData.id,
-        body: buildDraftBody(values),
-      }).unwrap();
-
-      shikshaMitraToast.success({
-        message: needsRevision
-          ? values.status === 'Active'
-            ? `"${values.paymentTermName}" published as a new revision.`
-            : `"${values.paymentTermName}" saved as a new draft revision.`
-          : `"${values.paymentTermName}" updated successfully.`,
-      });
-    } else {
-      await createTerm({
-        academicYearId,
-        boardId: values.boardId,
-        name: values.paymentTermName.trim(),
-        code: values.paymentTermCode,
-        description: values.description || undefined,
-        isDefault: values.status === 'Active' && values.isDefaultTerm,
-        status: values.status === 'Active' ? 'Active' : 'Draft',
-        holidayShiftingMethod: values.holidayShiftingMethod,
-        demandGenerationRule: values.demandGenerationRule,
-        demandOffsetDays: values.demandOffsetDays,
-        installments: values.installments.map((item, index) =>
-          mapUiInstallmentToApi(
-            item,
-            index,
-            values.demandGenerationRule,
-            values.invoiceCreationEnabled
-          )
-        ),
-      }).unwrap();
-      shikshaMitraToast.success({
-        message: `"${values.paymentTermName}" created successfully.`,
-      });
-    }
-    onClose(null, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    buildDraftBody,
-    createRevision,
-    createTerm,
-    currentYear?.id,
-    editData,
-    formik.values,
-    onClose,
-    updateDraft,
-  ]);
+      onClose(null, true);
+    },
+    [buildDraftBody, createTerm, currentYear?.id, editData, onClose, termUsage, updateDraft, values]
+  );
 
   // ── Submit ────────────────────────────────────────────────────────────────
   /**
@@ -410,7 +422,7 @@ export function usePaymentTermForm(
    * Stable reference prevents FormFooter re-renders during fast form typing.
    */
   const handleSubmit = useCallback(
-    async (confirmed = false) => {
+    async (confirmed = false, updateExisting?: boolean, reason?: string) => {
       if (isSubmitting || isLoadingDetail || calendarMissing) return;
 
       // Normalise whitespace before any validation or conflict guard so that
@@ -451,6 +463,25 @@ export function usePaymentTermForm(
         shikshaMitraToast.error({ message: 'Fix all errors before submitting.' });
         return;
       }
+      const choice = confirmed
+        ? revisionChoice
+        : updateExisting === undefined
+          ? undefined
+          : { updateExisting, reason };
+      const publishesRevision =
+        editData?.id &&
+        formik.values.status === 'Active' &&
+        (termUsage?.publishedVersionId ||
+          formik.values.currentVersionStatus === 'Published' ||
+          editData.canDirectEdit === false ||
+          editData.isUsedInDownstream === true);
+      if (publishesRevision && choice === undefined) {
+        setRevisionConfirmation(true);
+        refreshRevisionUsage();
+        return;
+      }
+      if (writeInFlight.current) return;
+      writeInFlight.current = true;
       setIsSubmitting(true);
       try {
         if (formik.values.isDefaultTerm && formik.values.status === 'Active') {
@@ -463,13 +494,16 @@ export function usePaymentTermForm(
               impact.currentDefaultVersionNumber !==
                 confirmationImpact?.currentDefaultVersionNumber)
           ) {
+            setRevisionConfirmation(false);
+            setRevisionChoice(choice);
             setConfirmationImpact(impact);
             return;
           }
         }
         setConfirmationImpact(null);
-        await submitToAPI();
+        await submitToAPI(choice);
       } catch (error) {
+        setRevisionConfirmation(false);
         const problem = parseApiProblemDetail(error);
         if (
           problem.errorCode === 'Finance:PaymentTerm:000023' ||
@@ -491,6 +525,7 @@ export function usePaymentTermForm(
           });
         }
       } finally {
+        writeInFlight.current = false;
         setIsSubmitting(false);
       }
     },
@@ -503,6 +538,10 @@ export function usePaymentTermForm(
       impactParams,
       confirmationImpact,
       calendarMissing,
+      editData,
+      refreshRevisionUsage,
+      revisionChoice,
+      termUsage,
     ]
   );
 
@@ -735,7 +774,15 @@ export function usePaymentTermForm(
     defaultImpact,
     termUsage,
     confirmationImpact,
-    cancelDefaultConfirmation: () => setConfirmationImpact(null),
+    cancelDefaultConfirmation: () => {
+      setConfirmationImpact(null);
+      setRevisionChoice(undefined);
+    },
+    revisionConfirmation,
+    cancelRevisionConfirmation: () => setRevisionConfirmation(false),
+    revisionUsageLoading: Boolean(termUsageQuery.isFetching),
+    revisionUsageError: Boolean(termUsageQuery.isError),
+    refreshRevisionUsage,
     isLoadingImpact,
     impactError,
     formik,

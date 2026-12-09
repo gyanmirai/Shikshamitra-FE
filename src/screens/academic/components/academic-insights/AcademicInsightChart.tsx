@@ -15,6 +15,7 @@ type Props = {
 export function AcademicInsightChart({ config }: Props) {
   const theme = useTheme();
   const suffix = config.valueSuffix ?? '';
+  const formatValue = config.formatValue ?? ((value: number) => `${Math.round(value)}${suffix}`);
   const chartHeight = Math.min(500, Math.max(300, config.categories.length * 58 + 130));
   const maxValue = config.max ?? Math.max(0, ...config.values);
   const tickAmount = Math.min(5, Math.max(2, Math.ceil(maxValue) + 1));
@@ -30,14 +31,14 @@ export function AcademicInsightChart({ config }: Props) {
         ],
     xaxis: { categories: config.categories },
     yaxis: {
-      min: 0,
+      min: Math.min(0, ...config.values),
       max: config.max,
       tickAmount,
-      labels: { formatter: (value: number) => `${Math.round(value)}${suffix}` },
+      labels: { formatter: formatValue },
     },
     dataLabels: {
       enabled: true,
-      formatter: (value: number) => `${Math.round(value)}${suffix}`,
+      formatter: formatValue,
     },
     fill: { opacity: 0.78 },
     legend: { show: false },
@@ -49,7 +50,7 @@ export function AcademicInsightChart({ config }: Props) {
         borderRadius: 5,
       },
     },
-    tooltip: { y: { formatter: (value: number) => `${value}${suffix}` } },
+    tooltip: { y: { formatter: config.formatValue ?? ((value: number) => `${value}${suffix}`) } },
   });
 
   return (
@@ -99,8 +100,7 @@ export function AcademicInsightChart({ config }: Props) {
             <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.5 }}>
               {item.label}:{' '}
               <Box component="span" sx={{ color: 'text.primary', fontWeight: 600 }}>
-                {item.value}
-                {suffix}
+                {config.formatValue ? formatValue(item.value) : `${item.value}${suffix}`}
               </Box>
             </Typography>
             {index < items.length - 1 && (

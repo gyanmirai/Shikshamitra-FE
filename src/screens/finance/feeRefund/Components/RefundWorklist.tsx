@@ -1,5 +1,6 @@
 'use client';
 
+import { FinanceInsights } from 'src/screens/finance/components/FinanceInsights';
 import type { RootState } from 'src/redux/store';
 import type { IColumn, IParams } from 'src/components/customizabaleTable/types';
 import type { FeeRefundRequestDto } from 'src/redux/finance/RefundManagement/feeRefundManage';
@@ -155,6 +156,7 @@ export default function RefundWorklist({
     isLoading,
     isFetching,
     isError,
+    refetch,
   } = useGetFeeRefundsQuery(
     {
       academicYearId: currentYear?.id,
@@ -180,6 +182,7 @@ export default function RefundWorklist({
   const tabCounts = STATUSES.map((entry) =>
     statusCounts ? (statusCounts[entry.value] ?? 0) : undefined
   );
+  const refundMetrics = STATUSES.map(({ label }, index) => [label, tabCounts[index]] as const);
   const rows = useMemo(() => (data?.items ?? []).map(toRow), [data?.items]);
   const action = (
     row: IStudentFeeData,
@@ -211,7 +214,18 @@ export default function RefundWorklist({
           classesLoading={filters.classesLoading}
         />
       </FinanceListFilterRow>
-      <FinanceListActionRow>
+      <FinanceListActionRow action={
+        <FinanceInsights
+            title="Refund Insights"
+            description="Refund counts by workflow status for the current academic scope and filters."
+            guidance={!filters.isReady || !currentYear?.id ? 'Select an academic year, board and medium to view refund insights.' : undefined}
+            error={isError}
+            loading={isFetching && !statusCounts}
+            onRetry={refetch}
+            counts={refundMetrics}
+            comparison={{ title: 'Refunds by Status', counts: refundMetrics }}
+          />
+      }>
         <Tabs
           value={status}
           onChange={(_, value) => {

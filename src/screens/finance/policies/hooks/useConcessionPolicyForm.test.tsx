@@ -208,6 +208,61 @@ describe('useConcessionPolicyForm submission validation', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('reviews an active edit before creating a version for future requests', async () => {
+    const onClose = vi.fn();
+    const { result } = renderHook(() =>
+      useConcessionPolicyForm({
+        open: true,
+        onClose,
+        academicYearId: 'academic-year-1',
+        editData: {
+          id: 'policy-1',
+          policyName: 'Merit Concession',
+          status: 'Active',
+          version: 2,
+          concurrencyStamp: 'current-stamp',
+          valueSource: 'PolicyFixed',
+          calculationMethod: 'Percentage',
+          percentageValue: 10,
+          applyOn: 'AllOutstanding',
+        } as never,
+      })
+    );
+
+    await act(async () => {
+      await result.current.formik.setFieldValue('description', 'Reviewed for future requests');
+      await result.current.formik.setFieldValue('changeReason', 'Reviewed concession setup');
+    });
+    await act(async () => {
+      await result.current.handleCustomSubmit();
+    });
+    expect(mocks.updatePolicy).not.toHaveBeenCalled();
+    expect(result.current.versionReview).toMatchObject({
+      family: 'concession',
+      id: 'policy-1',
+      active: true,
+      version: 2,
+    });
+
+    await act(async () => {
+      await result.current.versionReview!.save({
+        expectedPolicyVersion: 2,
+        updateExistingUses: false,
+      });
+    });
+    expect(mocks.updatePolicy).toHaveBeenCalledWith({
+      id: 'policy-1',
+      body: expect.objectContaining({
+        description: 'Reviewed for future requests',
+        changeReason: 'Reviewed concession setup',
+        concurrencyStamp: 'current-stamp',
+        expectedPolicyVersion: 2,
+        updateExistingUses: false,
+      }),
+    });
+    expect(onClose).toHaveBeenCalled();
+  });
+
   it('waives only unpaid outstanding and never produces a refund', async () => {
     const { result } = renderHook(() =>
       useConcessionPolicyForm({ open: true, onClose: vi.fn(), academicYearId: 'academic-year-1' })

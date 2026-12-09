@@ -13,6 +13,7 @@ import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { Box, Stack, Drawer, Button, Switch, FormControlLabel } from '@mui/material';
 
 import FinancePolicyDrawerHeader from './FinancePolicyDrawerHeader';
+import { PolicyVersionReview } from './PolicyVersionReview';
 import { useCollectionPolicyForm } from '../hooks/useCollectionPolicyForm';
 import CollectionFooterActions from './collection/CollectionFooterActions';
 import CollectionGeneralSection from './collection/CollectionGeneralSection';
@@ -56,6 +57,8 @@ function CollectionPolicyDrawerSession({
     unsavedChangesDialog,
     automaticallyDefault,
     handleCustomSubmit,
+    versionReview,
+    cancelVersionReview,
     handleCloseAttempt,
     addSlab,
     removeSlab,
@@ -234,6 +237,9 @@ function CollectionPolicyDrawerSession({
         />
 
         {/* Unsaved changes confirmation dialog */}
+        {versionReview && (
+          <PolicyVersionReview request={versionReview} onCancel={cancelVersionReview} />
+        )}
         <ConfirmDialog
           open={unsavedChangesDialog.value}
           icon={null}

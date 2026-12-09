@@ -8,13 +8,16 @@ import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceLifecycleImpact } from '../../components/FinanceLifecycleImpact';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { Stack, Button, TextField, Typography } from '@mui/material';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { usePatchConcessionTypeStatusMutation } from 'src/redux/finance/concessionType';
+
+import { ConcessionTypeRequestUsage } from './ConcessionTypeRequestUsage';
 
 import type { IConcessionTypeForm, IConcessionTableProps } from '../type';
 
@@ -73,6 +76,10 @@ const ConcessionTypeTable: React.FC<IConcessionTableProps> = ({
   };
 
   const nextStatus = statusData ? !statusData.isActive : false;
+  const openRequests = statusData?.openRequestCount ?? 0;
+  const archiveBlocker = !nextStatus && openRequests > 0
+    ? 'Resolve or reassign the draft and pending concession requests in Fees > Concessions before archiving.'
+    : undefined;
 
   const tableData = useMemo(
     () =>
@@ -203,7 +210,7 @@ const ConcessionTypeTable: React.FC<IConcessionTableProps> = ({
                         label: `Delete ${concessionType.name}`,
                         icon: GlobalIcons.delete,
                         color: 'error.main',
-                        disabled: !canDeleteConcessionType(concessionType),
+
                         tooltip: canDeleteConcessionType(concessionType)
                           ? `Delete ${concessionType.name}`
                           : 'This concession type is in use and cannot be deleted.',
@@ -293,7 +300,7 @@ const ConcessionTypeTable: React.FC<IConcessionTableProps> = ({
         onServerSearch={onServerSearch}
         searchFieldProps={{ placeholder: 'Search' }}
       />
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={statusConfirm.value}
         icon={nextStatus ? 'info' : 'warning'}
         disableCancel={isStatusLoading}
@@ -305,6 +312,7 @@ const ConcessionTypeTable: React.FC<IConcessionTableProps> = ({
           setStatusData(null);
           setDeactivationReason('');
         }}
+        cancelText={archiveBlocker ? 'Close' : 'Cancel'}
         title={nextStatus ? 'Restore Concession Type' : 'Archive Concession Type?'}
         content={
           <Stack spacing={2}>
@@ -316,6 +324,18 @@ const ConcessionTypeTable: React.FC<IConcessionTableProps> = ({
                 : ' will be unavailable for new concession requests until restored. Existing requests will keep this type.'}
             </Typography>
             {!nextStatus && (
+              <FinanceLifecycleImpact
+                blocker={archiveBlocker}
+              />
+            )}
+            {statusConfirm.value && !nextStatus && statusData?.id &&
+              (openRequests > 0 || statusData.isUsedInDownstream) && (
+              <ConcessionTypeRequestUsage
+                key={statusData.id}
+                concessionTypeId={statusData.id}
+              />
+            )}
+            {!nextStatus && !archiveBlocker && (
               <TextField
                 fullWidth
                 multiline
@@ -330,7 +350,7 @@ const ConcessionTypeTable: React.FC<IConcessionTableProps> = ({
           </Stack>
         }
         action={
-          <LoadingButton
+          archiveBlocker ? null : <LoadingButton
             type="button"
             startIcon={<Iconify icon={nextStatus ? 'mdi:restore' : 'mdi:archive-outline'} />}
             loading={isStatusLoading}
@@ -339,7 +359,7 @@ const ConcessionTypeTable: React.FC<IConcessionTableProps> = ({
             size="small"
             disabled={!nextStatus && !deactivationReason.trim()}
             onClick={async () => {
-              if (!statusData) return;
+              if (!statusData || archiveBlocker || isStatusLoading) return;
               try {
                 await patchConcessionTypeStatus({
                   id: statusData.id,

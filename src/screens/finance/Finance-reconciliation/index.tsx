@@ -1,5 +1,6 @@
 'use client';
 
+import { FinanceInsights } from 'src/screens/finance/components/FinanceInsights';
 import type { RefObject } from 'react';
 import type { TabProps } from '@mui/material';
 import type { RootState } from 'src/redux/store';
@@ -191,7 +192,7 @@ const FinanceReconciliation = () => {
   // Real tab counts from backend
   const selectedMonth = date ? date.month() + 1 : undefined;
   const selectedYear = date ? date.year() : undefined;
-  const { data: tabCounts, isLoading } = useQueryAndMutation({
+  const { currentData: tabCounts, isFetching, isError, refetch } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetReconciliationTabCountsQuery,
     params: {
@@ -239,6 +240,13 @@ const FinanceReconciliation = () => {
       }) as Record<number, { pending: number; approved: number; rejected: number }>,
     [tabCounts]
   );
+
+  const activeStats = tabCounts ? tabStats[activeTab] : undefined;
+  const reconciliationCounts = [
+    ['Pending', activeStats?.pending],
+    ['Approved', activeStats?.approved],
+    ['Rejected', activeStats?.rejected],
+  ] as const;
 
   // Tabs config with stats
   const TABS = useMemo(
@@ -315,6 +323,19 @@ const FinanceReconciliation = () => {
       <CustomBreadcrumbs
         description="Cash receipts are issued immediately. Approve non-cash provisional receipts after checking payment evidence to issue linked receipts. Bank statement matching is a separate Accounts process."
         heading="Reconciliation"
+        action={
+          <FinanceInsights
+            title="Reconciliation Insights"
+            description="Verification counts for the selected payment method and month, across all verification statuses."
+            guidance={!currentYear?.id ? 'Select an academic year to view reconciliation insights.' :
+              !tabStats[activeTab] ? 'Verification counts are unavailable for this payment view.' : undefined}
+            error={isError}
+            loading={isFetching && !tabCounts}
+            onRetry={refetch}
+            counts={reconciliationCounts}
+            comparison={{ title: 'Receipts by Verification Status', counts: reconciliationCounts }}
+          />
+        }
 
         links={[
           { name: 'Finance', href: '/finance/dashboard/' },

@@ -19,7 +19,7 @@ import { Scrollbar } from 'src/components/scrollbar';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
 import React, { useMemo, useState, useEffect } from 'react';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import { createFilterOptions } from '@mui/material/Autocomplete';
 import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
@@ -953,7 +953,7 @@ const FeeCategoryForm: React.FC<IFeeCategoryFormProps> = ({
       />
 
       {/* Remove Fee Head Confirmation */}
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={removeConfirm.value}
         onClose={removeConfirm.onFalse}
         title="Remove Fee Head?"

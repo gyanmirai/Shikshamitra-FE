@@ -158,18 +158,22 @@ describe('Charge category deletion dependencies', () => {
     mocks.usage.mockResolvedValue(used);
     render(<FinanceChargeCategory />);
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Charge Category In Use' });
-    const relatedCharges = within(dialog).getByRole('list', { name: 'Related Charges' });
+    const dialog = await screen.findByRole('dialog', { name: 'Delete Charge Category?' });
+    const relatedCharges = await within(dialog).findByRole('list', { name: 'Related charges' });
     expect(within(relatedCharges).getByRole('listitem')).toHaveTextContent('Test Charge One');
-    expect(screen.getByText('1 charge')).toBeVisible();
-    expect(screen.getByText(/3 student assignments/)).toBeVisible();
+    const usage = within(dialog).getByRole('list', { name: 'Used in' });
+    const [charges, assignments] = within(usage).getAllByRole('listitem');
+    expect(within(charges).getByText('Charges')).toBeVisible();
+    expect(within(charges).getByText('1')).toBeVisible();
+    expect(within(assignments).getByText('Student assignments')).toBeVisible();
+    expect(within(assignments).getByText('3')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Review charges' })).toHaveAttribute(
       'href',
       '/finance/charge-management'
     );
     expect(mocks.remove).not.toHaveBeenCalled();
     expect(dialog).not.toHaveTextContent('This action cannot be undone');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'close' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(mocks.remove).not.toHaveBeenCalled();
   });

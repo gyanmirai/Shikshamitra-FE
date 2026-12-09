@@ -1,5 +1,6 @@
 'use client';
 
+import { FinanceInsights } from 'src/screens/finance/components/FinanceInsights';
 import type { RootState } from 'src/redux/store';
 import type { IColumn, IParams } from 'src/components/customizabaleTable/types';
 import type { AccountsActivityRow, AccountsActivityQuery } from 'src/redux/finance/accountsActivityApi';
@@ -57,6 +58,13 @@ export default function AccountsRegister({ direction }: { direction: 'income' | 
               : 'View paid school expenses, completed student refunds, and returned payments.'
           }
           heading={heading}
+          action={canView && (
+            <FinanceInsights
+              title={direction === 'income' ? 'Income Insights' : 'Expense Insights'}
+              description="Register activity within the selected academic year."
+              guidance="Select an academic year to view register insights."
+            />
+          )}
 
           links={[
             { name: 'Finance', href: financePaths.dashboard },
@@ -155,6 +163,11 @@ function RegisterContent({
     skip: months.length === 0,
     refetchOnMountOrArgChange: 60,
   });
+  const sources = new Map<string, number>();
+  for (const entry of query.currentData?.items ?? []) {
+    sources.set(entry.source, (sources.get(entry.source) ?? 0) + 1);
+  }
+  const registerMetrics = [['Matching entries', query.currentData?.totalCount] as const, ...sources];
   const categories = query.data?.categories ?? [];
   const categoryLabel = categories.find((item) => item.id === category)?.label;
   const exportExpenses = useExpenseRegisterExport(
@@ -341,15 +354,27 @@ function RegisterContent({
             { name: income ? 'Incomes' : 'Expenses' },
           ]}
           action={
-            returnTo ? (
-              <Button
-                size="small"
-                startIcon={<Iconify icon={GlobalIcons.retrunIcon} />}
-                onClick={() => router.push(returnTo)}
-              >
-                Back to bank account
-              </Button>
-            ) : undefined
+            <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
+              <FinanceInsights
+                title={income ? 'Income Insights' : 'Expense Insights'}
+                description="Matching entries reflect the active filters. The source breakdown covers the current table page."
+                guidance={months.length === 0 ? 'This academic year needs valid start and end dates.' : undefined}
+                loading={query.isFetching && !query.currentData}
+                error={query.isError}
+                onRetry={query.refetch}
+                counts={registerMetrics}
+                comparison={{ title: 'Sources on This Page', counts: registerMetrics.slice(1) }}
+              />
+              {returnTo && (
+                <Button
+                  size="small"
+                  startIcon={<Iconify icon={GlobalIcons.retrunIcon} />}
+                  onClick={() => router.push(returnTo)}
+                >
+                  Back to bank account
+                </Button>
+              )}
+            </Stack>
           }
         />
         {months.length === 0 && (

@@ -11,7 +11,7 @@ import CustomDialog from 'src/components/customDialog';
 import { financeModuleType } from 'src/redux/tagTypes';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import { financePermissions } from 'src/constants/finance-menu';
 import { useConfirmWithUndo } from 'src/hooks/useConfirmWithUndo';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
@@ -489,13 +489,13 @@ const FeeRefund = () => {
         </Stack>
       </CustomDialog>
 
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={deleteDialog.value}
         onClose={() => {
           setSelectedFeeRefund(null);
           deleteDialog.onFalse();
         }}
-        title="Delete"
+        title="Delete Refund Request?"
         content={
           <Stack spacing={2}>
             {selectedFeeRefund && <RefundDialogStudentDetails student={selectedFeeRefund} />}
@@ -546,7 +546,7 @@ const FeeRefund = () => {
               setTimeout(() => deleteDialog.onFalse(), 200);
             }}
           >
-            Yes
+            Delete
           </Button>
         }
       />

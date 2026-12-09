@@ -12,7 +12,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import { financePermissions } from 'src/constants/finance-menu';
 import { FinanceSettingDeleteDialog } from 'src/screens/finance/settings/components/FinanceSettingDeleteDialog';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -43,9 +43,12 @@ import {
 } from 'src/redux/feeCategory/feeCategoryApi';
 
 import FeeHeadDependencies from '../../components/FeeHeadDependencies';
+import { getFinanceSettingErrorMessage } from '../../components/finance-setting-error';
+import { feeHeadUsage, usageCount, FinanceLifecycleImpact } from '../../components/FinanceLifecycleImpact';
 
 import { collectFeeCategoryExportRows } from './fee-category-export';
 
+import type { FinanceImpactUsage } from '../../components/FinanceLifecycleImpact';
 import type { IFeeCategory, IFeeCategoryTableProps } from './type';
 
 const feeCategoryPageSizes = [10, 25, 50, 100];
@@ -53,6 +56,19 @@ const defaultColumnVisibility: IParams['columnVisibility'] = {};
 
 const getMappedFeeHeadCount = (category: IFeeCategory) =>
   category.totalFeeHeads ?? category.feeHeads?.length ?? 0;
+
+const getCategoryUsage = (category: IFeeCategory | null) =>
+  (category?.feeHeads ?? []).flatMap<FinanceImpactUsage>((head) => {
+    const details = feeHeadUsage(head.dependencies);
+    if (details.length) return [{ label: head.name, details }];
+    return head.isUsedInDownstream ? [{ label: head.name, description: 'Fee setup or assignments' }] : [];
+  });
+
+const isCategoryUsed = (category: IFeeCategory | null, usages: readonly FinanceImpactUsage[]) =>
+  Boolean(category?.isUsedInDownstream || usages.length);
+
+const dependencyMessage =
+  'Remove or reassign these references in Fee Structure or Structure Assignment. Keep saved financial records.';
 
 const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
   onAddFeeCategory,
@@ -146,6 +162,7 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
   const [feeHeadsCategoryId, setFeeHeadsCategoryId] = useState<string | null>(null);
   const [statusData, setStatusData] = useState<null | IFeeCategory>(null);
   const [deactivationReason, setDeactivationReason] = useState('');
+  const [statusError, setStatusError] = useState('');
 
   const feeHeadStatusConfirm = useBoolean();
   const [feeHeadStatusData, setFeeHeadStatusData] = useState<any | null>(null);
@@ -168,10 +185,16 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
   const handleOpenStatusConfirm = (row: IFeeCategory) => {
     setStatusData(row);
     setDeactivationReason('');
+    setStatusError('');
     statusConfirm.onTrue();
   };
 
   const nextStatus = statusData ? !statusData.isActive : false;
+  const archiveUsage = getCategoryUsage(statusData);
+  const deletionUsage = getCategoryUsage(selectedFeeCategory);
+  const archiveBlocked = !nextStatus && isCategoryUsed(statusData, archiveUsage);
+  const deletionBlocked = isCategoryUsed(selectedFeeCategory, deletionUsage);
+  const mappedHeads = usageCount(selectedFeeCategory ? getMappedFeeHeadCount(selectedFeeCategory) : 0, 'mapped fee head');
 
   const handleOpenFeeHeadStatusConfirm = (row: any) => {
     if (!feeHeadsCategory?.isActive) return;
@@ -437,9 +460,8 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
                     label: 'Delete',
                     icon: GlobalIcons.delete,
                     color: 'error.main',
-                    disabled: row?.isUsedInDownstream,
                     tooltip: row?.isUsedInDownstream
-                      ? 'This category is used elsewhere and cannot be deleted.'
+                      ? 'Review what uses this category before deleting it.'
                       : undefined,
                     onClick: () => {
                       setSelectedFeeCategory(row as IFeeCategory);
@@ -678,25 +700,32 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
       <FinanceSettingDeleteDialog
         open={deleteFeeCategoryDialog.value}
         title="Delete Fee Category"
+        usages={deletionUsage}
+        blocker={deletionBlocked ? dependencyMessage : undefined}
         onClose={() => {
           setSelectedFeeCategory(null);
           deleteFeeCategoryDialog.onFalse();
         }}
         onDelete={
-          canDelete && selectedFeeCategory?.isActive && !selectedFeeCategory.isUsedInDownstream
+          canDelete && selectedFeeCategory?.isActive
             ? () => deleteFeeCategory({ id: selectedFeeCategory.id }).unwrap()
             : undefined
         }
         successMessage="Fee category deleted successfully."
       >
-        Delete fee category <strong>{selectedFeeCategory?.name}</strong> and its fee heads?
+        {deletionBlocked ? (
+          <><strong>{selectedFeeCategory?.name}</strong> is still in use.</>
+        ) : (
+          <>Deleting <strong>{selectedFeeCategory?.name}</strong> permanently removes the category and {mappedHeads || 'any mapped fee heads'}.</>
+        )}
       </FinanceSettingDeleteDialog>
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={statusConfirm.value}
         icon={nextStatus ? 'info' : 'warning'}
         disableCancel={isStatusLoading}
         disableEscapeKeyDown={isStatusLoading}
         disableBackdropClick={!nextStatus || isStatusLoading}
+        cancelText={archiveBlocked ? 'Close' : 'Cancel'}
         onClose={() => {
           if (isStatusLoading) return;
           statusConfirm.onFalse();
@@ -711,9 +740,18 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
               <strong>{statusData?.name}</strong>
               {nextStatus
                 ? '?'
-                : ' and its fee heads will be unavailable for new fee setups until restored. Existing records will keep using them.'}
+                : archiveBlocked
+                  ? ' is still in use.'
+                  : ' and its fee heads become unavailable for new fee setups when archived. You can restore the category later.'}
             </Typography>
             {!nextStatus && (
+              <FinanceLifecycleImpact
+                usages={archiveUsage}
+                blocker={archiveBlocked ? dependencyMessage : undefined}
+              />
+            )}
+            {statusError && <Alert severity="error">{statusError}</Alert>}
+            {!nextStatus && !archiveBlocked && (
               <TextField
                 fullWidth
                 multiline
@@ -735,7 +773,7 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
           </Stack>
         }
         action={
-          <LoadingButton
+          archiveBlocked ? null : <LoadingButton
             type="button"
             startIcon={<Iconify icon={nextStatus ? 'mdi:restore' : 'mdi:archive-outline'} />}
             loading={isStatusLoading}
@@ -744,7 +782,8 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
             size="small"
             disabled={!nextStatus && !deactivationReason.trim()}
             onClick={async () => {
-              if (!statusData) return;
+              if (!statusData || archiveBlocked || isStatusLoading) return;
+              setStatusError('');
               try {
                 await patchFeeCategoryStatus({
                   id: statusData.id,
@@ -759,8 +798,8 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
                 statusConfirm.onFalse();
                 setStatusData(null);
                 setDeactivationReason('');
-              } catch {
-                // Keep dialog open on error
+              } catch (error) {
+                setStatusError(getFinanceSettingErrorMessage(error, 'Could not update the fee category. Refresh the list to check its usage before retrying.'));
               }
             }}
           >
@@ -768,7 +807,7 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
           </LoadingButton>
         }
       />
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={feeHeadStatusConfirm.value}
         icon="info"
         disableCancel={isFeeHeadStatusLoading}

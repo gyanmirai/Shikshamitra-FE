@@ -63,7 +63,7 @@ export const structureCandidate = (source?: Partial<StructureRecord>): Structure
 export const duplicateStructureNameError =
   'A Fee Structure with this name already exists in this class. Choose a different name.';
 export const unchangedRevisionFeeHeadsError =
-  'Change at least one fee head or payment schedule from the published structure before saving this revision.';
+  'Change a fee head or payment schedule, or select a newer version of an attached policy, before saving this revision.';
 
 export const structureError = (error: unknown): string => {
   const response = error as {

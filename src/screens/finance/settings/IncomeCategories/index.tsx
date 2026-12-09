@@ -10,7 +10,8 @@ import { useBoolean } from 'src/hooks/use-boolean';
 import { useSelector } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
 import { Box, Alert, Stack } from '@mui/material';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceLifecycleImpact } from '../components/FinanceLifecycleImpact';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useFinanceFormClose } from 'src/hooks/use-finance-form-close';
@@ -24,6 +25,7 @@ import {
 
 import IncomeCategoryForm from './Components/IncomeCategoryForm';
 import IncomeCategoryTable from './Components/IncomeCategoryTable';
+import { accountDeletionBlocker } from '../components/account-setting-lifecycle';
 import { FinanceSettingAddButton } from '../components/FinanceSettingAddButton';
 import { getFinanceSettingErrorMessage } from '../components/finance-setting-error';
 
@@ -75,6 +77,7 @@ const FinanceIncomeCategoriesScreen = () => {
     null
   );
   const [deleteError, setDeleteError] = useState('');
+  const deleteBlocker = accountDeletionBlocker(selectedIncomeCategory);
   const canDeleteSelectedCategory =
     access.canDelete &&
     selectedIncomeCategory?.canDelete &&
@@ -122,15 +125,7 @@ const FinanceIncomeCategoriesScreen = () => {
       {academicYearId ? (
         <IncomeCategoryTable
           onDelete={(data) => {
-            if (
-              !access.canDelete ||
-              !data.canDelete ||
-              data.isSystemCategory ||
-              data.isActive ||
-              data.isUsedInDownstream
-            ) {
-              return;
-            }
+            if (!access.canDelete || data.isSystemCategory) return;
             setDeleteError('');
             setSelectedIncomeCategory(data);
             deleteIncomeCategoryDialog.onTrue();
@@ -184,7 +179,7 @@ const FinanceIncomeCategoriesScreen = () => {
         )}
       </CustomDialog>
 
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={deleteIncomeCategoryDialog.value}
         onClose={() => {
           if (isDeleting) return;
@@ -195,17 +190,21 @@ const FinanceIncomeCategoriesScreen = () => {
         disableBackdropClick
         disableEscapeKeyDown={isDeleting}
         disableCancel={isDeleting}
-        title="Delete Income Category"
+        title="Delete Income Category?"
+        cancelText={deleteBlocker ? 'Close' : 'Cancel'}
         content={
           <Stack spacing={2}>
             <Box>
-              Delete income category <strong>{selectedIncomeCategory?.name}</strong>?
+              <strong>{selectedIncomeCategory?.name}</strong>
+              {deleteBlocker ? ' cannot be deleted yet.' : ' will be permanently removed.'}
             </Box>
+            <FinanceLifecycleImpact usages={selectedIncomeCategory?.usageAreas} blocker={deleteBlocker} />
             {deleteError && <Alert severity="error">{deleteError}</Alert>}
           </Stack>
         }
         action={
-          <LoadingButton
+          deleteBlocker ? null : <LoadingButton
+            type="button"
             startIcon={<Iconify icon="mdi:delete-outline" />}
             variant="contained"
             color="error"

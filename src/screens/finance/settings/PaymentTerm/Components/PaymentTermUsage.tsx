@@ -1,6 +1,7 @@
 import type {
   PaymentTermUsage as Usage,
   PaymentTermDefaultImpact,
+  PaymentTermListItem,
 } from 'src/redux/finance/paymentTerm';
 
 import { Box, Paper, Stack, Typography } from '@mui/material';
@@ -8,6 +9,17 @@ import CustomizableTable from 'src/components/customizabaleTable';
 
 export const assignmentNote =
   'Existing fee structures keep their assigned term. The new default applies only to new fee head assignments.';
+
+export function paymentTermUsage(term: PaymentTermListItem) {
+  const usage = term.usage;
+  return [
+    usage?.feeStructureCount
+      ? { label: 'Fee structures', count: usage.feeStructureCount }
+      : { label: 'Fee head mappings', count: term.referencedStructureCount },
+    { label: 'Fee heads', count: usage?.feeHeadCount ?? 0 },
+    { label: 'Classes', count: usage?.classCount ?? 0 },
+  ];
+}
 
 export function PaymentTermUsageSummary({ usage }: { usage: Usage }) {
   const classes = Array.from(new Set(usage.assignments.map((row) => row.className)));

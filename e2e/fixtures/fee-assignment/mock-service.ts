@@ -75,6 +75,8 @@ const restartAlreadyBilled = new URLSearchParams(window.location.search).has(
 const activateTransport = new URLSearchParams(window.location.search).has('activateTransport');
 const bulkSidebar = new URLSearchParams(window.location.search).has('bulkSidebar');
 const installmentStress = new URLSearchParams(window.location.search).has('installmentStress');
+const classDefault = new URLSearchParams(window.location.search).has('classDefault');
+const alternative = { id: 'alternative', name: 'Class 5 alternate fees', isClassDefault: false };
 
 export const candidate: AssignmentCandidate = {
   policies: policyOptions.filter((p) => p.versionId !== 'alternate-v1'),
@@ -83,6 +85,7 @@ export const candidate: AssignmentCandidate = {
   revisionNumber: 2,
   academicYearId: 'year',
   standardId: 'class',
+  isClassDefault: classDefault,
   total: 16000,
   heads: [
     {
@@ -244,6 +247,9 @@ function assignmentContext(studentId: string): AssignmentContext {
   return context;
 }
 function preview(input: AssignmentRequest): AssignmentPreview {
+  const structure = classDefault && input.standardFeeStructureId === alternative.id
+    ? alternative
+    : candidate;
   const heads = candidate.heads.map((head) => {
     const included = !head.isOptional || input.selectedOptionalFeeHeadIds.includes(head.feeHeadId);
     const effectiveAmount = head.isVariable
@@ -311,8 +317,8 @@ function preview(input: AssignmentRequest): AssignmentPreview {
       chargeEndDate: '2027-03-31',
     }),
     academicYearId: 'year',
-    structureId: candidate.id,
-    structureName: candidate.name,
+    structureId: structure.id,
+    structureName: structure.name,
     revisionNumber: 2,
     currency: 'INR',
     scheduledTotal: lines.reduce((sum, l) => sum + l.scheduledAmount, 0),
@@ -790,7 +796,12 @@ export const api = createApi({
         },
       };
     }
-    if (args.url.endsWith('/candidates')) return { data: [candidate] };
+    if (args.url.endsWith('/candidates'))
+      return {
+        data: classDefault
+          ? [candidate, { ...candidate, ...alternative }]
+          : [candidate],
+      };
     if (args.url.endsWith('/transport-sources'))
       return {
         data: [

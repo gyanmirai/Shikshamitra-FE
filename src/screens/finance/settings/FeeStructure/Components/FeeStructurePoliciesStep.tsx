@@ -48,6 +48,7 @@ interface Props {
   writable: boolean;
   viewOnly?: boolean;
   locked: boolean;
+  refundRequired?: boolean;
   busy: boolean;
   onChange: (family: StructurePolicyFamily, version: string) => void;
   onView: (family: StructurePolicyFamily) => void;
@@ -62,6 +63,7 @@ export default function FeeStructurePoliciesStep({
   writable,
   viewOnly = false,
   locked,
+  refundRequired = true,
   busy,
   onChange,
   onView,
@@ -95,7 +97,11 @@ export default function FeeStructurePoliciesStep({
                   key === 'proration' &&
                   (settings.permissions.proration === undefined ||
                     settings.permissions.prorationRead === undefined);
-                const requiredError = locked || viewOnly ? '' : structurePolicyError(candidate, key);
+                const required = key !== 'refund' || refundRequired;
+                const requiredError =
+                  locked || viewOnly || (!required && !version && !candidate.refundPolicyId)
+                    ? ''
+                    : structurePolicyError(candidate, key);
                 const requiredErrorId = `structure-${key}-policy-required`;
                 const allowed =
                   writable && !!settings.permissions[key] && !!settings.permissions[`${key}Read`];
@@ -146,7 +152,7 @@ export default function FeeStructurePoliciesStep({
                         >
                           <span>{impact.label}</span>
                           <Typography component="span" variant="caption" color="text.secondary">
-                            Required
+                            {required ? 'Required' : 'Optional'}
                           </Typography>
                         </Stack>
                       }
@@ -234,11 +240,13 @@ export default function FeeStructurePoliciesStep({
                         >
                           {version
                             ? policyName
-                            : canCreate
-                              ? `No active ${key} policy is available for this academic year.`
-                              : locked || viewOnly
-                                ? 'No policy attached'
-                                : `Choose a ${key} policy before review.`}
+                            : !required
+                              ? 'No refund policy attached'
+                              : canCreate
+                                ? `No active ${key} policy is available for this academic year.`
+                                : locked || viewOnly
+                                  ? 'No policy attached'
+                                  : `Choose a ${key} policy before review.`}
                         </Typography>
                         {version && policyMetadata?.isDefault === true && (
                           <Label color="primary">Default</Label>

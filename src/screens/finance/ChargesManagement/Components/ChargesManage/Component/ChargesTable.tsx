@@ -1,5 +1,6 @@
 'use client';
 
+import { FinanceInsights } from 'src/screens/finance/components/FinanceInsights';
 import type { IParams } from 'src/components/customizabaleTable/types';
 import type { DateRange } from 'src/components/custom-date-range-picker';
 
@@ -13,7 +14,7 @@ import CustomSelect from 'src/components/custom-select';
 import React, { useMemo, useState, useEffect } from 'react';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { Box, Tab, Tabs, Alert, Button, Typography } from '@mui/material';
+import { Box, Tab, Tabs, Alert, Stack, Button, Typography } from '@mui/material';
 import { CustomDateRangePicker } from 'src/components/custom-date-range-picker';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import FinanceListActionRow from 'src/screens/finance/components/FinanceListActionRow';
@@ -210,6 +211,7 @@ const ChargesTable = ({
   );
 
   // Table data — backend already filters by status; no client-side status filter needed
+  const chargeMetrics = TABS.map(({ label, count }) => [label, count] as const);
   const tableData = useMemo(
     () =>
       chargesData?.items?.map((item: IChargeData) => ({
@@ -292,7 +294,21 @@ const ChargesTable = ({
           </Button>
         )}
       </FinanceListFilterRow>
-      <FinanceListActionRow action={primaryAction}>
+      <FinanceListActionRow action={
+        <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
+          <FinanceInsights
+            title="Charge Insights"
+            description="Charge counts for the current academic scope and worklist filters."
+            guidance={!isReady ? 'Select a board and medium to view these insights.' : undefined}
+            error={isReady && chargesError}
+            loading={chargesFetching && !chargeCounts}
+            onRetry={refetch}
+            counts={chargeMetrics}
+            comparison={{ title: 'Charges by Workflow', counts: chargeMetrics }}
+          />
+          {primaryAction}
+        </Stack>
+      }>
         <Tabs
           variant="scrollable"
           value={tabs.value}

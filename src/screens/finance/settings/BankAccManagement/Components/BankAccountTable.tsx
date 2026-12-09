@@ -8,7 +8,11 @@ import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
+import { FinanceLifecycleImpact } from '../../components/FinanceLifecycleImpact';
+import { getFinanceSettingErrorMessage } from '../../components/finance-setting-error';
+import { accountDeactivationBlocker } from '../../components/account-setting-lifecycle';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
@@ -54,6 +58,7 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
   const statusConfirm = useBoolean();
   const [statusData, setStatusData] = useState<null | IBankAccount>(null);
   const [deactivationReason, setDeactivationReason] = useState('');
+  const [statusError, setStatusError] = useState('');
   const [historyItem, setHistoryItem] = useState<IBankAccount | null>(null);
   const historyPage = useAccountSettingHistoryPage(historyItem?.id);
   const history = useGetBankAccountVersionsQuery(historyPage.query, { skip: !historyItem || !access.canView });
@@ -61,10 +66,12 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
   const handleOpenStatusConfirm = (row: IBankAccount) => {
     setStatusData(row);
     setDeactivationReason('');
+    setStatusError('');
     statusConfirm.onTrue();
   };
 
   const nextStatus = statusData ? !statusData.isActive : false;
+  const blocker = nextStatus ? undefined : accountDeactivationBlocker(statusData);
 
   const columns: IColumn[] = useMemo(
     () => [
@@ -231,7 +238,6 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
               >
                 <Box
                   component="span"
-                  tabIndex={bank.isDefault ? 0 : undefined}
                   onClick={(event) => event.stopPropagation()}
                   sx={{ display: 'inline-flex' }}
                 >
@@ -242,7 +248,7 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
                       },
                     }}
                     size="small"
-                    disabled={!access.canChangeStatus || bank.isDefault}
+                    disabled={!access.canChangeStatus}
                     checked={bank.isActive}
                     onChange={() => handleOpenStatusConfirm(bank)}
                   />
@@ -285,7 +291,7 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
                     onClick: () => {
                       onDelete(row as IBankAccount);
                     },
-                    disabled: !access.canDelete || !(row as IBankAccount).canDelete,
+                    disabled: !access.canDelete,
                     tooltip: !access.canDelete
                       ? 'You do not have permission to delete this bank account.'
                       : (row as IBankAccount).canDelete
@@ -361,7 +367,7 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
         onServerSearch={onServerSearch}
         searchTerm={searchTerm}
       />
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={statusConfirm.value}
         icon={nextStatus ? 'info' : 'warning'}
         onClose={() => {
@@ -369,17 +375,26 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
           setStatusData(null);
           setDeactivationReason('');
         }}
-        title={nextStatus ? 'Activate Bank Account' : 'Deactivate Bank Account'}
+        cancelText={blocker ? 'Close' : 'Cancel'}
+        title={nextStatus ? 'Activate Bank Account' : 'Deactivate Bank Account?'}
         content={
           <Stack spacing={2}>
             <Typography variant="body2">
-              {nextStatus ? 'Activate' : 'Deactivate'}{' '}
+              {nextStatus && 'Activate '}
               <Box component="span" fontWeight="bold" color="text.primary">
                 {statusData?.bankName} ({statusData?.maskedAccountNumber})
               </Box>
-              ?
+              {nextStatus ? '?' : ' will be unavailable for new payment routing. Saved transactions will keep this account.'}
             </Typography>
             {!nextStatus && (
+              <FinanceLifecycleImpact
+                usages={statusData?.usageAreas}
+                blockingUsages={statusData?.deactivationBlockers}
+                blocker={blocker}
+              />
+            )}
+            {statusError && <Alert severity="error">{statusError}</Alert>}
+            {!nextStatus && !blocker && (
               <TextField
                 fullWidth
                 multiline
@@ -393,7 +408,8 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
           </Stack>
         }
         action={
-          <LoadingButton
+          blocker ? null : <LoadingButton
+            type="button"
             startIcon={<Iconify icon={nextStatus ? 'mdi:check-circle-outline' : 'mdi:cancel'} />}
             loading={isStatusLoading}
             disabled={!nextStatus && !deactivationReason.trim()}
@@ -401,7 +417,8 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
             color={nextStatus ? 'primary' : 'warning'}
             size="small"
             onClick={async () => {
-              if (!statusData) return;
+              if (!statusData || blocker || isStatusLoading) return;
+              setStatusError('');
               try {
                 await patchBankAccountStatus({
                   id: statusData.id,
@@ -417,8 +434,8 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
                 statusConfirm.onFalse();
                 setStatusData(null);
                 setDeactivationReason('');
-              } catch {
-                // Keep dialog open on error
+              } catch (error) {
+                setStatusError(getFinanceSettingErrorMessage(error, 'Could not update this bank account. Refresh the list to check its usage and retry.'));
               }
             }}
           >

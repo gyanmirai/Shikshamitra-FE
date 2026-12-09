@@ -9,7 +9,7 @@ import type {
   CustomizableTableRowProps,
 } from 'src/components/customizabaleTable/types';
 
-import { toast } from 'sonner';
+import { shikshaMitraToast } from 'src/components/toast';
 import { useSelector } from 'react-redux';
 import { useRouter } from 'next/navigation';
 import { Label } from 'src/components/label';
@@ -127,9 +127,9 @@ export default function SalaryTemplateSettings() {
     async (template: SalaryTemplate) => {
       try {
         await setDefault(template.id).unwrap();
-        toast.success(`${template.name} is now the school default.`);
+        shikshaMitraToast.success({ message: `${template.name} is now the school default.` });
       } catch {
-        toast.error('Unable to change the school default template.');
+        shikshaMitraToast.error({ message: 'Unable to change the school default template.' });
       }
     },
     [setDefault]
@@ -142,11 +142,11 @@ export default function SalaryTemplateSettings() {
         id: archiveTarget.id,
         replacementDefaultTemplateId: archiveTarget.isDefault ? replacementId : null,
       }).unwrap();
-      toast.success(`${archiveTarget.name} was archived.`);
+      shikshaMitraToast.success({ message: `${archiveTarget.name} was archived.` });
       setArchiveTarget(null);
       setReplacementId('');
     } catch {
-      toast.error('Unable to archive the salary template.');
+      shikshaMitraToast.error({ message: 'Unable to archive the salary template.' });
     }
   };
 

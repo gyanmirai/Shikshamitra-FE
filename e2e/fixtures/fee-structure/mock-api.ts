@@ -166,6 +166,18 @@ export function useGetStructureCopySourcesQuery({ classes }: any) {
 export const usePublishStructureMutation = 'publish';
 export const useReviseStructureMutation = 'revision';
 export const useDeleteClassWiseFeeStructureMutation = 'delete';
+export function useSetClassDefaultMutation() {
+  return [
+    ({ standardId, structureId }: { standardId: string; structureId: string }) => ({
+      unwrap: async () => {
+        for (const structure of fixtureClassRecords[standardId] ?? []) {
+          structure.isClassDefault = structure.id === structureId;
+        }
+      },
+    }),
+    { isLoading: false },
+  ] as const;
+}
 const installments = [
   {
     sourcePaymentTermInstallmentId: 'first',
@@ -355,6 +367,12 @@ if (new URLSearchParams(window.location.search).has('revision-name')) {
   ];
   if (new URLSearchParams(window.location.search).has('new-revision'))
     fixtureClassRecords.class = fixtureClassRecords.class.slice(0, 1);
+}
+if (new URLSearchParams(window.location.search).has('class-default')) {
+  fixtureClassRecords.class = [
+    { ...readyFixture, status: 0, isClassDefault: true },
+    { ...readyFixture, id: 'alternate', name: 'Alternate class fees', status: 0 },
+  ];
 }
 if (navigationCount > 2 && navigationCount <= 100)
   fixtureClassRecords.class = Array.from({ length: navigationCount }, (_, index) => ({

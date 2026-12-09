@@ -17,14 +17,16 @@ it(
         open
         itemName="24 Fee Category"
         itemType="Fee Category"
+        usages={['Fee structures']}
         onConfirm={onConfirm}
         onCancel={onCancel}
       />
     );
 
     const dialog = screen.getByRole('dialog', { name: 'Item is Already in Use' });
-    expect(dialog).toHaveAccessibleDescription(/24 Fee Category.*wherever this item is used/);
+    expect(dialog).toHaveAccessibleDescription(/24 Fee Category.*Fee structures.*current setting/);
     expect(within(dialog).getByText('24 Fee Category')).toBeVisible();
+    expect(within(dialog).getByText('Fee structures')).toBeVisible();
     expect(within(dialog).getByText('Do you want to continue?')).toBeVisible();
 
     const cancel = within(dialog).getByRole('button', { name: 'Cancel' });

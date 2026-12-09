@@ -40,7 +40,7 @@ const FeeConfiguration = ({ showBreadCumb = true }: { showBreadCumb?: boolean })
   );
   const { data: chargeCategoryData, isLoading: isLoadingChargeCategories } =
     useGetChargeCategoriesQuery(
-      { academicYearId: currentYear?.id, page: 1, pageSize: 100 },
+      { academicYearId: currentYear?.id, page: 1, pageSize: 100, isActive: true },
       { skip: !currentYear?.id }
     );
 
@@ -72,8 +72,16 @@ const FeeConfiguration = ({ showBreadCumb = true }: { showBreadCumb?: boolean })
   const chargeCategoryOptions = React.useMemo(() => {
     const rows =
       (chargeCategoryData as any)?.items ?? (chargeCategoryData as any)?.data?.items ?? [];
-    return rows.map((row: any) => ({ label: row.name, value: row.id }));
-  }, [chargeCategoryData]);
+    const options = rows.map((row: any) => ({ label: row.name, value: row.id }));
+    const currentId = feeConfiguration?.chargeCategoryId;
+    if (currentId && !options.some((option: { value: string }) => option.value === currentId)) {
+      options.push({
+        label: feeConfiguration.chargeCategoryName || 'Previously selected charge category',
+        value: currentId,
+      });
+    }
+    return options;
+  }, [chargeCategoryData, feeConfiguration]);
 
   const formik = useFormik({
     initialValues,
