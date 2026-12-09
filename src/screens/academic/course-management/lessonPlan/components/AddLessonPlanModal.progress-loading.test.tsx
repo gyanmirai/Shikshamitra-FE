@@ -33,12 +33,12 @@ describe('recorded chapter progress loading', () => {
     expect(
       await screen.findByRole('progressbar', { name: 'Loading recorded chapter progress' })
     ).toBeInTheDocument();
-    expect(screen.getByRole('slider')).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     expect(onSave).not.toHaveBeenCalled();
     release();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Draft' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled());
     expect(screen.getByRole('slider')).toHaveValue('30');
     unmount();
   });
@@ -58,16 +58,16 @@ describe('recorded chapter progress loading', () => {
       })
     );
     const { unmount } = renderProgressModal();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Draft' })).toBeEnabled());
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Chapter *' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled());
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Chapter' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Core Maths TWO' }));
     expect(
       await screen.findByText('Unable to load recorded chapter progress. Please retry.')
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Draft' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Draft' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled());
     expect(screen.getByRole('slider')).toHaveAttribute('min', '0');
     expect(screen.getByRole('slider')).toHaveValue('60');
     unmount();
@@ -80,7 +80,7 @@ describe('recorded chapter progress loading', () => {
     );
     const onSave = vi.fn();
     const { unmount, store } = renderProgressModal({ onSave });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Draft' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled());
     fireEvent.change(screen.getByRole('slider'), { target: { value: '40' } });
     progress = 60;
     act(() => {
@@ -88,7 +88,7 @@ describe('recorded chapter progress loading', () => {
     });
     await waitFor(() => expect(screen.getByRole('slider')).toHaveAttribute('min', '0'));
     expect(screen.getByRole('slider')).toHaveValue('60');
-    fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ plannedCompletionPercentage: 60 }),
       false

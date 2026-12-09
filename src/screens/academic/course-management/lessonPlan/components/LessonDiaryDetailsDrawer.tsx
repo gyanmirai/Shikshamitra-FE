@@ -1,11 +1,13 @@
 'use client';
 
+import { useId } from 'react';
 import Drawer from '@mui/material/Drawer';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
-import CustomTooltip from 'src/components/custom-tooltip';
+import CancelButton from 'src/components/cancel-button';
 import { Box, Stack, Typography, IconButton } from '@mui/material';
+import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import { notificationRecordId } from 'src/redux/academic-notifications/delivery-adapters';
 
 import { StatusBadge } from './LessonDiaryDetailFields';
@@ -23,10 +25,12 @@ type Props = {
 };
 
 const LessonDiaryDetailsDrawer = ({ open, plan, diary, onClose }: Props) => {
+  const titleId = useId();
   if (!plan) return null;
 
   const planStatus = plan.planStatus || plan.status || '';
-  const diaryId = open && diary?.diaryStatus === 'Submitted' ? notificationRecordId(diary.id) : undefined;
+  const diaryId =
+    open && diary?.diaryStatus === 'Submitted' ? notificationRecordId(diary.id) : undefined;
 
   return (
     <Drawer
@@ -34,20 +38,16 @@ const LessonDiaryDetailsDrawer = ({ open, plan, diary, onClose }: Props) => {
       open={open}
       onClose={onClose}
       slotProps={{
-        backdrop: {
+        paper: {
+          role: 'dialog',
+          'aria-modal': true,
+          'aria-labelledby': titleId,
           sx: {
-            bgcolor: 'rgba(15, 23, 42, 0.44)',
-            backdropFilter: 'blur(3px)',
+            width: { xs: '100%', md: 560 },
+            display: 'flex',
+            flexDirection: 'column',
+            height: '100%',
           },
-        },
-      }}
-      PaperProps={{
-        sx: {
-          width: { xs: '100%', md: 560 },
-          display: 'flex',
-          flexDirection: 'column',
-          height: '100%',
-          boxShadow: '-8px 0 24px -4px rgba(0, 0, 0, 0.08)',
         },
       }}
     >
@@ -58,56 +58,47 @@ const LessonDiaryDetailsDrawer = ({ open, plan, diary, onClose }: Props) => {
           alignItems: 'flex-start',
           justifyContent: 'space-between',
           gap: 1.5,
-          p: 2,
+          px: { xs: 2, sm: 3 },
+          py: 2,
+          flexShrink: 0,
           borderBottom: '1px solid',
           borderColor: 'divider',
           bgcolor: 'background.paper',
         }}
       >
-        <Stack spacing={1} sx={{ minWidth: 0 }}>
-          <Stack direction="row" spacing={0.75} alignItems="center">
-            <Typography variant="h6" sx={{ fontWeight: 700 }}>
-              Lesson & Diary Details
+        <Stack spacing={0.5} sx={{ minWidth: 0 }}>
+          <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap alignItems="center">
+            <Typography id={titleId} variant="h6">
+              Lesson &amp; Diary Details
             </Typography>
-            <CustomTooltip
-              title="Comprehensive overview of lesson plan details and actual teacher diary execution logs."
-              placement="right"
-              arrow
-            >
-              <Iconify
-                icon={GlobalIcons.info}
-                color="text.secondary"
-                width={16}
-                height={16}
-                sx={{ cursor: 'pointer' }}
-              />
-            </CustomTooltip>
-          </Stack>
-
-          <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-            {plan.subjectName} &mdash; {plan.chapterName}
-          </Typography>
-
-          <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
             {planStatus && <StatusBadge label="Plan" value={planStatus} />}
             <StatusBadge label="Diary" value={diary ? diary.diaryStatus : 'Pending'} />
+            <InfoTooltipIcon
+              title="Compare the planned lesson with the teacher's recorded classroom activity."
+              label="About lesson and diary details"
+            />
           </Stack>
+          <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+            {[plan.subjectName, plan.chapterName, plan.topic].filter(Boolean).join(' · ')}
+          </Typography>
         </Stack>
 
         <IconButton
+          size="small"
           aria-label="Close lesson and diary details"
           onClick={onClose}
           sx={{ color: 'text.secondary' }}
         >
-          <Iconify icon="mdi:close" />
+          <Iconify icon={GlobalIcons.cancel} />
         </IconButton>
       </Box>
 
       {/* Content wrapper with scrollbar */}
       <Scrollbar
+        fillContent
         sx={{
           flex: 1,
-          bgcolor: 'background.neutral',
+          minHeight: 0,
           '& .simplebar-content': { p: 2 },
         }}
       >
@@ -121,17 +112,19 @@ const LessonDiaryDetailsDrawer = ({ open, plan, diary, onClose }: Props) => {
       </Scrollbar>
 
       {diaryId && (
-        <Box
+        <Stack
+          direction="row"
+          spacing={1}
+          useFlexGap
+          flexWrap="wrap"
+          justifyContent="flex-end"
+          alignItems="center"
           sx={{
-            p: 2,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            flexWrap: 'wrap',
-            gap: 1,
-            borderTop: '1px solid',
+            px: { xs: 2, sm: 3 },
+            py: 1.5,
+            flexShrink: 0,
+            borderTop: 1,
             borderColor: 'divider',
-            bgcolor: 'background.paper',
           }}
         >
           <TeacherDiaryNotificationActions
@@ -139,7 +132,8 @@ const LessonDiaryDetailsDrawer = ({ open, plan, diary, onClose }: Props) => {
             diaryId={diaryId}
             teacherName={plan.teacherName}
           />
-        </Box>
+          <CancelButton buttonText="Close" onClick={onClose} />
+        </Stack>
       )}
     </Drawer>
   );

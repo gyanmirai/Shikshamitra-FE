@@ -1,7 +1,7 @@
 import type { RefObject } from 'react';
 import type { FormikProps } from 'formik';
 
-import { Box, Typography } from '@mui/material';
+import { Box } from '@mui/material';
 import CustomSelect from 'src/components/custom-select';
 
 import { LessonPlanTextInput } from '../LessonPlanTextInput';
@@ -42,13 +42,15 @@ export function InlineLessonPlanFields({
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(240px, 0.8fr) 1.2fr' },
+          gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' },
           gap: 1.5,
           alignItems: 'start',
         }}
       >
         <CustomSelect
-          label="Chapter *"
+          label="Chapter"
+          name="chapterId"
+          required
           value={formik.values.chapterId}
           options={chapterOptions}
           onChange={(value) => {
@@ -56,7 +58,7 @@ export function InlineLessonPlanFields({
             formik.setFieldError('chapterName', undefined);
             onChapterChange(String(value));
           }}
-          onBlur={formik.handleBlur}
+          onBlur={() => formik.setFieldTouched('chapterId', true)}
           inputRef={chapterInputRef}
           isLoading={isLoadingChapters}
           disabled={formik.isSubmitting}
@@ -79,8 +81,8 @@ export function InlineLessonPlanFields({
         />
       </Box>
 
-      <Box sx={{ mt: 1.5 }}>
-        {formik.values.chapterId ? (
+      {formik.values.chapterId && (
+        <Box sx={{ mt: 2 }}>
           <ChapterCompletionSlider
             value={completion.target}
             minimum={completion.minimum}
@@ -92,23 +94,8 @@ export function InlineLessonPlanFields({
               formik.setFieldValue('plannedCompletionPercentage', value);
             }}
           />
-        ) : (
-          <Box
-            sx={{
-              p: 1.5,
-              border: 1,
-              borderStyle: 'dashed',
-              borderColor: 'divider',
-              borderRadius: 1.5,
-              bgcolor: 'background.paper',
-            }}
-          >
-            <Typography variant="body2" color="text.secondary">
-              Select a chapter to set its target completion percentage.
-            </Typography>
-          </Box>
-        )}
-      </Box>
+        </Box>
+      )}
     </>
   );
 }

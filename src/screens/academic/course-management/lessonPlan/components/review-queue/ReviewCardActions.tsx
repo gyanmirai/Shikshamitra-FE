@@ -4,7 +4,6 @@ import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import LoadingButton from '@mui/lab/LoadingButton';
 
 type ReviewCardActionsProps = {
   status: string;
@@ -51,44 +50,44 @@ export const ReviewCardActions = ({
             startIcon={<Iconify icon={GlobalIcons.eye} width={16} />}
             onClick={onViewDetails}
           >
-            View
+            View details
           </Button>
         )}
 
         {isPending && canReview && (
           <>
-            <LoadingButton
+            <Button
               size="small"
               variant="outlined"
               color="error"
               loading={isRejecting}
               disabled={isReviewActionLoading && !isRejecting}
-              startIcon={<Iconify icon="mdi:close" width={16} />}
+              startIcon={<Iconify icon={GlobalIcons.rejectDecision} width={16} />}
               onClick={onReject}
             >
               Reject
-            </LoadingButton>
-            <LoadingButton
+            </Button>
+            <Button
               size="small"
               variant="outlined"
               color="warning"
               loading={isRequesting}
               disabled={isReviewActionLoading && !isRequesting}
-              startIcon={<Iconify icon="mdi:swap-horizontal" width={16} />}
+              startIcon={<Iconify icon={GlobalIcons.edit} width={16} />}
               onClick={onRequestChanges}
             >
               Request changes
-            </LoadingButton>
-            <LoadingButton
+            </Button>
+            <Button
               size="small"
               variant="contained"
               loading={isApproving}
               disabled={isReviewActionLoading && !isApproving}
-              startIcon={<Iconify icon="mdi:check" width={16} />}
+              startIcon={<Iconify icon={GlobalIcons.approveDecision} width={16} />}
               onClick={onApprove}
             >
               Approve
-            </LoadingButton>
+            </Button>
           </>
         )}
       </Stack>

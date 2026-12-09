@@ -19,7 +19,7 @@ vi.hoisted(() => {
 beforeEach(prepareProgressNetwork);
 
 describe('lesson-plan completion minimum', () => {
-  it.each(['Draft', 'Submit'])(
+  it.each(['Save draft', 'Submit'])(
     'prevents regression and saves the visible minimum via %s',
     async (action) => {
       mswServer.use(
@@ -58,17 +58,18 @@ describe('lesson-plan completion minimum', () => {
       )
     );
     const { unmount } = renderProgressModal();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Draft' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled());
     const slider = screen.getByRole('slider');
     fireEvent.change(slider, { target: { value: '40' } });
     fireEvent.change(screen.getByLabelText('Topic *'), { target: { value: 'A different topic' } });
     fireEvent.blur(screen.getByLabelText('Topic *'));
     expect(slider).toHaveValue('40');
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Chapter *' }));
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Chapter' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Core Maths TWO' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Draft' })).toBeEnabled());
-    expect(slider).toHaveAttribute('min', '0');
-    expect(slider).toHaveValue('0');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled());
+    const chapterSlider = screen.getByRole('slider');
+    expect(chapterSlider).toHaveAttribute('min', '0');
+    expect(chapterSlider).toHaveValue('0');
     unmount();
   });
 
@@ -86,9 +87,9 @@ describe('lesson-plan completion minimum', () => {
         plannedCompletionPercentage: 20,
       } as unknown as LessonPlanRow,
     });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Draft' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled());
     expect(screen.getByRole('slider')).toHaveAttribute('min', '0');
-    fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ plannedCompletionPercentage: 33 }),
       false

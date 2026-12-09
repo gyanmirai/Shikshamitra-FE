@@ -25,7 +25,7 @@ describe('add lesson plan presentation', () => {
   it('removes quick templates and renders the complete timetable context as information', async () => {
     renderProgressModal();
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Draft' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled());
     expect(screen.queryByText('Quick Template')).not.toBeInTheDocument();
 
     const context = screen.getByLabelText('Selected schedule context');
@@ -46,11 +46,11 @@ describe('add lesson plan presentation', () => {
     const onSave = vi.fn();
     renderProgressModal({ onSave });
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Draft' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled());
     expect(screen.queryByRole('combobox', { name: 'Teaching Methods' })).not.toBeInTheDocument();
     expect(screen.queryByText('Teaching Method')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
 
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -61,8 +61,8 @@ describe('add lesson plan presentation', () => {
   });
 
   it.each([
-    ['Draft', 'Submit'],
-    ['Submit', 'Draft'],
+    ['Save draft', 'Submit'],
+    ['Submit', 'Save draft'],
   ])('shows progress only on the selected %s action', async (activeLabel, siblingLabel) => {
     let finishSave: () => void = () => {};
     const onSave = vi.fn(

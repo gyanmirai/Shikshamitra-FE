@@ -29,21 +29,21 @@ export function getReviewQueueTableActions(
       {
         id: 'approve',
         label: 'Approve',
-        icon: 'solar:check-circle-bold',
+        icon: GlobalIcons.approveDecision,
         color: 'success.main',
         onClick: options.onApprove,
       },
       {
         id: 'request-changes',
         label: 'Request changes',
-        icon: 'solar:alt-arrow-right-bold',
+        icon: GlobalIcons.edit,
         color: 'warning.main',
         onClick: options.onRequestChanges,
       },
       {
         id: 'reject',
         label: 'Reject',
-        icon: 'solar:close-circle-bold',
+        icon: GlobalIcons.rejectDecision,
         color: 'error.main',
         onClick: options.onReject,
       }

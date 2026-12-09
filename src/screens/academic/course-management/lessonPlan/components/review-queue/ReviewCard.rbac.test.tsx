@@ -34,7 +34,7 @@ describe('ReviewCard reviewer actions', () => {
       />
     );
 
-    expect(screen.getByRole('button', { name: 'View' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'View details' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Revise' })).not.toBeInTheDocument();
     expect(screen.getByText('Lesson Plan')).toBeInTheDocument();
     expect(screen.getByText('Class 12-A')).toBeInTheDocument();

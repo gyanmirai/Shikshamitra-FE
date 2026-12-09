@@ -2,10 +2,8 @@
 
 import type { Dayjs } from 'dayjs';
 
-import dayjs from 'dayjs';
-import { varAlpha } from 'src/theme/styles';
-import { Iconify } from 'src/components/iconify';
-import { Box, Card, Alert, Stack, Paper, Button, Typography } from '@mui/material';
+import { Card, Alert, Stack, Button } from '@mui/material';
+import { EmptyContent } from 'src/components/empty-content';
 
 import { TimelineTrack } from './timeline/TimelineTrack';
 import { TimelineSkeleton } from './timeline/TimelineSkeleton';
@@ -63,7 +61,6 @@ const DailyTimelineTab = ({
     sx={{
       p: { xs: 1.25, sm: 2 },
       flex: '1 0 auto',
-      minHeight: '100%',
       display: 'flex',
       flexDirection: 'column',
       bgcolor: 'background.paper',
@@ -82,7 +79,7 @@ const DailyTimelineTab = ({
         severity="error"
         action={
           onRetry && (
-            <Button color="inherit" onClick={onRetry}>
+            <Button size="small" color="inherit" onClick={onRetry}>
               Retry
             </Button>
           )
@@ -91,61 +88,10 @@ const DailyTimelineTab = ({
         Failed to load lesson details. Please try again.
       </Alert>
     ) : slots.length === 0 ? (
-      /* Empty State */
-      <Paper
-        variant="outlined"
-        sx={{
-          flex: 1,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          py: 7,
-          px: 3,
-          borderRadius: 1.5,
-          borderStyle: 'dashed',
-          bgcolor: 'background.neutral',
-          textAlign: 'center',
-        }}
-      >
-        <Box
-          sx={{
-            width: 56,
-            height: 56,
-            borderRadius: '50%',
-            bgcolor: (t) => varAlpha(t.vars.palette.primary.mainChannel, 0.1),
-            color: 'primary.main',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            mb: 1.5,
-          }}
-        >
-          <Iconify icon="solar:calendar-minimalistic-bold" width={32} />
-        </Box>
-
-        <Typography variant="subtitle1" fontWeight={800} color="text.primary">
-          No Lessons Scheduled for Today
-        </Typography>
-
-        <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 400, mt: 0.5, mb: 2 }}>
-          No teaching periods are assigned for {selectedDate.format('dddd, DD MMMM YYYY')}. Select
-          another date above or create a lesson plan.
-        </Typography>
-
-        <Stack direction="row" spacing={1.5} alignItems="center">
-          <Button
-            variant="outlined"
-            color="inherit"
-            size="small"
-            startIcon={<Iconify icon="solar:calendar-bold" width={16} />}
-            onClick={() => onChangeDate(dayjs())}
-            sx={{ fontWeight: 600 }}
-          >
-            Go to Today
-          </Button>
-        </Stack>
-      </Paper>
+      <EmptyContent
+        title="No Lessons Scheduled"
+        description={`No teaching periods are assigned for ${selectedDate.format('dddd, DD MMMM YYYY')}. Choose another date to check its timetable.`}
+      />
     ) : (
       /* Full-Width Timeline Layout */
       <Stack spacing={1.25} sx={{ flex: 1 }}>

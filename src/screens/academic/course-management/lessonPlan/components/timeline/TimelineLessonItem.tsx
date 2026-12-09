@@ -5,6 +5,7 @@ import type { Dayjs } from 'dayjs';
 import React from 'react';
 import { varAlpha } from 'src/theme/styles';
 import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import {
@@ -104,9 +105,7 @@ export const TimelineLessonItem: React.FC<Props> = ({
 
   const subjectText = slot.subjectName || plan?.subjectName || 'Subject';
   const chapterText = plan?.chapterName || '';
-  const classText = `Grade ${slot.standardName || ''}${
-    slot.divisionName ? `-${slot.divisionName}` : ''
-  }`;
+  const classText = [slot.standardName, slot.divisionName].filter(Boolean).join('-');
   const periodText = slot.periodName || (isManualSlot ? 'Manual' : 'Period');
   const timeText = slot.startTime && slot.endTime ? `${slot.startTime} – ${slot.endTime}` : '';
 
@@ -139,17 +138,14 @@ export const TimelineLessonItem: React.FC<Props> = ({
         transition: (theme) =>
           theme.transitions.create(['border-color', 'box-shadow'], { duration: 150 }),
         position: 'relative',
-        bgcolor:
-          !hasPlan && !inlineCreate.value
-            ? 'background.neutral'
-            : isNow
-              ? (t) => varAlpha(t.vars.palette.info.mainChannel, 0.04)
-              : 'background.paper',
-        border: (t) => {
-          if (inlineCreate.value) return `1px solid ${t.palette.primary.main}`;
-          return isNow ? `1px solid ${t.palette.info.main}` : `1px solid ${t.palette.divider}`;
-        },
-        boxShadow: isNow || inlineCreate.value ? 'var(--shadows-2)' : 'none',
+        bgcolor: !hasPlan
+          ? 'background.neutral'
+          : isNow
+            ? (t) => varAlpha(t.vars.palette.info.mainChannel, 0.04)
+            : 'background.paper',
+        border: (t) =>
+          isNow ? `1px solid ${t.palette.info.main}` : `1px solid ${t.palette.divider}`,
+        boxShadow: isNow ? 'var(--shadows-2)' : 'none',
         '&:hover': {
           borderColor: isNow ? 'info.main' : 'primary.main',
           boxShadow: 'var(--shadows-2)',
@@ -303,7 +299,7 @@ export const TimelineLessonItem: React.FC<Props> = ({
                 <Typography variant="caption" color="text.disabled">
                   •
                 </Typography>
-                <Typography variant="caption" color="text.disabled" fontStyle="italic">
+                <Typography variant="caption" color="text.secondary">
                   {slot.isPlanCreationBlocked
                     ? 'Period unavailable for lesson planning'
                     : 'No lesson plan assigned to this slot'}
@@ -374,11 +370,11 @@ export const TimelineLessonItem: React.FC<Props> = ({
                     variant="outlined"
                     size="small"
                     color="inherit"
-                    startIcon={<Iconify icon="solar:eye-bold" width={15} />}
+                    startIcon={<Iconify icon={GlobalIcons.eye} width={15} />}
                     onClick={() => onViewDetails(normalizedPlan)}
                     sx={actionButtonSx}
                   >
-                    View
+                    View details
                   </Button>
                   {onCreateHomework && (
                     <Button
@@ -389,7 +385,7 @@ export const TimelineLessonItem: React.FC<Props> = ({
                       onClick={() => onCreateHomework(normalizedPlan)}
                       sx={actionButtonSx}
                     >
-                      Homework
+                      Create homework
                     </Button>
                   )}
                 </>
@@ -402,11 +398,11 @@ export const TimelineLessonItem: React.FC<Props> = ({
                       variant="outlined"
                       size="small"
                       color="inherit"
-                      startIcon={<Iconify icon="solar:notebook-bookmark-bold" width={15} />}
+                      startIcon={<Iconify icon={GlobalIcons.notebook} width={15} />}
                       onClick={() => normalizedPlan && onSubmitDiary(normalizedPlan)}
                       sx={actionButtonSx}
                     >
-                      Record Diary
+                      Add diary notes
                     </Button>
                   )}
                   <Button
@@ -414,22 +410,22 @@ export const TimelineLessonItem: React.FC<Props> = ({
                     variant="outlined"
                     size="small"
                     color="inherit"
-                    startIcon={<Iconify icon="solar:eye-bold" width={15} />}
+                    startIcon={<Iconify icon={GlobalIcons.eye} width={15} />}
                     onClick={() => onViewDetails(normalizedPlan)}
                     sx={actionButtonSx}
                   >
-                    View
+                    View details
                   </Button>
                   {canEditPlan && (
                     <Button
                       variant="outlined"
                       size="small"
                       color="inherit"
-                      startIcon={<Iconify icon="solar:pen-bold" width={15} />}
+                      startIcon={<Iconify icon={GlobalIcons.edit} width={15} />}
                       onClick={() => onEditLesson(normalizedPlan)}
                       sx={actionButtonSx}
                     >
-                      Edit
+                      Edit plan
                     </Button>
                   )}
                 </>
@@ -442,11 +438,11 @@ export const TimelineLessonItem: React.FC<Props> = ({
                       variant="outlined"
                       size="small"
                       color="inherit"
-                      startIcon={<Iconify icon="solar:notebook-bookmark-bold" width={15} />}
+                      startIcon={<Iconify icon={GlobalIcons.notebook} width={15} />}
                       onClick={() => normalizedPlan && onSubmitDiary(normalizedPlan)}
                       sx={actionButtonSx}
                     >
-                      Record Diary
+                      Add diary notes
                     </Button>
                   )}
                   <Button
@@ -454,11 +450,11 @@ export const TimelineLessonItem: React.FC<Props> = ({
                     variant="outlined"
                     size="small"
                     color="inherit"
-                    startIcon={<Iconify icon="solar:eye-bold" width={15} />}
+                    startIcon={<Iconify icon={GlobalIcons.eye} width={15} />}
                     onClick={() => onViewDetails(normalizedPlan)}
                     sx={actionButtonSx}
                   >
-                    View
+                    View details
                   </Button>
                   {onCreateHomework && (
                     <Button
@@ -469,7 +465,7 @@ export const TimelineLessonItem: React.FC<Props> = ({
                       onClick={() => onCreateHomework(normalizedPlan)}
                       sx={actionButtonSx}
                     >
-                      Homework
+                      Create homework
                     </Button>
                   )}
                 </>
@@ -482,21 +478,21 @@ export const TimelineLessonItem: React.FC<Props> = ({
                     variant="outlined"
                     size="small"
                     color="inherit"
-                    startIcon={<Iconify icon="solar:eye-bold" width={15} />}
+                    startIcon={<Iconify icon={GlobalIcons.eye} width={15} />}
                     onClick={() => onViewDetails(normalizedPlan)}
                     sx={actionButtonSx}
                   >
-                    View
+                    View details
                   </Button>
                   <Button
                     variant="outlined"
                     size="small"
                     color="inherit"
-                    startIcon={<Iconify icon="solar:pen-bold" width={15} />}
+                    startIcon={<Iconify icon={GlobalIcons.edit} width={15} />}
                     onClick={() => onEditLesson(normalizedPlan)}
                     sx={actionButtonSx}
                   >
-                    Edit
+                    Edit plan
                   </Button>
                   <Tooltip title="Edit and save changes before resubmitting." arrow>
                     <Box component="span">
@@ -505,7 +501,7 @@ export const TimelineLessonItem: React.FC<Props> = ({
                         size="small"
                         color="inherit"
                         disabled
-                        startIcon={<Iconify icon="solar:plain-bold" width={15} />}
+                        startIcon={<Iconify icon={GlobalIcons.submit} width={15} />}
                         sx={actionButtonSx}
                       >
                         Submit
@@ -521,17 +517,17 @@ export const TimelineLessonItem: React.FC<Props> = ({
                     variant="outlined"
                     size="small"
                     color="inherit"
-                    startIcon={<Iconify icon="solar:eye-bold" width={15} />}
+                    startIcon={<Iconify icon={GlobalIcons.eye} width={15} />}
                     onClick={() => onViewDetails(normalizedPlan)}
                     sx={actionButtonSx}
                   >
-                    View
+                    View details
                   </Button>
                   <Button
                     variant="outlined"
                     size="small"
                     color="inherit"
-                    startIcon={<Iconify icon="mdi:plus" width={15} />}
+                    startIcon={<Iconify icon={GlobalIcons.addIcon} width={15} />}
                     onClick={() =>
                       onAddLesson(selectedDate, {
                         timetableSlotId: slot.timetableSlotId,
@@ -546,7 +542,7 @@ export const TimelineLessonItem: React.FC<Props> = ({
                     }
                     sx={actionButtonSx}
                   >
-                    Create New Plan
+                    Create lesson plan
                   </Button>
                 </>
               )}
@@ -557,11 +553,11 @@ export const TimelineLessonItem: React.FC<Props> = ({
                   variant="outlined"
                   size="small"
                   color="inherit"
-                  startIcon={<Iconify icon="solar:eye-bold" width={15} />}
+                  startIcon={<Iconify icon={GlobalIcons.eye} width={15} />}
                   onClick={() => onViewDetails(normalizedPlan)}
                   sx={actionButtonSx}
                 >
-                  View
+                  View details
                 </Button>
               )}
 
@@ -572,17 +568,17 @@ export const TimelineLessonItem: React.FC<Props> = ({
                     variant="outlined"
                     size="small"
                     color="inherit"
-                    startIcon={<Iconify icon="solar:pen-bold" width={15} />}
+                    startIcon={<Iconify icon={GlobalIcons.edit} width={15} />}
                     onClick={() => onEditLesson(normalizedPlan)}
                     sx={actionButtonSx}
                   >
-                    Edit
+                    Edit plan
                   </Button>
                   <Button
                     variant="outlined"
                     size="small"
                     color="inherit"
-                    startIcon={<Iconify icon="solar:plain-bold" width={15} />}
+                    startIcon={<Iconify icon={GlobalIcons.submit} width={15} />}
                     onClick={() => onSubmitPlan(plan.id || plan.Id)}
                     sx={actionButtonSx}
                   >
@@ -597,22 +593,22 @@ export const TimelineLessonItem: React.FC<Props> = ({
                     variant="outlined"
                     size="small"
                     color="inherit"
-                    startIcon={<Iconify icon="solar:eye-bold" width={15} />}
+                    startIcon={<Iconify icon={GlobalIcons.eye} width={15} />}
                     onClick={() => onViewDetails(normalizedPlan)}
                     sx={actionButtonSx}
                   >
-                    View
+                    View details
                   </Button>
                   {canEditPlan && (
                     <Button
                       variant="outlined"
                       size="small"
                       color="inherit"
-                      startIcon={<Iconify icon="solar:pen-bold" width={15} />}
+                      startIcon={<Iconify icon={GlobalIcons.edit} width={15} />}
                       onClick={() => onEditLesson(normalizedPlan)}
                       sx={actionButtonSx}
                     >
-                      Edit
+                      Edit plan
                     </Button>
                   )}
                 </>
@@ -621,13 +617,12 @@ export const TimelineLessonItem: React.FC<Props> = ({
           ) : (
             /* Unplanned Slot State (NO "No Plan" badge, just clean Create Plan button) */
             canManage &&
-            !inlineCreate.value && (
+            !slot.isPlanCreationBlocked && (
               <Button
                 size="small"
-                startIcon={<Iconify icon="mdi:plus" width={15} />}
-                disabled={slot.isPlanCreationBlocked}
+                startIcon={<Iconify icon={GlobalIcons.addIcon} width={15} />}
                 variant="contained"
-                aria-expanded={false}
+                aria-haspopup={onCreateLesson ? 'dialog' : undefined}
                 onClick={() => {
                   if (onCreateLesson) {
                     inlineCreate.onTrue();
@@ -644,9 +639,8 @@ export const TimelineLessonItem: React.FC<Props> = ({
                     subjectId: slot.subjectId,
                   });
                 }}
-                sx={{ minHeight: 44 }}
               >
-                {slot.isPlanCreationBlocked ? 'On Leave' : 'Create Plan'}
+                Create lesson plan
               </Button>
             )
           )}

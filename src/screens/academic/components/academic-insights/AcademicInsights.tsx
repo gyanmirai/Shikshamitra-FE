@@ -61,15 +61,17 @@ export function AcademicInsights({
         anchor="right"
         open={isOpen}
         onClose={closeDrawer}
-        PaperProps={{
-          id: drawerId,
-          role: 'dialog',
-          'aria-modal': true,
-          'aria-labelledby': titleId,
-          sx: {
-            width: { xs: 1, sm: 560 },
-            maxWidth: 1,
-            bgcolor: 'background.default',
+        slotProps={{
+          paper: {
+            id: drawerId,
+            role: 'dialog',
+            'aria-modal': true,
+            'aria-labelledby': titleId,
+            sx: {
+              width: { xs: 1, sm: 560 },
+              maxWidth: 1,
+              bgcolor: 'background.default',
+            },
           },
         }}
       >
@@ -91,7 +93,9 @@ export function AcademicInsights({
           </Box>
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Stack direction="row" alignItems="center" spacing={0.5}>
-              <Typography id={titleId} variant="h6">{title}</Typography>
+              <Typography id={titleId} variant="h6">
+                {title}
+              </Typography>
               <CustomTooltip title={description} placement="right" arrow>
                 <IconButton size="small" aria-label={`About ${title}`}>
                   <Iconify icon="lucide:info" width={18} color="info.main" />
