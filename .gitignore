@@ -25,6 +25,7 @@ public/fonts/NotoSansGujarati-Regular.ttf
 public/fonts/NotoSansGujarati-Bold.ttf
 
 # production
+/public/documentation.html
 .next
 .agent/
 .agents/*

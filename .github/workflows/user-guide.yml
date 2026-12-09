@@ -19,13 +19,11 @@ jobs:
         with:
           node-version: 24
       - name: Check documentation impact
-        id: guide
         env:
           PUSH_BASE: ${{ github.event.before }}
           PUSH_HEAD: ${{ github.sha }}
         run: node .agents/skills/shikshamitra-user-guide/scripts/user-guide.mjs check "$PUSH_BASE" "$PUSH_HEAD"
       - name: Render and check the user guide
-        if: steps.guide.outputs.rebuild == 'true'
         run: |
           node --test .agents/skills/shikshamitra-user-guide/scripts/user-guide.test.mjs
           export NODE_PATH="$RUNNER_TEMP/user-guide-tools/node_modules"
@@ -34,8 +32,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/user-guide-tools" --no-package-lock --no-audit --no-fund "playwright@$playwright_version" "pdfjs-dist@$pdfjs_version"
           "$NODE_PATH/.bin/playwright" install --with-deps chromium
           node .agents/skills/shikshamitra-user-guide/scripts/user-guide.mjs build "$RUNNER_TEMP/user-guide/documentation.html"
-      - name: Upload the updated guide
-        if: steps.guide.outputs.rebuild == 'true'
+      - name: Upload the guide for deployment
         uses: actions/upload-artifact@v4
         with:
           name: shikshamitra-user-guide
