@@ -140,6 +140,7 @@ export default function AdmissionApplicationDetailScreen({
   const [registrationToolbar, setRegistrationToolbar] = useState<HTMLDivElement | null>(null);
   const [registrationStatus, setRegistrationStatus] = useState<HTMLDivElement | null>(null);
   const [stageHeaderActions, setStageHeaderActions] = useState<HTMLFieldSetElement | null>(null);
+  const [paymentStageActions, setPaymentStageActions] = useState<HTMLDivElement | null>(null);
   const registrationAnswers = useRef<HTMLDivElement>(null);
   const [reviewedHandIn, setReviewedHandIn] = useState<string | null>(null);
   const [decisionDraftDirty, setDecisionDraftDirty] = useState(false);
@@ -785,6 +786,9 @@ export default function AdmissionApplicationDetailScreen({
         documentHeaderActions={documentStageWorkspace ? stageHeaderActions : undefined}
         assessmentHeaderActions={assessmentStageWorkspace ? stageHeaderActions : undefined}
         paymentHeaderActions={completedPaymentStage ? stageHeaderActions : undefined}
+        paymentStageActions={
+          paymentWorkspace && !completedPaymentStage ? paymentStageActions : undefined
+        }
         showStageTitle={false}
         canAdvance={detail.canAdvance && canLeaveFeeEditor && !historical && selectedCurrentStage}
         advancing={detail.advanceState.isLoading}
@@ -886,6 +890,17 @@ export default function AdmissionApplicationDetailScreen({
               </Typography>
             )}
           </>
+        }
+        actions={
+          paymentWorkspace && !completedPaymentStage ? (
+            <Stack
+              ref={setPaymentStageActions}
+              direction="row"
+              alignItems="center"
+              spacing={1}
+              sx={{ minWidth: 0, '&:empty': { display: 'none' } }}
+            />
+          ) : undefined
         }
       >
         {historical && !stageIsForm && !completedPaymentStage && selectedStage.completionReason && (

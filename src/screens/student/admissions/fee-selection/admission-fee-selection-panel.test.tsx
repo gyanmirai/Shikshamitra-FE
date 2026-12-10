@@ -611,6 +611,38 @@ describe('AdmissionFeeSelectionPanel', () => {
     }
   });
 
+  it('places active Payment information and refresh controls in the stage heading', () => {
+    setRead(selected);
+    const headingActions = document.body.appendChild(document.createElement('div'));
+    try {
+      const view = renderPanel({
+        compact: true,
+        showStageTitle: false,
+        stageHeadingActions: headingActions,
+      });
+
+      const actions = within(headingActions).getByRole('group', {
+        name: 'Payment stage actions',
+      });
+      expect(
+        within(actions).getByRole('button', { name: 'Fee Structure Information' })
+      ).toBeVisible();
+      const refresh = within(actions).getByRole('button', { name: 'Refresh' });
+      expect(refresh).toBeVisible();
+      expect(
+        within(view.container).queryByRole('button', { name: /^Refresh$/ })
+      ).not.toBeInTheDocument();
+      expect(
+        within(view.container).queryByLabelText('Fee Structure Information')
+      ).not.toBeInTheDocument();
+
+      fireEvent.click(refresh);
+      expect(mocks.refetch).toHaveBeenCalledOnce();
+    } finally {
+      headingActions.remove();
+    }
+  });
+
   it('uses a section skeleton during refresh and recovers a failed cached selection through Refresh', async () => {
     setRead(selected, { isFetching: true });
     const view = renderPanel({ compact: true });

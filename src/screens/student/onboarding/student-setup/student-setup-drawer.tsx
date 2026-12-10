@@ -7,10 +7,10 @@ import type {
 } from 'src/redux/student/onboarding/student-onboarding-types';
 
 import Link from 'next/link';
-import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
 import { useTabs } from 'src/hooks/use-tabs';
 import { Label } from 'src/components/label';
+import { LoadingButton } from 'src/components/loading-button';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
@@ -1234,6 +1234,7 @@ export default function StudentSetupDrawer({
                     size="small"
                     startIcon={<Iconify icon={primaryAction.icon} width={18} />}
                     loading={primaryActionLoading}
+                    loadingPosition="start"
                     disabled={credentialsBusy || !canRunPrimaryAction}
                     onClick={() => {
                       if (canOpenActivation) {

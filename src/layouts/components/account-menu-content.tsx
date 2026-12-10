@@ -71,7 +71,17 @@ export function AccountMenuContent({
       <Divider />
       <MenuList
         aria-label="Account actions"
-        sx={{ p: 1, '& .MuiMenuItem-root': { gap: 1.5, minHeight: 48, borderRadius: 1 } }}
+        sx={{
+          p: 1,
+          '& .MuiMenuItem-root': {
+            boxSizing: 'border-box',
+            height: 48,
+            minHeight: 48,
+            gap: 1.5,
+            borderRadius: 1,
+            whiteSpace: 'nowrap',
+          },
+        }}
       >
         {onMyLibrary && (
           <MenuItem onClick={onMyLibrary}>
@@ -118,7 +128,7 @@ export function AccountMenuContent({
           Change Password
         </MenuItem>
       </MenuList>
-      <Box sx={{ px: 1, pb: 1 }}>
+      <Box sx={{ px: 1, pt: 0.5, pb: 1 }}>
         <SignOutButton
           onClose={onClose}
           variant="text"
@@ -127,7 +137,11 @@ export function AccountMenuContent({
           sx={{
             justifyContent: 'flex-start',
             px: 2,
+            boxSizing: 'border-box',
+            height: 48,
             minHeight: 48,
+            flexShrink: 0,
+            whiteSpace: 'nowrap',
             color: 'error.dark',
             [stylesMode.dark]: { color: 'error.light' },
             '& .MuiButton-startIcon': { mr: 1.5 },

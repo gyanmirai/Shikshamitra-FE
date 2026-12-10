@@ -171,7 +171,7 @@ export function HeaderBase({
                 fontWeight={600}
                 noWrap
                 title={schoolName}
-                sx={{ minWidth: 0, display: { xs: 'none', sm: 'block' } }}
+                sx={{ ml: 1.5, minWidth: 0, display: { xs: 'none', sm: 'block' } }}
               >
                 {schoolName}
               </Typography>

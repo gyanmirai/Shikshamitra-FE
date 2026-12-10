@@ -22,6 +22,7 @@ type Props = {
   compact?: boolean;
   showStageTitle?: boolean;
   headerActions?: HTMLElement | null;
+  stageHeadingActions?: HTMLElement | null;
   readOnly?: boolean;
   showCompletionAction?: boolean;
   onReadinessChange?: ApplicationStageReadinessHandler;
@@ -39,6 +40,7 @@ export function ApplicationPaymentStage({
   compact = false,
   showStageTitle = true,
   headerActions,
+  stageHeadingActions,
   readOnly = false,
   showCompletionAction = true,
   onReadinessChange,
@@ -69,6 +71,7 @@ export function ApplicationPaymentStage({
         compact={compact}
         showStageTitle={showStageTitle}
         headerActions={headerActions}
+        stageHeadingActions={stageHeadingActions}
         readOnly={readOnly}
         canContinue={canAdvance && !feeEditor.blocked}
         completionStageId={stage.id}

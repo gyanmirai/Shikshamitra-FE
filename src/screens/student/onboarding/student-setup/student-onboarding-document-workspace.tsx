@@ -1,6 +1,7 @@
 'use client';
 
 import type { IColumn } from 'src/components/customizabaleTable/types';
+import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots-actions';
 import type { DocumentAction } from 'src/screens/student/admissions/document-verification/document-action-model';
 import type { useDocumentPermissions } from 'src/screens/student/admissions/document-verification/use-document-permissions';
 import type {
@@ -126,52 +127,63 @@ function DocumentWorkspaceActions({
       });
     }
   };
-  const unavailable = !file
-    ? 'No uploaded copy is available.'
-    : 'Document access is not available.';
+  const actions: AdaptiveThreeDotsAction[] = [];
+  if (allowed) {
+    actions.push(
+      {
+        id: 'view',
+        icon: 'mdi:eye-outline',
+        label: `View ${requirement.name}`,
+        tooltip: `View ${requirement.name}`,
+        onClick: onView,
+      },
+      {
+        id: 'download',
+        icon: 'mdi:download',
+        label: `Download ${requirement.name}`,
+        tooltip: `Download ${requirement.name}`,
+        loading: downloading,
+        onClick: downloadFile,
+      }
+    );
+  }
+  if (writes.includes('upload')) {
+    actions.push({
+      id: 'upload',
+      icon: actionIcons.upload,
+      label: actionLabels.upload,
+      disabled,
+      tooltip: disabled ? 'Wait for the current operation to finish.' : undefined,
+      onClick: () => onAction('upload', requirement),
+    });
+  }
+  if (permissions.view && requirement.evidence.length > 0) {
+    actions.push({
+      id: 'history',
+      icon: 'mdi:history',
+      label: 'Document History',
+      tooltip: 'Document History',
+      onClick: onHistory,
+    });
+  }
+  actions.push(
+    ...writes
+      .filter((action) => action !== 'upload')
+      .map((action) => ({
+        id: action,
+        icon: actionIcons[action],
+        label: actionLabels[action],
+        disabled,
+        tooltip: disabled ? 'Wait for the current operation to finish.' : undefined,
+        onClick: () => onAction(action, requirement),
+      }))
+  );
   return (
     <AdaptiveThreeDotsActions
       directActionLimit={3}
+      mobileDirectActionLimit={3}
       collapseOnOverflow={false}
-      actions={[
-        {
-          id: 'view',
-          icon: 'mdi:eye-outline',
-          label: allowed ? `View ${requirement.name}` : `View ${requirement.name}: ${unavailable}`,
-          tooltip: allowed ? `View ${requirement.name}` : unavailable,
-          disabled: !allowed,
-          onClick: onView,
-        },
-        {
-          id: 'download',
-          icon: 'mdi:download',
-          label: `Download ${requirement.name}`,
-          tooltip: allowed ? `Download ${requirement.name}` : unavailable,
-          disabled: !allowed,
-          loading: downloading,
-          onClick: downloadFile,
-        },
-        {
-          id: 'history',
-          icon: 'mdi:history',
-          label: `History for ${requirement.name}`,
-          tooltip: !permissions.view
-            ? 'Document history access is not available.'
-            : requirement.evidence.length
-              ? `History for ${requirement.name}`
-              : 'No document history yet.',
-          disabled: !permissions.view || !requirement.evidence.length,
-          onClick: onHistory,
-        },
-        ...writes.map((action) => ({
-          id: action,
-          icon: actionIcons[action],
-          label: actionLabels[action],
-          disabled,
-          tooltip: disabled ? 'Wait for the current operation to finish.' : undefined,
-          onClick: () => onAction(action, requirement),
-        })),
-      ]}
+      actions={actions}
       moreLabel={`More actions for ${requirement.name}`}
       sx={{ justifyContent: 'flex-start', gap: 0.5 }}
     />
@@ -215,11 +227,9 @@ export function StudentOnboardingDocumentWorkspace({
   const selected = visible.find((item) => item.code === previewCode);
   const file = selected && getDocumentTableFile(selected);
   const showPreview = selected && file?.canDownload && permissions.view && permissions.download;
+  const canAcceptPreview =
+    !!selected && writeActions(selected, permissions, readOnly).includes('accept');
   const history = visible.find((item) => item.code === historyCode);
-  const required = summary.requirements.filter((item) => item.isRequired);
-  const complete = required.filter(
-    (item) => item.status === 'accepted' || item.status === 'waived'
-  ).length;
   const originals = summary.requirements.filter((item) => item.physicalOriginalRequired);
   const originalsChecked = originals.filter((item) => item.physicalOriginalCheckedAt).length;
   const locked =
@@ -229,7 +239,12 @@ export function StudentOnboardingDocumentWorkspace({
   // Omit only that redundant notice; real readiness failures remain visible.
   const blockers = summary.blockers.filter(
     (blocker) =>
-      !(locked && !summary.isActive && blocker === 'This document verification stage is read-only.')
+      !(locked && !summary.isActive && blocker === 'This document verification stage is read-only.') &&
+      !visible.some(
+        (requirement) =>
+          requirement.blockers.includes(blocker) ||
+          blocker.toLocaleLowerCase().includes(requirement.name.toLocaleLowerCase())
+      )
   );
   const rows = useMemo(
     () =>
@@ -341,18 +356,11 @@ export function StudentOnboardingDocumentWorkspace({
   }, [permissions, disabled, readOnly, onAction, compact, onCheckOriginal, checkingOriginalCode, checkOriginalDisabled]);
   return (
     <Stack spacing={1} sx={{ minWidth: 0 }}>
-      {(required.length > 0 || originals.length > 0) && (
+      {originals.length > 0 && (
         <Stack direction="row" justifyContent="flex-end" gap={1} useFlexGap flexWrap="wrap">
-          {required.length > 0 && (
-            <Typography variant="caption" color="text.secondary">
-              {complete} of {required.length} required documents resolved
-            </Typography>
-          )}
-          {originals.length > 0 && (
-            <Typography variant="caption" color="text.secondary">
-              {originalsChecked} of {originals.length} originals checked
-            </Typography>
-          )}
+          <Typography variant="caption" color="text.secondary">
+            {originalsChecked} of {originals.length} originals checked
+          </Typography>
         </Stack>
       )}
       {summary.policy?.requireIndependentReview && (
@@ -385,6 +393,15 @@ export function StudentOnboardingDocumentWorkspace({
           evidence={file}
           name={selected.name}
           onClose={closePreview}
+          onAccept={
+            canAcceptPreview
+              ? () => {
+                  setPreviewCode(null);
+                  onAction('accept', selected);
+                }
+              : undefined
+          }
+          acceptDisabled={disabled}
         />
       )}
       {notApplicable > 0 && (
