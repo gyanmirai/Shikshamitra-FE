@@ -25,10 +25,14 @@ import {
 export function StudentOnboardingDocumentPreview({
   evidence,
   name,
+  onAccept,
+  acceptDisabled = false,
   onClose,
 }: {
   evidence: AdmissionDocumentEvidence;
   name: string;
+  onAccept?: () => void;
+  acceptDisabled?: boolean;
   onClose: () => void;
 }) {
   const { preview, retry } = useDocumentPreview(evidence);
@@ -174,6 +178,19 @@ export function StudentOnboardingDocumentPreview({
         </FormSectionCard>
       </DialogScrollContent>
       <DialogActions>
+        {onAccept && (
+          <Button
+            type="button"
+            size="small"
+            variant="contained"
+            color="inherit"
+            startIcon={<Iconify icon="mdi:check" width={18} />}
+            disabled={acceptDisabled}
+            onClick={onAccept}
+          >
+            Accept document
+          </Button>
+        )}
         <Button
           size="small"
           variant="outlined"

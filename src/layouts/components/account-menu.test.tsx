@@ -7,7 +7,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { it, vi, expect, afterAll, afterEach, beforeAll } from 'vitest';
 import { defaultSettings } from 'src/components/settings/config-settings';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import { AccountButton } from './account-button';
 import { getAccountIdentity } from './account-identity';
@@ -48,12 +48,19 @@ afterAll(() => {
   if (iconFetch) _api.setFetch(iconFetch);
 });
 
-function Harness({ staff = false }: { staff?: boolean }) {
+function Harness({
+  staff = false,
+  displayName = identity.displayName,
+}: {
+  staff?: boolean;
+  displayName?: string;
+}) {
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
+  const accountIdentity = { ...identity, displayName };
   return (
     <>
       <AccountButton
-        identity={identity}
+        identity={accountIdentity}
         open={Boolean(anchorEl)}
         onClick={(event) => setAnchorEl(event.currentTarget)}
       />
@@ -64,7 +71,7 @@ function Harness({ staff = false }: { staff?: boolean }) {
         disableRestoreFocus={false}
       >
         <AccountMenuContent
-          identity={identity}
+          identity={accountIdentity}
           titleId="test-account-title"
           institutionName="DDVS"
           canUseSelfLeaveCenter={staff}
@@ -81,7 +88,7 @@ function Harness({ staff = false }: { staff?: boolean }) {
   );
 }
 
-function view(desktop: boolean, staff = false) {
+function view(desktop: boolean, staff = false, displayName?: string) {
   vi.stubGlobal(
     'matchMedia',
     vi.fn((query: string) => ({
@@ -98,7 +105,7 @@ function view(desktop: boolean, staff = false) {
   return render(
     <Provider store={store}>
       <ThemeProvider theme={theme}>
-        <Harness staff={staff} />
+        <Harness staff={staff} displayName={displayName} />
       </ThemeProvider>
     </Provider>
   );
@@ -132,6 +139,28 @@ it('opens an anchored desktop popover and restores focus after Escape', async ()
   fireEvent.keyDown(dialog, { key: 'Escape' });
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(trigger).toHaveFocus();
+});
+
+it('places the role under the email and keeps every account action row the same height', async () => {
+  const longName = 'Vanita Solanki with a longer account display name';
+  view(true, true, longName);
+  fireEvent.click(screen.getByRole('button', { name: `Account menu for ${longName}` }));
+  const dialog = await screen.findByRole('dialog', { name: 'My Account' });
+
+  const name = within(dialog).getByText(longName);
+  expect(name).toHaveStyle({ overflowWrap: 'anywhere' });
+  const role = within(dialog).getByText('Admin');
+  expect(role).toBeVisible();
+  expect(within(dialog).queryByText('Role')).not.toBeInTheDocument();
+  expect(role.parentElement).toContainElement(within(dialog).getByText('admin-ddvs@ddvs.com'));
+
+  const menuItems = within(dialog).getAllByRole('menuitem');
+  expect(menuItems.length).toBeGreaterThan(1);
+  menuItems.forEach((item) => expect(item).toHaveStyle({ height: '48px', minHeight: '48px' }));
+  expect(within(dialog).getByRole('button', { name: 'Logout' })).toHaveStyle({
+    height: '48px',
+    minHeight: '48px',
+  });
 });
 
 it('opens a bottom drawer on mobile and closes from its explicit close control', async () => {

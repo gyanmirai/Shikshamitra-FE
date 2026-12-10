@@ -62,6 +62,7 @@ type Props = {
   compact?: boolean;
   showStageTitle?: boolean;
   headerActions?: HTMLElement | null;
+  stageHeadingActions?: HTMLElement | null;
   readOnly?: boolean;
   onReadinessChange?: ApplicationStageReadinessHandler;
 };
@@ -113,6 +114,7 @@ export default function AdmissionFeeSelectionPanel({
   compact = false,
   showStageTitle = true,
   headerActions,
+  stageHeadingActions,
   readOnly = false,
   onReadinessChange,
 }: Props) {
@@ -267,6 +269,8 @@ export default function AdmissionFeeSelectionPanel({
     financeAccess.canView;
   const refreshInHeader =
     workspaceLayout && readOnly && !showStageTitle && headerActions !== undefined;
+  const refreshInStageHeading =
+    workspaceLayout && !readOnly && !showStageTitle && stageHeadingActions !== undefined;
   const refreshDisabled = query.isFetching || continuing || editing || collectionOpen;
   const refreshPayment = () => {
     query.refetch();
@@ -386,12 +390,44 @@ export default function AdmissionFeeSelectionPanel({
           />,
           headerActions
         )}
+      {refreshInStageHeading &&
+        stageHeadingActions &&
+        createPortal(
+          <Stack
+            role="group"
+            aria-label="Payment stage actions"
+            direction="row"
+            alignItems="center"
+            spacing={1}
+          >
+            <CustomTooltip title="You can continue after a confirmed payment or when Finance verifies there is no amount due. If available, you can defer collection to Onboarding by providing a reason.">
+              <IconButton
+                size="small"
+                color="info"
+                aria-label="Fee Structure Information"
+                sx={{ width: { xs: 44, sm: 30 }, height: { xs: 44, sm: 30 } }}
+              >
+                <Iconify icon="mdi:information-outline" width={16} />
+              </IconButton>
+            </CustomTooltip>
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<Iconify icon={GlobalIcons.refresh} width={16} />}
+              disabled={refreshDisabled}
+              onClick={refreshPayment}
+            >
+              Refresh
+            </Button>
+          </Stack>,
+          stageHeadingActions
+        )}
       <Stack
         spacing={compact ? 1 : 1.5}
         useFlexGap
         sx={{ flex: workspaceLayout ? 1 : undefined, minHeight: 0 }}
       >
-        {!refreshInHeader && (
+        {!refreshInHeader && !refreshInStageHeading && (
           <Stack
             direction={workspaceLayout ? 'row' : { xs: 'column', sm: 'row' }}
             alignItems={workspaceLayout ? 'center' : undefined}

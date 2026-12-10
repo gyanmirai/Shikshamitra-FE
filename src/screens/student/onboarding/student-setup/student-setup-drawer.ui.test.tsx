@@ -949,6 +949,27 @@ describe('Student Setup drawer readiness UI', () => {
     expect(screen.getByRole('dialog', { name: 'Activate Student' })).toBeInTheDocument();
   });
 
+  it('keeps the primary action label visible alongside its loading spinner', () => {
+    const liveStudent = {
+      ...student,
+      source: 'onboarding-case' as const,
+      backendStatus: 2 as const,
+    };
+    const props = {
+      open: true,
+      canManage: true,
+      student: liveStudent,
+      onClose: vi.fn(),
+      onPrimaryAction: vi.fn(),
+    };
+    const { rerender } = render(<StudentSetupDrawer {...props} />);
+    rerender(<StudentSetupDrawer {...props} primaryActionLoading />);
+
+    const primaryAction = screen.getByRole('button', { name: 'Activate Student' });
+    expect(primaryAction).toBeVisible();
+    expect(within(primaryAction).getByRole('progressbar')).toBeVisible();
+  });
+
   it('links a failed communication requirement to the existing student record', () => {
     const liveStudent = {
       ...student,

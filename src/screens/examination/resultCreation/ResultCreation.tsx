@@ -1444,6 +1444,11 @@ const ResultCreation = (_props: TabComponentType) => {
     currentQueryAndMutation: usePreviewAcademicReportMutation,
     popupConfig: { error: false },
   });
+  const resetPreviewReportRef = useRef(resetPreviewReport);
+
+  useEffect(() => {
+    resetPreviewReportRef.current = resetPreviewReport;
+  }, [resetPreviewReport]);
 
   const allFiltersSet = !!(classes && division && examId);
 
@@ -1509,13 +1514,13 @@ const ResultCreation = (_props: TabComponentType) => {
   }, [allFiltersSet, previewReport, classes, division, examId]);
 
   useEffect(() => {
-    resetPreviewReport();
+    resetPreviewReportRef.current();
     setPreviewResult(null);
     handleLoadResults();
     return () => {
       latestPreviewRequest.current = null;
     };
-  }, [handleLoadResults, resetPreviewReport]);
+  }, [handleLoadResults]);
 
   const handleGenerate = useCallback(async () => {
     if (!canGenerate || !allFiltersSet) return;
@@ -1583,11 +1588,13 @@ const ResultCreation = (_props: TabComponentType) => {
           stickyPosition:
             colId === 'RollNo' || colId === 'StudentName' ? ('left' as const) : undefined,
           filterType:
-            colId === 'Total' || colId === 'total' || colId === 'RollNo' || colId === 'rollNo'
-              ? ('number' as const)
-              : undefined,
+            colId === 'Total' || colId === 'total'
+              ? ('formattedNumber' as const)
+              : colId === 'RollNo' || colId === 'rollNo'
+                ? ('string' as const)
+                : undefined,
           render: (value: any, row: any) => {
-            if (value == null || value === '') {
+            if (value == null || value === '' || value === '-') {
               return (
                 <Typography variant="body2" color="text.disabled">
                   —

@@ -13,11 +13,13 @@ export function ApplicationStageHeader({
   title,
   details,
   status,
+  actions,
   children,
 }: {
   title: string;
   details?: ReactNode;
   status?: ReactNode;
+  actions?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -44,6 +46,7 @@ export function ApplicationStageHeader({
           </Typography>
           {details}
         </Stack>
+        {actions}
         {status && (
           <Stack
             direction="row"

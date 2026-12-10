@@ -286,6 +286,7 @@ vi.mock('./application-detail/application-managed-stages', () => ({
     onReadinessChange,
     workflow,
     documentHeaderActions,
+    paymentStageActions,
   }: {
     onFeeSelectionStateChange?: (state: { dirty: boolean; busy: boolean }) => void;
     onReadinessChange?: (state: {
@@ -297,6 +298,7 @@ vi.mock('./application-detail/application-managed-stages', () => ({
     }) => void;
     workflow?: { stages: { paymentStageEnabled?: boolean }[] };
     documentHeaderActions?: HTMLElement | null;
+    paymentStageActions?: HTMLElement | null;
   }) =>
     documentHeaderActions ? (
       createPortal(
@@ -314,6 +316,16 @@ vi.mock('./application-detail/application-managed-stages', () => ({
           Refresh documents
         </button>,
         documentHeaderActions
+      )
+    ) : paymentStageActions ? (
+      createPortal(
+        <div role="group" aria-label="Payment stage actions">
+          <button type="button" aria-label="Fee Structure Information">
+            Payment information
+          </button>
+          <button type="button">Refresh</button>
+        </div>,
+        paymentStageActions
       )
     ) : workflow?.stages.some((stage) => stage.paymentStageEnabled) ? (
       <div>
@@ -1114,6 +1126,25 @@ describe('AdmissionApplicationDetailScreen', () => {
     rerender(<AdmissionApplicationDetailScreen presentation="drawer" />);
     expect(fieldset).not.toBeDisabled();
     expect(screen.getByText('Fee selection editor')).toBe(editor);
+  });
+  it('renders active Payment actions beside the Payment heading and current-step badge', () => {
+    loadPaymentDetail();
+    detailState.workflowQuery.data.stages[0].name = 'Payment';
+    render(<AdmissionApplicationDetailScreen presentation="drawer" />);
+
+    const paymentRegion = screen.getByRole('region', { name: 'Payment' });
+    const paymentHeading = within(paymentRegion).getByRole('heading', { name: 'Payment' });
+    const paymentHeader = within(paymentHeading.closest('header')!);
+    const actions = paymentHeader.getByRole('group', { name: 'Payment stage actions' });
+
+    expect(paymentHeader.getByText('Current Step')).toBeVisible();
+    expect(
+      within(actions).getByRole('button', { name: 'Fee Structure Information' })
+    ).toBeVisible();
+    expect(within(actions).getByRole('button', { name: 'Refresh' })).toBeVisible();
+    expect(
+      within(screen.getByLabelText('Applicant Actions')).queryByRole('button', { name: 'Refresh' })
+    ).not.toBeInTheDocument();
   });
   it.each(['applicationQuery', 'workflowQuery'] as const)(
     'refreshes status with a skeleton while retaining the dirty payment editor (%s)',
