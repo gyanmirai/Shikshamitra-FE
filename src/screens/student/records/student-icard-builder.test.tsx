@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import type { StudentDirectoryItem } from 'src/redux/student/records/student-records-types';
+import type { IdentityCardTextFitIssue } from 'src/components/identity-card-designer/types';
 import type { IdCardTemplate } from 'src/redux/student/records/student-record-documents-api';
 
+import { useState } from 'react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { it, vi, expect, beforeEach } from 'vitest';
@@ -27,6 +29,7 @@ const render = (ui: ReactNode) => testingRender(ui, {
 
 const mocks = vi.hoisted(() => ({
   save: vi.fn(),
+  checkTextFit: vi.fn<(request: Partial<IdCardTemplate>) => IdentityCardTextFitIssue[]>(),
   toast: vi.fn(),
   preview: vi.fn(),
   export: vi.fn(),
@@ -127,6 +130,17 @@ vi.mock('src/redux/student/records/student-icard-assignment-api', () => ({
   useIssueAssignedICardsMutation: () => [(input: unknown) => ({ unwrap: () => mocks.issue(input) }), {}],
 }));
 vi.mock('src/redux/student/records/student-record-documents-api', () => ({
+  useCheckRecordIdTemplateTextFitMutation: function useCheck() {
+    const [result, setResult] = useState<{
+      originalArgs?: Partial<IdCardTemplate>;
+      data?: IdentityCardTextFitIssue[];
+    }>({});
+    const [trigger] = useState(() => (request: Partial<IdCardTemplate>) => {
+      setResult({ originalArgs: request, data: mocks.checkTextFit(request) ?? [] });
+      return { abort: vi.fn() };
+    });
+    return [trigger, result];
+  },
   useLazyGetRecordIdPhotoQuery: () => [(id: string) => ({ unwrap: () => mocks.photo(id) })],
   useGetRecordIdTemplateQuery: () => ({
     currentData: mocks.template,
@@ -336,6 +350,45 @@ it('puts the template name and orientation before the base templates', () => {
     'aria-pressed',
     'true'
   );
+});
+
+it('highlights overflowing school text, blocks Save and applies the measured font size', async () => {
+  const message = "Text in 'School name' does not fit on the front. Enlarge the element or reduce its font size.";
+  const initial = { ...createStudentICardTemplate(), name: 'Text fit check', schoolName: 'Example School' };
+  const saved = vi.fn();
+  mocks.save.mockReturnValue({ unwrap: async () => initial });
+  mocks.checkTextFit.mockImplementation((request) => {
+    const school = JSON.parse(request.layoutJson!).front.elements.find(
+      (element: { id: string }) => element.id === 'school-name'
+    );
+    return request.schoolName?.startsWith('A very long') && school.style.fontSize > 10
+      ? [{ side: 'front', elementId: 'school-name', label: 'School name', smallerFontSize: 10, message }]
+      : [];
+  });
+  render(
+    <ThemeProvider theme={createTheme(defaultSettings)}>
+      <StudentICardTemplateEditor initialTemplate={initial} canEdit onClose={vi.fn()}
+        onSaved={saved} onBusyChange={vi.fn()} onDirtyChange={vi.fn()} />
+    </ThemeProvider>
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  fireEvent.change(screen.getByRole('textbox', { name: /School name/ }), {
+    target: { value: 'A very long example school name for this card' },
+  });
+  expect(await screen.findByRole('alert')).toHaveTextContent(message);
+  expect(screen.getByRole('button', { name: 'Edit School name' })).toHaveAccessibleDescription(message);
+
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(mocks.save).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Shrink to fit' }));
+  await waitFor(() => expect(mocks.checkTextFit).toHaveBeenCalledTimes(2));
+  expect(screen.queryByRole('alert')).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(saved).toHaveBeenCalled());
+  const submitted = JSON.parse(mocks.save.mock.calls[0][0].layoutJson);
+  expect(submitted.front.elements.find((element: { id: string }) => element.id === 'school-name').style.fontSize).toBe(10);
 });
 
 it('displays saved physical dimensions and follows presets and orientation in the template preview', () => {

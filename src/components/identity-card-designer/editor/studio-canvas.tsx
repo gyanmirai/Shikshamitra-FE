@@ -6,8 +6,8 @@ import { CanvasOverlay } from './canvas-overlay';
 import { useCanvasGesture } from './use-canvas-gesture';
 import { CanvasRulers, CANVAS_RULER_GUTTER } from './canvas-rulers';
 
-import type { IdentityCardPreviewProps } from '../types';
 import type { StudioController } from '../studio/use-card-studio';
+import type { IdentityCardPreviewProps, IdentityCardTextFitIssue } from '../types';
 
 const canvasPadding = 16;
 const fitGutter = CANVAS_RULER_GUTTER + 2 * canvasPadding + 2;
@@ -21,6 +21,7 @@ export function StudioCanvas({
   snap,
   safeInsetMm,
   disabled,
+  textFitIssues,
   ...props
 }: IdentityCardPreviewProps & {
   controller: StudioController;
@@ -31,6 +32,7 @@ export function StudioCanvas({
   snap: boolean;
   safeInsetMm: number;
   disabled?: boolean;
+  textFitIssues?: IdentityCardTextFitIssue[];
 }) {
   const { layout, side = 'front' } = props;
   const viewport = useRef<HTMLDivElement>(null);
@@ -148,6 +150,7 @@ export function StudioCanvas({
               guides={guides}
               safeInsetMm={safeInsetMm}
               elements={elements}
+              textFitIssues={textFitIssues?.filter((issue) => issue.side === side)}
               controller={controller}
             />
           </Box>

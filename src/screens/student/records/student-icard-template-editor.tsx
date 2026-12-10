@@ -17,6 +17,7 @@ import {
 } from 'src/redux/student/records/student-record-documents-api';
 
 import { readStudentICardLayout } from './student-icard-json';
+import { useStudentICardTextFit } from './use-student-icard-text-fit';
 import { StudentCardPreview } from './components/student-card-preview';
 import { StudentICardDesigner } from './components/student-icard-designer';
 import { StudentICardTemplateStep } from './components/student-icard-template-step';
@@ -57,6 +58,7 @@ export default function StudentICardTemplateEditor({
   const saving = useRef(false);
   const [create, createState] = useCreateRecordIdTemplateMutation();
   const [update, updateState] = useUpdateRecordIdTemplateMutation();
+  const textFit = useStudentICardTextFit(draft, canEdit && designerOpen);
   const saveBusy = createState.isLoading || updateState.isLoading;
   const busy = brandingBusy || saveBusy;
   const nameError = nameTouched && !draft.name.trim();
@@ -134,6 +136,11 @@ export default function StudentICardTemplateEditor({
       setError(validationError);
       return;
     }
+    if (textFit.issues?.length) {
+      openDesigner();
+      setError('');
+      return;
+    }
 
     const body = { ...draft, name };
     delete body.selection;
@@ -147,11 +154,13 @@ export default function StudentICardTemplateEditor({
       onSaved();
     } catch (failure: unknown) {
       const problem = parseApiProblemDetail(failure);
+      if (problem.errorCode === 'ShikshaMitra:IdentityCard:InvalidConfiguration') {
+        openDesigner();
+        setError(problem.detail);
+        return;
+      }
       shikshaMitraToast.error({
-        message:
-          problem.errorCode === 'ShikshaMitra:IdentityCard:InvalidConfiguration'
-            ? problem.detail
-            : 'The template could not be saved. Try again or reopen the template if it has changed.',
+        message: 'The template could not be saved. Try again or reopen the template if it has changed.',
       });
     } finally {
       saving.current = false;
@@ -172,13 +181,22 @@ export default function StudentICardTemplateEditor({
       <Typography variant="subtitle2" sx={{ display: { sm: 'none' } }} aria-live="polite">
         {designerOpen ? 'Step 2 of 2: Designer' : 'Step 1 of 2: Template'}
       </Typography>
-      {error && (
+      {error && !textFit.issues?.some((issue) => issue.message === error) && (
         <StudentFeedback
           notificationKey="STUDENT-ICARD-TEMPLATE-VALIDATION"
           presentation="persistent"
           severity="error"
         >
           {error}
+        </StudentFeedback>
+      )}
+      {designerOpen && textFit.unavailable && (
+        <StudentFeedback
+          notificationKey="STUDENT-ICARD-TEMPLATE-TEXT-FIT"
+          presentation="persistent"
+          severity="warning"
+        >
+          Could not check text fit while editing. Save will check the template again.
         </StudentFeedback>
       )}
       <Box
@@ -200,6 +218,7 @@ export default function StudentICardTemplateEditor({
             disabled={!canEdit || busy}
             onBusyChange={setBrandingBusy}
             onChange={patchDraft}
+            textFitIssues={textFit.issues}
           />
         ) : (
           <Grid container spacing={1.5} alignItems="start">
@@ -280,7 +299,7 @@ export default function StudentICardTemplateEditor({
         <Stack direction="row" spacing={1}>
           <Button
             variant={designerOpen ? 'contained' : 'outlined'}
-            disabled={!canEdit || busy}
+            disabled={!canEdit || busy || (designerOpen && Boolean(textFit.issues?.length))}
             loading={saveBusy}
             onClick={save}
           >

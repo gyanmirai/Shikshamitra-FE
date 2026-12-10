@@ -154,6 +154,7 @@ vi.mock('src/redux/student/records/student-records-api', () => ({
     mocks.directory(input, options),
 }));
 vi.mock('src/redux/student/records/student-record-documents-api', () => ({
+  useCheckRecordIdTemplateTextFitMutation: () => [() => undefined, {}],
   useLazyGetRecordIdPhotoQuery: () => [vi.fn()],
   useGetRecordIdTemplateQuery: () => ({ currentData: mocks.legacy }),
   useGetRecordIdTemplatesQuery: () => ({ currentData: mocks.templates }),
