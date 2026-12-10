@@ -6,7 +6,9 @@ import type {
 
 import { DEFAULT_IDENTITY_CARD_PRINT_SETTINGS } from 'src/components/identity-card-designer';
 
-export function readStudentICardLayout(template: IdCardTemplate): IdentityCardLayout | null {
+export function readStudentICardLayout(
+  template: Pick<IdCardTemplate, 'schemaVersion' | 'layoutJson'>
+): IdentityCardLayout | null {
   if (template.schemaVersion !== 2 || !template.layoutJson) return null;
   try {
     const layout = JSON.parse(template.layoutJson) as IdentityCardLayout;

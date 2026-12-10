@@ -13,12 +13,12 @@ import type {
 } from 'src/redux/student/records/student-records-types';
 
 import { GlobalIcons } from 'src/utils/icons';
-import { formatStudentName } from 'src/utils/format-student-name';
 import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
 import CustomStepper from 'src/components/custom-stepper';
+import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
@@ -27,13 +27,6 @@ import { getIdentityCardSheetLayout } from 'src/components/identity-card-designe
 import { FormSectionCard, FormSectionHeader } from 'src/components/form-section-card';
 import { CardPhotoAction } from 'src/components/identity-card-designer/photo-editor/card-photo-action';
 import { useCardPhotoEdits } from 'src/components/identity-card-designer/photo-editor/use-card-photo-edits';
-import {
-  isICardAssignmentConflict,
-  useIssueAssignedICardsMutation,
-  useExportAssignedICardsMutation,
-  usePreviewAssignedICardsMutation,
-  useGetICardAssignmentClassesQuery,
-} from 'src/redux/student/records/student-icard-assignment-api';
 import {
   useGetStudentRecordsDirectoryQuery,
   useGetStudentRecordsDirectoryOptionsQuery,
@@ -51,6 +44,13 @@ import {
   InputAdornment,
 } from '@mui/material';
 import {
+  isICardAssignmentConflict,
+  useIssueAssignedICardsMutation,
+  useExportAssignedICardsMutation,
+  usePreviewAssignedICardsMutation,
+  useGetICardAssignmentClassesQuery,
+} from 'src/redux/student/records/student-icard-assignment-api';
+import {
   downloadRecordPdf,
   useIssueRecordIdsMutation,
   useExportRecordIdsMutation,
@@ -62,6 +62,7 @@ import {
   useUpdateRecordIdTemplateMutation,
 } from 'src/redux/student/records/student-record-documents-api';
 
+import { useStudentICardTextFit } from './use-student-icard-text-fit';
 import { StudentCardPreview } from './components/student-card-preview';
 import { StudentICardDesigner } from './components/student-icard-designer';
 import { StudentICardSheetPreview } from './components/student-icard-sheet-preview';
@@ -195,6 +196,7 @@ export default function StudentICardBuilder({
   const [step, setStep] = useState(firstStep);
   const [completed, setCompleted] = useState<number[]>([]);
   const isDesigner = step === 1;
+  const textFit = useStudentICardTextFit(template, isDesigner && !contextInvalid);
   const [storedScope, setScope] = useState<Scope>(() =>
     initialAcademicScope
       ? {
@@ -626,6 +628,7 @@ export default function StudentICardBuilder({
     }
     const designErrors = getStudentICardDesignErrors(template);
     if (designErrors.length) { setError(designErrors[0]); return null; }
+    if (textFit.issues?.length) { setStep(1); return null; }
     try {
       const body = { ...template };
       delete body.selectionRestricted;
@@ -676,6 +679,7 @@ export default function StudentICardBuilder({
       return saved;
     } catch (failure: unknown) {
       const problem = parseApiProblemDetail(failure);
+      if (problem.errorCode === 'ShikshaMitra:IdentityCard:InvalidConfiguration') setStep(1);
       setError(problem.errorCode === 'ShikshaMitra:IdentityCard:InvalidConfiguration'
         ? problem.detail : 'The template could not be saved. Refresh if another user changed it.');
       return null;
@@ -763,6 +767,7 @@ export default function StudentICardBuilder({
     if (step === 1 && template) {
       const designErrors = getStudentICardDesignErrors(template);
       if (designErrors.length) { setError(designErrors[0]); return; }
+      if (textFit.issues?.length) return;
     }
     if (step === 0 && template && template.schemaVersion !== 2) {
       patchTemplate(applyStudentICardDesign(template, getStudentICardLayout(template),
@@ -1019,7 +1024,7 @@ export default function StudentICardBuilder({
               />
             )}
             {step === 1 && (
-              <StudentICardDesigner template={template} card={sample} disabled={busy}
+              <StudentICardDesigner template={template} card={sample} disabled={busy} textFitIssues={textFit.issues}
                 photoRecords={photoRecords} photoEdits={photoEdits} onPhotoEdit={applyPhotoEdit}
                 onBusyChange={setIdentityUploading} onChange={patchTemplate} />
             )}
