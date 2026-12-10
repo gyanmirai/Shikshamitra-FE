@@ -43,6 +43,47 @@ it('validates the real house field limits before sending', async () => {
   expect(onSave).not.toHaveBeenCalled();
 });
 
+it('shows a duplicate house name under the field and preserves the draft for retry', async () => {
+  const detail = 'One or more business rules were violated.';
+  const onSave = vi
+    .fn()
+    .mockRejectedValueOnce({ status: 400, data: { errorCode: 'ST:Records:050004', detail } })
+    .mockResolvedValueOnce(undefined);
+  const { onClose } = setup(onSave);
+  const name = screen.getByLabelText(/House name/);
+  const description = screen.getByLabelText('Description');
+  const submit = screen.getByRole('button', { name: 'Submit' });
+  fireEvent.change(name, { target: { value: 'REDDERS' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Green (#00B96B)' }));
+  fireEvent.change(description, { target: { value: 'House draft' } });
+  fireEvent.click(submit);
+
+  const message = 'House name already exists. Please enter a different name.';
+  expect(await screen.findByText(message)).toBeVisible();
+  expect(name).toHaveAccessibleDescription(message);
+  expect(name).toHaveAttribute('aria-invalid', 'true');
+  expect(name).toHaveValue('REDDERS');
+  expect(name).toHaveFocus();
+  expect(screen.queryByText(detail)).not.toBeInTheDocument();
+  expect(onClose).not.toHaveBeenCalled();
+  expect(submit).toBeEnabled();
+
+  fireEvent.change(description, { target: { value: 'Updated draft' } });
+  expect(name).toHaveAccessibleDescription(message);
+  fireEvent.change(name, { target: { value: 'Falcons' } });
+  expect(screen.queryByText(message)).not.toBeInTheDocument();
+  fireEvent.click(submit);
+
+  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  expect(onSave).toHaveBeenLastCalledWith({
+    academicMediumId: 'medium',
+    name: 'Falcons',
+    color: '#00B96B',
+    logoUrl: null,
+    description: 'Updated draft',
+  });
+});
+
 it('uploads a selected logo once and retains its reference when a house save is retried', async () => {
   upload.mockReset().mockReturnValue({ unwrap: () => Promise.resolve('/api/files/logo.png') });
   const onSave = vi

@@ -28,6 +28,7 @@ import {
   useGetAdmissionPublicationImpactQuery,
 } from 'src/redux/student/admissions/admission-publication-api';
 
+import { AdmissionPublicationAudience } from './admission-publication-audience';
 import { AdmissionPublicationOfferings } from './admission-publication-offerings';
 
 type Props = AdmissionPublicationTarget & {
@@ -37,7 +38,7 @@ type Props = AdmissionPublicationTarget & {
   onApplied?: () => void;
 };
 
-function buildOutcomes(impact: AdmissionPublicationImpact, updatesProfile: boolean) {
+function buildOutcomes(impact: AdmissionPublicationImpact, updatesProfile?: boolean) {
   const ongoingVersions = new Set(
     impact.offerings.flatMap((offering) => {
       if (!offering.versionCounts?.length && (offering.inquiryCount || offering.inProgressCount))
@@ -72,10 +73,13 @@ function buildOutcomes(impact: AdmissionPublicationImpact, updatesProfile: boole
     {
       title: 'Admitted students',
       icon: 'mdi:school-outline',
-      description: updatesProfile
-        ? 'Profile Details update'
-        : 'Original submissions stay in History.',
-      detail: updatesProfile ? 'Original stays in History.' : undefined,
+      description:
+        updatesProfile === undefined
+          ? 'Original submissions stay in History.'
+          : updatesProfile
+            ? 'Missing required details show as Pending.'
+            : 'Keep their current Details.',
+      detail: updatesProfile ? 'Original submissions stay in History.' : undefined,
     },
   ];
 }
@@ -88,7 +92,9 @@ export function AdmissionPublicationReview({
   onClose,
   onApplied,
 }: Props) {
-  const updatesProfile = kind === 'forms' && formPurpose === 1;
+  const canChooseAudience = kind === 'forms' && formPurpose === 1;
+  const [includeAdmitted, setIncludeAdmitted] = useState(false);
+  const updatesProfile = canChooseAudience ? includeAdmitted : undefined;
   const query = useGetAdmissionPublicationImpactQuery(
     { kind, draftId },
     { refetchOnMountOrArgChange: true }
@@ -105,7 +111,7 @@ export function AdmissionPublicationReview({
   const forbidden = (query.error as { status?: number } | undefined)?.status === 403;
   const previousVersions = new Set(
     impact?.offerings
-      .filter((row) => !row.isClosed || updatesProfile)
+      .filter((row) => !row.isClosed || canChooseAudience)
       .map((row) => row.previousVersion)
   );
   const [previousVersion] = previousVersions;
@@ -132,6 +138,7 @@ export function AdmissionPublicationReview({
         draftId,
         reviewToken: impact.reviewToken,
         concurrencyStamp: impact.concurrencyStamp,
+        ...(canChooseAudience ? { updateAdmittedStudentDetails: includeAdmitted } : {}),
       }).unwrap();
       shikshaMitraToast.success({ message: `Version ${impact.version} published.` });
       onClose();
@@ -224,6 +231,14 @@ export function AdmissionPublicationReview({
                     ))}
                   </Stack>
                 </Alert>
+              )}
+              {canChooseAudience && (impact.offerings.length > 0 || blockers.length === 0) && (
+                <AdmissionPublicationAudience
+                  version={impact.version}
+                  includeAdmitted={includeAdmitted}
+                  disabled={busy}
+                  onChange={setIncludeAdmitted}
+                />
               )}
               {(impact.offerings.length > 0 || blockers.length === 0) && (
                 <ImpactOverview outcomes={buildOutcomes(impact, updatesProfile)} />

@@ -2,10 +2,10 @@ import type { House, SaveHouse } from 'src/redux/student/house-management/house-
 
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
-import { useState, useCallback } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import CustomUpload from 'src/components/custom-upload';
+import { useRef, useState, useEffect, useCallback } from 'react';
 import { FormBusyRegion } from 'src/components/form-busy-region';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
@@ -41,11 +41,13 @@ const schema = Yup.object({
   description: Yup.string().max(1000, 'Use 1000 characters or fewer.'),
 });
 export default function HouseFormDialog({ academicMediumId, house, onSave, onClose }: Props) {
-  const focusName = useCallback(
-    (input: HTMLInputElement | null) => input?.focus({ preventScroll: true }),
-    []
-  );
+  const nameInput = useRef<HTMLInputElement>(null);
+  const focusName = useCallback((input: HTMLInputElement | null) => {
+    nameInput.current = input;
+    input?.focus({ preventScroll: true });
+  }, []);
   const [error, setError] = useState('');
+  const [duplicateNameError, setDuplicateNameError] = useState(false);
   const [logoError, setLogoError] = useState('');
   const [uploadLogo] = useUploadHouseLogoMutation();
   const form = useFormik({
@@ -59,6 +61,7 @@ export default function HouseFormDialog({ academicMediumId, house, onSave, onClo
     validationSchema: schema,
     onSubmit: async (values) => {
       setError('');
+      setDuplicateNameError(false);
       try {
         const logoUrl = values.logoFile
           ? await uploadLogo(values.logoFile).unwrap()
@@ -76,14 +79,28 @@ export default function HouseFormDialog({ academicMediumId, house, onSave, onClo
         });
         onClose();
       } catch (failure) {
-        setError(parseApiProblemDetail(failure).detail);
+        const problem = parseApiProblemDetail(failure);
+        if (problem.errorCode === 'ST:Records:050004') {
+          setDuplicateNameError(true);
+        } else {
+          setError(problem.detail);
+        }
       }
     },
   });
+  useEffect(() => {
+    if (duplicateNameError && !form.isSubmitting) nameInput.current?.focus();
+  }, [duplicateNameError, form.isSubmitting]);
+
   const savedLogoPreview = useHouseLogo(form.values.logoUrl);
   const { close, confirmation } = useHouseCloseGuard(form.dirty, form.isSubmitting, onClose);
   const fieldError = (key: keyof typeof form.values) =>
     Boolean((form.touched[key] || form.submitCount) && form.errors[key]);
+  const nameError = duplicateNameError
+    ? 'House name already exists. Please enter a different name.'
+    : fieldError('name')
+      ? form.errors.name
+      : undefined;
   return (
     <>
       <CustomDialog
@@ -107,7 +124,7 @@ export default function HouseFormDialog({ academicMediumId, house, onSave, onClo
           <FormBusyRegion busy={form.isSubmitting}>
             <Stack spacing={3}>
               {error && <Alert severity="error">{error}</Alert>}
-              <ShakingTextField error={fieldError('name')}>
+              <ShakingTextField error={Boolean(nameError)}>
                 <TextField
                   inputRef={focusName}
                   required
@@ -116,10 +133,13 @@ export default function HouseFormDialog({ academicMediumId, house, onSave, onClo
                   name="name"
                   label="House name"
                   value={form.values.name}
-                  onChange={form.handleChange}
+                  onChange={(event) => {
+                    setDuplicateNameError(false);
+                    form.handleChange(event);
+                  }}
                   onBlur={form.handleBlur}
-                  error={fieldError('name')}
-                  helperText={fieldError('name') ? form.errors.name : undefined}
+                  error={Boolean(nameError)}
+                  helperText={nameError}
                 />
               </ShakingTextField>
               <ShakingTextField error={fieldError('color')}>
