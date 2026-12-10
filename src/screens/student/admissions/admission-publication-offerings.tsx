@@ -21,7 +21,7 @@ import {
 type Props = {
   offerings: ImpactOffering[];
   version: number;
-  updatesProfile: boolean;
+  updatesProfile?: boolean;
 };
 
 const classOrder = new Intl.Collator(undefined, { numeric: true });
@@ -47,7 +47,11 @@ function NewIntake({
   if (offering.isClosed) {
     return (
       <Typography variant="body2" color="text.secondary">
-        {updatesProfile ? `Profiles use v${version}` : `v${offering.previousVersion} retained`}
+        {updatesProfile === undefined
+          ? `v${offering.previousVersion} retained`
+          : updatesProfile
+            ? `Profiles use v${version}`
+            : 'Closed to intake'}
       </Typography>
     );
   }

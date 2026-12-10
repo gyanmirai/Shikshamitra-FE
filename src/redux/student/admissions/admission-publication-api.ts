@@ -53,7 +53,11 @@ export const admissionPublicationApi = api.injectEndpoints({
     }),
     applyAdmissionVersion: builder.mutation<
       void,
-      AdmissionPublicationTarget & { reviewToken: string; concurrencyStamp: string }
+      AdmissionPublicationTarget & {
+        reviewToken: string;
+        concurrencyStamp: string;
+        updateAdmittedStudentDetails?: boolean;
+      }
     >({
       query: ({ kind, draftId, ...body }) => ({
         url: `${draftPath({ kind, draftId })}/apply-version`,

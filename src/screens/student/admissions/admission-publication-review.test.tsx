@@ -280,9 +280,49 @@ it('shows a closed registration profile update even with no current intake', () 
       onClose={vi.fn()}
     />
   );
+  fireEvent.click(screen.getByRole('radio', { name: 'All students' }));
   fireEvent.click(screen.getByRole('button', { name: 'View class breakdown' }));
   expect(screen.getByText('Closed')).toBeVisible();
   expect(screen.getByText('Profiles use v2')).toBeVisible();
+});
+
+it.each([
+  ['New applicants only', false],
+  ['All students', true],
+] as const)('applies the selected Registration audience %s', async (audience, updateDetails) => {
+  render(
+    <AdmissionPublicationReview
+      kind="forms"
+      formPurpose={1}
+      draftId="draft"
+      name="Registration"
+      onClose={vi.fn()}
+    />
+  );
+  expect(screen.getByRole('radio', { name: 'New applicants only' })).toBeChecked();
+  fireEvent.click(screen.getByRole('radio', { name: audience }));
+  expect(screen.getByRole('radio', { name: audience })).toBeChecked();
+  expect(screen.getByText('Continue on v1')).toBeVisible();
+  expect(screen.getByText('Start on v2')).toBeVisible();
+  expect(
+    screen.getByText(
+      updateDetails ? 'Missing required details show as Pending.' : 'Keep their current Details.'
+    )
+  ).toBeVisible();
+  expect(service.preview).toHaveBeenLastCalledWith(
+    { kind: 'forms', draftId: 'draft' },
+    { refetchOnMountOrArgChange: true }
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Save and apply' }));
+  await waitFor(() =>
+    expect(service.apply).toHaveBeenCalledWith({
+      kind: 'forms',
+      draftId: 'draft',
+      reviewToken: 'reviewed',
+      concurrencyStamp: 'stamp',
+      updateAdmittedStudentDetails: updateDetails,
+    })
+  );
 });
 
 it('discards stale impact and locks apply while a new preview loads', () => {
