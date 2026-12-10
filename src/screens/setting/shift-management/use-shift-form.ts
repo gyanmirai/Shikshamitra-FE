@@ -5,6 +5,7 @@ import * as yup from 'yup';
 import { useFormik } from 'formik';
 import { shikshaMitraToast } from 'src/components/toast';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import {
   useAddShiftMutation,
   useUpdateShiftMutation,
@@ -53,7 +54,7 @@ export function useShiftForm(handleClose: () => void, editData: ShiftRecord | nu
         })
         .required('End Time is required'),
     }),
-    onSubmit: async (values) => {
+    onSubmit: async (values, { setFieldError, setFieldTouched }) => {
       try {
         if (editData) {
           await updateShift({
@@ -75,7 +76,11 @@ export function useShiftForm(handleClose: () => void, editData: ShiftRecord | nu
         }
         handleClose();
       } catch (error) {
-        console.error(error);
+        const problem = parseApiProblemDetail(error);
+        if (problem.errorCode === 'ShikshaMitra.TenantSettings:DivisionRoomAlreadyAssigned') {
+          setFieldError('endTime', problem.detail);
+          setFieldTouched('endTime', true, false);
+        }
       }
     },
   });

@@ -20,6 +20,7 @@ export function DivisionRoomField({
   roomId,
   roomNumber,
   strength,
+  hasClassShift,
   disabled,
   error,
   onChange,
@@ -29,6 +30,7 @@ export function DivisionRoomField({
   roomId?: string | null;
   roomNumber?: string | null;
   strength: number | string;
+  hasClassShift: boolean;
   disabled: boolean;
   error?: string;
   onChange: (value: string, capacity?: number) => void;
@@ -57,6 +59,7 @@ export function DivisionRoomField({
   // The callback uses the current selection to distinguish its display label from typed searches.
   const fetchOptions = useCallback(
     async (query: string, page: number) => {
+      if (!hasClassShift) return { data: [], hasMore: false };
       const pageSize = 25;
       const response = await fetchRooms({
         filter:
@@ -75,7 +78,7 @@ export function DivisionRoomField({
         hasMore: (page - 1) * pageSize + items.length < (response?.totalCount ?? 0),
       };
     },
-    [fetchRooms, selected, savedValue, classId, divisionId]
+    [fetchRooms, selected, savedValue, classId, divisionId, hasClassShift]
   );
 
   const selectedRoom = selected === undefined ? savedValue : selected;
@@ -89,22 +92,32 @@ export function DivisionRoomField({
           fetchOptions={fetchOptions}
           minChars={0}
           size="small"
-          disabled={disabled}
+          disabled={disabled || !hasClassShift}
           isLoading={isFetching || isFetchingSaved}
           value={selectedRoom}
           required={!divisionId}
           error={Boolean(error)}
           getOptionLabel={(option) => option.label}
+          getOptionDisabled={(option) => Boolean(option.divisionBookingConflict)}
+          disabledItemsFocusable
           groupBy={(option) => option.group}
           filterOptions={sortRoomOptions}
           renderGroup={renderRoomGroup}
           renderOption={renderRoomOption}
           isOptionEqualToValue={(option, value) => option.id === value.id}
           onChange={(_, option) => {
+            if (option?.divisionBookingConflict) return;
             setSelected(option);
             onChange(option?.id ?? '', option?.capacity);
           }}
-          helperText={error ?? (isError ? 'Saved room details could not be loaded.' : undefined)}
+          helperText={
+            error ??
+            (!hasClassShift
+              ? 'Select a shift for the class before assigning a room.'
+              : isError
+                ? 'Saved room details could not be loaded.'
+                : undefined)
+          }
         />
       </ShakingTextField>
       <TextField

@@ -95,7 +95,13 @@ export function StandardManagementForm(props: StandardFormProps) {
                 `${option.shiftName} (${dayjs(option.startTime, 'HH:mm:ss').format('hh:mm A')}-${dayjs(option.endTime, 'HH:mm:ss').format('hh:mm A')})`
               }
               renderInput={(params) => (
-                <TextField {...params} label="Shift" size="small" />
+                <TextField
+                  {...params}
+                  label="Shift"
+                  size="small"
+                  error={Boolean(formik.errors.shiftId)}
+                  helperText={formik.errors.shiftId}
+                />
               )}
               onChange={(_, value) => formik.setFieldValue('shiftId', value?.id ?? '')}
             />

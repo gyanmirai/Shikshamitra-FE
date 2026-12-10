@@ -48,6 +48,7 @@ export const DivisionActions = ({
           handleClose={editDialog.onFalse}
           editData={division}
           classId={parents.standard?.id ?? ''}
+          classShiftId={parents.standard?.shiftId}
           existingDivisions={parents.standard?.divisions}
         />
       </AcademicFormDialog>
