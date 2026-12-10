@@ -29,7 +29,12 @@ it('shows the available room before read-only strength and submits its capacity'
   );
   const close = vi.fn();
   renderAcademicOrder(
-    <DivisionManagementForm classId="standard-1" editData={null} handleClose={close} />,
+    <DivisionManagementForm
+      classId="standard-1"
+      classShiftId="morning"
+      editData={null}
+      handleClose={close}
+    />,
     createAcademicOrderStore()
   );
 
@@ -50,4 +55,25 @@ it('shows the available room before read-only strength and submits its capacity'
     standardId: 'standard-1',
     roomNumber: 'available',
   });
+});
+
+it('requires the class to have a shift before a new division can choose a room', async () => {
+  const fetchRooms = vi.fn();
+  mswServer.use(
+    http.get('*/api/auth/session', () => HttpResponse.json(null)),
+    http.get('*/api/app/academic-field-formatting', () => HttpResponse.json({ division: 0 })),
+    http.get('*/api/app/room', () => {
+      fetchRooms();
+      return HttpResponse.json({ items: [], totalCount: 0 });
+    })
+  );
+  renderAcademicOrder(
+    <DivisionManagementForm classId="standard-1" editData={null} handleClose={vi.fn()} />,
+    createAcademicOrderStore()
+  );
+  const room = screen.getByRole('combobox', { name: /room/i });
+  expect(room).toBeDisabled();
+  expect(room).toHaveAccessibleDescription('Select a shift for the class before assigning a room.');
+  expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+  expect(fetchRooms).not.toHaveBeenCalled();
 });

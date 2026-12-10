@@ -21,6 +21,7 @@ export function DivisionManagementForm({
   handleClose,
   editData,
   classId,
+  classShiftId,
   showRoomSelection = true,
   existingDivisions,
 }: DivisionFormProps) {
@@ -79,7 +80,9 @@ export function DivisionManagementForm({
             </ShakingTextField>
             {showRoomSelection ? (
               <DivisionRoomField
+                key={`${classId}:${classShiftId ?? ''}`}
                 classId={classId}
+                hasClassShift={Boolean(classShiftId)}
                 divisionId={editData?.id}
                 roomId={editData?.roomId}
                 roomNumber={editData?.roomNumber}
@@ -129,6 +132,7 @@ export function DivisionManagementForm({
           variant="contained"
           size="small"
           loading={isSaving}
+          disabled={showRoomSelection && !editData && !classShiftId}
           startIcon={<AcademicFormActionIcon action="submit" />}
           onClick={() => formik.handleSubmit()}
         >

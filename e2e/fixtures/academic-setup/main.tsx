@@ -8,6 +8,8 @@ import { configureStore } from '@reduxjs/toolkit';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import CustomDialog from 'src/components/customDialog';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { useGetClassQuery } from 'src/redux/class/classApi';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 import { useGetDivisionQuery } from 'src/redux/division/divisionApi';
@@ -15,10 +17,11 @@ import { ClassForm } from 'src/components/academic-setup/class-setup';
 import { DivisionForm } from 'src/components/academic-setup/division-setup';
 import { defaultSettings } from 'src/components/settings/config-settings';
 import { AcademicSetupContext } from 'src/components/academic-setup/academic-setup-context';
+import { ShiftFormDialog } from 'src/screens/setting/shift-management/ShiftFormDialog';
 import { Box, Alert, Stack, Button, Typography, CssBaseline } from '@mui/material';
 
 dayjs.extend(customParseFormat);
-const { stageId } = await (await fetch('/fixture/context')).json();
+const { stageId, afternoon } = await (await fetch('/fixture/context')).json();
 const store = configureStore({
   reducer: { confirmPopup: () => ({ isChanges: false }), [api.reducerPath]: api.reducer },
   middleware: (defaults) => defaults({ serializableCheck: false }).concat(api.middleware),
@@ -28,6 +31,8 @@ function Workspace() {
   const [mode, setMode] = useState<'light' | 'dark'>('light');
   const [onboarding, setOnboarding] = useState(false);
   const [dialog, setDialog] = useState('');
+  const [divisionClassName, setDivisionClassName] = useState('Class 1');
+  const [shiftOpen, setShiftOpen] = useState(false);
   const [editStandard, setEditStandard] = useState<null | {
     id: string;
     name: string;
@@ -44,10 +49,12 @@ function Workspace() {
     (item: { educationMediumStageId: string }) => item.educationMediumStageId === stageId
   );
   const classOne = stageStandards.find((item: { name: string }) => item.name === 'Class 1');
+  const divisionClass = stageStandards.find((item: { name: string }) => item.name === divisionClassName);
   const close = () => {
     setDialog('');
     setEditStandard(null);
     setEditDivision(null);
+    setDivisionClassName('Class 1');
   };
   const theme = createTheme({ ...defaultSettings, colorScheme: mode });
   return (
@@ -96,6 +103,7 @@ function Workspace() {
             <Button onClick={() => setMode(mode === 'light' ? 'dark' : 'light')}>
               Toggle Theme
             </Button>
+            <Button onClick={() => setShiftOpen(true)}>Edit Afternoon Shift</Button>
             <Button
               disabled={!classOne}
               onClick={() => {
@@ -121,19 +129,31 @@ function Workspace() {
               >
                 Edit {item.name}
               </Button>
+              {item.name !== 'Class 1' && (
+                <Button
+                  onClick={() => {
+                    setDivisionClassName(item.name);
+                    setOnboarding(false);
+                    setDialog('Add Division');
+                  }}
+                >
+                  Add Division to {item.name}
+                </Button>
+              )}
             </Stack>
           ))}
           <Typography variant="h6" sx={{ mt: 2 }}>
-            Class 1 divisions
+            Divisions
           </Typography>
           {(divisions?.items ?? []).map(
-            (item: { id: string; name: string; strength: number; roomNumber?: string }) => (
+            (item: { id: string; name: string; strength: number; standardId: string; roomNumber?: string }) => (
               <Stack key={item.id} direction="row" spacing={2} alignItems="center">
                 <Typography>
                   {item.name}: {item.strength} seats; saved room: {item.roomNumber || 'unassigned'}
                 </Typography>
                 <Button
                   onClick={() => {
+                    setDivisionClassName(stageStandards.find((standard: { id: string }) => standard.id === item.standardId)?.name ?? 'Class 1');
                     setEditDivision(item);
                     setOnboarding(false);
                     setDialog('Edit Division');
@@ -143,6 +163,7 @@ function Workspace() {
                 </Button>
                 <Button
                   onClick={() => {
+                    setDivisionClassName(stageStandards.find((standard: { id: string }) => standard.id === item.standardId)?.name ?? 'Class 1');
                     setEditDivision(item);
                     setOnboarding(true);
                     setDialog('Onboarding Edit Division');
@@ -162,20 +183,24 @@ function Workspace() {
                 organizationId={stageId}
                 existingStandards={stageStandards}
               />
-            ) : dialog.includes('Division') && classOne ? (
+            ) : dialog.includes('Division') && divisionClass ? (
               <DivisionForm
                 key={dialog + (editDivision?.id ?? '')}
                 handleClose={close}
                 editData={editDivision}
-                classId={classOne.id}
+                classId={divisionClass.id}
+                classShiftId={divisionClass.shiftId}
                 existingDivisions={(divisions?.items ?? []).filter(
-                  (item: { standardId: string }) => item.standardId === classOne.id
+                  (item: { standardId: string }) => item.standardId === divisionClass.id
                 )}
               />
             ) : null}
           </CustomDialog>
         </Box>
       </AcademicSetupContext.Provider>
+      <LocalizationProvider dateAdapter={AdapterDayjs}>
+        {shiftOpen && <ShiftFormDialog onClose={() => setShiftOpen(false)} editData={afternoon} />}
+      </LocalizationProvider>
       <Toaster />
     </ThemeProvider>
   );

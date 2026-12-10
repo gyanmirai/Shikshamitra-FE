@@ -17,6 +17,7 @@ import type { ExistingDivision } from './onboarding-division-model';
 export type DivisionFormProps = {
   handleClose: () => void;
   classId: string | number;
+  classShiftId?: string | null;
   editData: {
     id: string;
     name: string;
@@ -82,6 +83,7 @@ export function useDivisionForm({
       }
       if (
         problem.errorCode === 'ShikshaMitra.TenantSettings:DivisionRoomAlreadyAssigned' ||
+        problem.errorCode === 'ShikshaMitra.TenantSettings:DivisionRoomShiftRequired' ||
         problem.errorCode === 'ShikshaMitra.TenantSettings:InvalidDivisionRoom'
       ) {
         confirm.onFalse();

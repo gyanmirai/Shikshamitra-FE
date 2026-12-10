@@ -50,6 +50,7 @@ export function AcademicSetupAddAction({
         handleClose={dialog.onFalse}
         editData={null}
         classId={node.id}
+        classShiftId={(node.data as Standards).shiftId}
         existingDivisions={(node.data as Standards).divisions}
       />
     ) : null;

@@ -34,9 +34,10 @@ interface IDivision {
 }
 interface DivisionSetupProps {
   classId: string | number;
+  classShiftId?: string | null;
 }
 
-const DivisionSetup = ({ classId }: DivisionSetupProps) => {
+const DivisionSetup = ({ classId, classShiftId }: DivisionSetupProps) => {
   const dispatch = useDispatch();
   const { data: divisions, isLoading: isGetLoading } = useQueryAndMutation({
     type: 'query',
@@ -144,6 +145,7 @@ const DivisionSetup = ({ classId }: DivisionSetupProps) => {
       >
         <DivisionForm
           classId={classId}
+          classShiftId={classShiftId}
           handleClose={onCloseDialog}
           editData={editData}
           existingDivisions={currentTabs}

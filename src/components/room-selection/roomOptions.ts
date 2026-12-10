@@ -4,6 +4,7 @@ export interface RoomOption {
   buildingName: string;
   floorName: string;
   capacity?: number;
+  divisionBookingConflict?: string;
   status?: string;
   label: string;
   group: string;
@@ -16,6 +17,7 @@ interface RoomRecord {
   buildingName?: string;
   floorName?: string;
   capacity?: number;
+  divisionBookingConflict?: string;
   status?: string;
 }
 
@@ -32,6 +34,7 @@ export function createRoomOption(room: RoomRecord): RoomOption {
     buildingName,
     floorName,
     capacity: room.capacity,
+    ...(room.divisionBookingConflict && { divisionBookingConflict: room.divisionBookingConflict }),
     status: room.status,
     label: `${buildingName} › ${floorName} › ${roomName}`,
     group: `${buildingName} › ${floorName}`,

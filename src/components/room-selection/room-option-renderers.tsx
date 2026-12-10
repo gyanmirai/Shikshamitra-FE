@@ -49,13 +49,14 @@ export function renderRoomOption(
       key={key}
       {...restProps}
       sx={{
-        width: 'auto !important',
+        width: option.divisionBookingConflict ? '100% !important' : 'auto !important',
         minWidth: 64,
         maxWidth: '100%',
         minHeight: 44,
         m: '0 !important',
         display: 'inline-flex',
         alignItems: 'center',
+        flexWrap: 'wrap',
         px: 1.25,
         py: 0.75,
         gap: 0.5,
@@ -69,6 +70,7 @@ export function renderRoomOption(
         textAlign: 'center !important',
         overflowWrap: 'anywhere',
         transition: 'border-color 120ms ease, background-color 120ms ease',
+        '&&&[aria-disabled="true"]': { opacity: 1, color: 'text.secondary' },
         '&:hover, &.Mui-focused, &.Mui-focusVisible': {
           bgcolor: 'action.hover',
           borderColor: 'text.secondary',
@@ -77,6 +79,11 @@ export function renderRoomOption(
     >
       {selected && <CheckCircleRoundedIcon color="primary" sx={{ fontSize: 16 }} />}
       {option.roomName}
+      {option.divisionBookingConflict && (
+        <Typography component="span" variant="caption" sx={{ color: 'text.secondary' }}>
+          {option.divisionBookingConflict}
+        </Typography>
+      )}
     </Box>
   );
 }

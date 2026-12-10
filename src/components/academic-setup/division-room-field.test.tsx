@@ -49,6 +49,7 @@ function renderPicker(roomNumber?: string) {
         classId="standard-1"
         divisionId="division-1"
         disabled={false}
+        hasClassShift
         roomNumber={roomNumber}
         strength={16}
         onChange={onChange}
@@ -78,6 +79,26 @@ it('groups interleaved results and selects and clears a stable room ID', async (
   expect(await screen.findByRole('option', { name: 'B101' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
   expect(onChange).toHaveBeenLastCalledWith('', undefined);
+});
+
+it('shows booked rooms as disabled with the conflict while allowing a free room', async () => {
+  const divisionBookingConflict = 'Room already booked for A in Morning';
+  mswServer.use(
+    http.get('*/api/app/room', () =>
+      HttpResponse.json({
+        items: [{ ...rooms[0], divisionBookingConflict }, rooms[1]],
+        totalCount: 2,
+      })
+    )
+  );
+  const { input, onChange } = renderPicker();
+  const booked = await screen.findByRole('option', { name: /B101.*Room already booked for A in Morning/ });
+  expect(booked).toHaveAttribute('aria-disabled', 'true');
+  fireEvent.keyDown(input, { key: 'End' });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(onChange).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('option', { name: rooms[1].roomName }));
+  expect(onChange).toHaveBeenCalledWith(rooms[1].id, rooms[1].capacity);
 });
 
 it.each(['Science', 'First Floor', 'B101'])(

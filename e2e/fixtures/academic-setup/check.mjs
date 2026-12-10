@@ -242,7 +242,7 @@ try {
       ).toBeVisible();
     }
   );
-  await check('management creates a division using room capacity and hides its assigned room', async () => {
+  await check('management creates a division using room capacity and disables its booked room', async () => {
     await page.getByRole('button', { name: 'Add Division', exact: true }).click();
     await page.getByRole('textbox', { name: 'Division Name' }).fill('B');
     await expect(page.getByRole('spinbutton', { name: 'Strength' })).toHaveValue('');
@@ -258,9 +258,40 @@ try {
     await page.getByRole('button', { name: 'Add Division', exact: true }).click();
     await page.getByRole('button', { name: 'Open', exact: true }).click();
     await expect(page.getByRole('option', { name: 'B101', exact: true })).toBeVisible();
-    await expect(page.getByRole('option', { name: 'B102', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('option', { name: /B102.*Room already booked for B in Morning/ }))
+      .toHaveAttribute('aria-disabled', 'true');
     await page.getByRole('combobox', { name: /Room/ }).press('Escape');
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  });
+  await check('a separate shift can share the room, while an overlapping shift cannot', async () => {
+    await page.getByRole('button', { name: 'Add Division to Class 3', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Division Name' }).fill('Afternoon occupant');
+    await page.getByRole('combobox', { name: /Room/ }).fill('B102');
+    await page.getByRole('option', { name: 'B102', exact: true }).click();
+    await submit();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Add Division to Class 4', exact: true }).click();
+    await page.getByRole('button', { name: 'Open', exact: true }).click();
+    await expect(page.getByRole('option', { name: /B102.*Room already booked for/ }))
+      .toHaveAttribute('aria-disabled', 'true');
+    await page.getByRole('combobox', { name: /Room/ }).press('Escape');
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.getByRole('button', { name: 'Add Division to Class 7', exact: true }).click();
+    await expect(page.getByRole('combobox', { name: /Room/ })).toBeDisabled();
+    await expect(page.getByText('Select a shift for the class before assigning a room.')).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  });
+  await check('changing the class shift cannot introduce a room conflict', async () => {
+    await page.getByRole('button', { name: 'Edit Class 3', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Shift' }).fill('Midday');
+    await page.getByRole('option', { name: /Midday/ }).click();
+    await submit();
+    await expect(page.getByRole('combobox', { name: 'Shift' }))
+      .toHaveAccessibleDescription('Room already booked for B in Morning');
+    await page.getByRole('combobox', { name: 'Shift' }).fill('Afternoon');
+    await page.getByRole('option', { name: /Afternoon/ }).click();
+    await submit();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   });
   await check('dialogs fit narrow, tablet and desktop viewports in both themes', async () => {
     for (const width of [390, 768, 1440]) {

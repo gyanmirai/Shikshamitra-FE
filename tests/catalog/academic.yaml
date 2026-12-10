@@ -368,7 +368,7 @@ scenarios:
   - id: ACM-TT-DIVISION-ROOM-SYNC-001
     module: Academic
     submodule: Timetable
-    title: New timetable lectures inherit a changed division room without replacing saved lecture overrides
+    title: New timetable lectures inherit the room saved in Academic Setup and retain saved lecture overrides
     risk: high
     priority: P1
     type: [functional, regression]

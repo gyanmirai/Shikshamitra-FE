@@ -111,6 +111,7 @@ function Workspace() {
         <CustomDialog title="Edit Division A" open handleClose={() => setEdit(false)} maxWidth="sm">
           <DivisionManagementForm
             classId={standardId}
+            classShiftId="shift"
             editData={division.data}
             handleClose={() => setEdit(false)}
           />
