@@ -10,6 +10,8 @@ export interface AcademicHierarchyBoard extends Board {
   endDate: string;
 }
 
+export type BoardUsage = { label: string; count: number };
+
 export const boardApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getAcademicHierarchy: builder.query<{ items: AcademicHierarchyBoard[] }, string>({
@@ -29,6 +31,10 @@ export const boardApi = api.injectEndpoints({
     getBoardById: builder.query({
       query: (id) => ({ url: `/app/education-board/${id}` }),
       providesTags: [boardType.board],
+    }),
+    getBoardEditImpact: builder.query<BoardUsage[], string>({
+      query: (id) => ({ url: `/app/education-board/${id}/edit-impact` }),
+      keepUnusedDataFor: 0,
     }),
     addBoard: builder.mutation({
       query: (body) => ({
@@ -69,6 +75,7 @@ export const {
   useAddBoardMutation,
   useDeleteBoardMutation,
   useGetBoardByIdQuery,
+  useGetBoardEditImpactQuery,
   useGetBoardsQuery,
   useLazyGetBoardByIdQuery,
   useLazyGetBoardsQuery,

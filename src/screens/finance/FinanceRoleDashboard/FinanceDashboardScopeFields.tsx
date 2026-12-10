@@ -6,6 +6,10 @@ import type {
 
 import { Box } from '@mui/material';
 import CustomSelect from 'src/components/custom-select';
+import FinanceBoardMediumSelect, {
+  financeBoardMediumKey,
+  financeBoardMediumOptions,
+} from 'src/screens/finance/components/FinanceBoardMediumSelect';
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 const sortOptions = (options: { value: string; label: string }[]) =>
@@ -22,27 +26,27 @@ export default function FinanceDashboardScopeFields({
   scope: FinanceDashboardScope;
   setScope: (scope: FinanceDashboardScope) => void;
 }) {
-  const boards = new Map<string, string>();
-  const mediums = new Map<string, { label: string; boardId: string }>();
-  const mediumClasses = classes.filter((row) => !scope.boardId || row.boardId === scope.boardId);
-  const classOptions = mediumClasses.filter(
-    (row) => !scope.mediumId || row.mediumId === scope.mediumId
+  const { boardId, mediumId } = scope;
+  const placements = financeBoardMediumOptions(classes);
+  const classOptions = classes.filter(
+    (row) => (!boardId || row.boardId === boardId) && (!mediumId || row.mediumId === mediumId)
   );
   const divisionOptions = divisions.filter((row) => row.classId === scope.classId);
 
-  classes.forEach(({ boardId, mediumId, boardName, mediumName, boardMedium }) => {
-    // Older overview responses provide the names as one label.
-    const [legacyBoard, legacyMedium] = boardMedium.split(' / ', 2);
-    boards.set(boardId, boardName ?? legacyBoard);
-    if (!scope.boardId || boardId === scope.boardId) {
-      mediums.set(mediumId, { label: mediumName ?? legacyMedium ?? boardMedium, boardId });
-    }
-  });
-
-  const mediumLabelCounts = new Map<string, number>();
-  mediums.forEach(({ label }) =>
-    mediumLabelCounts.set(label, (mediumLabelCounts.get(label) ?? 0) + 1)
-  );
+  const placementKey = financeBoardMediumKey(scope);
+  // Older links can specify just a board or a medium. Keep that scope until the user changes it.
+  const sample = classOptions[0];
+  const partialOption =
+    sample && Boolean(boardId) !== Boolean(mediumId)
+      ? {
+          value: placementKey,
+          label: boardId
+            ? `${sample.boardName ?? sample.boardMedium.split(' / ')[0]} / All mediums`
+            : `All boards / ${sample.mediumName ?? sample.boardMedium.split(' / ')[1] ?? sample.boardMedium}`,
+        }
+      : undefined;
+  const activePlacement =
+    partialOption || placements.some(({ value }) => value === placementKey) ? placementKey : 'all';
 
   return (
     <Box
@@ -51,50 +55,20 @@ export default function FinanceDashboardScopeFields({
       sx={{
         display: 'grid',
         gap: 1,
-        flex: '1 1 664px',
+        flex: '1 1 500px',
         minWidth: 0,
         maxWidth: 744,
         gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))',
       }}
     >
-      <CustomSelect
-        name="board"
-        label="Board"
-        value={scope.boardId || 'all'}
-        onChange={(value) => setScope(value === 'all' ? {} : { boardId: String(value) })}
-        options={[
-          { value: 'all', label: 'All boards' },
-          ...sortOptions([...boards].map(([value, label]) => ({ value, label }))),
-        ]}
-        disabled={!boards.size}
-        size="small"
-        fullWidth
-      />
-      <CustomSelect
-        name="medium"
-        label="Medium"
-        value={scope.mediumId || 'all'}
-        onChange={(value) =>
-          setScope({
-            boardId: scope.boardId,
-            ...(value === 'all' ? {} : { mediumId: String(value) }),
-          })
-        }
-        options={[
-          { value: 'all', label: 'All mediums' },
-          ...sortOptions(
-            [...mediums].map(([value, { label, boardId }]) => ({
-              value,
-              label:
-                (mediumLabelCounts.get(label) ?? 0) > 1
-                  ? `${label} (${boards.get(boardId)})`
-                  : label,
-            }))
-          ),
-        ]}
-        disabled={!mediums.size}
-        size="small"
-        fullWidth
+      <FinanceBoardMediumSelect
+        options={partialOption ? [partialOption, ...placements] : placements}
+        value={activePlacement}
+        onChange={(value) => {
+          if (value === activePlacement) return;
+          const placement = placements.find((option) => option.value === value);
+          setScope(placement ? { boardId: placement.boardId, mediumId: placement.mediumId } : {});
+        }}
       />
       <CustomSelect
         name="class"
@@ -112,7 +86,7 @@ export default function FinanceDashboardScopeFields({
           ...sortOptions(
             classOptions.map(({ classId, className, boardMedium }) => ({
               value: classId,
-              label: scope.mediumId ? className : `${className} (${boardMedium})`,
+              label: boardId && mediumId ? className : `${className} (${boardMedium})`,
             }))
           ),
         ]}

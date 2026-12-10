@@ -8,7 +8,6 @@ import { Iconify } from 'src/components/iconify';
 import { Box, Card, Avatar, Typography } from '@mui/material';
 
 import { InfoTooltipIcon } from '../custom-tooltip/info-tooltip-icon';
-
 import { SubjectColorIndicator } from '../subject-color/SubejctColor';
 
 interface LabelItem {
@@ -26,7 +25,7 @@ interface DashboardCardProps {
   labels?: LabelItem[];
   description?: string;
   titleInfo?: string;
-  density?: 'default' | 'compact';
+  density?: 'default' | 'compact' | 'overview';
   valueTypographyProps?: TypographyProps;
   sx?: SxProps<Theme>;
 }
@@ -46,18 +45,21 @@ export const DashboardCard = ({
   sx,
 }: DashboardCardProps) => {
   const theme = useTheme();
-  const compact = density === 'compact';
+  const overview = density === 'overview';
+  const compact = density !== 'default';
   const { sx: valueSx, ...valueProps } = valueTypographyProps ?? {};
 
   const cardContent = (
     <Card
       sx={{
-        p: compact ? 2 : 1,
+        p: overview ? 1.5 : compact ? 2 : 1,
         display: 'flex',
         flexDirection: 'column',
-        alignItems: 'flex-start',
+        alignItems: overview ? 'stretch' : 'flex-start',
+        justifyContent: overview ? 'center' : undefined,
         gap: 1,
         height: '100%',
+        minHeight: overview ? 84 : undefined,
         borderRadius: 2,
         position: 'relative',
         overflow: 'hidden',
@@ -74,6 +76,7 @@ export const DashboardCard = ({
               ? theme.customShadows?.z12 || theme.shadows[8]
               : theme.customShadows?.z1 || theme.shadows[1],
           borderColor: href && !compact ? 'transparent' : theme.palette.divider,
+          ...(overview && href ? { bgcolor: 'action.hover' } : {}),
         },
         cursor: href ? 'pointer' : 'default',
         ...sx,
@@ -82,7 +85,7 @@ export const DashboardCard = ({
       <Box
         sx={{
           display: 'flex',
-          alignItems: compact ? 'flex-start' : 'center',
+          alignItems: compact && !overview ? 'flex-start' : 'center',
           width: '100%',
           gap: compact ? 1 : 2,
         }}
@@ -91,12 +94,13 @@ export const DashboardCard = ({
         <Avatar
           variant="rounded"
           sx={{
-            width: compact ? 32 : 40,
-            height: compact ? 32 : 40,
-            order: compact ? 1 : undefined,
+            width: overview ? 36 : compact ? 32 : 40,
+            height: overview ? 36 : compact ? 32 : 40,
+            flexShrink: 0,
+            order: density === 'compact' ? 1 : undefined,
             bgcolor: bgColor,
             color,
-            borderRadius: 1.5,
+            borderRadius: overview ? 0.75 : 1.5,
           }}
         >
           <Iconify icon={icon} width={compact ? 20 : 28} aria-hidden="true" />
@@ -105,8 +109,12 @@ export const DashboardCard = ({
         {/* Content */}
         <Box sx={{ flex: 1, minWidth: 0 }}>
           {compact && (
-            <Box sx={{ display: 'flex', alignItems: 'center', mb: 0.75 }}>
-              <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', mb: overview ? 0.25 : 0.75 }}>
+              <Typography
+                variant="body2"
+                color={overview ? 'text.primary' : 'text.secondary'}
+                sx={{ flex: 1, fontWeight: overview ? 600 : undefined }}
+              >
                 {title}
               </Typography>
               {titleInfo && !href && (
@@ -119,12 +127,12 @@ export const DashboardCard = ({
             {...valueProps}
             sx={[
               {
-                fontWeight: compact ? 600 : 800,
+                fontWeight: overview ? 700 : compact ? 600 : 800,
                 color: 'text.primary',
                 letterSpacing: compact ? 0 : -0.5,
                 mb: 0.25,
                 ...(compact && {
-                  fontSize: '1.25rem',
+                  fontSize: overview ? '1.375rem' : '1.25rem',
                   lineHeight: '28px',
                   fontVariantNumeric: 'tabular-nums',
                   overflowWrap: 'anywhere',
@@ -135,6 +143,12 @@ export const DashboardCard = ({
           >
             {value}
           </Typography>
+
+          {overview && description && (
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+              {description}
+            </Typography>
+          )}
 
           {!compact && (
             <Typography
@@ -149,9 +163,17 @@ export const DashboardCard = ({
             </Typography>
           )}
         </Box>
+        {overview && href && (
+          <Iconify
+            icon="mdi:arrow-right"
+            width={18}
+            aria-hidden
+            sx={{ color: 'text.secondary', flexShrink: 0 }}
+          />
+        )}
       </Box>
 
-      {description && (
+      {!overview && description && (
         <Typography
           variant={compact ? 'caption' : 'body2'}
           sx={{ color: 'text.secondary', lineHeight: 1.5, overflowWrap: 'anywhere' }}
@@ -198,7 +220,17 @@ export const DashboardCard = ({
       <Box
         component={Link}
         href={href}
-        sx={{ textDecoration: 'none', display: 'block', height: '100%' }}
+        sx={{
+          textDecoration: 'none',
+          display: 'block',
+          height: '100%',
+          borderRadius: 2,
+          '&:focus-visible': {
+            outline: '2px solid',
+            outlineColor: 'primary.main',
+            outlineOffset: 2,
+          },
+        }}
       >
         {cardContent}
       </Box>

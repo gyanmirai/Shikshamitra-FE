@@ -16,7 +16,7 @@ export type FinanceReportFilter = {
   fromDate?: string;
   toDate?: string;
   payerSearch?: string;
-  groupBy?: string;
+  groupBy?: string | null;
   installment?: string;
   ageingBucket?: string;
   status?: string;
@@ -44,6 +44,21 @@ export type FinanceReportPreview = {
   columns: { id: string; label: string; kind?: string | null }[];
   rows: Record<string, string | null>[];
   normalizedFilters: FinanceReportFilter;
+  outstanding?: {
+    academicYear: string;
+    balanceDate: string;
+    grouping: string;
+    appliedFilters: string[];
+    groups: FinanceReportGroup[];
+    totals: { net: number; applied: number; outstanding: number };
+  } | null;
+  grouping?: { label: string; groups: FinanceReportGroup[] } | null;
+};
+
+export type FinanceReportGroup = {
+  label: string;
+  startRow: number;
+  children: FinanceReportGroup[];
 };
 
 export type FinanceReportOption = {
@@ -51,6 +66,7 @@ export type FinanceReportOption = {
   label: string;
   academicYearId?: string;
   yearWideOnly?: boolean;
+  groupingOptions?: { id: string; label: string }[] | null;
 };
 
 export type FinanceReportOptions = {

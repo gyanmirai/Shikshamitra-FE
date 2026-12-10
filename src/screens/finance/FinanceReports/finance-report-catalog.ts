@@ -1,4 +1,6 @@
-import type { FinanceReportOption } from 'src/redux/finance/reports/financeReportsApi';
+import type {
+  FinanceReportFilter, FinanceReportOption, FinanceReportOptions,
+} from 'src/redux/finance/reports/financeReportsApi';
 
 export const phaseOneReports = [
   'Fee demand and collection summary',
@@ -32,7 +34,7 @@ export function getFinanceReportGroups(reports: readonly FinanceReportOption[]) 
 }
 
 const fieldsByReport: Record<string, readonly string[]> = {
-  [demand]: [...placement, 'feeHeadIds', 'groupBy', 'dateRange'],
+  [demand]: [...placement, 'feeHeadIds', 'dateRange'],
   [outstanding]: [...placement, 'feeHeadIds', 'installment', 'ageingBucket', 'status'],
   [statement]: [...placement, 'payerSearch', 'feeHeadIds', 'dateRange'],
   [daily]: [...placement, 'receiptBookIds', 'paymentMethod', 'collector', 'status', 'dateRange'],
@@ -51,6 +53,39 @@ const fieldsByReport: Record<string, readonly string[]> = {
 };
 
 export const reportFields = (reportType: string) => fieldsByReport[reportType] ?? [];
+
+export function reportFilterSummary(filters: FinanceReportFilter, options: FinanceReportOptions) {
+  const scope = options.scope.filter((row) => filters.academicYearIds?.includes(row.academicYearId));
+  const summary: string[] = [];
+  function add(label: string, values: (string | undefined | null)[]) {
+    const populated = [...new Set(values.filter(Boolean))];
+    if (populated.length) summary.push(`${label}: ${populated.join(', ')}`);
+  }
+  function addOptions(label: string, ids: string[] | undefined, choices: FinanceReportOption[]) {
+    if (ids?.length) add(label, ids.map((id) => choices.find((choice) => choice.id === id)?.label));
+  }
+  if (filters.boardId) addOptions('Board', [filters.boardId], scope.map((row) => row.board));
+  if (filters.mediumId) addOptions('Medium', [filters.mediumId], scope.map((row) => row.medium));
+  addOptions('Stage', filters.organizationIds, scope.map((row) => row.stage));
+  addOptions('Class', filters.classIds, scope.map((row) => row.class));
+  addOptions('Division', filters.divisionIds, scope.flatMap((row) => row.divisions));
+  addOptions('Fee head', filters.feeHeadIds, options.feeHeads);
+  addOptions('Receipt book', filters.receiptBookIds, options.receiptBooks);
+  if (filters.paymentMethod) addOptions('Payment method', [filters.paymentMethod], options.paymentMethods);
+  const months = new Intl.DateTimeFormat('en-IN', { month: 'long', timeZone: 'UTC' });
+  add('Month', (filters.months ?? []).map((month) => months.format(Date.UTC(2026, month - 1))));
+  add('Payer', [filters.payerSearch]);
+  add('Collector', [filters.collector]);
+  add('Bank', [filters.bank]);
+  add('Receipt number', [filters.receiptNumber]);
+  add('Document kind', [filters.receiptKind]);
+  add('Status', [filters.status]);
+  add('Ageing bucket', [filters.ageingBucket]);
+  if (filters.fromDate && filters.toDate)
+    add(filters.dateBasis === 'decision' ? 'Verification date' : 'Date range',
+      [`${filters.fromDate} to ${filters.toDate}`]);
+  return summary;
+}
 
 export const reportDescriptions: Record<string, string> = {
   [demand]: 'Current balances for installments in the selected demand period, grouped by class and division or by fee head.',

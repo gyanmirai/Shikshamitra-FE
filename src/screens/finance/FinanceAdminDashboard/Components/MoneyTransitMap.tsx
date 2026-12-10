@@ -87,8 +87,8 @@ export function FinanceActivityMetrics({
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 192px), 1fr))',
-          gap: 1,
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 216px), 1fr))',
+          gap: 1.5,
           overflowWrap: 'anywhere',
           ...dashboardNumberSx,
         }}
@@ -100,9 +100,9 @@ export function FinanceActivityMetrics({
             value={value == null ? '—' : formatDashboardMoney(value)}
             icon={icon}
             href={href}
-            density="compact"
+            density="overview"
             color="text.secondary"
-            bgColor="action.hover"
+            bgColor="background.neutral"
             description={value == null ? 'Total unavailable' : helper}
           />
         ))}
@@ -155,12 +155,14 @@ export function FinanceCollectionCharts({
       aria-label="Collections and payment methods"
       container
       spacing={1.5}
-      alignItems="flex-start"
+      alignItems="stretch"
     >
       <Grid size={{ xs: 12, md: 7 }} sx={{ minWidth: 0 }}>
         <FormSectionCard
           title="Daily Collections"
+          icon="mdi:chart-bar"
           descriptionTooltip="Confirmed fee amounts grouped by receipt date."
+          sx={{ height: 1, minWidth: 0 }}
         >
           {days.length > 0 && confirmedFees != null && !collectionsUnavailable ? (
             <Chart
@@ -183,7 +185,9 @@ export function FinanceCollectionCharts({
       <Grid size={{ xs: 12, md: 5 }} sx={{ minWidth: 0 }}>
         <FormSectionCard
           title="Payment Methods"
+          icon="mdi:credit-card-outline"
           descriptionTooltip="Payments linked to confirmed fee receipts in the selected period. Amounts include charges paid in the same transaction."
+          sx={{ height: 1, minWidth: 0 }}
         >
           {methods.length > 0 ? (
             <Stack component="ul" spacing={1.5} sx={{ listStyle: 'none', p: 0, m: 0 }}>

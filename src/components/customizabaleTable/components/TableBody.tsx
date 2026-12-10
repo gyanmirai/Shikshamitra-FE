@@ -98,6 +98,7 @@ export const TableBody = ({
       <TableBodyLoadingRows
         columns={columns}
         columnVisibility={columnVisibility}
+        getStickyStyle={getStickyStyle}
         dense={dense}
         rowsPerPage={rowsPerPage}
       />

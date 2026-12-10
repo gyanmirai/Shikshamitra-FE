@@ -1,26 +1,32 @@
 'use client';
 
-import { FinanceInsights } from 'src/screens/finance/components/FinanceInsights';
 import type { RootState } from 'src/redux/store';
 import type { IColumn } from 'src/components/customizabaleTable/types';
 import type { FinanceReportExport } from 'src/redux/finance/reports/financeReportsApi';
 
-import { useEffect } from 'react';
-import { Add } from '@mui/icons-material';
 import { useSelector } from 'react-redux';
-import { Box, Chip, Alert, Stack, Button } from '@mui/material';
+import { Add } from '@mui/icons-material';
+import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import { fDateTime } from 'src/utils/format-time';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
+import CustomTooltip from 'src/components/custom-tooltip';
+import { useRef, useMemo, useEffect, useCallback } from 'react';
 import CustomizableTable from 'src/components/customizabaleTable';
+import { Box, Alert, Stack, Button, Typography } from '@mui/material';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { FinanceInsights } from 'src/screens/finance/components/FinanceInsights';
 import {
-  useGetFinanceReportOptionsQuery, useGetFinanceReportExportsQuery, useDownloadFinanceReportMutation,
+  useGetFinanceReportOptionsQuery,
+  useGetFinanceReportExportsQuery,
+  useDownloadFinanceReportMutation,
 } from 'src/redux/finance/reports/financeReportsApi';
 
+import { phaseOneReports } from '../finance-report-catalog';
 import { FinanceAiReportDrawer } from './FinanceAiReportDrawer';
 import { FinanceReportWorkspace } from './FinanceReportWorkspace';
-import { phaseOneReports } from '../finance-report-catalog';
 
 const statusColors = {
   Completed: 'success',
@@ -30,8 +36,15 @@ const statusColors = {
   Expired: 'default',
 } as const;
 
+const statusLabel = (status: string) => (status === 'Running' ? 'Generating' : status);
+
 const dateColumn = (id: string, label: string): IColumn => ({
-  id, label, minWidth: 165, align: 'left', filterType: 'dateTime',
+  id,
+  label,
+  minWidth: 150,
+  filterType: 'dateTime',
+  cellSx: { whiteSpace: 'nowrap' },
+  render: (value: string) => (value === '-' ? value : fDateTime(value)),
 });
 
 function reportFileName(job: FinanceReportExport) {
@@ -39,17 +52,53 @@ function reportFileName(job: FinanceReportExport) {
 }
 
 const columns: IColumn[] = [
-  { label: 'Report type', id: 'reportType', minWidth: 245, align: 'left', filterType: 'string' },
-  { label: 'Format', id: 'format', minWidth: 80, align: 'left', render: (value) => value === 'pdf' ? 'PDF' : 'Excel' },
-  { label: 'File name', id: 'fileName', minWidth: 225, align: 'left', filterType: 'string' },
+  {
+    label: 'Report type',
+    id: 'reportType',
+    minWidth: 200,
+    rowHeader: true,
+    filterType: 'string',
+    cellSx: { fontWeight: 'fontWeightMedium' },
+  },
+  {
+    label: 'Format',
+    id: 'format',
+    minWidth: 85,
+    filterType: 'enum',
+    enumOptions: [{ value: 'pdf', label: 'PDF' }, { value: 'excel', label: 'Excel' }],
+    render: (value) => (value === 'pdf' ? 'PDF' : 'Excel'),
+  },
+  {
+    label: 'File name',
+    id: 'fileName',
+    minWidth: 180,
+    filterType: 'string',
+    render: (value: string) => value === '-' ? value : (
+      <CustomTooltip title={value}>
+        <Typography variant="body2" noWrap tabIndex={0} sx={{ maxWidth: 260 }}>
+          {value}
+        </Typography>
+      </CustomTooltip>
+    ),
+  },
   dateColumn('createdAt', 'Created'),
   dateColumn('completedAt', 'Completed'),
   dateColumn('expiresAt', 'Expires'),
   {
-    label: 'Status', id: 'status', minWidth: 125, align: 'left', filterType: 'enum',
-    render: (value) => <Chip size="small" variant="soft"
-      color={statusColors[value as keyof typeof statusColors] ?? 'default'}
-      label={value === 'Running' ? 'Generating' : value} />,
+    label: 'Status',
+    id: 'status',
+    width: 116,
+    filterType: 'enum',
+    enumOptions: Object.keys(statusColors).map((value) => ({ value, label: statusLabel(value) })),
+    sticky: true,
+    stickyPosition: 'right',
+    stickyOnMobile: false,
+    searchValue: (value) => statusLabel(String(value)),
+    render: (value: string) => (
+      <Label aria-live="polite" color={statusColors[value as keyof typeof statusColors] ?? 'default'}>
+        {statusLabel(value)}
+      </Label>
+    ),
   },
 ];
 
@@ -60,10 +109,14 @@ const FinanceReportsList = () => {
   const options = useGetFinanceReportOptionsQuery();
   const history = useGetFinanceReportExportsQuery();
   const [download, downloadState] = useDownloadFinanceReportMutation();
+  const downloadInProgress = useRef(false);
+  const resetDownload = downloadState.reset;
   const available = options.currentData?.reportTypes ?? [];
   const canBuild = available.length > 0;
   const canUseAi = available.some((report) => !phaseOneReports.some((type) => type === report.id));
   const refreshHistory = history.refetch;
+  const historyLoading = !history.currentData && (history.isLoading || history.isFetching);
+  const historyRefreshing = Boolean(history.currentData && history.isFetching);
   const hasRunningJobs = history.currentData?.some((job) => job.status === 'Queued' || job.status === 'Running');
 
   useEffect(() => {
@@ -75,11 +128,14 @@ const FinanceReportsList = () => {
   const handleQueued = () => {
     build.onFalse();
     ai.onFalse();
-    void history.refetch();
+    refreshHistory();
     shikshaMitraToast.success({ message: 'Report queued. Download it from the history when it is ready.' });
   };
 
-  async function handleDownload(job: FinanceReportExport) {
+  const handleDownload = useCallback(async (job: FinanceReportExport) => {
+    if (downloadInProgress.current) return;
+    downloadInProgress.current = true;
+
     try {
       const file = await download(job.jobId).unwrap();
       const url = URL.createObjectURL(new Blob([Uint8Array.from(file)], {
@@ -93,9 +149,48 @@ const FinanceReportsList = () => {
     } catch {
       shikshaMitraToast.error({ message: 'Could not download this report. Try again or generate a new report.' });
     } finally {
-      downloadState.reset();
+      resetDownload();
+      downloadInProgress.current = false;
     }
-  }
+  }, [download, resetDownload]);
+
+  const tableColumns = useMemo<IColumn[]>(() => [
+    ...columns,
+    {
+      label: 'Actions',
+      id: 'actions',
+      width: 134,
+      stickyPosition: 'right',
+      sticky: true,
+      isSort: false,
+      isFilter: false,
+      excludeFromExport: true,
+      cellSx: { textAlign: 'right', whiteSpace: 'nowrap' },
+      render: (_value, row) => {
+        const job = row as FinanceReportExport;
+        return job.status === 'Completed' ? (
+          <Button
+            type="button"
+            size="small"
+            variant="outlined"
+            color="inherit"
+            aria-label={`Download ${job.reportType}`}
+            startIcon={<Iconify icon={GlobalIcons.download} />}
+            loading={downloadState.isLoading && downloadState.originalArgs === job.jobId}
+            loadingPosition="start"
+            disabled={downloadState.isLoading}
+            onClick={() => { handleDownload(job); }}
+          >
+            Download
+          </Button>
+        ) : null;
+      },
+    },
+  ], [downloadState.isLoading, downloadState.originalArgs, handleDownload]);
+
+  const data = useMemo(() => (history.currentData ?? []).map((job) => ({
+    ...job, fileName: job.status === 'Completed' ? reportFileName(job) : null,
+  })), [history.currentData]);
 
   if (build.value && options.currentData && canBuild) {
     return <FinanceReportWorkspace options={options.currentData} defaultYear={academicYearId}
@@ -105,12 +200,14 @@ const FinanceReportsList = () => {
   const exportMetrics = (['Queued', 'Running', 'Completed', 'Failed', 'Expired'] as const).map((status) =>
     [status, history.currentData?.filter((job) => job.status === status).length] as const
   );
-  const data = (history.currentData ?? []).map((job) => ({
-    ...job, fileName: job.status === 'Completed' ? reportFileName(job) : '—',
-  }));
+  const historyError = history.isError ? (
+    <Alert severity="error" action={<Button onClick={refreshHistory}>Retry</Button>}>
+      Could not load report history.
+    </Alert>
+  ) : undefined;
 
   return (
-    <Stack spacing={1} sx={{ height: 1, minHeight: 0 }}>
+    <Stack spacing={1} sx={{ height: 1, minHeight: 0, overflow: 'hidden' }}>
       <CustomBreadcrumbs heading="Reports"
         links={[{ name: 'Finance', href: '/finance/dashboard' }, { name: 'Reports' }]}
         action={(
@@ -118,7 +215,7 @@ const FinanceReportsList = () => {
             <FinanceInsights
               title="Report Insights"
               description="Available report types and the export jobs shown in your report history."
-              loading={history.isFetching && !history.currentData}
+              loading={historyLoading}
               error={history.isError}
               onRetry={history.refetch}
               counts={[
@@ -142,27 +239,18 @@ const FinanceReportsList = () => {
         Could not load the reports available to you.
       </Alert>}
       {options.isSuccess && !canBuild && <Alert severity="info">There are no finance reports available for your permissions and scope.</Alert>}
-      {history.isError && <Alert severity="error" action={<Button onClick={() => history.refetch()}>Retry</Button>}>
-        Could not load report history.
-      </Alert>}
-      <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+      {history.currentData && historyError}
+      <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
         <CustomizableTable tableTitle="Generated finance reports" tableId="finance-report-export-requests"
-          columns={[
-            ...columns,
-            {
-              label: 'Actions', id: 'actions', minWidth: 110, align: 'right', stickyPosition: 'right', sticky: true,
-              render: (_value, row) => {
-                const job = row as FinanceReportExport;
-                return job.status === 'Completed' ? (
-                  <Button size="small" disabled={downloadState.isLoading} onClick={() => void handleDownload(job)}>
-                    Download
-                  </Button>
-                ) : null;
-              },
-            },
-          ]}
-          data={data} isLoading={history.isLoading} isPagination isSearch isFilter
-          wrapperProps={{ sx: { height: 1 } }}
+          columns={tableColumns}
+          data={data}
+          getRowKey={(row) => row.jobId}
+          isLoading={historyLoading}
+          isRefreshing={historyRefreshing}
+          refreshIndicator="none"
+          errorContent={!history.currentData ? historyError : undefined}
+          isPagination isSearch isFilter
+          wrapperProps={{ sx: { flex: 1, minHeight: 0 } }}
           tableContainerProps={{ sx: { height: 1 } }}
           noDataText="No reports have been generated yet."
         />

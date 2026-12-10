@@ -38,7 +38,19 @@ try {
     await expect(drawer.getByText(/31 matching rows/)).toBeVisible();
     await drawer.getByRole('button', { name: 'Go to next page' }).click();
     await expect(drawer.getByText('26–31 of 31')).toBeVisible();
-    await drawer.getByRole('button', { name: 'Generate PDF report' }).click();
+    let releaseExport;
+    const exportPending = new Promise((resolve) => { releaseExport = resolve; });
+    await page.route('**/api/app/institute-setup-report/exports', async (route) => {
+      await exportPending;
+      await route.continue();
+    }, { times: 1 });
+    try {
+      await drawer.getByRole('button', { name: 'Generate PDF report' }).click();
+      await expect(drawer.locator('tbody .MuiSkeleton-root').first()).toBeVisible({ timeout: 5000 });
+      await expect(drawer.getByRole('columnheader').first()).toBeVisible();
+    } finally {
+      releaseExport();
+    }
     await expect(page.getByRole('row').filter({ hasText: 'Academic hierarchy' })).toContainText('Completed', { timeout: 30000 });
   });
   await check('history download, search and table utilities', async () => {
@@ -85,6 +97,8 @@ try {
     await expect(page.getByText(/1 matching rows/)).toBeVisible();
     await page.screenshot({ path: fileURLToPath(new URL('fixed-ai-division-summary.png', output)), fullPage: true });
     await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Discard Unsaved Changes?' })
+      .getByRole('button', { name: 'Discard changes', exact: true }).click();
   });
   await check('manual class summary counts classes without a division prefilter', async () => {
     await page.getByRole('button', { name: 'Report', exact: true }).click();
@@ -145,6 +159,8 @@ try {
     await expect(page.getByRole('row').filter({ hasText: 'All scopes' })).toHaveText(/All scopes.*2.*1.*0/);
     await page.screenshot({ path: fileURLToPath(new URL('school-identity-counts.png', output)), fullPage: true });
     await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Discard Unsaved Changes?' })
+      .getByRole('button', { name: 'Discard changes', exact: true }).click();
   });
   for (const width of [390, 768, 1440]) {
     await check(`responsive manual chooser and keyboard close at ${width}px`, async () => {

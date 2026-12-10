@@ -10,15 +10,12 @@ import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { skipToken } from '@reduxjs/toolkit/query';
-import { GlobalIcons } from 'src/utils/icons';
+import { Alert, Button, Skeleton } from '@mui/material';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { Iconify } from 'src/components/iconify';
-import { Box, Alert, Stack, Button, Skeleton } from '@mui/material';
-import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { financePaths, financePermissions } from 'src/constants/finance-menu';
-import { CustomDateRangePicker } from 'src/components/custom-date-range-picker';
+import { financePermissions } from 'src/constants/finance-menu';
 import { useAssignmentStudentsQuery } from 'src/redux/finance/studentFeeAssignment';
-import FinanceListFilterRow from 'src/screens/finance/components/FinanceListFilterRow';
+import FinanceDashboardLayout from 'src/screens/finance/components/FinanceDashboardLayout';
+import FinanceActivityDateControls from 'src/screens/finance/components/FinanceActivityDateControls';
 import {
   serializeFinanceTableFilters,
   unassignedFeeStructureFilter,
@@ -45,12 +42,6 @@ const schoolDate = new Intl.DateTimeFormat('en-CA', {
 });
 const schoolToday = () => dayjs(schoolDate.format(new Date())).startOf('day');
 const unassignedFilter = serializeFinanceTableFilters([unassignedFeeStructureFilter]);
-const activityPresets = [
-  { value: 'week', label: 'Last 7 days' },
-  { value: 'month', label: 'This month' },
-  { value: 'year', label: 'Full year to date' },
-] as const;
-
 function LoadError({ error, retry }: { error: unknown; retry: () => void }) {
   const denied =
     typeof error === 'object' && error !== null && 'status' in error && error.status === 403;
@@ -124,28 +115,19 @@ function FinanceYearDashboard({
     { refetchOnMountOrArgChange: true }
   );
   const activity = useGetFinanceDashboardActivityQuery(period, { refetchOnMountOrArgChange: true });
-  const { unassignedCount } = useAssignmentStudentsQuery(
+  const assignment = useAssignmentStudentsQuery(
     hasGrantedPermission(permissions, `${financePermissions.fees.structureAssign}.View`)
       ? { academicYearId, scopeKey, filters: unassignedFilter, skipCount: 0, maxResultCount: 1 }
       : skipToken,
     {
       refetchOnMountOrArgChange: true,
-      selectFromResult: ({ currentData, isError }) => ({
+      selectFromResult: ({ currentData, isError, isFetching, isUninitialized }) => ({
         unassignedCount: isError ? null : (currentData?.totalCount ?? null),
+        isFetching,
+        isUninitialized,
       }),
     }
   );
-
-  const setPreset = (preset: 'week' | 'month' | 'year') => {
-    const end = initialEnd(yearStart, yearEnd);
-    const start =
-      preset === 'year'
-        ? yearStart
-        : preset === 'month'
-          ? end.startOf('month')
-          : end.subtract(6, 'day');
-    setRange([maxDate(yearStart, start), end]);
-  };
 
   const currentOverview = overview.isError ? undefined : overview.currentData;
   const currentActivity =
@@ -167,54 +149,14 @@ function FinanceYearDashboard({
   }
 
   return (
-    <Stack spacing={1} sx={{ minWidth: 0 }}>
-      <FinanceListFilterRow aria-label="Activity date controls" sx={{ mb: 0, p: 1.5 }}>
-        <Stack
-          direction="row"
-          alignItems="center"
-          justifyContent="space-between"
-          spacing={1}
-          useFlexGap
-          flexWrap="wrap"
-          sx={{ width: 1, minWidth: 0 }}
-        >
-          <Box sx={{ flex: '1 1 288px', maxWidth: { md: 320 }, minWidth: 0 }}>
-            <CustomDateRangePicker
-              value={range}
-              onChange={setRange}
-              label="Activity date range"
-              title="Select activity date range"
-              dateFormat="DD MMM YYYY"
-              minDate={yearStart}
-              maxDate={yearEnd}
-              calendarIconPosition="start"
-              showShortcuts={false}
-              allowManualInput
-            />
-          </Box>
-          <Stack
-            direction="row"
-            spacing={1}
-            useFlexGap
-            flexWrap="wrap"
-            sx={{ minWidth: 0, maxWidth: '100%' }}
-          >
-            {activityPresets.map(({ value, label }) => (
-              <Button
-                key={value}
-                type="button"
-                size="small"
-                color="inherit"
-                variant="outlined"
-                startIcon={<Iconify icon={GlobalIcons.calendar} width={18} aria-hidden />}
-                onClick={() => setPreset(value)}
-              >
-                {label}
-              </Button>
-            ))}
-          </Stack>
-        </Stack>
-      </FinanceListFilterRow>
+    <FinanceDashboardLayout queries={[overview, upcoming, activity, assignment]}>
+      <FinanceActivityDateControls
+        range={range}
+        yearStart={yearStart}
+        yearEnd={yearEnd}
+        presetEnd={maxDate(yearStart, minDate(today, yearEnd))}
+        onChange={setRange}
+      />
       {periodContent}
       {overview.isError && <LoadError error={overview.error} retry={overview.refetch} />}
       {!overview.isError && !currentOverview && (
@@ -235,7 +177,7 @@ function FinanceYearDashboard({
       {currentOverview && (
         <FinanceAttentionQueue
           permissions={permissions}
-          unassignedCount={unassignedCount}
+          unassignedCount={assignment.unassignedCount}
           work={[
             ...(currentOverview.reviewWork ?? []),
             ...currentOverview.work.filter(
@@ -255,7 +197,7 @@ function FinanceYearDashboard({
       {period !== skipToken && currentActivity && (
         <FinanceCollectionCharts activity={currentActivity} from={period.from} to={period.to} />
       )}
-    </Stack>
+    </FinanceDashboardLayout>
   );
 }
 
@@ -297,11 +239,9 @@ export default function FinanceAdminDashboardExperience() {
       <Alert severity="warning">Finance dashboard access is unavailable for your account.</Alert>
     );
   } else if (needsAcademicYear) {
-    content = (
-      <Alert severity="info">Select an academic year to view finance information.</Alert>
-    );
+    content = <Alert severity="info">Select an academic year to view finance information.</Alert>;
   } else {
-    content = (
+    return (
       <FinanceYearDashboard
         key={`${scopeKey}:${academicYearId}:${yearStart.format('YYYY-MM-DD')}:${yearEnd.format('YYYY-MM-DD')}`}
         academicYearId={academicYearId}
@@ -314,14 +254,5 @@ export default function FinanceAdminDashboardExperience() {
     );
   }
 
-  return (
-    <Stack spacing={0.5} sx={{ pb: 3, minWidth: 0 }}>
-      <CustomBreadcrumbs
-        heading="Finance Dashboard"
-        description="Review outstanding fees, finance work and period activity within your academic scope."
-        links={[{ name: 'Finance', href: financePaths.dashboard }, { name: 'Dashboard' }]}
-      />
-      {content}
-    </Stack>
-  );
+  return <FinanceDashboardLayout>{content}</FinanceDashboardLayout>;
 }
