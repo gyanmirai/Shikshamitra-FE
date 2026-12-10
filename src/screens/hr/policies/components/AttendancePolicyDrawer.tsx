@@ -5,7 +5,17 @@ import type { EditablePolicyStatus } from 'src/redux/hr/hr-policy-api';
 import React, { useState } from 'react';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
-import { Box, Chip, Paper, Stack, Button, MenuItem, TextField, Typography } from '@mui/material';
+import {
+  Box,
+  Chip,
+  Alert,
+  Paper,
+  Stack,
+  Button,
+  MenuItem,
+  TextField,
+  Typography,
+} from '@mui/material';
 
 import { defaultAttendanceForm, ATTENDANCE_ADVANCED_KEYS } from '../hr-policy-workspace.constants';
 import {
@@ -102,6 +112,7 @@ export function AttendancePolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext 
     drawer,
     formError,
     attendanceForm,
+    attendanceCalendarId = attendanceForm.workCalendarPolicyId,
     setAttendanceForm,
     attendanceAdvancedMode,
     setAttendanceAdvancedMode,
@@ -110,6 +121,9 @@ export function AttendancePolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext 
     updateAttendanceState,
     activePolicyOperation,
     activeCalendars,
+    calendarsLoading,
+    calendarsError,
+    refetchCalendars,
     canEditPolicy,
     canCreatePolicy,
     closeDrawer,
@@ -130,6 +144,10 @@ export function AttendancePolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext 
     (key) => attendanceForm[key] !== defaults[key]
   );
   const resetBusy = Boolean(activePolicyOperation);
+  const hasActiveCalendar = activeCalendars.some(
+    (calendar) => calendar.id === attendanceCalendarId
+  );
+  const calendarUnavailable = calendarsLoading || Boolean(calendarsError) || !hasActiveCalendar;
 
   return (
     <PolicyDrawerLayout
@@ -139,14 +157,29 @@ export function AttendancePolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext 
       onClose={closeDrawer}
       onSave={saveAttendance}
       disabled={
-        drawer.mode === 'edit'
+        calendarUnavailable ||
+        (drawer.mode === 'edit'
           ? !canEditPolicy || Boolean(currentAttendanceUnchanged)
-          : !canCreatePolicy
+          : !canCreatePolicy)
       }
       disabledReason={currentAttendanceUnchanged ? 'No changes to save' : undefined}
       loading={createAttendanceState.isLoading || updateAttendanceState.isLoading}
       operation={isCurrentSaveOperation ? activePolicyOperation : null}
     >
+      {calendarsError ? (
+        <Alert
+          severity="error"
+          action={
+            <Button color="inherit" size="small" onClick={refetchCalendars}>
+              Retry
+            </Button>
+          }
+        >
+          Could not load work calendars.
+        </Alert>
+      ) : !calendarsLoading && activeCalendars.length === 0 ? (
+        <Alert severity="warning">Create an active work calendar first.</Alert>
+      ) : null}
       <PolicySection title="Policy Details">
         <DrawerFormGrid columns={3} alignItems="center">
           <Box sx={{ gridColumn: { sm: 'span 2' } }}>
@@ -178,7 +211,8 @@ export function AttendancePolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext 
           <Box sx={{ gridColumn: { sm: 'span 2' } }}>
             <DrawerSelectField
               label="Work Calendar *"
-              value={attendanceForm.workCalendarPolicyId}
+              value={hasActiveCalendar ? attendanceCalendarId : ''}
+              disabled={calendarsLoading || Boolean(calendarsError) || activeCalendars.length === 0}
               onChange={(event) =>
                 setAttendanceForm((current) => ({
                   ...current,
@@ -186,6 +220,7 @@ export function AttendancePolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext 
                 }))
               }
             >
+              {calendarsLoading && <MenuItem disabled>Loading work calendars</MenuItem>}
               {activeCalendars.map((item) => (
                 <MenuItem key={item.id} value={item.id}>
                   {item.name}
