@@ -1,29 +1,40 @@
-import { useId } from 'react';
-import Radio from '@mui/material/Radio';
+import Box from '@mui/material/Box';
+import Tab from '@mui/material/Tab';
+import { useId, useState } from 'react';
 import Stack from '@mui/material/Stack';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
+import Info from '@mui/icons-material/Info';
+import Error from '@mui/icons-material/Error';
 import { useTheme } from '@mui/material/styles';
-import FormLabel from '@mui/material/FormLabel';
-import RadioGroup from '@mui/material/RadioGroup';
 import Typography from '@mui/material/Typography';
-import FormControl from '@mui/material/FormControl';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import CustomSelect from 'src/components/custom-select';
-import FormHelperText from '@mui/material/FormHelperText';
-import FormControlLabel from '@mui/material/FormControlLabel';
+import { CustomTabs } from 'src/components/custom-tabs';
+import CheckCircle from '@mui/icons-material/CheckCircle';
+import WarningAmber from '@mui/icons-material/WarningAmber';
 
 import { Block } from './styles';
-import { ToastPreview } from './toast-preview';
+import { NotificationPreview } from './toast-preview';
 import { useToastPreferences } from '../../toast/toast-preferences-provider';
 import {
   toastPositions,
   toastButtonModes,
   toastDisplayTimes,
-  type ToastPosition,
-  type ToastButtonMode,
+  notificationLabels,
   resolveToastPosition,
+  type ToastButtonMode,
+  notificationSeverities,
+  resolveNotificationRule,
+  type NotificationSeverity,
 } from '../../toast/toast-preferences';
+
+const icons = {
+  success: <CheckCircle color="success" fontSize="small" />,
+  error: <Error color="error" fontSize="small" />,
+  warning: <WarningAmber color="warning" fontSize="small" />,
+  info: <Info color="info" fontSize="small" />,
+};
 
 const buttonLabels: Record<ToastButtonMode, string> = {
   none: 'No action buttons',
@@ -31,191 +42,154 @@ const buttonLabels: Record<ToastButtonMode, string> = {
   'cancel-only': 'Cancel only',
   'ok-and-cancel': 'OK and Cancel',
 };
-
 const buttonOptions = toastButtonModes.map((value) => ({ value, label: buttonLabels[value] }));
-
+const dialogButtonOptions = buttonOptions.filter(({ value }) => value !== 'none');
 const displayOptions = toastDisplayTimes.map((time) => ({
   value: String(time),
   label: time === null ? 'Until dismissed' : `${time / 1000} seconds`,
 }));
-
-function PositionIcon({ position }: { position: ToastPosition }) {
-  const [edge, alignment] = position.split('-');
-
-  return (
-    <Stack
-      component="span"
-      aria-hidden="true"
-      sx={{
-        width: 26,
-        height: 18,
-        p: 0.25,
-        border: 1,
-        borderRadius: 0.5,
-        justifyContent: edge === 'middle' ? 'center' : edge === 'top' ? 'flex-start' : 'flex-end',
-        alignItems: alignment === 'center' ? 'center' : `flex-${alignment}`,
-        '&::after': {
-          content: '""',
-          width: 8,
-          height: 3,
-          borderRadius: 0.5,
-          bgcolor: 'currentColor',
-        },
-      }}
-    />
-  );
-}
+const presentationOptions = [
+  { value: 'toast', label: 'Toast' },
+  { value: 'dialog', label: 'Dialog' },
+];
 
 export function ToastOptions() {
   const {
-    preferences,
-    update,
-    available,
-    loading,
-    saving,
-    loadFailed,
-    saveFailed,
-    retryLoad,
-    retrySave,
+    preferences, update, available, loading, saving, loadFailed, saveFailed, retryLoad, retrySave,
   } = useToastPreferences();
   const theme = useTheme();
   const narrow = useMediaQuery(theme.breakpoints.down('sm'));
-  const positionId = useId();
+  const [severity, setSeverity] = useState<NotificationSeverity>('success');
+  const tabId = useId();
 
   if (!available) return null;
 
   const disabled = loading || loadFailed;
+  const rule = resolveNotificationRule(preferences, severity);
+  const isToast = rule.presentation === 'toast';
+  const positionOptions = toastPositions.map((value) => {
+    const placement = resolveToastPosition(value, theme.direction).replace('-', ' ');
+    return { value, label: placement.charAt(0).toUpperCase() + placement.slice(1) };
+  });
 
   return (
-    <Block title="Toast messages">
-      <Stack spacing={2}>
-        <FormControl component="fieldset" disabled={disabled} sx={{ minWidth: 0 }}>
-          <FormLabel
-            component="legend"
-            id={positionId}
-            sx={{ mb: 1, typography: 'subtitle2', '&.Mui-focused': { color: 'text.secondary' } }}
-          >
-            Position
-          </FormLabel>
-          <RadioGroup
-            name={`${positionId}-toast-position`}
-            dir={theme.direction}
-            aria-labelledby={positionId}
-            aria-describedby={narrow ? `${positionId}-hint` : undefined}
-            value={preferences.position}
-            onChange={(_, value) => {
-              const position = toastPositions.find((option) => option === value);
-              if (position) update({ position });
-            }}
-            sx={{
+    <Block title="Response display settings" sx={{ px: { xs: 1.5, sm: 2 }, pt: 3 }}>
+      <Stack spacing={1.5}>
+        <CustomTabs
+          aria-label="Response type"
+          value={severity}
+          onChange={(_, next: NotificationSeverity) => setSeverity(next)}
+          guardUnsavedChanges={false}
+          density="compact"
+          slotProps={{
+            scroller: { p: 0 },
+            flexContainer: {
               display: 'grid',
-              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-              gridAutoRows: '1fr',
-              gap: 0.75,
-              '& .MuiFormControlLabel-root': {
-                m: 0,
-                p: 0.75,
-                gap: 0.5,
-                minWidth: 0,
-                justifyContent: 'center',
-                textAlign: 'center',
-                border: 1,
-                borderRadius: 1,
-                borderColor: 'divider',
-                color: 'text.secondary',
-                '&:hover:not(.Mui-disabled)': { bgcolor: 'action.hover' },
-                '&:has(.Mui-checked)': {
-                  borderColor: 'primary.main',
-                  bgcolor: 'action.selected',
-                  color: 'text.primary',
-                },
-                '&:has(.Mui-checked.Mui-disabled)': { borderColor: 'divider' },
-                '&:has(.Mui-focusVisible)': { outline: '2px solid', outlineColor: 'primary.main' },
-              },
-              '& .MuiRadio-root': { p: 0, color: 'inherit' },
-            }}
+              gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+              gap: 1,
+            },
+            indicator: { display: 'none' },
+            tab: {
+              px: 0.75, minWidth: 0, border: 1, borderColor: 'divider',
+              borderRadius: 1, typography: 'caption', gap: 0.5,
+              '& .MuiSvgIcon-root': { fontSize: '1rem' },
+            },
+            selected: { bgcolor: 'action.selected', borderColor: 'primary.main', color: 'text.primary' },
+          }}
+        >
+          {notificationSeverities.map((value) => (
+            <Tab
+              key={value}
+              value={value}
+              id={`${tabId}-tab-${value}`}
+              aria-controls={`${tabId}-panel-${value}`}
+              icon={icons[value]}
+              iconPosition="start"
+              label={notificationLabels[value]}
+            />
+          ))}
+        </CustomTabs>
+        {notificationSeverities.map((value) => (
+          <Box
+            key={value}
+            role="tabpanel"
+            id={`${tabId}-panel-${value}`}
+            aria-labelledby={`${tabId}-tab-${value}`}
+            hidden={severity !== value}
+            aria-busy={severity === value && (loading || saving)}
           >
-            {toastPositions.map((position) => {
-              const icon = <PositionIcon position={position} />;
-              const label = resolveToastPosition(position, theme.direction).replace('-', ' ');
-              const middle = position === 'middle-center';
-              return (
-                <FormControlLabel
-                  key={position}
-                  value={position}
-                  disabled={disabled}
-                  label={
-                    <Typography component="span" variant="caption">
-                      {label.charAt(0).toUpperCase() + label.slice(1)}
-                    </Typography>
-                  }
-                  labelPlacement="bottom"
-                  control={<Radio disableRipple icon={icon} checkedIcon={icon} />}
-                  sx={{
-                    gridRow: middle ? 2 : position.startsWith('top') ? 1 : 3,
-                    gridColumn: middle ? 2 : undefined,
-                  }}
-                />
-              );
-            })}
-          </RadioGroup>
-          {narrow && (
-            <FormHelperText id={`${positionId}-hint`} sx={{ mx: 0 }}>
-              Toasts are centered on phones.
-            </FormHelperText>
-          )}
-        </FormControl>
-        <CustomSelect
-          fullWidth
-          size="small"
-          name="toastButtonMode"
-          label="Buttons"
-          options={buttonOptions}
-          value={preferences.buttonMode}
-          disabled={disabled}
-          onChange={(value) => {
-            const buttonMode = toastButtonModes.find((mode) => mode === value);
-            if (buttonMode) update({ buttonMode });
-          }}
-        />
-        <CustomSelect
-          fullWidth
-          size="small"
-          name="toastDisplayTime"
-          label="Display time"
-          options={displayOptions}
-          value={String(preferences.displayTimeMs)}
-          disabled={disabled}
-          onChange={(value) => {
-            const displayTimeMs = toastDisplayTimes.find((time) => String(time) === value);
-            if (displayTimeMs !== undefined) update({ displayTimeMs });
-          }}
-        />
-        {loading && (
+            {severity === value && (
+              <Stack spacing={1.5}>
+                <Box sx={{
+                  display: 'grid', gap: 1.25,
+                  gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
+                }}>
+                  <CustomSelect
+                    fullWidth size="small" name="notificationPresentation" label="Show as"
+                    options={presentationOptions} value={rule.presentation} disabled={disabled}
+                    onChange={(presentation) => {
+                      if (presentation === 'toast' || presentation === 'dialog') {
+                        update({ [severity]: { presentation } });
+                      }
+                    }}
+                  />
+                  <CustomSelect
+                    fullWidth size="small" name="notificationButtons" label="Buttons"
+                    options={isToast ? buttonOptions : dialogButtonOptions}
+                    value={isToast ? rule.toastButtonMode : rule.dialogButtonMode} disabled={disabled}
+                    onChange={(selection) => {
+                      const buttonMode = toastButtonModes.find((mode) => mode === selection);
+                      if (!buttonMode) return;
+                      if (isToast) update({ [severity]: { toastButtonMode: buttonMode } });
+                      else if (buttonMode !== 'none') update({ [severity]: { dialogButtonMode: buttonMode } });
+                    }}
+                  />
+                  <CustomSelect
+                    fullWidth size="small" name="notificationPosition" label="Position"
+                    options={positionOptions}
+                    value={isToast ? rule.toastPosition : rule.dialogPosition} disabled={disabled}
+                    onChange={(selection) => {
+                      const position = toastPositions.find((option) => option === selection);
+                      if (position) {
+                        update({ [severity]: isToast ? { toastPosition: position } : { dialogPosition: position } });
+                      }
+                    }}
+                  />
+                  {isToast && (
+                    <CustomSelect
+                      fullWidth size="small" name="notificationDisplayTime" label="Display time"
+                      options={displayOptions} value={String(rule.toastDisplayTimeMs)} disabled={disabled}
+                      onChange={(selection) => {
+                        const toastDisplayTimeMs = toastDisplayTimes.find((time) => String(time) === selection);
+                        if (toastDisplayTimeMs !== undefined) update({ [severity]: { toastDisplayTimeMs } });
+                      }}
+                    />
+                  )}
+                </Box>
+                {narrow && !disabled && (
+                  <Typography variant="caption" color="text.secondary">
+                    Left and right positions are centered on small screens.
+                  </Typography>
+                )}
+                <NotificationPreview severity={severity} rule={rule} narrow={narrow} disabled={disabled} />
+              </Stack>
+            )}
+          </Box>
+        ))}
+        {(loading || saving) && (
           <Typography role="status" variant="caption">
-            Loading toast settings…
-          </Typography>
-        )}
-        {saving && (
-          <Typography role="status" variant="caption">
-            Saving toast settings…
+            {loading ? 'Loading response display settings…' : 'Saving response display settings…'}
           </Typography>
         )}
         {(loadFailed || saveFailed) && (
-          <Alert
-            severity="error"
-            action={
-              <Button size="small" color="inherit" onClick={loadFailed ? retryLoad : retrySave}>
-                Retry
-              </Button>
-            }
-          >
-            {loadFailed
-              ? 'Toast settings could not be loaded.'
-              : 'Toast settings could not be saved.'}
+          <Alert severity="error" action={
+            <Button size="small" color="inherit" onClick={loadFailed ? retryLoad : retrySave}>
+              Retry
+            </Button>
+          }>
+            {loadFailed ? 'Response display settings could not be loaded.' : 'Response display settings could not be saved.'}
           </Alert>
         )}
-        <ToastPreview preferences={preferences} narrow={narrow} disabled={disabled} />
       </Stack>
     </Block>
   );

@@ -445,7 +445,6 @@ export function useCollectionPolicyForm({
         id: editData.id,
         name: normalizePolicyName(formik.values.policyName),
         version: editData.version,
-        active: overrideStatus === 'Active',
         save,
       });
     } else {

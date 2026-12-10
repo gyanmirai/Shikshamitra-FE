@@ -4,22 +4,34 @@ import { useRef, useState } from 'react';
 import Button from '@mui/material/Button';
 import { useTheme } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';
+import Typography from '@mui/material/Typography';
 
 import { ToastCard } from '../../toast/toast-card';
-import { getToastPresentation, type ToastPreferences } from '../../toast/toast-preferences';
+import { NotificationDialog } from '../../toast/notification-dialog';
+
+import type { NotificationRule, NotificationSeverity } from '../../toast/toast-preferences';
+
+const samples: Record<NotificationSeverity, string> = {
+  success: 'Student record saved.',
+  error: 'Student record could not be saved.',
+  warning: 'Some attendance records need review.',
+  info: 'The report is being prepared.',
+};
 
 type Props = {
-  preferences: ToastPreferences;
+  severity: NotificationSeverity;
+  rule: NotificationRule;
   narrow: boolean;
   disabled: boolean;
 };
 
-export function ToastPreview({ preferences, narrow, disabled }: Props) {
+export function NotificationPreview({ severity, rule, narrow, disabled }: Props) {
   const { direction } = useTheme();
   const [playback, setPlayback] = useState<number | null>(null);
   const playButton = useRef<HTMLButtonElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
-  const [edge, alignment] = preferences.position.split('-');
+  const [edge, alignment] = rule.toastPosition.split('-');
+  const isToast = rule.presentation === 'toast';
 
   const dismissPreview = () => {
     if (viewport.current?.contains(document.activeElement)) playButton.current?.focus();
@@ -27,71 +39,34 @@ export function ToastPreview({ preferences, narrow, disabled }: Props) {
   };
 
   return (
-    <Box
-      component="section"
-      aria-label="Toast preview"
-      dir={direction}
-      sx={{ border: 1, borderColor: 'divider', borderRadius: 1.5, overflow: 'hidden' }}
-    >
-      <Stack
-        direction="row"
-        alignItems="center"
-        justifyContent="space-between"
-        sx={{ gap: 1, px: 1.25, py: 0.75, borderBottom: 1, borderColor: 'divider' }}
-      >
-        <Stack direction="row" spacing={0.5} useFlexGap aria-hidden="true">
-          {[0, 1, 2].map((dot) => (
-            <Box key={dot} sx={{ width: 5, height: 5, borderRadius: '50%', bgcolor: 'divider' }} />
-          ))}
-        </Stack>
+    <Stack component="section" aria-label="Sample response" dir={direction} spacing={1}>
+      <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+        <Typography variant="caption" color="text.secondary">Sample response</Typography>
         <Button
-          ref={playButton}
-          type="button"
-          size="small"
-          color="inherit"
-          variant="outlined"
-          disabled={disabled}
-          startIcon={<Iconify icon="mdi:play" width={16} />}
+        ref={playButton}
+        type="button"
+        size="small"
+        color="inherit"
+        variant="outlined"
+        disabled={disabled}
+        startIcon={<Iconify icon="mdi:play" width={16} />}
           onClick={() => setPlayback((current) => (current ?? 0) + 1)}
         >
-          Preview toast
+          Preview
         </Button>
       </Stack>
-      <Box
-        ref={viewport}
-        sx={{ display: 'grid', minHeight: 136, p: 1, bgcolor: 'background.neutral' }}
-      >
-        <Stack
-          aria-hidden="true"
-          spacing={0.75}
-          sx={{
-            gridArea: '1 / 1',
-            placeSelf: 'center',
-            width: '62%',
-            p: 1.25,
-            border: 1,
-            borderColor: 'divider',
-            borderRadius: 1,
-            bgcolor: 'background.paper',
-          }}
-        >
-          <Box sx={{ height: 5, width: '45%', borderRadius: 1, bgcolor: 'divider' }} />
-          <Box sx={{ height: 4, borderRadius: 1, bgcolor: 'background.neutral' }} />
-          <Box sx={{ height: 4, width: '70%', borderRadius: 1, bgcolor: 'background.neutral' }} />
-        </Stack>
-        {playback !== null && (
+      {playback !== null && isToast && (
+        <Box ref={viewport} sx={{ display: 'grid', minHeight: 136, p: 1, border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.neutral' }}>
           <ToastCard
-            key={`${playback}:${preferences.buttonMode}:${preferences.displayTimeMs}`}
-            message="Sample toast"
-            buttonMode={preferences.buttonMode}
-            durationMs={getToastPresentation(preferences, false).duration}
+            key={`${playback}:${rule.toastButtonMode}:${rule.toastDisplayTimeMs}`}
+            message={samples[severity]}
+            buttonMode={rule.toastButtonMode}
+            durationMs={rule.toastDisplayTimeMs ?? Infinity}
             alertProps={{
-              severity: 'info',
+              severity,
               variant: 'filled',
               role: 'status',
               sx: {
-                gridArea: '1 / 1',
-                zIndex: 1,
                 alignSelf: edge === 'middle' ? 'center' : edge === 'top' ? 'start' : 'end',
                 justifySelf: narrow ? 'center' : alignment,
                 alignItems: 'center',
@@ -105,8 +80,17 @@ export function ToastPreview({ preferences, narrow, disabled }: Props) {
             }}
             onDismiss={dismissPreview}
           />
-        )}
-      </Box>
-    </Box>
+        </Box>
+      )}
+      {playback !== null && !isToast && (
+        <NotificationDialog
+          severity={severity}
+          message={samples[severity]}
+          buttonMode={rule.dialogButtonMode}
+          position={rule.dialogPosition}
+          onClose={dismissPreview}
+        />
+      )}
+    </Stack>
   );
 }

@@ -50,12 +50,13 @@ function RefundPolicyDrawerSession({
   nested = false,
 }: RefundPolicyDrawerProps) {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
+  const isEditing = Boolean(editData?.id);
 
   const permissions = useSelector((state: RootState) => state.auth.permissions);
 
   const canSubmit = hasGrantedPermission(
     permissions,
-    editData
+    isEditing
       ? financePermissions.policies.refundPolicyActions.edit
       : financePermissions.policies.refundPolicyActions.create
   );
@@ -134,8 +135,8 @@ function RefundPolicyDrawerSession({
           sx={{ display: 'flex', flexDirection: 'column', height: 1, minHeight: 0 }}
         >
           <FinancePolicyDrawerHeader
-            description={`Choose refundable paid fees and payment methods · ${editData?.academicYearName || currentYear?.name || 'Current academic year'}. Refunds remain limited to the eligible paid balance.`}
-            title={editData ? 'Edit Refund Policy' : 'Create Refund Policy'}
+            description={`${isEditing ? 'Update general information' : 'Choose refundable paid fees and payment methods'} · ${editData?.academicYearName || currentYear?.name || 'Current academic year'}. Refunds remain limited to the eligible paid balance.`}
+            title={isEditing ? 'Edit Refund Policy' : 'Create Refund Policy'}
             titleId="refund-policy-title"
 
             descriptionDisplay="tooltip"
@@ -209,6 +210,7 @@ function RefundPolicyDrawerSession({
                         size="small"
                         name="feeHeadScope"
                         label="Refundable fee heads"
+                        disabled={busy || isEditing}
                         value={formik.values.feeHeadScope}
                         options={[
                           { value: 'AllFeeHeads', label: 'All fee heads' },
@@ -222,6 +224,7 @@ function RefundPolicyDrawerSession({
                         multiple
                         name="allowedPayoutMethods"
                         label="Payment methods"
+                        disabled={busy || isEditing}
                         options={PAYOUT_METHODS}
                         value={formik.values.allowedPayoutMethods}
                         onChange={(value) => formik.setFieldValue('allowedPayoutMethods', value)}
@@ -250,6 +253,7 @@ function RefundPolicyDrawerSession({
                       />
                       <RefundEligibilitySection
                         formik={formik}
+                        disabled={isEditing}
                         feeHeads={feeHeads}
                         selectedFeeHeadNames={detail?.feeHeadNames}
                         selectedFeeHeadStatuses={detail?.feeHeadStatuses}
@@ -274,7 +278,7 @@ function RefundPolicyDrawerSession({
                               formik.setFieldValue('allowedPayoutMethods', methods)
                             }
                             onBlur={formik.handleBlur}
-                            disabled={busy}
+                            disabled={busy || isEditing}
                             error={Boolean(
                               formik.touched.allowedPayoutMethods &&
                               formik.errors.allowedPayoutMethods
@@ -292,7 +296,7 @@ function RefundPolicyDrawerSession({
                             operation="refund-policy"
                             categoryField="expenseCategoryId"
                             categoryLabel="Expense category"
-                            disabled={busy}
+                            disabled={busy || isEditing}
                             bankField={
                               formik.values.allowedPayoutMethods.some((method) => method !== 'Cash')
                                 ? 'defaultPayingBankAccountId'

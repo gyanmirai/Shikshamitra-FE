@@ -1,4 +1,5 @@
-import type { AlertProps } from '@mui/material';
+import type { SystemStyleObject } from '@mui/system';
+import type { Theme, AlertProps } from '@mui/material';
 
 import { toast } from 'sonner';
 import Alert from '@mui/material/Alert';
@@ -12,22 +13,37 @@ import {
 } from 'src/utils/permission-denied';
 
 import { ToastCard } from './toast-card';
-import { toasterClasses } from '../snackbar/classes';
 import { createToastQueue } from './toast-queue';
+import { toasterClasses } from '../snackbar/classes';
 import { createToastLifecycle } from './toast-lifecycle';
-import { getToastPresentation, defaultToastPreferences } from './toast-preferences';
+import { notificationDialogs } from './notification-dialog-store';
 import { getActiveToastPreferences } from './toast-preferences-store';
+import {
+  alternateToasterId,
+  getToastPresentation,
+  resolveToastPosition,
+  resolveNotificationRule,
+  defaultToastPreferences,
+} from './toast-preferences';
 
 import type { ToastAction } from './toast-card';
+import type { ToastPreferences, NotificationSeverity } from './toast-preferences';
 
-const getToastAlertSx = (permissionDenied = false, compact = false): AlertProps['sx'] => ({
+const getToastAlertSx = (
+  permissionDenied = false,
+  compact = false
+): SystemStyleObject<Theme> => ({
   display: 'flex',
-  flexWrap: compact ? 'nowrap' : 'wrap',
+  ...(compact && { flexWrap: 'nowrap' }),
   alignItems: 'center',
   width: 'fit-content',
   maxWidth: '100%',
   minHeight: 52,
   boxSizing: 'border-box',
+  '& .MuiAlert-icon': {
+    flexShrink: 0,
+    alignItems: 'center',
+  },
   '& .MuiAlert-message': {
     flex: '0 1 auto',
     width: 'auto',
@@ -55,7 +71,7 @@ const toastLayout = {
 };
 
 type ToastId = string | number;
-type Severity = 'info' | 'success' | 'warning' | 'error';
+type Severity = NotificationSeverity;
 type ToastOptions<Message = React.ReactNode> = {
   message: Message;
   alertProps?: AlertProps | ((id: ToastId) => AlertProps);
@@ -69,8 +85,17 @@ type InfoToastOptions = ToastOptions<React.ReactNode | ((id: ToastId) => React.R
 
 const queue = createToastQueue(4);
 let sequence = 0;
+let direction: 'ltr' | 'rtl' = 'ltr';
+let narrow = false;
+
+export function setToastViewport(nextDirection: 'ltr' | 'rtl', nextNarrow: boolean) {
+  direction = nextDirection;
+  narrow = nextNarrow;
+  queue.setVisibleLimit(narrow ? 1 : 4);
+}
 
 function dismiss(id?: ToastId) {
+  notificationDialogs.dismiss(id);
   const result = toast.dismiss(id);
   if (id === undefined) queue.clear();
   else queue.release(id);
@@ -78,7 +103,10 @@ function dismiss(id?: ToastId) {
 }
 
 export const setToastVisibleLimit = queue.setVisibleLimit;
-export const clearScopedToasts = (scope: string) => queue.clearScope(scope, toast.dismiss);
+export function clearScopedToasts(scope: string) {
+  notificationDialogs.clearScope(scope);
+  queue.clearScope(scope, toast.dismiss);
+}
 export const clearPreviousRouteToastActions = (path: string) =>
   queue.removeActionsFromPreviousRoutes(path, toast.dismiss);
 
@@ -110,13 +138,41 @@ function showToast(
     severity === 'error' && typeof message === 'string' && isPermissionDeniedMessage(message);
   const identity = dedupeKey ?? (permissionDenied ? `permission:${String(message)}` : undefined);
   const id = `managed-toast:${(sequence += 1)}`;
+  const saved = getActiveToastPreferences();
+  const rule = resolveNotificationRule(saved, severity);
+  const hasCustomActions =
+    action || typeof alertProps === 'function' || alertProps?.action || alertProps?.onClose;
+  if (!compact && rule.presentation === 'dialog' && !hasCustomActions && typeof message !== 'function') {
+    return notificationDialogs.enqueue({
+      id,
+      title: permissionDenied ? 'Access required' : undefined,
+      message,
+      severity: permissionDenied ? 'warning' : severity,
+      position: rule.dialogPosition,
+      buttonMode: rule.dialogButtonMode,
+    }, toasterId, identity);
+  }
+  const preferences: ToastPreferences = hasCustomActions ? {
+    ...saved,
+    buttonMode: action && !getToastPresentation(saved, true).ok ? 'ok-and-cancel' : saved.buttonMode,
+  } : {
+    position: rule.toastPosition,
+    buttonMode: rule.toastButtonMode,
+    displayTimeMs: rule.toastDisplayTimeMs,
+  };
   return queue.add({
     id,
     scope: toasterId,
     dedupeKey: identity,
     actionPath: action && typeof window !== 'undefined' ? window.location.pathname : undefined,
     show: () =>
-      displayToast(id, severity, { message, alertProps, toasterId, action, compact }, permissionDenied),
+      displayToast(
+        id,
+        severity,
+        { message, alertProps, toasterId, action, compact },
+        preferences,
+        permissionDenied
+      ),
   });
 }
 
@@ -124,23 +180,26 @@ function displayToast(
   id: ToastId,
   severity: Severity,
   { message, alertProps, toasterId, action, compact }: InfoToastOptions,
+  savedPreferences: ToastPreferences,
   permissionDenied: boolean
 ) {
-  const savedPreferences = getActiveToastPreferences();
-  const preferences = compact
+  const preferences: ToastPreferences = compact && !action
     ? {
         ...savedPreferences,
-        buttonMode: 'none' as const,
+        buttonMode: 'none',
         displayTimeMs: savedPreferences.displayTimeMs ?? defaultToastPreferences.displayTimeMs,
       }
     : savedPreferences;
   const presentation = getToastPresentation(preferences, Boolean(action));
   const lifecycle = createToastLifecycle();
+  const position = resolveToastPosition(preferences.position, direction, narrow);
+  const centered = position === 'middle-center';
 
   toast.custom(
     () => {
       const resolvedMessage = typeof message === 'function' ? message(id) : message;
       const overrides = typeof alertProps === 'function' ? alertProps(id) : alertProps;
+      const sx = overrides?.sx;
       return (
         <ToastCard
           key={id}
@@ -157,15 +216,16 @@ function displayToast(
           alertProps={{
             severity: permissionDenied ? 'warning' : severity,
             variant: permissionDenied ? 'standard' : 'filled',
-            sx: getToastAlertSx(permissionDenied, compact),
             ...overrides,
+            sx: [getToastAlertSx(permissionDenied, compact), ...(Array.isArray(sx) ? sx : [sx])],
           }}
           onDismiss={() => dismiss(id)}
         />
       );
     },
     {
-      toasterId,
+      toasterId: centered ? alternateToasterId(toasterId) : toasterId,
+      position: centered ? 'top-center' : position,
       ...toastLayout,
       ...(compact && {
         style: {

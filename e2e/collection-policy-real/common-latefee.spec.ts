@@ -58,7 +58,7 @@ test('browser-created common policy persists and charges once through partial an
   await expect(review.getByText('No fee structure uses were found in your scope.')).toBeVisible();
   await expect(
     review.getByRole('button', { name: 'Create version and update existing uses', exact: true })
-  ).toBeDisabled();
+  ).toHaveCount(0);
   await review.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(review).toBeHidden();
   await expect(dialog.getByRole('textbox', { name: 'Description', exact: true })).toHaveValue(
@@ -103,44 +103,40 @@ test('browser-created common policy persists and charges once through partial an
   await page.getByRole('button', { name: 'Edit saved policy', exact: true }).click();
   await dialog
     .getByRole('textbox', { name: 'Description', exact: true })
-    .fill('Apply the reviewed policy to the published fee structure.');
+    .fill('Save the reviewed policy for future use.');
   await dialog.getByRole('button', { name: 'Submit', exact: true }).click();
-  await expect(review.getByText('1 published fee structure to revise')).toBeVisible();
-  const apply = review.getByRole('button', {
-    name: 'Create version and update existing uses',
-    exact: true,
-  });
-  await apply.click();
-  await expect(review.getByText('Enter a reason to update published uses.')).toBeVisible();
-  await review
-    .getByRole('textbox', { name: 'Reason for updating published uses', exact: true })
-    .fill('Use this collection policy for future assignments.');
-  const adoptResponse = page.waitForResponse(
+  await expect(review.getByText('1 published fee structure', { exact: true })).toBeVisible();
+  await expect(
+    review.getByRole('button', { name: 'Create version and update existing uses', exact: true })
+  ).toHaveCount(0);
+  await expect(review.getByRole('textbox', { name: /reason for updating/i })).toHaveCount(0);
+  const futureVersionResponse = page.waitForResponse(
     (response) =>
       response.url().endsWith(`/api/finance/collection-policies/${created.id}`) &&
       response.request().method() === 'PUT'
   );
-  await apply.click();
-  expect((await adoptResponse).status()).toBe(200);
+  await review.getByRole('button', { name: 'Create version for future use', exact: true }).click();
+  const savedFutureVersion = await futureVersionResponse;
+  expect(savedFutureVersion.status()).toBe(200);
+  expect(savedFutureVersion.request().postDataJSON().updateExistingUses).toBe(false);
   await expect(dialog).toBeHidden();
-  const adoptedPolicyResponse = await request.get(`/api/finance/collection-policies/${created.id}`);
-  expect(adoptedPolicyResponse.ok()).toBeTruthy();
-  const adoptedPolicy = await adoptedPolicyResponse.json();
-  expect(adoptedPolicy.version).toBe(readback.version + 1);
-  const revisedImpactResponse = await request.get(
+  const futurePolicyResponse = await request.get(`/api/finance/collection-policies/${created.id}`);
+  expect(futurePolicyResponse.ok()).toBeTruthy();
+  const futurePolicy = await futurePolicyResponse.json();
+  expect(futurePolicy.version).toBe(readback.version + 1);
+  const finalImpactResponse = await request.get(
     `/api/finance/collection-policies/${created.id}/version-impact`
   );
-  expect(revisedImpactResponse.ok()).toBeTruthy();
-  const revisedImpact = await revisedImpactResponse.json();
-  expect(revisedImpact.publishedFeeStructureCount).toBe(2);
-  expect(revisedImpact.eligiblePublishedFeeStructureCount).toBe(1);
+  expect(finalImpactResponse.ok()).toBeTruthy();
+  const finalImpact = await finalImpactResponse.json();
+  expect(finalImpact.publishedFeeStructureCount).toBe(1);
 
   const output = process.env.COLLECTION_LATEFEE_ARTIFACTS || '.artifacts/collection-latefee';
   await mkdir(output, { recursive: true });
   await writeFile(
     `${output}/browser-evidence.json`,
     JSON.stringify(
-      { created, readback, versions, verification, adoptedPolicy, revisedImpact, errors },
+      { created, readback, versions, verification, futurePolicy, finalImpact, errors },
       null,
       2
     )

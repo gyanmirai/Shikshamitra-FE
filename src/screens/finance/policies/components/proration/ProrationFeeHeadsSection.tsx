@@ -64,12 +64,14 @@ function EventSettings({
   formik,
   index,
   feeHeadLabel,
+  disabled,
   withdrawal = false,
   update,
 }: {
   formik: PolicyFormik;
   index: number;
   feeHeadLabel: string;
+  disabled: boolean;
   withdrawal?: boolean;
   update: (index: number, changes: Partial<IProrationFeeHeadRule>) => void;
 }) {
@@ -126,6 +128,7 @@ function EventSettings({
           control={
             <Switch
               size="small"
+              disabled={disabled}
               name={`${prefix}.${enabledKey}`}
               checked={enabled}
               onChange={(_, checked) => update(index, { [enabledKey]: checked })}
@@ -145,6 +148,7 @@ function EventSettings({
           <ShakingTextField error={Boolean(modelError)}>
             <CustomSelect
               label="Proration model"
+              disabled={disabled}
               labelId={`${eventId}-model-label`}
               SelectDisplayProps={{
                 'aria-labelledby': `${eventId}-model-label`,
@@ -198,6 +202,7 @@ function EventSettings({
               <ShakingTextField error={Boolean(basisError)}>
                 <CustomSelect
                   label="Calculation basis"
+                  disabled={disabled}
                   labelId={`${eventId}-basis-label`}
                   SelectDisplayProps={{
                     'aria-labelledby': `${eventId}-basis-label`,
@@ -223,6 +228,7 @@ function EventSettings({
               <ShakingTextField error={Boolean(strategyError)}>
                 <CustomSelect
                   label="Cut-off behavior"
+                  disabled={disabled}
                   labelId={`${eventId}-strategy-label`}
                   SelectDisplayProps={{
                     'aria-labelledby': `${eventId}-strategy-label`,
@@ -269,6 +275,7 @@ function EventSettings({
                 <ShakingTextField error={Boolean(cutoffError)}>
                   <TextField
                     fullWidth
+                    disabled={disabled}
                     required
                     size="small"
                     type="number"
@@ -309,9 +316,11 @@ function EventSettings({
 export default function ProrationFeeHeadsSection({
   formik,
   feeHeads = [],
+  disabled = false,
 }: {
   formik: PolicyFormik;
   feeHeads?: { id: string; feeCategoryName?: string }[];
+  disabled?: boolean;
 }) {
   const rules = formik.values.feeHeadRules;
   const id = useId();
@@ -326,7 +335,8 @@ export default function ProrationFeeHeadsSection({
         value?.toLocaleLowerCase().includes(query)
       )
     );
-  const presetsDisabled = formik.isSubmitting || !rules.some((rule) => rule.feeType !== 'OneTime');
+  const presetsDisabled =
+    disabled || formik.isSubmitting || !rules.some((rule) => rule.feeType !== 'OneTime');
   const lastSubmit = useRef(0);
   const proratedCount = rules.filter(isProratedRule).length;
   const showSectionError = formik.submitCount > 0 && !proratedCount;
@@ -377,7 +387,11 @@ export default function ProrationFeeHeadsSection({
 
   return (
     <SectionCard
-      subtitle="Choose when each recurring fee should be prorated."
+      subtitle={
+        disabled
+          ? 'Review the saved admission and early withdrawal rules for each fee head.'
+          : 'Choose when each recurring fee should be prorated.'
+      }
       title="Fee Head Configuration"
 
       icon="solar:widget-bold-duotone"
@@ -519,7 +533,7 @@ export default function ProrationFeeHeadsSection({
             const toggleId = `${id}-${rule.feeHeadId}`;
             const feeHeadName = rule.feeHeadName || rule.feeHeadId;
             const feeHeadLabel = [feeHeadName, category].filter(Boolean).join(', ');
-            const toggleLabel = `${expanded ? 'Collapse' : 'Configure'} ${feeHeadLabel}`;
+            const toggleLabel = `${expanded ? 'Collapse' : disabled ? 'View' : 'Configure'} ${feeHeadLabel}`;
             return (
               <Box key={rule.feeHeadId} sx={{ '& + &': { borderTop: 1, borderColor: 'divider' } }}>
                 <Stack direction="row" alignItems="center" gap={1} sx={{ p: 1.5 }}>
@@ -601,8 +615,21 @@ export default function ProrationFeeHeadsSection({
                         bgcolor: 'background.neutral',
                       }}
                     >
-                      <EventSettings formik={formik} index={index} feeHeadLabel={feeHeadLabel} update={update} />
-                      <EventSettings formik={formik} index={index} feeHeadLabel={feeHeadLabel} update={update} withdrawal />
+                      <EventSettings
+                        formik={formik}
+                        index={index}
+                        feeHeadLabel={feeHeadLabel}
+                        disabled={disabled}
+                        update={update}
+                      />
+                      <EventSettings
+                        formik={formik}
+                        index={index}
+                        feeHeadLabel={feeHeadLabel}
+                        disabled={disabled}
+                        update={update}
+                        withdrawal
+                      />
                     </Stack>
                   </Stack>
                 </Collapse>

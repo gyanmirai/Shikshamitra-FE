@@ -240,7 +240,6 @@ describe('useConcessionPolicyForm submission validation', () => {
     expect(result.current.versionReview).toMatchObject({
       family: 'concession',
       id: 'policy-1',
-      active: true,
       version: 2,
     });
 

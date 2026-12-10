@@ -1,3 +1,5 @@
+import type { NotificationSeverity } from 'src/components/toast/toast-preferences';
+
 import { useEffect } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
@@ -17,6 +19,7 @@ interface IQueryAndMutation<T> {
     errorMessage?: string;
     successMessage?: string;
     success?: boolean;
+    resolveOutcome?: (data: unknown) => { severity: NotificationSeverity; message: string } | undefined;
   };
 }
 
@@ -46,19 +49,27 @@ function useQueryAndMutation<T>({
     refetchOnReconnect: true, // Refetch when internet connection is restored
     ...options,
   });
-  const { isSuccess, isError, error } = type === 'query' ? resp : resp[1];
+  const { data, isSuccess, isError, error } = type === 'query' ? resp : resp[1];
+  const outcome = isSuccess && !isError ? popupConfig.resolveOutcome?.(data) : undefined;
+  const businessFailure = data && typeof data === 'object' && data.success === false && 'error' in data;
+  let severity = outcome?.severity;
+  let message = outcome?.message;
+  if (!outcome && popupConfig.success) {
+    severity = businessFailure ? 'error' : 'success';
+    message = businessFailure ? popupConfig.errorMessage : popupConfig.successMessage;
+  }
 
   useEffect(() => {
-    if (shouldShowQueryMutationError(isError, Boolean(popupConfig.error))) {
+    if (shouldShowQueryMutationError(isError, Boolean(popupConfig.error)) && error?.name !== 'AbortError') {
       const parsed = parseApiProblemDetail(error);
       shikshaMitraToast.error({ message: parsed.detail || popupConfig.errorMessage });
     }
   }, [error, isError, popupConfig.error, popupConfig.errorMessage]);
   useEffect(() => {
-    if (isSuccess && popupConfig.success) {
-      shikshaMitraToast.success({ message: popupConfig.successMessage });
+    if (isSuccess && !isError && severity && (severity !== 'error' || popupConfig.error)) {
+      shikshaMitraToast[severity]({ message });
     }
-  }, [isSuccess, popupConfig.success, popupConfig.successMessage]);
+  }, [isSuccess, isError, severity, message, popupConfig.error]);
 
   return resp;
 }

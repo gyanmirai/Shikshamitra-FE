@@ -4,10 +4,7 @@ export type FinancePolicyFamily = 'collection' | 'concession' | 'refund' | 'pror
 
 export interface PolicyVersionChoice {
   expectedPolicyVersion: number;
-  updateExistingUses: boolean;
-  expectedDraftUseCount?: number;
-  expectedPublishedUseCount?: number;
-  existingUsesChangeReason?: string;
+  updateExistingUses: false;
 }
 
 interface PolicyVersionImpact {

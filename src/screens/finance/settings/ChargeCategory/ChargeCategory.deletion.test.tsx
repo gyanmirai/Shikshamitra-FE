@@ -154,27 +154,41 @@ describe('Charge category deletion dependencies', () => {
     expect(mocks.usage).not.toHaveBeenCalled();
   });
 
-  it('shows the named dependency, count and review action before any delete request', async () => {
+  it('shows archive guidance and charge dependencies in a blocked delete dialog', async () => {
     mocks.usage.mockResolvedValue(used);
     render(<FinanceChargeCategory />);
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     const dialog = await screen.findByRole('dialog', { name: 'Delete Charge Category?' });
     const relatedCharges = await within(dialog).findByRole('list', { name: 'Related charges' });
     expect(within(relatedCharges).getByRole('listitem')).toHaveTextContent('Test Charge One');
+    expect(within(dialog).getByRole('note')).toHaveTextContent(/archiving.*preserves/i);
     const usage = within(dialog).getByRole('list', { name: 'Used in' });
     const [charges, assignments] = within(usage).getAllByRole('listitem');
     expect(within(charges).getByText('Charges')).toBeVisible();
     expect(within(charges).getByText('1')).toBeVisible();
     expect(within(assignments).getByText('Student assignments')).toBeVisible();
     expect(within(assignments).getByText('3')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Review charges' })).toHaveAttribute(
-      'href',
-      '/finance/charge-management'
-    );
+    expect(within(dialog).queryByRole('link', { name: 'Review charges' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
     expect(mocks.remove).not.toHaveBeenCalled();
     expect(dialog).not.toHaveTextContent('This action cannot be undone');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(mocks.remove).not.toHaveBeenCalled();
+  });
+
+  it('shows archive guidance when protected references block deletion without charge records', async () => {
+    mocks.usage.mockResolvedValue({ ...unused, canDelete: false, hasProtectedReferences: true });
+    render(<FinanceChargeCategory />);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Delete Charge Category?' });
+    expect(await within(dialog).findByText(/version history or Transport billing/)).toBeVisible();
+    expect(within(dialog).getByRole('note')).toHaveTextContent(/archiving.*preserves/i);
+    expect(within(dialog).queryByRole('list')).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('link', { name: 'Review charges' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toBeEnabled();
     expect(mocks.remove).not.toHaveBeenCalled();
   });
 

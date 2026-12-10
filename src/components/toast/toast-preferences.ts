@@ -21,11 +21,50 @@ export type ToastPreferences = {
   displayTimeMs: (typeof toastDisplayTimes)[number];
 };
 
+export const notificationSeverities = ['success', 'error', 'warning', 'info'] as const;
+export type NotificationSeverity = (typeof notificationSeverities)[number];
+export type DialogButtonMode = Exclude<ToastButtonMode, 'none'>;
+export type NotificationRule = {
+  presentation: 'toast' | 'dialog';
+  toastPosition: ToastPosition;
+  toastButtonMode: ToastButtonMode;
+  toastDisplayTimeMs: ToastPreferences['displayTimeMs'];
+  dialogPosition: ToastPosition;
+  dialogButtonMode: DialogButtonMode;
+};
+export type NotificationRules = Partial<Record<NotificationSeverity, Partial<NotificationRule>>>;
+export type NotificationPreferences = ToastPreferences & NotificationRules;
+export type NotificationPatch = Partial<ToastPreferences> & NotificationRules;
+
+export const notificationLabels: Record<NotificationSeverity, string> = {
+  success: 'Success',
+  error: 'Error',
+  warning: 'Warning',
+  info: 'Info',
+};
+
 export const defaultToastPreferences: ToastPreferences = {
   position: 'bottom-end',
   buttonMode: 'ok-and-cancel',
   displayTimeMs: 5000,
 };
+
+export function resolveNotificationRule(
+  preferences: NotificationPreferences,
+  severity: NotificationSeverity
+): NotificationRule {
+  return {
+    presentation: 'toast',
+    toastPosition: preferences.position,
+    toastButtonMode: preferences.buttonMode,
+    toastDisplayTimeMs: preferences.displayTimeMs,
+    dialogPosition: 'middle-center',
+    dialogButtonMode: 'ok-and-cancel',
+    ...preferences[severity],
+  };
+}
+
+export const alternateToasterId = (scope?: string) => `${scope ?? 'notifications'}:alternate`;
 
 export function resolveToastPosition(
   position: ToastPosition,

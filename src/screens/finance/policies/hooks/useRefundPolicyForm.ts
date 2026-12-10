@@ -399,7 +399,6 @@ export function useRefundPolicyForm({
           id: policyId,
           name: body.policyName,
           version: detail?.version ?? editData?.version,
-          active: body.status === 'Active',
           save,
         });
       } else {

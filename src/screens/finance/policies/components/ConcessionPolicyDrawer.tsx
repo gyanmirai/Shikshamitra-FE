@@ -1,15 +1,20 @@
 'use client';
 
+import type { RootState } from 'src/redux/store';
+
+import { useSelector } from 'react-redux';
 import React, { useCallback } from 'react';
+
 import { alpha } from '@mui/material/styles';
+import { Box, Stack, Drawer, Button } from '@mui/material';
+
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import { Box, Stack, Drawer, Button } from '@mui/material';
 
-import FinancePolicyDrawerHeader from './FinancePolicyDrawerHeader';
 import { PolicyVersionReview } from './PolicyVersionReview';
+import FinancePolicyDrawerHeader from './FinancePolicyDrawerHeader';
 import { useConcessionPolicyForm } from '../hooks/useConcessionPolicyForm';
 import ConcessionFooterActions from './concession/ConcessionFooterActions';
 import ConcessionGeneralSection from './concession/ConcessionGeneralSection';
@@ -17,8 +22,6 @@ import ConcessionCalculationSection from './concession/ConcessionCalculationSect
 import ConcessionApplicationSection from './concession/ConcessionApplicationSection';
 
 import type { IFinancePolicyRow } from '../types/finance-policy.types';
-import { useSelector } from 'react-redux';
-import type { RootState } from 'src/redux/store';
 
 interface ConcessionPolicyDrawerProps {
   open: boolean;
@@ -41,6 +44,7 @@ function ConcessionPolicyDrawerSession({
   academicYearId = '',
 }: ConcessionPolicyDrawerProps) {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
+  const isEditing = Boolean(editData);
 
   const {
     formik,
@@ -96,8 +100,8 @@ function ConcessionPolicyDrawerSession({
           aria-busy={busy}
         >
           <FinancePolicyDrawerHeader
-            description={`Configure calculation rules and limits · ${editData?.academicYearName || currentYear?.name || 'Current academic year'}`}
-            title={editData ? 'Edit Concession Policy' : 'Create Concession Policy'}
+            description={`${isEditing ? 'Update general information' : 'Configure calculation rules and limits'} · ${editData?.academicYearName || currentYear?.name || 'Current academic year'}`}
+            title={isEditing ? 'Edit Concession Policy' : 'Create Concession Policy'}
             titleId="concession-policy-title"
 
             descriptionDisplay="tooltip"
@@ -131,13 +135,13 @@ function ConcessionPolicyDrawerSession({
                     impact={impact}
                     isImpactLoading={isImpactLoading}
                   />
-                  <ConcessionCalculationSection formik={formik} />
-                  <ConcessionApplicationSection formik={formik} />
+                  <ConcessionCalculationSection formik={formik} disabled={isEditing} />
+                  <ConcessionApplicationSection formik={formik} disabled={isEditing} />
                 </Stack>
               </Box>
             </Scrollbar>
           </Box>
-          <ConcessionFooterActions isSaving={busy} onCancel={close} isEditing={Boolean(editData)} />
+          <ConcessionFooterActions isSaving={busy} onCancel={close} isEditing={isEditing} />
         </Box>
       </Drawer>
       {versionReview && (

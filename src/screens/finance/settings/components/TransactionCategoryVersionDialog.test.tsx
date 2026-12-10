@@ -42,11 +42,12 @@ it.each(['income', 'expense'] as const)(
       />
     );
     expect(mocks.readImpact).toHaveBeenCalledWith({ id: 'category', kind }, expect.anything());
+    expect(screen.getByText('Transactions')).toBeVisible();
     expect(
-      screen.getByText(`Updating existing uses shows the revised name on 2 ${kind} transactions.`, {
+      screen.queryByText(`Updating existing uses shows the revised name on 2 ${kind} transactions.`, {
         exact: false,
       })
-    ).toBeVisible();
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onCancel).toHaveBeenCalledOnce();
     expect(onSave).not.toHaveBeenCalled();

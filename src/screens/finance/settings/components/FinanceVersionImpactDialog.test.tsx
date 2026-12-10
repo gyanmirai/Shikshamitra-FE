@@ -66,6 +66,7 @@ it('shows affected uses and sends a distinct choice for each action', () => {
   );
 
   expect(screen.getByText('2 draft fee heads')).toBeVisible();
+  expect(screen.queryByText(/Future use keeps current version references/)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   expect(onCancel).toHaveBeenCalledOnce();
   expect(onSave).not.toHaveBeenCalled();

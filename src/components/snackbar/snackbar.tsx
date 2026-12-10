@@ -8,9 +8,9 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { Iconify } from '../iconify';
 import { StyledToaster } from './styles';
 import { toasterClasses } from './classes';
-import { resolveToastPosition } from '../toast/toast-preferences';
-import { clearScopedToasts, setToastVisibleLimit } from '../toast';
+import { setToastViewport, clearScopedToasts } from '../toast';
 import { useToastPreferences } from '../toast/toast-preferences-provider';
+import { alternateToasterId, resolveToastPosition } from '../toast/toast-preferences';
 
 // ----------------------------------------------------------------------
 
@@ -19,25 +19,26 @@ export function Snackbar({ id }: { id?: string }) {
   const theme = useTheme();
   const narrow = useMediaQuery(theme.breakpoints.down('sm'));
   const position = resolveToastPosition(preferences.position, theme.direction, narrow);
-  const centered = position === 'middle-center';
-  // Sonner stacks from an edge. Center its front toast and keep the stack below it.
-  const topOffset = centered
-    ? 'calc(50% - var(--front-toast-height, 0px) / 2)'
-    : 'max(16px, env(safe-area-inset-top))';
 
   useLayoutEffect(() => {
-    if (!id) setToastVisibleLimit(narrow ? 1 : 4);
-  }, [id, narrow]);
+    if (!id) setToastViewport(theme.direction, narrow);
+  }, [id, narrow, theme.direction]);
 
   useLayoutEffect(() => {
     if (!id) return undefined;
     return () => clearScopedToasts(id);
   }, [id]);
 
-  return (
-    <Portal disablePortal={Boolean(id)}>
+  return [false, true].map((centered) => {
+    // Sonner stacks from an edge. Center the front toast in a dedicated toaster.
+    const topOffset = centered
+      ? 'calc(50% - var(--front-toast-height, 0px) / 2)'
+      : 'max(16px, env(safe-area-inset-top))';
+
+    return (
+    <Portal key={String(centered)} disablePortal={Boolean(id)}>
       <StyledToaster
-        id={id}
+        id={centered ? alternateToasterId(id) : id}
         expand
         gap={1}
         closeButton
@@ -55,7 +56,7 @@ export function Snackbar({ id }: { id?: string }) {
         }}
         duration={preferences.displayTimeMs ?? Infinity}
         visibleToasts={4}
-        position={centered ? 'top-center' : position}
+        position={centered ? 'top-center' : position === 'middle-center' ? 'bottom-center' : position}
         dir={theme.direction}
         className={toasterClasses.root}
         toastOptions={{
@@ -89,5 +90,6 @@ export function Snackbar({ id }: { id?: string }) {
         }}
       />
     </Portal>
-  );
+    );
+  });
 }

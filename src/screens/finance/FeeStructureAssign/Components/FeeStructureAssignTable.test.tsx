@@ -1,6 +1,6 @@
 import React from 'react';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
-import { act, render, fireEvent } from '@testing-library/react';
+import { act, render, waitFor, fireEvent } from '@testing-library/react';
 
 import FeeStructureAssignTable from './FeeStructureAssignTable';
 
@@ -34,7 +34,6 @@ vi.mock('src/components/custom-select', () => ({ default: () => null }));
 vi.mock('src/screens/finance/components/FinanceAcademicContextFilter', () => ({
   default: () => null,
 }));
-vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 vi.mock('src/redux/finance/studentFeeAssignment', () => ({
   useAssignmentStudentsQuery: (params: any) => {
     state.query = params;
@@ -335,14 +334,24 @@ describe('Fee assignment student table', () => {
       serverSideSort: true,
       serverSideSortMode: 'single',
     });
+  });
+
+  it('renders the assignment icon without an icon service and opens fee assignment', async () => {
+    const open = vi.fn();
+    render(<FeeStructureAssignTable onAssignStructure={open} />);
+    const row = { studentId: 'eligible', studentName: 'Eligible', isActive: true };
     const action = state.table.columns
       .find((column: any) => column.id === 'action')
-      .render(undefined, { studentId: 'eligible', studentName: 'Eligible', isActive: true });
+      .render(undefined, row);
     const assignControl = render(action);
-    expect(
-      assignControl.getByRole('button', { name: 'Assign fee structure to Eligible' })
-    ).toBeEnabled();
+    const assignButton = assignControl.getByRole('button', {
+      name: 'Assign fee structure to Eligible',
+    });
+    expect(assignButton).toBeEnabled();
+    await waitFor(() => expect(assignButton.querySelector('svg path')).toBeInTheDocument());
     expect(assignControl.queryByText('Assign Fee Structure')).not.toBeInTheDocument();
+    fireEvent.click(assignButton);
+    expect(open).toHaveBeenCalledWith(row);
   });
 
   it('scopes dependency-review links to the requested fee head and exposes a clear action', () => {

@@ -268,7 +268,6 @@ export function useConcessionPolicyForm({
           id: editData.id,
           name: normalizePolicyName(values.policyName),
           version: editData.version,
-          active: values.status === 'Active',
           save,
         });
       } else {

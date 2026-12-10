@@ -80,7 +80,7 @@ export function BankActivityDrawerShell({
                 {bank.maskedAccountNumber}
               </Typography>
               <Label color={bank.isActive ? 'success' : 'default'}>
-                {bank.isActive ? 'Active' : 'Inactive'}
+                {bank.isActive ? 'Active' : 'Archived'}
               </Label>
             </>
           )}

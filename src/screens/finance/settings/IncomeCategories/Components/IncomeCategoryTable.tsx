@@ -5,21 +5,22 @@ import React, { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
-import { FinanceLifecycleImpact } from '../../components/FinanceLifecycleImpact';
-import { accountDeactivationBlocker } from '../../components/account-setting-lifecycle';
+import { FinanceArchiveMessage } from 'src/screens/finance/components/FinanceArchiveMessage';
+import { FINANCE_ARCHIVE_AUDIT_NOTE } from 'src/screens/finance/components/finance-archive';
 import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { useAccountSettingPermissions } from 'src/hooks/useAccountSettingPermissions';
-import { Box, Chip, Alert, Stack, Switch, TextField, Typography } from '@mui/material';
+import { Box, Chip, Alert, Stack, Switch, Typography } from '@mui/material';
 import AccountCategoryVersionDrawer from 'src/screens/finance/settings/components/AccountCategoryVersionDrawer';
 import { useAccountSettingHistoryPage } from 'src/screens/finance/settings/components/useAccountSettingHistoryPage';
 import {
   useGetIncomeCategoryVersionsQuery,
   usePatchIncomeCategoryStatusMutation,
 } from 'src/redux/finance/incomeCategory';
+
 
 import type { IIncomeCategory, IIncomeCategoryTableProps } from './type';
 
@@ -48,7 +49,6 @@ const IncomeCategoryTable: React.FC<IIncomeCategoryTableProps> = ({
 
   const statusConfirm = useBoolean();
   const [statusData, setStatusData] = useState<null | IIncomeCategory>(null);
-  const [deactivationReason, setDeactivationReason] = useState('');
   const [statusError, setStatusError] = useState('');
   const [historyItem, setHistoryItem] = useState<IIncomeCategory | null>(null);
   const historyPage = useAccountSettingHistoryPage(historyItem?.id);
@@ -56,13 +56,11 @@ const IncomeCategoryTable: React.FC<IIncomeCategoryTableProps> = ({
 
   const handleOpenStatusConfirm = (row: IIncomeCategory) => {
     setStatusData(row);
-    setDeactivationReason('');
     setStatusError('');
     statusConfirm.onTrue();
   };
 
   const nextStatus = statusData ? !statusData.isActive : false;
-  const blocker = nextStatus ? undefined : accountDeactivationBlocker(statusData);
 
   const columns: IColumn[] = useMemo(
     () => [
@@ -108,7 +106,7 @@ const IncomeCategoryTable: React.FC<IIncomeCategoryTableProps> = ({
         filterType: 'enum' as const,
         enumOptions: [
           { label: 'Active', value: 1 },
-          { label: 'Inactive', value: 0 },
+          { label: 'Archived', value: 0 },
         ],
         minWidth: 140,
         sticky: true,
@@ -120,14 +118,15 @@ const IncomeCategoryTable: React.FC<IIncomeCategoryTableProps> = ({
             <Stack direction="row" spacing={1} alignItems="center">
               <Chip
                 size="small"
-                label={income.isActive ? 'Active' : 'Inactive'}
+                label={income.isActive ? 'Active' : 'Archived'}
                 color={income.isActive ? 'success' : 'default'}
                 variant="soft"
               />
               <Switch
+                title={income.isActive ? 'Archive' : 'Restore'}
                 slotProps={{
                   input: {
-                    'aria-label': `${income.isActive ? 'Deactivate' : 'Activate'} ${income.name}`,
+                    'aria-label': `${income.isActive ? 'Archive' : 'Restore'} ${income.name}`,
                   },
                 }}
                 size="small"
@@ -242,81 +241,53 @@ const IncomeCategoryTable: React.FC<IIncomeCategoryTableProps> = ({
         onClose={() => {
           statusConfirm.onFalse();
           setStatusData(null);
-          setDeactivationReason('');
           setStatusError('');
         }}
-        cancelText={blocker ? 'Close' : 'Cancel'}
-        title={nextStatus ? 'Activate Income Category' : 'Deactivate Income Category?'}
+        title={nextStatus ? 'Restore Income Category?' : 'Archive Income Category?'}
         content={
           <Stack spacing={2}>
-            <Typography variant="body2">
-              {nextStatus && 'Activate '}
-              <Box component="span" fontWeight="bold" color="text.primary">
-                {statusData?.name}
-              </Box>
-              {nextStatus ? '?' : ' will be unavailable for new income setup. Saved transactions will keep this category.'}
-            </Typography>
-            {!nextStatus && (
-              <FinanceLifecycleImpact
-                usages={statusData?.usageAreas}
-                blockingUsages={statusData?.deactivationBlockers}
-                blocker={blocker}
-              />
-            )}
-            {!nextStatus && !blocker && (
-              <TextField
-                fullWidth
-                multiline
-                minRows={2}
-                size="small"
-                label="Deactivation reason"
-                value={deactivationReason}
-                onChange={(event) => setDeactivationReason(event.target.value)}
-              />
+            {nextStatus ? (
+              <Typography variant="body2">
+                Restore <strong>{statusData?.name}</strong>?
+              </Typography>
+            ) : (
+              <FinanceArchiveMessage name={statusData?.name} />
             )}
             {statusError && <Alert severity="error">{statusError}</Alert>}
           </Stack>
         }
         action={
-          blocker ? null : <LoadingButton
+          <LoadingButton
             type="button"
-            startIcon={<Iconify icon={nextStatus ? 'mdi:check-circle-outline' : 'mdi:cancel'} />}
+            startIcon={<Iconify icon={nextStatus ? 'mdi:archive-arrow-up-outline' : 'mdi:archive-outline'} />}
             loading={isStatusLoading}
-            disabled={!nextStatus && !deactivationReason.trim()}
             variant="contained"
             color={nextStatus ? 'inherit' : 'warning'}
             size="small"
             onClick={async () => {
-              if (!statusData || blocker || isStatusLoading) return;
+              if (!statusData || isStatusLoading) return;
               setStatusError('');
               try {
                 await patchIncomeCategoryStatus({
                   id: statusData.id,
                   body: {
                     isActive: nextStatus,
-                    deactivationReason: nextStatus ? null : deactivationReason || null,
+                    deactivationReason: nextStatus ? null : FINANCE_ARCHIVE_AUDIT_NOTE,
                     concurrencyStamp: statusData.concurrencyStamp,
                   },
                 }).unwrap();
                 shikshaMitraToast.success({
-                  message: `Income Category ${nextStatus ? 'activated' : 'deactivated'} successfully`,
+                  message: `Income Category ${nextStatus ? 'restored' : 'archived'} successfully`,
                 });
                 statusConfirm.onFalse();
                 setStatusData(null);
-                setDeactivationReason('');
                 setStatusError('');
               } catch (statusUpdateError) {
-                const problem = parseApiProblemDetail(statusUpdateError);
-                setStatusError(
-                  problem.errorCode === 'Finance:Accounts:Settings:CategoryInUse' &&
-                    problem.detail === 'One or more business rules were violated.'
-                    ? 'Resolve open charges and replace this category in active fee head or policy setup before deactivating it.'
-                    : problem.detail
-                );
+                setStatusError(parseApiProblemDetail(statusUpdateError).detail);
               }
             }}
           >
-            {nextStatus ? 'Activate' : 'Deactivate'}
+            {nextStatus ? 'Restore' : 'Archive'}
           </LoadingButton>
         }
       />

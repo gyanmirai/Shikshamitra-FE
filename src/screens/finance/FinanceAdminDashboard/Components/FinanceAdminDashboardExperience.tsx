@@ -1,6 +1,5 @@
 'use client';
 
-import { FinanceInsights, FinanceInsightsHeaderSlot } from 'src/screens/finance/components/FinanceInsights';
 import type { Dayjs } from 'dayjs';
 import type { ReactNode } from 'react';
 import type { RootState } from 'src/redux/store';
@@ -168,31 +167,7 @@ function FinanceYearDashboard({
   }
 
   return (
-    <Stack spacing={2} sx={{ minWidth: 0 }}>
-      <FinanceInsights
-        inHeader
-        title="Finance Dashboard Insights"
-        description="Fee balances and assignment coverage for the academic year, with account totals for the selected activity dates."
-        loading={overview.isFetching && !currentOverview}
-        error={overview.isError}
-        onRetry={overview.refetch}
-        counts={[
-          ['Students with overdue fees', currentOverview?.balances?.studentsWithOverdueFees],
-          ['Students without a fee structure', unassignedCount],
-        ]}
-        amounts={[
-          ...(currentOverview?.balances ? [
-            ['Outstanding fees', currentOverview.balances.outstanding],
-            ['Overdue fees', currentOverview.balances.overdue],
-          ] as const : []),
-          ...(currentActivity && hasGrantedPermission(permissions, `${financePermissions.accounts.income}.View`)
-            ? [['Confirmed income for selected dates', currentActivity.confirmedIncome]] as const
-            : []),
-          ...(currentActivity && hasGrantedPermission(permissions, `${financePermissions.accounts.expense}.View`)
-            ? [['Confirmed expenses for selected dates', currentActivity.confirmedExpenses]] as const
-            : []),
-        ]}
-      />
+    <Stack spacing={1} sx={{ minWidth: 0 }}>
       <FinanceListFilterRow aria-label="Activity date controls" sx={{ mb: 0, p: 1.5 }}>
         <Stack
           direction="row"
@@ -340,23 +315,13 @@ export default function FinanceAdminDashboardExperience() {
   }
 
   return (
-    <Box sx={{ pb: 3, minWidth: 0 }}>
+    <Stack spacing={0.5} sx={{ pb: 3, minWidth: 0 }}>
       <CustomBreadcrumbs
         heading="Finance Dashboard"
-        action={!loading && permissionsInitialized && canOpenDashboard && (
-          needsAcademicYear ? (
-            <FinanceInsights
-              title="Finance Dashboard Insights"
-              description="Finance activity and fee balances for the academic year."
-              guidance="Select an academic year to view dashboard insights."
-            />
-          ) : <FinanceInsightsHeaderSlot />
-        )}
         description="Review outstanding fees, finance work and period activity within your academic scope."
         links={[{ name: 'Finance', href: financePaths.dashboard }, { name: 'Dashboard' }]}
-        sx={{ mb: 2 }}
       />
       {content}
-    </Box>
+    </Stack>
   );
 }

@@ -137,7 +137,8 @@ describe('policy prerequisite lifecycle', () => {
     );
     expect(mocks.refetchHeads).not.toHaveBeenCalled();
   });
-  it('refreshes proration heads without resetting policy identity or erasing existing rules', async () => {
+  it('preserves saved proration rules when available fee heads change during a general-information edit', async () => {
+    mocks.heads = [{ id: 'existing-active-head', name: 'Active tuition' }];
     mocks.detail = {
       policyName: 'Saved terms',
       academicYearId: 'year',
@@ -160,18 +161,36 @@ describe('policy prerequisite lifecycle', () => {
         editData: { id: 'saved', status: 'Draft' } as any,
       })
     );
-    expect(result.current.formik.values.feeHeadRules[0].feeHeadId).toBe('inactive');
+    expect(result.current.formik.values.feeHeadRules.map((rule) => rule.feeHeadId)).toEqual([
+      'inactive',
+    ]);
     expect(result.current.prerequisites).toEqual([]);
     await act(async () => {
       await result.current.formik.setFieldValue('policyName', 'Unsaved terms');
     });
     mocks.heads = [{ id: 'new', name: 'New tuition' }];
     rerender();
-    await waitFor(() => expect(result.current.formik.values.feeHeadRules).toHaveLength(2));
     expect(result.current.formik.values.policyName).toBe('Unsaved terms');
-    expect(
-      result.current.formik.values.feeHeadRules.some((rule) => rule.feeHeadId === 'inactive')
-    ).toBe(true);
+    expect(result.current.formik.values.feeHeadRules.map((rule) => rule.feeHeadId)).toEqual([
+      'inactive',
+    ]);
+    await act(async () => {
+      await result.current.handleCustomSubmit();
+    });
+    expect(result.current.versionReview).toBeTruthy();
+    await act(async () => {
+      await result.current.versionReview?.save({
+        expectedPolicyVersion: 1,
+        updateExistingUses: false,
+      });
+    });
+    expect(mocks.save).toHaveBeenCalledWith({
+      id: 'saved',
+      body: expect.objectContaining({
+        policyName: 'Unsaved terms',
+        feeHeadRules: [expect.objectContaining({ feeHeadId: 'inactive', ruleType: 'Daily' })],
+      }),
+    });
   });
   it('does not infer missing proration setup from a failed or fetching lookup', () => {
     mocks.fetching = true;

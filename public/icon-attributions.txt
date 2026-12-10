@@ -57,7 +57,7 @@ Material Design Icons (mdi)
 Author: Pictogrammers
 Source: https://github.com/Templarian/MaterialDesign
 License: Apache 2.0 — https://github.com/Templarian/MaterialDesign/blob/master/LICENSE
-Bundled icons: mdi:bank-outline, mdi:bell-outline, mdi:cash-plus, mdi:cash-refund, mdi:chart-box-outline, mdi:clipboard-list-outline, mdi:clipboard-text-clock-outline, mdi:close, mdi:cog-outline, mdi:currency-usd, mdi:file-document-outline, mdi:hand-coin-outline, mdi:play, mdi:receipt-text-outline, mdi:source-branch-check, mdi:ticket-percent-outline, mdi:view-dashboard-outline
+Bundled icons: mdi:bank-outline, mdi:bell-outline, mdi:cash-plus, mdi:cash-refund, mdi:chart-box-outline, mdi:clipboard-list-outline, mdi:clipboard-text-clock-outline, mdi:close, mdi:cog-outline, mdi:currency-usd, mdi:file-document-outline, mdi:hand-coin-outline, mdi:play, mdi:plus-circle, mdi:receipt-text-outline, mdi:source-branch-check, mdi:ticket-percent-outline, mdi:view-dashboard-outline
 
 Eva Icons (eva)
 Author: Akveo

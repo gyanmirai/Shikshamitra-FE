@@ -40,7 +40,7 @@
     "contrastText": "#1C252E"
   },
   "toast": {
-    "warningLightBackground": "#FFB82E"
+    "warningLightBackground": "#FFFFFF"
   },
   "error": {
     "lighter": "#FFE9D5",

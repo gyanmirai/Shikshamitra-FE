@@ -20,11 +20,11 @@ import { useMemo, useState, useCallback } from 'react';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { Box, Button, IconButton, Stack, Typography } from '@mui/material';
+import { Box, Button, IconButton, Typography } from '@mui/material';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { financePermissions } from 'src/constants/finance-menu';
 import { useFinancePermissions } from 'src/screens/finance/hooks/useFinancePermissions';
-import { FinanceLifecycleImpact } from '../components/FinanceLifecycleImpact';
+import { FinanceArchiveMessage } from 'src/screens/finance/components/FinanceArchiveMessage';
 import { FinanceSettingDeleteDialog } from 'src/screens/finance/settings/components/FinanceSettingDeleteDialog';
 
 import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
@@ -57,7 +57,7 @@ const FinanceReceiptBookSetting = () => {
     selectedEntry?.usedInFeeStructures ? 'Fee structures' : '',
     selectedEntry?.hasIssuedReceipts ? 'Issued receipts' : '',
   ].filter(Boolean);
-  const deactivateBlocked = selectedEntry?.isActive &&
+  const archiveBlocked = selectedEntry?.isActive &&
     (selectedEntry.usedInFeeStructureSetup || selectedEntry.usedInFeeStructures);
 
   // Flag to determine if we're in edit mode
@@ -205,7 +205,7 @@ const FinanceReceiptBookSetting = () => {
         filterType: 'enum' as const,
         enumOptions: [
           { label: 'Active', value: 1 },
-          { label: 'Inactive', value: 0 },
+          { label: 'Archived', value: 0 },
         ],
         isFilter: true,
         isSort: false,
@@ -215,7 +215,7 @@ const FinanceReceiptBookSetting = () => {
             value === true ? theme.vars.palette.success.main : theme.vars.palette.text.secondary;
           return (
             <CustomTooltip
-              title={value === true ? 'Active' : 'Deactive'}
+              title={value === true ? 'Archive' : 'Restore'}
               arrow
               placement="left"
               PopperProps={{
@@ -230,6 +230,7 @@ const FinanceReceiptBookSetting = () => {
               }}
             >
               <IconButton
+                aria-label={`${value === true ? 'Archive' : 'Restore'} ${row.name}`}
                 onClick={() => {
                   activeDialog.onTrue();
                   setSelectedEntry(row as IReceiptBook);
@@ -404,36 +405,35 @@ const FinanceReceiptBookSetting = () => {
         open={activeDialog.value}
         icon={selectedEntry?.isActive ? 'warning' : 'info'}
         onClose={() => handleClose()}
-        title={selectedEntry?.isActive ? 'Deactivate Receipt Book?' : 'Activate Receipt Book?'}
-        cancelText={deactivateBlocked ? 'Close' : 'Cancel'}
+        title={selectedEntry?.isActive ? 'Archive Receipt Book?' : 'Restore Receipt Book?'}
+        cancelText={archiveBlocked ? 'Close' : 'Cancel'}
         content={
-          <Stack spacing={2}>
-            <Typography variant="body2">
-              <strong>{selectedEntry?.name}</strong> {selectedEntry?.isActive
-                ? 'will be unavailable for new receipt setup. Issued receipts will be retained.'
-                : 'will be available for new receipt setup.'}
-            </Typography>
-            {selectedEntry?.isActive && (
-              <FinanceLifecycleImpact usages={receiptBookUsages} blocker={deactivateBlocked
-                ? 'Replace this receipt book in Fee Structure or its workspace setup before deactivating it.'
+          selectedEntry?.isActive ? (
+            <FinanceArchiveMessage
+              name={selectedEntry.name}
+              blocker={archiveBlocked
+                ? 'Replace this receipt book in Fee Structure or its workspace setup first.'
                 : undefined}
-              />
-            )}
-          </Stack>
+            />
+          ) : (
+            <Typography variant="body2">
+              <strong>{selectedEntry?.name}</strong> will be available for new receipt setup.
+            </Typography>
+          )
         }
         action={
-          deactivateBlocked ? null : <LoadingButton
+          archiveBlocked ? null : <LoadingButton
             type="button"
             variant="contained"
             size="small"
             loading={isPatchLoading}
             startIcon={
               <Iconify
-                icon={selectedEntry?.isActive === true ? GlobalIcons.cancel : GlobalIcons.tick}
+                icon={selectedEntry?.isActive ? 'mdi:archive-outline' : 'mdi:archive-arrow-up-outline'}
               />
             }
             onClick={async () => {
-              if (deactivateBlocked || !selectedEntry?.id || isPatchLoading) return;
+              if (archiveBlocked || !selectedEntry?.id || isPatchLoading) return;
               try {
                 const newStatus = !selectedEntry?.isActive;
                 await patchReceiptBook({
@@ -441,14 +441,8 @@ const FinanceReceiptBookSetting = () => {
                   body: { isActive: newStatus },
                 }).unwrap();
 
-                const status = newStatus ? 'Active' : 'Deactive';
                 shikshaMitraToast.success({
-                  message: (
-                    <>
-                      Receipt Book: <strong>{selectedEntry?.name}</strong> moved to {status}{' '}
-                      successfully.
-                    </>
-                  ),
+                  message: `Receipt Book ${newStatus ? 'restored' : 'archived'} successfully`,
                 });
                 activeDialog.onFalse();
                 setTimeout(() => {
@@ -462,7 +456,7 @@ const FinanceReceiptBookSetting = () => {
               }
             }}
           >
-            {selectedEntry?.isActive ? 'Deactivate' : 'Activate'}
+            {selectedEntry?.isActive ? 'Archive' : 'Restore'}
           </LoadingButton>
         }
       />
