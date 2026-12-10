@@ -823,20 +823,6 @@ export default function HouseManagement({
             ? [{ name: 'Settings' }, { name: 'Create House' }]
             : [{ name: 'House Management' }]),
         ]}
-        action={
-          canManage && isHouseTab ? (
-            <Button
-              size="small"
-              variant="contained"
-              color="inherit"
-              disabled={disabled || !mediumCanManage}
-              onClick={() => open({ kind: 'house' })}
-              startIcon={<Iconify icon={GlobalIcons.addIcon} />}
-            >
-              Create house
-            </Button>
-          ) : undefined
-        }
       />
       {!isHouseTab && (
         <Card
@@ -1000,6 +986,19 @@ export default function HouseManagement({
               })
             }
           />
+          {canManage && isHouseTab && (
+            <Button
+              size="small"
+              variant="contained"
+              color="inherit"
+              disabled={disabled || !mediumCanManage}
+              onClick={() => open({ kind: 'house' })}
+              startIcon={<Iconify icon={GlobalIcons.addIcon} />}
+              sx={{ ml: 'auto', alignSelf: 'flex-end', flexShrink: 0 }}
+            >
+              Create house
+            </Button>
+          )}
           {state.tab !== 'houses' && (
             <CustomSelect
               label="Class"
@@ -1038,11 +1037,6 @@ export default function HouseManagement({
         {!canManage && (
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
             Read-only access. House changes require Add permission.
-          </Typography>
-        )}
-        {canManage && state.tab === 'houses' && houses.currentData && !mediumCanManage && (
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-            House creation and catalogue changes require access to the entire selected medium.
           </Typography>
         )}
       </Card>
@@ -1347,6 +1341,7 @@ export default function HouseManagement({
         onClose={() => setSession(null)}
         disableCancel={deleting.isLoading}
         bodyBusy={deleting.isLoading}
+        compactBody
         content={
           <Stack spacing={1}>
             <Typography variant="body2">

@@ -942,7 +942,9 @@ const LeaveRequestForm = ({
                 <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                   <CustomTooltip
                     placement="top"
-                    title={student ? formatStudentName(student.firstName, student.lastName) : undefined}
+                    title={
+                      student ? formatStudentName(student.firstName, student.lastName) : undefined
+                    }
                   >
                     <PaginatedSearchSelect
                       key={`${organization}-${classes}-${division}`}
@@ -1396,69 +1398,72 @@ const StudentLeaveViewDetail = ({ data }: { data: any }) => {
 
   return (
     <Stack spacing={2} sx={{ p: 2 }}>
-      <Box sx={{ px: { xs: 2, sm: 3 }, py: 2.5 }}>
-        <Stack
-          direction="row"
-          justifyContent="space-between"
-          alignItems="flex-start"
-          flexWrap="wrap"
-          gap={1.5}
-        >
-          <Box minWidth={0}>
-            <Typography variant="subtitle1" fontWeight={700}>
-              {data.studentName || '-'}
-            </Typography>
-            {studentContext && (
-              <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-                {studentContext}
-              </Typography>
-            )}
-          </Box>
-          <Label color={getLeaveStatusColor(data.status)} sx={{ flexShrink: 0, mt: 0.25 }}>
-            {getLeaveStatusLabel(data.status)}
-          </Label>
-        </Stack>
-      </Box>
-
-      <Divider />
-
       <FormSectionCard
+        aria-label="Leave Details"
         title="Leave Details"
         icon={GlobalIcons.notebook}
         descriptionTooltip="Saved leave type, duration, and dates."
         titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
-      >
-        <Stack direction="row" alignItems="center" justifyContent="flex-end" mb={2} gap={1}>
-          {totalDays != null && (
+        action={
+          totalDays != null ? (
             <Chip
               label={`${totalDays} ${totalDays === 1 || totalDays === 0.5 ? 'day' : 'days'}`}
               size="small"
               variant="outlined"
             />
-          )}
-        </Stack>
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
-            columnGap: 3,
-            rowGap: 2,
-          }}
-        >
-          <LeaveDetailField label="Leave type" value={data.leaveTypeName || '-'} />
-          <LeaveDetailField label="Session" value={isHalfDay ? 'Half day' : 'Full day'} />
-          <LeaveDetailField
-            label={isHalfDay ? 'Date' : 'Start date'}
-            value={startDate ? dayjs(startDate).format(formatStr.split.date) : '-'}
-            fullWidth={isHalfDay || !endDate}
-          />
-          {!isHalfDay && endDate && (
+          ) : undefined
+        }
+      >
+        <Stack spacing={2}>
+          <Stack
+            direction="row"
+            justifyContent="space-between"
+            alignItems="flex-start"
+            flexWrap="wrap"
+            gap={1}
+          >
+            <Box minWidth={0}>
+              <Typography variant="subtitle1" fontWeight={700}>
+                {data.studentName || '-'}
+              </Typography>
+              {studentContext && (
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{ overflowWrap: 'anywhere' }}
+                >
+                  {studentContext}
+                </Typography>
+              )}
+            </Box>
+            <Label color={getLeaveStatusColor(data.status)} sx={{ flexShrink: 0, mt: 0.25 }}>
+              {getLeaveStatusLabel(data.status)}
+            </Label>
+          </Stack>
+          <Divider />
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
+              columnGap: 3,
+              rowGap: 2,
+            }}
+          >
+            <LeaveDetailField label="Leave type" value={data.leaveTypeName || '-'} />
+            <LeaveDetailField label="Session" value={isHalfDay ? 'Half day' : 'Full day'} />
             <LeaveDetailField
-              label="End date"
-              value={dayjs(endDate).format(formatStr.split.date)}
+              label={isHalfDay ? 'Date' : 'Start date'}
+              value={startDate ? dayjs(startDate).format(formatStr.split.date) : '-'}
+              fullWidth={isHalfDay || !endDate}
             />
-          )}
-        </Box>
+            {!isHalfDay && endDate && (
+              <LeaveDetailField
+                label="End date"
+                value={dayjs(endDate).format(formatStr.split.date)}
+              />
+            )}
+          </Box>
+        </Stack>
       </FormSectionCard>
 
       {plainDescription && (

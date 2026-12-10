@@ -322,8 +322,7 @@ export function StudentRegistrationFormFields({
                                 value="Not collected"
                                 slotProps={{ input: { readOnly: true } }}
                               />
-                            ) : field.fieldType === 10 ||
-                              parseFieldConfiguration(field.validationJson).format === 'photo' ? (
+                            ) : field.fieldType === 10 ? (
                               <Stack spacing={0.5}>
                                 <Typography variant="body2" color="text.secondary">
                                   {field.label}
@@ -335,6 +334,34 @@ export function StudentRegistrationFormFields({
                                     profileFieldOptions(source, field.code, entryIndex)
                                   )}
                                 </Typography>
+                              </Stack>
+                            ) : parseFieldConfiguration(field.validationJson).format === 'photo' ? (
+                              <Stack spacing={0.75} alignItems="flex-start">
+                                <Typography variant="body2" color="text.secondary">
+                                  {field.label}
+                                </Typography>
+                                {typeof value === 'string' &&
+                                /^data:image\/(?:jpeg|png);base64,[a-z\d+/]+=*$/i.test(value) ? (
+                                  <Box
+                                    component="img"
+                                    src={value}
+                                    alt={`${field.label} captured at admission`}
+                                    sx={{
+                                      width: 180,
+                                      height: 180,
+                                      objectFit: 'cover',
+                                      borderRadius: 1,
+                                    }}
+                                  />
+                                ) : (
+                                  <Typography variant="body2">
+                                    {profileFieldValue(
+                                      field,
+                                      value,
+                                      profileFieldOptions(source, field.code, entryIndex)
+                                    )}
+                                  </Typography>
+                                )}
                               </Stack>
                             ) : (
                               <StudentCustomRuntimeField

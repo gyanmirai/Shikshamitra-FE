@@ -104,7 +104,7 @@ export function StudentICardTemplateStep({ template, nameError, onNameBlur, onCh
           sx={{
             display: 'grid',
             gridTemplateColumns: 'minmax(0, 1fr)',
-            alignItems: 'start',
+            alignItems: 'center',
             gap: 1.5,
             '@container (min-width: 480px)': { gridTemplateColumns: 'minmax(0, 1fr) auto' },
           }}
@@ -141,6 +141,7 @@ export function StudentICardTemplateStep({ template, nameError, onNameBlur, onCh
             <ToggleButtonGroup
               exclusive
               size="small"
+              sx={{ height: 40, p: 0, alignItems: 'center' }}
               value={template.orientation}
               disabled={template.schemaVersion === 2 && !readStudentICardLayout(template)}
               onChange={(_event, value: IdCardTemplate['orientation'] | null) => {

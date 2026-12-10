@@ -41,6 +41,7 @@ export const reportFieldMotion = {
     '& > :nth-child(n+4)': {
       animationDelay: `calc(var(--report-field-delay, 0s) + 3 * ${itemStagger}s)`,
     },
-    '& > :focus-within': { animation: 'none' },
+    // Keep the entrance animation stable while fields receive focus. Toggling it off on focus
+    // and back on blur restarts the animation each time a dropdown is opened or changed.
   },
 };

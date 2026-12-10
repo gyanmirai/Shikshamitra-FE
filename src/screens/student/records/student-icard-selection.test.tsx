@@ -309,7 +309,9 @@ it('shows only the template catalogue even for staff who can also manage Records
   render(wrap(<StudentICardTemplates />));
 
   expect(screen.getByRole('heading', { name: 'I-Card Templates' })).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Create I-Card template' })).toBeVisible();
+  const createTemplateButton = screen.getByRole('button', { name: 'Create I-Card template' });
+  expect(createTemplateButton).toBeVisible();
+  expect(createTemplateButton).toHaveTextContent(/^Template$/);
   expect(
     screen.queryByRole('tablist', { name: 'Student Records settings tasks' })
   ).not.toBeInTheDocument();
@@ -414,11 +416,19 @@ it('opens the template editor full-screen without reading students and guards un
 
   fireEvent.change(name, { target: { value: 'Unsaved design' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'close' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+  const discardDialog = await screen.findByRole('dialog', { name: 'Discard I-Card Changes?' });
+  expect(discardDialog.querySelector('.MuiSvgIcon-colorWarning')).toBeInTheDocument();
+  fireEvent.click(within(discardDialog).getByRole('button', { name: 'Keep editing' }));
   expect(name).toHaveValue('Unsaved design');
 
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'close' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'close' }));
+  fireEvent.click(
+    within(await screen.findByRole('dialog', { name: 'Discard I-Card Changes?' })).getByRole(
+      'button',
+      { name: 'Discard changes' }
+    )
+  );
   await waitFor(() => expect(dialog).not.toBeInTheDocument());
   expect(await screen.findByRole('button', { name: 'Create I-Card template' })).toBeVisible();
 });

@@ -75,11 +75,15 @@ export function AccountMenuContent({
           p: 1,
           '& .MuiMenuItem-root': {
             boxSizing: 'border-box',
-            height: 48,
+            height: 'auto',
             minHeight: 48,
             gap: 1.5,
+            py: 1,
             borderRadius: 1,
-            whiteSpace: 'nowrap',
+            alignItems: 'center',
+            whiteSpace: 'normal',
+            overflowWrap: 'anywhere',
+            lineHeight: 1.35,
           },
         }}
       >
@@ -128,7 +132,8 @@ export function AccountMenuContent({
           Change Password
         </MenuItem>
       </MenuList>
-      <Box sx={{ px: 1, pt: 0.5, pb: 1 }}>
+      <Divider aria-label="Account sign out" sx={{ mx: 2 }} />
+      <Box sx={{ px: 1, pt: 1, pb: 1 }}>
         <SignOutButton
           onClose={onClose}
           variant="text"
@@ -137,11 +142,13 @@ export function AccountMenuContent({
           sx={{
             justifyContent: 'flex-start',
             px: 2,
+            py: 1,
             boxSizing: 'border-box',
-            height: 48,
             minHeight: 48,
-            flexShrink: 0,
-            whiteSpace: 'nowrap',
+            height: 'auto',
+            whiteSpace: 'normal',
+            overflowWrap: 'anywhere',
+            lineHeight: 1.35,
             color: 'error.dark',
             [stylesMode.dark]: { color: 'error.light' },
             '& .MuiButton-startIcon': { mr: 1.5 },
