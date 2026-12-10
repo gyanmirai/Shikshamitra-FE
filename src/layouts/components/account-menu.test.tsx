@@ -141,7 +141,7 @@ it('opens an anchored desktop popover and restores focus after Escape', async ()
   expect(trigger).toHaveFocus();
 });
 
-it('places the role under the email and keeps every account action row the same height', async () => {
+it('wraps account content and lets action rows grow while keeping consistent minimum heights', async () => {
   const longName = 'Vanita Solanki with a longer account display name';
   view(true, true, longName);
   fireEvent.click(screen.getByRole('button', { name: `Account menu for ${longName}` }));
@@ -156,10 +156,14 @@ it('places the role under the email and keeps every account action row the same 
 
   const menuItems = within(dialog).getAllByRole('menuitem');
   expect(menuItems.length).toBeGreaterThan(1);
-  menuItems.forEach((item) => expect(item).toHaveStyle({ height: '48px', minHeight: '48px' }));
+  menuItems.forEach((item) =>
+    expect(item).toHaveStyle({ height: 'auto', minHeight: '48px', whiteSpace: 'normal' })
+  );
+  expect(within(dialog).getByRole('separator', { name: 'Account sign out' })).toBeVisible();
   expect(within(dialog).getByRole('button', { name: 'Logout' })).toHaveStyle({
-    height: '48px',
+    height: 'auto',
     minHeight: '48px',
+    whiteSpace: 'normal',
   });
 });
 

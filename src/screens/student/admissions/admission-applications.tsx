@@ -198,19 +198,6 @@ export default function AdmissionApplicationsScreen() {
           moreLink: {},
           breadcrumbs: {},
         }}
-        action={
-          canView && canStart ? (
-            <Button
-              size="small"
-              variant="contained"
-              startIcon={<Iconify icon="mdi:account-arrow-right-outline" />}
-              disabled={!academic.academicYearId}
-              onClick={registration.onTrue}
-            >
-              Start Special Registration
-            </Button>
-          ) : undefined
-        }
       />
       {!canView ? (
         <StudentFeedback notificationKey="STU-0021" presentation="persistent" severity="warning">
@@ -225,6 +212,19 @@ export default function AdmissionApplicationsScreen() {
             standardId={academic.standardId}
             onClear={academic.clear}
             onChange={academic.update}
+            filterAction={
+              canView && canStart ? (
+                <Button
+                  size="small"
+                  variant="contained"
+                  startIcon={<Iconify icon="mdi:account-arrow-right-outline" />}
+                  disabled={!academic.academicYearId}
+                  onClick={registration.onTrue}
+                >
+                  Start Special Registration
+                </Button>
+              ) : undefined
+            }
           />
           {listQuery.isError && !skip && Boolean(data?.items.length) && (
             <AdmissionQueryError onRetry={() => listQuery.refetch()} />

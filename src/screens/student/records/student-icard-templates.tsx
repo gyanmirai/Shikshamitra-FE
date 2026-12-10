@@ -15,6 +15,7 @@ import { shikshaMitraToast } from 'src/components/toast';
 import { studentPaths } from 'src/constants/student-menu';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { Box, Link, Alert, Button, Typography } from '@mui/material';
@@ -43,6 +44,13 @@ export default function StudentICardTemplates() {
     title: 'Discard I-Card Changes?',
     description:
       'Your template changes have not been saved. Keep editing or discard these changes.',
+    renderConfirmation: (keepEditing, discard) =>
+      renderUnsavedConfirmation(keepEditing, discard, {
+        title: 'Discard I-Card Changes?',
+        description:
+          'Your template changes have not been saved. Keep editing or discard these changes.',
+        busy,
+      }),
   });
   const [templateToDelete, setTemplateToDelete] = useState<IdCardTemplate | null>(null);
   const permissions = useSelector((state: RootState) => state.auth.permissions);
@@ -222,7 +230,7 @@ export default function StudentICardTemplates() {
               aria-label="Create I-Card template"
               onClick={openCreate}
             >
-              I-Card template
+              Template
             </Button>
           )
         }
