@@ -353,6 +353,7 @@ export default function StudentQuickSetupAcademic({
         title="Class & Numbers"
         icon="mdi:google-classroom"
         descriptionTooltip="Review class, division and assigned numbers. Changes follow the saved school rules."
+        collapsible={showOverview}
         contentSpacing={1.5}
         sx={{ flex: 1 }}
         action={
@@ -371,16 +372,42 @@ export default function StudentQuickSetupAcademic({
         }
       >
         {showOverview ? (
-          <ClassNumbersTable
-            values={[
-              item.intendedStandardName || '—',
-              division
-                ? `${division.name} · ${division.availableSeats} seats available`
-                : item.divisionName || 'Not assigned',
-              item.grNumber || 'Not assigned',
-              item.rollNumber || 'Not assigned',
-            ]}
-          />
+          <Box
+            component="dl"
+            aria-label="Class & Numbers summary"
+            sx={{
+              m: 0,
+              pt: 1.5,
+              borderTop: 1,
+              borderColor: 'divider',
+              display: 'grid',
+              gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(3, minmax(0, 1fr))' },
+              gap: 1.5,
+              '& > div + div': {
+                pl: { sm: 1.5 },
+                borderLeft: { sm: 1 },
+                borderColor: 'divider',
+              },
+            }}
+          >
+            {[
+              [
+                'Class & division',
+                `${item.intendedStandardName || '—'} / ${division?.name || item.divisionName || 'Not assigned'}`,
+              ],
+              ['GR number', item.grNumber || 'Not assigned'],
+              ['Roll number', item.rollNumber ?? 'Not assigned'],
+            ].map(([label, value]) => (
+              <Box key={label} sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                <Typography component="dt" variant="caption" color="text.secondary">
+                  {label}
+                </Typography>
+                <Typography component="dd" variant="subtitle2" sx={{ m: 0 }}>
+                  {value}
+                </Typography>
+              </Box>
+            ))}
+          </Box>
         ) : (
           <ClassNumbersTable
             rollRule={

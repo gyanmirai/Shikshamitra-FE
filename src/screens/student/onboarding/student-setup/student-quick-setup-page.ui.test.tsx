@@ -23,6 +23,8 @@ const mocks = vi.hoisted(() => ({
   previewActivation: vi.fn(),
   activate: vi.fn(),
   refresh: vi.fn(),
+  refreshLogin: vi.fn(),
+  deliverySent: false,
   sendCredentials: vi.fn(),
   credentialSelection: { selectedCount: 0, canSend: false, parentSelected: false } as {
     selectedCount: number;
@@ -100,7 +102,13 @@ vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
   useRefreshStudentOnboardingReadinessMutation: () => [mocks.refresh],
   useGetStudentOnboardingCredentialsQuery: () => ({
     currentData: {
-      recipients: [{ email: 'student@example.test' }, { email: 'parent@example.test' }],
+      recipients: [
+        { email: 'student@example.test' },
+        {
+          email: 'parent@example.test',
+          delivery: { status: mocks.deliverySent ? 'Sent' : 'NotRequested' },
+        },
+      ],
     },
   }),
   useGetStudentOnboardingWorkflowDocumentsQuery: () => ({
@@ -183,6 +191,7 @@ vi.mock('./student-onboarding-portal-accounts', async () => {
         ref
       ) => {
         useImperativeHandle(ref, () => ({
+          refresh: mocks.refreshLogin,
           sendSelected: async (afterActivation = false) => {
             mocks.events.push(afterActivation ? 'send-after-activation' : 'send-selected');
             return mocks.sendCredentials();
@@ -265,8 +274,14 @@ const renderPage = (overrides = {}) => {
 describe('single-student setup page', () => {
   it('shows a disabled send action in open App Login when no eligible recipient is selected', () => {
     mocks.current = makeCase({ studentEnrollmentId: 'enrollment-1', status: 4 });
+    mocks.deliverySent = true;
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Expand App Login' }));
+    const toggle = screen.getByRole('button', { name: 'Expand App Login' });
+    expect(toggle).toHaveTextContent('1 login sent');
+    expect(screen.queryByRole('button', { name: 'Refresh App Login' })).not.toBeInTheDocument();
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh App Login' }));
+    expect(mocks.refreshLogin).toHaveBeenCalledOnce();
     const send = screen.getByRole('button', { name: 'Send Login Details' });
     expect(send).toBeDisabled();
     fireEvent.click(send);
@@ -377,6 +392,7 @@ describe('single-student setup page', () => {
     mocks.academicLoading = false;
     mocks.academicBusy = false;
     mocks.academicDirty = true;
+    mocks.deliverySent = false;
     mocks.events = [];
     mocks.credentialSelection = { selectedCount: 0, canSend: false };
     mocks.parentContext = undefined;

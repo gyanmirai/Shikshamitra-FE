@@ -345,7 +345,7 @@ export function AdmissionFeeSelectionEditor({
               >
                 {!compact && <Typography variant="subtitle2">Select Fee Structure</Typography>}
                 {compact ? (
-                  <AssignmentStructureSection>
+                  <AssignmentStructureSection collapsible expandOnError={Boolean(structureError)}>
                     {structureSelect}
                     {assignment && (
                       <AssignmentStructureFacts
@@ -377,7 +377,7 @@ export function AdmissionFeeSelectionEditor({
                 )}
                 {assignment && (
                   <>
-                    <AssignmentProrationSection>
+                    <AssignmentProrationSection collapsible>
                       <AdmissionProrationFields
                         controller={joiningDate}
                         compact
@@ -398,6 +398,8 @@ export function AdmissionFeeSelectionEditor({
                       showSelectedFees={!pinSelectedTotal}
                       lockOptionalSelection={false}
                       optionalError={optionalError}
+                      collapsibleSections
+                      compareFeeRates
                       onChange={(request) => {
                         assignment.setRequest(request);
                         if (request.selectedOptionalFeeHeadIds !== formik.values.optionalHeadIds)
@@ -410,9 +412,10 @@ export function AdmissionFeeSelectionEditor({
                   </>
                 )}
                 {compact && chosen && !assignment && !loadingAssignment && (
-                  <AssignmentFeesAndDatesSection>
+                  <AssignmentFeesAndDatesSection collapsible expandOnError={Boolean(optionalError)}>
                     <FeeStructureEditor
                       heads={chosen.heads}
+                      collapsibleGroups
                       optionalError={optionalError}
                       emptyRequired={
                         <Typography variant="body2" color="text.secondary">

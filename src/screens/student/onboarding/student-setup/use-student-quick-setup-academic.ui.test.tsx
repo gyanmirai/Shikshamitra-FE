@@ -389,10 +389,13 @@ it('shows readable academic values and opens the existing editor without saving'
 it('shows an unassigned roll number as missing in a closed setup overview', async () => {
   mocks.caseQuery.currentData = makeCase({ status: 4, grNumber: '001', rollNumber: null });
   render(<Harness overview />);
-  const table = await screen.findByRole('table', { name: 'Class & Numbers' });
-  const roll = within(table).getAllByRole('cell')[3];
-  expect(within(roll).getByText('Not assigned')).toBeVisible();
-  expect(within(roll).queryByText('0')).not.toBeInTheDocument();
+  const facts = within(await screen.findByLabelText('Class & Numbers summary'));
+  expect(facts.getByText('Class & division').nextElementSibling).toHaveTextContent('Class 1 / A');
+  expect(facts.getByText('Roll number').nextElementSibling).toHaveTextContent('Not assigned');
+  expect(facts.queryByText(/seats available/)).not.toBeInTheDocument();
+  const collapse = screen.getByRole('button', { name: 'Collapse Class & Numbers' });
+  fireEvent.click(collapse);
+  expect(collapse).toHaveAttribute('aria-expanded', 'false');
 });
 
 it('offers compact number edit actions without assigning until the existing save', async () => {

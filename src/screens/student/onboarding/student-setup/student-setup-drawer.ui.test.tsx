@@ -430,7 +430,8 @@ describe('Student Setup drawer readiness UI', () => {
       screen.queryByRole('button', { name: 'Simulate credential request' })
     ).not.toBeInTheDocument();
     expect(mocks.feesRendered).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(within(drawer).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Close Student Setup' }));
     expect(onClose).toHaveBeenCalledOnce();
   });
 
@@ -445,7 +446,7 @@ describe('Student Setup drawer readiness UI', () => {
     };
     const { rerender } = render(<StudentSetupDrawer {...props} />);
     expect(screen.getByLabelText('Loading additional admission details')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Close' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Close Student Setup' })).toBeEnabled();
     mocks.capturedFieldsLoading = false;
     mocks.capturedFieldsError = true;
     rerender(<StudentSetupDrawer {...props} />);
@@ -459,7 +460,7 @@ describe('Student Setup drawer readiness UI', () => {
     ).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
     expect(mocks.refetchCapturedFields).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Close' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Close Student Setup' })).toBeEnabled();
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   });
 

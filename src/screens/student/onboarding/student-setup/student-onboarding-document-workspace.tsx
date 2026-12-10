@@ -50,6 +50,26 @@ function writeActions(
   if (requirement.canReview && permissions.review) actions.push('reject');
   return actions;
 }
+
+function getPreviewReviewActions(
+  requirement: AdmissionDocumentRequirement,
+  permissions: Permissions,
+  readOnly: boolean
+) {
+  const file = getDocumentTableFile(requirement);
+  if (
+    !permissions.view ||
+    !permissions.download ||
+    !file?.canDownload ||
+    file.status !== 'pendingReview' ||
+    requirement.evidence.at(-1)?.id !== file.id
+  ) return [];
+
+  return writeActions(requirement, permissions, readOnly).filter(
+    (action) => action === 'accept' || action === 'reject'
+  );
+}
+
 const actionIcons: Record<WriteAction, string> = {
   upload: 'mdi:upload',
   original: 'mdi:file-check-outline',
@@ -114,6 +134,7 @@ function DocumentWorkspaceActions({
   const file = getDocumentTableFile(requirement);
   const allowed = !!file?.canDownload && permissions.view && permissions.download;
   const writes = writeActions(requirement, permissions, readOnly);
+  const canOpenReview = getPreviewReviewActions(requirement, permissions, readOnly).length > 0;
   const downloadFile = async () => {
     if (!allowed || !file?.fileName || downloading) return;
     try {
@@ -178,15 +199,32 @@ function DocumentWorkspaceActions({
         onClick: () => onAction(action, requirement),
       }))
   );
-  return (
+  const moreActions = (
     <AdaptiveThreeDotsActions
-      directActionLimit={3}
-      mobileDirectActionLimit={3}
+      directActionLimit={canOpenReview ? 0 : 3}
+      mobileDirectActionLimit={canOpenReview ? 0 : 3}
       collapseOnOverflow={false}
       actions={actions}
       moreLabel={`More actions for ${requirement.name}`}
       sx={{ justifyContent: 'flex-start', gap: 0.5 }}
     />
+  );
+  if (!canOpenReview) return moreActions;
+
+  return (
+    <Stack direction="row" spacing={0.5} alignItems="center">
+      <Button
+        size="small"
+        variant="contained"
+        color="inherit"
+        aria-label={`Review ${requirement.name}`}
+        disabled={disabled}
+        onClick={onView}
+      >
+        Review
+      </Button>
+      {moreActions}
+    </Stack>
   );
 }
 
@@ -227,24 +265,18 @@ export function StudentOnboardingDocumentWorkspace({
   const selected = visible.find((item) => item.code === previewCode);
   const file = selected && getDocumentTableFile(selected);
   const showPreview = selected && file?.canDownload && permissions.view && permissions.download;
-  const canAcceptPreview =
-    !!selected && writeActions(selected, permissions, readOnly).includes('accept');
+  const reviewActions = selected ? getPreviewReviewActions(selected, permissions, readOnly) : [];
   const history = visible.find((item) => item.code === historyCode);
   const originals = summary.requirements.filter((item) => item.physicalOriginalRequired);
   const originalsChecked = originals.filter((item) => item.physicalOriginalCheckedAt).length;
   const locked =
     readOnly ||
     !summary.requirements.some((item) => writeActions(item, permissions, false).length > 0);
-  // AdmissionDocumentReadService mixes this inactive-stage notice into readiness blockers.
-  // Omit only that redundant notice; real readiness failures remain visible.
+  const visibleRowBlockers = new Set(visible.flatMap((item) => item.blockers));
   const blockers = summary.blockers.filter(
     (blocker) =>
-      !(locked && !summary.isActive && blocker === 'This document verification stage is read-only.') &&
-      !visible.some(
-        (requirement) =>
-          requirement.blockers.includes(blocker) ||
-          blocker.toLocaleLowerCase().includes(requirement.name.toLocaleLowerCase())
-      )
+      !visibleRowBlockers.has(blocker) &&
+      !(locked && !summary.isActive && blocker === 'This document verification stage is read-only.')
   );
   const rows = useMemo(
     () =>
@@ -393,15 +425,25 @@ export function StudentOnboardingDocumentWorkspace({
           evidence={file}
           name={selected.name}
           onClose={closePreview}
-          onAccept={
-            canAcceptPreview
-              ? () => {
-                  setPreviewCode(null);
-                  onAction('accept', selected);
-                }
-              : undefined
+          reviewActions={
+            reviewActions.length > 0 &&
+            reviewActions.map((action) => (
+              <Button
+                key={action}
+                size="small"
+                variant={action === 'accept' ? 'contained' : 'outlined'}
+                color="inherit"
+                startIcon={<Iconify icon={actionIcons[action]} width={16} />}
+                disabled={disabled || checkOriginalDisabled}
+                onClick={() => {
+                  closePreview();
+                  onAction(action, selected);
+                }}
+              >
+                {actionLabels[action]}
+              </Button>
+            ))
           }
-          acceptDisabled={disabled}
         />
       )}
       {notApplicable > 0 && (

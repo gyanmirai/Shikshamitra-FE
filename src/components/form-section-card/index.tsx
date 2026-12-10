@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Theme, SxProps } from '@mui/material/styles';
 
-import { useId, useState } from 'react';
+import { useId, useState, useEffect } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { Card, Stack, Button, Tooltip, Collapse, IconButton } from '@mui/material';
 
@@ -13,6 +13,7 @@ export { FormSectionHeader } from './section-header';
 interface FormSectionCardProps extends FormSectionHeaderProps {
   collapsible?: boolean;
   defaultExpanded?: boolean;
+  expandOnError?: boolean;
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
   toggleLabels?: { expand: string; collapse: string };
@@ -40,11 +41,15 @@ export function FormSectionCard({
   sx,
   collapsible = false,
   defaultExpanded = true,
+  expandOnError = false,
   expanded: controlledExpanded,
   onExpandedChange,
   toggleLabels,
 }: FormSectionCardProps) {
   const [localExpanded, setLocalExpanded] = useState(defaultExpanded);
+  useEffect(() => {
+    if (collapsible && expandOnError) setLocalExpanded(true);
+  }, [collapsible, expandOnError]);
   const expanded = controlledExpanded ?? localExpanded;
   const sectionId = useId();
   const toggleId = `${sectionId}-toggle`;

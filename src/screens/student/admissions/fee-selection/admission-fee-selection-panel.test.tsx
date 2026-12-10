@@ -404,12 +404,38 @@ describe('AdmissionFeeSelectionPanel', () => {
     const proration = screen.getByRole('group', { name: 'Proration fields' });
     expect(within(proration).getByRole('group', { name: /actual joining date/i })).toBeVisible();
     expect(within(proration).getByRole('combobox', { name: 'Proration policy' })).toBeVisible();
+    [
+      'Fee Structure',
+      'Fee Proration',
+      'Policies',
+      'Mandatory Fee Heads',
+      'Optional Fee Heads',
+      'Fees & Dates',
+    ].forEach((title) => {
+      const toggle = screen.getByRole('button', { name: `Collapse ${title}` });
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAccessibleName(`Expand ${title}`);
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    });
     expect(screen.queryByLabelText('Selection Summary')).not.toBeInTheDocument();
     const footer = within(screen.getByLabelText('Payment Actions'));
     expect(footer.getByText('Total fees')).toBeVisible();
     expect(await footer.findByText('Enter remaining fee amounts')).toBeVisible();
-    expect(screen.getByText('1,10,000 assigned', { exact: false })).toBeVisible();
-    expect(screen.getByText('₹ 5,000–₹ 10,000 / month')).toBeVisible();
+    const feeTable = within(screen.getByRole('table', { name: 'Mandatory Fee Heads' }));
+    expect(feeTable.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      'Fee head',
+      'Service dates',
+      'Standard rate',
+      'Monthly rate',
+      'Assigned',
+    ]);
+    const schoolRow = within(feeTable.getByRole('rowheader', { name: /School Fees/ }).closest('tr')!);
+    expect(schoolRow.getAllByRole('cell')[1]).toHaveTextContent('₹ 1,20,000 / year');
+    expect(schoolRow.getAllByRole('cell')[2]).toHaveTextContent('₹ 5,000–₹ 10,000');
+    expect(schoolRow.getAllByRole('cell')[3]).toHaveTextContent('₹ 1,10,000');
     expect(screen.queryByText('Aug 2026')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'View monthly breakdown for School Fees' }));
     const schoolBreakdown = await screen.findByRole('dialog', {
@@ -420,7 +446,11 @@ describe('AdmissionFeeSelectionPanel', () => {
     fireEvent.keyDown(schoolBreakdown, { key: 'Escape' });
     await waitFor(() => expect(schoolBreakdown).not.toBeInTheDocument());
 
-    expect(screen.getByText('100 assigned', { exact: false })).toBeVisible();
+    const registrationRow = within(
+      feeTable.getByRole('rowheader', { name: /Registration Fee/ }).closest('tr')!
+    );
+    expect(registrationRow.getAllByRole('cell')[2]).toHaveTextContent('—');
+    expect(registrationRow.getAllByRole('cell')[3]).toHaveTextContent('₹ 100');
     fireEvent.click(
       screen.getByRole('button', { name: 'View installment breakdown for Registration Fee' })
     );
@@ -432,15 +462,12 @@ describe('AdmissionFeeSelectionPanel', () => {
     fireEvent.click(within(registrationBreakdown).getByRole('button', { name: /^close$/i }));
     await waitFor(() => expect(registrationBreakdown).not.toBeInTheDocument());
 
-    const schoolDates = within(screen.getByRole('region', { name: 'School Fees' })).getByRole(
-      'textbox',
-      { name: 'Effective start – end date' }
-    );
+    const schoolDates = schoolRow.getByRole('textbox', { name: 'Effective start – end date' });
     expect(schoolDates).toHaveAttribute('data-max', '2027-04-30');
     expect(schoolDates).toHaveValue('2026-07-01 to 2027-04-30');
     fireEvent.change(schoolDates, { target: { value: '2026-08-01 to 2026-10-31' } });
-    expect(screen.queryByText('1,10,000 assigned', { exact: false })).not.toBeInTheDocument();
-    expect(await screen.findByText('30,000 assigned', { exact: false })).toBeVisible();
+    expect(schoolRow.queryByText('₹ 1,10,000')).not.toBeInTheDocument();
+    expect(await schoolRow.findByText('₹ 30,000')).toBeVisible();
     const schoolPeriod = expect.objectContaining({
       feeHeadId: 'school-fees',
       source: 'ManualOverride',
@@ -468,8 +495,19 @@ describe('AdmissionFeeSelectionPanel', () => {
       { timeout: 10000 }
     );
     expect(await footer.findByText(/8,250/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse Fees & Dates' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('textbox', { name: 'Monthly amount' })).not.toBeInTheDocument()
+    );
+    expect(footer.getByText(/8,250/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Expand Fees & Dates' }));
+    expect(screen.getByRole('textbox', { name: 'Monthly amount' })).toHaveValue(
+      formatNumber(750, 'INR')
+    );
     expect(screen.queryByText('Full-year fees')).not.toBeInTheDocument();
-    expect(screen.getByText('8,250 assigned', { exact: false })).toBeVisible();
+    const tuitionRow = within(feeTable.getByRole('rowheader', { name: /Tuition/ }).closest('tr')!);
+    expect(tuitionRow.getAllByRole('cell')[2]).toHaveTextContent('₹ 750');
+    expect(tuitionRow.getAllByRole('cell')[3]).toHaveTextContent('₹ 8,250');
     expect(
       within(proration).queryByText(/Some configured due dates are in the past/)
     ).not.toBeInTheDocument();
@@ -1236,12 +1274,16 @@ describe('AdmissionFeeSelectionPanel', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Select Fee Structure' }));
       fireEvent.mouseDown(screen.getByRole('combobox', { name: /^fee structure\s*\*?$/i }));
       fireEvent.click(screen.getByRole('option', { name: 'Class one fees · Revision 2' }));
+      if (compact) {
+        fireEvent.click(screen.getByRole('button', { name: 'Collapse Optional Fee Heads' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Collapse Fees & Dates' }));
+      }
       fireEvent.click(screen.getByRole('button', { name: 'Confirm Fee Structure' }));
       expect(
         await screen.findByText(
           'Select at least one optional fee head. This structure has no mandatory heads.'
         )
-      ).toBeInTheDocument();
+      ).toBeVisible();
       expect(mocks.save).not.toHaveBeenCalled();
     }
   );

@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import type { AdmissionDocumentEvidence } from 'src/redux/student/admissions/admission-document-types';
 
 import { useState } from 'react';
@@ -10,30 +11,19 @@ import { FormSectionCard } from 'src/components/form-section-card';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { useDocumentPreview } from 'src/screens/student/admissions/document-verification/use-document-preview';
 import { DocumentDownloadButton } from 'src/screens/student/admissions/document-verification/document-download-button';
-import {
-  Box,
-  Stack,
-  Button,
-  Tooltip,
-  Skeleton,
-  Typography,
-  IconButton,
-  DialogActions,
-} from '@mui/material';
+import { Box, Stack, Button, Tooltip, Skeleton, Typography, IconButton, DialogActions } from '@mui/material';
 
 /** The existing authenticated blob viewer in the shared read-only dialog shell. */
 export function StudentOnboardingDocumentPreview({
   evidence,
   name,
-  onAccept,
-  acceptDisabled = false,
   onClose,
+  reviewActions,
 }: {
   evidence: AdmissionDocumentEvidence;
   name: string;
-  onAccept?: () => void;
-  acceptDisabled?: boolean;
   onClose: () => void;
+  reviewActions?: ReactNode;
 }) {
   const { preview, retry } = useDocumentPreview(evidence);
   const [imageFailed, setImageFailed] = useState(false);
@@ -177,30 +167,7 @@ export function StudentOnboardingDocumentPreview({
           </Stack>
         </FormSectionCard>
       </DialogScrollContent>
-      <DialogActions>
-        {onAccept && (
-          <Button
-            type="button"
-            size="small"
-            variant="contained"
-            color="inherit"
-            startIcon={<Iconify icon="mdi:check" width={18} />}
-            disabled={acceptDisabled}
-            onClick={onAccept}
-          >
-            Accept document
-          </Button>
-        )}
-        <Button
-          size="small"
-          variant="outlined"
-          color="inherit"
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-          onClick={onClose}
-        >
-          Close
-        </Button>
-      </DialogActions>
+      {reviewActions && <DialogActions sx={{ p: 2 }}>{reviewActions}</DialogActions>}
     </CustomDialog>
   );
 }

@@ -585,7 +585,7 @@ describe('collection ledger waiver capabilities', () => {
     expect(group.id).toMatch(/^[a-zA-Z0-9_-]+$/);
     expect(document.querySelector(`#${group.id}`)).toBe(group);
   });
-  it('provides keyboard-accessible header and section help with the standard Close action', async () => {
+  it('provides keyboard access to fee details help, section toggles, and Close', async () => {
     const user = userEvent.setup();
     render(
       <LedgerTestProviders>
@@ -611,8 +611,23 @@ describe('collection ledger waiver capabilities', () => {
       )
     ).toBeVisible();
     await user.tab();
+    const feeToggle = screen.getByRole('button', { name: 'Collapse Fee Details' });
+    expect(feeToggle).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(feeToggle).toHaveAccessibleName('Expand Fee Details');
+    expect(feeToggle).toHaveAttribute('aria-expanded', 'false');
+    await user.keyboard('{Enter}');
+    expect(feeToggle).toHaveAttribute('aria-expanded', 'true');
+    await user.tab();
     expect(screen.getByRole('button', { name: 'Amount Breakdown information' })).toHaveFocus();
     expect(await screen.findByText(/All amounts are in INR\./)).toBeVisible();
+    await user.tab();
+    const amountToggle = screen.getByRole('button', { name: 'Collapse Amount Breakdown' });
+    expect(amountToggle).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(amountToggle).toHaveAccessibleName('Expand Amount Breakdown');
+    expect(amountToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(feeToggle).toHaveAttribute('aria-expanded', 'true');
     expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'close' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -770,6 +785,22 @@ describe('collection ledger waiver capabilities', () => {
     expect(screen.getByText('Charge waived')).toBeVisible();
     expect(screen.queryByText('Refund')).not.toBeInTheDocument();
     expect(screen.queryByText('Proration')).not.toBeInTheDocument();
+
+    const dialog = within(screen.getByRole('dialog', { name: 'Lab charge' }));
+    const chargeToggle = dialog.getByRole('button', { name: 'Collapse Charge Details' });
+    const amountToggle = dialog.getByRole('button', { name: 'Collapse Amount Breakdown' });
+    fireEvent.click(chargeToggle);
+    expect(chargeToggle).toHaveAccessibleName('Expand Charge Details');
+    expect(chargeToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(amountToggle).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(amountToggle);
+    expect(amountToggle).toHaveAccessibleName('Expand Amount Breakdown');
+    expect(amountToggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(chargeToggle);
+    expect(chargeToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(amountToggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(amountToggle);
+    expect(amountToggle).toHaveAttribute('aria-expanded', 'true');
   }, 20_000);
 
   it.each([
