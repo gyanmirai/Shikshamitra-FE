@@ -125,6 +125,20 @@ export function buildAdmissionPipelineColumns(
       width: 140,
       sticky: true,
       stickyPosition: 'right',
+      headerSx: {
+        // Keep the divider visible when the pinned header covers the previous column's edge.
+        'th + &::before': {
+          content: '""',
+          position: 'absolute',
+          top: '25%',
+          left: -2,
+          width: '2px',
+          height: '50%',
+          borderRadius: '2px',
+          bgcolor: 'divider',
+          pointerEvents: 'none',
+        },
+      },
       filterType: 'enum',
       isFilter: true,
       enumOptions: PIPELINE_ACTIVE_STATUSES.map((value) => ({

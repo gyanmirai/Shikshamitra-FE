@@ -5,7 +5,20 @@ import { useId } from 'react';
 import CustomSelect from 'src/components/custom-select';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { FormSectionCard } from 'src/components/form-section-card';
-import { Box, Stack, Divider, Checkbox, Typography, FormHelperText } from '@mui/material';
+import {
+  Box,
+  Stack,
+  Table,
+  Divider,
+  TableRow,
+  Checkbox,
+  TableCell,
+  TableHead,
+  TableBody,
+  Typography,
+  TableContainer,
+  FormHelperText,
+} from '@mui/material';
 
 type FeeStructureHead = { feeHeadId: string; isOptional: boolean };
 
@@ -16,6 +29,8 @@ export function FeeStructureEditor<Head extends FeeStructureHead>({
   optionalError,
   emptyRequired,
   selectionLocked,
+  collapsibleGroups,
+  comparisonTable,
 }: {
   heads: Head[];
   renderRow: (head: Head) => ReactNode;
@@ -23,6 +38,8 @@ export function FeeStructureEditor<Head extends FeeStructureHead>({
   optionalError?: string;
   emptyRequired?: ReactNode;
   selectionLocked?: boolean;
+  collapsibleGroups?: boolean;
+  comparisonTable?: boolean;
 }) {
   return (
     <Stack spacing={1.5}>
@@ -38,6 +55,8 @@ export function FeeStructureEditor<Head extends FeeStructureHead>({
             optional={optional}
             error={optional ? optionalError : undefined}
             selectionLocked={selectionLocked}
+            collapsible={collapsibleGroups}
+            comparisonTable={comparisonTable && group.length > 0}
           >
             {rows}
           </FeeHeadSelectionGroup>
@@ -64,11 +83,15 @@ export function FeeHeadSelectionGroup({
   children,
   error,
   selectionLocked,
+  collapsible,
+  comparisonTable,
 }: {
   optional?: boolean;
   children: ReactNode;
   error?: string;
   selectionLocked?: boolean;
+  collapsible?: boolean;
+  comparisonTable?: boolean;
 }) {
   const title = optional ? 'Optional Fee Heads' : 'Mandatory Fee Heads';
   const errorId = useId();
@@ -76,6 +99,8 @@ export function FeeHeadSelectionGroup({
     <FormSectionCard
       aria-label={title}
       title={title}
+      collapsible={collapsible}
+      expandOnError={Boolean(error)}
       titleTypographyProps={{ component: 'h4' }}
       icon="mdi:layers-outline"
       iconSize={16}
@@ -95,7 +120,43 @@ export function FeeHeadSelectionGroup({
         aria-describedby={error ? errorId : undefined}
         divider={<Divider flexItem />}
       >
-        {children}
+        {comparisonTable ? (
+          <TableContainer>
+            <Table
+              size="small"
+              aria-label={title}
+              sx={{
+                minWidth: 760,
+                tableLayout: 'fixed',
+                '& .MuiTableCell-root': { px: 1.5, py: 1, overflowWrap: 'anywhere' },
+                '& .MuiTableBody-root .MuiTableCell-root': { verticalAlign: 'middle' },
+              }}
+            >
+              <TableHead>
+                <TableRow>
+                  <TableCell scope="col" sx={{ width: '22%' }}>
+                    Fee head
+                  </TableCell>
+                  <TableCell scope="col" sx={{ width: '33%' }}>
+                    Service dates
+                  </TableCell>
+                  <TableCell scope="col" align="right" sx={{ width: '15%' }}>
+                    Standard rate
+                  </TableCell>
+                  <TableCell scope="col" align="right" sx={{ width: '15%' }}>
+                    Monthly rate
+                  </TableCell>
+                  <TableCell scope="col" align="right" sx={{ width: '15%' }}>
+                    Assigned
+                  </TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>{children}</TableBody>
+            </Table>
+          </TableContainer>
+        ) : (
+          children
+        )}
       </Stack>
       {error && (
         <FormHelperText error id={errorId} role="alert">
@@ -113,6 +174,7 @@ export function FeeHeadSelectionRow({
   labelAdornment,
   selection,
   datesBeforeAmount = false,
+  comparison,
 }: {
   name: string;
   amount?: ReactNode;
@@ -120,8 +182,65 @@ export function FeeHeadSelectionRow({
   labelAdornment?: ReactNode;
   selection?: { checked: boolean; disabled: boolean; onChange: (checked: boolean) => void };
   datesBeforeAmount?: boolean;
+  comparison?: {
+    standardRate?: string;
+    monthlyRate?: string;
+    assignedAmount?: string;
+    breakdown?: ReactNode;
+  };
 }) {
   const id = useId();
+  const nameContent = (
+    <Stack direction="row" alignItems="center" spacing={1} useFlexGap sx={{ minWidth: 0 }}>
+      {selection && (
+        <Checkbox
+          size="small"
+          checked={selection.checked}
+          disabled={selection.disabled}
+          onChange={(_, checked) => selection.onChange(checked)}
+          slotProps={{ input: { id } }}
+          sx={{ flexShrink: 0 }}
+        />
+      )}
+      <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
+        <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
+          {selection ? <label htmlFor={id}>{name}</label> : name}
+        </Typography>
+        {labelAdornment}
+      </Stack>
+    </Stack>
+  );
+
+  if (comparison) {
+    return (
+      <TableRow>
+        <TableCell component="th" scope="row">
+          {nameContent}
+        </TableCell>
+        <TableCell>{details ?? '—'}</TableCell>
+        <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+          {comparison.standardRate ?? '—'}
+        </TableCell>
+        <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+          {comparison.monthlyRate ?? '—'}
+        </TableCell>
+        <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: 'minmax(0, 1fr) 28px',
+              columnGap: 0.5,
+              alignItems: 'center',
+            }}
+          >
+            <Typography variant="subtitle2">{comparison.assignedAmount ?? '—'}</Typography>
+            {comparison.breakdown}
+          </Box>
+        </TableCell>
+      </TableRow>
+    );
+  }
+
   const hasAmount = amount != null;
   return (
     <Box
@@ -156,30 +275,7 @@ export function FeeHeadSelectionRow({
         }),
       }}
     >
-      <Stack
-        direction="row"
-        alignItems="center"
-        spacing={1}
-        useFlexGap
-        sx={{ gridArea: 'name', minWidth: 0 }}
-      >
-        {selection && (
-          <Checkbox
-            size="small"
-            checked={selection.checked}
-            disabled={selection.disabled}
-            onChange={(_, checked) => selection.onChange(checked)}
-            slotProps={{ input: { id } }}
-            sx={{ flexShrink: 0 }}
-          />
-        )}
-        <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
-          <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
-            {selection ? <label htmlFor={id}>{name}</label> : name}
-          </Typography>
-          {labelAdornment}
-        </Stack>
-      </Stack>
+      <Box sx={{ gridArea: 'name', minWidth: 0 }}>{nameContent}</Box>
       {hasAmount && <Box sx={{ gridArea: 'amount', minWidth: 0 }}>{amount}</Box>}
       {details && <Box sx={{ gridArea: 'details', minWidth: 0 }}>{details}</Box>}
     </Box>

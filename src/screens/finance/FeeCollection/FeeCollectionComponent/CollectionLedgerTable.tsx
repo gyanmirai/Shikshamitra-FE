@@ -366,6 +366,7 @@ export default function CollectionLedgerTable({
     },
   ];
   const detail = rows.find((row) => row.id === detailId);
+  const lateFeeCharge = detail?.charge?.sourceType === 'LateFee' ? detail.charge : undefined;
   const daysOverdue = getDaysOverdue(detail);
   const closeDetail = () => setDetailId(null);
   const waiverApplied = (remainingAmount = 0, row = detail) => {
@@ -651,8 +652,9 @@ export default function CollectionLedgerTable({
           <DialogScrollContent>
             <Stack spacing={2}>
               <DetailSection
+                collapsible
                 helpText={
-                  detail.charge?.sourceType === 'LateFee'
+                  lateFeeCharge
                     ? 'The due date used by the late-fee rule and the exact calendar intervals counted by the calculation. Gaps from grace periods or policy exceptions are not counted.'
                     : 'The due period, installment, and current payment status of this entry.'
                 }
@@ -667,21 +669,21 @@ export default function CollectionLedgerTable({
                 }
               >
                 <DetailGrid>
-                  {detail.charge?.sourceType === 'LateFee' ? (
+                  {lateFeeCharge ? (
                     <>
                       <DetailField
                         label="Due date"
                         value={
-                          detail.charge.dueDate
-                            ? formatDateOnly(detail.charge.dueDate, 'D MMMM YYYY')
+                          lateFeeCharge.dueDate
+                            ? formatDateOnly(lateFeeCharge.dueDate, 'D MMMM YYYY')
                             : undefined
                         }
                       />
                       <DetailField label="Installment" value={detail.installmentLabel} />
                       <DetailField
                         label="Late fee applied from/to"
-                        value={lateFeeAppliedPeriod(detail.charge)}
-                        secondary={lateFeeAppliedDays(detail.charge)}
+                        value={lateFeeAppliedPeriod(lateFeeCharge)}
+                        secondary={lateFeeAppliedDays(lateFeeCharge)}
                         fullWidth
                       />
                     </>
@@ -712,6 +714,7 @@ export default function CollectionLedgerTable({
                 </DetailGrid>
               </DetailSection>
               <DetailSection
+                collapsible
                 helpText="Recorded fee or charge amounts, payments, adjustments, outstanding balance, and applicable concessions, waivers, refunds, or proration. All amounts are in INR."
                 title="Amount Breakdown"
                 icon={GlobalIcons.receiptIcon}

@@ -198,6 +198,8 @@ export function AdmissionAssignmentEditor({
   lockOptionalSelection = true,
   optionalError,
   showSelectedFees = true,
+  collapsibleSections,
+  compareFeeRates,
 }: {
   controller: NonNullable<ReturnType<typeof useAdmissionAssignmentEditor>>;
   disabled: boolean;
@@ -211,6 +213,8 @@ export function AdmissionAssignmentEditor({
   lockOptionalSelection?: boolean;
   optionalError?: string;
   showSelectedFees?: boolean;
+  collapsibleSections?: boolean;
+  compareFeeRates?: boolean;
 }) {
   const { editor, candidate, request, bounds } = controller;
   const readOnly = disabled || editor.isPrepared || !canCollect;
@@ -234,11 +238,15 @@ export function AdmissionAssignmentEditor({
         canOverride={editor.canOverridePolicies && canCollect && !editor.isPrepared}
         disabled={readOnly}
         flat
+        collapsible={collapsibleSections}
         onChange={(policies, policyOverrideReason) =>
           onChange({ ...request, policies, policyOverrideReason })
         }
       />
-      <AssignmentFeesAndDatesSection>
+      <AssignmentFeesAndDatesSection
+        collapsible={collapsibleSections}
+        expandOnError={Boolean(optionalError)}
+      >
         <AssignmentStudentInputs
           key={controller.key}
           candidate={{
@@ -285,6 +293,8 @@ export function AdmissionAssignmentEditor({
           showSelectedFees={showSelectedFees}
           lockOptionalSelection={lockOptionalSelection}
           optionalError={optionalError}
+          collapsibleGroups={collapsibleSections}
+          compareFeeRates={compareFeeRates}
           flat
         />
       </AssignmentFeesAndDatesSection>

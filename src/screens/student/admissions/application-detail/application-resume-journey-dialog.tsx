@@ -13,6 +13,7 @@ import { FormSectionCard } from 'src/components/form-section-card';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 import {
+  Box,
   Alert,
   Stack,
   Button,
@@ -98,32 +99,44 @@ export function ApplicationResumeJourneyDialog({
             title="Resume Details"
             icon={GlobalIcons.admissionDetails}
             descriptionTooltip={`The Resume Stage Is Determined From the Saved Withdrawal History. ${preview?.warnings.includes(RETENTION_GUIDANCE) ? RETENTION_GUIDANCE : 'Released bookings are not automatically restored.'}`}
+            sx={{ containerType: 'inline-size' }}
           >
             <Stack spacing={1.5}>
-              <Stack component="dl" spacing={0.5} sx={{ m: 0 }}>
-                <Typography component="dt" variant="caption" color="text.secondary">
-                  Applicant
-                </Typography>
-                <Typography
-                  component="dd"
-                  variant="subtitle2"
-                  sx={{ m: 0, overflowWrap: 'anywhere' }}
-                >
-                  {applicantName}
-                </Typography>
-                <Typography component="dt" variant="caption" color="text.secondary">
-                  Application
-                </Typography>
-                <Typography component="dd" sx={{ m: 0 }}>
-                  {applicationNumber}
-                </Typography>
-                <Typography component="dt" variant="caption" color="text.secondary">
-                  Resume At
-                </Typography>
-                <Typography component="dd" sx={{ m: 0 }}>
-                  {loading ? <Skeleton width="65%" /> : preview?.targetStageName || 'Unavailable'}
-                </Typography>
-              </Stack>
+              <Box
+                component="dl"
+                sx={{
+                  m: 0,
+                  display: 'grid',
+                  gridTemplateColumns: 'minmax(0, 1fr)',
+                  gap: 2,
+                  overflowWrap: 'anywhere',
+                  '@container (min-width: 480px)': {
+                    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                  },
+                }}
+              >
+                {[
+                  { label: 'Applicant', value: applicantName },
+                  { label: 'Application', value: applicationNumber },
+                  {
+                    label: 'Resume At',
+                    value: loading ? (
+                      <Skeleton width="65%" />
+                    ) : (
+                      preview?.targetStageName || 'Unavailable'
+                    ),
+                  },
+                ].map(({ label, value }) => (
+                  <Box key={label}>
+                    <Typography component="dt" variant="caption" color="text.secondary">
+                      {label}
+                    </Typography>
+                    <Typography component="dd" variant="body2" sx={{ m: 0, mt: 0.5 }}>
+                      {value}
+                    </Typography>
+                  </Box>
+                ))}
+              </Box>
               {error && (
                 <Alert
                   severity="error"

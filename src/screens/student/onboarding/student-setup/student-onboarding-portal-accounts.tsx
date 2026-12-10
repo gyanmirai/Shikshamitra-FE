@@ -84,6 +84,7 @@ export type StudentCredentialSendSummary = {
 export type StudentOnboardingPortalAccountsHandle = {
   sendSelected: (afterActivation?: boolean) => Promise<StudentCredentialSendSummary>;
   prepareSend?: () => () => Promise<StudentCredentialSendSummary>;
+  refresh: () => void;
 };
 
 export type StudentOnboardingPortalAccountsSelection = {
@@ -164,6 +165,7 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
     ref
   ) => {
     const showRecipientTable = taskDrawer || compact;
+    const setupLayout = combinedActivation && compact && !taskDrawer;
     const permissions = useSelector((state: RootState) => state.auth.permissions);
     const [pollDelivery, setPollDelivery] = useState(false);
     const credentials = useGetStudentOnboardingCredentialsQuery(student.id, {
@@ -840,10 +842,19 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
     };
     const sendSelectedRef = useRef(sendSelected);
     sendSelectedRef.current = sendSelected;
+    const refresh = () => {
+      if (busy || credentials.isFetching) return;
+      refetchCurrent(student.id).catch(() => {
+        /* Keep actions locked until current status is available. */
+      });
+    };
+    const refreshRef = useRef(refresh);
+    refreshRef.current = refresh;
     useImperativeHandle(
       ref,
       () => ({
         sendSelected: (afterActivation) => sendSelectedRef.current(afterActivation),
+        refresh: () => refreshRef.current(),
         prepareSend: () => {
           // Activation can refresh the workspace and clear recipient selections.
           // Preserve this explicitly reviewed selection while the server commits activation.
@@ -912,12 +923,20 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
         if (mounted.current) setWorking(false);
       }
     };
-    const refresh = () => {
-      if (busy || credentials.isFetching) return;
-      refetchCurrent(student.id).catch(() => {
-        /* Keep actions locked until current status is available. */
-      });
-    };
+    const confirmAccess = (name?: string | null) => (
+      <FormControlLabel
+        sx={{ m: 0 }}
+        control={
+          <Checkbox
+            size="small"
+            checked={confirmed}
+            disabled={busy || !canManage}
+            onChange={(_, checked) => setConfirmation(checked ? adultIdentity : '')}
+          />
+        }
+        label={`I confirm ${name?.trim() || 'this person'} may access ${student.studentName} in the app.`}
+      />
+    );
     if (!workspace && !credentials.isError && (credentials.isLoading || credentials.isFetching))
       return (
         <Stack spacing={1} role="status" aria-label="Loading credentials" aria-busy>
@@ -939,14 +958,16 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
           presentation="inline"
           severity="info"
           action={
-            <Button
-              size="small"
-              disabled={credentials.isFetching}
-              startIcon={<Iconify icon="mdi:refresh" width={18} />}
-              onClick={refresh}
-            >
-              Refresh
-            </Button>
+            !setupLayout && (
+              <Button
+                size="small"
+                disabled={credentials.isFetching}
+                startIcon={<Iconify icon="mdi:refresh" width={18} />}
+                onClick={refresh}
+              >
+                Refresh
+              </Button>
+            )
           }
         >
           No saved account-owner profiles are available. Complete the student&apos;s contact details
@@ -1034,9 +1055,8 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
       const showConsent =
         !needsParentReview &&
         (!compact ||
-          needsResend ||
+          (!setupLayout && (needsResend || confirmed)) ||
           activeSelected.guardian ||
-          confirmed ||
           parentValidationAttempt ||
           (existingParent && !sibling?.isLinked));
       let status: { text: string; color: 'default' | 'warning' | 'info' | 'error' | 'success' };
@@ -1164,6 +1184,27 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
         sibling?.status === 'SetupPending' ||
         parentCandidate?.setupStatus === 'Pending' ||
         (existingParent && sibling?.canRetrySetup && canManage);
+      const resendAction = needsResend && !queued(recipient) && (
+        <Button
+          type="button"
+          size="small"
+          variant="outlined"
+          color={setupLayout ? 'inherit' : undefined}
+          sx={{ alignSelf: 'flex-start' }}
+          disabled={
+            !canManage ||
+            unavailable ||
+            busy ||
+            !eligible(recipient) ||
+            (isAdult && !taskDrawer && !setupLayout && !confirmed)
+          }
+          onClick={() =>
+            setResendTarget({ caseId: student.id, recipient: recipient!, adultIdentity })
+          }
+        >
+          {setupLayout ? 'Resend' : 'Resend login details'}
+        </Button>
+      );
       const details = (
         <>
           {recordsAccessOff &&
@@ -1217,20 +1258,7 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
                 alignItems={compact ? { xs: 'flex-start', sm: 'center' } : 'flex-start'}
                 justifyContent="space-between"
               >
-                {!taskDrawer && (
-                  <FormControlLabel
-                    sx={{ m: 0 }}
-                    control={
-                      <Checkbox
-                        size="small"
-                        checked={confirmed}
-                        disabled={busy || !canManage}
-                        onChange={(_, checked) => setConfirmation(checked ? adultIdentity : '')}
-                      />
-                    }
-                    label={`I confirm ${recipient.name?.trim() || 'this person'} may access ${student.studentName} in the app.`}
-                  />
-                )}
+                {!taskDrawer && confirmAccess(recipient.name)}
                 {canLink && (
                   <LoadingButton
                     type="button"
@@ -1341,26 +1369,7 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
                 : 'Retry student email'}
             </Button>
           )}
-          {needsResend && !queued(recipient) && (
-            <Button
-              type="button"
-              size="small"
-              variant="outlined"
-              sx={{ alignSelf: 'flex-start' }}
-              disabled={
-                !canManage ||
-                unavailable ||
-                busy ||
-                !eligible(recipient) ||
-                (isAdult && !taskDrawer && !confirmed)
-              }
-              onClick={() =>
-                setResendTarget({ caseId: student.id, recipient: recipient!, adultIdentity })
-              }
-            >
-              Resend login details
-            </Button>
-          )}
+          {!setupLayout && resendAction}
           {isAdult && canCorrectFamily && familyRelationship && student.studentId && (
             <FamilyEmailCorrectionActions
               key={`${student.id}:${familyRelationship}`}
@@ -1401,67 +1410,129 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
               overflowWrap: 'anywhere',
             }}
           >
-            {status.text}
+            {setupLayout && status.text === 'Login details sent' ? 'Login sent' : status.text}
           </Label>
         </CustomTooltip>
       );
       if (showRecipientTable) {
+        const roleLabel = recipient
+          ? relationshipLabel(recipient)
+          : isAdult
+            ? 'Parent / guardian'
+            : 'Student';
+        const showStatusBadge = status.text !== 'Email saved' && status.text !== 'Email needed';
+        const showSetupSelection =
+          canManage && recipient && !accepted && !needsResend && !selectionBlocked[accountType];
+        const accessConfirmed = isAdult && !accessOff && recipient?.hasLinkedAccount;
+        const columnCount = setupLayout ? 4 : 5;
         return (
           <TableBody aria-label={recipientLabel}>
             {personSelector && (
               <TableRow>
-                <TableCell colSpan={5}>{personSelector}</TableCell>
+                <TableCell colSpan={columnCount}>{personSelector}</TableCell>
               </TableRow>
             )}
             <TableRow aria-label={recipientLabel}>
-              <TableCell align="center" padding="none">
-                {selectionControl}
-              </TableCell>
+              {!setupLayout && (
+                <TableCell align="center" padding="none">
+                  {selectionControl}
+                </TableCell>
+              )}
               <TableCell component="th" scope="row">
-                <Stack spacing={0.5} alignItems="flex-start">
-                  <Typography variant="body2" fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>
-                    {recipient?.name || (isAdult ? 'Parent / guardian' : student.studentName)}
-                  </Typography>
-                  {status.text !== 'Email saved' && status.text !== 'Email needed' && statusBadge}
+                <Stack direction="row" alignItems="center" spacing={0.5}>
+                  {setupLayout && showSetupSelection && selectionControl}
+                  <Stack spacing={0.5} alignItems="flex-start" sx={{ minWidth: 0 }}>
+                    <Typography variant="body2" fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>
+                      {recipient?.name || (isAdult ? 'Parent / guardian' : student.studentName)}
+                    </Typography>
+                    {setupLayout ? (
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        sx={{ overflowWrap: 'anywhere' }}
+                      >
+                        {roleLabel}
+                      </Typography>
+                    ) : (
+                      showStatusBadge && statusBadge
+                    )}
+                  </Stack>
                 </Stack>
               </TableCell>
-              <TableCell sx={{ overflowWrap: 'anywhere' }}>
-                {isAdult
-                  ? recipient
-                    ? relationshipLabel(recipient)
-                    : 'Parent / guardian'
-                  : 'Student'}
-              </TableCell>
+              {!setupLayout && <TableCell sx={{ overflowWrap: 'anywhere' }}>{roleLabel}</TableCell>}
               <TableCell>
-                <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                <Typography
+                  variant="body2"
+                  color={setupLayout && !email ? 'text.secondary' : undefined}
+                  sx={{ overflowWrap: 'anywhere' }}
+                >
                   {email || 'No email added'}
                 </Typography>
                 {emailError && (!compact || activeSelected[accountType] || !editable) && (
                   <FormHelperText error={showEmailError}>{emailError}</FormHelperText>
                 )}
               </TableCell>
-              <TableCell align="center">
-                {editable && (
-                  <CustomTooltip title={emailActionLabel}>
-                    <span>
-                      <IconButton
+              {setupLayout && (
+                <TableCell>
+                  <Stack spacing={0.25} alignItems="flex-start">
+                    {showStatusBadge ? statusBadge : !accessConfirmed && '—'}
+                    {accessConfirmed && (
+                      <Typography variant="caption" color="text.secondary">
+                        Access confirmed
+                      </Typography>
+                    )}
+                  </Stack>
+                </TableCell>
+              )}
+              {setupLayout ? (
+                <TableCell align="right">
+                  <Stack
+                    direction="row"
+                    spacing={0.75}
+                    justifyContent="flex-end"
+                    flexWrap="wrap"
+                    useFlexGap
+                  >
+                    {editable && (
+                      <Button
                         type="button"
                         size="small"
+                        variant="outlined"
+                        color="inherit"
                         aria-label={emailActionLabel}
                         disabled={busy || unavailable}
                         onClick={editEmail}
-                        sx={{ width: 44, height: 44 }}
                       >
-                        <Iconify icon={email ? GlobalIcons.edit : 'mdi:plus'} width={16} />
-                      </IconButton>
-                    </span>
-                  </CustomTooltip>
-                )}
-              </TableCell>
+                        {email ? 'Edit email' : 'Add email'}
+                      </Button>
+                    )}
+                    {resendAction}
+                  </Stack>
+                </TableCell>
+              ) : (
+                <TableCell align="center">
+                  {editable && (
+                    <CustomTooltip title={emailActionLabel}>
+                      <span>
+                        <IconButton
+                          type="button"
+                          size="small"
+                          aria-label={emailActionLabel}
+                          disabled={busy || unavailable}
+                          onClick={editEmail}
+                          sx={{ width: 44, height: 44 }}
+                        >
+                          <Iconify icon={email ? GlobalIcons.edit : 'mdi:plus'} width={16} />
+                        </IconButton>
+                      </span>
+                    </CustomTooltip>
+                  )}
+                </TableCell>
+              )}
             </TableRow>
             {Children.toArray(details.props.children).length > 0 && (
               <TableRow>
-                <TableCell colSpan={5}>
+                <TableCell colSpan={columnCount}>
                   <Stack spacing={1} sx={{ minWidth: 0 }}>
                     {details}
                   </Stack>
@@ -1525,6 +1596,16 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
         </Stack>
       );
     };
+    const enableStudentAccess = compact && canEnableStudentAccess && (
+      <Button
+        size="small"
+        color="inherit"
+        disabled={busy || unavailable}
+        onClick={() => setAccessEditorCase(student.id)}
+      >
+        Enable student login
+      </Button>
+    );
     return (
       <Stack spacing={1} sx={{ minWidth: 0 }}>
         {credentials.isError && (
@@ -1578,21 +1659,30 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
                       aria-label="Login recipients"
                       sx={{
                         tableLayout: 'fixed',
+                        minWidth: setupLayout ? 540 : undefined,
                         '& .MuiTableCell-root': { px: { xs: 0.5, sm: 1.5 } },
                         '& .MuiTableCell-paddingNone': { p: 0 },
                       }}
                     >
                       <TableHead>
                         <TableRow>
-                          <TableCell
-                            padding="none"
-                            aria-label="Select recipient"
-                            sx={{ width: 44 }}
-                          />
+                          {!setupLayout && (
+                            <TableCell
+                              padding="none"
+                              aria-label="Select recipient"
+                              sx={{ width: 44 }}
+                            />
+                          )}
                           <TableCell sx={{ width: { xs: '25%', sm: '28%' } }}>Recipient</TableCell>
-                          <TableCell sx={{ width: { xs: '20%', sm: '19%' } }}>Role</TableCell>
+                          {!setupLayout && (
+                            <TableCell sx={{ width: { xs: '20%', sm: '19%' } }}>Role</TableCell>
+                          )}
                           <TableCell>Email</TableCell>
-                          <TableCell align="center" sx={{ width: { xs: 60, sm: 80 } }}>
+                          {setupLayout && <TableCell sx={{ width: '22%' }}>Status</TableCell>}
+                          <TableCell
+                            align={setupLayout ? 'right' : 'center'}
+                            sx={{ width: setupLayout ? { xs: 145, md: 176 } : { xs: 60, sm: 80 } }}
+                          >
                             Actions
                           </TableCell>
                         </TableRow>
@@ -1609,78 +1699,73 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
               </Stack>
             </Box>
           </FormBusyRegion>
-          <Stack
-            spacing={1}
-            sx={{ borderTop: '1px solid', borderColor: 'divider', mt: 1.5, pt: 1 }}
-          >
-            {!compact && !taskDrawer && (
-              <FormHelperText sx={{ m: 0 }}>
-                Each selected person receives a separate email using their own saved login.
-              </FormHelperText>
-            )}
+          {setupLayout ? (
+            enableStudentAccess && <Box sx={{ mt: 1 }}>{enableStudentAccess}</Box>
+          ) : (
             <Stack
-              direction="row"
-              justifyContent="space-between"
-              alignItems="center"
-              sx={{ flexWrap: 'wrap', gap: 1 }}
+              spacing={1}
+              sx={{ borderTop: '1px solid', borderColor: 'divider', mt: 1.5, pt: 1 }}
             >
-              <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
-                <Button
-                  size="small"
-                  color="inherit"
-                  startIcon={<Iconify icon="mdi:refresh" width={18} />}
-                  disabled={busy || credentials.isFetching}
-                  onClick={refresh}
-                >
-                  Refresh
-                </Button>
-                {compact && canEnableStudentAccess && (
+              {!compact && !taskDrawer && (
+                <FormHelperText sx={{ m: 0 }}>
+                  Each selected person receives a separate email using their own saved login.
+                </FormHelperText>
+              )}
+              <Stack
+                direction="row"
+                justifyContent="space-between"
+                alignItems="center"
+                sx={{ flexWrap: 'wrap', gap: 1 }}
+              >
+                <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
                   <Button
                     size="small"
                     color="inherit"
-                    disabled={busy || unavailable}
-                    onClick={() => setAccessEditorCase(student.id)}
+                    startIcon={<Iconify icon="mdi:refresh" width={18} />}
+                    disabled={busy || credentials.isFetching}
+                    onClick={refresh}
                   >
-                    Enable student login
+                    Refresh
                   </Button>
+                  {enableStudentAccess}
+                </Stack>
+                {!(combinedActivation && compact) && (
+                  <CustomTooltip title={sendDisabledReason} describeChild arrow>
+                    <Box
+                      component="span"
+                      tabIndex={sendDisabledReason ? 0 : undefined}
+                      aria-label={
+                        sendDisabledReason ? 'Why sending login details is disabled' : undefined
+                      }
+                      sx={{ display: 'inline-flex', ml: 'auto', maxWidth: '100%' }}
+                    >
+                      <LoadingButton
+                        type={taskDrawer ? 'button' : 'submit'}
+                        aria-label={authorizingParent ? undefined : 'Send selected login details'}
+                        onClick={
+                          taskDrawer
+                            ? () => send(undefined, false, { authorizedAdult: adultIdentity })
+                            : undefined
+                        }
+                        size="small"
+                        variant="contained"
+                        color="inherit"
+                        loading={working}
+                        disabled={!canSend}
+                        startIcon={<Iconify icon="mdi:email-send-outline" width={18} />}
+                      >
+                        {authorizingParent
+                          ? 'Grant app access and send login details'
+                          : compact
+                            ? 'Send login details'
+                            : 'Send selected login details'}
+                      </LoadingButton>
+                    </Box>
+                  </CustomTooltip>
                 )}
               </Stack>
-              {!(combinedActivation && compact) && (
-                <CustomTooltip title={sendDisabledReason} describeChild arrow>
-                  <Box
-                    component="span"
-                    tabIndex={sendDisabledReason ? 0 : undefined}
-                    aria-label={
-                      sendDisabledReason ? 'Why sending login details is disabled' : undefined
-                    }
-                    sx={{ display: 'inline-flex', ml: 'auto', maxWidth: '100%' }}
-                  >
-                    <LoadingButton
-                      type={taskDrawer ? 'button' : 'submit'}
-                      aria-label={authorizingParent ? undefined : 'Send selected login details'}
-                      onClick={
-                        taskDrawer
-                          ? () => send(undefined, false, { authorizedAdult: adultIdentity })
-                          : undefined
-                      }
-                      size="small"
-                      variant="contained"
-                      color="inherit"
-                      loading={working}
-                      disabled={!canSend}
-                      startIcon={<Iconify icon="mdi:email-send-outline" width={18} />}
-                    >
-                      {authorizingParent
-                        ? 'Grant app access and send login details'
-                        : compact
-                          ? 'Send login details'
-                          : 'Send selected login details'}
-                    </LoadingButton>
-                  </Box>
-                </CustomTooltip>
-              )}
             </Stack>
-          </Stack>
+          )}
         </Box>
         <ConfirmDialog
           open={Boolean(resendRecipient && canManage)}
@@ -1693,6 +1778,9 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
               {taskDrawer &&
                 resendRecipient?.accountType === 'guardian' &&
                 ' This confirms app access for the saved parent or guardian.'}
+              {setupLayout && resendRecipient?.accountType === 'guardian' && (
+                <Box sx={{ mt: 1 }}>{confirmAccess(resendRecipient.name)}</Box>
+              )}
             </>
           }
           onClose={() => setResendTarget(null)}

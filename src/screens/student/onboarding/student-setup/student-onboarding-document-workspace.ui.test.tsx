@@ -194,10 +194,10 @@ it('offers Accept in the preview only when allowed and routes it through the exi
   const onAction = vi.fn();
   renderWorkspace({ summary, onAction });
 
-  await userEvent.click(screen.getByRole('button', { name: 'View Birth certificate' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Review Birth certificate' }));
   const preview = await screen.findByRole('dialog', { name: 'Birth certificate' });
   expect(within(preview).getByRole('button', { name: 'Accept document' })).toBeEnabled();
-  expect(within(preview).getByRole('button', { name: 'Close' })).toBeVisible();
+  expect(within(preview).getByRole('button', { name: /^close$/i })).toBeVisible();
   await userEvent.click(within(preview).getByRole('button', { name: 'Accept document' }));
 
   expect(onAction).toHaveBeenCalledWith('accept', requirement);
@@ -211,7 +211,7 @@ it('does not offer Accept in the preview when the requirement cannot be accepted
   expect(within(preview).queryByRole('button', { name: 'Accept document' })).not.toBeInTheDocument();
 });
 
-it('closes a pending protected preview from the footer without waiting for the read', async () => {
+it('closes a pending protected preview from its only close control without waiting for the read', async () => {
   let finishRead: (() => void) | undefined;
   mswServer.use(
     http.get(endpoint, async () => {
@@ -225,7 +225,8 @@ it('closes a pending protected preview from the footer without waiting for the r
   await userEvent.click(screen.getByRole('button', { name: 'View Birth certificate' }));
   await waitFor(() => expect(finishRead).toBeDefined());
   expect(screen.getByLabelText('Loading document preview')).toBeVisible();
-  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+  const close = within(screen.getByRole('dialog')).getByRole('button', { name: /^close$/i });
+  await userEvent.click(close);
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   finishRead?.();
   expect(createUrl).not.toHaveBeenCalled();
@@ -326,7 +327,7 @@ it('keeps missing requirements honest and exposes only permitted write actions',
   const onAction = vi.fn();
   renderWorkspace({ summary: documentSummary, onAction });
   expect(screen.getByText('Missing')).toBeVisible();
-  expect(screen.queryByText('Birth certificate is required.')).not.toBeInTheDocument();
+  expect(screen.getAllByText('Birth certificate is required.')).toHaveLength(1);
   expect(screen.queryByRole('button', { name: /View Birth certificate/ })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Download Birth certificate' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Upload document' })).toBeVisible();
@@ -337,6 +338,28 @@ it('keeps missing requirements honest and exposes only permitted write actions',
   expect(screen.queryByRole('menuitem', { name: /waiv/i })).not.toBeInTheDocument();
 });
 
+it('opens the pending document from its row and requires a separate review decision', async () => {
+  const summary = uploadedSummary();
+  const requirement = {
+    ...summary.requirements[0],
+    status: 'pendingReview' as const,
+    canReview: true,
+    evidence: [documentEvidence],
+  };
+  summary.requirements = [requirement];
+  mswServer.use(
+    http.get(endpoint, () => new HttpResponse('image', { headers: { 'Content-Type': 'image/jpeg' } }))
+  );
+  const { onAction } = renderWorkspace({ summary });
+  await userEvent.click(screen.getByRole('button', { name: 'Review Birth certificate' }));
+
+  const dialog = screen.getByRole('dialog');
+  expect(await within(dialog).findByRole('img', { name: 'Birth certificate preview' })).toBeVisible();
+  expect(onAction).not.toHaveBeenCalled();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Request replacement' }));
+  expect(onAction).toHaveBeenCalledExactlyOnceWith('reject', requirement);
+});
+
 it('respects read-only and access guards without fetching private bytes', () => {
   const request = vi.fn();
   mswServer.use(
@@ -345,7 +368,7 @@ it('respects read-only and access guards without fetching private bytes', () => 
       return new HttpResponse('secret');
     })
   );
-  renderWorkspace({ summary: documentSummary, readOnly: true });
+  renderWorkspace({ summary: uploadedSummary(), readOnly: true });
   expect(screen.queryByRole('button', { name: 'Upload document' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Document History' })).toBeVisible();
   expect(screen.queryByRole('button', { name: /More actions/ })).not.toBeInTheDocument();
@@ -394,12 +417,18 @@ it('downloads the selected copy through the existing authenticated endpoint', as
   ).not.toBeInTheDocument();
 });
 
-it('keeps real document blockers visible even when no write action is currently available', () => {
+it('shows document blockers once and keeps independent stage blockers above the table', () => {
   const summary = uploadedSummary();
-  summary.blockers = ['Independent review is still required.'];
+  const rowBlocker = 'Birth certificate: complete the evidence collection and obtain acceptance.';
+  summary.blockers = [rowBlocker, 'Independent review is still required.'];
   summary.requirements[0].status = 'pendingReview';
+  summary.requirements[0].blockers = [rowBlocker];
   renderWorkspace({ summary });
   expect(screen.getByText('Independent review is still required.')).toBeVisible();
+  const table = screen.getByRole('table');
+  expect(screen.getAllByText(rowBlocker, { exact: false })).toEqual([
+    within(table).getByText(rowBlocker),
+  ]);
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   expect(screen.queryByText(/required documents resolved/)).not.toBeInTheDocument();
 });
@@ -412,6 +441,7 @@ it('omits the redundant inactive-stage read-only notice without hiding document 
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   expect(screen.queryByText('Admission documents · Read-only')).not.toBeInTheDocument();
   expect(screen.queryByText(/required documents resolved/)).not.toBeInTheDocument();
+  expect(within(screen.getByRole('table')).getByText('Accepted')).toBeVisible();
 });
 
 it('omits duplicated requirement blockers from the pre-table summary', () => {

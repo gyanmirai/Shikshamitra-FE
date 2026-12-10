@@ -44,6 +44,7 @@ import { ADMISSION_DATE_TIME_FORMAT } from '../admission-date-formats';
 import { AdmissionProrationFields } from './admission-proration-fields';
 import { AdmissionPaymentActionRow } from './admission-payment-action-row';
 import { AdmissionPaymentDisclosure } from './admission-payment-disclosure';
+import StudentSetupFeeDetails from './student-setup-fee-details';
 import { AdmissionFeeAmounts, useAdmissionFeeAmounts } from './admission-fee-amounts';
 import { getAdmissionFeeCollectionAccess } from './admission-fee-collection-permissions';
 import { AdmissionPaymentTotals, getAdmissionFeeBalance } from './admission-payment-totals';
@@ -60,6 +61,7 @@ type Props = {
   refreshing?: boolean;
   onOpenChange?: (open: boolean) => void;
   stretch?: boolean;
+  studentSetupLayout?: boolean;
   showStageNotices?: boolean;
   showInlineHelp?: boolean;
   hidePastDueDateNotice?: boolean;
@@ -162,6 +164,7 @@ export default function AdmissionFeeCollectionPanel({
   refreshing = false,
   onOpenChange,
   stretch = false,
+  studentSetupLayout = false,
   showStageNotices = stretch,
   showInlineHelp = true,
   hidePastDueDateNotice,
@@ -546,7 +549,7 @@ export default function AdmissionFeeCollectionPanel({
 
   if (!applicationId || !access.canView) return null;
   const panelSx = {
-    p: 2,
+    p: studentSetupLayout ? { xs: 0.5, sm: 1 } : 2,
     minWidth: 0,
     ...(stretch ? { flex: 1 } : { border: 1, borderColor: 'divider', borderRadius: 1.5 }),
   };
@@ -891,7 +894,7 @@ export default function AdmissionFeeCollectionPanel({
                   display: 'grid',
                   gridTemplateColumns: 'minmax(0, 1fr)',
                   gap: 1.5,
-                  ...(prorationResult && {
+                  ...(!studentSetupLayout && prorationResult && {
                     '@container (min-width: 760px)': {
                       gridTemplateColumns: 'minmax(0, 57fr) minmax(0, 43fr)',
                     },
@@ -901,7 +904,7 @@ export default function AdmissionFeeCollectionPanel({
           }
         >
           <PaymentCollectionSection
-            framed={stretch}
+            framed={stretch && !studentSetupLayout}
             title="Fee Breakdown"
             icon="mdi:cash-multiple"
             help="Shows the full-year fees, reductions, credits, payments, refunds, and remaining fee balance."
@@ -914,10 +917,14 @@ export default function AdmissionFeeCollectionPanel({
               variableAmountsReady={variableAmountsReady}
               feeStructureExpandable={placeAssignmentInStructure}
               showBreakdown={stretch}
+              compactSummary={studentSetupLayout}
+              calculationDetails={studentSetupLayout && prorationResult && (
+                <FeeProrationResult result={prorationResult} detailsOnly />
+              )}
               onShowVariableAmounts={editorDisabled ? undefined : onShowVariableAmounts}
             />
           </PaymentCollectionSection>
-          {stretch && prorationResult && (
+          {stretch && !studentSetupLayout && prorationResult && (
             <PaymentCollectionSection
               framed
               title="Proration Details"
@@ -940,7 +947,15 @@ export default function AdmissionFeeCollectionPanel({
       )}
     </>
   );
-  const paymentHistory = (
+  const paymentHistory = studentSetupLayout ? (
+    <StudentSetupFeeDetails
+      key={applicationId}
+      summary={state}
+      showingDatePreview={showingDatePreview}
+      canViewReceipts={access.canViewReceipts}
+      receipts={receipts}
+    />
+  ) : (
     <>
       {!showingDatePreview && state.feeHeads.length > 0 && (
         <DetailSection
@@ -998,15 +1013,17 @@ export default function AdmissionFeeCollectionPanel({
           {collectionNotice}
         </StudentFeedback>
       )}
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        spacing={1}
-        justifyContent="space-between"
-        alignItems={{ sm: 'center' }}
-      >
-        {header}
-        {!stretch && collectAction}
-      </Stack>
+      {(!studentSetupLayout || !state.isSettled || activePreview) && (
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          spacing={1}
+          justifyContent="space-between"
+          alignItems={{ sm: 'center' }}
+        >
+          {header}
+          {!stretch && collectAction}
+        </Stack>
+      )}
       {refreshingCollection && <FeeCollectionSkeleton refreshing />}
       {inlineAmountsElement
         ? createPortal(

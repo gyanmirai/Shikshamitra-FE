@@ -14,6 +14,7 @@ export default function StudentQuickSetupSection({
   icon,
   help,
   summary,
+  action,
   expanded,
   onExpandedChange,
   disabled = false,
@@ -25,6 +26,7 @@ export default function StudentQuickSetupSection({
   icon: string;
   help: string;
   summary: ReactNode;
+  action?: ReactNode;
   expanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
   disabled?: boolean;
@@ -67,33 +69,47 @@ export default function StudentQuickSetupSection({
             }}
           >
             <FormSectionHeader title={title} icon={icon} descriptionTooltip={help} />
-            <ButtonBase
-              type="button"
-              aria-label={toggleLabel}
-              aria-expanded={expanded}
-              aria-controls={`${id}-content`}
-              disabled={disabled}
-              onClick={() => onExpandedChange(!expanded)}
+            <Box
               sx={{
                 minWidth: 0,
-                minHeight: 44,
-                width: 1,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'flex-end',
                 gap: 1,
-                textAlign: 'left',
-                borderRadius: 1,
                 gridColumn: { xs: 1, md: 2 },
                 gridRow: { xs: 2, md: 1 },
-                '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main' },
               }}
             >
-              <Box sx={{ minWidth: 0, overflowWrap: 'anywhere', textAlign: 'right' }}>
-                {summary}
-              </Box>
-              <Iconify icon={expanded ? 'mdi:chevron-down' : 'mdi:chevron-right'} width={20} />
-            </ButtonBase>
+              {action && <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>{summary}</Box>}
+              {action}
+              <ButtonBase
+                type="button"
+                aria-label={toggleLabel}
+                aria-expanded={expanded}
+                aria-controls={`${id}-content`}
+                disabled={disabled}
+                onClick={() => onExpandedChange(!expanded)}
+                sx={{
+                  minWidth: action ? 32 : 0,
+                  minHeight: 44,
+                  width: action ? 'auto' : 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'flex-end',
+                  gap: 1,
+                  textAlign: 'left',
+                  borderRadius: 1,
+                  '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main' },
+                }}
+              >
+                {!action && (
+                  <Box sx={{ minWidth: 0, overflowWrap: 'anywhere', textAlign: 'right' }}>
+                    {summary}
+                  </Box>
+                )}
+                <Iconify icon={expanded ? 'mdi:chevron-down' : 'mdi:chevron-right'} width={20} />
+              </ButtonBase>
+            </Box>
           </Box>
         }
         content={

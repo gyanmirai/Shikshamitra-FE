@@ -4,6 +4,7 @@ import type { StudentOnboardingCase } from 'src/redux/student/onboarding/student
 
 import { ValidationError } from 'yup';
 import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useRef, useState, useEffect } from 'react';
 import { Scrollbar } from 'src/components/scrollbar';
@@ -157,6 +158,10 @@ export default function StudentQuickSetupPage({
   const summaryOptions = { skip: !current || editor.permissionDenied || editor.readError };
   // These subscriptions share the existing child queries and RTK Query cache keys.
   const loginSummary = useGetStudentOnboardingCredentialsQuery(student.id, summaryOptions);
+  const sentLoginCount =
+    loginSummary.currentData?.recipients.filter(
+      (recipient) => recipient.delivery?.status === 'Sent'
+    ).length ?? 0;
   const documentSummary = useGetStudentOnboardingWorkflowDocumentsQuery(student.id, summaryOptions);
   const documentRequirements =
     documentSummary.currentData?.flatMap((stage) => stage.requirements) ?? [];
@@ -610,15 +615,38 @@ export default function StudentQuickSetupPage({
                   <StudentQuickSetupSection
                     title="App Login"
                     icon="mdi:account-key-outline"
-                    help="Select who should receive login details when the student is activated."
+                    help="Review recipient access and manage login email delivery."
                     expanded={loginOpen}
                     onExpandedChange={setLoginOpen}
                     disabled={busy || editor.readError || scopeChanged}
+                    action={
+                      loginOpen && (
+                        <Button
+                          type="button"
+                          size="small"
+                          variant="outlined"
+                          color="inherit"
+                          aria-label="Refresh App Login"
+                          startIcon={<Iconify icon={GlobalIcons.refresh} width={16} />}
+                          disabled={
+                            busy || editor.readError || scopeChanged || loginSummary.isFetching
+                          }
+                          onClick={() => portalAccountsRef.current?.refresh()}
+                          sx={{ flexShrink: 0 }}
+                        >
+                          Refresh
+                        </Button>
+                      )
+                    }
                     summary={
                       loginSummary.isError ? (
                         <Label color="error">Login details unavailable</Label>
                       ) : credentialSelection.selectedCount > 0 ? (
                         <Label>{credentialSelection.selectedCount} selected</Label>
+                      ) : sentLoginCount > 0 ? (
+                        <Label color="success">
+                          {sentLoginCount} {sentLoginCount === 1 ? 'login sent' : 'logins sent'}
+                        </Label>
                       ) : undefined
                     }
                   >

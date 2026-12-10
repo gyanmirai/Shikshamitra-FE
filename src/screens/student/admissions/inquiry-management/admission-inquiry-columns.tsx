@@ -8,7 +8,7 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useRef, useState, useEffect } from 'react';
 import CustomTooltip from 'src/components/custom-tooltip';
-import { Stack, IconButton, Typography } from '@mui/material';
+import { Stack, IconButton, Typography, CircularProgress } from '@mui/material';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { TableOverflowText } from 'src/components/customizabaleTable/components/TableOverflowText';
 
@@ -27,6 +27,7 @@ type Options = {
   canMove: boolean;
   isMoving: boolean;
   movingInquiryId?: string | null;
+  isStatusRefreshing?: (inquiryId: string) => boolean;
   pipeline?: boolean;
   canOpenApplication?: boolean;
   counsellorNames: Record<string, string>;
@@ -285,11 +286,18 @@ export function buildAdmissionInquiryColumns(options: Options): IColumn[] {
       enumOptions: INQUIRY_STATUS_OPTIONS,
       sticky: true,
       stickyPosition: 'right',
-      render: (value) => (
-        <Label color={inquiryStatusColor(value)}>
-          {inquiryStatusLabel(value)}
-        </Label>
-      ),
+      render: (value, row) =>
+        options.isStatusRefreshing?.((row as AdmissionInquiry).id) ? (
+          <Label
+            startIcon={
+              <CircularProgress size={16} color="inherit" aria-label="Updating inquiry status" />
+            }
+          >
+            Updating…
+          </Label>
+        ) : (
+          <Label color={inquiryStatusColor(value)}>{inquiryStatusLabel(value)}</Label>
+        ),
     },
     {
       id: 'actions',

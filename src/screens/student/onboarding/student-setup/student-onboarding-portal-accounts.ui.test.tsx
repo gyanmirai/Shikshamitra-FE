@@ -846,6 +846,49 @@ it('keeps Add email available in the App Login drawer without repeating missing-
   ].forEach((copy) => expect(screen.queryByText(copy)).not.toBeInTheDocument());
   expect(sendButton()).toBeDisabled();
 });
+it('shows a compact status column and recipient-specific resend in Student Setup', async () => {
+  setRecipients([
+    { ...studentRecipient, email: null, canEditEmail: true },
+    {
+      ...fatherRecipient,
+      canEditEmail: true,
+      delivery: {
+        id: 'sent-father-login',
+        accountType: 'guardian',
+        email: fatherRecipient.email!,
+        status: 'Sent',
+        attemptCount: 1,
+      },
+    },
+  ]);
+  panel({ compact: true, combinedActivation: true });
+  const table = within(screen.getByRole('table', { name: 'Login recipients' }));
+  expect(table.getByRole('columnheader', { name: 'Status' })).toBeVisible();
+  expect(table.queryByRole('columnheader', { name: 'Role' })).not.toBeInTheDocument();
+  const parent = within(table.getByRole('row', { name: 'Parent / guardian login' }));
+  expect(parent.getByRole('rowheader')).toHaveTextContent('Father');
+  expect(parent.getByText('Login sent')).toBeVisible();
+  expect(parent.queryByText('Access confirmed')).not.toBeInTheDocument();
+  expect(table.getByRole('button', { name: 'Add Student email' })).toHaveTextContent('Add email');
+  fireEvent.click(parent.getByRole('button', { name: 'Resend' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Resend Login Details?' }));
+  const resend = dialog.getByRole('button', { name: 'Resend login details' });
+  expect(resend).toBeDisabled();
+  fireEvent.click(dialog.getByRole('checkbox', { name: /I confirm .* may access/ }));
+  expect(resend).toBeEnabled();
+  expect(mocks.send).not.toHaveBeenCalled();
+  fireEvent.click(resend);
+  await waitFor(() =>
+    expect(mocks.send).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        relationship: 'father',
+        expectedEmail: fatherRecipient.email,
+        confirmRecipientAccess: true,
+      })
+    )
+  );
+});
+
 it('shows separate recipient roles and explains activation only in the drawer Send tooltip', () => {
   setRecipients(
     [studentRecipient, fatherRecipient].map((recipient) => ({

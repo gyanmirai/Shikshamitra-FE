@@ -64,21 +64,30 @@ import {
 export function InquiryFollowUpDialog({
   inquiry,
   onClose,
+  onStatusChanged,
 }: {
   inquiry: AdmissionInquiry | null;
   onClose: () => void;
+  onStatusChanged?: (inquiryId: string, status: InquiryFollowUpValues['status']) => void;
 }) {
   return inquiry ? (
-    <InquiryFollowUpContent key={inquiry.id} inquiry={inquiry} onClose={onClose} />
+    <InquiryFollowUpContent
+      key={inquiry.id}
+      inquiry={inquiry}
+      onClose={onClose}
+      onStatusChanged={onStatusChanged}
+    />
   ) : null;
 }
 
 function InquiryFollowUpContent({
   inquiry,
   onClose,
+  onStatusChanged,
 }: {
   inquiry: AdmissionInquiry;
   onClose: () => void;
+  onStatusChanged?: (inquiryId: string, status: InquiryFollowUpValues['status']) => void;
 }) {
   const [templateAnchor, setTemplateAnchor] = useState<HTMLButtonElement | null>(null);
   const [openedAt] = useState(() => Date.now());
@@ -147,7 +156,7 @@ function InquiryFollowUpContent({
       savingRef.current = true;
       setRequestError('');
       try {
-        await record({
+        const updated = await record({
           inquiryId: current.id,
           concurrencyStamp: state.concurrencyStamp,
           inquiryConcurrencyStamp: current.concurrencyStamp,
@@ -156,6 +165,10 @@ function InquiryFollowUpContent({
           reminderAt: inquiryReminderAt(values),
         }).unwrap();
         helpers.resetForm();
+        const savedStatus = updated.status ?? values.status;
+        if (normalizeInquiryStatus(current.status) !== savedStatus) {
+          onStatusChanged?.(current.id, savedStatus);
+        }
         shikshaMitraToast.success({ message: 'Follow-up saved.' });
         onClose();
       } catch (error) {
