@@ -23,6 +23,7 @@ export const DivisionActions = ({
 }) => {
   const editDialog = useBoolean();
   const deleteDialog = useBoolean();
+  const className = parents.standard?.name;
   const dispatch = useDispatch();
   const [deleteDivision, { isLoading }] = useQueryAndMutation({
     type: 'mutation',
@@ -40,7 +41,7 @@ export const DivisionActions = ({
     <>
       <AcademicFormDialog
         kind="division"
-        title={`Edit Division ${division.name}`}
+        title={`Edit Division ${division.name}${className ? ` — ${className}` : ''}`}
         handleClose={editDialog.onFalse}
         open={editDialog.value}
       >

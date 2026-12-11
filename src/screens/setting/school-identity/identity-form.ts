@@ -2,12 +2,12 @@ import * as Yup from 'yup';
 
 import type { IdentityKind, IdentityChoices, IdentitySelection } from './types';
 
-export const selectionSchema = (signature = false) =>
+export const selectionSchema = (signature = false, assetRequired = 'Upload an image.') =>
   Yup.object({
     mode: Yup.number().oneOf([0, 1, 2]).required(),
     assetId: Yup.string()
       .nullable()
-      .when('mode', { is: 1, then: (schema) => schema.required('Upload an image.') }),
+      .when('mode', { is: 1, then: (schema) => schema.required(assetRequired) }),
     principalName: Yup.string()
       .nullable()
       .max(128)
@@ -24,9 +24,9 @@ export const selectionSchema = (signature = false) =>
       }),
   });
 export const identitySchema = Yup.object({
-  logo: selectionSchema(),
-  banner: selectionSchema(),
-  signature: selectionSchema(true).nullable().default(null),
+  logo: selectionSchema(false, 'Upload the school logo.'),
+  banner: selectionSchema(false, 'Upload the school banner or letterhead.'),
+  signature: selectionSchema(true, 'Upload the principal’s signature.').nullable().default(null),
 });
 export const templateIdentitySchema = Yup.object({
   logo: selectionSchema().optional().default(undefined),

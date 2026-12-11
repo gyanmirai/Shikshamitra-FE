@@ -9,10 +9,15 @@ import {
 
 import ShakingTextField from '../shaking-text-field';
 import { PaginatedSearchSelect } from '../paginated-search-select';
+import { useAcademicSetupContext } from './academic-setup-context';
+import { getDivisionRoomReference } from './division-room-reference';
+import { getDivisionRoomBookingLabels } from './division-room-booking-labels';
 import { sortRoomOptions, createRoomOption } from '../room-selection/roomOptions';
 import { renderRoomGroup, renderRoomOption } from '../room-selection/room-option-renderers';
 
 import type { RoomOption } from '../room-selection/roomOptions';
+
+const roomPageSize = 25;
 
 export function DivisionRoomField({
   classId,
@@ -35,39 +40,48 @@ export function DivisionRoomField({
   error?: string;
   onChange: (value: string, capacity?: number) => void;
 }) {
+  const { boards } = useAcademicSetupContext();
+  const bookingLabel = useMemo(
+    () => getDivisionRoomBookingLabels(boards, divisionId),
+    [boards, divisionId]
+  );
   const [selected, setSelected] = useState<RoomOption | null>();
-  const [fetchRooms, { isFetching }] = useLazyGetRoomsQuery();
+  const [fetchRooms, roomList] = useLazyGetRoomsQuery();
   const savedId = roomId || roomNumber || '';
-  const isRoomId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(savedId);
+  const roomReference = getDivisionRoomReference(roomId, roomNumber);
   const {
-    data: savedRoom,
+    currentData: savedRoom,
     isFetching: isFetchingSaved,
+    isUninitialized,
     isError,
-  } = useGetRoomByIdQuery(savedId, {
-    skip: !isRoomId,
+  } = useGetRoomByIdQuery(roomReference.id, {
+    skip: !roomReference.id,
   });
+  const isResolvingSavedRoom = Boolean(
+    roomReference.id && !roomReference.label && !savedRoom && (isFetchingSaved || isUninitialized)
+  );
+  const savedLabel = roomReference.label || 'Saved room unavailable';
   // A stable selected-value reference keeps option refreshes from resetting the typed search.
   const savedValue = useMemo<RoomOption | null>(() => {
-    if (!savedId) return null;
+    if (!savedId || isResolvingSavedRoom) return null;
     if (savedRoom) return createRoomOption(savedRoom);
     return {
-      ...createRoomOption({ id: savedId, roomName: roomNumber || savedId }),
-      label: roomNumber || savedId,
+      ...createRoomOption({ id: savedId, roomName: savedLabel }),
+      label: savedLabel,
     };
-  }, [savedId, savedRoom, roomNumber]);
+  }, [isResolvingSavedRoom, savedId, savedLabel, savedRoom]);
 
   // The callback uses the current selection to distinguish its display label from typed searches.
   const fetchOptions = useCallback(
     async (query: string, page: number) => {
       if (!hasClassShift) return { data: [], hasMore: false };
-      const pageSize = 25;
       const response = await fetchRooms({
         filter:
           query && query !== (selected === undefined ? savedValue : selected)?.label
             ? query
             : undefined,
-        skipCount: (page - 1) * pageSize,
-        maxResultCount: pageSize,
+        skipCount: (page - 1) * roomPageSize,
+        maxResultCount: roomPageSize,
         sorting: 'RoomName asc',
         divisionStandardId: String(classId),
         divisionId,
@@ -75,25 +89,39 @@ export function DivisionRoomField({
       const items = response?.items ?? [];
       return {
         data: items.map(createRoomOption),
-        hasMore: (page - 1) * pageSize + items.length < (response?.totalCount ?? 0),
+        hasMore: (page - 1) * roomPageSize + items.length < (response?.totalCount ?? 0),
       };
     },
     [fetchRooms, selected, savedValue, classId, divisionId, hasClassShift]
   );
 
   const selectedRoom = selected === undefined ? savedValue : selected;
+  const totalRooms = roomList.currentData?.totalCount ?? 0;
+  const roomSearchHint =
+    !roomList.originalArgs?.filter && totalRooms > roomPageSize
+      ? `Type to search all ${totalRooms} rooms.`
+      : undefined;
+  const roomHelp = [
+    roomSearchHint,
+    'Divisions can share a room when their class shifts do not overlap.',
+  ]
+    .filter(Boolean)
+    .join(' ');
   return (
     <>
       <ShakingTextField error={Boolean(error)}>
         <PaginatedSearchSelect<RoomOption>
           label="Room"
-          placeholder="Search by building, floor, or room"
+          placeholder={
+            isResolvingSavedRoom ? 'Loading saved room…' : 'Search by building, floor, or room'
+          }
           fullWidth
           fetchOptions={fetchOptions}
           minChars={0}
           size="small"
-          disabled={disabled || !hasClassShift}
-          isLoading={isFetching || isFetchingSaved}
+          disabled={disabled || !hasClassShift || isResolvingSavedRoom}
+          isLoading={roomList.isFetching || (selected === undefined && isFetchingSaved)}
+          loadingLabel="Loading rooms"
           value={selectedRoom}
           required={!divisionId}
           error={Boolean(error)}
@@ -103,7 +131,13 @@ export function DivisionRoomField({
           groupBy={(option) => option.group}
           filterOptions={sortRoomOptions}
           renderGroup={renderRoomGroup}
-          renderOption={renderRoomOption}
+          renderOption={(props, option, state) =>
+            renderRoomOption(
+              props,
+              { ...option, divisionBookingConflict: bookingLabel(option) },
+              state
+            )
+          }
           isOptionEqualToValue={(option, value) => option.id === value.id}
           onChange={(_, option) => {
             if (option?.divisionBookingConflict) return;
@@ -114,9 +148,13 @@ export function DivisionRoomField({
             error ??
             (!hasClassShift
               ? 'Select a shift for the class before assigning a room.'
-              : isError
-                ? 'Saved room details could not be loaded.'
-                : undefined)
+              : isResolvingSavedRoom
+                ? 'Loading saved room…'
+                : selected === undefined && isError
+                  ? 'Saved room details could not be loaded.'
+                  : roomList.isError
+                    ? undefined
+                    : roomHelp)
           }
         />
       </ShakingTextField>

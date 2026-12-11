@@ -12,6 +12,7 @@ import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 
 import { IDENTITY_KINDS } from '../types';
+import { identitySchema } from '../identity-form';
 import { IdentityPreviewButton } from './identity-preview';
 import { IdentityAssetField } from './identity-asset-field';
 import { useIdentityEditor } from '../hooks/use-identity-editor';
@@ -38,11 +39,13 @@ export function IdentityEditor({
     error,
     busy: saving,
     bodyRef,
+    changeSelection,
     uploadFile,
     uploading,
     uploadedAssets,
   } = useIdentityEditor(profile, context, onClose);
   const busy = saving || preparingImage;
+  const canSubmit = !busy && formik.dirty && identitySchema.isValidSync(formik.values);
   const canPreviewDraft = Boolean(context.organizationId || context.boardId);
   const router = useRouter();
   const discardTitle = 'Discard School Identity Changes?';
@@ -95,21 +98,21 @@ export function IdentityEditor({
               {IDENTITY_KINDS.map((kind) => {
                 const value = formik.values[kind];
                 if (!value) return null;
-                const errors = formik.submitCount > 0 ? formik.errors[kind] : undefined;
+                const errors =
+                  formik.submitCount > 0 && formik.touched[kind] ? formik.errors[kind] : undefined;
                 return (
                   <IdentityAssetField
                     key={kind}
                     kind={kind}
                     enableFormatting
+                    showResolutionAdvisory
                     value={value}
                     context={context}
                     asset={uploadedAssets[kind] ?? profile.effective[kind]?.asset}
                     inheritLabel={context.boardId ? 'Use inherited asset' : 'No image configured'}
                     disabled={busy}
                     errors={typeof errors === 'object' ? errors : undefined}
-                    onChange={(next) => {
-                      formik.setFieldValue(kind, next);
-                    }}
+                    onChange={(next) => changeSelection(kind, next)}
                     onUpload={(file) => {
                       uploadFile(kind, file);
                     }}
@@ -138,7 +141,7 @@ export function IdentityEditor({
           <Button
             type="submit"
             variant="contained"
-            disabled={busy || !formik.dirty}
+            disabled={!canSubmit}
             startIcon={<Iconify icon={GlobalIcons.submit} />}
           >
             Submit

@@ -91,6 +91,7 @@ const ShiftManageMentScreen = () => {
           </>
         }
         tableId="shift-management"
+        clientSideSortMode="single"
         isLoading={isLoading}
         columns={[
           { label: 'Name', id: 'shiftName' },

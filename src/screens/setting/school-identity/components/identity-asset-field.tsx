@@ -35,6 +35,7 @@ export function IdentityAssetField({
   settingControl,
   description,
   showCustomEditor = true,
+  showResolutionAdvisory,
   onChange,
   onUpload,
   onPreparing,
@@ -51,6 +52,7 @@ export function IdentityAssetField({
   settingControl?: ReactNode;
   description?: string;
   showCustomEditor?: boolean;
+  showResolutionAdvisory?: boolean;
   onChange: (selection: IdentitySelection) => void;
   onUpload: (file: File) => void;
   onPreparing?: (busy: boolean) => void;
@@ -111,6 +113,7 @@ export function IdentityAssetField({
                 context={context}
                 assetId={value.assetId}
                 onPreparing={onPreparing}
+                showResolutionAdvisory={showResolutionAdvisory}
                 label={label}
                 actionLabel={`${value.assetId ? 'Replace' : 'Upload'} ${kind === 'banner' ? 'letterhead' : kind}`}
                 previewWidth={kind === 'logo' ? 88 : 160}

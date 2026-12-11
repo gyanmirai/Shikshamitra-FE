@@ -18,14 +18,26 @@ export interface ShiftRecord {
   endTime: string;
 }
 
+const endTimeRule = 'End time must be after start time.';
+
+const isCompleteTime = (value: unknown): value is Dayjs =>
+  dayjs.isDayjs(value) && value.isValid();
+
+const timeSchema = (label: string) => {
+  const message = `Enter a complete ${label}.`;
+  return yup.mixed<Dayjs>().nullable().required(message).test('complete-time', message, isCompleteTime);
+};
+
 export function useShiftForm(handleClose: () => void, editData: ShiftRecord | null) {
   const [addShift, { isLoading: isAddLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useAddShiftMutation,
+    popupConfig: { error: false },
   });
   const [updateShift, { isLoading: isUpdateLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useUpdateShiftMutation,
+    popupConfig: { error: false },
   });
   const formik = useFormik<{ name: string; startTime: Dayjs | null; endTime: Dayjs | null }>({
     initialValues: {
@@ -34,52 +46,42 @@ export function useShiftForm(handleClose: () => void, editData: ShiftRecord | nu
       endTime: editData?.endTime ? dayjs(editData?.endTime, 'HH:mm:ss') : null,
     },
     validationSchema: yup.object({
-      name: yup.string().required('Name is required'),
-      startTime: yup
-        .date()
-        .test('startTime', 'Start time must be before end time', (value, context) => {
-          if (context.parent.endTime && dayjs(context.parent.endTime).isBefore(dayjs(value))) {
-            return false;
-          }
-          return true;
-        })
-        .required('Start Time is required'),
-      endTime: yup
-        .date()
-        .test('endtime', 'End time must be after start time', (value, context) => {
-          if (dayjs(context.parent.startTime).isAfter(dayjs(value))) {
-            return false;
-          }
-          return true;
-        })
-        .required('End Time is required'),
+      name: yup.string().trim().required('Shift name is required'),
+      startTime: timeSchema('start time'),
+      endTime: timeSchema('end time').test('time-order', endTimeRule, (endTime, context) => {
+        const { startTime } = context.parent;
+        return (
+          !isCompleteTime(startTime) ||
+          !isCompleteTime(endTime) ||
+          endTime.format('HH:mm:ss') > startTime.format('HH:mm:ss')
+        );
+      }),
     }),
     onSubmit: async (values, { setFieldError, setFieldTouched }) => {
+      const body = {
+        shiftName: values.name.trim(),
+        startTime: values.startTime?.format('HH:mm:ss'),
+        endTime: values.endTime?.format('HH:mm:ss'),
+      };
       try {
         if (editData) {
-          await updateShift({
-            id: editData.id,
-            body: {
-              shiftName: values.name,
-              startTime: values.startTime?.format('HH:mm:ss'),
-              endTime: values.endTime?.format('HH:mm:ss'),
-            },
-          }).unwrap();
+          await updateShift({ id: editData.id, body }).unwrap();
           shikshaMitraToast.success({ message: 'Shift updated successfully.' });
         } else {
-          await addShift({
-            shiftName: values.name,
-            startTime: values.startTime?.format('HH:mm:ss'),
-            endTime: values.endTime?.format('HH:mm:ss'),
-          }).unwrap();
+          await addShift(body).unwrap();
           shikshaMitraToast.success({ message: 'Shift added successfully.' });
         }
         handleClose();
       } catch (error) {
         const problem = parseApiProblemDetail(error);
-        if (problem.errorCode === 'ShikshaMitra.TenantSettings:DivisionRoomAlreadyAssigned') {
+        if (problem.errorCode === 'HR:Attendance:020311') {
+          setFieldError('endTime', endTimeRule);
+          setFieldTouched('endTime', true, false);
+        } else if (problem.errorCode === 'ShikshaMitra.TenantSettings:DivisionRoomAlreadyAssigned') {
           setFieldError('endTime', problem.detail);
           setFieldTouched('endTime', true, false);
+        } else {
+          shikshaMitraToast.error({ message: problem.detail || 'Unable to save the shift.' });
         }
       }
     },

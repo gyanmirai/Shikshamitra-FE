@@ -10,6 +10,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
+import { shikshaMitraToast } from 'src/components/toast';
 import { defaultSettings } from 'src/components/settings';
 import { it, vi, expect, afterEach, beforeEach } from 'vitest';
 import { clearCachedAuthSession } from 'src/redux/session-cache';
@@ -187,6 +188,59 @@ it('shows every missing field when the native form receives a submit attempt', a
   expect(dialog.getByRole('button', { name: 'Submit' })).toBeDisabled();
   expect(create).not.toHaveBeenCalled();
   expect(close).not.toHaveBeenCalled();
+});
+
+it('uses the same readable size for new and retained attachments', async () => {
+  const { dialog, element } = setupEditor({
+    id: 'document-1',
+    name: 'Existing approval',
+    category: 0,
+    notes: null,
+    uploadedBy: 'staff',
+    creationTime: '2026-10-21T10:00:00Z',
+    concurrencyStamp: 'version-1',
+    files: [{ id: 'file-1', fileName: 'approval.pdf', size: 900, contentType: 'application/pdf' }],
+  });
+  fireEvent.change(element.querySelector<HTMLInputElement>('input[type="file"]')!, {
+    target: { files: [new File([new Uint8Array(900)], 'other.pdf', { type: 'application/pdf' })] },
+  });
+  await waitFor(() => expect(dialog.getAllByText('0.9 KB')).toHaveLength(2));
+  expect(dialog.queryByText('0.00 MB')).not.toBeInTheDocument();
+});
+
+it('reports a rejected selection once inline and retains its valid attachments', async () => {
+  const toast = vi.spyOn(shikshaMitraToast, 'error');
+  const { dialog, element } = setupEditor();
+  const input = element.querySelector<HTMLInputElement>('input[type="file"]')!;
+  const valid = new File(['%PDF-1.7'], 'approval.pdf', { type: 'application/pdf' });
+  try {
+    fireEvent.change(input, {
+      target: {
+        files: [valid, ...['first.png', 'second.png'].map(
+          (name) => new File([new Uint8Array(5 * 1024 * 1024 + 1)], name, { type: 'image/png' })
+        )],
+      },
+    });
+    expect(await dialog.findByText('File exceeds the 5 MB size limit.')).toBeVisible();
+    expect(dialog.getAllByText('File exceeds the 5 MB size limit.')).toHaveLength(1);
+    expect(dialog.getByText('approval.pdf')).toBeVisible();
+    expect(toast).not.toHaveBeenCalled();
+
+    fireEvent.change(input, {
+      target: {
+        files: Array.from({ length: 5 }, (_, index) =>
+          new File(['%PDF-1.7'], `approval-${index}.pdf`, { type: 'application/pdf' })
+        ),
+      },
+    });
+    expect(await dialog.findByText('Attach no more than 5 files.')).toBeVisible();
+    expect(dialog.getAllByText('Attach no more than 5 files.')).toHaveLength(1);
+    expect(dialog.getByText('approval.pdf')).toBeVisible();
+    expect(dialog.queryByText('approval-0.pdf')).not.toBeInTheDocument();
+    expect(toast).not.toHaveBeenCalled();
+  } finally {
+    toast.mockRestore();
+  }
 });
 
 it('allows an edit with a retained file and disables Submit after the last file is removed', async () => {

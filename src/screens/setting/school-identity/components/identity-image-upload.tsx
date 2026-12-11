@@ -10,7 +10,12 @@ import { ImageFrameDialog } from 'src/components/image-frame/image-frame-dialog'
 import { useLazyGetSchoolIdentityAssetQuery } from 'src/redux/InstituteSetup/schoolIdentityApi';
 
 import { IDENTITY_LABELS, IDENTITY_LIMITS } from '../types';
-import { IDENTITY_FRAMES, validateIdentityDimensions } from '../identity-image-frame';
+import {
+  IDENTITY_FRAMES,
+  validateIdentityDimensions,
+  IDENTITY_RESOLUTION_ADVISORY,
+  isLowResolutionIdentityImage,
+} from '../identity-image-frame';
 
 import type { IdentityKind, IdentityContext } from '../types';
 
@@ -19,14 +24,18 @@ export function IdentityImageUpload({
   context,
   assetId,
   onPreparing,
+  showResolutionAdvisory = false,
   ...props
 }: ComponentProps<typeof ImageUpload> & {
   kind: IdentityKind;
   context: IdentityContext;
   assetId?: string | null;
   onPreparing?: (busy: boolean) => void;
+  showResolutionAdvisory?: boolean;
 }) {
-  const [pending, setPending] = useState<PendingFrameImage | null>(null);
+  const [pending, setPending] = useState<(PendingFrameImage & { lowResolution: boolean }) | null>(
+    null
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const request = useRef(0);
@@ -47,7 +56,7 @@ export function IdentityImageUpload({
     },
     [pending]
   );
-  const prepare = async (getFile: () => Promise<File>) => {
+  const prepare = async (getFile: () => Promise<File>, checkSourceResolution = false) => {
     request.current += 1;
     const sequence = request.current;
     setLoading(true);
@@ -59,7 +68,14 @@ export function IdentityImageUpload({
       const image = await loadFrameImage(url);
       validateIdentityDimensions(kind, image.naturalWidth, image.naturalHeight);
       if (sequence === request.current) {
-        setPending({ file, image, url });
+        setPending({
+          file,
+          image,
+          url,
+          lowResolution:
+            checkSourceResolution &&
+            isLowResolutionIdentityImage(kind, image.naturalWidth, image.naturalHeight),
+        });
         url = '';
       }
     } catch (failure) {
@@ -78,7 +94,7 @@ export function IdentityImageUpload({
         {...props}
         disabled={props.disabled || loading}
         error={error || props.error}
-        onUpload={(file) => prepare(() => Promise.resolve(file))}
+        onUpload={(file) => prepare(() => Promise.resolve(file), showResolutionAdvisory)}
       />
       {assetId && (
         <Button
@@ -102,6 +118,7 @@ export function IdentityImageUpload({
           frame={IDENTITY_FRAMES[kind]}
           maxBytes={IDENTITY_LIMITS[kind]}
           previewMaxWidth={kind === 'logo' ? 256 : undefined}
+          advisory={pending.lowResolution ? IDENTITY_RESOLUTION_ADVISORY : undefined}
           pending={pending}
           onClose={() => setPending(null)}
           onApply={(file) => {

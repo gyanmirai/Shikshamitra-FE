@@ -448,6 +448,36 @@ describe('CustomizableTable controlled server state', () => {
     expect(onServerSearch).toHaveBeenCalledExactlyOnceWith('');
   });
 
+  it('replaces an active client sort and clears it on the third click', () => {
+    const onSortChange = vi.fn();
+    renderTable(
+      <CustomizableTable
+        tableId="single-client-sort"
+        columns={[
+          { id: 'name', label: 'Name' },
+          { id: 'startTime', label: 'Start time' },
+        ]}
+        data={[
+          { id: 'shift-1', name: 'Morning', startTime: '09:00:00' },
+          { id: 'shift-2', name: 'Pre-primary', startTime: '08:00:00' },
+        ]}
+        clientSideSortMode="single"
+        onSortChange={onSortChange}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sort by Name' }));
+    const startSort = screen.getByRole('button', { name: 'Sort by Start time' });
+    fireEvent.click(startSort);
+    expect(onSortChange).toHaveBeenLastCalledWith([
+      expect.objectContaining({ column: 'startTime', direction: 'asc' }),
+    ]);
+    expect(screen.getByRole('columnheader', { name: /start time/i })).toHaveAttribute('aria-sort', 'ascending');
+    fireEvent.click(startSort);
+    fireEvent.click(startSort);
+    expect(onSortChange).toHaveBeenLastCalledWith([]);
+  });
+
   it('hydrates controlled sorting and reports the complete server sort order', () => {
     const onServerSort = vi.fn();
     renderTable(

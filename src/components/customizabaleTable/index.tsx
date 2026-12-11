@@ -76,6 +76,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
   serverSideSearch = false,
   serverSideSort = false,
   serverSideSortMode = 'multiple',
+  clientSideSortMode = 'multiple',
   serverSideFilter = false,
   onServerSort,
   onServerPagination,
@@ -400,15 +401,19 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
 
   const handleTableSort = useCallback(
     (column: string, originalId?: string) => {
+      const previousSorts =
+        !serverSideSort && clientSideSortMode === 'single'
+          ? sorts.filter((sort) => sort.column === column)
+          : sorts;
       const nextSorts =
         serverSideSort && serverSideSortMode === 'single'
           ? getNextSingleTableSort(sorts, column, originalId)
-          : getNextTableSorts(sorts, column, originalId);
+          : getNextTableSorts(previousSorts, column, originalId);
       handleChangeParams({ sorts: nextSorts, page: 0 });
       onSortChange?.(nextSorts);
       if (serverSideSort) onServerSort?.(column, nextSorts);
     },
-    [handleChangeParams, onServerSort, onSortChange, serverSideSort, serverSideSortMode, sorts]
+    [clientSideSortMode, handleChangeParams, onServerSort, onSortChange, serverSideSort, serverSideSortMode, sorts]
   );
 
   const handleSearch = useCallback(

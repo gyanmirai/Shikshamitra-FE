@@ -3,11 +3,13 @@ import { createTheme } from 'src/theme/create-theme';
 import { renderWithProviders } from 'src/test/test-utils';
 import { vi, it, expect, describe, beforeEach } from 'vitest';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
-import { screen, within, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
+import { screen, within, waitFor, fireEvent } from '@testing-library/react';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 
 import { ShiftFormDialog } from './ShiftFormDialog';
+
+import type { ShiftRecord } from './use-shift-form';
 
 const mocks = vi.hoisted(() => ({ busy: false, mutate: vi.fn() }));
 vi.mock('src/components/institute-field-formatting/use-institute-field-preview', () => ({
@@ -19,12 +21,19 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
   default: () => [mocks.mutate, { isLoading: mocks.busy }],
 }));
 
-function renderForm() {
+const savedShift: ShiftRecord = {
+  id: 'shift-1',
+  shiftName: 'Morning shift',
+  startTime: '08:00:00',
+  endTime: '12:00:00',
+};
+
+function renderForm(editData: ShiftRecord | null = null) {
   const onClose = vi.fn();
   renderWithProviders(
     <ThemeProvider theme={createTheme(defaultSettings)}>
       <LocalizationProvider dateAdapter={AdapterDayjs}>
-        <ShiftFormDialog editData={null} onClose={onClose} />
+        <ShiftFormDialog editData={editData} onClose={onClose} />
       </LocalizationProvider>
     </ThemeProvider>
   );
@@ -33,10 +42,56 @@ function renderForm() {
 
 beforeEach(() => {
   mocks.busy = false;
-  mocks.mutate.mockClear();
+  mocks.mutate.mockReset();
 });
 
 describe('Shift form presentation and close guard', () => {
+  it('rejects a whitespace-only shift name', async () => {
+    renderForm(savedShift);
+    const name = screen.getByRole('textbox', { name: /Shift name/ });
+    fireEvent.change(name, { target: { value: '   ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(await screen.findByText('Shift name is required')).toBeVisible();
+    expect(mocks.mutate).not.toHaveBeenCalled();
+  });
+
+  it('trims the shift name in the request', async () => {
+    mocks.mutate.mockReturnValue({ unwrap: async () => ({}) });
+    const onClose = renderForm(savedShift);
+    fireEvent.change(screen.getByRole('textbox', { name: /Shift name/ }), {
+      target: { value: '  Revised shift  ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(mocks.mutate).toHaveBeenCalledWith({
+      id: 'shift-1',
+      body: { shiftName: 'Revised shift', startTime: '08:00:00', endTime: '12:00:00' },
+    });
+  });
+
+  it.each(['08:00:00', '07:59:00'])('rejects an end time of %s for an 8 AM start', async (endTime) => {
+    renderForm({ ...savedShift, endTime });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(await screen.findByText('End time must be after start time.')).toBeVisible();
+    expect(mocks.mutate).not.toHaveBeenCalled();
+  });
+
+  it('uses field labels for an incomplete time', async () => {
+    renderForm({ ...savedShift, startTime: 'Invalid Date' });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(await screen.findByText('Enter a complete start time.')).toBeVisible();
+    expect(mocks.mutate).not.toHaveBeenCalled();
+  });
+
+  it('shows the end time rule when the server rejects the range', async () => {
+    mocks.mutate.mockReturnValue({
+      unwrap: vi.fn().mockRejectedValue({ status: 400, data: { error: { code: 'HR:Attendance:020311' } } }),
+    });
+    renderForm(savedShift);
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(await screen.findByText('End time must be after start time.')).toBeVisible();
+  });
+
   it('groups required fields under the shared section with header help', () => {
     renderForm();
     expect(

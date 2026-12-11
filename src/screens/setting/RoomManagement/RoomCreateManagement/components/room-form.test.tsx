@@ -39,6 +39,29 @@ beforeEach(() => {
   prepareRoomFormNetwork();
 });
 
+it.each(["Principal's Office", 'Teachers’ Lounge'])(
+  'preserves the apostrophe in the room name %s when saving',
+  async (roomName) => {
+    const save = vi.fn();
+    mswServer.use(
+      http.put('*/api/institute-setup/rooms/room-a', async ({ request }) => {
+        const input = JSON.parse(String((await request.formData()).get('input')));
+        save(input);
+        return HttpResponse.json({ ...input, id: room.id });
+      })
+    );
+    render(<Harness />, createRoomTestWrapper());
+    const submit = screen.getByRole('button', { name: 'Submit' });
+    await waitFor(() => expect(submit).toBeEnabled());
+    const name = screen.getByLabelText(/^Room name/);
+    fireEvent.change(name, { target: { value: roomName } });
+    expect(name).toHaveValue(roomName);
+    fireEvent.click(submit);
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ roomName }));
+  }
+);
+
 it('shows required-field errors and focuses the first invalid field', async () => {
   render(<Harness create />, createRoomTestWrapper());
   await waitFor(() => expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled());

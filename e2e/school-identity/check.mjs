@@ -27,14 +27,15 @@ try {
     await expect(page.getByText('Do not display', { exact: true })).toBeVisible();
     await expect(page.getByRole('img', { name: 'School logo', exact: true })).toBeVisible();
   });
-  await check('invalid principal details focus the field that needs correction', async () => {
+  await check('invalid principal details keep Submit disabled until corrected', async () => {
     await page.getByRole('button', { name: 'Edit school defaults', exact: true }).click();
     const dialog = page.getByRole('dialog');
     const name = dialog.getByRole('textbox', { name: 'Principal’s name', exact: true });
     await name.fill('P'.repeat(129));
-    await dialog.getByRole('button', { name: 'Submit', exact: true }).click();
-    await expect(name).toBeFocused();
-    await expect(name).toHaveAttribute('aria-invalid', 'true');
+    const submit = dialog.getByRole('button', { name: 'Submit', exact: true });
+    await expect(submit).toBeDisabled();
+    await name.fill('Acting Principal');
+    await expect(submit).toBeEnabled();
     page.once('dialog', prompt => prompt.accept());
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(dialog).not.toBeVisible();

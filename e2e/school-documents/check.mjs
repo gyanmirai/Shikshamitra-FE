@@ -67,7 +67,7 @@ try {
     )
     .toBe(200);
   await check('create with grouped PDF/image attachments and local preview', async () => {
-    await page.getByRole('button', { name: 'Add Document', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Add document', exact: true }).first().click();
     const dialog = page.getByRole('dialog', { name: 'Add School Document', exact: true });
     await dialog.getByRole('textbox', { name: 'Document name' }).fill(name);
     await choose(dialog, 'Category', 'Government Approval');
@@ -269,7 +269,7 @@ try {
   await check(
     'dirty close uses standard confirmation and keeps the draft until discarded',
     async () => {
-      await page.getByRole('button', { name: 'Add Document', exact: true }).first().click();
+      await page.getByRole('button', { name: 'Add document', exact: true }).first().click();
       const dialog = page.getByRole('dialog', { name: 'Add School Document', exact: true });
       await dialog.getByRole('textbox', { name: 'Document name' }).fill('Unsaved approval');
       await page.keyboard.press('Escape');
@@ -313,7 +313,7 @@ try {
   await check('read-only and denied access states expose only permitted actions', async () => {
     await page.goto(`${base}?access=view`);
     await expect(savedRow()).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Add Document', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add document', exact: true })).toHaveCount(0);
     await expect(savedRow().getByRole('button', { name: `Edit ${name}`, exact: true })).toHaveCount(
       0
     );
