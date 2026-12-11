@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   mark: vi.fn(),
   unmark: vi.fn(),
   lock: vi.fn(),
+  audit: vi.fn(),
   confirmLock: null as null | (() => Promise<void>),
   reviewHandler: null as null | (() => Promise<void>),
   adjustment: vi.fn(),
@@ -145,7 +146,7 @@ vi.mock('../../policies/components/HRPolicySharedUI', () => ({
 }));
 vi.mock('./salary-details-table-card', () => ({ SalaryDetailsTableCard: () => null }));
 vi.mock('src/redux/hr/hr-policy-api', () => ({
-  useGetHrAuditEventsQuery: () => ({ data: { items: [] } }),
+  useGetHrAuditEventsQuery: (...args: unknown[]) => mocks.audit(...args),
 }));
 vi.mock('src/redux/runPayroll/runPayrollApi', () => ({
   useMarkPayrollReviewedMutation: () => mocks.mark,
@@ -170,6 +171,7 @@ beforeEach(() => {
   mocks.approvalUnavailable = false;
   mocks.approvalMode = 'Legacy';
   vi.clearAllMocks();
+  mocks.audit.mockReturnValue({ currentData: { items: [], totalCount: 0 } });
   mocks.query = 'month=2026-08';
   mocks.state.auth = {
     loading: false,
@@ -830,6 +832,47 @@ describe('Run Payroll preview feedback', () => {
     ).toHaveAttribute('href', '/hr/manual-attendance');
     expect(screen.queryByRole('button', { name: 'Move to Attendance' })).not.toBeInTheDocument();
     expect(mocks.success).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['month', '2026-09', 'year-1'],
+    ['academic year', '2026-08', 'year-2'],
+  ])('loads payroll activity on demand and resets its page when the %s changes', async (
+    context,
+    payrollMonth,
+    academicYearId
+  ) => {
+    mocks.audit.mockReturnValue({ currentData: { items: [], totalCount: 21 } });
+    const ui = render(view());
+    const activity = () => screen.getByRole('button', { name: 'Payroll activity' });
+    const auditedPeriods = () =>
+      mocks.audit.mock.calls
+        .filter(([, options]) => !options.skip)
+        .map(([args]) => args);
+
+    expect(auditedPeriods()).toEqual([]);
+    await userEvent.click(activity());
+    expect(auditedPeriods().at(-1)).toEqual({
+      entityType: 'payroll_run',
+      payrollMonth: '2026-08',
+      academicYearId: 'year-1',
+      skipCount: 0,
+      maxResultCount: 20,
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Page 2')).toBeVisible();
+    expect(auditedPeriods().at(-1)).toMatchObject({ skipCount: 20 });
+
+    mocks.audit.mockClear();
+    if (context === 'month') mocks.query = `month=${payrollMonth}`;
+    else mocks.state.globalState.currentYear = { id: academicYearId, name: '2027-28' };
+    ui.rerender(view());
+    expect(activity()).toHaveAttribute('aria-expanded', 'false');
+    expect(auditedPeriods()).toEqual([]);
+
+    await userEvent.click(activity());
+    expect(screen.getByText('Page 1')).toBeVisible();
+    expect(auditedPeriods().at(-1)).toMatchObject({ payrollMonth, academicYearId, skipCount: 0 });
   });
 
   it('starts closed, supports keyboard opening and Escape, and restores focus', async () => {

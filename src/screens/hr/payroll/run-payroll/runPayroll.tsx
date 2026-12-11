@@ -22,25 +22,17 @@ import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { useGetHrAuditEventsQuery } from 'src/redux/hr/hr-policy-api';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { HrSetupLink } from 'src/screens/hr/recovery/hr-setup-controls';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
-import { HrAuditValueView } from 'src/screens/hr/components/HrAuditValueView';
-import { HrNotice, HrLoadingNotice } from 'src/screens/hr/components/hr-notice';
+import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import React, { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { DetailGrid, DetailField, DetailSection } from 'src/components/detail-view';
 import { PAYROLL_ISSUE_LABELS as ISSUE_LABELS } from 'src/constants/payroll-issues';
 import { usePayrollApprovalSettingsQuery } from 'src/redux/runPayroll/payroll-approval-api';
-import {
-  toHrAuditLabel,
-  formatHrAuditText,
-  formatHrAuditActor,
-  parseHrAuditContext,
-  formatHrAuditDateTime,
-} from 'src/utils/hr-audit-format';
+import { formatHrAuditDateTime } from 'src/utils/hr-audit-format';
 import {
   Box,
   Card,
@@ -70,6 +62,7 @@ import {
   useDeletePayrollAdjustmentMutation,
 } from 'src/redux/runPayroll/runPayrollApi';
 
+import { PayrollActivity } from './payroll-activity';
 import { PayrollApprovalPanel } from './payroll-approval-panel';
 import { usePayrollPreviewRun } from './use-payroll-preview-run';
 import { SalaryDetailsTableCard } from './salary-details-table-card';
@@ -193,7 +186,6 @@ const statusColor = {
   LOCKED: 'success',
 } as const;
 
-const PAYROLL_ACTIVITY_PAGE_SIZE = 20;
 const EMPTY_PREVIEW_ITEMS: Record<string, unknown>[] = [];
 
 function isAttendanceReviewBlocked(row: Pick<PayrollRow, 'status' | 'issueCodes'>) {
@@ -268,9 +260,6 @@ const RunPayroll = () => {
     failed: boolean;
   } | null>(null);
   const [readinessDrawerContext, setReadinessDrawerContext] = useState<string | null>(null);
-  const [auditContext, setAuditContext] = useState<string | null>(null);
-  const auditResultsRef = useRef<HTMLDivElement>(null);
-  const [auditPage, setAuditPage] = useState(0);
   const [reviewProgress, setReviewProgress] = useState<{
     context: { key: string };
     action: string;
@@ -340,7 +329,6 @@ const RunPayroll = () => {
     };
   }, [previewContextKey, showRecalculationWarning]);
   const readinessOpen = readinessDrawerContext === previewContextKey;
-  const auditOpen = auditContext === previewContextKey;
   const previewContext = useRef({ key: previewContextKey });
   if (previewContext.current.key !== previewContextKey) {
     previewContext.current = { key: previewContextKey };
@@ -369,8 +357,6 @@ const RunPayroll = () => {
     setPendingPreview(null);
     explicitRequest.current = false;
     setReadinessDrawerContext(null);
-    setAuditContext(null);
-    setAuditPage(0);
     setReviewRefreshFailed(false);
     setLockFeedback(null);
   }, [previewContextKey]);
@@ -454,21 +440,6 @@ const RunPayroll = () => {
     currentQueryAndMutation: useDeletePayrollAdjustmentMutation,
     popupConfig: { error: false },
   });
-
-  const audit = useGetHrAuditEventsQuery(
-    {
-      entityType: 'payroll_run',
-      payrollMonth: selectedMonthKey,
-      academicYearId,
-      skipCount: auditPage * PAYROLL_ACTIVITY_PAGE_SIZE,
-      maxResultCount: PAYROLL_ACTIVITY_PAGE_SIZE,
-    },
-    {
-      skip: !auditOpen || !selectedMonthKey || !academicYearId || !canViewPayrollAudit,
-      refetchOnMountOrArgChange: true,
-    }
-  );
-  const payrollAuditEvents = audit.isError ? undefined : audit.currentData;
 
   const isMonthInAcademicYear = useCallback(
     (value: Dayjs | null) => {
@@ -1494,23 +1465,15 @@ const RunPayroll = () => {
           >
             Payroll checks
           </Button>
-          {canViewPayrollAudit ? (
-            <LoadingButton
-              size="small"
-              variant="text"
-              disabled={!canInspectPayroll}
-              aria-describedby={!canInspectPayroll ? 'payroll-inspection-guidance' : undefined}
-              aria-haspopup="dialog"
-              aria-expanded={auditOpen}
-              startIcon={<Iconify icon="solar:history-linear" />}
-              onClick={() => {
-                setAuditPage(0);
-                setAuditContext(previewContextKey);
-              }}
-            >
-              Payroll activity
-            </LoadingButton>
-          ) : null}
+          <PayrollActivity
+            key={previewContextKey}
+            academicYearId={academicYearId}
+            month={selectedMonthKey}
+            monthLabel={month.format('MMMM YYYY')}
+            canViewPayrollAudit={canViewPayrollAudit}
+            canInspectPayroll={canInspectPayroll}
+            inspectionGuidanceId={!canInspectPayroll ? 'payroll-inspection-guidance' : undefined}
+          />
           <Box role="group" aria-label="Payroll preview">
             <LoadingButton
               variant={preview.isCurrent ? 'outlined' : 'contained'}
@@ -2644,160 +2607,6 @@ const RunPayroll = () => {
                 </Box>
               </Stack>
             ) : null}
-          </Drawer>
-
-          <Drawer
-            anchor="right"
-            open={auditOpen}
-            onClose={() => setAuditContext(null)}
-            slotProps={{
-              paper: {
-                'aria-label': 'Payroll Activity',
-                sx: { width: { xs: '100%', sm: 'min(760px, 92vw)' } },
-              },
-            }}
-          >
-            <Stack sx={{ height: '100%', minHeight: 0 }}>
-              <DrawerHeader
-                title="Payroll Activity"
-                subtitle={month.format('MMMM YYYY')}
-                helpText="See who reviewed, removed reviews, or locked payroll this month."
-                onClose={() => setAuditContext(null)}
-              />
-
-              <Divider />
-              <Stack
-                spacing={1}
-                sx={{ p: 2, flex: 1, minHeight: 0, overflow: 'auto' }}
-                ref={auditResultsRef}
-                tabIndex={-1}
-                aria-busy={audit.isFetching}
-              >
-                {!canViewPayrollAudit ? (
-                  <Alert severity="warning">
-                    You do not have permission to view payroll audit events.
-                  </Alert>
-                ) : audit.isError ? (
-                  <Alert
-                    severity="error"
-                    action={
-                      <Button size="small" onClick={() => audit.refetch()}>
-                        Retry
-                      </Button>
-                    }
-                  >
-                    {audit.error && 'status' in audit.error && audit.error.status === 403
-                      ? 'Payroll activity requires school-wide HR access.'
-                      : 'Payroll activity could not be loaded.'}
-                  </Alert>
-                ) : audit.isFetching && !payrollAuditEvents ? (
-                  <HrLoadingNotice>Loading payroll activity...</HrLoadingNotice>
-                ) : payrollAuditEvents?.items?.length ? (
-                  payrollAuditEvents.items.map((event) => {
-                    const context = parseHrAuditContext(event.contextJson);
-                    return (
-                      <Card key={event.id} variant="outlined" sx={{ p: 1.25 }}>
-                        <Stack spacing={0.75}>
-                          <Stack
-                            direction="row"
-                            spacing={1}
-                            alignItems="center"
-                            flexWrap="wrap"
-                            useFlexGap
-                          >
-                            <Chip
-                              size="small"
-                              label={event.actionLabel || toHrAuditLabel(event.action)}
-                              variant="outlined"
-                            />
-                            <Typography variant="caption" color="text.secondary">
-                              {formatHrAuditDateTime(event.occurredAt, event.occurredAtDisplay)}
-                            </Typography>
-                          </Stack>
-                          <Typography variant="body2" fontWeight={600}>
-                            {formatHrAuditText(event.summary)}
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            Actor:{' '}
-                            {formatHrAuditActor(
-                              event.actorDisplayName ||
-                                event.actorNameSnapshot ||
-                                event.actorUserId,
-                              'System'
-                            )}
-                          </Typography>
-                          {context ? (
-                            <Stack spacing={0.75}>
-                              {Object.entries(context)
-                                .slice(0, 8)
-                                .map(([key, value]) => (
-                                  <Box
-                                    key={key}
-                                    sx={{
-                                      p: 0.75,
-                                      border: '1px solid',
-                                      borderColor: 'divider',
-                                      borderRadius: 1,
-                                    }}
-                                  >
-                                    <HrAuditValueView
-                                      value={value}
-                                      label={toHrAuditLabel(key)}
-                                      dense
-                                    />
-                                  </Box>
-                                ))}
-                            </Stack>
-                          ) : null}
-                        </Stack>
-                      </Card>
-                    );
-                  })
-                ) : (
-                  <HrNotice severity="info">
-                    No payroll activity has been recorded for this month.
-                  </HrNotice>
-                )}
-              </Stack>
-              {Boolean(
-                payrollAuditEvents?.totalCount &&
-                (payrollAuditEvents.totalCount > PAYROLL_ACTIVITY_PAGE_SIZE || auditPage > 0)
-              ) && (
-                <Stack
-                  direction="row"
-                  spacing={1}
-                  justifyContent="flex-end"
-                  alignItems="center"
-                  sx={{ p: 2 }}
-                >
-                  <Button
-                    size="small"
-                    disabled={auditPage === 0 || audit.isFetching}
-                    onClick={() => {
-                      auditResultsRef.current?.focus();
-                      setAuditPage(auditPage - 1);
-                    }}
-                  >
-                    Previous
-                  </Button>
-                  <Typography variant="caption">Page {auditPage + 1}</Typography>
-                  <Button
-                    size="small"
-                    disabled={
-                      audit.isFetching ||
-                      (auditPage + 1) * PAYROLL_ACTIVITY_PAGE_SIZE >=
-                        (payrollAuditEvents?.totalCount ?? 0)
-                    }
-                    onClick={() => {
-                      auditResultsRef.current?.focus();
-                      setAuditPage(auditPage + 1);
-                    }}
-                  >
-                    Next
-                  </Button>
-                </Stack>
-              )}
-            </Stack>
           </Drawer>
 
           <ConfirmDialog
