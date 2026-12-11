@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Box, Grid } from '@mui/material';
 import { useBoolean } from 'src/hooks/use-boolean';
 
@@ -11,11 +11,17 @@ import { AcademicSetupDetails } from './academic-setup-details';
 import { AcademicSetupDialogs } from './academic-setup-dialogs';
 import { AcademicSetupProgress } from './academic-setup-progress';
 import { useAcademicSetupWorkspace } from './use-academic-setup-workspace';
+import { AcademicSetupContext, useAcademicSetupContext } from './academic-setup-context';
 
 import type { AcademicYearRecord } from './academic-setup-model';
 
 const YearSetup = ({ initialYearId }: { initialYearId?: string } = {}) => {
   const workspace = useAcademicSetupWorkspace(initialYearId);
+  const { isOnboarding } = useAcademicSetupContext();
+  const detailsContext = useMemo(
+    () => ({ isOnboarding, boards: workspace.boards }),
+    [isOnboarding, workspace.boards]
+  );
   const yearDialog = useBoolean();
   const boardDialog = useBoolean();
   const [editYear, setEditYear] = useState<AcademicYearRecord | null>(null);
@@ -96,13 +102,15 @@ const YearSetup = ({ initialYearId }: { initialYearId?: string } = {}) => {
               }}
             >
               {workspace.currentYear && workspace.selectedNode ? (
-                <AcademicSetupDetails
-                  node={workspace.selectedNode}
-                  currentYear={workspace.currentYear}
-                  onSelectNode={workspace.selectNode}
-                  onSelectCrumb={workspace.selectCrumb}
-                  onAddBoard={boardDialog.onTrue}
-                />
+                <AcademicSetupContext.Provider value={detailsContext}>
+                  <AcademicSetupDetails
+                    node={workspace.selectedNode}
+                    currentYear={workspace.currentYear}
+                    onSelectNode={workspace.selectNode}
+                    onSelectCrumb={workspace.selectCrumb}
+                    onAddBoard={boardDialog.onTrue}
+                  />
+                </AcademicSetupContext.Provider>
               ) : (
                 <AcademicSetupStatus kind="empty" onCreateYear={openCreateYear} />
               )}

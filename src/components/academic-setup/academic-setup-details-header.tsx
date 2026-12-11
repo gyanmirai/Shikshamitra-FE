@@ -1,10 +1,19 @@
+import type { RootState } from 'src/redux/store';
+import type { Division, Standards } from 'src/types/school';
+
+import { useSelector } from 'react-redux';
 import { Iconify } from 'src/components/iconify';
 import { Box, Link, Breadcrumbs } from '@mui/material';
 import { FormSectionHeader } from 'src/components/form-section-card';
+import { instituteSetupPermissions } from 'src/constants/institute-setup';
+import { useGetRoomByIdQuery } from 'src/redux/InstituteSetup/RoomApi/RoomApi';
 
 import { AcademicNodeActions } from './node-actions';
 import { NODE_TYPE_META } from './academic-setup-model';
 import { ACADEMIC_LEVEL_HELP } from './academic-setup-guidance';
+import { createRoomOption } from '../room-selection/roomOptions';
+import { useAcademicSetupContext } from './academic-setup-context';
+import { getDivisionRoomReference } from './division-room-reference';
 import { getAcademicSetupBreadcrumbs } from './academic-setup-breadcrumbs';
 
 import type {
@@ -26,8 +35,38 @@ export const AcademicSetupDetailsHeader = ({
 }: AcademicSetupDetailsHeaderProps) => {
   const meta = NODE_TYPE_META[node.type];
   const crumbs = getAcademicSetupBreadcrumbs(node, currentYear).slice(0, -1);
-  const isDivision = node.type === 'Division';
-  const capacity = isDivision && 'strength' in node.data ? node.data.strength : null;
+  const { isOnboarding } = useAcademicSetupContext();
+  const division = node.type === 'Division' ? (node.data as Division) : undefined;
+  const standard = node.type === 'Standard' ? (node.data as Standards) : undefined;
+  const canViewRoom = useSelector((state: RootState) =>
+    state.auth.permissions.some(
+      (permission: { name: string; isGranted: boolean }) =>
+        permission.name === `${instituteSetupPermissions.roomsManagement.room}.View` &&
+        permission.isGranted
+    )
+  );
+  const roomReference = getDivisionRoomReference(division?.roomId, division?.roomNumber);
+  const room = useGetRoomByIdQuery(roomReference.id, {
+    skip: isOnboarding || !canViewRoom || !roomReference.id,
+  });
+  const roomLabel =
+    (room.currentData && createRoomOption(room.currentData).label) ||
+    roomReference.label ||
+    (room.isFetching
+      ? 'Loading room details…'
+      : roomReference.id
+        ? 'Details unavailable'
+        : 'Unassigned');
+  const shiftLabel =
+    standard?.shift?.shiftName?.trim() ||
+    (standard?.shiftId ? 'Details unavailable' : 'Unassigned');
+  const details = [
+    division && `${division.strength ?? '—'} student capacity`,
+    !isOnboarding && standard && `Shift: ${shiftLabel}`,
+    !isOnboarding && division && `Room: ${roomLabel}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <Box sx={{ p: 1, borderBottom: '1px solid', borderColor: 'divider', flexShrink: 0 }}>
@@ -70,7 +109,7 @@ export const AcademicSetupDetailsHeader = ({
           fontWeight: 700,
           sx: { overflowWrap: 'anywhere' },
         }}
-        description={isDivision ? `${capacity ?? '—'} student capacity` : undefined}
+        description={details || undefined}
         descriptionTooltip={ACADEMIC_LEVEL_HELP[node.type]}
         action={<AcademicNodeActions node={node} />}
         actionFullWidthOnMobile={node.type !== 'Academic Year'}

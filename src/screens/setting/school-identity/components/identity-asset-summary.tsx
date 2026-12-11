@@ -8,6 +8,7 @@ import LockOutlined from '@mui/icons-material/LockOutlined';
 import ImageOutlined from '@mui/icons-material/ImageOutlined';
 
 import { IdentityImage } from './identity-image';
+import { IDENTITY_RESOLUTION_ADVISORY, isLowResolutionIdentityImage } from '../identity-image-frame';
 
 import type { IdentityKind, IdentityContext, EffectiveIdentityAsset } from '../types';
 
@@ -109,9 +110,9 @@ export function IdentityAssetSummary({
             )}
           </Stack>
         </Stack>
-        {asset && asset.width < (kind === 'banner' ? 1200 : kind === 'logo' ? 300 : 400) && (
-          <Alert severity="warning" sx={{ minWidth: 0 }}>
-            Low-resolution image. Check the document preview before printing.
+        {asset && isLowResolutionIdentityImage(kind, asset.width, asset.height) && (
+          <Alert severity="warning" role="status" sx={{ minWidth: 0 }}>
+            {IDENTITY_RESOLUTION_ADVISORY}
           </Alert>
         )}
         {kind === 'signature' &&

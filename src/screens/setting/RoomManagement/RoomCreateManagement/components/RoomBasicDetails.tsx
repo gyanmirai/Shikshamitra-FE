@@ -57,7 +57,7 @@ export function RoomBasicDetails({
               onChange={(event) =>
                 formik.setFieldValue(
                   'roomName',
-                  event.target.value.replace(/[^a-zA-Z-:0-9\s]/g, '')
+                  event.target.value.replace(/[^a-zA-Z0-9\s:'’-]/g, '')
                 )
               }
               onBlur={formik.handleBlur}

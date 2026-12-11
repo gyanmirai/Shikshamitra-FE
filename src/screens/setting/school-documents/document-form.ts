@@ -1,4 +1,5 @@
 import * as Yup from 'yup';
+import { fData } from 'src/utils/format-number';
 
 import { documentCategories } from './types';
 
@@ -7,6 +8,8 @@ import type { SchoolDocument, DocumentFormValues } from './types';
 export const MAX_DOCUMENT_FILES = 5;
 export const MAX_DOCUMENT_FILE_BYTES = 5 * 1024 * 1024;
 export const documentFileHelp = 'PDF, JPG, JPEG or PNG. Up to 5 files, 5 MB each.';
+export const formatDocumentFileSize = (bytes: number) =>
+  fData(bytes, { minimumUnit: bytes >= 512 ? 'KB' : 'B', maximumFractionDigits: 1 });
 
 export function initialDocumentValues(document?: SchoolDocument): DocumentFormValues {
   return {

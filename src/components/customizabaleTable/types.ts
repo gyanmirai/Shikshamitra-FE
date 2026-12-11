@@ -115,6 +115,7 @@ export interface ICustomizableTableProps {
   serverSideSearch?: boolean;
   serverSideSort?: boolean;
   serverSideSortMode?: 'single' | 'multiple';
+  clientSideSortMode?: 'single' | 'multiple';
   serverSideFilter?: boolean;
   onServerSort?: (
     column: string,

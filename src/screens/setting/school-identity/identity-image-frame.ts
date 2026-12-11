@@ -12,6 +12,14 @@ export const IDENTITY_FRAMES = {
   banner: { width: 1400, height: 300 },
   signature: { width: 320, height: 100 },
 };
+export const IDENTITY_RESOLUTION_ADVISORY =
+  'Low-resolution image. Check the document preview before printing.';
+
+export function isLowResolutionIdentityImage(kind: IdentityKind, width: number, height: number) {
+  const frame = IDENTITY_FRAMES[kind];
+  return width < frame.width || height < frame.height;
+}
+
 export function validateIdentityDimensions(kind: IdentityKind, width: number, height: number) {
   const minimum = IDENTITY_MINIMUMS[kind];
   if (width < minimum.width || height < minimum.height)

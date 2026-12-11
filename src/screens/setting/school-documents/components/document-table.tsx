@@ -117,7 +117,7 @@ export function DocumentTable({ workspace }: { workspace: DocumentWorkspace }) {
               <span>No school documents added yet.</span>
               {permissions.canAdd && (
                 <Button size="small" onClick={() => workspace.setAdding(true)}>
-                  Add Document
+                  Add document
                 </Button>
               )}
             </Stack>

@@ -6,7 +6,7 @@ import { Stack, Button, Tooltip, Typography, IconButton } from '@mui/material';
 import DocumentPreviewDialog from 'src/components/preview-document/DocumentPreviewDialog';
 import { useDownloadSchoolDocumentMutation } from 'src/redux/InstituteSetup/schoolDocumentsApi';
 
-import { schoolDocumentError } from '../document-form';
+import { schoolDocumentError, formatDocumentFileSize } from '../document-form';
 
 import type { SchoolDocumentFile } from '../types';
 
@@ -53,7 +53,7 @@ export function DocumentFileList({
               {file.fileName}
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              {(file.size / 1024).toFixed(1)} KB
+              {formatDocumentFileSize(file.size)}
             </Typography>
           </Stack>
           <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>

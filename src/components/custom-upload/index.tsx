@@ -45,6 +45,8 @@ interface FileUploaderProps<T extends boolean = true> {
     : (files: File | FileData) => void;
   onPreview?: (file: File | FileData) => void;
   onReject?: (message: string) => void;
+  showRejectionToast?: boolean;
+  formatFileSize?: (bytes: number) => string;
   error?: string;
   multiple?: T;
   value?: T extends true ? (File | FileData)[] : File | FileData;
@@ -162,6 +164,8 @@ const FileUploader = <T extends boolean = true>({
   onChange,
   onPreview,
   onReject,
+  showRejectionToast = true,
+  formatFileSize = (bytes) => `${(bytes / (1024 * 1024)).toFixed(2)} MB`,
   error,
   multiple = true as T,
   value,
@@ -219,20 +223,21 @@ const FileUploader = <T extends boolean = true>({
 
   const handleFiles = (newFile: T extends true ? File[] | FileData[] : File | FileData) => {
     const maxSizeInBytes = maxFileSizeMb * 1024 * 1024;
+    const sizeError = `File exceeds the ${maxFileSizeMb} MB size limit.`;
 
     if (multiple) {
       const existingFiles = (value || []) as (File | FileData)[];
       const newFiles = Array.isArray(newFile) ? newFile : [newFile];
+      let oversized = false;
+      let invalidType = false;
       const filteredFiles = newFiles.filter((file: File | FileData) => {
         const size = file instanceof File ? file.size : (file?.size ?? 0);
         if (size > maxSizeInBytes) {
-          const message = `File exceeds the ${maxFileSizeMb} MB size limit.`;
-          shikshaMitraToast.error({ message });
-          onReject?.(message);
+          oversized = true;
           return false;
         }
         if (file instanceof File && !allowedTypes.includes(file.type)) {
-          onReject?.('Select a PDF, JPG, JPEG or PNG file.');
+          invalidType = true;
           return false;
         }
         if (file instanceof File) return true;
@@ -245,6 +250,12 @@ const FileUploader = <T extends boolean = true>({
       });
       const updatedFiles = [...existingFiles, ...filteredFiles];
       onChange(updatedFiles as any);
+      if (oversized) {
+        if (showRejectionToast) shikshaMitraToast.error({ message: sizeError });
+        onReject?.(sizeError);
+      } else if (invalidType) {
+        onReject?.('Select a PDF, JPG, JPEG or PNG file.');
+      }
     } else {
       let size = 0;
 
@@ -256,9 +267,8 @@ const FileUploader = <T extends boolean = true>({
       }
 
       if (size > maxSizeInBytes) {
-        const message = `File exceeds the ${maxFileSizeMb} MB size limit.`;
-        shikshaMitraToast.error({ message });
-        onReject?.(message);
+        if (showRejectionToast) shikshaMitraToast.error({ message: sizeError });
+        onReject?.(sizeError);
         return;
       }
       onChange(newFile as any);
@@ -375,7 +385,7 @@ const FileUploader = <T extends boolean = true>({
             </Typography>
           </Tooltip>
           <Typography variant="caption" color="text.secondary">
-            {file.size ? `${(file.size / (1024 * 1024)).toFixed(2)} MB` : 'Unknown size'}
+            {file.size ? formatFileSize(file.size) : 'Unknown size'}
           </Typography>
         </Box>
         <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
