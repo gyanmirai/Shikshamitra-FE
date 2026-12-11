@@ -14,9 +14,13 @@ import type { TemplateVariable } from '../notification-template-model';
 
 type TemplateInput = HTMLInputElement | HTMLTextAreaElement;
 
-export function NotificationTemplateTextField({ input, error, readOnly = false, disabled, variables, onValue }: {
+export function NotificationTemplateTextField({
+  input, error, helperText, showVariablePicker = true, readOnly = false, disabled, variables, onValue,
+}: {
   input: FieldInputProps<string>;
   error?: string;
+  helperText?: string;
+  showVariablePicker?: boolean;
   readOnly?: boolean;
   disabled: boolean;
   variables: TemplateVariable[];
@@ -50,7 +54,7 @@ export function NotificationTemplateTextField({ input, error, readOnly = false, 
       <ShakingTextField error={Boolean(error)}>
         <TextField {...input} ref={anchor} inputRef={inputRef} label={field} size="small" fullWidth
           required={message} multiline={message} minRows={message ? 4 : undefined}
-          disabled={disabled || readOnly} error={Boolean(error)} helperText={error}
+          disabled={disabled || readOnly} error={Boolean(error)} helperText={error || helperText}
           onChange={(event) => {
             const element = event.target;
             const caret = element.selectionStart;
@@ -81,7 +85,7 @@ export function NotificationTemplateTextField({ input, error, readOnly = false, 
         <NotificationVariableSuggestions anchor={anchor.current} field={field} listId={suggestions.listId}
           matches={suggestions.matches} activeId={suggestions.activeId} onInsert={(key) => insert(key, true)} />
       )}
-      {!readOnly && (
+      {!readOnly && showVariablePicker && (
         <NotificationVariablePicker variables={variables} field={message ? 'message' : 'subject'}
           disabled={disabled} onInsert={(key) => insert(key)} />
       )}

@@ -100,6 +100,21 @@ export function StudentNotificationRules({ access, catalogue }: {
         <Box sx={notificationFilterFieldSx}>
           <CustomSelect label="Rule scope" size="small" fullWidth value={selection?.value ?? ''}
             options={scope.options.map(({ value, label }) => ({ value, label }))}
+            MenuProps={{
+              anchorOrigin: { vertical: 'bottom', horizontal: 'left' },
+              transformOrigin: { vertical: 'top', horizontal: 'left' },
+              PaperProps: {
+                sx: {
+                  maxWidth: { xs: 'calc(100vw - 32px)', sm: 248 },
+                  '& .MuiMenu-list': {
+                    scrollbarWidth: 'auto',
+                    scrollbarColor: 'auto',
+                    '& .MuiMenuItem-root': { whiteSpace: 'normal' },
+                    '& .MuiListItemText-root': { minWidth: 0, overflowWrap: 'anywhere' },
+                  },
+                },
+              },
+            }}
             isLoading={scope.isLoading} disabled={!selection || Boolean(rule)}
             onChange={(value) => changeFilter('ruleScope', String(value))} />
         </Box>

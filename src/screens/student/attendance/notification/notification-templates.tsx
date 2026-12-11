@@ -69,6 +69,10 @@ export function StudentNotificationTemplates({ access, catalogue, actionsContain
   const options = events
     .map(({ details: { key, label, category } }) => ({ value: key, label, category }))
     .sort((a, b) => a.category.localeCompare(b.category));
+  const creatableScopeOptions = [
+    ...(schoolAccess ? [{ value: 'school', label: 'Whole school' }] : []),
+    ...scope.mediums.filter(({ canManage }) => canManage).map(({ value, label }) => ({ value, label })),
+  ];
 
   function changeFilters(nextEvent: string, nextScope: string) {
     const next = Object.fromEntries(params.entries());
@@ -101,10 +105,15 @@ export function StudentNotificationTemplates({ access, catalogue, actionsContain
         <NotificationTemplateVersionsDialog identity={access.identity} template={currentEditor.template}
           onClose={() => setEditor(undefined)} />
       ) : currentEditor && (
-        <NotificationTemplateDialog identity={access.identity} event={event} initialTemplate={currentEditor.template}
+        <NotificationTemplateDialog identity={access.identity} event={event}
+          events={events.map(({ event: option, details }) => ({ event: option, label: details.label, category: details.category }))}
+          scopeOptions={creatableScopeOptions} initialTemplate={currentEditor.template}
           academicMediumId={selectedMedium} scopeLabel={selectedMedium ? medium?.label ?? 'Current medium' : 'Whole school'}
           canManage={access.canManage && selectedAccess} canRemove={access.canRemove && selectedAccess}
-          onClose={() => setEditor(undefined)} />
+          onClose={(createdContext) => {
+            if (createdContext) changeFilters(createdContext.eventKey, createdContext.academicMediumId ?? 'school');
+            setEditor(undefined);
+          }} />
       )}
       {actionsContainer && (canInitialize || canCreate) && createPortal(
         <Stack direction="row" gap={1} flexWrap="wrap" justifyContent="flex-end" sx={{ ml: 'auto', p: 1, minWidth: 0 }}>

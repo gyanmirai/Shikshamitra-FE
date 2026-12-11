@@ -93,14 +93,14 @@ export function DocumentTableActions({
                 },
               ]
             : []),
-          ...(canReadHistory
+          ...(canRecordReceipt
             ? [
                 {
-                  id: 'history',
-                  label: 'History',
-                  ariaLabel: `History for ${requirement.name}`,
-                  icon: 'mdi:history',
-                  onClick: () => setHistoryOpen(true),
+                  id: 'record-physical-copy',
+                  label: 'Mark physical copy received',
+                  icon: 'mdi:clipboard-check-outline',
+                  disabled,
+                  onClick: onRecordPhysicalReceipt,
                 },
               ]
             : []),
@@ -118,14 +118,14 @@ export function DocumentTableActions({
                 },
               ]
             : []),
-          ...(canRecordReceipt
+          ...(canReadHistory
             ? [
                 {
-                  id: 'record-physical-copy',
-                  label: 'Mark physical copy received',
-                  icon: 'mdi:clipboard-check-outline',
-                  disabled,
-                  onClick: onRecordPhysicalReceipt,
+                  id: 'history',
+                  label: 'History',
+                  ariaLabel: `History for ${requirement.name}`,
+                  icon: 'mdi:history',
+                  onClick: () => setHistoryOpen(true),
                 },
               ]
             : []),

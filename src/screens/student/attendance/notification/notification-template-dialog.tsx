@@ -5,6 +5,7 @@ import type { AcademicNotificationTemplate, PreviewAcademicNotificationDraft } f
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Label } from 'src/components/label';
+import CustomSelect from 'src/components/custom-select';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { FormBusyRegion } from 'src/components/form-busy-region';
@@ -14,7 +15,7 @@ import { DetailGrid, DetailField } from 'src/components/detail-view';
 import { useFormikErrorFocus } from 'src/hooks/use-formik-error-focus';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import { Alert, Stack, Button, TextField, Typography, DialogActions } from '@mui/material';
+import { Alert, Box, Stack, Button, TextField, Typography, DialogActions } from '@mui/material';
 import { usePreviewStudentNotificationDraftMutation } from 'src/redux/student/notifications/template-api';
 import { NotificationTemplateTextField } from 'src/screens/academic/AcademicNotification/Components/notification-template-text-field';
 
@@ -25,36 +26,64 @@ import { studentNotificationEventLabel, studentNotificationRecipientLabel } from
 import { NotificationSample, SavedTemplatePreview, StudentTemplateVersions } from './notification-template-preview';
 
 export function NotificationTemplateDialog({
-  identity, event, initialTemplate, academicMediumId, scopeLabel, canManage, canRemove, onClose,
+  identity, event, events, initialTemplate, academicMediumId, scopeLabel, scopeOptions, canManage, canRemove, onClose,
 }: {
   identity: StudentNotificationOwner;
   event: AcademicNotificationEvent;
+  events: { event: AcademicNotificationEvent; label: string; category: string }[];
   initialTemplate?: AcademicNotificationTemplate;
   academicMediumId: string | null;
   scopeLabel: string;
+  scopeOptions: { value: string; label: string }[];
   canManage: boolean;
   canRemove: boolean;
-  onClose: () => void;
+  onClose: (createdContext?: { eventKey: string; academicMediumId: string | null }) => void;
 }) {
   const router = useRouter();
   const [acting, setActing] = useState(false);
   const [showVersions, setShowVersions] = useState(false);
+  const [selectedEvent, setSelectedEvent] = useState(event);
+  const [selectedScope, setSelectedScope] = useState(academicMediumId ?? 'school');
   const [previewDraft, preview] = usePreviewStudentNotificationDraftMutation();
-  const { form, template, recipientKind, applySavedTemplate } = useNotificationTemplateForm({ identity, event, academicMediumId, initialTemplate });
+  const selectedEventKey = selectedEvent.definition.eventKey;
+  const selectedAcademicMediumId = selectedScope === 'school' ? null : selectedScope;
+  const selectedScopeLabel = scopeOptions.find(({ value }) => value === selectedScope)?.label ?? scopeLabel;
+  const { form, template, recipientKind, applySavedTemplate, resetForNewContext } = useNotificationTemplateForm({
+    identity, event: selectedEvent, academicMediumId: selectedAcademicMediumId, initialTemplate,
+  });
   useFormikErrorFocus(form);
 
-  const { definition } = event;
+  const { definition } = selectedEvent;
   const busy = form.isSubmitting || acting;
   const editable = canManage && (!template || (template.isCurrent && !template.isRetired));
-  const { requestNavigation, confirmation } = useUnsavedNavigation(form.dirty, {
-    blockNavigation: busy, guardContextChanges: true, onNavigationApproved: onClose, push: router.push,
+  const handleClose = () => onClose(!initialTemplate && template ? {
+    eventKey: selectedEventKey, academicMediumId: selectedAcademicMediumId,
+  } : undefined);
+  const { requestNavigation, requestNavigationWithoutReset, confirmation } = useUnsavedNavigation(form.dirty, {
+    blockNavigation: busy, guardContextChanges: true, onNavigationApproved: handleClose, push: router.push,
   });
   const requestClose = () => requestNavigation(() => {});
+  const changeEvent = (value: string | number) => {
+    const next = events.find(({ event: option }) => option.definition.eventKey === String(value))?.event;
+    if (!next || next.definition.eventKey === selectedEventKey) return;
+    requestNavigationWithoutReset(() => {
+      resetForNewContext();
+      setSelectedEvent(next);
+    });
+  };
+  const changeScope = (value: string | number) => {
+    const next = String(value);
+    if (next === selectedScope) return;
+    requestNavigationWithoutReset(() => {
+      resetForNewContext();
+      setSelectedScope(next);
+    });
+  };
   const displayError = (field: keyof typeof form.values) => (form.touched[field] || form.submitCount) ? form.errors[field] : undefined;
   const subjectError = displayError('subject');
   const bodyError = displayError('body');
   const { subject, body, languageCode } = form.values;
-  const command: PreviewAcademicNotificationDraft = { eventKey: definition.eventKey, academicMediumId, recipientKind,
+  const command: PreviewAcademicNotificationDraft = { eventKey: definition.eventKey, academicMediumId: selectedAcademicMediumId, recipientKind,
     channel: templateChannel, subject, body, languageCode: languageCode.trim().toLowerCase() };
   const previewMatches = JSON.stringify(preview.originalArgs?.command) === JSON.stringify(command);
 
@@ -63,7 +92,25 @@ export function NotificationTemplateDialog({
       <CustomDialog open maxWidth="sm" title={initialTemplate ? 'Notification Template' : 'New Notification Template'}
         titleStatus={template && <Label color={revisionTone(template)}>{revisionStatus(template)} · Version {template.revision}</Label>}
         titleInfo="Use sample data to review the wording before publishing a draft."
-        headerContent={<Typography variant="body2" color="text.secondary">{studentNotificationEventLabel(definition.eventKey)} · {scopeLabel}</Typography>}
+        headerContent={!initialTemplate && !template ? (
+          <Stack direction={{ xs: 'column', sm: 'row' }} gap={1} sx={{ pt: 0.5 }}>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <CustomSelect label="Notification event" size="small" fullWidth value={selectedEventKey}
+                options={events.map(({ event: option, label, category }) => ({ value: option.definition.eventKey, label, category }))}
+                groupKey="category" disabled={busy || !editable} onChange={(value) => {
+                  if (!Array.isArray(value)) changeEvent(value);
+                }} />
+            </Box>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <CustomSelect label="Template scope" size="small" fullWidth value={selectedScope}
+                options={scopeOptions} disabled={busy || !editable} onChange={(value) => {
+                  if (!Array.isArray(value)) changeScope(value);
+                }} />
+            </Box>
+          </Stack>
+        ) : <Typography variant="body2" color="text.secondary">
+          {studentNotificationEventLabel(definition.eventKey)} · {selectedScopeLabel}
+        </Typography>}
         handleClose={requestClose} guardUnsavedChanges={false} disableClose={busy}
         formProps={{ noValidate: true, onSubmit: (submitEvent) => {
           submitEvent.preventDefault();
@@ -99,9 +146,13 @@ export function NotificationTemplateDialog({
                 descriptionTooltip="Use the available variables to insert details for this notification event.">
                 {editable ? <>
                   <NotificationTemplateTextField input={form.getFieldProps('subject')} error={subjectError}
-                    variables={definition.variables} disabled={busy} onValue={(value) => form.setFieldValue('subject', value)} />
+                    helperText="Type @ to search and insert a subject variable."
+                    showVariablePicker={false} variables={definition.variables} disabled={busy}
+                    onValue={(value) => form.setFieldValue('subject', value)} />
                   <NotificationTemplateTextField input={form.getFieldProps('body')} error={bodyError}
-                    variables={definition.variables} disabled={busy} onValue={(value) => form.setFieldValue('body', value)} />
+                    helperText="Type @ to search and insert a message variable."
+                    showVariablePicker={false} variables={definition.variables} disabled={busy}
+                    onValue={(value) => form.setFieldValue('body', value)} />
                 </> : <>
                   <DetailField label="Subject" value={subject} />
                   <DetailField label="Message" value={<Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{body}</Typography>} />
@@ -121,7 +172,7 @@ export function NotificationTemplateDialog({
               {template && (
                 <>
                   <NotificationTemplateActions identity={identity} template={template} canManage={editable} canRemove={canRemove}
-                    disabled={form.dirty} busy={busy} onBusy={setActing} onSaved={applySavedTemplate} onRemoved={onClose} />
+                    disabled={form.dirty} busy={busy} onBusy={setActing} onSaved={applySavedTemplate} onRemoved={handleClose} />
                   <Button size="small" color="inherit" variant="outlined" sx={{ alignSelf: 'flex-start' }} disabled={busy}
                     startIcon={<Iconify icon={GlobalIcons.history} width={16} />}
                     aria-expanded={showVersions} onClick={() => setShowVersions(!showVersions)}>

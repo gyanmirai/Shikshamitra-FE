@@ -57,7 +57,7 @@ describe('DocumentTableActions', () => {
     expect(await screen.findByRole('tooltip', { name: 'More actions' })).toBeVisible();
     await user.click(more);
     expect(screen.getAllByRole('menuitem')).toHaveLength(1);
-    expect(screen.getByRole('menuitem', { name: 'Download Birth certificate' })).toBeVisible();
+    expect(screen.getByRole('menuitem', { name: 'History for Birth certificate' })).toBeVisible();
     await user.keyboard('{Escape}');
     expect(more).toHaveFocus();
   });
@@ -101,6 +101,37 @@ describe('DocumentTableActions', () => {
     await userEvent.click(upload);
     expect(onAction).toHaveBeenCalledExactlyOnceWith('upload');
     expect(onView).not.toHaveBeenCalled();
+  });
+
+  it('prioritizes physical receipt as the third direct action before Download and History', async () => {
+    const onRecordPhysicalReceipt = vi.fn();
+    renderDocumentUi(
+      <DocumentTableActions
+        requirement={{
+          ...documentSummary.requirements[0],
+          evidence: [documentEvidence],
+          canRecordPhysicalReceipt: true,
+        }}
+        permissions={permissions}
+        onAction={vi.fn()}
+        onView={vi.fn()}
+        onRecordPhysicalReceipt={onRecordPhysicalReceipt}
+      />
+    );
+
+    const receipt = screen.getByRole('button', { name: 'Mark physical copy received' });
+    expect(receipt).toBeVisible();
+    await userEvent.click(receipt);
+    expect(onRecordPhysicalReceipt).toHaveBeenCalledOnce();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'More Actions For Birth certificate' })
+    );
+    const menuItems = screen.getAllByRole('menuitem');
+    expect(menuItems.map((item) => item.getAttribute('aria-label') || item.textContent)).toEqual([
+      'Download Birth certificate',
+      'History for Birth certificate',
+    ]);
   });
 
   it('shows original collection directly and keeps waiver in overflow', async () => {

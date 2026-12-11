@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   reprint: vi.fn(),
   duplicate: vi.fn(),
   download: vi.fn(),
+  voidCertificate: vi.fn(),
   error: vi.fn(),
   refetch: vi.fn(),
   historyFailed: false,
@@ -71,9 +72,9 @@ vi.mock('src/components/form-section-card', () => ({
   FormSectionCard: ({ children }: any) => <section>{children}</section>,
 }));
 vi.mock('src/components/customDialog', () => ({
-  default: ({ open, title, children, onSubmit }: any) =>
+  default: ({ open, title, children, onSubmit, formProps }: any) =>
     open ? (
-      <form aria-label={title} onSubmit={onSubmit}>
+      <form aria-label={title} noValidate={formProps?.noValidate} onSubmit={onSubmit}>
         {children}
       </form>
     ) : null,
@@ -130,7 +131,10 @@ vi.mock('src/redux/student/records/student-record-documents-api', () => ({
     (input: any) => ({ unwrap: () => mocks.duplicate(input) }),
     { isLoading: false },
   ],
-  useVoidRecordDocumentMutation: () => [vi.fn(), { isLoading: false }],
+  useVoidRecordDocumentMutation: () => [
+    () => ({ unwrap: () => mocks.voidCertificate() }),
+    { isLoading: false },
+  ],
   downloadRecordPdf: vi.fn(),
 }));
 beforeEach(() => {
@@ -154,6 +158,17 @@ it('shows action names without certificate numbers while retaining accessible ro
     /^Issue duplicate$/
   );
   expect(screen.getByRole('button', { name: 'Void BON-001' })).toHaveTextContent(/^Void$/);
+});
+it('uses inline Formik validation without native browser validation for an empty void reason', async () => {
+  render(<CertificateHistoryTable studentId="ravi" />);
+  fireEvent.click(screen.getByRole('button', { name: 'Void BON-001' }));
+  const form = screen.getByRole('form', { name: 'Void Certificate: BON-001' });
+  expect(form).toHaveAttribute('novalidate');
+
+  fireEvent.submit(form);
+
+  expect(await screen.findByText('Enter a reason.')).toBeVisible();
+  expect(mocks.voidCertificate).not.toHaveBeenCalled();
 });
 it('offers a retry notification when certificate history fails to load', () => {
   mocks.historyFailed = true;

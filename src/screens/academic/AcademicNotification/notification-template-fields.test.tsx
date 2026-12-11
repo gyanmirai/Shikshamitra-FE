@@ -10,6 +10,7 @@ import { render, screen, within } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
 import { CommunicationChannelType } from 'src/redux/communication/communicationTypes';
 
+import { NotificationTemplateTextField } from './Components/notification-template-text-field';
 import { NotificationTemplateFields } from './Components/notification-template-fields';
 
 import type { TemplateFormValues } from './use-notification-template-form';
@@ -62,6 +63,13 @@ function Form({
     disabled={false} readOnly={readOnly} scopeLabel="School" />;
 }
 
+function SubjectFieldWithHiddenPicker() {
+  const form = useFormik({ initialValues: { subject: '' }, onSubmit: () => {} });
+  return <NotificationTemplateTextField input={form.getFieldProps('subject')} disabled={false}
+    variables={event.definition.variables} helperText="Type @ to search and insert a subject variable."
+    showVariablePicker={false} onValue={(value) => form.setFieldValue('subject', value)} />;
+}
+
 describe('Academic notification template fields', () => {
   it('groups the form and exposes required delivery choices', () => {
     render(<Form />);
@@ -98,6 +106,21 @@ describe('Academic notification template fields', () => {
 });
 
 describe('Academic notification template variable suggestions', () => {
+  it('keeps @ suggestions working when the separate variable picker is hidden', async () => {
+    const user = userEvent.setup();
+    render(<SubjectFieldWithHiddenPicker />);
+
+    const subject = screen.getByRole<HTMLInputElement>('textbox', { name: 'Subject' });
+    expect(screen.getByText('Type @ to search and insert a subject variable.')).toBeVisible();
+    expect(screen.queryByRole('combobox', { name: 'Insert subject variable' })).not.toBeInTheDocument();
+
+    await user.type(subject, '@school');
+    const list = screen.getByRole('listbox', { name: /subject variables/i });
+    expect(within(list).getAllByRole('option')).toHaveLength(1);
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(subject).toHaveValue('{{school_name}}');
+  });
+
   it('lists event variables and replaces a filtered subject query at the caret', async () => {
     const user = userEvent.setup();
     render(<Form subject="Hello !" />);
