@@ -25,6 +25,17 @@ export type HrFailure = {
 
 const generic =
   /^(one or more (validation errors occurred|business rules were violated)|validation error|business rule violated|something went wrong|an internal error occurred during your request|internal server error)[.!]?$/i;
+
+const terminalAttendanceImportErrors = new Set([
+  'HR:Leave:020206', // Expired
+  'HR:Leave:020207', // Invalid
+  'HR:Leave:020213', // Duplicate
+  'HR:Leave:020218', // Stale
+]);
+
+export const attendanceImportNeedsNewPreview = (code?: string) =>
+  terminalAttendanceImportErrors.has(code ?? '');
+
 // Exception details, permission identifiers and infrastructure diagnostics are never recovery copy.
 export function safeHrText(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;

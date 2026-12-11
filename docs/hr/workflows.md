@@ -227,6 +227,12 @@ Teaching employees marked Absent or Half Day have an Arrange substitution row ac
 The shared quick-substitution drawer is also used from Academic teacher availability. It loads the saved attendance absence window, scoped published periods, and current substitute suggestions. Staff assign one period at a time; unavailable or partial-only candidates are disabled, failures preserve the selection for retry, and successful assignment refreshes period coverage without closing the drawer. Acknowledgement remains a separate state.
 Locked saved attendance may still be used to arrange cover. Approved-leave rows, non-teaching employees, Present/Pending rows, holidays, future dates, and dates outside the selected year do not offer this manual-attendance action. Approved-leave synchronization and batch assignment remain separate follow-up work.
 The device attendance screen starts with the current month and keeps the empty-state icon and message in the shared empty-state layout.
+Selecting a CSV or XLSX file opens a review with the payroll month found in the file, counts, per-row add or replace actions, and errors for skipped rows.
+The operator confirms the import explicitly before attendance records change.
+Cancel leaves attendance unchanged and allows the same file to be selected again.
+The server checks duplicate filenames in the file's payroll month, independently of the history filter.
+After confirmation, history switches to the imported month when a different month was selected.
+An expired or stale preview requires a new upload.
 Payslip content is keyed by both employee and payroll month, and a previous response is not rendered while a new selection is loading.
 An empty issued-document list opens availability guidance; access, server and network failures retain a distinct error and retry action.
 Percentage-based earning components list only valid earning-component dependencies and surface backend dependency errors on the component field.

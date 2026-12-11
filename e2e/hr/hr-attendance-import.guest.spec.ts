@@ -1,0 +1,217 @@
+import type { Page } from '@playwright/test';
+
+import { test, expect } from '@playwright/test';
+
+const month = {
+  id: '11111111-1111-1111-1111-111111111111',
+  name: '2026-27',
+  startDate: '2026-06-01',
+  endDate: '2027-05-31',
+};
+const file = {
+  name: 'staff.csv',
+  mimeType: 'text/csv',
+  buffer: Buffer.from('Attendance Date,Staff Code\n2026-11-02,S01'),
+};
+
+async function mockImport(page: Page, failure?: 'stale' | 'transient') {
+  const requests = { previews: 0, confirmations: 0 };
+  await page.clock.setFixedTime(new Date('2026-10-09T04:00:00Z'));
+  await page.addInitScript((year) => {
+    localStorage.setItem('onboarding_completed', 'true');
+    localStorage.setItem(
+      'persist:root',
+      JSON.stringify({
+        globalState: JSON.stringify({ currentYear: year, currentBoard: {}, currentMedium: {} }),
+        _persist: JSON.stringify({ version: -1, rehydrated: true }),
+      })
+    );
+  }, month);
+  await page.route('**/api/**', async (route) => {
+    const { pathname } = new URL(route.request().url());
+    let json: unknown = { items: [], totalCount: 0 };
+    if (pathname.endsWith('/auth/session')) {
+      json = {
+        accessToken: 'attendance-import-fixture',
+        expires: '2099-01-01T00:00:00Z',
+        profile: { sub: 'attendance-import-reviewer', name: 'Import Reviewer', role: 'admin' },
+      };
+    } else if (pathname.endsWith('/host/session-context')) {
+      json = {
+        accountMode: 'tenant',
+        tenantId: month.id,
+        setupCompleted: true,
+        canManageSetup: false,
+        canViewTenants: false,
+        canCreateTenants: false,
+        canUpdateTenants: false,
+        canManageTenantStatus: false,
+      };
+    } else if (pathname.includes('permission-management')) {
+      json = {
+        groups: [
+          {
+            name: 'Attendance',
+            permissions: [
+              'ShikshaMitra.Module.HR',
+              'ShikshaMitra.Module.HR.AttendanceManagement',
+              'HR.AttendanceAndLeave.BiometricAttendance',
+              'HR.AttendanceAndLeave.BiometricAttendance.View',
+              'HR.AttendanceAndLeave.BiometricAttendance.Add',
+              'HR.AttendanceAndLeave.ImportAttendance',
+              'HR.AttendanceAndLeave.ImportAttendance.View',
+              'HR.AttendanceAndLeave.ImportAttendance.Add',
+            ].map((name) => ({ name, isGranted: true })),
+          },
+        ],
+      };
+    } else if (pathname.endsWith('/me/preferences')) {
+      json = { toast: { position: 'bottom-end', buttonMode: 'none', displayTimeMs: 5000 } };
+    } else if (pathname.includes('academic-year')) {
+      json = { items: [month], totalCount: 1 };
+    } else if (pathname.endsWith('/hr/attendance/automated-runs')) {
+      json = {
+        items: [
+          { id: 'previous-upload', fileName: file.name, payrollMonth: 'OCTOBER-2026', status: 2 },
+        ],
+        totalCount: 1,
+      };
+    } else if (pathname.endsWith('/attendance-import/preview')) {
+      requests.previews += 1;
+      json = {
+        previewToken: 'review-token',
+        canConfirm: true,
+        payrollMonth: '2026-11',
+        summary: { totalRows: 3, validRows: 2, invalidRows: 1, createCount: 1, replaceCount: 1 },
+        rows: [
+          {
+            rowNumber: 2,
+            employeeCode: 'S01',
+            employeeName: 'Alice Test',
+            action: 'create',
+            attendanceDate: '02-11-2026',
+            errors: [],
+            warnings: [],
+          },
+          {
+            rowNumber: 3,
+            employeeCode: 'S02',
+            employeeName: 'Robin Test',
+            action: 'replace',
+            attendanceDate: '02-11-2026',
+            errors: [],
+            warnings: [],
+          },
+          {
+            rowNumber: 4,
+            employeeCode: 'S03',
+            action: 'invalid',
+            attendanceDate: '02-11-2026',
+            errors: ['Staff Code was not found.'],
+            warnings: [],
+          },
+        ],
+      };
+    } else if (pathname.endsWith('/attendance-import/confirm')) {
+      requests.confirmations += 1;
+      if (failure && requests.confirmations === 1) {
+        await route.fulfill({
+          status: failure === 'stale' ? 409 : 503,
+          json: {
+            error:
+              failure === 'stale'
+                ? { code: 'HR:Leave:020218', message: 'Attendance changed after this preview.' }
+                : { message: 'The import service is temporarily unavailable.' },
+          },
+        });
+        return;
+      }
+      json = { processedRows: 2, createdCount: 1, replacedCount: 1 };
+    }
+    await route.fulfill({ json });
+  });
+  return requests;
+}
+
+test('file selection previews attendance and only explicit confirmation saves it', async ({
+  page,
+}) => {
+  const requests = await mockImport(page);
+  await page.goto('/hr/biometric-attendance');
+  await expect(page.getByText('staff.csv', { exact: true })).toBeVisible();
+  const picker = page.locator('input[type="file"]');
+  await picker.setInputFiles(file);
+  await expect.poll(() => requests.previews).toBe(1);
+
+  const preview = page.getByRole('dialog', { name: 'Review Attendance Import' });
+  await expect(preview).toBeVisible();
+  expect(requests.confirmations).toBe(0);
+  await expect(preview.getByText('November 2026')).toBeVisible();
+  await expect(preview.getByRole('row', { name: /Alice Test.*Add/ })).toBeVisible();
+  await expect(preview.getByRole('row', { name: /Robin Test.*Replace/ })).toBeVisible();
+  await expect(preview.getByText('Staff Code was not found.')).toBeVisible();
+  await preview.getByRole('button', { name: 'Cancel' }).click();
+  await expect(preview).not.toBeVisible();
+  expect(requests.confirmations).toBe(0);
+
+  await picker.setInputFiles(file);
+  await expect(preview).toBeVisible();
+  await preview.getByRole('button', { name: 'Confirm import' }).click();
+  await expect.poll(() => requests.confirmations).toBe(1);
+  await expect(preview).not.toBeVisible();
+});
+
+test('legacy Excel is blocked in the direct import screen', async ({ page }) => {
+  const requests = await mockImport(page);
+  await page.goto('/hr/biometric-integration');
+  const picker = page.locator('input[type="file"]');
+  await expect(picker).toHaveAttribute('accept', '.csv,.xlsx');
+  await picker.setInputFiles({
+    name: 'staff.xls',
+    mimeType: 'application/vnd.ms-excel',
+    buffer: Buffer.from('Legacy Excel fixture'),
+  });
+
+  await expect(
+    page.getByText('Save this .xls file as .xlsx or .csv, then upload the converted file.')
+  ).toBeVisible();
+  expect(requests.previews).toBe(0);
+  expect(requests.confirmations).toBe(0);
+});
+
+test('a stale preview stays visible and requires a new review on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const requests = await mockImport(page, 'stale');
+  await page.goto('/hr/biometric-attendance');
+  const picker = page.locator('input[type="file"]');
+  await picker.setInputFiles(file);
+  const preview = page.getByRole('dialog', { name: 'Review Attendance Import' });
+  const confirm = preview.getByRole('button', { name: 'Confirm import' });
+  await confirm.click();
+
+  await expect(preview.getByText('Attendance changed after this preview.')).toBeVisible();
+  await expect(confirm).toBeDisabled();
+  const width = await preview.evaluate((element) => element.getBoundingClientRect().width);
+  expect(width).toBeLessThan(390);
+  await preview.getByRole('button', { name: 'Cancel' }).click();
+  await picker.setInputFiles(file);
+  await expect(confirm).toBeEnabled();
+  expect(requests.confirmations).toBe(1);
+});
+
+test('a transient failure retains the preview and allows confirmation to be retried', async ({
+  page,
+}) => {
+  const requests = await mockImport(page, 'transient');
+  await page.goto('/hr/biometric-attendance');
+  await page.locator('input[type="file"]').setInputFiles(file);
+  const preview = page.getByRole('dialog', { name: 'Review Attendance Import' });
+  const confirm = preview.getByRole('button', { name: 'Confirm import' });
+  await confirm.click();
+
+  await expect(preview.getByText('The import service is temporarily unavailable.')).toBeVisible();
+  await expect(preview.getByText('Replace 1')).toBeVisible();
+  await confirm.click();
+  await expect(preview).not.toBeVisible();
+  expect(requests.confirmations).toBe(2);
+});

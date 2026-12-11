@@ -1,9 +1,8 @@
 'use client';
 
-import type { Dayjs } from 'dayjs';
-import { hrPaths } from 'src/constants/hr-menus';
 import type { RootState } from 'src/redux/store';
 import type { IColumn } from 'src/components/customizabaleTable/types';
+import type { AttendanceUploadPreview } from 'src/redux/hr/attendanceApi';
 
 import dayjs from 'dayjs';
 import * as Yup from 'yup';
@@ -11,6 +10,7 @@ import { useFormik } from 'formik';
 import { LoadingButton } from '@mui/lab';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
+import { hrPaths } from 'src/constants/hr-menus';
 import React, { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
@@ -22,45 +22,27 @@ import ShakingTextField from 'src/components/shaking-text-field';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { TimePicker, renderTimeViewClock } from '@mui/x-date-pickers';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
-import { DatePicker, TimePicker, renderTimeViewClock } from '@mui/x-date-pickers';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 import { Box, Card, Stack, Button, TextField, Typography, DialogActions } from '@mui/material';
+import { AttendanceImportUpload } from 'src/screens/hr/biometricAttendance/attendance-import-upload';
 import {
   useUpdateAttendanceMutation,
-  usePreviewAttendanceMutation,
-  useConfirmAttendanceMutation,
   useDownloadAttendanceTemplateMutation,
 } from 'src/redux/hr/attendanceApi';
 
 const BiometricIntegrationScreen = () => {
-  const [date, setDate] = useState<Dayjs | null>(dayjs());
   const isDownLoadingTemplate = useBoolean();
-  const isUploadingFile = useBoolean();
   const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
   const dispatch = useDispatch();
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
-
-  const [importResults, setImportResults] = useState<any>(null);
-
-  const [previewAttendance, { isLoading: isPreviewing, isFetching: isPreviewingFetching }] =
-    useQueryAndMutation({
-      type: 'mutation',
-      currentQueryAndMutation: usePreviewAttendanceMutation,
-    });
-
-  const [confirmAttendance, { isLoading: isConfirming, isFetching: isConfirmingFetching }] =
-    useQueryAndMutation({
-      type: 'mutation',
-      currentQueryAndMutation: useConfirmAttendanceMutation,
-    });
+  const [importResults, setImportResults] = useState<AttendanceUploadPreview>();
 
   const [downloadAttendanceTemplate] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useDownloadAttendanceTemplateMutation,
   });
 
-  const { currentYear } = useSelector((state: RootState) => state.globalState);
   const open = useBoolean();
   const [editData, setEditData] = useState<any>(null);
 
@@ -83,66 +65,6 @@ const BiometricIntegrationScreen = () => {
       });
     } finally {
       isDownLoadingTemplate.onFalse();
-    }
-  };
-
-  const handleUploadClick = () => {
-    if (!date) {
-      shikshaMitraToast.error({
-        message: 'Please select a date first',
-      });
-      return;
-    }
-    fileInputRef.current?.click();
-  };
-
-  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    // Validate file type
-    const validTypes = [
-      'application/vnd.ms-excel',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    ];
-    if (!validTypes.includes(file.type)) {
-      shikshaMitraToast.error({
-        message: 'Please upload a valid Excel file (.xls or .xlsx)',
-      });
-      return;
-    }
-
-    isUploadingFile.onTrue();
-    try {
-      const formData = new FormData();
-      formData.append('File', file);
-
-      // Step 1: Preview
-      const previewResponse = await previewAttendance(formData).unwrap();
-
-      if (previewResponse?.previewToken) {
-        // Step 2: Confirm
-        const confirmResponse = await confirmAttendance({
-          previewToken: previewResponse.previewToken,
-        }).unwrap();
-
-        setImportResults(previewResponse);
-
-        shikshaMitraToast.success({
-          message: `Attendance data has been imported successfully (${confirmResponse?.summary?.totalRows || 0} rows)`,
-        });
-      }
-    } catch (error: any) {
-      console.error('Failed to import attendance:', error);
-      shikshaMitraToast.error({
-        message: `Failed to import attendance: ${error?.data?.error?.message || 'Unknown error'}`,
-      });
-    } finally {
-      isUploadingFile.onFalse();
-      // Always reset the file input so the same file can be re-uploaded if needed
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
     }
   };
 
@@ -242,26 +164,7 @@ const BiometricIntegrationScreen = () => {
           mb: 1,
         }}
       >
-        {/* Date Picker */}
-        <Box>
-          <DatePicker
-            label="Date"
-            minDate={dayjs(currentYear?.startDate)}
-            maxDate={dayjs(currentYear?.endDate)}
-            value={date}
-            onChange={(newValue) => setDate(newValue)}
-            format="DD-MM-YYYY"
-            views={['year', 'month', 'day']}
-            slotProps={{
-              textField: {
-                size: 'small',
-              },
-            }}
-          />
-        </Box>
-
-        {/* Buttons */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
           <LoadingButton
             loading={isDownLoadingTemplate.value}
             variant="outlined"
@@ -273,24 +176,10 @@ const BiometricIntegrationScreen = () => {
             Download Sample File
           </LoadingButton>
 
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            onChange={handleFileChange}
-            style={{ display: 'none' }}
+          <AttendanceImportUpload
+            disabled={isDownLoadingTemplate.value}
+            onImported={setImportResults}
           />
-
-          <LoadingButton
-            loading={isUploadingFile.value}
-            variant="contained"
-            size="small"
-            startIcon={<Iconify icon="eva:upload-fill" />}
-            onClick={handleUploadClick}
-            sx={{ px: '32px' }}
-          >
-            Upload File
-          </LoadingButton>
         </Box>
       </Card>
 
@@ -330,7 +219,6 @@ const BiometricIntegrationScreen = () => {
       )}
 
       <CustomizableTable
-        isLoading={isPreviewing || isConfirming || isPreviewingFetching || isConfirmingFetching}
         noDataText={<>No Import Attendance Data Found </>}
         tableId="biometric-integration-table"
         tableTitle="Biometric attendance preview"
