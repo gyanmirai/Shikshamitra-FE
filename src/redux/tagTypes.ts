@@ -78,6 +78,7 @@ export const academicType = {
   lessonResource: 'LessonResource',
   lessonPlanSettings: 'LessonPlanSettings',
   lessonPlanAuditLog: 'LessonPlanAuditLog',
+  studentDiary: 'StudentDiary',
   aiLessonSuggestion: 'AiLessonSuggestion',
   lessonPlanReport: 'LessonPlanReport',
   teachingExecutionHealth: 'TeachingExecutionHealth',

@@ -66,7 +66,7 @@ const HISTORY_TAB = {
   icon: <Iconify icon={GlobalIcons.history} />,
 };
 const PROFILE_TABS = [...START_TABS, HISTORY_TAB];
-const MAIN_MODULES = ['attendance', 'academic', 'finance'];
+const MAIN_MODULES = ['attendance', 'academic', 'finance', 'remarks'];
 export function StudentProfileView({
   student,
   refetch,
