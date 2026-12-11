@@ -366,6 +366,7 @@ export default function CertificateHistoryTable({ studentId }: { studentId: stri
         maxWidth="sm"
         disableClose={busy || form.isSubmitting}
         guardUnsavedChanges={false}
+        formProps={{ noValidate: true }}
         onSubmit={(event) => {
           event.preventDefault();
           form.submitForm();

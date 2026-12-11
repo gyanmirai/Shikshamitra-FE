@@ -18,7 +18,7 @@ export function LeaveRequestActions({
 }: LeaveRequestActionsProps) {
   return (
     <AdaptiveThreeDotsActions
-      sx={{ justifyContent: 'flex-end' }}
+      sx={{ justifyContent: 'flex-start' }}
       moreLabel={`More actions for ${studentName}`}
       actions={[
         {

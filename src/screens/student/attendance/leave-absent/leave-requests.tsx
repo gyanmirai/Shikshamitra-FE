@@ -297,14 +297,14 @@ const LeaveAndAbsentScreen = ({
         label: 'Start date',
         filterType: 'date',
         minWidth: '120px',
-        align: 'right',
+        align: 'left',
       },
       {
         id: 'formattedEndDate',
         label: 'End date',
         filterType: 'date',
         minWidth: '120px',
-        align: 'right',
+        align: 'left',
         render(value, row) {
           return row.isHalfDay ? dayjs(row.leaveDate).format(formatStr.split.date) : value;
         },
@@ -314,7 +314,7 @@ const LeaveAndAbsentScreen = ({
         label: 'Total days',
         minWidth: '120px',
         filterType: 'number',
-        align: 'right',
+        align: 'left',
         render(value, row) {
           if (value === null || value === undefined || Number.isNaN(value)) return '-';
           const days = parseFloat(value);
@@ -348,7 +348,7 @@ const LeaveAndAbsentScreen = ({
         minWidth: 120,
         isSort: false,
         isFilter: false,
-        align: 'right',
+        align: 'left',
         render(value, row) {
           if (!canWrite || row.status !== EmployeeLeaveStatusType.Pending) return null;
           const student = row.studentName || 'student';
@@ -479,7 +479,7 @@ const LeaveAndAbsentScreen = ({
                 ? `No ${selectedStatus} leave requests match the selected column filters.`
                 : hasDomainFilters
                   ? `No ${selectedStatus} leave requests match these filters.`
-                  : `No ${selectedStatus} leave requests yet.`}{' '}
+                  : `No ${selectedStatus} leave requests yet.`}
             {(context.params.get('leaveSearch') || tableFilters.length || hasDomainFilters) && (
               <Button
                 size="small"
@@ -507,20 +507,22 @@ const LeaveAndAbsentScreen = ({
                     : 'Clear filters'}
               </Button>
             )}
-            {canWrite && !context.params.get('leaveSearch') && !tableFilters.length && (
-              <Button
-                size="small"
-                disabled={requiresMediumSelection}
-                onClick={() => {
-                  setEditingLeave(null);
-                  dialog.onTrue();
-                }}
-              >
-                Add leave request
-              </Button>
-            )}
           </>
         }
+        emptyAction={canWrite && !context.params.get('leaveSearch') && !tableFilters.length && !hasDomainFilters ? (
+          <Button
+            size="small"
+            variant="contained"
+            disabled={requiresMediumSelection}
+            startIcon={<Iconify icon="mdi:plus" />}
+            onClick={() => {
+              setEditingLeave(null);
+              dialog.onTrue();
+            }}
+          >
+            Add leave request
+          </Button>
+        ) : undefined}
         columns={columns}
         data={tableData || []}
         getRowAction={(row) => ({
@@ -1043,6 +1045,7 @@ const LeaveRequestForm = ({
                     color={values.isHalfDay ? 'primary' : 'inherit'}
                     size="small"
                     fullWidth
+                    sx={{ height: 40, minHeight: 40 }}
                     aria-pressed={values.isHalfDay}
                     onClick={() => {
                       setFieldValue('isHalfDay', !values.isHalfDay);

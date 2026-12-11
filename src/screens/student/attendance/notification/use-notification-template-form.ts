@@ -87,5 +87,10 @@ export function useNotificationTemplateForm({ identity, event, academicMediumId,
     form.resetForm({ values: templateValues(saved) });
   }
 
-  return { form, template, recipientKind, applySavedTemplate };
+  function resetForNewContext() {
+    setTemplate(undefined);
+    form.resetForm({ values: templateValues() });
+  }
+
+  return { form, template, recipientKind, applySavedTemplate, resetForNewContext };
 }

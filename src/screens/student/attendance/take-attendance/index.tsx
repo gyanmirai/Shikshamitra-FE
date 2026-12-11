@@ -249,7 +249,7 @@ function DailyAttendanceWorkspace({
         )}
         <Stack
           direction={{ xs: 'column', sm: 'row' }}
-          alignItems={{ xs: 'stretch', sm: 'flex-start' }}
+          alignItems={{ xs: 'stretch', sm: 'center' }}
           justifyContent="flex-end"
           spacing={1}
         >
