@@ -1,9 +1,5 @@
-import type { Medium } from 'src/types/school';
-import type { RootState } from 'src/redux/store';
-
 import { debounce } from 'lodash';
 import { useFormik } from 'formik';
-import { useSelector } from 'react-redux';
 import { useState, useCallback } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
 import { useGetRolesQuery } from 'src/redux/role/roleApi';
@@ -29,25 +25,16 @@ export const useNotificationTemplateForm = ({
   onClose,
   editData,
 }: UseNotificationTemplateFormProps) => {
-  const { currentMedium } = useSelector((state: RootState) => state.globalState);
   const [tag, setTag] = useState('');
 
   const [addNotificationTemplate, { isLoading: isAddLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useAddNotificationTemplateMutation,
-    params: { academicMediumId: (currentMedium as Medium)?.id },
-    options: {
-      skip: !(currentMedium as Medium)?.id,
-    },
   });
 
   const [updateNotificationTemplate, { isLoading: isUpdateLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useUpdateNotificationTemplateMutation,
-    params: { academicMediumId: (currentMedium as Medium)?.id },
-    options: {
-      skip: !(currentMedium as Medium)?.id,
-    },
   });
 
   const { data: roleOptions, isLoading: roleLoading } = useQueryAndMutation({
@@ -57,7 +44,7 @@ export const useNotificationTemplateForm = ({
 
   const handleSubmit = async (values: INotificationTemplateFormValues) => {
     try {
-      const academicMediumId = (currentMedium as Medium)?.id;
+      const academicMediumId = editData?.academicMediumId ?? undefined;
       const payloadData = mapTemplateFormToPayload(values, academicMediumId);
 
       if (editData) {
@@ -72,7 +59,6 @@ export const useNotificationTemplateForm = ({
         });
       } else {
         const payload = {
-          academicMediumId: (currentMedium as Medium).id,
           data: payloadData,
         };
         await addNotificationTemplate(payload).unwrap();

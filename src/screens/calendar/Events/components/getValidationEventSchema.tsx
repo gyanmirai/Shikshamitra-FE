@@ -5,8 +5,6 @@ import * as Yup from 'yup';
 import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
 import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
 
-import { isMeetingEventTypeName } from './buildEventPayload';
-
 dayjs.extend(isSameOrAfter);
 dayjs.extend(isSameOrBefore);
 
@@ -40,8 +38,8 @@ export const eventAnnouncementValidationSchema = (currentYear: any) => {
     //   .min(1, 'At least one division must be selected')
     //   .required('Divisions are required'),
 
-    startDate: Yup.mixed().when('typeName', {
-      is: (typeName: string) => !isMeetingEventTypeName(typeName),
+    startDate: Yup.mixed().when('isMeeting', {
+      is: (isMeeting: boolean) => !isMeeting,
       then: (schema) =>
         schema
           .required('Start Date-Time is required')
@@ -69,8 +67,8 @@ export const eventAnnouncementValidationSchema = (currentYear: any) => {
       otherwise: (schema) => schema.nullable(),
     }),
 
-    endDate: Yup.mixed().when('typeName', {
-      is: (typeName: string) => !isMeetingEventTypeName(typeName),
+    endDate: Yup.mixed().when('isMeeting', {
+      is: (isMeeting: boolean) => !isMeeting,
       then: (schema) =>
         schema
           .required('End Date-Time is required')
@@ -123,13 +121,13 @@ export const eventAnnouncementValidationSchema = (currentYear: any) => {
     createdOn: Yup.mixed().nullable(),
     status: Yup.number().required('Status is required'),
 
-    day: Yup.string().when('typeName', {
-      is: (typeName: string) => isMeetingEventTypeName(typeName),
+    day: Yup.string().when('isMeeting', {
+      is: (isMeeting: boolean) => isMeeting,
       then: (schema) => schema.required('Day is required'),
       otherwise: (schema) => schema.nullable(),
     }),
-    meetingDate: Yup.mixed().when('typeName', {
-      is: (typeName: string) => isMeetingEventTypeName(typeName),
+    meetingDate: Yup.mixed().when('isMeeting', {
+      is: (isMeeting: boolean) => isMeeting,
       then: (schema) =>
         schema
           .required('Meeting date is required')
@@ -150,8 +148,8 @@ export const eventAnnouncementValidationSchema = (currentYear: any) => {
 
       // eslint-disable-next-line func-names
       .test('start-before-end', 'Start Time must be before End Time', function (value) {
-        const { endTime, typeName } = this.parent;
-        if (isMeetingEventTypeName(typeName) && !value) {
+        const { endTime, isMeeting } = this.parent;
+        if (isMeeting && !value) {
           return this.createError({ message: 'Start Time is required' });
         }
         if (!value || !endTime) return true;
@@ -163,38 +161,36 @@ export const eventAnnouncementValidationSchema = (currentYear: any) => {
 
       // eslint-disable-next-line func-names
       .test('end-after-start', 'End Time must be after Start Time', function (value) {
-        const { startTime, typeName } = this.parent;
-        if (isMeetingEventTypeName(typeName) && !value) {
+        const { startTime, isMeeting } = this.parent;
+        if (isMeeting && !value) {
           return this.createError({ message: 'End Time is required' });
         }
         if (!value || !startTime) return true;
         // Compare times as HH:mm
         return (value as Dayjs).isAfter(startTime);
       }),
-    isRecurring: Yup.boolean().when('typeName', {
-      is: (typeName: string) => isMeetingEventTypeName(typeName),
+    isRecurring: Yup.boolean().when('isMeeting', {
+      is: (isMeeting: boolean) => isMeeting,
       then: (schema) => schema,
       otherwise: (schema) => schema.nullable(),
     }),
 
-    repeatFrequency: Yup.string().when(['typeName', 'isRecurring'], {
-      is: (typeName: string, isRecurring: boolean) =>
-        isMeetingEventTypeName(typeName) && isRecurring === true,
+    repeatFrequency: Yup.string().when(['isMeeting', 'isRecurring'], {
+      is: (isMeeting: boolean, isRecurring: boolean) => isMeeting && isRecurring === true,
       then: (schema) => schema.required('Repeat frequency is required'),
       otherwise: (schema) => schema.nullable(),
     }),
 
-    repeatUntil: Yup.mixed().when(['typeName', 'isRecurring'], {
-      is: (typeName: string, isRecurring: boolean) =>
-        isMeetingEventTypeName(typeName) && isRecurring === true,
+    repeatUntil: Yup.mixed().when(['isMeeting', 'isRecurring'], {
+      is: (isMeeting: boolean, isRecurring: boolean) => isMeeting && isRecurring === true,
       then: (schema) => schema.required('Repeat until date is required'),
       otherwise: (schema) => schema.nullable(),
     }),
 
     // Custom recurrence validation
-    customInterval: Yup.string().when(['typeName', 'isRecurring', 'repeatFrequency'], {
-      is: (typeName: string, isRecurring: boolean, repeatFrequency: string) =>
-        isMeetingEventTypeName(typeName) && isRecurring && repeatFrequency === 'Custom',
+    customInterval: Yup.string().when(['isMeeting', 'isRecurring', 'repeatFrequency'], {
+      is: (isMeeting: boolean, isRecurring: boolean, repeatFrequency: string) =>
+        isMeeting && isRecurring && repeatFrequency === 'Custom',
       then: (schema) =>
         schema
           .oneOf(['days', 'weeks', 'months'], 'Invalid interval type')
@@ -202,40 +198,39 @@ export const eventAnnouncementValidationSchema = (currentYear: any) => {
       otherwise: (schema) => schema.nullable(),
     }),
 
-    customIntervalCount: Yup.number().when(['typeName', 'isRecurring', 'repeatFrequency'], {
-      is: (typeName: string, isRecurring: boolean, repeatFrequency: string) =>
-        isMeetingEventTypeName(typeName) && isRecurring && repeatFrequency === 'Custom',
+    customIntervalCount: Yup.number().when(['isMeeting', 'isRecurring', 'repeatFrequency'], {
+      is: (isMeeting: boolean, isRecurring: boolean, repeatFrequency: string) =>
+        isMeeting && isRecurring && repeatFrequency === 'Custom',
       then: (schema) =>
         schema.required('Interval count is required').min(1, 'Interval must be at least 1'),
       otherwise: (schema) => schema.nullable(),
     }),
 
-    customDays: Yup.array().when(['typeName', 'isRecurring', 'repeatFrequency', 'customInterval'], {
-      is: (
-        typeName: string,
-        isRecurring: boolean,
-        repeatFrequency: string,
-        customInterval: string
-      ) =>
-        isMeetingEventTypeName(typeName) &&
-        isRecurring &&
-        repeatFrequency === 'Custom' &&
-        customInterval === 'weeks',
-      then: (schema) =>
-        schema
-          .of(
-            Yup.string().oneOf([
-              'Monday',
-              'Tuesday',
-              'Wednesday',
-              'Thursday',
-              'Friday',
-              'Saturday',
-              'Sunday',
-            ])
-          )
-          .min(1, 'At least one day must be selected'),
-      otherwise: (schema) => schema.nullable(),
-    }),
+    customDays: Yup.array().when(
+      ['isMeeting', 'isRecurring', 'repeatFrequency', 'customInterval'],
+      {
+        is: (
+          isMeeting: boolean,
+          isRecurring: boolean,
+          repeatFrequency: string,
+          customInterval: string
+        ) => isMeeting && isRecurring && repeatFrequency === 'Custom' && customInterval === 'weeks',
+        then: (schema) =>
+          schema
+            .of(
+              Yup.string().oneOf([
+                'Monday',
+                'Tuesday',
+                'Wednesday',
+                'Thursday',
+                'Friday',
+                'Saturday',
+                'Sunday',
+              ])
+            )
+            .min(1, 'At least one day must be selected'),
+        otherwise: (schema) => schema.nullable(),
+      }
+    ),
   });
 };

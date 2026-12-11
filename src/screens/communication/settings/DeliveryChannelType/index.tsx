@@ -98,6 +98,7 @@ const DeliveryChannelTypeCreation = () => {
         action={
           <Button
             onClick={() => addDialog.onTrue()}
+            aria-label="Add Provider Setting"
             size="small"
             startIcon={<Add />}
             variant="contained"

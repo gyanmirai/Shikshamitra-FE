@@ -13,7 +13,12 @@ import FinancePolicyDrawerHeader from 'src/screens/finance/policies/components/F
 
 const columns: IColumn[] = [
   { id: 'name', label: 'Expense', minWidth: 165, rowHeader: true },
-  { id: 'sourceReference', label: 'Cash source', minWidth: 145 },
+  {
+    id: 'sourceReference',
+    label: 'Cash sources',
+    minWidth: 145,
+    render: (_, row) => row.sourceReference ?? 'No linked source',
+  },
   {
     id: 'paymentDate',
     label: 'Paid at',
@@ -57,7 +62,7 @@ export default function CashExpensesDrawer({
       <FinancePolicyDrawerHeader
         title="Cash expenses"
         titleId="cash-expenses-title"
-        helpText="Cash expenses for the current filters. An expense funded by several cash sources shows the amount used from each source."
+        helpText="Each row shows one cash expense or paid cash refund. When several receipts funded a payment, their references appear together."
         onClose={onClose}
       />
       <Box sx={{ flex: 1, minHeight: 0, p: { xs: 1, sm: 2 } }}>

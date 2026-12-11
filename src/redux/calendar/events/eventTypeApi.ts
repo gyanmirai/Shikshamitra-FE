@@ -5,9 +5,10 @@ import { calendarModuleApi } from '../calendarApi';
 export const eventTypeOptionsApi = calendarModuleApi.injectEndpoints({
   endpoints: (builder) => ({
     getEventTypeOptions: builder.query({
-      query: () => ({
+      query: (params) => ({
         url: '/calendar/event-types',
         method: 'GET',
+        params,
       }),
       providesTags: [calendarModuleType.eventTypeOptions],
     }),

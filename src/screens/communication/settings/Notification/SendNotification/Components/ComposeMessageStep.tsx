@@ -4,11 +4,10 @@ import type { FormikProps } from 'formik';
 
 import React from 'react';
 import { Editor } from 'src/components/editor';
-import CustomSelect from 'src/components/custom-select';
-import { ImportanceLevel } from 'src/enums/importance-level';
 import { Grid, TextField, Autocomplete } from '@mui/material';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { SectionCard } from 'src/screens/hr/employee/employee-form-fields/InformationFields';
+import CommunicationPrioritySelect from 'src/screens/communication/components/CommunicationPrioritySelect';
 
 import MessagePreview from './MessagePreview';
 import SelectedMembersSummary from './SelectedMembersSummary';
@@ -24,8 +23,26 @@ import type { INotificationSendSchema } from './type';
  * - Layout management for editor and preview
  */
 const ComposeMessageStep = ({ formik }: { formik: FormikProps<INotificationSendSchema> }) => {
-  const { templateData, isTemplatesLoading, handleEditorChange, handleTemplateChange } =
-    useComposeMessageStep(formik);
+  const {
+    templateData,
+    isTemplatesLoading,
+    handleEditorChange,
+    handleTemplateChange,
+    activePriorities,
+    loadingPriorities,
+    priorityLookupFailed,
+    applyPriority,
+  } = useComposeMessageStep(formik);
+  const {selectedTemplate} = formik.values;
+  const priorityError =
+    formik.touched.selectedTemplate?.priorityId && formik.errors.selectedTemplate?.priorityId;
+  const priority = selectedTemplate.priorityId
+    ? {
+        id: selectedTemplate.priorityId,
+        name: selectedTemplate.priorityName || 'Saved priority',
+        badgeColor: selectedTemplate.priorityBadgeColor,
+      }
+    : null;
 
   return (
     <Grid container spacing={2}>
@@ -73,36 +90,18 @@ const ComposeMessageStep = ({ formik }: { formik: FormikProps<INotificationSendS
                 </Grid>
 
                 <Grid size={{ xs: 12, md: 6 }}>
-                  <CustomSelect
-                    label="Importance Level *"
-                    options={[
-                      { levelName: ImportanceLevel.NORMAL, label: 'Normal' },
-                      { levelName: ImportanceLevel.URGENT, label: 'Urgent' },
-                      { levelName: ImportanceLevel.CRITICAL, label: 'Critical' },
-                    ]}
-                    value={formik.values.selectedTemplate?.importance_level}
-                    onChange={(val) =>
-                      formik.setFieldValue('selectedTemplate.importance_level', val as string)
-                    }
-                    valueKey="levelName"
-                    labelKey="label"
-                    formControlProps={{ fullWidth: true }}
-                    inputProps={{ 'aria-label': 'Importance Level' }}
-                    SelectDisplayProps={
-                      {
-                        'data-testid': 'importance-level-select',
-                      } as React.HTMLAttributes<HTMLDivElement> & { 'data-testid': string }
-                    }
-                    error={
-                      formik.touched.selectedTemplate?.importance_level &&
-                      Boolean(formik.errors.selectedTemplate?.importance_level)
-                    }
+                  <CommunicationPrioritySelect
+                    options={activePriorities ?? []}
+                    value={priority}
+                    onChange={applyPriority}
+                    onBlur={() => formik.setFieldTouched('selectedTemplate.priorityId', true)}
+                    loading={loadingPriorities}
+                    error={Boolean(priorityError || priorityLookupFailed)}
                     helperText={
-                      formik.touched.selectedTemplate?.importance_level &&
-                      formik.errors.selectedTemplate?.importance_level
-                        ? (formik.errors.selectedTemplate?.importance_level as string)
-                        : undefined
+                      priorityError ||
+                      (priorityLookupFailed ? 'Could not load priorities.' : undefined)
                     }
+                    testId="importance-level-select"
                   />
                 </Grid>
 

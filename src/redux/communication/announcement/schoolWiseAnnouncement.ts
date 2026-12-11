@@ -1,7 +1,11 @@
+import type { PriorityBadgeColor } from '../setting/catalogSettingsApi';
+
 import { communicationType } from 'src/redux/tagTypes';
+import { priorityBadgeColors } from 'src/utils/communication-priority-colors';
 
 import { communicationApi } from '../communicationApi';
-import { channelLabel } from '../communicationMappers';
+import { CommunicationImportanceLevel } from '../communicationTypes';
+import { channelLabel, importanceValue } from '../communicationMappers';
 
 const mapCampaignStatusToAnnouncementStatus = (status: number) => {
   if (status >= 6) {
@@ -17,18 +21,28 @@ const mapCampaignStatusToAnnouncementStatus = (status: number) => {
 
 const mapCampaignToAnnouncement = (campaign: any) => {
   const status = mapCampaignStatusToAnnouncementStatus(campaign.status);
+  const priorityName =
+    campaign.priorityName ||
+    CommunicationImportanceLevel[importanceValue(campaign.importanceLevel)];
+  const badgeColor = campaign.priorityBadgeColor as PriorityBadgeColor | null;
 
   return {
     id: campaign.id,
     title: campaign.title,
     description: campaign.body || campaign.description || '',
     audience: [
-      {
-        value: 'recipients',
-        label: `${campaign.recipientCount || campaign.eligibleRecipientCount || 0} recipients`,
-        name: `${campaign.recipientCount || campaign.eligibleRecipientCount || 0} recipients`,
-        color: '#1976d2',
-      },
+      ...(campaign.audienceDefinition?.studentIds ?? []).map((id: string) => ({
+        kind: 'student',
+        value: id,
+        label: 'Student',
+        name: 'Student',
+      })),
+      ...(campaign.audienceDefinition?.groupIds ?? []).map((id: string) => ({
+        kind: 'group',
+        value: id,
+        label: 'Group',
+        name: 'Group',
+      })),
     ],
     startDate: campaign.scheduledAt || campaign.creationTime,
     endDate: campaign.scheduledAt || campaign.creationTime,
@@ -39,14 +53,20 @@ const mapCampaignToAnnouncement = (campaign: any) => {
     type: [
       {
         id: campaign.announcementTypeId,
-        announcementType: campaign.campaignType || 'Announcement',
+        announcementType: campaign.announcementTypeName || campaign.campaignType || 'Announcement',
         color: '#1976d2',
       },
     ],
     durationUnit: '',
     duration: campaign.scheduledAt ? 'Scheduled' : 'Immediate',
     attachment: campaign.attachments || [],
-    importance_level: campaign.importanceLevel,
+    importance_level: {
+      levelName: priorityName,
+      description: priorityName,
+      color: priorityBadgeColors[badgeColor ?? 'neutral'],
+    },
+    priorityId: campaign.priorityId,
+    priorityBadgeColor: badgeColor,
     link: campaign.linkUrl || '',
     notification_preferences: (campaign.channels || []).map(channelLabel),
     isAllowAcknoledgement: campaign.requiresAcknowledgement,
@@ -73,22 +93,24 @@ export const schoolWiseAnnouncementApi = communicationApi.injectEndpoints({
       providesTags: [communicationType.schoolWiseAnnouncement],
     }),
     addAnnouncement: builder.mutation({
-      query: ({ academicMediumId, data }) => ({
+      query: ({ academicYearId, academicMediumId, data }) => ({
         url: '/announcements',
         method: 'POST',
         body: data,
         params: {
+          academicYearId,
           academicMediumId,
         },
       }),
       invalidatesTags: [communicationType.schoolWiseAnnouncement],
     }),
     updateAnnouncement: builder.mutation({
-      query: ({ academicMediumId, data }) => ({
+      query: ({ academicYearId, academicMediumId, data }) => ({
         url: '/announcements',
         method: 'PUT',
         body: data,
         params: {
+          academicYearId,
           academicMediumId,
         },
       }),
@@ -101,6 +123,7 @@ export const schoolWiseAnnouncementApi = communicationApi.injectEndpoints({
           url: `/announcements/${id}`,
           method: 'DELETE',
           params: {
+            academicYearId: typeof arg === 'string' ? undefined : arg?.academicYearId,
             academicMediumId: typeof arg === 'string' ? undefined : arg?.academicMediumId,
           },
         };
@@ -108,10 +131,11 @@ export const schoolWiseAnnouncementApi = communicationApi.injectEndpoints({
       invalidatesTags: [communicationType.schoolWiseAnnouncement],
     }),
     getAnnouncementById: builder.query({
-      query: ({ academicMediumId, id }) => ({
+      query: ({ academicYearId, academicMediumId, id }) => ({
         url: `/announcements/${id}`,
         method: 'GET',
         params: {
+          academicYearId,
           academicMediumId,
         },
       }),
@@ -124,6 +148,7 @@ export const schoolWiseAnnouncementApi = communicationApi.injectEndpoints({
           url: `/announcements/${id}/publish`,
           method: 'PUT',
           params: {
+            academicYearId: typeof arg === 'string' ? undefined : arg?.academicYearId,
             academicMediumId: typeof arg === 'string' ? undefined : arg?.academicMediumId,
           },
         };

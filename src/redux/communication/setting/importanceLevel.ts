@@ -12,8 +12,9 @@ export const importanceLevelOptionsApi = communicationApi.injectEndpoints({
       providesTags: [communicationType.importanceLevelOptions],
     }),
     getSentNotificationHistory: builder.query({
-      query: () => ({
+      query: (params?: { academicYearId: string }) => ({
         url: '/sentNotificationData',
+        params,
         method: 'GET',
       }),
       providesTags: [communicationType.sentNotificationHistory],

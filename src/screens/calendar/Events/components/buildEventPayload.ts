@@ -5,6 +5,9 @@ export const isMeetingEventTypeName = (typeName?: string | null) => {
   return normalized === 'meeting' || normalized === 'meeting event';
 };
 
+export const resolveMeetingEventType = (typeName?: string | null, isMeeting?: boolean) =>
+  isMeeting ?? isMeetingEventTypeName(typeName);
+
 export const serializeFileValue = (value: any): string => {
   if (!value) return '';
   if (typeof value === 'string') return value;
@@ -25,7 +28,7 @@ const toTimeString = (value: any, fallback: dayjs.Dayjs) =>
   value && dayjs(value).isValid() ? dayjs(value).format('HH:mm') : fallback.format('HH:mm');
 
 export const buildEventPayload = (values: any, academicYearId: string) => {
-  const isMeetingEvent = isMeetingEventTypeName(values.typeName);
+  const isMeetingEvent = resolveMeetingEventType(values.typeName, values.isMeeting);
   const payload: any = {
     academicYearId,
     title: values.title,

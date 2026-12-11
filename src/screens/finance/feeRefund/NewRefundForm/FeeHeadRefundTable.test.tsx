@@ -160,6 +160,88 @@ describe('refund allocation policy limits', () => {
     expect(screen.queryByText('How to create a refund request')).not.toBeInTheDocument();
   });
 
+  it('redistributes a capped share and retains the source allocation and receipt IDs', () => {
+    const [first, second] = mocks.eligibility.currentData.feeHeads[0].months;
+    Object.assign(first, { refundable: 10, sourceReceiptId: 'receipt-1' });
+    Object.assign(second, { sourceReceiptId: 'receipt-2' });
+    const values = formik();
+    values.values.refundType = 'partial';
+    values.values.feeHeadRefunds = [];
+    render(<FeeHeadRefundTable formik={values} compact />);
+
+    fireEvent.change(screen.getByLabelText('Total refund amount across fee heads'), {
+      target: { value: '45.01' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Distribute across fee heads' }));
+
+    expect(mocks.setFieldValue).toHaveBeenLastCalledWith('feeHeadRefunds', [
+      {
+        feeHeadId: 'transport',
+        months: [
+          expect.objectContaining({
+            sourceAllocationId: 'allocation-1',
+            sourceReceiptId: 'receipt-1',
+            amount: '10',
+          }),
+          expect.objectContaining({
+            sourceAllocationId: 'allocation-2',
+            sourceReceiptId: 'receipt-2',
+            amount: '35.01',
+          }),
+        ],
+      },
+    ]);
+  });
+
+  it('requires choosing a payment account before distributing over mixed sources', () => {
+    const [first, second] = mocks.eligibility.currentData.feeHeads[0].months;
+    first.sourceReceiptId = 'receipt-1';
+    second.sourceReceiptId = 'receipt-2';
+    mocks.eligibility.currentData.receipts = [
+      { receiptId: 'receipt-1' },
+      { receiptId: 'receipt-2', financeFeeAccountId: 'account' },
+    ];
+    const values = formik();
+    values.values.refundType = 'partial';
+    values.values.feeHeadRefunds = [];
+    const { rerender } = render(<FeeHeadRefundTable formik={values} compact />);
+    fireEvent.change(screen.getByLabelText('Total refund amount across fee heads'), {
+      target: { value: '40' },
+    });
+    const apply = screen.getByRole('button', { name: 'Distribute across fee heads' });
+    fireEvent.click(apply);
+    expect(
+      screen.getByText('Select an installment from the payment account to refund first.')
+    ).toBeVisible();
+    expect(mocks.setFieldValue).not.toHaveBeenCalled();
+
+    values.values.feeHeadRefunds = [{ feeHeadId: 'transport', months: [second] }];
+    rerender(<FeeHeadRefundTable formik={values} compact />);
+    fireEvent.click(apply);
+    expect(mocks.setFieldValue).toHaveBeenLastCalledWith('feeHeadRefunds', [
+      {
+        feeHeadId: 'transport',
+        months: [expect.objectContaining({ sourceAllocationId: 'allocation-2', amount: '40' })],
+      },
+    ]);
+  });
+
+  it('keeps the draft intact when the total exceeds the policy maximum', () => {
+    const values = formik();
+    values.values.refundType = 'partial';
+    render(<FeeHeadRefundTable formik={values} compact />);
+
+    fireEvent.change(screen.getByLabelText('Total refund amount across fee heads'), {
+      target: { value: '110' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Distribute across fee heads' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The request total exceeds the maximum refundable amount.'
+    );
+    expect(mocks.setFieldValue).not.toHaveBeenCalled();
+  });
+
   it('preserves entered amounts while the current student eligibility is loading', () => {
     mocks.eligibility.data = mocks.eligibility.currentData;
     mocks.eligibility.currentData = undefined;

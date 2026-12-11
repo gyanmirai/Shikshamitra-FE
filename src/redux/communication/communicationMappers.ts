@@ -111,9 +111,11 @@ export function importanceValue(value: unknown): CommunicationImportanceLevel {
       : String(value ?? '');
 
   switch (normalized.toLowerCase()) {
+    case '1':
     case 'urgent':
     case 'high':
       return CommunicationImportanceLevel.Urgent;
+    case '2':
     case 'critical':
       return CommunicationImportanceLevel.Critical;
     default:
@@ -127,27 +129,34 @@ function selectedMembers(values: INotificationSendSchema): IAudienceMember[] {
 
 export function mapNotificationDraftPayload(values: INotificationSendSchema) {
   const template = values.selectedTemplate || {};
-  const members = selectedMembers(values).map((member: any) => {
-    const recipient = {
-      name: member.name,
-      email: member.email,
-      contactNumber: member.contactNumber || member.contactNo,
-      mobileNumber: member.mobileNumber || member.contactNumber || member.contactNo,
-      type: member.type || member.role || 'ParentGuardian',
-    } as Record<string, unknown>;
+  const selected = selectedMembers(values);
+  const studentIds = selected
+    .filter((member) => member.type === 'AcademicStudent')
+    .map((member) => member.id);
+  const members = selected
+    .filter((member) => member.type !== 'AcademicStudent')
+    .map((member: any) => {
+      const recipient = {
+        name: member.name,
+        email: member.email,
+        contactNumber: member.contactNumber || member.contactNo,
+        mobileNumber: member.mobileNumber || member.contactNumber || member.contactNo,
+        type: member.type || member.role || 'ParentGuardian',
+      } as Record<string, unknown>;
 
-    if (isGuid(member.id)) {
-      recipient.id = member.id;
-    }
+      if (isGuid(member.id)) {
+        recipient.id = member.id;
+      }
 
-    return recipient;
-  });
+      return recipient;
+    });
 
   return {
     title: template.subject || template.templateName || 'Notification draft',
     subject: template.subject || template.templateName || 'Notification',
     message: template.message || '',
     languageCode: 'en',
+    ...(studentIds.length ? { studentIds } : {}),
     members,
     selectedTemplate: {
       id: isGuid(template.id) ? template.id : undefined,
@@ -155,7 +164,11 @@ export function mapNotificationDraftPayload(values: INotificationSendSchema) {
       subject: template.subject,
       message: template.message,
     },
-    importance_level: template.importance_level,
+    ...(template.priorityId
+      ? { priorityId: template.priorityId }
+      : template.importance_level !== '' && template.importance_level != null
+        ? { importance_level: template.importance_level }
+        : {}),
   };
 }
 
@@ -174,6 +187,7 @@ export function mapNotificationMessagePayload(values: INotificationSendSchema) {
   return {
     subject: template.subject,
     message: template.message,
+    ...(template.priorityId ? { priorityId: template.priorityId } : {}),
     selectedTemplate: {
       id: isGuid(template.id) ? template.id : undefined,
       templateName: template.templateName,
@@ -213,8 +227,10 @@ export function mapTemplateFormToPayload(
 export function isMetaWhatsAppProvider(
   provider: Pick<ProviderSettingFormValues, 'channel' | 'providerName'>
 ) {
-  return provider.channel === CommunicationChannelType.WhatsApp &&
-    provider.providerName.trim().toLowerCase() === 'meta whatsapp cloud api';
+  return (
+    provider.channel === CommunicationChannelType.WhatsApp &&
+    provider.providerName.trim().toLowerCase() === 'meta whatsapp cloud api'
+  );
 }
 
 export function isMetaWhatsAppAccountId(value: unknown): value is string {
@@ -226,9 +242,12 @@ function readMetaWhatsAppAccount(setting?: ChannelProviderSettingDto | null) {
 
   try {
     const account = JSON.parse(setting.configurationJson);
-    if (account?.schemaVersion !== 1 ||
+    if (
+      account?.schemaVersion !== 1 ||
       !isMetaWhatsAppAccountId(account.businessAccountId) ||
-      !isMetaWhatsAppAccountId(account.phoneNumberId)) return undefined;
+      !isMetaWhatsAppAccountId(account.phoneNumberId)
+    )
+      return undefined;
     return { businessAccountId: account.businessAccountId, phoneNumberId: account.phoneNumberId };
   } catch {
     return undefined;
@@ -263,13 +282,18 @@ export function mapProviderFormToPayload(
 ) {
   const metaProvider = isMetaWhatsAppProvider(values);
   const providerName = values.providerName.trim();
-  const sameProvider = saved?.channel === values.channel &&
+  const sameProvider =
+    saved?.channel === values.channel &&
     saved.providerName.trim().toLowerCase() === providerName.toLowerCase();
   const businessAccountId = values.businessAccountId.trim();
   const phoneNumberId = values.phoneNumberId.trim();
-  let configurationJson = sameProvider ? saved.configurationJson ?? null : null;
+  let configurationJson = sameProvider ? (saved.configurationJson ?? null) : null;
 
-  if (metaProvider && isMetaWhatsAppAccountId(businessAccountId) && isMetaWhatsAppAccountId(phoneNumberId)) {
+  if (
+    metaProvider &&
+    isMetaWhatsAppAccountId(businessAccountId) &&
+    isMetaWhatsAppAccountId(phoneNumberId)
+  ) {
     configurationJson = JSON.stringify({ schemaVersion: 1, businessAccountId, phoneNumberId });
   }
 
@@ -285,7 +309,8 @@ export function mapProviderFormToPayload(
     dailyQuota: values.dailyQuota ? Number(values.dailyQuota) : null,
     monthlyQuota: values.monthlyQuota ? Number(values.monthlyQuota) : null,
     configurationJson,
-    secretReference: (metaProvider ? values.secretReference.trim() : values.secretReference) || null,
+    secretReference:
+      (metaProvider ? values.secretReference.trim() : values.secretReference) || null,
     status: values.status,
   };
 }

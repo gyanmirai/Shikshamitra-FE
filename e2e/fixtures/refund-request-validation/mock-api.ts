@@ -17,11 +17,12 @@ async function callLiveApi(path: string, body?: unknown) {
 }
 let liveContext: any;
 export const getLiveContext = () => liveContext;
+export const formattedStudentGrNumber = 'GR-00029';
 const eligibility = {
   totalPaid: 6000,
   totalRefundable: 6000,
   allowPartialRefund: false,
-  allowedPayoutMethods: ['Cash'],
+  allowedPayoutMethods: ['Cash', 'Cheque'],
   defaultExpenseCategoryId: 'synthetic-expense',
   defaultPayingBankAccountId: 'synthetic-bank',
   feeHeads: ['FH1', 'FH2'].map((feeHeadId) => ({
@@ -197,7 +198,8 @@ export const refundDetail = {
   id: 'refund-1',
   studentId: 'student',
   studentName: 'Synthetic Student',
-  studentGrNo: 1001,
+  studentGrNo: null,
+  studentGrNumber: formattedStudentGrNumber,
   studentRollNo: 5,
   standardName: 'VIII',
   divisionName: 'A',

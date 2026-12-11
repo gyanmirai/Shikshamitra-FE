@@ -129,6 +129,7 @@ export interface CommunicationCampaignDto {
   subject?: string | null;
   body: string;
   importanceLevel: CommunicationImportanceLevel;
+  priorityName?: string | null;
   status: CommunicationCampaignStatus;
   approvalRequired: boolean;
   templateId?: string | null;

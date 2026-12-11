@@ -84,6 +84,7 @@ export const GlobalIcons = {
   reject: 'fluent:text-change-reject-24-filled',
   lockIcon: 'mdi:lock-outline',
   archive: 'mdi:archive',
+  restore: 'solar:restart-bold',
   printer: 'mdi:printer',
   question: 'mdi:question-mark-circle-outline',
   report: 'streamline-plump:file-report-solid',

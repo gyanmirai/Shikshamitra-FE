@@ -61,8 +61,12 @@ const isStudentPermission = (name: NodePermissionName) =>
     STUDENT_PERMISSION_PREFIXES.some((prefix) => permissionName.startsWith(prefix))
   );
 
+const COMMUNICATION_CATALOG_SETTINGS =
+  /^Communication\.Settings\.(AnnouncementType|EventType|HolidayType|Priority)$/;
+
 export const getPermissionActionLabel = (name: NodePermissionName, action: PermissionType) => {
-  if (isStudentPermission(name) && action === 'Add') return 'Add/Update';
+  if (action === 'Add' && (isStudentPermission(name) ||
+    COMMUNICATION_CATALOG_SETTINGS.test(getActionPermissionBase(name)))) return 'Add/Update';
   return action === 'ChangeStatus' ? 'Change Status' : action;
 };
 

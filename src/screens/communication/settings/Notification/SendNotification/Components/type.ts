@@ -1,4 +1,5 @@
 import type { ImportanceLevel } from 'src/enums/importance-level';
+import type { PriorityBadgeColor } from 'src/redux/communication/setting/catalogSettingsApi';
 
 // Notification Template
 export interface INotificationTemplate {
@@ -8,7 +9,10 @@ export interface INotificationTemplate {
   targetRole: string;
   subject: string;
   message: string;
-  importance_level: ImportanceLevel | string;
+  importance_level: ImportanceLevel | string | number;
+  priorityId?: string | null;
+  priorityName?: string | null;
+  priorityBadgeColor?: PriorityBadgeColor | null;
 }
 
 // Audience Scope

@@ -38,6 +38,11 @@ export function buildFeeCollectionStudentFeeDetailsUrl(arg: StudentIdArg | undef
 
 // ─── V2 DTO Types (mirroring backend contracts) ──────────────────────────────
 
+export interface RefundedChargeSummary {
+  name: string;
+  amount: number;
+}
+
 export interface FeeCollectionSummaryItem {
   studentId: string | null;
   financeFeeAccountId?: string | null;
@@ -54,6 +59,9 @@ export interface FeeCollectionSummaryItem {
   totalCharges: number;
   /** Missing only for older/cached API responses; unavailable must not be displayed as zero. */
   paidCharges?: number | null;
+  /** Completed charge and late-fee refunds, net of reversals. */
+  refundChargeAmount?: number | null;
+  refundedCharges?: RefundedChargeSummary[];
   pendingCharges: number;
   totalConcessionAmount: number;
   isFeeStructureAssigned: boolean;

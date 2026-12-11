@@ -29,6 +29,13 @@ export interface IEvent {
  * @property {string} eventOrganizer - Name of the event organizer
  * @property {string} eventBudget - Budget allocated for the event
  */
+export interface EventTypeOption {
+  id?: string;
+  name?: string;
+  isDefault?: boolean;
+  isMeeting?: boolean;
+}
+
 export interface IEventAnnouncement {
   id: string;
   title: string;
@@ -48,9 +55,7 @@ export interface IEventAnnouncement {
   status: number;
   type: string;
   attachment:
-    | File
-    | { name: string; url?: string; base64?: string; size?: number; type?: string }
-    | null;
+    File | { name: string; url?: string; base64?: string; size?: number; type?: string } | null;
   poster?: string | null;
   link: string;
   active?: number;
@@ -58,7 +63,7 @@ export interface IEventAnnouncement {
   mode?: number | string;
   onlineLink?: string;
   venue?: string;
-  eventType?: { id?: string; name?: string };
+  eventType?: EventTypeOption;
   recurrenceSummary: string;
 
   // recurrence

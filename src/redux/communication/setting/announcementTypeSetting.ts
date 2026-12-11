@@ -5,11 +5,12 @@ import { communicationApi } from '../communicationApi';
 export const announcementTypeOptionsApi = communicationApi.injectEndpoints({
   endpoints: (builder) => ({
     getAnnouncementTypeOptions: builder.query({
-      query: ({ academicMediumId }) => ({
+      query: ({ academicMediumId, maxResultCount }) => ({
         url: '/announcement-types',
         method: 'GET',
         params: {
           academicMediumId,
+          maxResultCount,
         },
       }),
       providesTags: [communicationType.announcementTypeOptions],

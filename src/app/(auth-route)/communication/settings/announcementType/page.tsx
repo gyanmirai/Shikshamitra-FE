@@ -1,6 +1,5 @@
-import React from 'react';
-import AnnouncementTypeCreation from 'src/screens/communication/settings/AnnouncementType';
+import CommunicationSettingPage from 'src/screens/communication/settings/CommunicationSetting';
 
-const page = () => <AnnouncementTypeCreation />;
-
-export default page;
+export default function Page() {
+  return <CommunicationSettingPage kind="announcement-types" />;
+}

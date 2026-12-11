@@ -1,4 +1,4 @@
-import type { CashDetail } from 'src/redux/finance/cashManagementApi';
+import type { CashDetail, CashExpenseRow } from 'src/redux/finance/cashManagementApi';
 
 import { tagTypes } from 'src/redux/tagTypes';
 import { createApi } from '@reduxjs/toolkit/query/react';
@@ -47,6 +47,25 @@ if (new URLSearchParams(window.location.search).has('legacy'))
     canApprove: false,
     canDeposit: true,
   });
+const refundRegister = new URLSearchParams(window.location.search).has('refundRegister');
+const registerFixtures: CashExpenseRow[] = refundRegister
+  ? [
+      {
+        id: 'split-expense',
+        name: 'New benches',
+        amount: 1000,
+        paymentDate: '2026-10-21T11:00:00+05:30',
+        sourceReference: 'CASH-2026-0001, CASH-2026-0002',
+      },
+      ...[4723, 2000, 4300].map((amount) => ({
+        id: `refund-${amount}`,
+        name: `Refund voucher ${amount}`,
+        amount,
+        paymentDate: '2026-10-21T10:00:00+05:30',
+        sourceReference: null,
+      })),
+    ]
+  : [];
 let version = 1;
 const completed = new Map<string, unknown>();
 const invalid = (detail: string, code = 'Finance:CashManagement:InvalidAmount') => ({
@@ -119,15 +138,13 @@ export const api = createApi({
         );
       };
       const visible = matches && inPeriod(row.collectedAt);
+      const items = matches
+        ? [
+            ...row.expenses.map((expense) => ({ ...expense, sourceReference: row.reference })),
+            ...registerFixtures,
+          ].filter((expense) => inPeriod(expense.paymentDate))
+        : [];
       if (url.endsWith('/expenses')) {
-        const items = matches
-          ? row.expenses
-              .filter((expense) => inPeriod(expense.paymentDate))
-              .map((expense) => ({
-                ...expense,
-                sourceReference: row.reference,
-              }))
-          : [];
         const skip = (params.page - 1) * params.pageSize;
         return {
           data: { items: items.slice(skip, skip + params.pageSize), totalCount: items.length },
@@ -138,11 +155,7 @@ export const api = createApi({
           availableCash: row.remainingAmount,
           activitySummary: {
             collected: matches && inPeriod(row.collectedAt) ? row.amount : 0,
-            spent: matches
-              ? row.expenses
-                  .filter((expense) => inPeriod(expense.paymentDate))
-                  .reduce((sum, expense) => sum + expense.amount, 0)
-              : 0,
+            spent: items.reduce((sum, expense) => sum + expense.amount, 0),
             deposited: matches
               ? row.deposits
                   .filter((deposit) => inPeriod(deposit.creditDate))

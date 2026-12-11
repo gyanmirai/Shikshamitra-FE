@@ -10,7 +10,7 @@ import securityModule from 'src/constants/security-menu';
 import calendarModule from 'src/constants/calendar-menu';
 import transportModule from 'src/constants/transport-menu';
 import resourceManagement from 'src/constants/resource-menu';
-import communicationModule from 'src/constants/comminication-menu';
+import communicationModule, { communicationSecurityModule } from 'src/constants/comminication-menu';
 import securityGuardModule from 'src/constants/security-gaurd-menu';
 import studentModule, { defaultModulePermissionName } from 'src/constants/student-menu';
 import instituteSetupModule, { instituteSetupPaths } from 'src/constants/institute-setup';
@@ -97,7 +97,7 @@ export const settingMenu = {
   permissionName: `${defaultModulePermissionName}InstituteSetup`,
 };
 
-export const navData = (visibility: boolean[]) => [
+export const navData = (visibility: boolean[], forSecurity = false) => [
   {
     items: [
       {
@@ -162,7 +162,9 @@ export const navData = (visibility: boolean[]) => [
         shortcutKey: 'Alt+C',
         shortcutKeyName: 'Alt+C',
         visibility: visibility[6],
-        submodule: communicationModule[communicationPath].flatMap((list) => list.items),
+        submodule: (forSecurity ? communicationSecurityModule : communicationModule)[
+          communicationPath
+        ].flatMap((list) => list.items),
         permissionName: `${defaultModulePermissionName}Communication`,
       },
       // {
@@ -254,7 +256,7 @@ export const fullNavData = () => navData(fullModuleVisibility);
 export const fullSecurityNavData = () => [
   {
     subheader: 'Management',
-    items: [...navData(fullModuleVisibility).flatMap((group) => group.items)],
+    items: [...navData(fullModuleVisibility, true).flatMap((group) => group.items)],
   },
 ];
 
