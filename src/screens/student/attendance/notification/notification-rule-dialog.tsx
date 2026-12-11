@@ -30,6 +30,21 @@ const schema = Yup.object({
     .required('Enter a fallback language.'),
 });
 
+function ruleSaveErrorMessage(error: unknown, eventKey: string): string {
+  const { detail, errorCode } = parseApiProblemDetail(error);
+  const problem = (error as { data?: { data?: { RequiredEventKey?: string } } } | null)?.data;
+  if (errorCode !== 'Communication:Notification:RuleConfigurationInvalid' ||
+      problem?.data?.RequiredEventKey !== 'Student.Attendance.AbsenceUpdated') return detail;
+
+  if (eventKey === 'Student.Attendance.AbsenceRecorded') {
+    return 'Enable Absence updated with a published template for each affected scope, then save Absence recorded again.';
+  }
+  if (eventKey === 'Student.Attendance.AbsenceUpdated') {
+    return 'Disable Absence recorded for each affected scope before turning off Absence updated.';
+  }
+  return detail;
+}
+
 export function NotificationRuleDialog({ row, identity, scopeLabel, onClose }: {
   row: AcademicNotificationRuleRow;
   identity: StudentNotificationOwner;
@@ -84,7 +99,7 @@ export function NotificationRuleDialog({ row, identity, scopeLabel, onClose }: {
         shikshaMitraToast.success({ message: 'Notification rule saved.' });
         onClose();
       } catch (error) {
-        setStatus(parseApiProblemDetail(error).detail);
+        setStatus(ruleSaveErrorMessage(error, row.id));
       }
     },
   });

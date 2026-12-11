@@ -287,6 +287,61 @@ describe('Student Attendance notification workspace', () => {
     }]]), { timeout: 5000 });
   });
 
+  it.each([
+    {
+      key: eventKey, label: 'Absence recorded', enabled: false,
+      requiredEvent: 'Student.Attendance.AbsenceUpdated',
+      message: 'Enable Absence updated with a published template for each affected scope, then save Absence recorded again.',
+    },
+    {
+      key: 'Student.Attendance.AbsenceUpdated', label: 'Absence updated', enabled: true,
+      requiredEvent: 'Student.Attendance.AbsenceUpdated',
+      message: 'Disable Absence recorded for each affected scope before turning off Absence updated.',
+    },
+    {
+      key: eventKey, label: 'Absence recorded', enabled: false,
+      requiredEvent: undefined,
+      message: 'One or more business rules were violated.',
+    },
+  ])('shows the save failure for $label when RequiredEventKey is $requiredEvent', async ({
+    key, label, enabled, requiredEvent, message,
+  }) => {
+    const scope = { academicYearId: 'year', boardId: 'gseb', mediumId: 'english' };
+    const effectiveRule = {
+      id: 'rule', eventKey: key, scope, enabled, revision: 1, concurrencyStamp: 'stamp',
+      configuration: { channels: [3], templateIds: ['template-a'], fallbackLanguage: 'en' },
+    };
+    mswServer.use(
+      http.get('*/api/student/notifications/rules', () => HttpResponse.json({
+        totalCount: 1, items: [{ eventKey: key, requestedScope: scope, effectiveRule, isInherited: false }],
+      })),
+      http.get('*/api/student/notifications/templates/options', () => HttpResponse.json({
+        totalCount: 1,
+        items: [{
+          templateId: 'template-a', revisionId: 'revision-a', templateName: 'Attendance notice',
+          recipientKind: 'Guardian', channel: 3, languageCode: 'en', academicMediumId: 'english',
+        }],
+      })),
+      http.put(`*/api/student/notifications/rules/${key}`, () => HttpResponse.json({
+        title: 'Business rule violated',
+        detail: 'One or more business rules were violated.',
+        errorCode: 'Communication:Notification:RuleConfigurationInvalid',
+        data: { RequiredEventKey: requiredEvent },
+      }, { status: 400 }))
+    );
+    setup([`${attendance}.View`, `${attendance}.Add`]);
+    fireEvent.click(await screen.findByRole('button', { name: `Configure ${label}` }));
+    const dialog = screen.getByRole('dialog', { name: 'Configure Rule' });
+    await within(dialog).findByText('Attendance notice · en · Current medium');
+    const enabledSwitch = within(dialog).getByRole('switch', { name: 'Enabled' });
+    fireEvent.click(enabledSwitch);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Submit' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(message);
+    expect(enabledSwitch).toHaveProperty('checked', !enabled);
+    expect(within(dialog).getByText('Attendance notice · en · Current medium')).toBeVisible();
+  });
+
   it('enables the unsubmitted register reminder for assigned teachers with an in-app template', async () => {
     const writes: unknown[] = [];
     const effectiveRule = {
