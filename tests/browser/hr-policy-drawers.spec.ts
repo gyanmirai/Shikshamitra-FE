@@ -34,6 +34,26 @@ async function expectDrawer(page: Page, title: string) {
   return drawer;
 }
 
+test('policy column help is keyboard reachable independently of sorting', async ({ page }) => {
+  await page.goto('/?surface=calendars');
+  const sort = page.getByRole('button', { name: /^Sort by Effective$/i });
+  const help = page.getByRole('button', {
+    name: /^Help: Date range during which this work calendar/,
+  });
+  const header = page.getByRole('columnheader').filter({ has: sort });
+  await expect(help).toBeVisible();
+  await expect(sort.getByRole('button')).toHaveCount(0);
+  await sort.focus();
+  await page.keyboard.press('Tab');
+  await expect(help).toBeFocused();
+  await expect(page.getByRole('tooltip')).toContainText(
+    'Date range during which this work calendar is active'
+  );
+  await expect(header).not.toHaveAttribute('aria-sort', /ascending|descending/);
+  await sort.press('Enter');
+  await expect(header).toHaveAttribute('aria-sort', 'ascending');
+});
+
 for (const surface of [
   { id: 'calendars', action: 'New Calendar', title: 'New Work Calendar' },
   { id: 'attendance', action: 'New Standard Policy', title: 'New Attendance Policy' },

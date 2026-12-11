@@ -1,0 +1,271 @@
+import { LoadingButton } from '@mui/lab';
+import { Iconify } from 'src/components/iconify';
+import { formatPayrollCurrency } from 'src/utils/payroll-currency';
+import {
+  Box,
+  Card,
+  Chip,
+  Grid,
+  Stack,
+  Tooltip,
+  MenuItem,
+  TextField,
+  IconButton,
+  Typography,
+} from '@mui/material';
+
+import {
+  getPayrollAdjustmentSourceLabel,
+  isSystemGeneratedPayrollAdjustment,
+} from './run-payroll-adjustment-utils';
+
+import type { PayrollAdjustment, usePayrollCommands } from './use-payroll-commands';
+
+type Props = {
+  activeRow: {
+    status: 'PENDING' | 'REVIEWED' | 'SUBMITTED' | 'LOCKED';
+    payrollAdjustments: PayrollAdjustment[];
+  };
+  activeRowIsCurrent: boolean;
+  canAdjustPayroll: boolean;
+  adjustments: ReturnType<typeof usePayrollCommands>['adjustments'];
+};
+
+export function PayrollAdjustmentsCard({
+  activeRow,
+  activeRowIsCurrent,
+  canAdjustPayroll,
+  adjustments,
+}: Props) {
+  const {
+    activeRowCanAdjust,
+    adjustmentDraft,
+    setAdjustmentDraft,
+    editingAdjustmentId,
+    createAdjustmentLoading,
+    updateAdjustmentLoading,
+    deleteAdjustmentLoading,
+    addPayrollAdjustment,
+    removePayrollAdjustment,
+    startEditingAdjustment,
+    cancelEditingAdjustment,
+  } = adjustments;
+  return (
+    <Card variant="outlined" sx={{ p: { xs: 1, sm: 1.25 } }}>
+      <Stack spacing={{ xs: 1, sm: 1.25 }}>
+        <Stack direction="row" alignItems="center" justifyContent="space-between">
+          <Typography variant="subtitle2">Payroll-only adjustments</Typography>
+          <Chip size="small" label={`${activeRow.payrollAdjustments.length}`} variant="outlined" />
+        </Stack>
+        {activeRow.payrollAdjustments.length ? (
+          <Stack spacing={0.75}>
+            {activeRow.payrollAdjustments.map((adjustment) => {
+              const isSystemGenerated = isSystemGeneratedPayrollAdjustment(adjustment);
+              const sourceLabel = getPayrollAdjustmentSourceLabel(adjustment);
+
+              return (
+                <Stack
+                  key={adjustment.id}
+                  direction="row"
+                  alignItems="center"
+                  justifyContent="space-between"
+                  spacing={1}
+                  sx={{ minWidth: 0 }}
+                >
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
+                    <Stack direction="row" spacing={0.75} alignItems="center" sx={{ minWidth: 0 }}>
+                      <Typography variant="body2" fontWeight={600} noWrap>
+                        {adjustment.name}
+                      </Typography>
+                      {isSystemGenerated ? (
+                        <Chip size="small" label={sourceLabel} color="warning" variant="outlined" />
+                      ) : null}
+                    </Stack>
+                    <Typography variant="caption" color="text.secondary" noWrap>
+                      {adjustment.reason}
+                    </Typography>
+                  </Box>
+                  <Stack
+                    direction="row"
+                    alignItems="center"
+                    spacing={0.5}
+                    sx={{ flexShrink: 0, minWidth: 0 }}
+                  >
+                    <Chip
+                      size="small"
+                      color={adjustment.isEarning ? 'success' : 'error'}
+                      variant="outlined"
+                      label={`${adjustment.isEarning ? '+' : '-'}${formatPayrollCurrency(adjustment.amount)}`}
+                      sx={{
+                        maxWidth: { xs: 140, sm: 180 },
+                        '& .MuiChip-label': {
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        },
+                      }}
+                    />
+                    {activeRowCanAdjust ? (
+                      <>
+                        <Tooltip
+                          title={
+                            isSystemGenerated ? 'System-generated adjustment' : 'Edit adjustment'
+                          }
+                        >
+                          <span>
+                            <IconButton
+                              size="small"
+                              aria-label="Edit adjustment"
+                              disabled={
+                                isSystemGenerated ||
+                                updateAdjustmentLoading ||
+                                deleteAdjustmentLoading
+                              }
+                              onClick={() => startEditingAdjustment(adjustment)}
+                            >
+                              <Iconify icon="solar:pen-linear" width={16} />
+                            </IconButton>
+                          </span>
+                        </Tooltip>
+                        <Tooltip
+                          title={
+                            isSystemGenerated ? 'System-generated adjustment' : 'Remove adjustment'
+                          }
+                        >
+                          <span>
+                            <IconButton
+                              size="small"
+                              aria-label="Remove adjustment"
+                              disabled={isSystemGenerated || deleteAdjustmentLoading}
+                              onClick={() => removePayrollAdjustment(adjustment.id)}
+                            >
+                              <Iconify icon="solar:trash-bin-trash-linear" width={16} />
+                            </IconButton>
+                          </span>
+                        </Tooltip>
+                      </>
+                    ) : null}
+                  </Stack>
+                </Stack>
+              );
+            })}
+          </Stack>
+        ) : (
+          <Typography variant="caption" color="text.secondary">
+            No payroll-only adjustments.
+          </Typography>
+        )}
+        {!activeRowIsCurrent ? (
+          <Typography variant="caption" color="text.secondary">
+            Adjustments require this employee&apos;s current preview row to be loaded.
+          </Typography>
+        ) : null}
+        {activeRow.status === 'LOCKED' ? (
+          <Typography variant="caption" color="text.secondary">
+            Locked payroll rows cannot be adjusted.
+          </Typography>
+        ) : activeRow.status !== 'REVIEWED' ? (
+          <Typography variant="caption" color="text.secondary">
+            Mark this payroll row reviewed before adding payroll-only adjustments.
+          </Typography>
+        ) : !canAdjustPayroll ? (
+          <Typography variant="caption" color="text.secondary">
+            You do not have permission to change payroll-only adjustments.
+          </Typography>
+        ) : (
+          <Grid container spacing={1}>
+            <Grid size={{ xs: 12, sm: 5 }}>
+              <TextField
+                fullWidth
+                size="small"
+                label="Name"
+                value={adjustmentDraft.name}
+                onChange={(event) =>
+                  setAdjustmentDraft((prev) => ({
+                    ...prev,
+                    name: event.target.value,
+                  }))
+                }
+              />
+            </Grid>
+            <Grid size={{ xs: 6, sm: 3 }}>
+              <TextField
+                select
+                fullWidth
+                size="small"
+                label="Type"
+                value={adjustmentDraft.isEarning}
+                onChange={(event) =>
+                  setAdjustmentDraft((prev) => ({
+                    ...prev,
+                    isEarning: event.target.value,
+                  }))
+                }
+              >
+                <MenuItem value="true">Earning</MenuItem>
+                <MenuItem value="false">Deduction</MenuItem>
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 6, sm: 4 }}>
+              <TextField
+                fullWidth
+                size="small"
+                type="number"
+                label="Amount"
+                value={adjustmentDraft.amount}
+                onChange={(event) =>
+                  setAdjustmentDraft((prev) => ({
+                    ...prev,
+                    amount: event.target.value,
+                  }))
+                }
+              />
+            </Grid>
+            <Grid size={12}>
+              <TextField
+                fullWidth
+                size="small"
+                label="Reason"
+                value={adjustmentDraft.reason}
+                onChange={(event) =>
+                  setAdjustmentDraft((prev) => ({
+                    ...prev,
+                    reason: event.target.value,
+                  }))
+                }
+              />
+            </Grid>
+            <Grid size={12}>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+                <LoadingButton
+                  size="small"
+                  variant="contained"
+                  loading={createAdjustmentLoading || updateAdjustmentLoading}
+                  disabled={!activeRowCanAdjust}
+                  startIcon={
+                    <Iconify
+                      icon={editingAdjustmentId ? 'solar:diskette-bold' : 'solar:add-circle-bold'}
+                    />
+                  }
+                  onClick={addPayrollAdjustment}
+                  sx={{ width: { xs: '100%', sm: 'auto' } }}
+                >
+                  {editingAdjustmentId ? 'Save adjustment' : 'Add adjustment'}
+                </LoadingButton>
+                {editingAdjustmentId ? (
+                  <LoadingButton
+                    size="small"
+                    variant="outlined"
+                    onClick={cancelEditingAdjustment}
+                    sx={{ width: { xs: '100%', sm: 'auto' } }}
+                  >
+                    Cancel
+                  </LoadingButton>
+                ) : null}
+              </Stack>
+            </Grid>
+          </Grid>
+        )}
+      </Stack>
+    </Card>
+  );
+}

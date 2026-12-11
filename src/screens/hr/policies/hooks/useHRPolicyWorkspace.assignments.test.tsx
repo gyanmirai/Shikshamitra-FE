@@ -136,6 +136,52 @@ describe('Policy Assignment query after advanced filter removal', () => {
     act(() => result.current.setAssignmentForm((form) => ({ ...form, effectiveTo: '2026-03-31' })));
     expect(mocks.resolution.mock.lastCall?.[1]).toEqual({ skip: true });
   });
+
+  it('uses the same normalized assignment for impact preview and save', async () => {
+    const { result } = setup('year-1', true);
+    const draft = {
+      targetType: 'group' as const,
+      targetKey: ' group-1 ',
+      targetDisplayName: '',
+      payrollPolicyId: 'payroll-1',
+      attendancePolicyId: 'attendance-1',
+      leavePolicyId: 'leave-1',
+      effectiveFrom: '2026-04-01',
+      effectiveTo: '',
+      priority: '100',
+      assignmentReason: '',
+      isActive: true,
+    };
+    act(() => result.current.openAssignmentDrawer());
+    act(() => result.current.setAssignmentForm(draft));
+
+    await act(async () => result.current.previewCurrentAssignmentImpact());
+    await act(async () => result.current.saveAssignment());
+
+    const body = {
+      ...draft,
+      academicYearId: 'year-1',
+      targetKey: 'group-1',
+      targetDisplayName: null,
+      effectiveTo: null,
+      priority: 100,
+      assignmentReason: null,
+    };
+    const previews = mocks.mutations.mock.calls.filter(
+      ([mutation]) => mutation === 'usePreviewPolicyAssignmentImpactMutation'
+    );
+    expect(previews).toEqual(
+      Array.from({ length: 2 }, () => [
+        'usePreviewPolicyAssignmentImpactMutation',
+        { action: 'create', assignmentId: undefined, assignment: body },
+      ])
+    );
+    expect(mocks.mutations).toHaveBeenCalledWith('useCreateHrPolicyAssignmentWithTokenMutation', {
+      body,
+      token: undefined,
+    });
+  });
+
   it('saves the same custom attendance payload when advanced rules are hidden', async () => {
     const { result } = setup();
     act(() => {

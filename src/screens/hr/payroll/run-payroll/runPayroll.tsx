@@ -17,22 +17,20 @@ import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
+import { formatHrAuditDateTime } from 'src/utils/hr-audit-format';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
-import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { HrSetupLink } from 'src/screens/hr/recovery/hr-setup-controls';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
-import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import React, { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { DetailGrid, DetailField, DetailSection } from 'src/components/detail-view';
 import { PAYROLL_ISSUE_LABELS as ISSUE_LABELS } from 'src/constants/payroll-issues';
 import { usePayrollApprovalSettingsQuery } from 'src/redux/runPayroll/payroll-approval-api';
-import { formatHrAuditDateTime } from 'src/utils/hr-audit-format';
 import {
   Box,
   Card,
@@ -47,32 +45,19 @@ import {
   Divider,
   Checkbox,
   Skeleton,
-  MenuItem,
   TextField,
   Typography,
-  IconButton,
   LinearProgress,
 } from '@mui/material';
-import {
-  useMarkPayrollReviewedMutation,
-  useUnmarkPayrollReviewedMutation,
-  useGenerateAndLockPayrollMutation,
-  useCreatePayrollAdjustmentMutation,
-  useUpdatePayrollAdjustmentMutation,
-  useDeletePayrollAdjustmentMutation,
-} from 'src/redux/runPayroll/runPayrollApi';
 
 import { PayrollActivity } from './payroll-activity';
+import { usePayrollCommands } from './use-payroll-commands';
 import { PayrollApprovalPanel } from './payroll-approval-panel';
 import { usePayrollPreviewRun } from './use-payroll-preview-run';
+import { PayrollAdjustmentsCard } from './payroll-adjustments-card';
 import { SalaryDetailsTableCard } from './salary-details-table-card';
 import { DrawerHeader } from '../../policies/components/HRPolicySharedUI';
-import { getPayrollMutationErrorMessage } from './run-payroll-error-utils';
 import { PayrollRegistrationReadiness } from './payroll-registration-readiness';
-import {
-  getPayrollAdjustmentSourceLabel,
-  isSystemGeneratedPayrollAdjustment,
-} from './run-payroll-adjustment-utils';
 import {
   payrollIssueOptions,
   payrollStatusOptions,
@@ -80,6 +65,8 @@ import {
   getPayrollRegisterFilters,
   payrollRegisterSortFields,
 } from './register-table-criteria';
+
+import type { PayrollAdjustment } from './use-payroll-commands';
 
 dayjs.extend(isSameOrAfter);
 dayjs.extend(isSameOrBefore);
@@ -144,7 +131,7 @@ type PayrollRow = {
   compensationProtectedAmount?: number | null;
   compensationNormalizedProtectedAmount?: number | null;
   compensationTargetDifference?: number | null;
-  payrollAdjustments: any[];
+  payrollAdjustments: PayrollAdjustment[];
   prorationFactor: number;
   dayCalculationMode: string;
   employeeStateInsuranceRuleId?: string | null;
@@ -250,28 +237,8 @@ const RunPayroll = () => {
   );
   const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<string[]>([]);
   const [activeRow, setActiveRow] = useState<PayrollRow | null>(null);
-  const [lockConfirmOpen, setLockConfirmOpen] = useState(false);
-  const [sectionOverrideReason, setSectionOverrideReason] = useState('');
-  const [sectionOverrideRequired, setSectionOverrideRequired] = useState(false);
   const mutationPending = useRef(false);
-  const [lockFeedback, setLockFeedback] = useState<{
-    context: string;
-    message: string;
-    failed: boolean;
-  } | null>(null);
   const [readinessDrawerContext, setReadinessDrawerContext] = useState<string | null>(null);
-  const [reviewProgress, setReviewProgress] = useState<{
-    context: { key: string };
-    action: string;
-  } | null>(null);
-  const [reviewRefreshFailed, setReviewRefreshFailed] = useState(false);
-  const [adjustmentDraft, setAdjustmentDraft] = useState({
-    name: '',
-    amount: '',
-    isEarning: 'true',
-    reason: '',
-  });
-  const [editingAdjustmentId, setEditingAdjustmentId] = useState<string | null>(null);
 
   const selectedMonthKey = month?.format('YYYY-MM') ?? '';
   const academicYearId = currentYear?.id || '';
@@ -285,9 +252,6 @@ const RunPayroll = () => {
   const usesApproval = approvalSettings?.mode === 'Active' || approvalSettings?.mode === 'Paused';
   const sectionReview = approvalSettings?.mode === 'SectionReview';
   const directLockAvailable = approvalSettings?.mode === 'Legacy' || sectionReview;
-  useEffect(() => {
-    setLockConfirmOpen(false);
-  }, [approvalSettings?.mode]);
   const isDesktop = useResponsive('up', 'md');
   const academicYearStart = currentYear?.startDate ? dayjs(currentYear.startDate) : null;
   const academicYearEnd = currentYear?.endDate ? dayjs(currentYear.endDate) : null;
@@ -333,14 +297,7 @@ const RunPayroll = () => {
   if (previewContext.current.key !== previewContextKey) {
     previewContext.current = { key: previewContextKey };
   }
-  const renderedPreviewContext = previewContext.current;
-  const reviewAction =
-    reviewProgress?.context === renderedPreviewContext ? reviewProgress.action : null;
   const { refreshStatus } = preview;
-  const reviewPreviewRunId = useRef(preview.requestedRunId);
-  reviewPreviewRunId.current = preview.requestedRunId;
-  const actionAccess = useRef({ canReviewPayroll, canLockPayroll, canAdjustPayroll, directLockAvailable });
-  actionAccess.current = { canReviewPayroll, canLockPayroll, canAdjustPayroll, directLockAvailable };
   const previewMounted = useRef(true);
   const explicitRequest = useRef(false);
   const notifiedRuns = useRef(new Set<string>());
@@ -357,90 +314,7 @@ const RunPayroll = () => {
     setPendingPreview(null);
     explicitRequest.current = false;
     setReadinessDrawerContext(null);
-    setReviewRefreshFailed(false);
-    setLockFeedback(null);
   }, [previewContextKey]);
-  const requestPreview = useCallback(async () => {
-    if (explicitRequest.current || previewBusy || mutationPending.current) return;
-    const requestedContext = previewContext.current;
-    explicitRequest.current = true;
-    setReviewRefreshFailed(false);
-    setPendingPreview({ key: requestedContext.key, id: null });
-    const accepted = await loadPreview(Boolean(preview.requestedRunId));
-    if (!previewMounted.current || previewContext.current !== requestedContext) return;
-    if (!accepted) explicitRequest.current = false;
-    setPendingPreview(
-      accepted
-        ? { key: requestedContext.key, id: accepted.id }
-        : { key: requestedContext.key, id: '' }
-    );
-  }, [loadPreview, previewBusy, preview.requestedRunId]);
-  useEffect(() => {
-    if (!pendingPreview || pendingPreview.key !== previewContextKey || pendingPreview.id === null)
-      return;
-    const matchingRun = pendingPreview.id === preview.requestedRunId;
-    const completed = matchingRun && preview.isCurrent;
-    const failed = Boolean(previewError) && (!pendingPreview.id || matchingRun);
-    if (!completed && !failed && !(matchingRun && preview.isStale)) return;
-    const notificationKey = `${pendingPreview.key}:${pendingPreview.id}`;
-    if (failed || !notifiedRuns.current.has(notificationKey)) {
-      if (completed) {
-        shikshaMitraToast.success({ message: 'Payroll preview updated.' });
-        notifiedRuns.current.add(notificationKey);
-      } else if (failed && previewError) {
-        shikshaMitraToast.error({
-          message: previewError.message,
-        });
-      }
-      // Retrying a transport failure may finish the same run, so only deduplicate completion.
-    }
-    setPendingPreview(null);
-    explicitRequest.current = false;
-  }, [
-    pendingPreview,
-    previewContextKey,
-    preview.requestedRunId,
-    preview.isCurrent,
-    preview.isStale,
-    previewError,
-  ]);
-
-  const [markReviewed, { isLoading: markLoading }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useMarkPayrollReviewedMutation,
-    popupConfig: { error: false },
-  });
-
-  const [unmarkReviewed, { isLoading: unmarkLoading }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useUnmarkPayrollReviewedMutation,
-    popupConfig: { error: false },
-  });
-
-  const [generateAndLockPayroll, { isLoading: lockLoading }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useGenerateAndLockPayrollMutation,
-    popupConfig: { error: false },
-  });
-
-  const [createAdjustment, { isLoading: createAdjustmentLoading }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useCreatePayrollAdjustmentMutation,
-    popupConfig: { error: false },
-  });
-
-  const [updateAdjustment, { isLoading: updateAdjustmentLoading }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useUpdatePayrollAdjustmentMutation,
-    popupConfig: { error: false },
-  });
-
-  const [deleteAdjustment, { isLoading: deleteAdjustmentLoading }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useDeletePayrollAdjustmentMutation,
-    popupConfig: { error: false },
-  });
-
   const isMonthInAcademicYear = useCallback(
     (value: Dayjs | null) => {
       if (!value || !academicYearStart?.isValid() || !academicYearEnd?.isValid()) return true;
@@ -591,17 +465,66 @@ const RunPayroll = () => {
     .filter((row) => row.status === 'REVIEWED' && !row.hasPendingSectionReview)
     .map((row) => row.id);
   const sendableRows = lockableRows.filter((row) => !row.hasPendingSectionReview);
-  const requiresSectionOverride =
-    sectionReview &&
-    (sectionOverrideRequired || lockableRows.some((row) => row.hasPendingSectionReview));
-  const payrollActionBusy =
-    Boolean(reviewAction) ||
-    markLoading ||
-    unmarkLoading ||
-    lockLoading ||
-    createAdjustmentLoading ||
-    updateAdjustmentLoading ||
-    deleteAdjustmentLoading;
+  const activeRowIsCurrent = Boolean(
+    activeRow && tableData.includes(activeRow) && preview.isCurrent
+  );
+  const {
+    reviewAction, markLoading, unmarkLoading, runReviewMutation, reviewRefreshFailed, setReviewRefreshFailed,
+    payrollActionBusy, lockFeedback, lockConfirmOpen, setLockConfirmOpen, openLockConfirmation,
+    requiresSectionOverride, sectionOverrideReason, setSectionOverrideReason, lockLoading, lockPayroll,
+    adjustments,
+  } = usePayrollCommands({
+    activeRow, activeRowIsCurrent, academicYearId, selectedMonthKey, previewContextKey, preview, previewContext,
+    previewMounted, mutationPending, canReviewPayroll, canLockPayroll, canAdjustPayroll, directLockAvailable,
+    approvalMode: approvalSettings?.mode, sectionReview, lockableIds,
+    hasPendingSectionReview: lockableRows.some((row) => row.hasPendingSectionReview),
+    clearSelection: () => setSelectedEmployeeIds([]),
+  });
+  const requestPreview = useCallback(async () => {
+    if (explicitRequest.current || previewBusy || mutationPending.current) return;
+    const requestedContext = previewContext.current;
+    explicitRequest.current = true;
+    setReviewRefreshFailed(false);
+    setPendingPreview({ key: requestedContext.key, id: null });
+    const accepted = await loadPreview(Boolean(preview.requestedRunId));
+    if (!previewMounted.current || previewContext.current !== requestedContext) return;
+    if (!accepted) explicitRequest.current = false;
+    setPendingPreview(
+      accepted
+        ? { key: requestedContext.key, id: accepted.id }
+        : { key: requestedContext.key, id: '' }
+    );
+  }, [loadPreview, previewBusy, preview.requestedRunId, setReviewRefreshFailed]);
+  useEffect(() => {
+    if (!pendingPreview || pendingPreview.key !== previewContextKey || pendingPreview.id === null)
+      return;
+    const matchingRun = pendingPreview.id === preview.requestedRunId;
+    const completed = matchingRun && preview.isCurrent;
+    const failed = Boolean(previewError) && (!pendingPreview.id || matchingRun);
+    if (!completed && !failed && !(matchingRun && preview.isStale)) return;
+    const notificationKey = `${pendingPreview.key}:${pendingPreview.id}`;
+    if (failed || !notifiedRuns.current.has(notificationKey)) {
+      if (completed) {
+        shikshaMitraToast.success({ message: 'Payroll preview updated.' });
+        notifiedRuns.current.add(notificationKey);
+      } else if (failed && previewError) {
+        shikshaMitraToast.error({
+          message: previewError.message,
+        });
+      }
+      // Retrying a transport failure may finish the same run, so only deduplicate completion.
+    }
+    setPendingPreview(null);
+    explicitRequest.current = false;
+  }, [
+    pendingPreview,
+    previewContextKey,
+    preview.requestedRunId,
+    preview.isCurrent,
+    preview.isStale,
+    previewError,
+  ]);
+
   const lockExplanation = (() => {
     if (!canLockPayroll && !canReviewPayroll)
       return 'You do not have permission to lock payroll. Contact an HR administrator to review your access.';
@@ -644,16 +567,9 @@ const RunPayroll = () => {
     }
     return `Ready to lock: ${lockableIds.length} row(s) from your selection of ${selectedRows.length}. Pending rows and rows with critical issues will remain unlocked.`;
   })();
-  const activeRowIsCurrent = Boolean(
-    activeRow && tableData.includes(activeRow) && preview.isCurrent
-  );
-  const activeRowCanAdjust = Boolean(
-    activeRowIsCurrent && activeRow?.status === 'REVIEWED' && canAdjustPayroll
-  );
   useEffect(() => {
     setSelectedEmployeeIds([]);
     setActiveRow(null);
-    setLockConfirmOpen(false);
   }, [selectedMonthKey, academicYearId]);
   useEffect(() => {
     setSelectedEmployeeIds((prev) => {
@@ -670,261 +586,6 @@ const RunPayroll = () => {
     }
   }, [activeRow, tableData]);
 
-  useEffect(() => {
-    setAdjustmentDraft({ name: '', amount: '', isEarning: 'true', reason: '' });
-    setEditingAdjustmentId(null);
-  }, [activeRow?.id]);
-
-  // Retain an operation's exact drawer/draft identity, including an away-and-back selection.
-  // A completion may only reset the draft that was submitted, never later user input.
-  const adjustmentSession = useRef({
-    employeeId: activeRow?.id,
-    draft: adjustmentDraft,
-    editingId: editingAdjustmentId,
-  });
-  if (
-    adjustmentSession.current.employeeId !== activeRow?.id ||
-    adjustmentSession.current.draft !== adjustmentDraft ||
-    adjustmentSession.current.editingId !== editingAdjustmentId
-  ) {
-    adjustmentSession.current = {
-      employeeId: activeRow?.id,
-      draft: adjustmentDraft,
-      editingId: editingAdjustmentId,
-    };
-  }
-  const renderedAdjustmentSession = adjustmentSession.current;
-
-  const runReviewMutation = useCallback(
-    async (action: 'mark' | 'unmark', employeeIds: string[]) => {
-      if (
-        !previewMounted.current ||
-        previewContext.current !== renderedPreviewContext ||
-        !actionAccess.current.canReviewPayroll ||
-        !canReviewPayroll ||
-        payrollActionBusy ||
-        mutationPending.current ||
-        !selectedMonthKey ||
-        !academicYearId ||
-        employeeIds.length === 0 ||
-        !preview.isCurrent
-      )
-        return;
-      mutationPending.current = true;
-      const requestedContext = previewContext.current;
-      const requestedRun = reviewPreviewRunId.current;
-      const isCurrentRequest = () =>
-        previewMounted.current &&
-        previewContext.current === requestedContext &&
-        reviewPreviewRunId.current === requestedRun;
-      setReviewRefreshFailed(false);
-      setReviewProgress({
-        context: requestedContext,
-        action: action === 'mark' ? 'Marking staff reviewed' : 'Removing staff reviews',
-      });
-      try {
-        const mutation = action === 'mark' ? markReviewed : unmarkReviewed;
-        const res = await mutation({
-          month: selectedMonthKey,
-          academicYearId,
-          employeeIds,
-          previewRunId: preview.runId,
-          operationId: crypto.randomUUID(),
-        }).unwrap();
-        if (!isCurrentRequest()) return;
-        setReviewProgress({ context: requestedContext, action: 'Loading updated payroll rows' });
-        const refreshed = await refreshStatus();
-        if (!isCurrentRequest()) return;
-        setReviewRefreshFailed(!refreshed);
-        if (refreshed)
-          shikshaMitraToast.success({
-            message:
-              res?.message ||
-              (action === 'mark' ? 'Marked selected rows reviewed.' : 'Removed selected reviews.'),
-          });
-      } catch (error: unknown) {
-        if (!isCurrentRequest()) return;
-        shikshaMitraToast.error({ message: getPayrollMutationErrorMessage(error) });
-      } finally {
-        mutationPending.current = false;
-        if (previewMounted.current)
-          setReviewProgress((current) => (current?.context === requestedContext ? null : current));
-      }
-    },
-    [
-      academicYearId,
-      canReviewPayroll,
-      payrollActionBusy,
-      markReviewed,
-      unmarkReviewed,
-      refreshStatus,
-      preview.isCurrent,
-      preview.runId,
-      renderedPreviewContext,
-      selectedMonthKey,
-    ]
-  );
-
-  const addPayrollAdjustment = useCallback(async () => {
-    if (
-      !previewMounted.current ||
-      previewContext.current !== renderedPreviewContext ||
-      adjustmentSession.current !== renderedAdjustmentSession ||
-      !actionAccess.current.canAdjustPayroll
-    )
-      return;
-    if (payrollActionBusy || mutationPending.current) return;
-    if (!activeRow || !selectedMonthKey || !academicYearId) return;
-    if (!activeRowIsCurrent) return;
-    if (!canAdjustPayroll || activeRow.status !== 'REVIEWED') {
-      shikshaMitraToast.error({
-        message: 'Payroll adjustments are available only for reviewed, unlocked rows.',
-      });
-      return;
-    }
-    const amount = Number(adjustmentDraft.amount);
-    if (
-      !adjustmentDraft.name.trim() ||
-      !adjustmentDraft.reason.trim() ||
-      !Number.isFinite(amount) ||
-      amount <= 0
-    ) {
-      shikshaMitraToast.error({ message: 'Enter adjustment name, amount, and reason.' });
-      return;
-    }
-
-    const requestedContext = previewContext.current;
-    const requestedSession = adjustmentSession.current;
-    const stillCurrent = () =>
-      previewMounted.current &&
-      previewContext.current === requestedContext &&
-      adjustmentSession.current === requestedSession;
-    mutationPending.current = true;
-    try {
-      const payload = {
-        month: selectedMonthKey,
-        academicYearId,
-        employeeId: activeRow.id,
-        name: adjustmentDraft.name.trim(),
-        amount,
-        isEarning: adjustmentDraft.isEarning === 'true',
-        reason: adjustmentDraft.reason.trim(),
-      };
-      if (editingAdjustmentId) {
-        await updateAdjustment({ id: editingAdjustmentId, ...payload }).unwrap();
-      } else {
-        await createAdjustment(payload).unwrap();
-      }
-      if (!stillCurrent()) return;
-      shikshaMitraToast.success({
-        message: editingAdjustmentId ? 'Payroll adjustment updated.' : 'Payroll adjustment added.',
-      });
-      setAdjustmentDraft({ name: '', amount: '', isEarning: 'true', reason: '' });
-      setEditingAdjustmentId(null);
-      await loadPreview(true);
-    } catch (error: any) {
-      if (!stillCurrent()) return;
-      shikshaMitraToast.error({
-        message:
-          error?.data?.message ||
-          (editingAdjustmentId ? 'Failed to update adjustment.' : 'Failed to add adjustment.'),
-      });
-    } finally {
-      mutationPending.current = false;
-    }
-  }, [
-    activeRow,
-    activeRowIsCurrent,
-    adjustmentDraft,
-    academicYearId,
-    canAdjustPayroll,
-    createAdjustment,
-    editingAdjustmentId,
-    loadPreview,
-    payrollActionBusy,
-    renderedAdjustmentSession,
-    renderedPreviewContext,
-    selectedMonthKey,
-    updateAdjustment,
-  ]);
-
-  const removePayrollAdjustment = useCallback(
-    async (id: string) => {
-      if (
-        !previewMounted.current ||
-        previewContext.current !== renderedPreviewContext ||
-        adjustmentSession.current !== renderedAdjustmentSession ||
-        !actionAccess.current.canAdjustPayroll
-      )
-        return;
-      if (payrollActionBusy || mutationPending.current) return;
-      if (!activeRowCanAdjust) {
-        shikshaMitraToast.error({
-          message: 'Payroll adjustments are available only for reviewed, unlocked rows.',
-        });
-        return;
-      }
-      const requestedContext = previewContext.current;
-      const requestedSession = adjustmentSession.current;
-      const stillCurrent = () =>
-        previewMounted.current &&
-        previewContext.current === requestedContext &&
-        adjustmentSession.current === requestedSession;
-      mutationPending.current = true;
-      try {
-        await deleteAdjustment(id).unwrap();
-        if (!stillCurrent()) return;
-        shikshaMitraToast.success({ message: 'Payroll adjustment removed.' });
-        if (editingAdjustmentId === id) {
-          setAdjustmentDraft({ name: '', amount: '', isEarning: 'true', reason: '' });
-          setEditingAdjustmentId(null);
-        }
-        await loadPreview(true);
-      } catch (error: any) {
-        if (!stillCurrent()) return;
-        shikshaMitraToast.error({
-          message: error?.data?.message || 'Failed to remove adjustment.',
-        });
-      } finally {
-        mutationPending.current = false;
-      }
-    },
-    [
-      activeRowCanAdjust,
-      deleteAdjustment,
-      editingAdjustmentId,
-      loadPreview,
-      payrollActionBusy,
-      renderedAdjustmentSession,
-      renderedPreviewContext,
-    ]
-  );
-
-  const startEditingAdjustment = useCallback(
-    (adjustment: any) => {
-      if (!activeRowCanAdjust) return;
-      if (isSystemGeneratedPayrollAdjustment(adjustment)) {
-        shikshaMitraToast.error({
-          message: 'System-generated payroll adjustments cannot be edited.',
-        });
-        return;
-      }
-
-      setEditingAdjustmentId(adjustment.id);
-      setAdjustmentDraft({
-        name: adjustment.name || '',
-        amount: String(adjustment.amount ?? ''),
-        isEarning: adjustment.isEarning ? 'true' : 'false',
-        reason: adjustment.reason || '',
-      });
-    },
-    [activeRowCanAdjust]
-  );
-
-  const cancelEditingAdjustment = useCallback(() => {
-    setEditingAdjustmentId(null);
-    setAdjustmentDraft({ name: '', amount: '', isEarning: 'true', reason: '' });
-  }, []);
   const columns: IColumn[] = useMemo(
     () => [
       {
@@ -1669,13 +1330,7 @@ const RunPayroll = () => {
                       }
                       aria-describedby={registerGuidance ? 'payroll-lock-explanation' : undefined}
                       startIcon={<Iconify icon="solar:lock-bold" />}
-                      onClick={() => {
-                        if (!preview.isCurrent) return;
-                        setSectionOverrideRequired(false);
-                        setSectionOverrideReason('');
-                        setLockFeedback(null);
-                        setLockConfirmOpen(true);
-                      }}
+                      onClick={openLockConfirmation}
                     >
                       Lock Reviewed
                     </LoadingButton>
@@ -2329,251 +1984,12 @@ const RunPayroll = () => {
                         </Grid>
                       </Card>
                     ) : null}
-                    <Card variant="outlined" sx={{ p: { xs: 1, sm: 1.25 } }}>
-                      <Stack spacing={{ xs: 1, sm: 1.25 }}>
-                        <Stack direction="row" alignItems="center" justifyContent="space-between">
-                          <Typography variant="subtitle2">Payroll-only adjustments</Typography>
-                          <Chip
-                            size="small"
-                            label={`${activeRow.payrollAdjustments.length}`}
-                            variant="outlined"
-                          />
-                        </Stack>
-                        {activeRow.payrollAdjustments.length ? (
-                          <Stack spacing={0.75}>
-                            {activeRow.payrollAdjustments.map((adjustment) => {
-                              const isSystemGenerated =
-                                isSystemGeneratedPayrollAdjustment(adjustment);
-                              const sourceLabel = getPayrollAdjustmentSourceLabel(adjustment);
-
-                              return (
-                                <Stack
-                                  key={adjustment.id}
-                                  direction="row"
-                                  alignItems="center"
-                                  justifyContent="space-between"
-                                  spacing={1}
-                                  sx={{ minWidth: 0 }}
-                                >
-                                  <Box sx={{ minWidth: 0, flex: 1 }}>
-                                    <Stack
-                                      direction="row"
-                                      spacing={0.75}
-                                      alignItems="center"
-                                      sx={{ minWidth: 0 }}
-                                    >
-                                      <Typography variant="body2" fontWeight={600} noWrap>
-                                        {adjustment.name}
-                                      </Typography>
-                                      {isSystemGenerated ? (
-                                        <Chip
-                                          size="small"
-                                          label={sourceLabel}
-                                          color="warning"
-                                          variant="outlined"
-                                        />
-                                      ) : null}
-                                    </Stack>
-                                    <Typography variant="caption" color="text.secondary" noWrap>
-                                      {adjustment.reason}
-                                    </Typography>
-                                  </Box>
-                                  <Stack
-                                    direction="row"
-                                    alignItems="center"
-                                    spacing={0.5}
-                                    sx={{ flexShrink: 0, minWidth: 0 }}
-                                  >
-                                    <Chip
-                                      size="small"
-                                      color={adjustment.isEarning ? 'success' : 'error'}
-                                      variant="outlined"
-                                      label={`${adjustment.isEarning ? '+' : '-'}${formatPayrollCurrency(adjustment.amount)}`}
-                                      sx={{
-                                        maxWidth: { xs: 140, sm: 180 },
-                                        '& .MuiChip-label': {
-                                          overflow: 'hidden',
-                                          textOverflow: 'ellipsis',
-                                        },
-                                      }}
-                                    />
-                                    {activeRowCanAdjust ? (
-                                      <>
-                                        <Tooltip
-                                          title={
-                                            isSystemGenerated
-                                              ? 'System-generated adjustment'
-                                              : 'Edit adjustment'
-                                          }
-                                        >
-                                          <span>
-                                            <IconButton
-                                              size="small"
-                                              aria-label="Edit adjustment"
-                                              disabled={
-                                                isSystemGenerated ||
-                                                updateAdjustmentLoading ||
-                                                deleteAdjustmentLoading
-                                              }
-                                              onClick={() => startEditingAdjustment(adjustment)}
-                                            >
-                                              <Iconify icon="solar:pen-linear" width={16} />
-                                            </IconButton>
-                                          </span>
-                                        </Tooltip>
-                                        <Tooltip
-                                          title={
-                                            isSystemGenerated
-                                              ? 'System-generated adjustment'
-                                              : 'Remove adjustment'
-                                          }
-                                        >
-                                          <span>
-                                            <IconButton
-                                              size="small"
-                                              aria-label="Remove adjustment"
-                                              disabled={
-                                                isSystemGenerated || deleteAdjustmentLoading
-                                              }
-                                              onClick={() => removePayrollAdjustment(adjustment.id)}
-                                            >
-                                              <Iconify
-                                                icon="solar:trash-bin-trash-linear"
-                                                width={16}
-                                              />
-                                            </IconButton>
-                                          </span>
-                                        </Tooltip>
-                                      </>
-                                    ) : null}
-                                  </Stack>
-                                </Stack>
-                              );
-                            })}
-                          </Stack>
-                        ) : (
-                          <Typography variant="caption" color="text.secondary">
-                            No payroll-only adjustments.
-                          </Typography>
-                        )}
-                        {!activeRowIsCurrent ? (
-                          <Typography variant="caption" color="text.secondary">
-                            Adjustments require this employee&apos;s current preview row to be
-                            loaded.
-                          </Typography>
-                        ) : null}
-                        {activeRow.status === 'LOCKED' ? (
-                          <Typography variant="caption" color="text.secondary">
-                            Locked payroll rows cannot be adjusted.
-                          </Typography>
-                        ) : activeRow.status !== 'REVIEWED' ? (
-                          <Typography variant="caption" color="text.secondary">
-                            Mark this payroll row reviewed before adding payroll-only adjustments.
-                          </Typography>
-                        ) : !canAdjustPayroll ? (
-                          <Typography variant="caption" color="text.secondary">
-                            You do not have permission to change payroll-only adjustments.
-                          </Typography>
-                        ) : (
-                          <Grid container spacing={1}>
-                            <Grid size={{ xs: 12, sm: 5 }}>
-                              <TextField
-                                fullWidth
-                                size="small"
-                                label="Name"
-                                value={adjustmentDraft.name}
-                                onChange={(event) =>
-                                  setAdjustmentDraft((prev) => ({
-                                    ...prev,
-                                    name: event.target.value,
-                                  }))
-                                }
-                              />
-                            </Grid>
-                            <Grid size={{ xs: 6, sm: 3 }}>
-                              <TextField
-                                select
-                                fullWidth
-                                size="small"
-                                label="Type"
-                                value={adjustmentDraft.isEarning}
-                                onChange={(event) =>
-                                  setAdjustmentDraft((prev) => ({
-                                    ...prev,
-                                    isEarning: event.target.value,
-                                  }))
-                                }
-                              >
-                                <MenuItem value="true">Earning</MenuItem>
-                                <MenuItem value="false">Deduction</MenuItem>
-                              </TextField>
-                            </Grid>
-                            <Grid size={{ xs: 6, sm: 4 }}>
-                              <TextField
-                                fullWidth
-                                size="small"
-                                type="number"
-                                label="Amount"
-                                value={adjustmentDraft.amount}
-                                onChange={(event) =>
-                                  setAdjustmentDraft((prev) => ({
-                                    ...prev,
-                                    amount: event.target.value,
-                                  }))
-                                }
-                              />
-                            </Grid>
-                            <Grid size={12}>
-                              <TextField
-                                fullWidth
-                                size="small"
-                                label="Reason"
-                                value={adjustmentDraft.reason}
-                                onChange={(event) =>
-                                  setAdjustmentDraft((prev) => ({
-                                    ...prev,
-                                    reason: event.target.value,
-                                  }))
-                                }
-                              />
-                            </Grid>
-                            <Grid size={12}>
-                              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-                                <LoadingButton
-                                  size="small"
-                                  variant="contained"
-                                  loading={createAdjustmentLoading || updateAdjustmentLoading}
-                                  disabled={!activeRowCanAdjust}
-                                  startIcon={
-                                    <Iconify
-                                      icon={
-                                        editingAdjustmentId
-                                          ? 'solar:diskette-bold'
-                                          : 'solar:add-circle-bold'
-                                      }
-                                    />
-                                  }
-                                  onClick={addPayrollAdjustment}
-                                  sx={{ width: { xs: '100%', sm: 'auto' } }}
-                                >
-                                  {editingAdjustmentId ? 'Save adjustment' : 'Add adjustment'}
-                                </LoadingButton>
-                                {editingAdjustmentId ? (
-                                  <LoadingButton
-                                    size="small"
-                                    variant="outlined"
-                                    onClick={cancelEditingAdjustment}
-                                    sx={{ width: { xs: '100%', sm: 'auto' } }}
-                                  >
-                                    Cancel
-                                  </LoadingButton>
-                                ) : null}
-                              </Stack>
-                            </Grid>
-                          </Grid>
-                        )}
-                      </Stack>
-                    </Card>
+                    <PayrollAdjustmentsCard
+                      activeRow={activeRow}
+                      activeRowIsCurrent={activeRowIsCurrent}
+                      canAdjustPayroll={canAdjustPayroll}
+                      adjustments={adjustments}
+                    />
                     <SalaryDetailsTableCard
                       title="Earnings"
                       subheader="Payroll preview earnings"
@@ -2661,69 +2077,7 @@ const RunPayroll = () => {
                   (requiresSectionOverride && !sectionOverrideReason.trim()) ||
                   !preview.isCurrent
                 }
-                onClick={async () => {
-                  if (
-                    !previewMounted.current ||
-                    previewContext.current !== renderedPreviewContext ||
-                    !actionAccess.current.canLockPayroll ||
-                    !actionAccess.current.directLockAvailable ||
-                    !selectedMonthKey ||
-                    payrollActionBusy ||
-                    mutationPending.current ||
-                    !academicYearId ||
-                    !lockableIds.length ||
-                    !canLockPayroll ||
-                    (requiresSectionOverride && !sectionOverrideReason.trim()) ||
-                    !preview.isCurrent
-                  )
-                    return;
-                  mutationPending.current = true;
-                  setLockFeedback(null);
-                  const requestedContext = previewContext.current;
-                  try {
-                    const res = await generateAndLockPayroll({
-                      month: selectedMonthKey,
-                      academicYearId,
-                      employeeIds: lockableIds,
-                      previewRunId: preview.runId,
-                      sectionReviewOverrideReason: sectionReview ? sectionOverrideReason.trim() || undefined : undefined,
-                    }).unwrap();
-                    if (!previewMounted.current || previewContext.current !== requestedContext)
-                      return;
-                    const hasFailures = Number(res?.employeesFailed) > 0;
-                    if (hasFailures) {
-                      setLockFeedback({
-                        context: previewContextKey,
-                        failed: true,
-                        message: `${Number(res?.employeesProcessed) || 0} staff payrolls locked; ${Number(res.employeesFailed)} could not be locked. Review the remaining rows and retry. Issued payslips are available for successfully locked staff.`,
-                      });
-                    } else {
-                      setLockFeedback(null);
-                      shikshaMitraToast.success({
-                        message:
-                          res?.message ||
-                          'Payroll locked successfully. Issued payslips are now available.',
-                      });
-                    }
-                    setLockConfirmOpen(false);
-                    if (!hasFailures) setSelectedEmployeeIds([]);
-                    await loadPreview();
-                  } catch (error: unknown) {
-                    if (!previewMounted.current || previewContext.current !== requestedContext)
-                      return;
-                    if (sectionReview && parseApiProblemDetail(error).errorCode === 'PAYROLL_SECTION_REVIEW_OVERRIDE_REQUIRED') {
-                      setSectionOverrideRequired(true);
-                      return;
-                    }
-                    setLockFeedback({
-                      context: previewContextKey,
-                      failed: false,
-                      message: getPayrollMutationErrorMessage(error),
-                    });
-                  } finally {
-                    mutationPending.current = false;
-                  }
-                }}
+                onClick={lockPayroll}
               >
                 {sectionReview ? 'Lock reviewed payroll' : 'Yes, lock reviewed'}
               </LoadingButton>

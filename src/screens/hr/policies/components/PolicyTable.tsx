@@ -140,37 +140,31 @@ export function PolicyTable({ type, ctx }: { type: PolicyType; ctx: HRPolicyWork
     },
     {
       id: 'calendar',
-      label: (
-        <Stack direction="row" spacing={0.5} alignItems="center">
-          <span>Work Calendar</span>
-          <InfoTooltipIcon title="The work calendar this policy is linked to for holiday and weekend calculations." />
-        </Stack>
+      label: 'Work Calendar',
+      headerAction: (
+        <InfoTooltipIcon title="The work calendar this policy is linked to for holiday and weekend calculations." />
       ),
       minWidth: 160,
     },
     {
       id: 'modeOrThresholds',
-      label: (
-        <Stack direction="row" spacing={0.5} alignItems="center">
-          <span>{type === 'payroll' ? 'Day Mode' : 'Thresholds'}</span>
-          <InfoTooltipIcon
-            title={
-              type === 'payroll'
-                ? 'Day calculation method and Saturday work policy applied to payroll.'
-                : 'Full-day and half-day attendance threshold percentages used for payroll.'
-            }
-          />
-        </Stack>
+      label: type === 'payroll' ? 'Day Mode' : 'Thresholds',
+      headerAction: (
+        <InfoTooltipIcon
+          title={
+            type === 'payroll'
+              ? 'Day calculation method and Saturday work policy applied to payroll.'
+              : 'Full-day and half-day attendance threshold percentages used for payroll.'
+          }
+        />
       ),
       minWidth: 160,
     },
     {
       id: 'integration',
-      label: (
-        <Stack direction="row" spacing={0.5} alignItems="center">
-          <span>Integration</span>
-          <InfoTooltipIcon title="Determines how attendance data is pulled - per staff or globally." />
-        </Stack>
+      label: 'Integration',
+      headerAction: (
+        <InfoTooltipIcon title="Determines how attendance data is pulled - per staff or globally." />
       ),
       minWidth: 140,
       render: () => <Chip size="small" label="Per staff attendance" variant="outlined" />,
