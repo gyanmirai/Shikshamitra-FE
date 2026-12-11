@@ -54,7 +54,6 @@ export function DocumentPhysicalReceiptDialog({
           size="small"
           color="inherit"
           loading={isLoading}
-          loadingPosition="start"
           disabled={!canSubmit}
           onClick={confirm}
         >

@@ -9,7 +9,7 @@ import CommonReport from 'src/components/common-report';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
-import { Box, Chip, Alert, Stack, Button, IconButton, CircularProgress } from '@mui/material';
+import { Box, Chip, Alert, Stack, Button, IconButton } from '@mui/material';
 import {
   useGetLibraryReportOptionsQuery,
   useGetLibraryReportExportsQuery,
@@ -240,14 +240,12 @@ const LibraryReportsScreen = () => {
                   return (
                     <IconButton
                       size="small"
-                      disabled={!isReady || downloadState.isFetching}
+                      disabled={!isReady}
+                      loading={downloadState.isFetching}
+                      aria-label="Download report"
                       onClick={() => handleDownload(row.id)}
                     >
-                      {downloadState.isFetching ? (
-                        <CircularProgress size={16} />
-                      ) : (
-                        <Iconify icon={GlobalIcons.download} />
-                      )}
+                      <Iconify icon={GlobalIcons.download} />
                     </IconButton>
                   );
                 },

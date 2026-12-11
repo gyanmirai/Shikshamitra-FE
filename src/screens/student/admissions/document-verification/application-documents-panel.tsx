@@ -171,7 +171,6 @@ export function ApplicationDocumentsPanel({
                 size="small"
                 disabled={query.isFetching || advancing}
                 loading={refreshing}
-                loadingPosition="start"
                 startIcon={<Iconify icon={GlobalIcons.refresh} />}
                 onClick={refreshChecklist}
               >

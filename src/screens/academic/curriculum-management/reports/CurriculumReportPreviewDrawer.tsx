@@ -10,7 +10,7 @@ import React, { useState, useEffect } from 'react';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { usePreviewAcademicReportMutation } from 'src/redux/academicAPI/AcademicReportApi';
 import { useAcademicReportDownload } from 'src/screens/academic/components/reports/useAcademicReportDownload';
-import { Box, Button, CircularProgress } from '@mui/material';
+import { Box, Button, Typography } from '@mui/material';
 
 import { CurriculumReportPreviewTable } from './CurriculumReportPreviewTable';
 
@@ -96,21 +96,21 @@ const CurriculumReportPreviewDrawerContent = ({
       totalCount={totalCount}
       isLoading={isPreviewLoading}
       footer={
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 1 }}>
+          {isDownloadInProgress && (
+            <Typography role="status" variant="body2" color="text.secondary">
+              {downloadStatusText}
+            </Typography>
+          )}
           <Button
             variant="contained"
             size="small"
-            disabled={isDownloadInProgress || isPreviewLoading}
-            startIcon={
-              isDownloadInProgress ? (
-                <CircularProgress size={16} color="inherit" />
-              ) : (
-                <Iconify icon="mdi:download-outline" width={18} />
-              )
-            }
+            disabled={isPreviewLoading}
+            loading={isDownloadInProgress}
+            startIcon={<Iconify icon="mdi:download-outline" width={18} />}
             onClick={handleDownload}
           >
-            {downloadStatusText}
+            Download PDF
           </Button>
         </Box>
       }

@@ -6,6 +6,7 @@ import type { NavSectionProps } from 'src/components/nav-section';
 import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
 import { useSelector } from 'react-redux';
+import Divider from '@mui/material/Divider';
 import { useSession } from 'next-auth/react';
 import { dashboardPath } from 'src/routes/paths';
 import { RouterLink } from 'src/routes/components';
@@ -234,6 +235,15 @@ export function HeaderBase({
 
               {/* -- Contacts popover -- */}
               {/* {contacts && <ContactsPopover data-slot="contacts" data={data?.contacts} />} */}
+
+              {notifications && settings && (
+                <Divider
+                  component="span"
+                  orientation="vertical"
+                  aria-hidden="true"
+                  sx={{ height: 20, flexShrink: 0, mx: { sm: -0.75 } }}
+                />
+              )}
 
               {/* -- Settings button -- */}
               {settings && <SettingsButton data-slot="settings" />}

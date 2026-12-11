@@ -688,7 +688,6 @@ export function InquiryOverviewForm({
             size="small"
             variant="contained"
             startIcon={<Iconify icon="mdi:content-save-outline" width={16} aria-hidden />}
-            loadingPosition="start"
             loading={operationBusy || formik.isSubmitting || updateState.isLoading}
             disabled={
               readingPhoto ||

@@ -109,10 +109,10 @@ Table row actions still follow [AdaptiveThreeDotsActions](adaptive-three-dots-ac
 - Derive `busy` from the real awaited form/mutation state, including all blocking phases.
   Keep the async submit promise connected to the owner and guard the handler itself against a
   concurrent request. Button styling alone cannot prevent Enter or another submission path.
-- Use the component's loading indicator; do not add a second spinner inside `startIcon`, erase
-  the accessible action name, or replace the button with a different-sized element. For a
-  supported MUI action, `loadingPosition="start"` can replace its leading icon while retaining
-  its label. SubmitButton does not expose that prop; use its existing loading presentation.
+- Use the shared centered loading indicator on action buttons. Keep the normal label and icon
+  mounted to preserve the button's dimensions, and keep its accessible name while loading.
+  Pass the actual pending state to `loading` on Button, IconButton, LoadingButton, or SubmitButton.
+  Use separate progress feedback for read-only page, table, and field loading.
 - Use a supported `disabled={busy}` prop for footer controls that must visibly lock. CancelButton
   does not expose it: use the existing shared LoadingButton/MUI Button with outlined styling for
   that Cancel action, or extend the wrapper in an implementation task. A native disabled fieldset

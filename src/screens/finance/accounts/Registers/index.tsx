@@ -470,7 +470,7 @@ function RegisterContent({
             wrapperProps={{ sx: { height: 1, minHeight: 0 } }}
             tableContainerProps={{ sx: { height: 1, minHeight: 0 } }}
             tableId={`accounts-${direction}-register`}
-            exportLabel={income ? 'Export current page' : 'Export'}
+            exportLabel="Export"
             exportScope={income ? 'loaded' : 'all'}
             onExport={income ? undefined : exportExpenses}
             exportDisabled={!income && (query.isError || !query.currentData?.totalCount)}

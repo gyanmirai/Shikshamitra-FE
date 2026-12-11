@@ -2386,7 +2386,6 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
             type="button"
             variant="contained"
             loading={isSaving}
-            loadingPosition="start"
             disabled={
               !approvalUncertain && !refreshCash && requiresAdminRefund && !adminRefundPayment
             }

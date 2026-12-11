@@ -650,11 +650,9 @@ it('saves both required policies before allowing review and publication of the s
   state.mutate.mockReturnValueOnce({ unwrap: () => publishPending });
   fireEvent.click(publishButton());
   expect(onPublished).not.toHaveBeenCalled();
-  fireEvent.click(
-    await screen
-      .findByRole('dialog')
-      .then((dialog) => within(dialog).getByRole('button', { name: 'Publish' }))
-  );
+  const publishDialog = within(await screen.findByRole('dialog', { name: 'Publish Fee Structure' }));
+  expect(publishDialog.getByTestId('CheckCircleIcon')).toHaveClass('MuiSvgIcon-colorSuccess');
+  fireEvent.click(publishDialog.getByRole('button', { name: 'Publish' }));
   await waitFor(() => expect(state.mutate).toHaveBeenCalledTimes(4));
   expect(state.mutate.mock.calls[3][0]).toEqual({
     structureId: record.id,

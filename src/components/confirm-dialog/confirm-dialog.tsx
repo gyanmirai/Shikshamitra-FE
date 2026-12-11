@@ -50,6 +50,7 @@ export function ConfirmDialog({
   const titleId = React.useId();
   const contentId = React.useId();
   const hasHeaderActions = showCloseButton || Boolean(titleInfo);
+  const showFooterCancel = !showCloseButton || cancelText.trim().toLowerCase() !== 'close';
   const isBusy =
     bodyBusy ||
     disableCancel ||
@@ -131,28 +132,31 @@ export function ConfirmDialog({
       )}
       {/* <Divider /> */}
 
-      <DialogActions>
-        {secondaryAction ?? (
-          <Button
-            type="button"
-            autoFocus
-            variant="outlined"
-            startIcon={<Iconify icon={GlobalIcons.cancel} />}
-            color="inherit"
-            onClick={onClose}
-            disabled={isBusy}
-            size="small"
-          >
-            {cancelText}
-          </Button>
-        )}
-        {isValidElement(action)
-          ? cloneElement(action as React.ReactElement<any>, {
-              size: 'small',
-              ...(bodyBusy ? { disabled: true, loading: false } : {}),
-            })
-          : action}
-      </DialogActions>
+      {(showFooterCancel || Boolean(secondaryAction) || Boolean(action)) && (
+        <DialogActions>
+          {secondaryAction ??
+            (showFooterCancel && (
+              <Button
+                type="button"
+                autoFocus
+                variant="outlined"
+                startIcon={<Iconify icon={GlobalIcons.cancel} />}
+                color="inherit"
+                onClick={onClose}
+                disabled={isBusy}
+                size="small"
+              >
+                {cancelText}
+              </Button>
+            ))}
+          {isValidElement(action)
+            ? cloneElement(action as React.ReactElement<any>, {
+                size: 'small',
+                ...(bodyBusy ? { disabled: true, loading: false } : {}),
+              })
+            : action}
+        </DialogActions>
+      )}
     </Dialog>
   );
 }

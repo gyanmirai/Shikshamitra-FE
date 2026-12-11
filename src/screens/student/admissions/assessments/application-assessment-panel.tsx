@@ -122,7 +122,7 @@ export function ApplicationAssessmentPanel({
       icon={GlobalIcons.refresh}
       loading={Boolean(assessment) && query.isFetching}
       loadingIndicator={
-        <CircularProgress size={14} color="inherit" aria-label="Refreshing Assessment" />
+        <CircularProgress size={16} color="inherit" aria-label="Refreshing Assessment" />
       }
       disabled={controlsBusy}
       onClick={refresh}

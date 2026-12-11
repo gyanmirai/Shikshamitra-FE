@@ -41,7 +41,6 @@ export function TeacherDutyActions({ item, pendingAction, onAction }: Props) {
         color="success"
         disabled={disabled}
         loading={pending === 'accept'}
-        loadingPosition="start"
         startIcon={<Iconify icon="mdi:check" width={16} />}
         onClick={() => onAction(item.id, 'accept')}
       >
@@ -53,7 +52,6 @@ export function TeacherDutyActions({ item, pendingAction, onAction }: Props) {
         color="warning"
         disabled={disabled}
         loading={pending === 'change'}
-        loadingPosition="start"
         startIcon={<Iconify icon="mdi:swap-horizontal" width={16} />}
         onClick={() => onAction(item.id, 'change')}
       >
@@ -65,7 +63,6 @@ export function TeacherDutyActions({ item, pendingAction, onAction }: Props) {
         color="error"
         disabled={disabled}
         loading={pending === 'reject'}
-        loadingPosition="start"
         startIcon={<Iconify icon="mdi:close" width={16} />}
         onClick={() => onAction(item.id, 'reject')}
       >

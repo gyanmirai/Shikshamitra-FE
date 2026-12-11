@@ -3,7 +3,11 @@ import { render, screen, within, waitFor, fireEvent } from '@testing-library/rea
 
 import FinanceChargeCategory, { ChargeCategoryDialog } from './ChargeCategory';
 
-const mocks = vi.hoisted(() => ({ usage: vi.fn(), remove: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  usage: vi.fn(),
+  remove: vi.fn(),
+  categoryDescription: 'Charges for extra activities',
+}));
 
 it('filters charge category names and preserves description punctuation', async () => {
   render(<ChargeCategoryDialog open onClose={vi.fn()} />);
@@ -78,8 +82,10 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
                 name: '8th Charge Category',
                 isActive: true,
                 isAccountingReady: true,
+                isApprovalRequired: false,
                 incomeCategoryName: 'School income',
-                description: 'Charges for extra activities',
+                versionNumber: 1,
+                description: mocks.categoryDescription,
               },
             ],
           },
@@ -140,6 +146,7 @@ describe('Charge category deletion dependencies', () => {
   beforeEach(() => {
     mocks.usage.mockReset().mockResolvedValue(unused);
     mocks.remove.mockReset().mockResolvedValue({});
+    mocks.categoryDescription = 'Charges for extra activities';
   });
 
   it('opens read-only category details from the row', async () => {
@@ -148,10 +155,31 @@ describe('Charge category deletion dependencies', () => {
     fireEvent.click(screen.getByRole('button', { name: '8th Charge Category' }));
 
     const dialog = await screen.findByRole('dialog', { name: '8th Charge Category' });
-    expect(within(dialog).getByText('School income')).toBeVisible();
-    expect(within(dialog).getByText('Charges for extra activities')).toBeVisible();
+    const rows = Array.from(dialog.querySelectorAll('dl > div'), (row) => [
+      row.querySelector('dt')?.textContent,
+      row.querySelector('dd')?.textContent,
+    ]);
+    expect(rows).toEqual([
+      ['Status', 'Active'],
+      ['Income category', 'School income'],
+      ['Approval required', 'No'],
+      ['Version', '1'],
+      ['Description', 'Charges for extra activities'],
+    ]);
+    expect(
+      within(dialog).getByRole('button', { name: '8th Charge Category information' })
+    ).toBeVisible();
     expect(within(dialog).queryByRole('button', { name: 'Delete' })).toBeNull();
     expect(mocks.usage).not.toHaveBeenCalled();
+  });
+
+  it('omits a blank description from read-only details', async () => {
+    mocks.categoryDescription = '   ';
+    render(<FinanceChargeCategory />);
+    fireEvent.click(screen.getByRole('button', { name: '8th Charge Category' }));
+
+    const dialog = await screen.findByRole('dialog', { name: '8th Charge Category' });
+    expect(within(dialog).queryByText('Description', { exact: true })).not.toBeInTheDocument();
   });
 
   it('shows archive guidance and charge dependencies in a blocked delete dialog', async () => {
@@ -172,7 +200,7 @@ describe('Charge category deletion dependencies', () => {
     expect(within(dialog).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
     expect(mocks.remove).not.toHaveBeenCalled();
     expect(dialog).not.toHaveTextContent('This action cannot be undone');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close dialog' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(mocks.remove).not.toHaveBeenCalled();
   });
@@ -188,7 +216,8 @@ describe('Charge category deletion dependencies', () => {
     expect(within(dialog).queryByRole('list')).not.toBeInTheDocument();
     expect(within(dialog).queryByRole('link', { name: 'Review charges' })).not.toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Close' })).toBeEnabled();
+    expect(within(dialog).getByRole('button', { name: 'Close dialog' })).toBeEnabled();
+    expect(within(dialog).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
     expect(mocks.remove).not.toHaveBeenCalled();
   });
 

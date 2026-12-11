@@ -1239,7 +1239,6 @@ export function ApplicationRuntimeFormCore({
                   aria-label={saveLabel ?? 'Save'}
                   startIcon={<Iconify icon="mdi:content-save-outline" width={16} />}
                   loading={saving && !savingStep && !submitting}
-                  loadingPosition="start"
                   disabled={interactionLocked || !canEditForm}
                   onClick={onSave}
                 >
@@ -1253,7 +1252,6 @@ export function ApplicationRuntimeFormCore({
                   aria-label={canEditForm && showSaveDraft ? 'Save & Next' : 'Next'}
                   endIcon={<Iconify icon="mdi:arrow-right" width={16} />}
                   loading={savingStep || validatingStep}
-                  loadingPosition="end"
                   disabled={interactionLocked}
                   onClick={
                     canEditForm && showSaveDraft
@@ -1285,7 +1283,6 @@ export function ApplicationRuntimeFormCore({
                       />
                     }
                     loading={submitting}
-                    loadingPosition="start"
                     disabled={interactionLocked || !canSubmitForm}
                     onClick={onSubmit}
                   >
@@ -1307,7 +1304,6 @@ export function ApplicationRuntimeFormCore({
                     variant="outlined"
                     startIcon={<Iconify icon="mdi:lock-open-outline" width={16} />}
                     loading={reopening}
-                    loadingPosition="start"
                     disabled={interactionLocked}
                     onClick={onReopen}
                   >

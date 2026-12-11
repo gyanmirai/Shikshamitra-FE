@@ -255,11 +255,6 @@ const ConcessionType = () => {
           open={Boolean(versionHistoryTarget)}
           concessionTypeId={versionHistoryTarget?.id ?? null}
           concessionTypeName={versionHistoryTarget?.name}
-          onBackToDetails={() => {
-            setSelectedConcessionType(versionHistoryTarget);
-            setVersionHistoryTarget(null);
-            viewConcessionTypeDialog.onTrue();
-          }}
           onClose={() => setVersionHistoryTarget(null)}
         />
       </>

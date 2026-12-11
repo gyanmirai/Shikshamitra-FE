@@ -31,6 +31,7 @@ export function ActivitySection({
   return (
     <FormSectionCard
       title={title}
+      collapsible
       icon={icon}
       descriptionTooltip={help}
       titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}

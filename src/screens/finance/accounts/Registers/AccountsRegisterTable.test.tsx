@@ -208,6 +208,14 @@ describe('Accounts register table', () => {
     expect(state.params.paymentMethod).toBeUndefined();
   });
 
+  it('labels the loaded-page income export as Export', () => {
+    state.income = true;
+    render(<AccountsRegister direction="income" />);
+    expect(state.table.exportLabel).toBe('Export');
+    expect(state.table.exportScope).toBe('loaded');
+    expect(state.table.onExport).toBeUndefined();
+  });
+
   it('exports all filtered expenses using the same search, sort, and visible columns', async () => {
     const rows = Array.from({ length: 101 }, (_, index) => ({
       id: `expense-${index}`,

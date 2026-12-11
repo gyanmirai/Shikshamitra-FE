@@ -1252,7 +1252,9 @@ export default function FeeStructureWorkspaceCard({
         disableEscapeKeyDown={navigationBusy}
         disableBackdropClick
         icon={
-          confirmation === 'revision' ? (
+          confirmation === 'publish' ? (
+            'success'
+          ) : confirmation === 'revision' ? (
             <Iconify icon="mdi:file-document-edit-outline" sx={{ color: 'text.secondary' }} />
           ) : confirmation === 'delete' ? (
             deleteBlocked ? 'warning' : 'error'

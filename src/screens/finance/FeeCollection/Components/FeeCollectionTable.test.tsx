@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { FeeCollectionStatusType } from 'src/enums/fee-collection-type';
+import { formatNumber } from 'src/utils/formate_number';
 
 import FeeCollectionTable from './FeeCollectionTable';
 
@@ -176,7 +177,7 @@ describe('Collections status', () => {
     );
     const totalRow = screen.getByText('Total', { exact: true }).closest('tr')!;
     expect(within(totalRow).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
-      'Total', '', '', '₹ 107,800', '₹ 0', '₹ 1,500',
+      'Total', '', '', formatNumber(107800, 'INR'), '₹ 0', '₹ 1,500',
       '₹ 60,024', '₹ 47,776', '₹ 0', '—', '₹ 0', '', '',
     ]);
   });

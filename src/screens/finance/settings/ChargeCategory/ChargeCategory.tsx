@@ -27,7 +27,6 @@ import { financeNameSchema, sanitizeFinanceName } from 'src/utils/finance-name';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
-import { DetailGrid, DetailField } from 'src/screens/finance/components/detail-view';
 import { useGetFinanceRoutingOptionsQuery } from 'src/redux/finance/financeRoutingApi';
 import FinancePrerequisiteState from 'src/screens/finance/components/FinancePrerequisiteState';
 import { serializeFinanceTableFilters } from 'src/screens/finance/components/financeTableQuery';
@@ -427,40 +426,77 @@ const FinanceChargeCategory = () => {
           hasForm={false}
           guardUnsavedChanges={false}
           title={selectedDetails.name}
+          titleInfo="View the saved income category, approval setting, and version."
+          titleInfoPlacement="right"
+          closeButtonLabel="Close charge category details"
           handleClose={() => setSelectedDetails(null)}
-          maxWidth="sm"
+          maxWidth="xs"
         >
           <DialogScrollContent>
-            <Box sx={{ containerType: 'inline-size' }}>
-              <DetailGrid desktopColumns={2}>
-                <DetailField
-                  label="Status"
-                  value={
+            <Box
+              component="dl"
+              sx={{ m: 0, '& > div + div': { borderTop: 1, borderColor: 'divider' } }}
+            >
+              {[
+                {
+                  label: 'Status',
+                  value: (
                     <Chip
                       size="small"
                       label={selectedDetails.isActive ? 'Active' : 'Archived'}
                       color={selectedDetails.isActive ? 'success' : 'default'}
                       variant="soft"
                     />
-                  }
-                />
-                <DetailField
-                  label="Approval required"
-                  value={selectedDetails.isApprovalRequired === false ? 'No' : 'Yes'}
-                />
-                <DetailField
-                  label="Income category"
-                  value={
-                    selectedDetails.isAccountingReady
-                      ? selectedDetails.incomeCategoryName
-                      : 'Income category required'
-                  }
-                />
-                {selectedDetails.versionNumber && (
-                  <DetailField label="Version" value={String(selectedDetails.versionNumber)} />
-                )}
-                <DetailField label="Description" value={selectedDetails.description} fullWidth />
-              </DetailGrid>
+                  ),
+                },
+                {
+                  label: 'Income category',
+                  value: selectedDetails.isAccountingReady
+                    ? selectedDetails.incomeCategoryName?.trim() || '—'
+                    : 'Income category required',
+                },
+                {
+                  label: 'Approval required',
+                  value: selectedDetails.isApprovalRequired === false ? 'No' : 'Yes',
+                },
+                {
+                  label: 'Version',
+                  value: selectedDetails.versionNumber
+                    ? String(selectedDetails.versionNumber)
+                    : null,
+                },
+                { label: 'Description', value: selectedDetails.description?.trim() || null },
+              ]
+                .filter(({ value }) => value !== null)
+                .map(({ label, value }) => (
+                  <Box
+                    key={label}
+                    sx={{
+                      display: 'grid',
+                      gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 3fr)',
+                      alignItems: 'center',
+                      gap: 1.5,
+                      minHeight: 36,
+                      py: 0.75,
+                    }}
+                  >
+                    <Typography component="dt" variant="body2" color="text.secondary">
+                      {label}
+                    </Typography>
+                    <Box
+                      component="dd"
+                      sx={{
+                        m: 0,
+                        typography: 'body2',
+                        fontWeight: 600,
+                        overflowWrap: 'anywhere',
+                        whiteSpace: 'pre-wrap',
+                      }}
+                    >
+                      {value}
+                    </Box>
+                  </Box>
+                ))}
             </Box>
           </DialogScrollContent>
         </CustomDialog>
@@ -615,7 +651,7 @@ const FinanceChargeCategory = () => {
             startIcon={<Iconify icon={nextStatus ? 'mdi:restore' : 'mdi:archive-outline'} />}
             loading={isStatusLoading}
             variant="contained"
-            color={nextStatus ? 'primary' : 'inherit'}
+            color="inherit"
             size="small"
             onClick={async () => {
               if (!statusData || isStatusLoading) return;

@@ -19,7 +19,6 @@ import {
   Typography,
   IconButton,
   ListItemText,
-  CircularProgress,
 } from '@mui/material';
 
 import type { LessonPlanRow } from '../lessonPlanData';
@@ -403,17 +402,12 @@ const AiLessonBuilderDrawer = ({ open, onClose, contextPlan, onInsertContent }: 
                 variant="contained"
                 color="secondary"
                 onClick={runAi}
-                disabled={loading}
-                startIcon={
-                  loading ? (
-                    <CircularProgress size={16} color="inherit" />
-                  ) : (
-                    <Iconify icon="mdi:creation" />
-                  )
-                }
+                loading={loading}
+                startIcon={<Iconify icon="mdi:creation" />}
+                aria-label={loading ? 'Generating...' : undefined}
                 sx={{ alignSelf: 'flex-start' }}
               >
-                {loading ? 'Generating...' : 'Generate with AI'}
+                Generate with AI
               </Button>
             </>
           )}

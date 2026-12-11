@@ -276,7 +276,6 @@ export function AdmissionCycleActionDialog({
           size="small"
           color="inherit"
           loading={busy || checking}
-          loadingPosition="start"
           disabled={retryPublish ? busy : disabled}
           startIcon={
             <Iconify icon={retryPublish ? GlobalIcons.refresh : actionIcons[action]} width={18} />

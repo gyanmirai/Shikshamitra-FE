@@ -1523,13 +1523,6 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
         >
           <DialogScrollContent>
             <Stack spacing={2}>
-              <Typography
-                id="create-charge-review-description"
-                variant="body2"
-                color="text.secondary"
-              >
-                Review the details before applying this charge to the selected students.
-              </Typography>
               <Box component="dl" sx={{ m: 0 }}>
                 {[
                   ['Charge name', adminConfirmation?.name],
@@ -1574,7 +1567,7 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
                   </Box>
                 ))}
               </Box>
-              <Alert severity="info">
+              <Alert id="create-charge-review-description" severity="info">
                 This request will be approved automatically when you confirm. The approved charge
                 will become available for collection. Choose Keep editing to return to the form
                 without creating the charge.

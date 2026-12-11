@@ -18,6 +18,7 @@ type Comparison =
 type Props = {
   title: string;
   description: string;
+  showDescriptionInBody?: boolean;
   counts?: readonly Indicator[];
   amounts?: readonly Indicator[];
   comparison?: Comparison;
@@ -50,6 +51,7 @@ export function FinanceInsightsHeaderSlot() {
 export function FinanceInsights({
   title,
   description,
+  showDescriptionInBody = true,
   counts = [],
   amounts = [],
   comparison,
@@ -119,11 +121,11 @@ export function FinanceInsights({
           </Alert>
         ) : guidance || metrics.length === 0 ? (
           <Alert severity="info">{guidance ?? 'No insight data is available for this view.'}</Alert>
-        ) : (
+        ) : showDescriptionInBody ? (
           <Typography variant="body2" color="text.secondary">
             {description}
           </Typography>
-        )
+        ) : null
       }
     />
   );

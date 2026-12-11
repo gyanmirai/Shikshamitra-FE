@@ -917,7 +917,6 @@ const FeeRefundFormComponent = ({
                 editLoading ||
                 editFetching
               }
-              loadingPosition="start"
               startIcon={<Iconify icon={isEdit ? GlobalIcons.edit : GlobalIcons.submit} />}
             >
               Submit
@@ -978,11 +977,12 @@ const FeeRefundFormComponent = ({
                 </>
               )}
             </Box>
-            <Typography variant="body2" color="text.secondary">
-              {canCompleteCashOnSubmission && adminConfirmation?.method === 'Cash'
-                ? 'Confirming approves this request and completes the cash payout using the selected expense routing.'
-                : 'This request will be approved automatically when you confirm. The payout is recorded separately.'}
-            </Typography>
+            {(!canCompleteCashOnSubmission || adminConfirmation?.method !== 'Cash') && (
+              <Typography variant="body2" color="text.secondary">
+                This request will be approved automatically when you confirm. The payout is recorded
+                separately.
+              </Typography>
+            )}
           </Stack>
         </DialogScrollContent>
         <DialogActions>

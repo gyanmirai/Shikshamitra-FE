@@ -948,7 +948,7 @@ the read-only drawer shows status in the header and the active version in Genera
 Policy name and Status share a row; Description and the concise Set as default toggle
 share the next row on wider screens. The create/edit form has a neutral Submit action, no
 submit shortcut, and no policy-summary, balance-preview or completion-checklist sidebar.
-Collection, Concession, Refund, and Proration Policies can be archived while saved records reference them. Set a replacement before archiving the current default. Restore returns a policy to Draft. Concession Policy also confirms before restoring.
+Collection, Concession, Refund, and Proration Policies can be archived while saved records reference them. Set a replacement before archiving the current default. Choose **Restore** from the policy row, then select **Restore as draft** in the confirmation. Review and activate the policy before using it again.
 
 All four policy editors trim names and collapse repeated internal whitespace at the payload
 boundary. Server duplicate-name rules appear inline under Policy name, retain entered values,

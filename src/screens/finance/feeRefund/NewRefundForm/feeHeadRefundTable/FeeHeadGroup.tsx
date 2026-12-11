@@ -247,7 +247,7 @@ const FeeHeadGroup: React.FC<FeeHeadGroupProps> = ({
         minWidth: 0,
         border: 1,
         borderColor: 'divider',
-        borderRadius: 2,
+        borderRadius: isAdj ? 2 : 1,
         overflow: 'hidden',
         bgcolor: 'background.paper',
         opacity: hasSelectable ? 1 : 0.6,

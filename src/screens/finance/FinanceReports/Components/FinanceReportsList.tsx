@@ -177,7 +177,6 @@ const FinanceReportsList = () => {
             aria-label={`Download ${job.reportType}`}
             startIcon={<Iconify icon={GlobalIcons.download} />}
             loading={downloadState.isLoading && downloadState.originalArgs === job.jobId}
-            loadingPosition="start"
             disabled={downloadState.isLoading}
             onClick={() => { handleDownload(job); }}
           >

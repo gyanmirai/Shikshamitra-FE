@@ -92,6 +92,31 @@ it('can archive a referenced fee category with the future-use confirmation', asy
   );
 });
 
+it('uses the neutral confirmation button to restore a fee category', async () => {
+  const category = query.currentData.items[0];
+  category.isActive = false;
+  patchCategory.mockClear();
+  try {
+    render(<FeeCategoriesFixture />);
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+
+    const dialog = within(screen.getByRole('dialog', { name: 'Restore Fee Category' }));
+    const restore = dialog.getByRole('button', { name: 'Restore' });
+    expect(restore).toHaveClass('MuiButton-contained', 'MuiButton-colorInherit');
+    expect(patchCategory).not.toHaveBeenCalled();
+
+    fireEvent.click(restore);
+    await waitFor(() =>
+      expect(patchCategory).toHaveBeenCalledExactlyOnceWith({
+        id: 'category-1',
+        body: { isActive: true, deactivationReason: null },
+      })
+    );
+  } finally {
+    category.isActive = true;
+  }
+});
+
 it('shows fee category headers and the Columns menu in the same order', () => {
   const expected = ['Category name', 'Mapped fee heads', 'Description', 'Status', 'Actions'];
   render(<FeeCategoriesFixture />);

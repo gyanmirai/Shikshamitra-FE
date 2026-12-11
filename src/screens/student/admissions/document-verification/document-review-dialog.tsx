@@ -193,7 +193,6 @@ export function DocumentReviewDialog({
                 disabled={!canApprove || formik.isSubmitting}
                 aria-describedby={independentReviewRequired ? approvalHintId : undefined}
                 loading={formik.isSubmitting}
-                loadingPosition="start"
                 startIcon={<Iconify icon={documentReviewActionIcons.accept} />}
                 onClick={() => formik.handleSubmit()}
               >

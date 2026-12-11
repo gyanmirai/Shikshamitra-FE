@@ -225,6 +225,7 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
           inHeader
           title="Collection Insights"
           description="Matching students reflect the active filters. The status breakdown and fee amounts cover the current table page."
+          showDescriptionInBody={false}
           guidance={
             !currentYear?.id ? 'Select an academic year to see collection insights.' :
             !isReady ? 'Select a board and medium to see collection insights.' : undefined

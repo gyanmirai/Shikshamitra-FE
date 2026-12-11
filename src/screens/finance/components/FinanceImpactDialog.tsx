@@ -11,11 +11,13 @@ import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 interface FinanceImpactDialogProps {
   open: boolean;
   title: ReactNode;
+  maxWidth?: 'xs' | 'sm';
   content: ReactNode;
   action: ReactNode;
   onClose: () => void;
   icon?: ReactNode;
   cancelText?: string;
+  showCancel?: boolean;
   disableCancel?: boolean;
   disableBackdropClick?: boolean;
   disableEscapeKeyDown?: boolean;
@@ -30,11 +32,13 @@ const statusIcons = {
 export function FinanceImpactDialog({
   open,
   title,
+  maxWidth = 'sm',
   content,
   action,
   onClose,
   icon = 'error',
   cancelText = 'Cancel',
+  showCancel = true,
   disableCancel = false,
   disableBackdropClick = true,
   disableEscapeKeyDown = false,
@@ -46,6 +50,7 @@ export function FinanceImpactDialog({
     ? action
     : null;
   const busy = disableCancel || Boolean(actionElement?.props.loading);
+  const showFooterCancel = showCancel && cancelText.trim().toLowerCase() !== 'close';
   const statusIcon =
     typeof icon === 'string' ? statusIcons[icon as keyof typeof statusIcons] : icon;
 
@@ -56,7 +61,7 @@ export function FinanceImpactDialog({
       titleIcon={statusIcon}
       handleClose={onClose}
       closeButtonLabel="Close dialog"
-      maxWidth="sm"
+      maxWidth={maxWidth}
       hasForm={false}
       guardUnsavedChanges={false}
       disableClose={busy}
@@ -69,21 +74,25 @@ export function FinanceImpactDialog({
           <Box inert={busy || undefined}>{content}</Box>
         </Box>
       </DialogScrollContent>
-      <DialogActions>
-        <Button
-          type="button"
-          autoFocus
-          variant="outlined"
-          color="inherit"
-          size="small"
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-          disabled={busy}
-          onClick={onClose}
-        >
-          {cancelText}
-        </Button>
-        {actionElement ? cloneElement(actionElement, { size: 'small' }) : action}
-      </DialogActions>
+      {(showFooterCancel || Boolean(action)) && (
+        <DialogActions>
+          {showFooterCancel && (
+            <Button
+              type="button"
+              autoFocus
+              variant="outlined"
+              color="inherit"
+              size="small"
+              startIcon={<Iconify icon={GlobalIcons.cancel} />}
+              disabled={busy}
+              onClick={onClose}
+            >
+              {cancelText}
+            </Button>
+          )}
+          {actionElement ? cloneElement(actionElement, { size: 'small' }) : action}
+        </DialogActions>
+      )}
     </CustomDialog>
   );
 }

@@ -202,6 +202,8 @@ describe('refund receipt selection', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select December 2026 · FIN-0' }));
     const collapse = screen.getByRole('button', { name: 'Collapse Examination fee' });
     expect(collapse).toHaveAttribute('aria-expanded', 'true');
+    expect(collapse).toHaveStyle({ minHeight: '40px' });
+    expect(collapse).toHaveAccessibleDescription('2 refundable');
     fireEvent.change(
       screen.getByRole('textbox', { name: 'Refund amount for December 2026 · FIN-0' }),
       {

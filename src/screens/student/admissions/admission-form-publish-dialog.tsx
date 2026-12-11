@@ -44,7 +44,6 @@ export function AdmissionFormPublishDialog({
           variant="contained"
           color="inherit"
           loading={publishing}
-          loadingPosition="start"
           startIcon={<Iconify icon={GlobalIcons.publish} />}
           onClick={onPublish}
         >

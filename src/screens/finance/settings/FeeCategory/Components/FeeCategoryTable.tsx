@@ -744,7 +744,7 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
             startIcon={<Iconify icon={nextStatus ? 'mdi:restore' : 'mdi:archive-outline'} />}
             loading={isStatusLoading}
             variant="contained"
-            color={nextStatus ? 'primary' : 'inherit'}
+            color="inherit"
             size="small"
             onClick={async () => {
               if (!statusData || isStatusLoading) return;

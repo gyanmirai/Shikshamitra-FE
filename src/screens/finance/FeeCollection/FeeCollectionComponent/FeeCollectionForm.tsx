@@ -2488,7 +2488,6 @@ const FeeCollectComponentForm = ({
             variant="contained"
             size="small"
             loading={collectLoading && !previewOpen}
-            loadingPosition="start"
             onClick={(e: any) => formik.handleSubmit(e)}
             startIcon={<Iconify icon={GlobalIcons.submit} width={18} />}
           >
