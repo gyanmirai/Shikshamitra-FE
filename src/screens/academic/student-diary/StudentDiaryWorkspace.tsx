@@ -106,17 +106,17 @@ export default function StudentDiaryWorkspace() {
     try {
       if (editor?.mode === 'create') {
         await createRemark({ studentId: student!.id, text: text.trim(), subjectId: subjectId || null }).unwrap();
-        shikshaMitraToast.success('Remark posted.');
+        shikshaMitraToast.success({ message: 'Remark posted.' });
       } else if (editor?.mode === 'edit' && editor.remark) {
         await editRemark({ id: editor.remark.id, text: text.trim(), subjectId: subjectId || null }).unwrap();
-        shikshaMitraToast.success('Remark updated.');
+        shikshaMitraToast.success({ message: 'Remark updated.' });
       } else if (editor?.mode === 'withdraw' && editor.remark) {
         await withdrawRemark({
           id: editor.remark.id,
           replacementText: text.trim(),
           subjectId: subjectId || null,
         }).unwrap();
-        shikshaMitraToast.success('Remark withdrawn and replacement posted.');
+        shikshaMitraToast.success({ message: 'Remark withdrawn and replacement posted.' });
       }
       setEditor(null);
     } catch (error: any) {
@@ -146,8 +146,8 @@ export default function StudentDiaryWorkspace() {
     {
       id: 'actions', label: 'Actions', minWidth: 155, sticky: true, stickyPosition: 'right',
       render: (_v, row) => <Stack direction="row" spacing={0.5}>
-        {row.canEdit && canAdd && <Button size="small" startIcon={<Iconify icon={GlobalIcons.edit} />} onClick={(event) => { event.stopPropagation(); openEditor('edit', row); }}>Edit</Button>}
-        {row.canWithdraw && canWithdraw && <Button size="small" color="warning" onClick={(event) => { event.stopPropagation(); openEditor('withdraw', row); }}>Withdraw</Button>}
+        {row.canEdit && canAdd && <Button size="small" startIcon={<Iconify icon={GlobalIcons.edit} />} onClick={(event) => { event.stopPropagation(); openEditor('edit', row as unknown as StudentDiaryRemark); }}>Edit</Button>}
+        {row.canWithdraw && canWithdraw && <Button size="small" color="warning" onClick={(event) => { event.stopPropagation(); openEditor('withdraw', row as unknown as StudentDiaryRemark); }}>Withdraw</Button>}
       </Stack>,
     },
   ], [canAdd, canWithdraw]);
