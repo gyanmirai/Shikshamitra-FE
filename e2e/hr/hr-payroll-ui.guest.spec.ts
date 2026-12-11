@@ -2,6 +2,7 @@
 import type { EsiPolicy, EsiPolicyVersionInput } from 'src/redux/hr/esi-policy-api';
 
 import { test, expect, type Page } from '@playwright/test';
+import { defaultToastPreferences } from 'src/components/toast/toast-preferences';
 
 const statutorySettings = '/hr/payroll/setting/statutory-schemes';
 const esiPoliciesEndpoint = '/payroll/statutory-schemes/esi/policies';
@@ -142,6 +143,7 @@ async function mockPayroll(
         expires: '2099-01-01T00:00:00Z',
         profile: { sub: 'payroll-ui-reviewer', name: 'Payroll UI Reviewer', role: 'admin' },
       };
+    else if (path.endsWith('/me/preferences')) body = { toast: defaultToastPreferences };
     else if (path.endsWith('/host/session-context'))
       body = {
         accountMode: 'tenant',
