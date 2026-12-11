@@ -1,10 +1,10 @@
 'use client';
 
 import type { Dayjs } from 'dayjs';
-import { hrPaths } from 'src/constants/hr-menus';
 import type { RootState } from 'src/redux/store';
 import type { LabelColor } from 'src/components/label';
 import type { IColumn } from 'src/components/customizabaleTable/types';
+import type { AttendanceUploadPreview } from 'src/redux/hr/attendanceApi';
 
 import dayjs from 'dayjs';
 import { LoadingButton } from '@mui/lab';
@@ -13,6 +13,7 @@ import { varAlpha } from 'src/theme/styles';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { useTheme } from '@mui/material/styles';
+import { hrPaths } from 'src/constants/hr-menus';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
@@ -27,6 +28,7 @@ import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import { DatePicker, TimePicker, renderTimeViewClock } from '@mui/x-date-pickers';
+import { useDownloadAttendanceTemplateMutation } from 'src/redux/hr/attendanceApi';
 import { InfoItem } from 'src/screens/academic/homework-assignment-management/homeworkCreation/component/viewHomeworkDetails';
 import {
   Person,
@@ -36,11 +38,6 @@ import {
   CalendarMonth,
   CheckCircleOutline,
 } from '@mui/icons-material';
-import {
-  useConfirmAttendanceMutation,
-  usePreviewAttendanceMutation,
-  useDownloadAttendanceTemplateMutation,
-} from 'src/redux/hr/attendanceApi';
 import {
   AttendanceImportBatchStatus,
   AttendanceImportBatchStatusColors,
@@ -74,15 +71,12 @@ import {
   useDownloadAttendanceImportErrorReportMutation,
 } from 'src/redux/hr/attendanceImportApi';
 
+import { AttendanceImportUpload } from './attendance-import-upload';
 import { useAttendanceImportRowDraft } from './use-attendance-import-row-draft';
 import {
   toAttendanceImportPayrollMonth,
   getDefaultAttendanceImportMonth,
 } from './attendance-import-month-filter';
-import {
-  isSupportedAttendanceImportFile,
-  hasDuplicateAttendanceImportFileName,
-} from './attendance-import-upload-utils';
 import {
   IMPORT_ROW_STATUS,
   mapImportRowStatusToUi,
@@ -287,19 +281,6 @@ const AttendanceImportHistoryScreen = () => {
 
   const reprocessDialog = useBoolean();
   const isDownLoadingTemplate = useBoolean();
-  const isUploadingFile = useBoolean();
-  const isRefreshingAfterUpload = useBoolean();
-  const isUploadBusy = isUploadingFile.value || isRefreshingAfterUpload.value;
-  const [previewAttendance] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: usePreviewAttendanceMutation,
-  });
-
-  const [confirmAttendance] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useConfirmAttendanceMutation,
-  });
-
   const [downloadAttendanceTemplate] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useDownloadAttendanceTemplateMutation,
@@ -353,7 +334,6 @@ const AttendanceImportHistoryScreen = () => {
   );
 
   // ── Counts per status for tab labels ──────────────────────────────────────
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   const handleDownloadImportFile = useCallback(
     async (row: AttendanceImportItem) => {
@@ -485,8 +465,6 @@ const AttendanceImportHistoryScreen = () => {
   );
 
   const handleDownloadTemplate = async () => {
-    if (isUploadBusy) return;
-
     try {
       isDownLoadingTemplate.onTrue();
       const blob: any = await downloadAttendanceTemplate({}).unwrap();
@@ -508,112 +486,14 @@ const AttendanceImportHistoryScreen = () => {
     }
   };
 
-  const handleUploadClick = () => {
-    if (isUploadBusy) return;
-
-    fileInputRef.current?.click();
-  };
-
-  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-  const refreshListAfterUpload = useCallback(
-    async (uploadedFileName: string) => {
-      isRefreshingAfterUpload.onTrue();
-      try {
-        const expected = uploadedFileName.trim().toLowerCase();
-
-        const tryRefetch = async (attempt: number): Promise<void> => {
-          const refetchResult: any = await refetchAttendanceImports();
-          const refreshedItems: AttendanceImportItem[] = refetchResult?.data?.items || [];
-
-          const found = refreshedItems.some((item) => {
-            const fileName = (item.fileName || '').trim().toLowerCase();
-            return fileName === expected;
-          });
-
-          if (found || attempt >= 2) return;
-          await wait(800);
-          await tryRefetch(attempt + 1);
-        };
-
-        await tryRefetch(0);
-      } finally {
-        isRefreshingAfterUpload.onFalse();
-      }
-    },
-    [isRefreshingAfterUpload, refetchAttendanceImports]
-  );
-
-  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    if (isUploadBusy) return;
-
-    if (!isSupportedAttendanceImportFile(file)) {
-      shikshaMitraToast.error({
-        message: 'Please upload a valid attendance file (.csv, .xls, or .xlsx).',
-      });
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
-      return;
-    }
-
-    if (hasDuplicateAttendanceImportFileName(file.name, listData?.items || [])) {
-      shikshaMitraToast.error({
-        message: `A file named "${file.name}" has already been uploaded for this payroll month.`,
-      });
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
-      return;
-    }
-
-    isUploadingFile.onTrue();
-    try {
-      const formData = new FormData();
-      formData.append('File', file);
-
-      // Step 1: Preview
-      const previewResponse = await previewAttendance(formData).unwrap();
-
-      if (previewResponse?.previewToken) {
-        const confirmResponse = await confirmAttendance({
-          previewToken: previewResponse.previewToken,
-        }).unwrap();
-
-        await refreshListAfterUpload(file.name);
-
-        const processedRows = confirmResponse?.processedRows ?? confirmResponse?.ProcessedRows ?? 0;
-        const createdRows = confirmResponse?.createdCount ?? confirmResponse?.CreatedCount ?? 0;
-        const replacedRows = confirmResponse?.replacedCount ?? confirmResponse?.ReplacedCount ?? 0;
-
-        shikshaMitraToast.success({
-          message: `Attendance imported successfully. Processed ${processedRows} row${processedRows === 1 ? '' : 's'} (${createdRows} created, ${replacedRows} replaced).`,
-        });
-      } else {
-        await refreshListAfterUpload(file.name);
-        shikshaMitraToast.error({
-          message: 'No valid attendance rows were found in this file.',
-        });
-      }
-    } catch (error: any) {
-      console.error('Failed to import attendance:', error);
-      shikshaMitraToast.error({
-        message: `Failed to import attendance: ${
-          error?.data?.error?.message || error?.data?.message || 'Unknown error'
-        }`,
-      });
-    } finally {
-      isUploadingFile.onFalse();
-      // Always reset the file input so the same file can be re-uploaded if needed
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
+  const handleImported = ({ payrollMonth }: AttendanceUploadPreview) => {
+    if (payrollMonth && payrollMonthParam && payrollMonth !== payrollMonthParam) {
+      setSelectedMonth(dayjs(`${payrollMonth}-01`));
+    } else {
+      refetchAttendanceImports?.();
     }
   };
-  // ── Columns ────────────────────────────────────────────────────────────────
+
   const tableData = useMemo(() => listData?.items || [], [listData?.items]);
 
   const columns: IColumn[] = useMemo(
@@ -893,7 +773,6 @@ const AttendanceImportHistoryScreen = () => {
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
               <LoadingButton
                 loading={isDownLoadingTemplate.value}
-                disabled={isUploadBusy}
                 variant="outlined"
                 size="small"
                 startIcon={<Iconify icon="eva:download-fill" />}
@@ -903,25 +782,10 @@ const AttendanceImportHistoryScreen = () => {
                 Download Sample File
               </LoadingButton>
 
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                onChange={handleFileChange}
-                style={{ display: 'none' }}
-              />
-
-              <LoadingButton
-                loading={isUploadBusy}
+              <AttendanceImportUpload
                 disabled={isDownLoadingTemplate.value}
-                variant="contained"
-                size="small"
-                startIcon={<Iconify icon="eva:upload-fill" />}
-                onClick={handleUploadClick}
-                sx={{ px: '32px' }}
-              >
-                {isUploadBusy ? 'Uploading...' : 'Upload File'}
-              </LoadingButton>
+                onImported={handleImported}
+              />
             </Box>
             {/* </Box> */}
           </Box>
@@ -950,7 +814,7 @@ const AttendanceImportHistoryScreen = () => {
             showCheckbox={selectedRows.length > 0}
             columns={columns}
             data={listData?.items || []}
-            isLoading={listLoading || listFetching || isUploadBusy || listFetching}
+            isLoading={listLoading || listFetching}
             noDataText="No biometric attendance found."
             {...operationalTableProps}
           />
@@ -1123,6 +987,7 @@ export const ImportDetailDialog = ({
   } = draft;
   const [discardTarget, setDiscardTarget] = useState<'stay' | 'close' | null>(null);
   const isPayrollLocked = !!importData?.isBatchLocked;
+  const isReadOnly = isPayrollLocked || Number(importData?.status) === AttendanceImportBatchStatus.Preview;
   const [rowsPage, setRowsPage] = useState(1);
   const [rowsPageSize, setRowsPageSize] = useState(20);
   const exportRows = useHrTableExport('hr-attendance-import-rows', { importId: importData?.id });
@@ -1277,7 +1142,7 @@ export const ImportDetailDialog = ({
       isSort: false,
       isFilter: false,
       render: (value: ImportRowStatusType, row: any) => {
-        const isRowEditable = !isPayrollLocked && !draft.isSaving && !!row.employeeId;
+        const isRowEditable = !isReadOnly && !draft.isSaving && !!row.employeeId;
         return (
           <Box
             sx={{
@@ -1433,7 +1298,7 @@ export const ImportDetailDialog = ({
         );
       },
     }),
-    [draft.isSaving, isPayrollLocked, updateRow]
+    [draft.isSaving, isReadOnly, updateRow]
   );
 
   const makeTimeColumn = useCallback(
@@ -1446,7 +1311,7 @@ export const ImportDetailDialog = ({
       isFilter: false,
       render: (value: string, row: any) => {
         const isEditing = editingCell?.rowId === row.id && editingCell?.field === field;
-        const isRowEditable = !isPayrollLocked && !draft.isSaving && !!row.employeeId;
+        const isRowEditable = !isReadOnly && !draft.isSaving && !!row.employeeId;
 
         if (isEditing) {
           return (
@@ -1535,7 +1400,7 @@ export const ImportDetailDialog = ({
         );
       },
     }),
-    [commitTimeEdit, draft.isSaving, editingCell, isPayrollLocked, setEditingCell]
+    [commitTimeEdit, draft.isSaving, editingCell, isReadOnly, setEditingCell]
   );
 
   const editableTimeColumns = useMemo(
@@ -1555,10 +1420,10 @@ export const ImportDetailDialog = ({
 
   const previewColumns = useMemo(
     () =>
-      isPayrollLocked
+      isReadOnly
         ? PREVIEW_COLUMNS_WITH_EDIT
         : [...PREVIEW_COLUMNS_WITH_EDIT, attendanceColumn],
-    [attendanceColumn, isPayrollLocked, PREVIEW_COLUMNS_WITH_EDIT]
+    [attendanceColumn, isReadOnly, PREVIEW_COLUMNS_WITH_EDIT]
   );
 
   return (
@@ -1703,7 +1568,7 @@ export const ImportDetailDialog = ({
           {/* Row Preview Table — API call 3 */}
           <Box display="flex" alignItems="center" justifyContent="space-between" mb={1}>
             <Typography variant="h6">Staff Rows</Typography>
-            {!isPayrollLocked && (
+            {!isReadOnly && (
               <LoadingButton
                 variant="contained"
                 size="small"

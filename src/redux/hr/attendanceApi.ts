@@ -2,6 +2,38 @@ import { academicType, employeeType, workShiftType } from 'src/redux/tagTypes';
 
 import { employeeApi } from './employeeApi';
 
+export type AttendanceUploadPreview = {
+  previewToken: string | null;
+  canConfirm: boolean;
+  payrollMonth?: string | null;
+  summary: {
+    totalRows: number;
+    validRows: number;
+    invalidRows: number;
+    createCount: number;
+    replaceCount: number;
+  };
+  rows: {
+    rowNumber: number;
+    action: 'create' | 'replace' | 'invalid';
+    attendanceDate: string;
+    employeeCode: string;
+    employeeName?: string | null;
+    timeIn?: string | null;
+    timeOut?: string | null;
+    status?: string | null;
+    remarks?: string | null;
+    errors: string[];
+    warnings: string[];
+  }[];
+};
+
+type AttendanceUploadResult = {
+  processedRows: number;
+  createdCount: number;
+  replacedCount: number;
+};
+
 export type PagedResult<T> = {
   items: T[];
   totalCount: number;
@@ -192,14 +224,14 @@ export const attendanceApi = employeeApi.injectEndpoints({
       }),
       invalidatesTags: attendancePayrollInvalidationTags,
     }),
-    previewAttendance: builder.mutation({
+    previewAttendance: builder.mutation<AttendanceUploadPreview, FormData>({
       query: (body) => ({
         url: '/attendance-import/preview',
         method: 'POST',
         body,
       }),
     }),
-    confirmAttendance: builder.mutation({
+    confirmAttendance: builder.mutation<AttendanceUploadResult, { previewToken: string }>({
       query: (body) => ({
         url: '/attendance-import/confirm',
         method: 'POST',
