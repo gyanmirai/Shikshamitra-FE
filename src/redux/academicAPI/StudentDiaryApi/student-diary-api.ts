@@ -47,9 +47,27 @@ export const studentDiaryApi = academicApi.injectEndpoints({
   endpoints: (builder) => ({
     getStudentDiaryStudents: builder.query<
       StudentDiaryPage<StudentDiaryStudent>,
-      { filter?: string; skipCount?: number; maxResultCount?: number }
+      {
+        filter?: string;
+        standardIds?: string[];
+        divisionId?: string;
+        skipCount?: number;
+        maxResultCount?: number;
+      }
     >({
-      query: (params) => ({ url: '/app/student-diary/students', method: 'GET', params }),
+      query: (params) => {
+        const searchParams = new URLSearchParams();
+        Object.entries(params).forEach(([key, value]) => {
+          if (Array.isArray(value)) value.forEach((item) => searchParams.append(key, String(item)));
+          else if (value !== undefined && value !== null && value !== '')
+            searchParams.set(key, String(value));
+        });
+        const query = searchParams.toString();
+        return {
+          url: `/app/student-diary/students${query ? `?${query}` : ''}`,
+          method: 'GET',
+        };
+      },
       providesTags: [academicType.studentDiary],
     }),
     getStudentDiarySubjects: builder.query<StudentDiarySubjects, string>({
