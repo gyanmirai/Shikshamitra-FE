@@ -1,5 +1,7 @@
 import { LoadingButton } from '@mui/lab';
-import { Alert, Stack, Button, Typography, DialogActions } from '@mui/material';
+import { skipToken } from '@reduxjs/toolkit/query';
+import { useGetBoardEditImpactQuery } from 'src/redux/board/boardApi';
+import { Alert, Stack, Button, Typography, AlertTitle, DialogActions } from '@mui/material';
 
 import { Iconify } from '../iconify';
 import { useBoardForm } from './use-board-form';
@@ -14,9 +16,92 @@ import { AcademicFormActionIcon } from './academic-form-action-icon';
 import type { BoardFormProps } from './board-form-model';
 
 export const BoardForm = (props: BoardFormProps) => {
-  const { formik, confirm, yearStart, yearEnd, onSubmit, saving } = useBoardForm(props);
   const { editData, academicYear, academicYearId, boards, handleClose } = props;
-  const requestClose = useAcademicFormClose(formik.dirty, saving, handleClose);
+  const impact = useGetBoardEditImpactQuery(editData?.id ?? skipToken, {
+    refetchOnMountOrArgChange: true,
+  });
+  const { formik, confirm, yearStart, yearEnd, onSubmit, saving } = useBoardForm(props, () => {
+    impact.refetch();
+  });
+  const usages = impact.currentData;
+  const checkingUsage = impact.isFetching || impact.isLoading;
+  const usageUnavailable = impact.isError || (!checkingUsage && !usages);
+  const inUse = Boolean(usages?.length);
+  const requestClose = useAcademicFormClose(formik.dirty && !inUse, saving, handleClose);
+
+  if (editData && (checkingUsage || usageUnavailable || inUse)) {
+    return (
+      <>
+        <DialogScrollContent>
+          {checkingUsage ? (
+            <Typography role="status" variant="body2">
+              Checking board usage…
+            </Typography>
+          ) : usageUnavailable ? (
+            <Alert severity="error" variant="outlined">
+              Could not check where this board is used. Try again to continue.
+            </Alert>
+          ) : (
+            <Stack spacing={2}>
+              <Alert severity="warning" variant="outlined">
+                <AlertTitle>This board is in use and cannot be edited</AlertTitle>
+                Remove or reassign the board&apos;s uses before editing it.
+              </Alert>
+              <Stack spacing={0.75}>
+                <Typography component="h3" variant="subtitle2">
+                  Used In
+                </Typography>
+                <Stack
+                  component="ul"
+                  role="list"
+                  aria-label="Board usage"
+                  sx={{
+                    listStyle: 'none',
+                    m: 0,
+                    px: 1.5,
+                    border: 1,
+                    borderColor: 'divider',
+                    borderRadius: 1,
+                  }}
+                >
+                  {usages?.map(({ label, count }) => (
+                    <Stack
+                      key={label}
+                      component="li"
+                      direction="row"
+                      spacing={2}
+                      sx={{
+                        py: 1,
+                        justifyContent: 'space-between',
+                        alignItems: 'baseline',
+                        '& + &': { borderTop: 1, borderColor: 'divider' },
+                      }}
+                    >
+                      <Typography variant="body2">{label}</Typography>
+                      <Typography variant="subtitle2" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                        {count.toLocaleString()}
+                      </Typography>
+                    </Stack>
+                  ))}
+                </Stack>
+              </Stack>
+            </Stack>
+          )}
+        </DialogScrollContent>
+        <DialogActions>
+          <Button variant="outlined" size="small" onClick={requestClose}>
+            Close
+          </Button>
+          {!checkingUsage && usageUnavailable && (
+            <Button variant="contained" size="small" onClick={() => impact.refetch()}>
+              Retry
+            </Button>
+          )}
+        </DialogActions>
+      </>
+    );
+  }
+
   return (
     <>
       <ConfirmDialog

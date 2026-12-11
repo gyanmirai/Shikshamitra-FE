@@ -7,21 +7,18 @@ import type { FinanceDashboardScope } from 'src/redux/finance/financeDashboardAp
 
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
-import { GlobalIcons } from 'src/utils/icons';
-import { Iconify } from 'src/components/iconify';
 import { useSearchParams } from 'next/navigation';
 import { skipToken } from '@reduxjs/toolkit/query';
 import { fPercent } from 'src/utils/format-number';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { useRef, Fragment, useState, useEffect } from 'react';
 import { FormSectionCard } from 'src/components/form-section-card';
-import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { financePaths, financePermissions } from 'src/constants/finance-menu';
-import { CustomDateRangePicker } from 'src/components/custom-date-range-picker';
-import { DashboardWorkRow } from 'src/screens/mainDashboard/dashboard-work-row';
+import { Box, Stack, Alert, Button, Skeleton, Typography } from '@mui/material';
 import { useAssignmentStudentsQuery } from 'src/redux/finance/studentFeeAssignment';
-import { Box, List, Stack, Alert, Button, Skeleton, Typography } from '@mui/material';
 import FinanceListFilterRow from 'src/screens/finance/components/FinanceListFilterRow';
+import FinanceDashboardLayout from 'src/screens/finance/components/FinanceDashboardLayout';
+import FinanceActivityDateControls from 'src/screens/finance/components/FinanceActivityDateControls';
 import {
   serializeFinanceTableFilters,
   unassignedFeeStructureFilter,
@@ -35,6 +32,7 @@ import FinanceRoleClassTable from './FinanceRoleClassTable';
 import FinanceDashboardScopeFields from './FinanceDashboardScopeFields';
 import { MetricGrid, OverdueAging, ActivityCards } from './FinanceRoleMetrics';
 import { formatDashboardMoney } from '../FinanceAdminDashboard/finance-dashboard-format';
+import { FinanceAttentionRows } from '../FinanceAdminDashboard/Components/FinanceActionRail';
 import { FinanceCollectionCharts } from '../FinanceAdminDashboard/Components/MoneyTransitMap';
 import { getFinanceRoleWork, financeRoleCollectionsHref } from './finance-role-dashboard-model';
 import {
@@ -44,6 +42,7 @@ import {
 
 import type { Metric } from './FinanceRoleMetrics';
 import type { FinanceDashboardView } from '../FinanceAdminDashboard/finance-dashboard-routing';
+import type { FinanceAttentionRow } from '../FinanceAdminDashboard/Components/FinanceActionRail';
 
 const { fees } = financePermissions;
 const selectionKeys = ['boardId', 'mediumId', 'classId', 'divisionId', 'periodFrom', 'periodTo'];
@@ -119,11 +118,6 @@ function FinanceRoleWorkspace({
   const hasOverview = hasFeeScope || sections.includes('attention');
   const today = dayjs(schoolDate.format(new Date())).startOf('day');
   const defaultEnd = latest(yearStart, earliest(today, yearEnd));
-  const presets = [
-    { label: 'Last 7 days', start: latest(yearStart, defaultEnd.subtract(6, 'day')) },
-    { label: 'This month', start: latest(yearStart, defaultEnd.startOf('month')) },
-    { label: 'Academic year to date', start: yearStart },
-  ];
   const params = useSearchParams();
   const matchingYear = params.get('dashboardYear') === academicYearId;
   const storageKey = `finance-role-dashboard:${scopeKey}:${academicYearId}`;
@@ -136,10 +130,6 @@ function FinanceRoleWorkspace({
       ? saved
       : [latest(yearStart, defaultEnd.subtract(6, 'day')), defaultEnd];
   });
-
-  const activePreset = presets.find(
-    ({ start }) => range[0]?.isSame(start, 'day') && range[1]?.isSame(defaultEnd, 'day')
-  );
 
   useEffect(() => {
     if (restored.current) return;
@@ -192,6 +182,8 @@ function FinanceRoleWorkspace({
     if (isValidRange(next, yearStart, yearEnd) && from && to)
       save({ periodFrom: iso(from), periodTo: iso(to) });
   };
+  const updateScope = ({ boardId, mediumId, classId, divisionId }: FinanceDashboardScope) =>
+    save({ boardId, mediumId, classId, divisionId });
 
   const overview = useGetFinanceDashboardOverviewQuery(
     hasOverview ? { academicYearId, scopeKey, roleView: true } : skipToken,
@@ -204,6 +196,9 @@ function FinanceRoleWorkspace({
   const requestedMedium = matchingYear ? params.get('mediumId') : null;
   const requestedClass = matchingYear ? params.get('classId') : null;
   const requestedDivision = matchingYear ? params.get('divisionId') : null;
+  const hasScopeSelection = Boolean(
+    requestedBoard || requestedMedium || requestedClass || requestedDivision
+  );
   const boardId = classes.some((row) => row.boardId === requestedBoard)
     ? (requestedBoard ?? undefined)
     : undefined;
@@ -263,17 +258,20 @@ function FinanceRoleWorkspace({
       : skipToken;
   const activity = useGetFinanceDashboardActivityQuery(period, { refetchOnMountOrArgChange: true });
   const activityData = period !== skipToken && !activity.isError ? activity.currentData : undefined;
-  const { count: assignmentCount } = useAssignmentStudentsQuery(
+  const assignment = useAssignmentStudentsQuery(
     can(structureAssignmentViewPermission)
       ? { academicYearId, scopeKey, filters: assignmentFilter, skipCount: 0, maxResultCount: 1 }
       : skipToken,
     {
       refetchOnMountOrArgChange: true,
-      selectFromResult: ({ currentData, isError }) => ({
+      selectFromResult: ({ currentData, isError, isFetching, isUninitialized }) => ({
         count: isError ? null : currentData?.totalCount,
+        isFetching,
+        isUninitialized,
       }),
     }
   );
+  const assignmentCount = assignment.count ?? 0;
   const queue = currentOverview
     ? getFinanceRoleWork(
         [
@@ -283,6 +281,23 @@ function FinanceRoleWorkspace({
         permissions
       )
     : [];
+  const attentionRows: FinanceAttentionRow[] = queue.map(
+    ({ kind, title, count, href, amount }) => ({
+      id: kind,
+      title,
+      count,
+      drilldownUrl: href,
+      subtitle: amount == null ? undefined : formatDashboardMoney(amount),
+    })
+  );
+  if (assignmentCount > 0) {
+    attentionRows.push({
+      id: 'structureAssignment',
+      title: 'Students missing a fee structure',
+      count: assignmentCount,
+      drilldownUrl: `${financePaths.fees.structureAssign}?status=unassigned`,
+    });
+  }
 
   const asOf = today.format('DD MMM YYYY');
   const placements = new Set(scopedClasses.map((row) => `${row.boardId}:${row.mediumId}`));
@@ -334,36 +349,15 @@ function FinanceRoleWorkspace({
       <FormSectionCard
         title="Needs Attention"
         aria-label="Needs Attention"
-        description={scopeIsFiltered ? 'All permitted work for this academic year' : undefined}
+        icon="mdi:clipboard-alert-outline"
+        descriptionTooltip="Review and payout queues cover your permitted work for the selected academic year."
         contentSpacing={1}
+        sx={{ flexShrink: 0 }}
       >
-        {queue.length || (assignmentCount ?? 0) > 0 ? (
-          <List disablePadding>
-            {queue.map(({ kind, title, count, href, amount }) => (
-              <DashboardWorkRow
-                key={kind}
-                widget={{
-                  id: kind,
-                  title,
-                  count,
-                  drilldownUrl: href,
-                  subtitle: amount == null ? undefined : formatDashboardMoney(amount),
-                }}
-              />
-            ))}
-            {(assignmentCount ?? 0) > 0 && (
-              <DashboardWorkRow
-                widget={{
-                  id: 'unassigned',
-                  title: 'Students missing a fee structure',
-                  count: assignmentCount ?? 0,
-                  drilldownUrl: `${financePaths.fees.structureAssign}?status=unassigned`,
-                }}
-              />
-            )}
-          </List>
+        {attentionRows.length > 0 ? (
+          <FinanceAttentionRows rows={attentionRows} />
         ) : (
-          <Typography variant="body2">
+          <Typography variant="body2" color="text.secondary">
             No requests or fee setup issues need your attention.
           </Typography>
         )}
@@ -412,69 +406,40 @@ function FinanceRoleWorkspace({
   };
 
   return (
-    <Stack spacing={1} sx={{ minWidth: 0 }}>
-      {hasActivity && (
-        <Stack
-          role="group"
-          aria-label="Activity date presets"
-          direction="row"
-          justifyContent="flex-end"
-          spacing={1}
-          useFlexGap
-          flexWrap="wrap"
-          sx={{ px: 1 }}
-        >
-          {presets.map((preset) => (
+    <FinanceDashboardLayout queries={[overview, filtered, due, activity, assignment]}>
+      {hasFeeScope && (
+        <FinanceListFilterRow
+          aria-label="Finance dashboard filters"
+          sx={{ mb: 0, boxShadow: 'none', border: 1, borderColor: 'divider' }}
+          action={
             <Button
-              key={preset.label}
               type="button"
-              color="inherit"
               size="small"
-              variant={preset === activePreset ? 'soft' : 'outlined'}
-              aria-pressed={preset === activePreset}
-              startIcon={<Iconify icon={GlobalIcons.calendar} width={18} aria-hidden />}
-              onClick={() => updateRange([preset.start, defaultEnd])}
-              sx={{ minHeight: { xs: 44, sm: 32 } }}
+              variant="outlined"
+              color="inherit"
+              disabled={!hasScopeSelection}
+              onClick={() => updateScope({})}
             >
-              {preset.label}
+              Reset filters
             </Button>
-          ))}
-        </Stack>
-      )}
-      {(hasActivity || hasFeeScope) && (
-        <FinanceListFilterRow aria-label="Finance dashboard filters" sx={{ mb: 0 }}>
-          {hasActivity && (
-            <Box sx={{ width: { xs: 1, sm: 224 }, maxWidth: 1 }}>
-              <CustomDateRangePicker
-                label="Activity date range"
-                title="Select activity dates"
-                value={range}
-                onChange={updateRange}
-                minDate={yearStart}
-                maxDate={yearEnd}
-                dateFormat="DD/MM/YYYY"
-                calendarIconPosition="start"
-                showShortcuts={false}
-                allowManualInput
-              />
-            </Box>
-          )}
-          {hasFeeScope && (
-            <FinanceDashboardScopeFields
-              classes={classes}
-              divisions={divisions}
-              scope={scope}
-              setScope={(selection) =>
-                save({
-                  boardId: selection.boardId,
-                  mediumId: selection.mediumId,
-                  classId: selection.classId,
-                  divisionId: selection.divisionId,
-                })
-              }
-            />
-          )}
+          }
+        >
+          <FinanceDashboardScopeFields
+            classes={classes}
+            divisions={divisions}
+            scope={scope}
+            setScope={updateScope}
+          />
         </FinanceListFilterRow>
+      )}
+      {hasActivity && (
+        <FinanceActivityDateControls
+          range={range}
+          yearStart={yearStart}
+          yearEnd={yearEnd}
+          presetEnd={defaultEnd}
+          onChange={updateRange}
+        />
       )}
       {hasOverview &&
         (overview.isError ? (
@@ -500,7 +465,7 @@ function FinanceRoleWorkspace({
           Your account has dashboard access. Finance summaries require additional permissions.
         </Alert>
       )}
-    </Stack>
+    </FinanceDashboardLayout>
   );
 }
 
@@ -540,7 +505,7 @@ export default function FinanceRoleDashboard({ view }: { view: FinanceDashboardV
   } else if (needsAcademicYear) {
     content = <Alert severity="info">Select an academic year to view finance information.</Alert>;
   } else {
-    content = (
+    return (
       <FinanceRoleWorkspace
         key={`${scopeKey}:${academicYearId}`}
         view={view}
@@ -553,13 +518,5 @@ export default function FinanceRoleDashboard({ view }: { view: FinanceDashboardV
       />
     );
   }
-  return (
-    <Stack spacing={0.5} sx={{ pb: 3, minWidth: 0 }}>
-      <CustomBreadcrumbs
-        heading="Finance Dashboard"
-        links={[{ name: 'Finance', href: financePaths.dashboard }, { name: 'Dashboard' }]}
-      />
-      {content}
-    </Stack>
-  );
+  return <FinanceDashboardLayout>{content}</FinanceDashboardLayout>;
 }

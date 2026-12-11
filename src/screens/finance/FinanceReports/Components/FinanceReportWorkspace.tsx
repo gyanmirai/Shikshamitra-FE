@@ -24,7 +24,7 @@ export function FinanceReportWorkspace({ options, defaultYear, onBack, onQueued 
       <CustomBreadcrumbs
         sx={{ mb: 1 }}
         heading="Generate report"
-        description="Choose a report, configure its filters, and preview the selected records."
+        description="Choose a report, set its filters and grouping, and preview the results."
         links={[
           { name: 'Finance', href: '/finance/dashboard' },
           { name: 'Reports', onClick: onBack },

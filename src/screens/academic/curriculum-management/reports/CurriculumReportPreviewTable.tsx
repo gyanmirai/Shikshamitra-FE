@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { Iconify } from 'src/components/iconify';
 import {
   Box,
@@ -22,6 +23,7 @@ interface CurriculumReportPreviewTableProps {
   label?: string;
   isRefreshing?: boolean;
   emptyText?: string;
+  groupHeadings?: Record<number, { label: string; depth: number }[]>;
   sort?: {
     columnId?: string;
     direction: 'asc' | 'desc';
@@ -37,6 +39,7 @@ export function CurriculumReportPreviewTable({
   label,
   isRefreshing = false,
   emptyText = 'No data found for the selected filters',
+  groupHeadings,
   sort,
 }: CurriculumReportPreviewTableProps) {
   return (
@@ -110,28 +113,36 @@ export function CurriculumReportPreviewTable({
             </TableRow>
           ) : (
             rows.map((row, rowIndex) => (
-              <TableRow
-                key={rowIndex}
-                hover
-                sx={{ '&:nth-of-type(even)': { bgcolor: 'action.hover' } }}
-              >
-                {columns.map((column) => (
-                  <TableCell
-                    key={column.id}
-                    align={column.align}
-                    sx={{
-                      fontSize: '0.8rem',
-                      whiteSpace: column.wrap ? 'pre-line' : 'nowrap',
-                      overflowWrap: column.wrap ? 'anywhere' : undefined,
-                      maxWidth: 220,
-                      overflow: column.wrap ? undefined : 'hidden',
-                      textOverflow: column.wrap ? undefined : 'ellipsis',
-                    }}
-                  >
-                    {column.id ? (row[column.id] ?? '—') : '—'}
-                  </TableCell>
+              <Fragment key={rowIndex}>
+                {groupHeadings?.[rowIndex]?.map(({ label: heading, depth }) => (
+                  <TableRow key={depth}>
+                    <TableCell colSpan={columns.length} sx={{ pl: 2 + depth * 2, fontWeight: 700, bgcolor: 'action.selected' }}>
+                      {heading}
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </TableRow>
+                <TableRow
+                  hover
+                  sx={{ bgcolor: rowIndex % 2 === 1 ? 'action.hover' : undefined }}
+                >
+                  {columns.map((column) => (
+                    <TableCell
+                      key={column.id}
+                      align={column.align}
+                      sx={{
+                        fontSize: '0.8rem',
+                        whiteSpace: column.wrap ? 'pre-line' : 'nowrap',
+                        overflowWrap: column.wrap ? 'anywhere' : undefined,
+                        maxWidth: 220,
+                        overflow: column.wrap ? undefined : 'hidden',
+                        textOverflow: column.wrap ? undefined : 'ellipsis',
+                      }}
+                    >
+                      {column.id ? (row[column.id] ?? '—') : '—'}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              </Fragment>
             ))
           )}
         </TableBody>

@@ -61,6 +61,12 @@ School Documents adds register and category-count choices with no academic prere
 
 Forms and views reuse CustomDialog, FormSectionCard, CustomUpload and the configured theme. Notes and filenames wrap, file actions stack at phone widths, and closing a nested preview preserves the underlying form. Expiry tracking, renewals, verification and board/medium links are outside this version.
 
+## Edit an education board
+
+Select **Edit** on a board in Academic Setup. The dialog checks for dependencies before showing the board fields. If the board is in use, **Used In** lists where it is referenced and how many records use it. Remove or reassign those uses in their respective screens, then reopen **Edit**. If the check fails, select **Retry**.
+
+See the [backend contract](../../../Shikshamitra-BE/docs/modules/institute-setup/api.md#education-board-edit-impact) for the permissions and save-time check.
+
 ## Academic hierarchy standard and division dialogs
 
 In Academic Setup, select a medium and choose **Reorder stages**, select a stage and choose **Reorder classes**, or select a standard and choose **Reorder divisions**.

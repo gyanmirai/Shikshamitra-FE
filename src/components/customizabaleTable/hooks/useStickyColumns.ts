@@ -13,11 +13,14 @@ interface UseStickyColumnsProps {
   tableUniqId: string;
 }
 
+function getConfiguredWidth({ width, minWidth }: IColumn) {
+  if (typeof width === 'number') return width;
+  return typeof minWidth === 'number' ? minWidth : 100;
+}
+
 /**
- * Pre-compute left sticky offsets from column config widths so columns are
- * sticky from the very first render (before DOM measurement fires).
- * Right-sticky offsets require the table's rendered width to compute accurately,
- * so they are left empty here and corrected after DOM measurement.
+ * Seed explicit sticky positions from configured widths so the edge columns
+ * are visible on the first render. Header measurement refines these offsets.
  */
 const computeInitialStickyMap = (
   cols: IColumn[],
@@ -31,11 +34,21 @@ const computeInitialStickyMap = (
   visibleCols.forEach((col) => {
     if (col.sticky && (!mobile || col.stickyOnMobile !== false) && col.stickyPosition === 'left') {
       leftOffsets[col.id] = leftAccum;
-      leftAccum += (col.width as number) || (col.minWidth as number) || 100;
+      leftAccum += getConfiguredWidth(col);
     }
   });
 
-  return { left: leftOffsets, right: {} };
+  const rightOffsets: Record<string, number> = {};
+  let rightAccum = 0;
+
+  visibleCols.reverse().forEach((col) => {
+    if (col.sticky && (!mobile || col.stickyOnMobile !== false) && col.stickyPosition === 'right') {
+      rightOffsets[col.id] = rightAccum;
+      rightAccum += getConfiguredWidth(col);
+    }
+  });
+
+  return { left: leftOffsets, right: rightOffsets };
 };
 
 export const useStickyColumns = ({
@@ -51,7 +64,7 @@ export const useStickyColumns = ({
   const [stickyMap, setStickyMap] = useState<{
     left: Record<string, number>;
     right: Record<string, number>;
-  }>(() => computeInitialStickyMap(columns, columnVisibility, false));
+  }>(() => computeInitialStickyMap(columns, columnVisibility, isMobile));
 
   useEffect(() => {
     setTimeout(() => {
@@ -87,7 +100,7 @@ export const useStickyColumns = ({
               .querySelector(`#${tableUniqId}-column-${col.id}`)
               ?.getBoundingClientRect()?.width;
 
-            const width = el ?? (col.width as number) ?? (col.minWidth as number) ?? 100;
+            const width = el ?? getConfiguredWidth(col);
             leftOffsets[col.id as string] = left;
             left += width;
           });
@@ -99,7 +112,7 @@ export const useStickyColumns = ({
               .querySelector(`#${tableUniqId}-column-${col.id}`)
               ?.getBoundingClientRect()?.width;
 
-            const width = el ?? (col.width as number) ?? (col.minWidth as number) ?? 100;
+            const width = el ?? getConfiguredWidth(col);
 
             rightOffsets[col.id as string] = right;
             right += width;

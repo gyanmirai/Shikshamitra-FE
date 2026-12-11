@@ -3,8 +3,8 @@
 import type { GrantedPermission } from 'src/utils/permissions';
 import type { FinanceDashboardBalances } from 'src/redux/finance/financeDashboardApi';
 
-import { fNumber } from 'src/utils/format-number';
 import { Box } from '@mui/material';
+import { fNumber } from 'src/utils/format-number';
 import { DashboardCard } from 'src/components/dashboard-card/dashboard-card';
 
 import { dashboardNumberSx, formatDashboardMoney } from '../finance-dashboard-format';
@@ -36,9 +36,9 @@ export default function FinanceFeePosition({
     financeCollectionsHref('overdue')
   );
   const cardAppearance = {
-    density: 'compact',
+    density: 'overview',
     color: 'text.secondary',
-    bgColor: 'action.hover',
+    bgColor: 'background.neutral',
   } as const;
 
   return (
@@ -48,7 +48,7 @@ export default function FinanceFeePosition({
       sx={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 216px), 1fr))',
-        gap: 1,
+        gap: 1.5,
         overflowWrap: 'anywhere',
         ...dashboardNumberSx,
       }}

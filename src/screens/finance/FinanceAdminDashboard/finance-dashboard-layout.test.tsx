@@ -1,9 +1,17 @@
-import { it, expect } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
-import { financePermissions } from 'src/constants/finance-menu';
+import type { ReactNode } from 'react';
 
+import { it, vi, expect } from 'vitest';
+import { financePermissions } from 'src/constants/finance-menu';
+import { render, screen, within, fireEvent } from '@testing-library/react';
+import FinanceDashboardLayout from 'src/screens/finance/components/FinanceDashboardLayout';
+
+import ExposureAtlas from './Components/ExposureAtlas';
 import { FinanceActivityMetrics } from './Components/MoneyTransitMap';
 import { FinanceAttentionQueue } from './Components/FinanceActionRail';
+
+vi.mock('src/components/customizabaleTable', () => ({
+  default: ({ toolbarFilters }: { toolbarFilters: ReactNode }) => <div>{toolbarFilters}</div>,
+}));
 
 const activity = {
   confirmedFees: 18000,
@@ -18,6 +26,60 @@ const activity = {
 };
 
 const grant = (name: string) => ({ name, isGranted: true });
+
+it('keeps the Board and medium dropdown available with only one placement', () => {
+  render(
+    <ExposureAtlas
+      classes={[
+        {
+          classId: 'kg',
+          className: 'KG',
+          boardId: 'cbse',
+          mediumId: 'english',
+          boardMedium: 'CBSE / English',
+          outstanding: 1000,
+          overdue: 500,
+          studentsWithOverdueFees: 1,
+          separateCharges: null,
+        },
+      ]}
+      yearLabel="2026-2027"
+      asOf="10 Dec 2026"
+      permissions={[]}
+    />
+  );
+
+  const dropdown = screen.getByRole('combobox', { name: /^board and medium/i });
+  fireEvent.mouseDown(dropdown);
+  fireEvent.click(screen.getByRole('option', { name: 'CBSE / English' }));
+  expect(dropdown).toHaveTextContent('CBSE / English');
+  fireEvent.click(screen.getByRole('button', { name: 'Reset scope' }));
+  expect(dropdown).toHaveTextContent('All boards and mediums');
+});
+
+it('refreshes only the queries used by the workspace and keeps its controls mounted', () => {
+  const active = { refetch: vi.fn(), isUninitialized: false, isFetching: false };
+  const skipped = { refetch: vi.fn(), isUninitialized: true, isFetching: false };
+  const { rerender } = render(
+    <FinanceDashboardLayout queries={[active, skipped]}>
+      <input aria-label="Selected scope" defaultValue="Class 8" />
+    </FinanceDashboardLayout>
+  );
+
+  const selectedScope = screen.getByRole('textbox', { name: 'Selected scope' });
+  fireEvent.change(selectedScope, { target: { value: 'Class 9' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  expect(active.refetch).toHaveBeenCalledOnce();
+  expect(skipped.refetch).not.toHaveBeenCalled();
+
+  rerender(
+    <FinanceDashboardLayout queries={[{ ...active, isFetching: true }, skipped]}>
+      <input aria-label="Selected scope" defaultValue="Class 8" />
+    </FinanceDashboardLayout>
+  );
+  expect(screen.getByRole('button', { name: 'Refresh' })).toBeDisabled();
+  expect(selectedScope).toHaveValue('Class 9');
+});
 
 it('links available activity to the exact view grants and preserves accounts net scope', () => {
   const permissions = [
@@ -66,7 +128,9 @@ it('keeps approval links distinct from payment and ignores work without a destin
     />
   );
 
-  expect(screen.getByRole('region', { name: 'Needs Attention' })).toBeInTheDocument();
+  const panel = screen.getByRole('region', { name: 'Needs Attention' });
+  const scroll = within(panel).getByRole('region', { name: 'Needs attention list' });
+  expect(scroll).toHaveAttribute('tabindex', '0');
   expect(screen.queryByText('Open in', { exact: true })).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: /refunds awaiting your review/i })).toHaveAttribute(
     'href',
@@ -78,6 +142,7 @@ it('keeps approval links distinct from payment and ignores work without a destin
   );
   expect(screen.queryByText('Adjustments awaiting your review')).not.toBeInTheDocument();
   const assignmentLink = screen.getByRole('link', { name: /students missing a fee structure/i });
+  expect(scroll).toContainElement(assignmentLink);
   expect(assignmentLink).toHaveAttribute('href', '/finance/fee-structure-assign?status=unassigned');
   expect(within(assignmentLink).getByText('7')).toBeVisible();
 });
