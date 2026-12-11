@@ -57,7 +57,24 @@ function getLeavePolicyName(item: any): string {
 
 // --- AssignmentPreviewPanel ----------------------------------------------------
 
-export function AssignmentPreviewPanel({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
+type AssignmentPreviewContext = Pick<HRPolicyWorkspaceContext,
+  | 'assignmentForm'
+  | 'assignmentPreview'
+  | 'assignmentPreviewLoading'
+  | 'assignmentPreviewError'
+  | 'assignmentResolutionPreview'
+  | 'assignmentResolutionLoading'
+  | 'assignmentResolutionError'
+  | 'assignmentSampleEmployeeId'
+  | 'setAssignmentSampleEmployeeId'
+  | 'employeeOptions'
+  | 'payroll'
+  | 'attendance'
+  | 'leavePolicies'
+  | 'canPreviewImpact'
+>;
+
+export function AssignmentPreviewPanel({ ctx }: { ctx: AssignmentPreviewContext }) {
   const {
     assignmentForm,
     assignmentPreview: legacyPreview,
