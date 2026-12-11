@@ -133,13 +133,27 @@ export function AccountMenuContent({
         </MenuItem>
       </MenuList>
       <Divider aria-label="Account sign out" sx={{ mx: 2 }} />
-      <Box sx={{ px: 1, pt: 1, pb: 1 }}>
+      <Box
+        sx={{
+          display: 'flex',
+          width: '100%',
+          flex: '0 0 auto',
+          boxSizing: 'border-box',
+          px: 1,
+          pt: 1,
+          pb: 1,
+        }}
+      >
         <SignOutButton
           onClose={onClose}
           variant="text"
           size="medium"
           startIcon={<Iconify icon="solar:logout-2-outline" width={20} />}
           sx={{
+            display: 'flex',
+            position: 'relative',
+            flex: '0 0 auto',
+            width: '100%',
             justifyContent: 'flex-start',
             px: 2,
             py: 1,
