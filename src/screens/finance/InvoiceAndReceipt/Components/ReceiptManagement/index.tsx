@@ -282,6 +282,7 @@ const ReceiptManagement = () => {
         inHeader
         title="Receipt Insights"
         description="Matching receipts follow the active filters. Receipt kinds on the chart cover the current table page."
+        showDescriptionInBody={false}
         guidance={queryParams === null ? 'Select an academic year, board and medium to view receipt insights.' : undefined}
         loading={isReceiptListFetching && !currentData}
         error={Boolean(receiptListError)}

@@ -7,7 +7,7 @@ import { Iconify } from 'src/components/iconify';
 import { alpha, useTheme } from '@mui/material/styles';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
-import { Box, Alert, Button, Typography, FormHelperText } from '@mui/material';
+import { Box, Alert, Stack, Button, Typography, FormHelperText } from '@mui/material';
 import { FeeMonth } from 'src/enums/fee-collection-type';
 import { useGetAdjustmentEligibilityQuery } from 'src/redux/finance/adjustments/adjustmentApi';
 import { useGetRefundEligibilityQuery } from 'src/redux/finance/RefundManagement/feeRefundManage';
@@ -623,25 +623,29 @@ const FeeHeadRefundTable: React.FC<FeeHeadRefundTableProps> = ({
           onApply={applyAdjustmentAmounts} onClearAll={clearAdjustmentAmounts} />
       )}
 
-      {feeHeadsWithPayments.map((feeHead) => (
-        <FeeHeadGroup
-          key={feeHead.feeHeadId}
-          feeHead={feeHead}
-          selectedMonths={selectedMonths[feeHead.feeHeadId] ?? []}
-          formik={formik}
-          showValidation={showValidation}
-          mode={mode}
-          selectedReceiptId={isAdj ? undefined : selectedReceiptId}
-          selectedPayerKey={selectedPayerKey}
-          onToggleMonth={(month, dueFeeId) => toggleMonth(feeHead.feeHeadId, month, dueFeeId)}
-          onToggleAll={() => toggleAll(feeHead)}
-          applyInAllState={applyInAllState[feeHead.feeHeadId] ?? { amount: '' }}
-          onApplyInAllAmountChange={(amount: number | string) =>
-            handleApplyInAllAmountChange(feeHead.feeHeadId, amount)
-          }
-          onApplyInAll={() => handleApplyInAll(feeHead.feeHeadId)}
-        />
-      ))}
+      {feeHeadsWithPayments.length > 0 && (
+        <Stack spacing={isAdj ? 2 : 0.75}>
+          {feeHeadsWithPayments.map((feeHead) => (
+            <FeeHeadGroup
+              key={feeHead.feeHeadId}
+              feeHead={feeHead}
+              selectedMonths={selectedMonths[feeHead.feeHeadId] ?? []}
+              formik={formik}
+              showValidation={showValidation}
+              mode={mode}
+              selectedReceiptId={isAdj ? undefined : selectedReceiptId}
+              selectedPayerKey={selectedPayerKey}
+              onToggleMonth={(month, dueFeeId) => toggleMonth(feeHead.feeHeadId, month, dueFeeId)}
+              onToggleAll={() => toggleAll(feeHead)}
+              applyInAllState={applyInAllState[feeHead.feeHeadId] ?? { amount: '' }}
+              onApplyInAllAmountChange={(amount: number | string) =>
+                handleApplyInAllAmountChange(feeHead.feeHeadId, amount)
+              }
+              onApplyInAll={() => handleApplyInAll(feeHead.feeHeadId)}
+            />
+          ))}
+        </Stack>
+      )}
     </Box>
   );
 };

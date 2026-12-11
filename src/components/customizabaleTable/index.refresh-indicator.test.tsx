@@ -107,6 +107,24 @@ it('renders the toolbar actions without a reserved refresh slot', () => {
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
 });
 
+it('centers the export spinner in the disabled button while keeping the action label', () => {
+  const props = { showToolbar: true, showExport: true, isRefreshing: false };
+  const view = renderWithProviders(table({ ...props, exportBusy: true }));
+
+  const exportButton = screen.getByRole('button', { name: 'Preparing export' });
+  expect(exportButton).toBeDisabled();
+  expect(exportButton).toHaveClass('MuiButton-loadingPositionCenter');
+  expect(exportButton.querySelector('.MuiButton-loadingIndicator')).toContainElement(
+    screen.getByRole('progressbar', { name: 'Preparing export' })
+  );
+  expect(exportButton).toHaveTextContent('Export');
+
+  view.rerender(table(props));
+  expect(screen.getByRole('button', { name: 'Export' })).toBe(exportButton);
+  expect(exportButton).toBeEnabled();
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+});
+
 it('uses a compact spinner outside the table header when circular refresh feedback is enabled', () => {
   const view = renderWithProviders(table({ refreshIndicator: 'circular' }));
   const progress = screen.getByRole('progressbar', { name: 'Refreshing Admission Inquiries' });

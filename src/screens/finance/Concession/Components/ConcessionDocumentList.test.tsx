@@ -59,7 +59,7 @@ describe('concession supporting documents', () => {
       'true'
     );
     expect(screen.getByRole('button', { name: 'Upload Income proof' })).toBeDisabled();
-    expect(screen.getByText('Uploading…')).toBeVisible();
+    expect(screen.getByRole('progressbar', { name: 'Upload Income proof' })).toBeVisible();
     await act(async () => {
       finishUpload({ url: '/files/income-proof.pdf' });
     });

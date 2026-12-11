@@ -104,7 +104,6 @@ export function FormLifecycleDialog({
           size="small"
           disabled={!canConfirm || busy || loading}
           loading={loading || busy}
-          loadingPosition="start"
           startIcon={<Iconify icon={restoring ? 'mdi:restore' : 'mdi:archive-outline'} />}
           onClick={onConfirm}
         >

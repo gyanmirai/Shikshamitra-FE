@@ -30,7 +30,6 @@ import {
   Typography,
   IconButton,
   InputAdornment,
-  CircularProgress,
   FormControlLabel,
 } from '@mui/material';
 
@@ -417,14 +416,8 @@ export const SmartRoomReservationDrawer = ({
                       color="inherit"
                       size="small"
                       onClick={handleSearch}
-                      disabled={suggestions.isLoading}
-                      startIcon={
-                        suggestions.isLoading ? (
-                          <CircularProgress size={16} color="inherit" />
-                        ) : (
-                          <Iconify icon={GlobalIcons.search} />
-                        )
-                      }
+                      loading={suggestions.isLoading}
+                      startIcon={<Iconify icon={GlobalIcons.search} />}
                     >
                       Find rooms
                     </Button>

@@ -1568,7 +1568,6 @@ export default function AdmissionApplicationDetailScreen({
                       variant="contained"
                       endIcon={<Iconify icon="mdi:arrow-right" />}
                       loading={detail.advanceState.isLoading || retryingFormHandoff}
-                      loadingPosition="end"
                       aria-describedby={showDocumentHandover ? documentHandoverId : undefined}
                       disabled={
                         workspaceBusy ||

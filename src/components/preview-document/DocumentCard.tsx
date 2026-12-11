@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { useBoolean } from 'src/hooks/use-boolean';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { Box, Card, Tooltip, Typography, IconButton, CircularProgress } from '@mui/material';
+import { Box, Card, Tooltip, Typography, IconButton } from '@mui/material';
 import { useGetCurriculumFileByNameMutation } from 'src/redux/academicAPI/CurriculumManagementApi/Subject-AssignmentApi.ts/subject-assignment-api';
 
 import { Iconify } from '../iconify';
@@ -142,12 +142,8 @@ const DocumentCard: React.FC<DocumentCardProps> = ({ file }) => {
           </Tooltip>
           {file && (
             <Tooltip title="Download">
-              <IconButton size="small" onClick={handleDownload} disabled={isDownloading}>
-                {isDownloading ? (
-                  <CircularProgress size={16} />
-                ) : (
-                  <Iconify icon={GlobalIcons.download} sx={{ width: 16, height: 16 }} />
-                )}
+              <IconButton size="small" onClick={handleDownload} loading={isDownloading}>
+                <Iconify icon={GlobalIcons.download} sx={{ width: 16, height: 16 }} />
               </IconButton>
             </Tooltip>
           )}

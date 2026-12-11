@@ -76,7 +76,6 @@ const BuildingForm = (props: IBuildingFormProps) => {
                         size="small"
                         disabled={formik.isSubmitting}
                         loading={formik.loadingUsage}
-                        loadingPosition="start"
                         onClick={formik.refreshUsage}
                         startIcon={<Iconify icon={GlobalIcons.refresh} />}
                       >

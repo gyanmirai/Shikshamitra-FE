@@ -262,12 +262,30 @@ describe('Fee category editor', () => {
     expect(screen.getByText('Category Name is required')).toBeInTheDocument();
   });
 
-  it('describes the income category control through its helper text', () => {
+  it('shows the explanation for None from the income category info button', async () => {
     renderForm();
 
-    expect(screen.getByRole('combobox', { name: 'Income Category *' })).toHaveAccessibleDescription(
+    const feeHead = within(screen.getByRole('region', { name: 'Fee head 1' }));
+    const incomeCategory = feeHead.getByRole('combobox', { name: 'Income Category *' });
+    const info = feeHead.getByRole('button', { name: 'Income category information' });
+
+    expect(screen.queryByText(/select none to exclude/i)).not.toBeInTheDocument();
+    fireEvent.click(info);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
       'Income categories are configured in Accounts Settings. Select None to exclude collections from Accounts income.'
     );
+    expect(incomeCategory).toHaveValue('');
+    expect(incomeCategory).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('keeps the income category validation message inline', async () => {
+    renderForm();
+
+    const incomeCategory = screen.getByRole('combobox', { name: 'Income Category *' });
+    fireEvent.blur(incomeCategory);
+
+    expect(await screen.findByText('Income Category is required')).toBeVisible();
+    expect(incomeCategory).toHaveAccessibleDescription('Income Category is required');
   });
 
   it('places concessions below the description in each fee head', () => {

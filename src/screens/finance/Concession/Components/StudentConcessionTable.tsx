@@ -271,6 +271,7 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
         <FinanceInsights
             title="Concession Insights"
             description="Request counts for the current academic scope and filters. The groups match the worklist tabs."
+            showDescriptionInBody={false}
             guidance={!isReady ? 'Select a board and medium to view these insights.' : undefined}
             error={isReady && concessionError}
             loading={isFetchingConcessionData && !concessionCounts}

@@ -28,6 +28,7 @@ describe('Finance Insights', () => {
               inHeader
               title="Collection Insights"
               description="Amounts for the current page."
+              showDescriptionInBody={false}
               counts={[['Matching students', 42]]}
               amounts={[['Fees collected', 1000]]}
               guidance={guidance}
@@ -43,6 +44,8 @@ describe('Finance Insights', () => {
     const dialog = screen.getByRole('dialog', { name: 'Collection Insights' });
     expect(within(dialog).getByText('42')).toBeVisible();
     expect(within(dialog).getByText(/₹\s*1,000/)).toBeVisible();
+    expect(within(dialog).queryByText('Amounts for the current page.')).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'About Collection Insights' })).toBeVisible();
 
     rerender(workspace('Select a board and medium.'));
     expect(within(dialog).getByText('Select a board and medium.')).toBeVisible();

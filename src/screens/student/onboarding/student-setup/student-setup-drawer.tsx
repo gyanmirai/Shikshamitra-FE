@@ -1233,7 +1233,6 @@ export default function StudentSetupDrawer({
                     size="small"
                     startIcon={<Iconify icon={primaryAction.icon} width={18} />}
                     loading={primaryActionLoading}
-                    loadingPosition="start"
                     disabled={credentialsBusy || !canRunPrimaryAction}
                     onClick={() => {
                       if (canOpenActivation) {

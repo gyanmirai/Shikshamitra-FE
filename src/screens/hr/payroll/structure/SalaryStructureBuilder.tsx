@@ -1907,7 +1907,6 @@ export function SalaryStructureBuilder({
               ref={previewButton}
               data-salary-preview-button
               loading={operation === 'calculate'}
-              loadingPosition="start"
               disabled={
                 !templateLookupReady ||
                 !canManage ||

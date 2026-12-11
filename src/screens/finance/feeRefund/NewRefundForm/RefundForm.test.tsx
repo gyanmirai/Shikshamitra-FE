@@ -468,7 +468,8 @@ describe('refund edit loading', () => {
     );
     expect(mocks.preview).toHaveBeenCalledOnce();
     expect(mocks.mutation).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog')).toHaveTextContent('cash payout');
+    expect(screen.getByRole('dialog')).toHaveTextContent('Refund amount');
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('selected expense routing');
     expect(screen.getByRole('button', { name: 'Submit and pay cash' })).toBeEnabled();
     expect(screen.getByRole('dialog')).not.toHaveTextContent('payout is recorded separately');
   });

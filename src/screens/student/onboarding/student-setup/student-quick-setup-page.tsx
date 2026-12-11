@@ -511,7 +511,6 @@ export default function StudentQuickSetupPage({
               )}
               {enrolled && !cancelled && current?.status !== 4 && canManage && (
                 <LoadingButton
-                  loadingPosition="start"
                   size="small"
                   variant="outlined"
                   loading={saving === 'refresh'}
@@ -797,7 +796,6 @@ export default function StudentQuickSetupPage({
                 !editor.permissionDenied &&
                 (loginOpen || credentialSelection.selectedCount > 0) && (
                   <LoadingButton
-                    loadingPosition="start"
                     size="small"
                     variant="contained"
                     loading={saving === 'send'}
@@ -829,7 +827,6 @@ export default function StudentQuickSetupPage({
           ) : (
             <>
               <LoadingButton
-                loadingPosition="start"
                 size="small"
                 variant="outlined"
                 loading={saving === 'later'}
@@ -839,7 +836,6 @@ export default function StudentQuickSetupPage({
                 Save for Later
               </LoadingButton>
               <LoadingButton
-                loadingPosition="start"
                 size="small"
                 variant="contained"
                 loading={saving === 'activate'}

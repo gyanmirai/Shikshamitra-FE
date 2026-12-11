@@ -311,7 +311,6 @@ const FeeCollectionPreviewDialog = ({
           color="inherit"
           loading={loading}
           disabled={loading}
-          loadingPosition="start"
           onClick={() => {
             if (!loading) onConfirm();
           }}

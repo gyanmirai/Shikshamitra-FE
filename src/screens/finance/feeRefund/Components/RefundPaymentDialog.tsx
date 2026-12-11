@@ -352,7 +352,6 @@ export default function RefundPaymentDialog({
               size="small"
               variant="contained"
               loading={busy}
-              loadingPosition="start"
               disabled={
                 busy || routingUnavailable || !refund._refundRequestId || methodOptions.length === 0
               }

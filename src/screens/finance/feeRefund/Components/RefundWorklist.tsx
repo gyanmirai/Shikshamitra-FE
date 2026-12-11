@@ -220,6 +220,7 @@ export default function RefundWorklist({
         <FinanceInsights
             title="Refund Insights"
             description="Refund counts by workflow status for the current academic scope and filters."
+            showDescriptionInBody={false}
             guidance={!filters.isReady || !currentYear?.id ? 'Select an academic year, board and medium to view refund insights.' : undefined}
             error={isError}
             loading={isFetching && !statusCounts}

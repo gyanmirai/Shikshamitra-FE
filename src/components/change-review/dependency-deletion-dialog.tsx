@@ -285,7 +285,6 @@ export function DependencyDeletionDialog({
             variant="contained"
             color="error"
             loading={isSubmitting || checkingConfirmation}
-            loadingPosition="start"
             disabled={isLoading || Boolean(loadError)}
             startIcon={<Iconify icon={GlobalIcons.delete} />}
             onClick={confirm}

@@ -586,7 +586,6 @@ const ChargesManagement = () => {
             type="button"
             size="small"
             loading={isVoiding}
-            loadingPosition="start"
             startIcon={<Iconify icon="mdi:cancel" />}
             variant="contained"
             color="error"

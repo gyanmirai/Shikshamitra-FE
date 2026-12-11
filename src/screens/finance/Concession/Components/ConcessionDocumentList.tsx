@@ -17,7 +17,6 @@ import {
   IconButton,
   Typography,
   FormHelperText,
-  CircularProgress,
   Button,
 } from '@mui/material';
 import { FinanceListSkeleton } from 'src/screens/finance/components/FinanceContentSkeletons';
@@ -255,13 +254,8 @@ const ConcessionDocumentList: React.FC<IConcessionDocumentListProps> = ({
                     variant="outlined"
                     accept={getFileAccept(doc)}
                     onChange={(event) => handleFileChange(event, docId)}
-                    startIcon={
-                      isUploading && uploadingDocId === docId ? (
-                        <CircularProgress size={14} aria-label={`Uploading ${doc.documentName}`} />
-                      ) : (
-                        <Iconify icon={GlobalIcons.upload} />
-                      )
-                    }
+                    loading={uploadingDocId === docId}
+                    startIcon={<Iconify icon={GlobalIcons.upload} />}
                     disabled={!canUpload || isUploading || Boolean(uploadingDocId)}
                     aria-label={`${submitted?.url ? 'Replace' : 'Upload'} ${doc.documentName}`}
                     aria-describedby={fileError ? errorId : undefined}
@@ -272,11 +266,7 @@ const ConcessionDocumentList: React.FC<IConcessionDocumentListProps> = ({
                       'aria-describedby': fileError ? errorId : undefined,
                     }}
                   >
-                    {uploadingDocId === docId
-                      ? 'Uploading…'
-                      : submitted?.url
-                        ? 'Replace'
-                        : 'Upload'}
+                    {submitted?.url ? 'Replace' : 'Upload'}
                   </UploadButton>
                   {submitted?.url ? (
                     <Stack

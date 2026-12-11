@@ -298,6 +298,8 @@ describe('Income category deletion', () => {
     fireEvent.click(action);
     const dialog = within(screen.getByRole('dialog', { name: 'Delete Income Category?' }));
     expect(dialog.getByText(/remove or reassign editable references/i)).toBeVisible();
+    expect(dialog.getByRole('button', { name: 'Close dialog' })).toBeVisible();
+    expect(dialog.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
     expect(dialog.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
     expect(mocks.deleteCategory).not.toHaveBeenCalled();
   });

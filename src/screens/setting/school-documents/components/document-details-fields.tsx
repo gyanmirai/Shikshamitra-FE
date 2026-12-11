@@ -30,8 +30,9 @@ export function DocumentDetailsFields({
     formik.values.notes,
     isEditing
   );
-  const nameError = Boolean(formik.touched.name && formik.errors.name);
-  const categoryError = Boolean(formik.touched.category && formik.errors.category);
+  const showRequiredErrors = formik.submitCount > 0 || formik.values.files.length > 0;
+  const nameError = (showRequiredErrors || formik.touched.name) && formik.errors.name;
+  const categoryError = (showRequiredErrors || formik.touched.category) && formik.errors.category;
   return (
     <FormSectionCard
       title="Document Details"
@@ -39,7 +40,7 @@ export function DocumentDetailsFields({
       titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
       descriptionTooltip="Name and categorize the approval, permission or other school document."
     >
-      <ShakingTextField error={nameError}>
+      <ShakingTextField error={Boolean(nameError)}>
         <TextField
           fullWidth
           required
@@ -50,12 +51,12 @@ export function DocumentDetailsFields({
           value={formik.values.name}
           onChange={formik.handleChange}
           onBlur={formik.handleBlur}
-          error={nameError}
-          helperText={(formik.touched.name && formik.errors.name) || namePreview}
+          error={Boolean(nameError)}
+          helperText={nameError || namePreview}
           slotProps={{ htmlInput: { maxLength: 200 } }}
         />
       </ShakingTextField>
-      <ShakingTextField error={categoryError}>
+      <ShakingTextField error={Boolean(categoryError)}>
         <CustomSelect
           required
           fullWidth
@@ -69,8 +70,8 @@ export function DocumentDetailsFields({
           onBlur={() => {
             formik.setFieldTouched('category', true);
           }}
-          error={categoryError}
-          helperText={formik.touched.category ? formik.errors.category : undefined}
+          error={Boolean(categoryError)}
+          helperText={categoryError}
         />
       </ShakingTextField>
       <TextField

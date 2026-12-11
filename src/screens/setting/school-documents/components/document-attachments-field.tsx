@@ -105,11 +105,6 @@ export function DocumentAttachmentsField({
             {documentFileHelp} {formik.values.retainedFiles.length + formik.values.files.length} of
             5 files selected.
           </FormHelperText>
-          {error && formik.values.files.length > 0 && (
-            <FormHelperText error role="alert">
-              {error}
-            </FormHelperText>
-          )}
         </FormControl>
       </ShakingTextField>
       {preview && <LocalFilePreview file={preview} onClose={() => setPreview(null)} />}

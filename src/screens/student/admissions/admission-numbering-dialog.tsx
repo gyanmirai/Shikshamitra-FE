@@ -454,7 +454,6 @@ export function AdmissionNumberingFormDrawer({
               color="inherit"
               type="submit"
               loading={busy}
-              loadingPosition="start"
               startIcon={<Iconify icon={GlobalIcons.eye} />}
               disabled={
                 disabled || loadError || Boolean(settings?.isConfigured && !startsNewSeries)

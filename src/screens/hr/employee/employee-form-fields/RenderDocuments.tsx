@@ -14,7 +14,7 @@ import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import { DocumentType, DocumentFileType, convertFileAcceptType } from 'src/enums/documnet-type';
 import { DocumentStatusOptions, DocumentStatusTypeColors } from 'src/enums/document-statusType';
-import { Box, Tooltip, Skeleton, IconButton, Typography, CircularProgress } from '@mui/material';
+import { Box, Tooltip, Skeleton, IconButton, Typography } from '@mui/material';
 import {
   useUploadDocumentsMutation,
   useGetEmployeeDocumentByIdQuery,
@@ -262,42 +262,42 @@ export const RenderDocuments = ({ employeeId }: RenderDocumentsProps) => {
               const isUploading = uploadingRows[row.id];
               return (
                 <Box display="flex" alignItems="center">
-                  {isUploading ? (
-                    <CircularProgress size={22} thickness={4} />
-                  ) : (
-                    <UploadButton
-                      disableRipple
-                      disableElevation
-                      disableFocusRipple
-                      disableTouchRipple
+                  <UploadButton
+                    disableRipple
+                    disableElevation
+                    disableFocusRipple
+                    disableTouchRipple
+                    loading={Boolean(isUploading)}
+                    aria-label="Upload document"
+                    sx={{
+                      width: 32,
+                      height: 32,
+                      borderRadius: '50%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: 'transparent',
+                      transition: 'background-color 0.2s ease',
+                      '&:hover': { backgroundColor: '#e0e0e0' },
+                      p: 0,
+                      minWidth: 0,
+                    }}
+                    onChange={async (e) => {
+                      const file = e.currentTarget.files?.[0];
+                      e.currentTarget.value = '';
+                      if (!file) return;
+                      await handleUpload(file, row);
+                    }}
+                    fileInputProps={{ accept: convertFileAcceptType(row.documentTypes) }}
+                  >
+                    <Iconify
+                      icon="ci:file-upload"
                       sx={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: '50%',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        backgroundColor: 'transparent',
-                        transition: 'background-color 0.2s ease',
-                        '&:hover': { backgroundColor: '#e0e0e0' },
-                        p: 0,
-                        minWidth: 0,
+                        color: row.uploadedDoc ? 'primary.main' : 'text.secondary',
+                        visibility: isUploading ? 'hidden' : undefined,
                       }}
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        await handleUpload(file, row);
-                      }}
-                      fileInputProps={{ accept: convertFileAcceptType(row.documentTypes) }}
-                    >
-                      <Iconify
-                        icon={row.uploadedDoc ? 'ci:file-upload' : 'ci:file-upload'}
-                        sx={{
-                          color: row.uploadedDoc ? 'primary.main' : 'text.secondary',
-                        }}
-                      />
-                    </UploadButton>
-                  )}
+                    />
+                  </UploadButton>
                 </Box>
               );
             },
@@ -360,6 +360,8 @@ export const RenderDocuments = ({ employeeId }: RenderDocumentsProps) => {
                         display: 'flex',
                       }}
                       disabled={isDisabled}
+                      loading={Boolean(isDownloading)}
+                      aria-label="Download document"
                       onClick={async () => {
                         const { documentId, fileName } = row.uploadedDoc;
                         setDownloadingRows((prev) => ({ ...prev, [row.id]: true }));
@@ -384,14 +386,7 @@ export const RenderDocuments = ({ employeeId }: RenderDocumentsProps) => {
                         }
                       }}
                     >
-                      {isDownloading ? (
-                        <CircularProgress size={18} thickness={4} />
-                      ) : (
-                        <Iconify
-                          icon={GlobalIcons.download}
-                          sx={{ transition: 'color 0.2s ease' }}
-                        />
-                      )}
+                      <Iconify icon={GlobalIcons.download} sx={{ transition: 'color 0.2s ease' }} />
                     </IconButton>
                   </span>
                 </Tooltip>

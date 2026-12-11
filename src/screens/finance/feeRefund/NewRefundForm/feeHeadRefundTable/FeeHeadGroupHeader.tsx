@@ -45,7 +45,7 @@ const FeeHeadGroupHeader: React.FC<FeeHeadGroupHeaderProps> = ({
   onApplyInAll,
 }): React.ReactElement => {
   const isAdj = mode === 'adjustment';
-  const adjustableSummaryId = React.useId();
+  const summaryId = React.useId();
   const refundableItems = feeHead.items.filter((i) => i.refundable > 0);
   const selectableItems = refundableItems.filter(
     (item) =>
@@ -68,7 +68,8 @@ const FeeHeadGroupHeader: React.FC<FeeHeadGroupHeaderProps> = ({
   return (
     <Box
       sx={{
-        p: 2,
+        px: isAdj ? 2 : 1,
+        py: isAdj ? 2 : 0,
         bgcolor: 'background.neutral',
         color: 'text.primary',
         minWidth: 0,
@@ -76,7 +77,7 @@ const FeeHeadGroupHeader: React.FC<FeeHeadGroupHeaderProps> = ({
         borderColor: 'divider',
       }}
     >
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: isAdj ? 1 : 0.5, minWidth: 0 }}>
         <Tooltip
           title={
             !hasSelectable && refundableItems.length > 0
@@ -103,6 +104,14 @@ const FeeHeadGroupHeader: React.FC<FeeHeadGroupHeaderProps> = ({
               }}
               onChange={onCheckboxToggle}
               onClick={(e) => e.stopPropagation()}
+              sx={
+                isAdj
+                  ? undefined
+                  : {
+                      '&.Mui-focusVisible': { outlineOffset: -2 },
+                      '@media (pointer: coarse)': { minWidth: 44, minHeight: 44 },
+                    }
+              }
             />
           </span>
         </Tooltip>
@@ -111,31 +120,32 @@ const FeeHeadGroupHeader: React.FC<FeeHeadGroupHeaderProps> = ({
           <ButtonBase
             type="button"
             aria-label={(isOpen ? 'Collapse ' : 'Expand ') + feeHead.feeHeadName}
-            aria-describedby={isAdj ? adjustableSummaryId : undefined}
+            aria-describedby={summaryId}
             aria-expanded={isOpen}
             aria-controls={contentId}
             onClick={onExpandToggle}
             sx={{
               width: 1,
               minWidth: 0,
-              minHeight: 44,
+              minHeight: isAdj ? 44 : 40,
               py: 0.5,
+              '@media (pointer: coarse)': { minHeight: 44 },
               display: 'flex',
               alignItems: 'center',
-              gap: 2,
+              gap: isAdj ? 2 : 1,
               textAlign: 'left',
               borderRadius: 1,
               '&:focus-visible': {
                 outline: '2px solid',
                 outlineColor: 'primary.main',
-                outlineOffset: 2,
+                outlineOffset: isAdj ? 2 : -2,
               },
             }}
           >
             <Typography
               id={headerId}
               component="span"
-              variant="subtitle1"
+              variant={isAdj ? 'subtitle1' : 'body2'}
               sx={{ flex: 1, minWidth: 0, fontWeight: 600, overflowWrap: 'anywhere' }}
             >
               {feeHead.feeHeadName}
@@ -147,14 +157,14 @@ const FeeHeadGroupHeader: React.FC<FeeHeadGroupHeaderProps> = ({
                 flexWrap: 'wrap',
                 justifyContent: 'flex-end',
                 alignItems: 'center',
-                gap: 1,
+                gap: isAdj ? 1 : 0.75,
                 minWidth: 0,
               }}
             >
               <Typography
-                id={isAdj ? adjustableSummaryId : undefined}
+                id={summaryId}
                 component="span"
-                variant="body2"
+                variant={isAdj ? 'body2' : 'caption'}
                 color="text.secondary"
                 sx={isAdj ? { textAlign: 'right' } : undefined}
               >
@@ -198,13 +208,13 @@ const FeeHeadGroupHeader: React.FC<FeeHeadGroupHeaderProps> = ({
             </Box>
             <Iconify
               icon="mdi:chevron-down"
-              width={20}
+              width={isAdj ? 20 : 16}
               sx={{ flexShrink: 0, transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
             />
           </ButtonBase>
         </Box>
       </Box>
-      <Box sx={{ '&:not(:empty)': { mt: 2 } }}>
+      <Box sx={{ '&:not(:empty)': { py: 1 } }}>
         {hasSelectedMonths && !isFullRefund && !isAdj && (
           <Box
             display="flex"

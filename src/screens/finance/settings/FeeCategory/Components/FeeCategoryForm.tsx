@@ -26,6 +26,7 @@ import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 import { useGetFinanceRoutingOptionsQuery } from 'src/redux/finance/financeRoutingApi';
+import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import FinancePrerequisiteState from 'src/screens/finance/components/FinancePrerequisiteState';
 import DownstreamUsageWarning from 'src/screens/finance/settings/components/DownstreamUsageWarning';
 import { setupOptionsMissing } from 'src/screens/finance/settings/components/financeSetupPrerequisites';
@@ -664,7 +665,14 @@ const FeeCategoryForm: React.FC<IFeeCategoryFormProps> = ({
                                   </Box>
 
                                   {/* Income Category */}
-                                  <Box minWidth={0}>
+                                  <Box
+                                    sx={{
+                                      minWidth: 0,
+                                      display: 'grid',
+                                      gridTemplateColumns: 'minmax(0, 1fr) auto',
+                                      alignItems: 'start',
+                                    }}
+                                  >
                                     <ShakingTextField
                                       error={
                                         !!(
@@ -757,7 +765,7 @@ const FeeCategoryForm: React.FC<IFeeCategoryFormProps> = ({
                                                 feeHeadTouched?.incomeCategoryId &&
                                                 feeHeadError?.incomeCategoryId
                                                   ? (feeHeadError.incomeCategoryId as string)
-                                                  : 'Income categories are configured in Accounts Settings. Select None to exclude collections from Accounts income.'
+                                                  : undefined
                                               }
                                               inputProps={{
                                                 ...params.inputProps,
@@ -783,6 +791,11 @@ const FeeCategoryForm: React.FC<IFeeCategoryFormProps> = ({
                                         />
                                       </FinanceFieldSkeleton>
                                     </ShakingTextField>
+                                    <InfoTooltipIcon
+                                      label="Income category information"
+                                      title="Income categories are configured in Accounts Settings. Select None to exclude collections from Accounts income."
+                                      disabled={isSaving}
+                                    />
                                   </Box>
                                 </Box>
                                 <Box
