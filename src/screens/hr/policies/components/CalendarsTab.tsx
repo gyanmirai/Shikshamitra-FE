@@ -118,31 +118,25 @@ export function CalendarsTab({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
     },
     {
       id: 'effective',
-      label: (
-        <Stack direction="row" spacing={0.5} alignItems="center">
-          <span>Effective</span>
-          <InfoTooltipIcon title="Date range during which this work calendar is active for payroll and attendance." />
-        </Stack>
+      label: 'Effective',
+      headerAction: (
+        <InfoTooltipIcon title="Date range during which this work calendar is active for payroll and attendance." />
       ),
       minWidth: 180,
     },
     {
       id: 'weeklyRule',
-      label: (
-        <Stack direction="row" spacing={0.5} alignItems="center">
-          <span>Weekly Rule</span>
-          <InfoTooltipIcon title="The recurring weekly off pattern applied to staff using this calendar." />
-        </Stack>
+      label: 'Weekly Rule',
+      headerAction: (
+        <InfoTooltipIcon title="The recurring weekly off pattern applied to staff using this calendar." />
       ),
       minWidth: 160,
     },
     {
       id: 'holidayCount',
-      label: (
-        <Stack direction="row" spacing={0.5} alignItems="center">
-          <span>Holidays</span>
-          <InfoTooltipIcon title="Total holidays included in this calendar from Central Calendar and manual entries." />
-        </Stack>
+      label: 'Holidays',
+      headerAction: (
+        <InfoTooltipIcon title="Total holidays included in this calendar from Central Calendar and manual entries." />
       ),
       minWidth: 120,
       render: (value) => (
