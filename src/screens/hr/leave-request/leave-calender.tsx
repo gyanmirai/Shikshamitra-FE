@@ -11,15 +11,25 @@ import { alpha, useTheme } from '@mui/material/styles';
 import CustomDialog from 'src/components/customDialog';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
-import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { usePopover, CustomPopover } from 'src/components/custom-popover';
+import { HrNotice, HrLoadingNotice } from 'src/screens/hr/components/hr-notice';
 import { useAcademicOrganizationOptions } from 'src/screens/hr/hooks/useAcademicOrganizationOptions';
 import {
   getLeaveStatusColor,
   getLeaveStatusLabel,
 } from 'src/screens/hr/leave-request/leave-status.utils';
+import {
+  Box,
+  Chip,
+  Stack,
+  Button,
+  Divider,
+  MenuList,
+  MenuItem,
+  Typography,
+} from '@mui/material';
 import {
   useGetLeaveRequestByIdQuery,
   useLazyGetLeaveCalendarQuery,
@@ -29,18 +39,6 @@ import {
   shouldClearSelectedOrganization,
   resolveLeaveRequestDetailLabels,
 } from 'src/screens/hr/leave-request/leave-calender.utils';
-import {
-  Box,
-  Chip,
-  Stack,
-  Button,
-  Divider,
-  TableRow,
-  MenuList,
-  MenuItem,
-  TableCell,
-  Typography,
-} from '@mui/material';
 import {
   getLeaveAttachmentLabel,
   buildLeaveAttachmentDownloadUrl,
@@ -366,22 +364,23 @@ export const LeaveRequestForm = ({
   const theme = useTheme();
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const { byId: organizationById } = useAcademicOrganizationOptions(currentYear?.id);
-  const { data: leaveDetailForHr, isLoading: isHrLeaveDetailLoading } = useQueryAndMutation({
+  const hrDetail = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: hrDetailHook,
     params: { id: editData?.id },
     options: { skip: !editData?.id || isSelfMode },
+    popupConfig: { error: false },
   });
-  const { data: leaveDetailForSelf, isLoading: isSelfLeaveDetailLoading } = useQueryAndMutation({
+  const selfDetail = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: selfDetailHook,
     params: { id: editData?.id },
     options: { skip: !editData?.id || !isSelfMode },
+    popupConfig: { error: false },
   });
-  const leaveDetail = isSelfMode ? leaveDetailForSelf : leaveDetailForHr;
-  const isLeavePolicyLoading = isSelfMode ? isSelfLeaveDetailLoading : isHrLeaveDetailLoading;
-
-  const detail = leaveDetail || editData;
+  const { currentData: detail, error: detailError, isFetching, isLoading, refetch } = isSelfMode
+    ? selfDetail
+    : hrDetail;
   const submittedByLabel = detail?.submittedByEmployeeCode
     ? `${detail?.submittedByName || '-'} (${detail.submittedByEmployeeCode})`
     : (detail?.submittedByName ?? '-');
@@ -457,13 +456,44 @@ export const LeaveRequestForm = ({
     </Stack>
   );
 
-  return isLeavePolicyLoading ? (
-    <TableRow>
-      <TableCell sx={{ height: '50px' }}>
-        <Box className="loader" height={24} />
-      </TableCell>
-    </TableRow>
-  ) : (
+  if (!editData?.id) {
+    return <HrNotice sx={{ m: 2 }}>Select a leave request to view its details.</HrNotice>;
+  }
+
+  if (isLoading || (isFetching && !detail)) {
+    return (
+      <Box sx={{ p: 2 }}>
+        <HrLoadingNotice>Loading leave request details</HrLoadingNotice>
+      </Box>
+    );
+  }
+
+  if (detailError || !detail) {
+    const accessDenied = detailError?.status === 401 || detailError?.status === 403;
+    const missingRequest = detailError?.status === 404;
+    return (
+      <HrNotice
+        severity={accessDenied || missingRequest ? 'warning' : 'error'}
+        sx={{ m: 2 }}
+        action={
+          !accessDenied &&
+          !missingRequest && (
+            <Button color="inherit" size="small" loading={isFetching} onClick={() => refetch()}>
+              Retry
+            </Button>
+          )
+        }
+      >
+        {accessDenied
+          ? 'You do not have access to this leave request.'
+          : missingRequest
+            ? 'This leave request is no longer available.'
+            : 'Unable to load leave request details.'}
+      </HrNotice>
+    );
+  }
+
+  return (
     <Scrollbar sx={{ maxHeight: 520 }}>
       {/*  Header  */}
       <Box sx={{ px: 3, pt: 2.5, pb: 2 }}>
@@ -570,7 +600,7 @@ export const LeaveRequestForm = ({
       </Box>
 
       {/*  Section: Reason  */}
-      {(detail?.description || editData?.reason || editData?.description) && (
+      {detail.description && (
         <>
           <Divider />
           <Box sx={{ px: 3, py: 2.5 }}>
@@ -585,12 +615,7 @@ export const LeaveRequestForm = ({
               }}
             >
               <Typography variant="body2" lineHeight={1.85}>
-                {detail?.description ||
-                  editData?.reason ||
-                  (editData?.description && (
-                    // eslint-disable-next-line react/no-danger
-                    <span dangerouslySetInnerHTML={{ __html: editData.description }} />
-                  ))}
+                {detail.description}
               </Typography>
             </Box>
           </Box>

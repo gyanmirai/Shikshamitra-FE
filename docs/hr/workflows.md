@@ -98,6 +98,8 @@ Submitted By, Organization, and Remarks remain available through Columns without
 View Calendar opens read-only Month, Week, and Agenda views with leave shown through its final day.
 The calendar uses the available desktop workspace height and scrolls within the calendar when needed.
 Failed calendar reads show a persistent Retry action for the currently visible date range.
+If a request's detail read fails, its dialog stays open and offers Retry for temporary errors.
+Unavailable requests show the access or availability message in place of the detail fields.
 The staff-profile leave tab retains its existing employee-specific history.
 
 Apply Leave reads the selected paid-type rule from the current staff/date policy preview for minimum notice, including zero-day and one-day rules. Keep candidate dates selectable: one date's notice requirement must not become a global calendar minimum that hides another date with a different effective policy. Validate the selected date only against its own resolved preview, refresh notice errors when that preview changes, and retain the no-past-date picker rule. Loading or failed previews remain submission prerequisites. Requested days and balance warnings are advisory estimates: the server validates the request-date policy and staff work calendar, including weekends and holidays. A local estimate must not block submission; server notice and balance errors stay attached to the draft.

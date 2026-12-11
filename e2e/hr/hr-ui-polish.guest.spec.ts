@@ -74,7 +74,9 @@ async function mockHr(page: Page) {
     } else if (url.pathname.includes('academic-year')) {
       body = { items: [year], totalCount: 1 };
     } else if (url.pathname.includes('user-scope-hierarchy')) {
-      body = { isAdmin: true, accessibleHierarchy: [] };
+      body = { userId: employee.id, isAdmin: true, accessibleHierarchy: [] };
+    } else if (url.pathname.endsWith('/me/preferences')) {
+      body = { toast: { position: 'bottom-end', buttonMode: 'ok-and-cancel', displayTimeMs: 5000 } };
     }
     await route.fulfill({
       status: 200,
@@ -107,6 +109,50 @@ async function noOverflow(page: Page) {
 
 test.describe('HR UI polish', () => {
   test.beforeEach(async ({ page }) => mockHr(page));
+
+  test('failed leave details can be retried in the same dialog @accessibility', async ({
+    page,
+  }) => {
+    const request = {
+      id: 'hr-ui-leave',
+      employeeName: 'Leave Reviewer',
+      employeeCode: 'STAFF-01',
+      paidType: 'Paid',
+      startDate: '2026-11-20',
+      endDate: '2026-11-20',
+      totalDays: 0.5,
+      status: 'Pending',
+    };
+    await page.route(/\/api\/leave-management\?/, (route) =>
+      route.fulfill({ json: { items: [request], totalCount: 1 } })
+    );
+    let attempts = 0;
+    await page.route('**/api/leave-management/hr-ui-leave', (route) => {
+      attempts += 1;
+      return attempts === 1
+        ? route.fulfill({ status: 503, json: { error: { message: 'Unavailable' } } })
+        : route.fulfill({ json: { ...request, halfDay: true, description: 'Verified reason' } });
+    });
+
+    await page.goto('/hr/leave-center?tab=my-requests');
+    const row = page.getByRole('row', { name: /Leave Reviewer/ });
+    await row.getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: 'View' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'View Leave Request' });
+    await expect(dialog.getByText('Unable to load leave request details.')).toBeVisible({
+      timeout: 5000,
+    });
+    await expect(dialog.getByText('Full day', { exact: true })).toHaveCount(0);
+    const retry = dialog.getByRole('button', { name: 'Retry' });
+    await retry.focus();
+    await retry.press('Enter');
+    await expect(dialog.getByText('Verified reason')).toBeVisible();
+    await expect(dialog.getByText('Half day', { exact: true })).toBeVisible();
+    expect(attempts).toBe(2);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await noOverflow(page);
+  });
 
   for (const screen of [
     {
