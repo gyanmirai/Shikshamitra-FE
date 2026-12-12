@@ -31,6 +31,8 @@ const state = vi.hoisted(() => ({
   role: 'accountant',
   preview: {} as any,
   previewRequest: vi.fn(),
+  create: vi.fn(),
+  createDraft: vi.fn(),
   update: vi.fn(),
   submit: vi.fn(),
   refetch: vi.fn(),
@@ -213,6 +215,8 @@ vi.mock('./ConcessionRequestWorkspace', () => ({
   default: ({
     selectedIds,
     onToggle,
+    policyFixed,
+    feeSelectionMessage,
     valueFields,
     policyFields,
     policyRetryAction,
@@ -221,9 +225,14 @@ vi.mock('./ConcessionRequestWorkspace', () => ({
     <>
       {policyRetryAction}
       {policyFields}
-      <button type="button" onClick={() => onToggle('small')}>
-        Selected fees: {selectedIds.join(',')}
-      </button>
+      {policyFixed ? (
+        <span>Selected fees: {selectedIds.join(',')}</span>
+      ) : (
+        <button type="button" onClick={() => onToggle('small')}>
+          Selected fees: {selectedIds.join(',')}
+        </button>
+      )}
+      {feeSelectionMessage}
       {valueFields}
       {documents}
     </>
@@ -238,8 +247,8 @@ vi.mock('src/redux/finance/ConcessionManagement/concessionManagementApi', () => 
     error: state.queryError,
   }),
   useUpdateConcessionRequestMutation: () => [state.update, {}],
-  useCreateConcessionRequestMutation: () => [vi.fn(), {}],
-  useCreateConcessionDraftMutation: () => [vi.fn(), {}],
+  useCreateConcessionRequestMutation: () => [state.create, {}],
+  useCreateConcessionDraftMutation: () => [state.createDraft, {}],
   useSubmitConcessionRequestMutation: () => [state.submit, {}],
   usePreviewConcessionRequestMutation: () => [state.previewRequest],
   useGetConcessionRequestContextQuery: (params: unknown) => {
@@ -312,6 +321,8 @@ beforeEach(() => {
     feeHeadConcessions: [],
   };
   state.previewRequest.mockImplementation(() => ({ unwrap: async () => state.preview }));
+  state.create.mockReturnValue({ unwrap: async () => ({ data: { status: 0 } }) });
+  state.createDraft.mockReturnValue({ unwrap: async () => ({ data: { status: 6 } }) });
   state.update.mockImplementation(() => ({
     unwrap: async () => ({ data: { concurrencyStamp: 'saved-stamp', status: 6 } }),
   }));
@@ -468,7 +479,12 @@ describe('concession creation selectors', () => {
 });
 
 describe('concession request steps', () => {
-  it('opens student information first and keeps fee selections when revisiting the details', async () => {
+  const automaticFeeHeads = [
+    { feeHeadId: 'large', basedOn: 0, amount: 0 },
+    { feeHeadId: 'small', basedOn: 0, amount: 0 },
+  ];
+
+  it('previews eligible fixed-policy fees automatically and opens Supporting Documents', async () => {
     render(<ConcessionRequestForm {...formProps} />);
     const user = userEvent.setup();
 
@@ -482,7 +498,11 @@ describe('concession request steps', () => {
     expect(await screen.findByText('Selected type: Test concession')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Upload proof' })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Selected fees:' }));
+    await waitFor(() =>
+      expect(state.previewRequest).toHaveBeenCalledWith(
+        expect.objectContaining({ feeHeadConcessions: automaticFeeHeads, dueFeeConcessions: [] })
+      )
+    );
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Supporting documents' })).toBeEnabled()
     );
@@ -490,9 +510,45 @@ describe('concession request steps', () => {
     expect(await screen.findByRole('button', { name: 'Upload proof' })).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: 'Step 2: Concession Details' }));
-    expect(screen.getByRole('button', { name: 'Selected fees: small' })).toBeVisible();
+    expect(screen.getByText('Selected fees: large,small')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument();
     expect(state.update).not.toHaveBeenCalled();
+  });
+
+  it.each(['Save draft', 'Submit'])('uses the automatic fee scope for %s', async (action) => {
+    render(<ConcessionRequestForm {...formProps} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(state.previewRequest).toHaveBeenCalled());
+    if (action === 'Submit') {
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Supporting documents' })).toBeEnabled()
+      );
+      await user.click(screen.getByRole('button', { name: 'Supporting documents' }));
+    }
+    await user.click(screen.getByRole('button', { name: action }));
+    await waitFor(() =>
+      expect(action === 'Submit' ? state.create : state.createDraft).toHaveBeenCalledWith(
+        expect.objectContaining({ feeHeadConcessions: automaticFeeHeads, dueFeeConcessions: [] })
+      )
+    );
+  });
+
+  it('keeps Supporting Documents blocked when the fixed policy has no eligible fees', async () => {
+    state.context.feeHeads = [];
+    render(<ConcessionRequestForm {...formProps} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('button', { name: 'Supporting documents' }));
+    expect(screen.getByRole('button', { name: 'Step 2: Concession Details' })).toHaveAttribute(
+      'aria-current',
+      'step'
+    );
+    expect(state.previewRequest).not.toHaveBeenCalled();
+    expect(
+      screen.getByText('No fees are eligible for this policy and fee assignment.')
+    ).toBeVisible();
+    expect(screen.queryByText('Select an eligible fee to continue.')).not.toBeInTheDocument();
   });
 
   it('keeps earlier steps valid when a required document is missing from a reopened draft', async () => {
@@ -904,6 +960,31 @@ describe('concession request update concurrency', () => {
     expect(state.close).toHaveBeenCalledWith(null, true);
   });
 
+  it.each([
+    ['Finance:Concession:010030', 'Review the fee receipts and any pending or completed refunds'],
+    ['Finance:Concession:010038', 'A payment for the selected installments is awaiting verification'],
+  ])('explains %s and blocks automatic refund approval', async (code, expectedMessage) => {
+    state.role = 'admin';
+    state.preview = {
+      ...state.preview,
+      willAutoApprove: true,
+      autoCreateRefund: true,
+      refundRequestAmount: 3753,
+      refundBlocker: code,
+    };
+    renderForm();
+    const submit = await screen.findByRole('button', { name: 'Submit and approve' });
+    await waitFor(() => expect(submit).toBeEnabled());
+    fireEvent.click(submit);
+
+    const dialog = await screen.findByRole('dialog', { name: 'Submit and Approve Concession?' });
+    const refund = within(dialog).getByRole('region', { name: 'Refund Payment' });
+    expect(within(refund).getByRole('alert')).toHaveTextContent(expectedMessage);
+    expect(within(refund).queryByText(code)).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Submit and approve' })).toBeDisabled();
+    expect(state.submit).not.toHaveBeenCalled();
+  });
+
   it('collects refund recipient details when submitting an administrator draft for auto-approval', async () => {
     state.role = 'admin';
     state.preview = {
@@ -1026,17 +1107,17 @@ describe('concession request update concurrency', () => {
     expect(state.submit).not.toHaveBeenCalled();
   });
 
-  it('retains edited fee choices and their original stamp after a background query refresh', async () => {
+  it('retains saved fixed-policy fee choices and their original stamp after a background query refresh', async () => {
+    state.detail.feeHeadConcessions = [{ feeHeadId: 'large', basedOn: 1, amount: 0 }];
     const view = renderForm();
-    fireEvent.click(screen.getByRole('button', { name: 'Selected fees: large,small' }));
-    expect(screen.getByRole('button', { name: 'Selected fees: large' })).toBeVisible();
+    expect(screen.getByText('Selected fees: large')).toBeVisible();
     state.detail = {
       ...state.detail,
       concurrencyStamp: 'changed-elsewhere',
       feeHeadConcessions: [{ feeHeadId: 'small', basedOn: 1, amount: 0 }],
     };
     view.rerender(<ConcessionRequestForm {...formProps} editData={{ id: 'request' } as any} />);
-    expect(screen.getByRole('button', { name: 'Selected fees: large' })).toBeVisible();
+    expect(screen.getByText('Selected fees: large')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(state.update).toHaveBeenCalled());
     expect(state.update.mock.calls[0][0]).toMatchObject({

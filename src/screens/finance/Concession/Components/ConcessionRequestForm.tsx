@@ -71,6 +71,7 @@ import {
   concessionApprovalSuccessMessage,
   emptyConcessionRefundPayment,
   getConcessionRefundPaymentCommand,
+  getConcessionRefundBlockerMessage,
   requiresConcessionRefundPayment,
   requiresFreshConcessionApproval,
   isConcessionApprovalOutcomeUnknown,
@@ -79,7 +80,6 @@ import {
 
 import type { CashRefundRoutingValues } from '../../feeRefund/Components/CashRefundRouting';
 import ConcessionPolicyFields from './ConcessionPolicyFields';
-import ValueEntryStep from './ConcessionSteps/ValueEntryStep';
 import RequestEnteredInstallments, {
   RequestEnteredAllowance,
 } from './ConcessionSteps/RequestEnteredInstallments';
@@ -279,10 +279,16 @@ const buildDocumentCommand = (values: FormValues, context?: ConcessionRequestCon
 };
 
 const buildFeeHeadConcessions = (
-  values: Pick<FormValues, 'concessionTypeId' | 'selectedFeeHeads' | 'valueEntries'>
+  values: Pick<FormValues, 'concessionTypeId' | 'selectedFeeHeads' | 'valueEntries'>,
+  context?: ConcessionRequestContext
 ) => {
   const typeId = values.concessionTypeId;
-  return (values.selectedFeeHeads[typeId] || []).map((feeHeadId) => {
+  const savedFeeHeadIds = values.selectedFeeHeads[typeId];
+  // Keep the scope of saved requests. New requests use the server's policy-scoped eligibility.
+  const feeHeadIds = savedFeeHeadIds?.length
+    ? savedFeeHeadIds
+    : (context?.feeHeads || []).map((head) => head.feeHeadId);
+  return feeHeadIds.map((feeHeadId) => {
     const entry = values.valueEntries[typeId]?.[feeHeadId] || { basedOn: 0, amount: 0 };
     return { feeHeadId, basedOn: entry.basedOn, amount: Number(entry.amount) };
   });
@@ -580,23 +586,8 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
       }
       try {
         const typeId = values.concessionTypeId;
-        const feeHeadConcessions =
-          selectedPolicy?.valueSource === 'PolicyFixed' ? buildFeeHeadConcessions(values) : [];
-        const dueFeeConcessions =
-          selectedPolicy?.valueSource === 'RequestEnteredWithinLimits'
-            ? buildDueFeeConcessions(values, requestContext)
-            : [];
-        const latestPreview = await previewConcessionRequest({
-          requestId: values.concessionRequestId || undefined,
-          academicYearId: currentYear?.id || '',
-          studentId: values.studentId,
-          studentFeeStructureId: requestContext?.studentFeeStructureId,
-          concessionPolicyId: values.concessionPolicyId,
-          concessionPolicyVersionId: values.concessionPolicyVersionId,
-          concessionTypeId: typeId,
-          feeHeadConcessions,
-          dueFeeConcessions,
-        }).unwrap();
+        const { feeHeadConcessions, dueFeeConcessions } = previewRequest;
+        const latestPreview = await previewConcessionRequest(previewRequest).unwrap();
 
         if (latestPreview.previewFingerprint !== authoritativePreview?.previewFingerprint) {
           setPreviewSnapshot({ input: previewRequest, result: latestPreview });
@@ -609,7 +600,9 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
 
         const willAutoApprove = latestPreview.willAutoApprove ?? isAdminCreator;
         if (confirmedAdminSnapshotRef.current && !willAutoApprove) {
-          setSubmitError('Automatic approval is unavailable. Review the request before submitting.');
+          setSubmitError(
+            'Automatic approval is unavailable. Review the request before submitting.'
+          );
           return;
         }
         const { concurrencyStamp, ...reviewedValues } = values;
@@ -645,7 +638,8 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
           : undefined;
         if (willAutoApprove && requiresConcessionRefundPayment(latestPreview) && !refundPayment) {
           setSubmitError(
-            latestPreview.refundBlocker || 'Review the refund payment details before approving.'
+            getConcessionRefundBlockerMessage(latestPreview.refundBlocker) ||
+              'Review the refund payment details before approving.'
           );
           return;
         }
@@ -894,6 +888,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
       ),
     [concessionPoliciesList, values.concessionPolicyId, values.concessionPolicyVersionId]
   );
+  const isPolicyFixed = selectedPolicy?.valueSource === 'PolicyFixed';
 
   useEffect(() => {
     if (
@@ -953,12 +948,15 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
       concessionPolicyVersionId: values.concessionPolicyVersionId,
       concessionTypeId: values.concessionTypeId,
       feeHeadConcessions:
-        selectedPolicy?.valueSource === 'PolicyFixed'
-          ? buildFeeHeadConcessions({
-              concessionTypeId: values.concessionTypeId,
-              selectedFeeHeads: values.selectedFeeHeads,
-              valueEntries: values.valueEntries,
-            })
+        isPolicyFixed && values.concessionTypeId
+          ? buildFeeHeadConcessions(
+              {
+                concessionTypeId: values.concessionTypeId,
+                selectedFeeHeads: values.selectedFeeHeads,
+                valueEntries: values.valueEntries,
+              },
+              requestContext
+            )
           : [],
       dueFeeConcessions:
         selectedPolicy?.valueSource === 'RequestEnteredWithinLimits'
@@ -976,6 +974,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
     // financial preview. Eligibility and financial input changes still rerun it.
     [
       currentYear?.id,
+      isPolicyFixed,
       requestContext,
       selectedPolicy?.valueSource,
       values.concessionRequestId,
@@ -999,6 +998,9 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
       )
     ).length > 0;
   const selectedDetailsFeeHeads = values.selectedFeeHeads[values.concessionTypeId] || [];
+  const includedFeeHeadIds = isPolicyFixed
+    ? previewRequest.feeHeadConcessions.map((head) => head.feeHeadId)
+    : selectedDetailsFeeHeads;
   const unavailableFeeHeads = hasResolvedAssignment
     ? selectedDetailsFeeHeads.filter((id) => !feeHeads.some((head) => head.feeHeadId === id))
     : [];
@@ -1026,7 +1028,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
       previewRequest.concessionPolicyVersionId &&
       previewRequest.concessionTypeId
     ) &&
-    (selectedPolicy?.valueSource === 'PolicyFixed'
+    (isPolicyFixed
       ? previewRequest.feeHeadConcessions.length > 0
       : previewRequest.dueFeeConcessions.length > 0);
 
@@ -1104,8 +1106,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
   );
   const hasMissingRequiredDocuments = missingRequiredDocuments.length > 0;
 
-  const selectedFeeHeadCount = (values.selectedFeeHeads[values.concessionTypeId] || []).length;
-  const hasSelectedFeeHeads = selectedFeeHeadCount > 0;
+  const hasSelectedFeeHeads = selectedDetailsFeeHeads.length > 0;
   // -- Handlers --------------------------------------------------------------
 
   const stepScope = JSON.stringify([currentYear?.id, editData?.id, student?.studentId]);
@@ -1236,12 +1237,8 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
         concessionTypeId: typeId,
         sourceRequestId: student?.sourceRequestId,
         remarks: values.remarks,
-        feeHeadConcessions:
-          selectedPolicy?.valueSource === 'PolicyFixed' ? buildFeeHeadConcessions(values) : [],
-        dueFeeConcessions:
-          selectedPolicy?.valueSource === 'RequestEnteredWithinLimits'
-            ? buildDueFeeConcessions(values, requestContext)
-            : [],
+        feeHeadConcessions: previewRequest.feeHeadConcessions,
+        dueFeeConcessions: previewRequest.dueFeeConcessions,
         documents: buildDocumentCommand(values, requestContext),
       };
 
@@ -1307,9 +1304,9 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
     isUploadingDocuments,
     onClose,
     pendingPreviewFingerprint,
+    previewRequest,
     requestContext,
     refetchRequestContext,
-    selectedPolicy?.valueSource,
     selectedTypeBenefitBlocker,
     selectedTypeBenefitBlockerMessage,
     student?.sourceRequestId,
@@ -1607,6 +1604,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
             goToStep(activeStep + 1);
           } else if (
             hasResolvedAssignment &&
+            !isPolicyFixed &&
             !previewReady &&
             !hasInvalidInstallmentValues &&
             !hasUnavailableAllocations
@@ -2154,7 +2152,8 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                               : []
                         }
                         installments={requestContext?.eligibleDueFees || []}
-                        selectedIds={values.selectedFeeHeads[values.concessionTypeId] || []}
+                        selectedIds={includedFeeHeadIds}
+                        policyFixed={isPolicyFixed}
                         onToggle={(id) => handleFeeHeadToggle(values.concessionTypeId, id)}
                         preview={authoritativePreview}
                         loading={previewLoading}
@@ -2175,31 +2174,8 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                             !(isEditMode && concessionData?.data?.feeHeadConcessions?.length) ? (
                             <Alert severity="error">
                               {requestContext?.blockers?.[0] ||
-                                'No outstanding fee heads are eligible for this policy and fee assignment.'}
+                                'No fees are eligible for this policy and fee assignment.'}
                             </Alert>
-                          ) : undefined
-                        }
-                        valueFields={
-                          values.concessionTypeId &&
-                          hasSelectedFeeHeads &&
-                          selectedPolicy?.valueSource === 'PolicyFixed' ? (
-                            <Box>
-                              <ValueEntryStep
-                                compact
-                                showPolicyFixedDetails={false}
-                                formik={{
-                                  ...formik,
-                                  values: {
-                                    ...formik.values,
-                                    concessionTypeIds: [formik.values.concessionTypeId],
-                                  },
-                                }}
-                                concessionTypes={concessionTypesList}
-                                requestContext={requestContext}
-                                policy={selectedPolicy}
-                                preview={authoritativePreview ?? undefined}
-                              />
-                            </Box>
                           ) : undefined
                         }
                         allowance={

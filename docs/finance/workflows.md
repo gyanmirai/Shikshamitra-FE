@@ -341,7 +341,10 @@ academic year closes it. Linked refunds appear when present. Review/submit, Edit
 retain their existing permission, state, reason and confirmation workflows.
 
 Concession requests retain student scope above common FormSectionCard sections. Concession
-Details contains policy/type, eligible fee selection and compact installment inputs. Request
+Details contains policy/type, eligible fees and compact installment inputs for request-entered values.
+New **Fixed by policy** requests include all fees in the current server eligibility response.
+Reopened requests retain any saved fee scope. Review the server calculation, then choose
+**Supporting documents** to continue. Request
 Summary shows only server-calculated eligible fees, concession and net payable; Supporting
 Documents sits below it with the existing file requirements and field-level missing-evidence
 errors. Fee Breakdown uses CustomAccordion. The request form has no remarks field.
@@ -978,6 +981,8 @@ refund caches. Business rules and historical-version behavior are owned by the
 [backend concession contract](../../../Shikshamitra-BE/docs/modules/finance/references/concession-policy-end-to-end.md).
 
 When approval automatically creates a positive refund, the approver reviews the amount to refund, the portion applied to outstanding fees, and the original receipt allocations. Select a payout method from **Refund method** and enter the recipient details. For cash, select an expense category and use **Approve and pay cash** once the recipient has received the cash. This action confirms the handover, completes the refund, and records the cash expense in **Cash Management → View expenses**. UPI collects the recipient name and UPI ID. Bank transfer collects the beneficiary name, bank, account number, and IFSC. Cheque and demand draft collect the payee name. Those four methods first appear under **Approved** in Refund Management. Staff enter the paying school account, expense category, and payment reference through **Record payment**, which moves the refund to **Completed**. For concessions that create no automatic refund, the approval form omits payout fields.
+
+If a payment needed for the refund is awaiting verification, the approval preview explains the block. After the payment clears, verify it in **Finance → Accounts → Reconciliation** and reopen the approval preview.
 
 Policy audit events are grouped by date, newest first, with expandable Before/After field
 comparisons. Version history uses keyboard-accessible snapshot selection and identifies the
