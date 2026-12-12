@@ -18,6 +18,7 @@ import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { SalaryTotals } from '../structure/salary-summary-view';
 import { formatRuleLabel } from './salary-template-editor-utils';
 import { SectionCard } from '../../employee/employee-form-fields/InformationFields';
+import { SalaryTemplatePreviewBreakdown } from './salary-template-preview-breakdown';
 
 type Props = {
   salaryBasis: SalaryBasis;
@@ -224,7 +225,13 @@ export default function SalaryTemplateReview({
             </Alert>
           ) : null}
           {calculation ? (
-            <Box sx={{ mt: 2 }} aria-live="polite">
+            <Box
+              component="section"
+              id="salary-preview-results"
+              aria-label="Monthly salary preview results"
+              tabIndex={-1}
+              sx={{ mt: 2 }}
+            >
               <SalaryTotals
                 gross={calculation.grossSalary}
                 deductions={calculation.totalDeductions}
@@ -266,60 +273,16 @@ export default function SalaryTemplateReview({
           )}
         </SectionCard>
       </Box>
-      {calculation ? (
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'repeat(3, minmax(0, 1fr))' },
-            gap: 2,
-          }}
-        >
-          {[
-            { title: 'Regular earnings', lines: calculation.earnings },
-            { title: 'Deductions', lines: calculation.deductions },
-            { title: 'Employer contributions', lines: calculation.employerContributions },
-          ].map(({ title, lines }) => (
-            <SectionCard
-              key={title}
-              title={title}
-              paperProps={{
-                sx: {
-                  mb: 0,
-                  minWidth: 0,
-                  boxShadow: 'none',
-                  transition: 'none',
-                  '&:hover': { boxShadow: 'none' },
-                },
-              }}
-              gridProps={{ spacing: 0, sx: { display: 'block' } }}
-            >
-              {!lines.length ? (
-                <Typography variant="body2" color="text.secondary">
-                  None for this sample.
-                </Typography>
-              ) : null}
-              {lines.map((line) => (
-                <Box key={line.code} display="flex" justifyContent="space-between" gap={2} py={0.5}>
-                  <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-                    {line.name}
-                  </Typography>
-                  <Typography
-                    variant="body2"
-                    sx={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}
-                  >
-                    {formatCurrency(line.amount)}
-                  </Typography>
-                </Box>
-              ))}
-            </SectionCard>
-          ))}
+      {calculation && (
+        <>
+          <SalaryTemplatePreviewBreakdown calculation={calculation} />
           {calculation.warnings.map((warning) => (
-            <Alert key={warning} severity="warning" sx={{ gridColumn: '1 / -1' }}>
+            <Alert key={warning} severity="warning">
               {formatRuleLabel(warning)}
             </Alert>
           ))}
-        </Box>
-      ) : null}
+        </>
+      )}
       {versions.length > 0 ? (
         <Box>
           <Typography variant="subtitle2" mb={1}>
