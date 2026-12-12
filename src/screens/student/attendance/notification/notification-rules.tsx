@@ -15,8 +15,8 @@ import { notificationRuleRows } from 'src/redux/academic-notifications/response-
 
 import { NotificationRuleDialog } from './notification-rule-dialog';
 import { useStudentNotificationScope } from './use-notification-scope';
-import { studentNotificationHref, studentNotificationEvent } from './notification-events';
 import { notificationFilterFieldSx, StudentNotificationFilters } from './notification-filters';
+import { absenceUpdatedEvent, absenceRecordedEvent, studentNotificationHref, studentNotificationEvent, studentNotificationEventLabel } from './notification-events';
 
 import type { StudentNotificationAccess } from './use-notification-access';
 
@@ -49,6 +49,12 @@ export function StudentNotificationRules({ access, catalogue }: {
   const query = useStudentNotificationRulesQuery({
     ...access.identity, scope: selection?.scope ?? {}, eventKey, skipCount: 0, maxResultCount: 20,
   }, { skip: !selection || scope.isLoading || Boolean(scope.error), refetchOnMountOrArgChange: true, refetchOnFocus: true });
+  const correction = useStudentNotificationRulesQuery({
+    ...access.identity, scope: rule?.item.requestedScope ?? {}, eventKey: absenceUpdatedEvent, skipCount: 0, maxResultCount: 1,
+  }, { skip: rule?.id !== absenceRecordedEvent, refetchOnMountOrArgChange: true, refetchOnFocus: true });
+  const correctionRule = catalogue.currentData && correction.currentData
+    ? notificationRuleRows(catalogue.currentData, correction.currentData).find(({ id }) => id === absenceUpdatedEvent)
+    : undefined;
   const rows = catalogue.currentData && query.currentData
     ? notificationRuleRows(catalogue.currentData, query.currentData).flatMap((row) => {
       if (eventKey && row.id !== eventKey) return [];
@@ -144,7 +150,13 @@ export function StudentNotificationRules({ access, catalogue }: {
         />
       </Box>
       {rule && selection && (
-        <NotificationRuleDialog row={rule} identity={access.identity} scopeLabel={selection.label}
+        <NotificationRuleDialog key={rule.id} row={rule} identity={access.identity} scopeLabel={selection.label}
+          correction={rule.id === absenceRecordedEvent ? {
+            checking: correction.isFetching || correction.isUninitialized,
+            rule: correction.isError ? undefined : correctionRule,
+            retry: correction.refetch,
+            configure: (nextRule) => setEditor({ contextKey, row: { ...nextRule, name: studentNotificationEventLabel(nextRule.id) } }),
+          } : undefined}
           onClose={() => setEditor(undefined)} />
       )}
     </>
