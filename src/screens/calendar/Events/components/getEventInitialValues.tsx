@@ -1,6 +1,8 @@
 import dayjs from 'dayjs';
 
-import type { IEventAnnouncement } from '../type';
+import { resolveMeetingEventType } from './buildEventPayload';
+
+import type { EventTypeOption, IEventAnnouncement } from '../type';
 
 const parseClockTime = (value?: any) => {
   if (!value) return null;
@@ -35,7 +37,8 @@ const toFileData = (value?: any) => {
 
 export const getEventInitialValues = (
   initialValues: IEventAnnouncement | null,
-  currentYear: any
+  currentYear: any,
+  defaultType?: EventTypeOption
 ) => ({
   id: initialValues?.id || '',
   title: initialValues?.title || '',
@@ -49,8 +52,12 @@ export const getEventInitialValues = (
   createdBy: initialValues?.createdBy || '',
   createdOn: initialValues?.createdOn ? dayjs(initialValues?.createdOn) : null,
   status: initialValues?.status || 0,
-  type: initialValues?.eventTypeId || '',
-  typeName: initialValues?.typeName || initialValues?.eventType?.name || '',
+  type: initialValues?.eventTypeId || defaultType?.id || '',
+  typeName: initialValues?.eventType?.name || initialValues?.typeName || defaultType?.name || '',
+  isMeeting: resolveMeetingEventType(
+    initialValues?.eventType?.name || initialValues?.typeName || defaultType?.name,
+    initialValues?.eventType?.isMeeting ?? defaultType?.isMeeting
+  ),
   attachment: toFileData(initialValues?.attachment || initialValues?.poster),
   link: initialValues?.link || '',
   active: initialValues?.active ?? 1,

@@ -1,5 +1,6 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
+import CustomDialog from 'src/components/customDialog';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { Box, Alert, Button, CssBaseline, Typography } from '@mui/material';
@@ -10,7 +11,9 @@ import { financePermissions } from 'src/constants/finance-menu';
 import RefundForm from 'src/screens/finance/feeRefund/NewRefundForm/RefundForm';
 import RefundRemarksForm from 'src/screens/finance/feeRefund/Components/RefundRemarksForm';
 import RefundWorklist from 'src/screens/finance/feeRefund/Components/RefundWorklist';
+import FeeRefundReasonApprovalForm from 'src/screens/finance/feeRefund/Components/FeeRefuncRejectApproveForm';
 import 'simplebar-react/dist/simplebar.min.css';
+import type { IStudentFeeData } from 'src/screens/finance/feeRefund/type';
 import {
   getSavedRefund,
   getLiveContext,
@@ -44,6 +47,7 @@ function Fixture() {
   const worklistView = new URLSearchParams(window.location.search).get('view') === 'worklist';
   const [saved, setSaved] = React.useState(false);
   const [viewRefund, setViewRefund] = React.useState(requestView);
+  const [approval, setApproval] = React.useState<IStudentFeeData | null>(null);
   return (
     <Provider store={store}>
       <ThemeProvider theme={createTheme(defaultSettings)}>
@@ -107,7 +111,7 @@ function Fixture() {
               }
               onView={() => setViewRefund(true)}
               onEdit={() => undefined}
-              onApprove={() => undefined}
+              onApprove={setApproval}
               onReject={() => undefined}
               onRecord={() => undefined}
               onReplace={() => undefined}
@@ -125,6 +129,15 @@ function Fixture() {
               />
             </Box>
           )}
+          <CustomDialog open={!!approval} title="Approve Request" handleClose={() => setApproval(null)}>
+            {approval && (
+              <FeeRefundReasonApprovalForm
+                mode="Approve"
+                student={approval}
+                onClose={() => setApproval(null)}
+              />
+            )}
+          </CustomDialog>
           <RefundRemarksForm
             open={{ value: viewRefund } as any}
             onClose={() => setViewRefund(false)}

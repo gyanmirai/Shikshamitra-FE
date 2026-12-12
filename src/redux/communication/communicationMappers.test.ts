@@ -13,6 +13,7 @@ import {
   getProviderInitialValues,
   mapProviderFormToPayload,
   mapNotificationDraftPayload,
+  mapNotificationMessagePayload,
   mapDeliveryAttemptToHistoryRow,
 } from './communicationMappers';
 
@@ -29,7 +30,8 @@ describe('communication mappers', () => {
       fallbackOrder: [CommunicationChannelType.InApp],
       status: CommunicationProviderStatus.Enabled,
       secretReference: 'academic-pilot',
-      configurationJson: '{"schemaVersion":1,"businessAccountId":"12345678901234567890","phoneNumberId":"0123456789"}',
+      configurationJson:
+        '{"schemaVersion":1,"businessAccountId":"12345678901234567890","phoneNumberId":"0123456789"}',
     };
     const values = getProviderInitialValues(provider);
     expect(values).toMatchObject({
@@ -53,7 +55,10 @@ describe('communication mappers', () => {
       dailyQuota: null,
       monthlyQuota: null,
     };
-    const mapped = mapProviderFormToPayload({ ...getProviderInitialValues(provider), isEnabled: false }, provider);
+    const mapped = mapProviderFormToPayload(
+      { ...getProviderInitialValues(provider), isEnabled: false },
+      provider
+    );
     expect(mapped.configurationJson).toBe(provider.configurationJson);
   });
 
@@ -131,6 +136,45 @@ describe('communication mappers', () => {
     });
   });
 
+  it('lets the backend choose the school default when creating a notification draft', () => {
+    const payload = mapNotificationDraftPayload({
+      audience: { educationMediumStageId: [] },
+      channels: [],
+      members: [],
+      selectedTemplate: {
+        id: '',
+        templateName: '',
+        hashtags: [],
+        targetRole: '',
+        subject: '',
+        message: '',
+        importance_level: '',
+      },
+    });
+    expect(payload).not.toHaveProperty('importance_level');
+    expect(payload).not.toHaveProperty('priorityId');
+  });
+
+  it('sends the configured priority ID when composing a notification', () => {
+    const priorityId = '01234567-89ab-cdef-0123-456789abcdef';
+    const payload = mapNotificationMessagePayload({
+      audience: { educationMediumStageId: [] },
+      channels: [],
+      members: [],
+      selectedTemplate: {
+        id: '',
+        templateName: '',
+        hashtags: [],
+        targetRole: '',
+        subject: 'Hello',
+        message: 'Body',
+        importance_level: '',
+        priorityId,
+      },
+    });
+    expect(payload).toMatchObject({ priorityId });
+  });
+
   it('maps delivery attempts to history rows', () => {
     const row = mapDeliveryAttemptToHistoryRow({
       id: 'attempt-1',
@@ -159,4 +203,21 @@ describe('communication mappers', () => {
       body: 'Consent required',
     });
   });
+});
+
+it('sends year-scoped student selections as identifiers for server-side resolution', () => {
+  const payload = mapNotificationDraftPayload({
+    members: [
+      {
+        id: 'd3af8ef5-6a4d-4dca-ae35-a94dc9749770',
+        name: 'Student',
+        contactNumber: '',
+        type: 'AcademicStudent',
+        isSelect: true,
+      },
+    ],
+  } as Parameters<typeof mapNotificationDraftPayload>[0]);
+
+  expect(payload.studentIds).toEqual(['d3af8ef5-6a4d-4dca-ae35-a94dc9749770']);
+  expect(payload.members).toEqual([]);
 });

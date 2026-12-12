@@ -52,6 +52,7 @@ function createAcademicOptions(academicYear = year, academicMedium = medium) {
     boardData: { items: [board] },
     isLoading: false,
     isStudentModule: false,
+    isCommunicationModule: true,
     isYearOnly: true,
     scopedYears: [academicYear],
     options: [

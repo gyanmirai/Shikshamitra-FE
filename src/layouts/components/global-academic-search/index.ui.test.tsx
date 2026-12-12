@@ -231,28 +231,32 @@ describe('Global academic context confirmation', () => {
     );
   });
 
-  it.each(['/student', '/student/onboarding/setup', '/student/admissions/forms'])(
-    'uses year-only copy on %s and preserves selection when cancelled',
-    async (pathname) => {
-      mocks.pathname = pathname;
-      render(<GlobalAcademicSearch />);
-      const selector = screen.getByRole('combobox', { name: 'Academic Year' });
-      fireEvent.mouseDown(selector);
-      fireEvent.click(await screen.findByRole('option', { name: '2027-2028' }));
-      await waitFor(() =>
-        expect(mocks.confirm).toHaveBeenCalledWith(
-          expect.objectContaining({
-            title: 'Change academic year',
-            confirmText: 'Change year',
-          })
-        )
-      );
-      expect(mocks.dispatch).not.toHaveBeenCalled();
-      expect(
-        screen.queryByRole('combobox', { name: 'Academic Year, Board and Medium' })
-      ).not.toBeInTheDocument();
-    }
-  );
+  it.each([
+    '/student',
+    '/student/onboarding/setup',
+    '/student/admissions/forms',
+    '/communication',
+    '/communication/settings/announcementType',
+    '/communication/announcement',
+  ])('uses year-only copy on %s and preserves selection when cancelled', async (pathname) => {
+    mocks.pathname = pathname;
+    render(<GlobalAcademicSearch />);
+    const selector = screen.getByRole('combobox', { name: 'Academic Year' });
+    fireEvent.mouseDown(selector);
+    fireEvent.click(await screen.findByRole('option', { name: '2027-2028' }));
+    await waitFor(() =>
+      expect(mocks.confirm).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Change academic year',
+          confirmText: 'Change year',
+        })
+      )
+    );
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole('combobox', { name: 'Academic Year, Board and Medium' })
+    ).not.toBeInTheDocument();
+  });
 
   it.each(['/finance/fee-collection', '/hr/dashboard'])(
     'leaves existing confirmation behavior unchanged on %s',

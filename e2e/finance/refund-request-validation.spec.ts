@@ -1,6 +1,92 @@
 /* eslint-disable no-await-in-loop, no-restricted-syntax -- Browser interactions must run in sequence. */
 import { test, expect } from '@playwright/test';
 
+test('shows the formatted GR number in the cheque refund confirmation', async ({ page }) => {
+  await page.goto('/?paidSources=1');
+  await page.getByRole('button', { name: 'Load test student' }).click();
+  await page.getByRole('radio', { name: 'Full refund', exact: true }).check();
+  await page.getByRole('checkbox', { name: 'Select refundable installments for Tuition' }).check();
+  await page.getByRole('combobox', { name: /Refund Method/i }).press('Space');
+  await page.getByRole('option', { name: 'Cheque', exact: true }).click();
+  await page.getByRole('textbox', { name: /Student \/ Parent Name/i }).fill('Synthetic Parent');
+  await page.getByRole('textbox', { name: /Refund reason/ }).fill('Refund the settled payment');
+  await page.getByRole('button', { name: 'Submit', exact: true }).click();
+  const confirmation = page.getByRole('dialog', { name: 'Submit and Approve Refund?' });
+  await expect(confirmation.getByText('GR-00029', { exact: true })).toBeVisible();
+  await expect(confirmation.getByText('Cheque', { exact: true })).toBeVisible();
+  await confirmation.getByRole('button', { name: 'Keep editing' }).click();
+});
+
+test('shows the formatted GR number in the refund list, approval and request details', async ({ page }) => {
+  await page.goto('/?view=worklist');
+  await expect(page.getByText('(GR-00029)', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Approve for Synthetic Student' }).click();
+  const approval = page.getByRole('dialog', { name: 'Approve Request' });
+  await expect(approval.getByText('GR-00029', { exact: true })).toBeVisible();
+  await approval.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'View synthetic refund request' }).click();
+  const request = page.getByRole('dialog', { name: 'View Refund Request' });
+  await expect(request.getByText('Synthetic Student (GR-00029)', { exact: true })).toBeVisible();
+});
+
+test('distributes a partial refund total by fee head and across fee heads', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?paidSources=1');
+  await page.getByRole('button', { name: 'Load test student' }).click();
+  await page.getByRole('radio', { name: 'Full refund', exact: true }).check();
+  await expect(page.getByLabel('Total refund amount across fee heads')).toHaveCount(0);
+  await page.getByRole('radio', { name: 'Partial refund', exact: true }).check();
+
+  const globalTotal = page.getByLabel('Total refund amount across fee heads');
+  const distributeAcrossHeads = page.getByRole('button', { name: 'Distribute across fee heads' });
+  const distributeTuitionTotal = page.getByRole('button', {
+    name: 'Distribute total for Tuition',
+    exact: true,
+  });
+  const tuitionPerInstallment = page.getByRole('textbox', {
+    name: 'Amount for selected installments in Tuition',
+  });
+  const tuitionApply = page
+    .getByRole('region', { name: 'Tuition', exact: true })
+    .filter({ has: tuitionPerInstallment })
+    .getByRole('button', { name: 'Apply', exact: true });
+  for (const button of [distributeAcrossHeads, distributeTuitionTotal, tuitionApply]) {
+    await expect(button.locator('.MuiButton-startIcon svg')).toBeVisible();
+  }
+
+  await globalTotal.fill('300.01');
+  await distributeAcrossHeads.click();
+
+  const tuitionAmount = page
+    .getByRole('table', { name: 'Tuition table' })
+    .getByRole('textbox', { name: /^Refund amount for/ });
+  const chargesAmount = page
+    .getByRole('table', { name: 'Paid charges table' })
+    .getByRole('textbox', { name: /^Refund amount for/ });
+  const lateFeesAmount = page
+    .getByRole('table', { name: 'Paid late fees table' })
+    .getByRole('textbox', { name: /^Refund amount for/ });
+  await expect(tuitionAmount).toHaveValue('₹ 100');
+  await expect(chargesAmount).toHaveValue('₹ 100');
+  await expect(lateFeesAmount).toHaveValue('₹ 100.01');
+
+  await page.getByLabel('Total refund amount for Tuition', { exact: true }).fill('120.25');
+  await distributeTuitionTotal.click();
+  await expect(tuitionAmount).toHaveValue('₹ 120.25');
+  await expect(chargesAmount).toHaveValue('₹ 100');
+  await expect(lateFeesAmount).toHaveValue('₹ 100.01');
+
+  await globalTotal.fill('999999');
+  await distributeAcrossHeads.click();
+  await expect(
+    page.getByText('Total exceeds the refundable balance for these installments.')
+  ).toBeVisible();
+  await expect(tuitionAmount).toHaveValue('₹ 120.25');
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+  ).toBe(true);
+});
+
 test('refund rows show the collection status of the source installment', async ({ page }) => {
   await page.goto('/?collectionStatus');
   await page.getByRole('button', { name: 'Load test student' }).click();
@@ -174,12 +260,19 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 950 });
     await page.goto('/');
     await page.getByRole('button', { name: 'Load test student' }).click();
-    await page.getByRole('checkbox', { name: 'Select refundable installments for FH1' }).check();
     const amount1 = page.getByRole('textbox', { name: 'Amount for selected installments in FH1' });
+    const apply1 = page
+      .getByRole('region', { name: 'FH1', exact: true })
+      .filter({ has: amount1 })
+      .getByRole('button', { name: 'Apply', exact: true });
+    await expect(amount1).toBeVisible();
+    await expect(amount1).toBeDisabled();
+    await expect(apply1).toBeDisabled();
+    await page.getByRole('checkbox', { name: 'Select refundable installments for FH1' }).check();
     await amount1.fill('500');
-    await page.getByRole('button', { name: 'Apply', exact: true }).click();
+    await apply1.click();
     await expect(page.locator('input[name="refund-FH1-allocation-6"]')).toHaveValue('₹ 500');
-    await page.getByRole('button', { name: 'Apply', exact: true }).click();
+    await apply1.click();
     await expect(page.locator('input[name="refund-FH1-allocation-6"]')).toHaveValue('₹ 500');
     await page.getByRole('checkbox', { name: 'Select refundable installments for FH2' }).check();
     await expect(page.getByText('Required', { exact: true })).toHaveCount(3);
@@ -190,7 +283,11 @@ for (const width of [1440, 390]) {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     const amount2 = page.getByRole('textbox', { name: 'Amount for selected installments in FH2' });
     await amount2.fill('200');
-    await page.getByRole('button', { name: 'Apply', exact: true }).nth(1).click();
+    await page
+      .getByRole('region', { name: 'FH2', exact: true })
+      .filter({ has: amount2 })
+      .getByRole('button', { name: 'Apply', exact: true })
+      .click();
     await expect(page.getByText('Required', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Submit', exact: true })).toBeDisabled();
     expect(
@@ -224,7 +321,7 @@ for (const width of [1440, 390]) {
     await expect(page.locator('input[name="refund-FH1-allocation-6"]')).toHaveValue('₹ 500');
   });
 
-  test(`refund detail metadata and outflow chips remain aligned at ${width}px`, async ({
+  test(`refund detail metadata and amounts remain aligned at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 950 });
@@ -241,17 +338,17 @@ for (const width of [1440, 390]) {
       .locator('section')
       .filter({ has: page.getByText('Refund Information', { exact: true }) });
     await expect(refundSection.locator('.MuiDivider-vertical')).toHaveCount(0);
-    const amountChip = drawer.getByText('Refunded : ₹ 10,829', { exact: true }).locator('..');
-    await expect(amountChip).toHaveClass(/MuiChip-colorInfo/);
-    await expect(amountChip).not.toHaveClass(/MuiChip-colorSuccess|MuiChip-colorPrimary/);
-    await expect(drawer.getByRole('region', { name: 'FH1 installments' })).toBeVisible();
+    const feeHead = drawer.getByRole('button', { name: 'FH1 refund details' });
+    await expect(feeHead.getByText('Refund amount: ₹ 10,829', { exact: true })).toBeVisible();
+    const installments = drawer.getByRole('region', { name: 'FH1 installments' });
+    await expect(installments.getByRole('cell', { name: '₹ 10,829', exact: true })).toBeVisible();
     const bounds = await methods.boundingBox();
     expect(bounds!.x).toBeGreaterThanOrEqual(0);
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
     ).toBe(true);
-    await drawer.getByRole('button', { name: 'Close', exact: true }).click();
+    await drawer.getByRole('button', { name: 'Close View Refund Request', exact: true }).click();
     await expect(drawer).toHaveCount(0);
   });
 }

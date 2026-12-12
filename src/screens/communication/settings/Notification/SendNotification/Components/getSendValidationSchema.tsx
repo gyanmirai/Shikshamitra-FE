@@ -3,12 +3,6 @@ import * as yup from 'yup';
 export const notificationValidationSchema = [
   // Step 1: Audience + Members
   yup.object().shape({
-    audience: yup.object().shape({
-      educationMediumStageId: yup
-        .array()
-        .of(yup.string())
-        .min(1, 'At least one Organization is required'),
-    }),
     members: yup
       .array()
       .of(
@@ -41,16 +35,19 @@ export const notificationValidationSchema = [
         then: (schema) => schema.required('Message is required'),
         otherwise: (schema) => schema,
       }),
-      importance_level: yup.mixed().when('templateName', {
-        is: (templateName: string) => !templateName,
-        then: (schema) =>
-          schema.test(
-            'importance-level-required',
-            'Importance level is required',
-            (value) => value !== undefined && value !== null && value !== ''
-          ),
-        otherwise: (schema) => schema,
-      }),
+      priorityId: yup
+        .string()
+        .nullable()
+        .when('templateName', {
+          is: (templateName: string) => !templateName,
+          then: (schema) =>
+            schema.test(
+              'priority-required',
+              'Select a priority.',
+              (value) => value !== undefined && value !== null && value !== ''
+            ),
+          otherwise: (schema) => schema,
+        }),
     }),
   }),
 ];

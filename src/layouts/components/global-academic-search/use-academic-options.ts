@@ -31,12 +31,15 @@ export function useAcademicOptions(refreshOnMount = true) {
   const isPayrollEntry = pathname.replace(/\/+$/, '') === hrPaths.payroll.runPayroll;
   const refetchContext = refreshOnMount && (isPayrollEntry ? 30 : true);
   const isStudentModule = pathname === '/student' || pathname.startsWith('/student/');
+  const isCommunicationModule =
+    pathname === '/communication' || pathname.startsWith('/communication/');
   const isStudentSetupGuide = pathname.replace(/\/+$/, '') === studentPaths.setupGuide;
   const isYearOnly =
     !isStudentSetupGuide &&
-    ['/dashboard', '/finance', '/library', '/calendar', '/hr', '/student'].some((route) =>
-      pathname.startsWith(route)
-    );
+    (isCommunicationModule ||
+      ['/dashboard', '/finance', '/library', '/calendar', '/hr', '/student'].some((route) =>
+        pathname.startsWith(route)
+      ));
   const { data: years, isLoading: isYearLoading } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetYearQuery,
@@ -113,6 +116,7 @@ export function useAcademicOptions(refreshOnMount = true) {
     boardData,
     isLoading: isYearLoading || isBoardLoading || isScopeLoading,
     isStudentModule,
+    isCommunicationModule,
     isYearOnly,
     scopedYears,
     options,

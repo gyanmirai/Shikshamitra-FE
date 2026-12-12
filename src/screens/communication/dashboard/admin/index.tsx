@@ -1,8 +1,10 @@
 'use client';
 
+import type { RootState } from 'src/redux/store';
+
 import React, { useMemo } from 'react';
 import { Box, Grid } from '@mui/material';
-import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { useSelector } from 'react-redux';
 import { AnalyticsCurrentVisits } from 'src/components/dashboard/analytics-current-visits';
 import { useGetCommunicationDashboardQuery } from 'src/redux/communication/communicationApi';
 import {
@@ -28,10 +30,11 @@ const toUsageDateLabel = (value: string) =>
   new Date(value).toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
 
 const AdminDashboard = () => {
-  const { data: dashboard } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetCommunicationDashboardQuery,
-  });
+  const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
+  const { currentData: dashboard } = useGetCommunicationDashboardQuery(
+    academicYearId ? { academicYearId } : undefined,
+    { skip: !academicYearId }
+  );
 
   const weeklyNotificationsData = useMemo(() => {
     const categories = getLast7Days();

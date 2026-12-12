@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Typography } from '@mui/material';
+import { Box, Button, Typography } from '@mui/material';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { channelLabel, providerStatusLabel } from 'src/redux/communication/communicationMappers';
@@ -26,23 +26,18 @@ const DeliveryChannelTable: React.FC<IProviderSettingTableProps> = ({
     noDataText={
       <Box display="flex" flexDirection="column">
         No provider settings found.
-        <Typography
-          component="span"
-          color="primary.main"
-          fontWeight={600}
-          sx={{
-            '&:hover': {
-              cursor: 'pointer',
-              textDecoration: 'underline',
-            },
-          }}
+        <Button
+          size="small"
+          variant="text"
+          aria-label="Add Provider Setting"
+          sx={{ alignSelf: 'center' }}
           onClick={() => {
             onAddProvider.onTrue();
             setEditData(null);
           }}
         >
-          Add Provider Setting
-        </Typography>
+          Provider Setting
+        </Button>
       </Box>
     }
     columns={[

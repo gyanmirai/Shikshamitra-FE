@@ -353,6 +353,8 @@ The collection summary response adds `paidCharges`; `FeeCollectionTable` sends i
 
 The collection summary also exposes `refundAmount` separately from gross `paidFees`. `FeeCollectionTable` displays Total Fees, Total Concession Amount, Refund Amount, Paid Fees, Pending Fees, then the existing charge/status/action columns. Refund Amount uses the shared INR formatter, column picker/export and server numeric filter/sort wiring. Refund timing and balances are owned by the [backend collection contract](../../../Shikshamitra-BE/docs/modules/finance/api.md).
 
+Refund Charge Amount appears after Paid Charges and shows the refunded charge total for each student. The footer sums the displayed page, and sorting, filtering, and export use the numeric `refundChargeAmount`. See the [backend collection contract](../../../Shikshamitra-BE/docs/modules/finance/api.md#staff-collection-charge-balances).
+
 ## Finance setup guide client
 
 | Source                                                    | Responsibility                                                                         |

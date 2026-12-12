@@ -1,6 +1,4 @@
 import type { RootState } from 'src/redux/store';
-import type { Standards, Organization } from 'src/types/school';
-import type { IHolidayType } from 'src/screens/communication/settings/HolidayType/type';
 
 import dayjs from 'dayjs';
 import { useFormik } from 'formik';
@@ -11,7 +9,7 @@ import { Editor } from 'src/components/editor';
 import { useTheme } from '@mui/material/styles';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
-import React, { useState, useEffect } from 'react';
+import React, { useMemo } from 'react';
 import { Scrollbar } from 'src/components/scrollbar';
 import CustomSelect from 'src/components/custom-select';
 import FileUploader from 'src/components/custom-upload';
@@ -41,7 +39,7 @@ import {
 
 import { holidayValidationSchema } from './getHolidayValidationSchema';
 
-import type { IHoliday, IHolidayFormProps } from './type';
+import type { IHoliday, IHolidayFormProps, HolidayTypeOption } from './type';
 
 const toFileData = (value?: any) => {
   if (!value) return null;
@@ -68,10 +66,6 @@ const HolidayForm: React.FC<IHolidayFormProps> = ({ initialValues, onClose, isEd
   const theme = useTheme();
 
   const { currentYear } = useSelector((state: RootState) => state.globalState);
-  // State to store list of all classes/standards
-  const [, setAllClass] = useState<Standards[]>([]);
-  // Redux state for current board, medium and medium setter
-  const { currentMedium: medium } = useSelector((state: RootState) => state.globalState);
   const [addHoliday, { isLoading: addLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useAddHolidayMutation,
@@ -89,6 +83,7 @@ const HolidayForm: React.FC<IHolidayFormProps> = ({ initialValues, onClose, isEd
   } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetHolidayTypeQuery,
+    params: { activeOnly: true },
   });
   const { data: groupData, isLoading: isGroupDataLoading } = useQueryAndMutation({
     type: 'query',
@@ -97,11 +92,19 @@ const HolidayForm: React.FC<IHolidayFormProps> = ({ initialValues, onClose, isEd
     options: { skip: !currentYear?.id },
   });
 
-  const formik = useFormik<IHoliday>({
-    initialValues: {
+  const typeOptions: HolidayTypeOption[] = holidayTypeData?.items ?? [];
+  const defaultTypeId =
+    isEdit || initialValues ? undefined : typeOptions.find((option) => option.isDefault)?.id;
+  const savedType = initialValues?.holidayType;
+  const selectableTypes =
+    savedType && !typeOptions.some((option) => option.id === savedType.id)
+      ? [...typeOptions, savedType]
+      : typeOptions;
+  const initialFormValues = useMemo<IHoliday>(
+    () => ({
       id: initialValues?.id || '',
       holidayName: initialValues?.holidayName || '',
-      holidayTypeId: initialValues?.holidayTypeId || '',
+      holidayTypeId: initialValues?.holidayTypeId || defaultTypeId || '',
       startDate: parseDateOnly(initialValues?.startDate) || null,
       audience: initialValues?.audienceIds || initialValues?.audience || [],
       endDate: parseDateOnly(initialValues?.endDate) || null,
@@ -110,7 +113,13 @@ const HolidayForm: React.FC<IHolidayFormProps> = ({ initialValues, onClose, isEd
       createdBy: initialValues?.createdBy || '',
       createdOn: initialValues?.createdOn || dayjs(),
       status: initialValues?.status || 1, // Draft by default
-    },
+    }),
+    [initialValues, defaultTypeId]
+  );
+
+  const formik = useFormik<IHoliday>({
+    initialValues: initialFormValues,
+    enableReinitialize: true,
     validationSchema: holidayValidationSchema(currentYear),
     onSubmit: async (values) => {
       if (!currentYear?.id) {
@@ -169,19 +178,6 @@ const HolidayForm: React.FC<IHolidayFormProps> = ({ initialValues, onClose, isEd
       }
     },
   });
-  // Update classes list when organization selection changes
-  useEffect(() => {
-    const allClasses =
-      medium?.educationMediumStages?.flatMap((stage: Organization) => stage.standards || []) || [];
-
-    const withAll = allClasses.length
-      ? [{ id: 'all', name: 'All', divisions: [] }, ...allClasses]
-      : [];
-    setAllClass(withAll);
-
-    if (!isEdit) formik.setFieldValue('classes', []); // only reset on create
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   return (
     <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
@@ -239,7 +235,7 @@ const HolidayForm: React.FC<IHolidayFormProps> = ({ initialValues, onClose, isEd
                       onChange={(val) => formik.setFieldValue('holidayTypeId', val)}
                       isLoading={isLoading || isFetching}
                       options={
-                        holidayTypeData?.items.map((item: IHolidayType) => ({
+                        selectableTypes.map((item) => ({
                           value: item.id,
                           label: item.name,
                         })) || []

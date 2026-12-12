@@ -1,11 +1,13 @@
 'use client';
 
+import type { RootState } from 'src/redux/store';
 import type { TabComponentType } from 'src/screens/hr/leave-request';
 import type { CommunicationReplyDto } from 'src/redux/communication/communicationTypes';
 
 import dayjs from 'dayjs';
 import { Box } from '@mui/system';
 import React, { useState } from 'react';
+import { useSelector } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
 import { shikshaMitraToast } from 'src/components/toast';
 import ThreeDotsActions from 'src/components/three-dots-actions';
@@ -13,6 +15,7 @@ import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { useCommunicationYearGuard } from 'src/screens/communication/hooks/use-communication-year-guard';
 import { channelLabel } from 'src/redux/communication/communicationMappers';
 import { CommunicationReplyStatus } from 'src/redux/communication/communicationTypes';
 import { Button, MenuItem, TextField, Typography, DialogActions } from '@mui/material';
@@ -28,22 +31,30 @@ const replyStatusLabel: Record<CommunicationReplyStatus, string> = {
   [CommunicationReplyStatus.Archived]: 'Archived',
 };
 
-const AllConversation = (props: TabComponentType) => {
+const ConversationWorkspace = ({ academicYearId }: { academicYearId?: string }) => {
   const [selectedReply, setSelectedReply] = useState<CommunicationReplyDto | null>(null);
   const [assignedDepartment, setAssignedDepartment] = useState('');
   const [internalNotes, setInternalNotes] = useState('');
   const [status, setStatus] = useState(CommunicationReplyStatus.Assigned);
 
-  const { data: replies, isLoading } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetCommunicationRepliesQuery,
-    params: { maxResultCount: 200 },
-  });
+  const { currentData: replies, isFetching: isLoading } = useGetCommunicationRepliesQuery(
+    { academicYearId, maxResultCount: 200 },
+    { skip: !academicYearId }
+  );
 
   const [assignReply, { isLoading: isAssigning }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useAssignCommunicationReplyMutation,
   });
+
+  const dirty = !!selectedReply && (
+    assignedDepartment !== (selectedReply.assignedDepartment || '') ||
+    internalNotes !== (selectedReply.internalNotes || '') ||
+    status !== (selectedReply.status === CommunicationReplyStatus.Open
+      ? CommunicationReplyStatus.Assigned
+      : selectedReply.status)
+  );
+  const yearConfirmation = useCommunicationYearGuard(dirty, isAssigning);
 
   const openAssignDialog = (reply: CommunicationReplyDto) => {
     setSelectedReply(reply);
@@ -64,13 +75,14 @@ const AllConversation = (props: TabComponentType) => {
   };
 
   const handleAssign = async () => {
-    if (!selectedReply) {
+    if (!selectedReply || !academicYearId) {
       return;
     }
 
     try {
       await assignReply({
         id: selectedReply.id,
+        academicYearId,
         data: {
           assignedDepartment: assignedDepartment || null,
           status,
@@ -88,6 +100,7 @@ const AllConversation = (props: TabComponentType) => {
 
   return (
     <Box>
+      {yearConfirmation}
       <CustomBreadcrumbs
         heading="Communication Inbox"
         description="Review captured replies from WhatsApp, SMS, email, and in-app campaigns and assign them to the right owner."
@@ -214,6 +227,11 @@ const AllConversation = (props: TabComponentType) => {
       </CustomDialog>
     </Box>
   );
+};
+
+const AllConversation = (_props: TabComponentType) => {
+  const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
+  return <ConversationWorkspace key={academicYearId} academicYearId={academicYearId} />;
 };
 
 export default AllConversation;

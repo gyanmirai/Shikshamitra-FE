@@ -4,9 +4,10 @@ import type { RootState } from 'src/redux/store';
 
 import React, { useState } from 'react';
 import { LoadingButton } from '@mui/lab';
-import { Add } from '@mui/icons-material';
 import { useSelector } from 'react-redux';
-import { Box, Card, Button } from '@mui/material';
+import { Box, Button } from '@mui/material';
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { useConfirmWithUndo } from 'src/hooks/useConfirmWithUndo';
@@ -25,7 +26,12 @@ import GroupViewDialog from './Components/GroupViewDialog';
 
 import type { IGroup } from './Components/type';
 
-const GroupManagement = () => {
+type GroupManagementProps = {
+  moduleLink: { name: string; href: string };
+  groupManagementPath: string;
+};
+
+const GroupManagement = ({ moduleLink, groupManagementPath }: GroupManagementProps) => {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
 
   const {
@@ -51,7 +57,7 @@ const GroupManagement = () => {
   const confirm_dialog = useBoolean();
   const { confirmWithUndo } = useConfirmWithUndo();
 
-  const handleCloseDialog = () => {
+  const handleCloseForm = () => {
     setOpen(false);
     setEditingGroup(null);
   };
@@ -62,41 +68,15 @@ const GroupManagement = () => {
 
   return (
     <Box height="100%" display="flex" flexDirection="column">
-      {open ? (
-        <CustomBreadcrumbs
-          heading={editingGroup ? 'Update Group' : 'Add Group'}
-          description={
-            editingGroup
-              ? 'Update this calendar group with revised details, members, or settings. Efficiently manage group information and access.'
-              : 'Create or update calendar groups with important details, members, and settings. Share and manage group access efficiently.'
-          }
-          links={[
-            { name: 'Calendar', href: '/calendar/dashboard' },
-            {
-              name: 'Group Management',
-              href: '/calendar/group-management',
-              onClick(e) {
-                setOpen(false);
-                setEditingGroup(null);
-              },
-            },
-            { name: editingGroup ? 'Update Group' : 'Add Group' },
-          ]}
-          sx={{ px: 1 }}
-          isBack
-          onBack={() => {
-            handleCloseDialog();
-          }}
-        />
-      ) : viewingGroup ? (
+      {viewingGroup ? (
         <CustomBreadcrumbs
           heading="Group Details"
-          description="Detailed view of the selected calendar group including boards, mediums, classes, divisions, roles and audience breakdown."
+          description="Review this group’s membership and audience settings."
           links={[
-            { name: 'Calendar', href: '/calendar/dashboard' },
+            moduleLink,
             {
               name: 'Group Management',
-              href: '/calendar/group-management',
+              href: groupManagementPath,
               onClick: handleCloseView,
             },
             { name: viewingGroup.name || 'Group Details' },
@@ -108,32 +88,23 @@ const GroupManagement = () => {
       ) : (
         <CustomBreadcrumbs
           heading="Group Management"
-          description="View and manage all calendar groups, including group details, members, and access settings. Add new groups, update existing ones, or remove them as needed."
-          links={[{ name: 'Calendar', href: '/calendar/dashboard' }, { name: 'Group Management' }]}
+          description="Manage audience groups and their members."
+          links={[moduleLink, { name: 'Group Management' }]}
           sx={{ px: 1 }}
           action={
             <Button
               size="small"
-              startIcon={<Add />}
+              startIcon={<Iconify icon={GlobalIcons.addIcon} />}
               variant="contained"
               onClick={() => setOpen(true)}
-              sx={{ px: '32px' }}
             >
-              Group
+              Add group
             </Button>
           }
         />
       )}
 
-      {open ? (
-        <Card sx={{ height: '100%', boxShadow: 'var(--shadows-4)' }}>
-          <GroupForm
-            initialValues={editingGroup}
-            isEdit={!!editingGroup}
-            onClose={handleCloseDialog}
-          />
-        </Card>
-      ) : viewingGroup ? (
+      {viewingGroup ? (
         <GroupViewDialog open={!!viewingGroup} group={viewingGroup} onClose={handleCloseView} />
       ) : (
         <GroupTable
@@ -152,6 +123,10 @@ const GroupManagement = () => {
           }}
           setOpen={setOpen}
         />
+      )}
+
+      {open && (
+        <GroupForm initialValues={editingGroup} isEdit={!!editingGroup} onClose={handleCloseForm} />
       )}
 
       <ConfirmDialog
@@ -208,9 +183,3 @@ const GroupManagement = () => {
   );
 };
 export default GroupManagement;
-
-// View Feature Notes:
-// - Triggered via ThreeDotsActions handleViewClick in GroupTable.
-// - Sets viewingGroup which switches layout to breadcrumb + GroupViewDialog.
-// - GroupViewDialog is read-only; closing resets viewingGroup to null and returns to table.
-// - Add/Edit flow is unaffected; view state is mutually exclusive with form state.

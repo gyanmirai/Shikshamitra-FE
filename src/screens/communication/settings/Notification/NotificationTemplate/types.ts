@@ -4,6 +4,7 @@ import type {
 } from 'src/redux/communication/communicationTypes';
 
 export interface INotificationTemplate {
+  academicMediumId?: string | null;
   id: string; // unique id (e.g. "TMP-001")
   templateName: string; // "Exam Notification"
   hashtags: string[]; // "#Academic #Assignment"

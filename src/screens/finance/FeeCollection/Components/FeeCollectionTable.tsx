@@ -43,6 +43,7 @@ const FEE_COLLECTION_AMOUNT_COLUMNS = [
   'pendingFees',
   'totalCharges',
   'paidCharges',
+  'refundChargeAmount',
   'pendingCharges',
 ] as const;
 
@@ -185,6 +186,7 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
         refundAmount: item.refundAmount ?? 0,
         totalCharges: item.totalCharges ?? 0,
         paidCharges: item.paidCharges,
+        refundChargeAmount: item.refundChargeAmount,
         pendingCharges: item.pendingCharges ?? 0,
       })),
     [feeCollectionItems]
@@ -454,6 +456,21 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
                 </CustomTooltip>
               ),
               render: (value: any) => (value == null ? '—' : formatNumber(value, 'INR')),
+            },
+            {
+              id: 'refundChargeAmount',
+              label: 'Refund Charge Amount',
+              align: 'left',
+              isFilter: true,
+              isSort: true,
+              filterType: 'number',
+              valueType: 'money',
+              width: 235,
+              minWidth: 220,
+              cellSx: { textAlign: 'right' },
+              exportValue: (value) => (typeof value === 'number' ? value : null),
+              render: (value: number | null | undefined) =>
+                value == null ? '—' : formatNumber(value, 'INR'),
             },
             {
               id: 'pendingCharges',

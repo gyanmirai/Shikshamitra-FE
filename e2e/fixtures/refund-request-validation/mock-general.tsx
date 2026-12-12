@@ -1,26 +1,34 @@
 import React from 'react';
 import { Button, Typography } from '@mui/material';
-import { getLiveContext } from './mock-api';
+import { getLiveContext, formattedStudentGrNumber } from './mock-api';
 
-export default function TestStudent({ formik }: any) {
+export default function TestStudent({ formik, onStudentChange }: any) {
   const liveContext = getLiveContext();
   return (
     <>
       <Typography variant="body2">
-        Synthetic student · GR 1001 · Board / Medium / Class / Division
+        Synthetic student · {formattedStudentGrNumber} · Board / Medium / Class / Division
       </Typography>
       <Button
         variant="outlined"
-        onClick={() =>
+        onClick={() => {
+          const studentId = liveContext?.studentId ?? 'student';
+          onStudentChange({
+            studentId,
+            grNumber: formattedStudentGrNumber,
+            rollNo: 5,
+            standardName: 'VIII',
+            divisionName: 'A',
+          });
           formik.setValues({
             ...formik.values,
-            studentId: liveContext?.studentId ?? 'student',
+            studentId,
             studentName: 'Synthetic Student',
             refundMethod: 'Cash',
             paymentDetails: { receivedBy: 'Synthetic Parent' },
             refundType: 'partial',
-          })
-        }
+          });
+        }}
       >
         Load test student
       </Button>

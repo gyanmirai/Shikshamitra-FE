@@ -18,6 +18,7 @@ export default function GlobalAcademicSearch() {
   const { confirmationDialog, changeSelection } = useAcademicConfirmation({
     isYearOnly: data.isYearOnly,
     isStudentModule: data.isStudentModule,
+    isCommunicationModule: data.isCommunicationModule,
     options: data.options,
     selectedOption,
     applyAcademicOption,
@@ -50,7 +51,7 @@ export default function GlobalAcademicSearch() {
             arrow
             title={
               !selectedOption
-                ? data.isStudentModule && data.isYearOnly
+                ? (data.isStudentModule || data.isCommunicationModule) && data.isYearOnly
                   ? 'Select academic year'
                   : 'Select Academic Year, Board and Medium'
                 : undefined

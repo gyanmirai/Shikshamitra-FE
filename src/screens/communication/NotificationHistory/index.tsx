@@ -1,16 +1,17 @@
 'use client';
 
+import type { RootState } from 'src/redux/store';
 import type { LabelColor } from 'src/components/label';
 
 import dayjs from 'dayjs';
 import React, { useState } from 'react';
+import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
 import { Box, Typography } from '@mui/material';
 import { useBoolean } from 'src/hooks/use-boolean';
 import CustomDialog from 'src/components/customDialog';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
-import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useGetNotificationHistoryQuery } from 'src/redux/communication/notification/notificationHistoryApi';
 import {
@@ -23,12 +24,12 @@ import NotificationCard from './NotificationCardHistory';
 
 import type { INotification } from './type';
 
-const NotificationHistory = () => {
+const NotificationHistoryWorkspace = ({ academicYearId }: { academicYearId?: string }) => {
   const viewNotificationDialog = useBoolean();
-  const { data: notificationData } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetNotificationHistoryQuery,
-  });
+  const { currentData: notificationData, isFetching } = useGetNotificationHistoryQuery(
+    { academicYearId },
+    { skip: !academicYearId }
+  );
   const [selectedHotification, setSelectedHotification] = useState<INotification | null>(null);
   return (
     <Box height="100%" display="flex" flexDirection="column">
@@ -43,6 +44,7 @@ const NotificationHistory = () => {
       />
       <CustomizableTable
         tableId="announcement-data-table"
+        isLoading={isFetching}
         noDataText="No Announcements Found"
         columns={[
           {
@@ -136,6 +138,11 @@ const NotificationHistory = () => {
       </CustomDialog>
     </Box>
   );
+};
+
+const NotificationHistory = () => {
+  const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
+  return <NotificationHistoryWorkspace key={academicYearId} academicYearId={academicYearId} />;
 };
 
 export default NotificationHistory;

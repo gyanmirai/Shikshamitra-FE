@@ -204,6 +204,7 @@ export const StudentApi = api.injectEndpoints({
 });
 
 export type StudentLookupItem = {
+  grNumber?: string | null;
   studentId: string;
   studentName: string;
   grNo?: number;

@@ -1,6 +1,5 @@
 'use client';
 
-import type { Medium } from 'src/types/school';
 import type { RootState } from 'src/redux/store';
 
 import { useSelector } from 'react-redux';
@@ -19,6 +18,7 @@ import {
   useGetNotificationStepThreeQuery,
   useCreateNotificationDraftMutation,
   useComposeMessageAndPublishMutation,
+  useUpdateNotificationAudienceMutation,
   useUpdateNotificationChannelsMutation,
 } from 'src/redux/communication/notification/send-notification-api';
 
@@ -39,7 +39,7 @@ export const useNotificationFormStepper = ({ onBack }: UseNotificationFormSteppe
   const [activeStep, setActiveStep] = useState(0);
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [notificationId, setNotificationId] = useState<string | null>(null);
-  const { currentMedium } = useSelector((state: RootState) => state.globalState);
+  const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
 
   // Mutations
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -59,9 +59,11 @@ export const useNotificationFormStepper = ({ onBack }: UseNotificationFormSteppe
     currentQueryAndMutation: useComposeMessageAndPublishMutation,
   });
 
+  const [updateNotificationAudience] = useUpdateNotificationAudienceMutation();
+
   // Queries
-  const queryParams = { academicMediumId: (currentMedium as Medium)?.id, id: notificationId };
-  const queryOptions = { skip: !notificationId || !currentMedium };
+  const queryParams = { academicYearId, id: notificationId };
+  const queryOptions = { skip: !notificationId || !academicYearId };
 
   const { data: stepOneData } = useQueryAndMutation({
     type: 'query',
@@ -99,9 +101,8 @@ export const useNotificationFormStepper = ({ onBack }: UseNotificationFormSteppe
     ) => {
       setIsLoading(true);
       try {
-        const mediumId = (currentMedium as Medium)?.id;
-        if (!mediumId) {
-          shikshaMitraToast.error({ message: 'Medium is missing' });
+        if (!academicYearId) {
+          shikshaMitraToast.error({ message: 'Select an academic year first.' });
           return;
         }
 
@@ -109,12 +110,17 @@ export const useNotificationFormStepper = ({ onBack }: UseNotificationFormSteppe
           // STEP 1: Audience -> Create Draft
           if (!notificationId) {
             const res = await createNotificationDraft({
-              academicMediumId: mediumId,
+              academicYearId,
               data: mapNotificationDraftPayload(values),
             }).unwrap();
             setNotificationId(res?.id);
             shikshaMitraToast.success({ message: 'Audience saved successfully' });
           } else {
+            await updateNotificationAudience({
+              academicYearId,
+              id: notificationId,
+              data: mapNotificationDraftPayload(values),
+            }).unwrap();
             shikshaMitraToast.success({ message: 'Audience saved successfully' });
           }
         } else if (activeStep === 1) {
@@ -125,7 +131,7 @@ export const useNotificationFormStepper = ({ onBack }: UseNotificationFormSteppe
           }
 
           await updateNotificationChannels({
-            academicMediumId: mediumId,
+            academicYearId,
             id: notificationId,
             data: mapNotificationChannelsPayload(values.channels),
           }).unwrap();
@@ -140,7 +146,7 @@ export const useNotificationFormStepper = ({ onBack }: UseNotificationFormSteppe
           }
 
           await composeMessageAndPublish({
-            academicMediumId: mediumId,
+            academicYearId,
             id: notificationId,
             data: mapNotificationMessagePayload(values),
           }).unwrap();
@@ -164,9 +170,10 @@ export const useNotificationFormStepper = ({ onBack }: UseNotificationFormSteppe
     [
       activeStep,
       onBack,
-      currentMedium,
+      academicYearId,
       notificationId,
       createNotificationDraft,
+      updateNotificationAudience,
       updateNotificationChannels,
       composeMessageAndPublish,
     ]

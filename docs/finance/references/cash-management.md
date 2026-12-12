@@ -3,7 +3,7 @@ module: finance
 domain: cash-management
 content_type: Reference
 status: active
-updated_on: 2026-11-26
+updated_on: 2026-12-11
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -29,8 +29,9 @@ The header shows Collected, Spent, Deposited and Academic-year cash available fi
 and Deposit cash are right-aligned, followed by the filter icon. The icon opens a popover with
 Board, Medium and Date range. The available amount and Deposit cash action use the academic-year
 balance across all pages and display filters.
-View expenses opens a paged drawer with the cash expense allocations behind Spent and carries
-the current date and source filters. Monetary table values are right-aligned. The table shows
+View expenses opens a paged drawer with one row per cash expense or paid cash refund. Multi-receipt
+payments list the matching receipts together. Refunds recorded without a receipt show **No linked source**.
+The drawer follows the current date and source filters. Amounts are right-aligned. The register shows
 receipt/source, payer, collected, remaining cash, receiving bank and collection date,
 with optional legacy transit through Columns. Row activation opens the shared details drawer.
 

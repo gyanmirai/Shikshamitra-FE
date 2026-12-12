@@ -83,14 +83,17 @@ export default function FeeRefundDetailsForm({
   if (formik.values.studentId && eligibilityFetching && !formik.isSubmitting)
     return <RefundDetailsSkeleton />;
 
-  return (
-    <Box display="flex" flexDirection="column" gap={2} mt={0}>
-      <FormSectionCard
-        descriptionTooltip="Select eligible paid fee months and heads across receipts. Full refund uses each selected paid balance; partial refund lets you enter smaller amounts. The server applies policy deductions and limits on submission."
-        title="Refund Details"
-        icon="solar:bill-list-bold-duotone"
-      >
-        {formik.values.studentId && canConfigureRefund && (
+  const renderRefundHeader = (totalField: React.ReactNode) =>
+    formik.values.studentId && canConfigureRefund ? (
+      <>
+        <Stack
+          direction={{ xs: 'column', md: 'row' }}
+          spacing={2}
+          useFlexGap
+          flexWrap="wrap"
+          justifyContent="space-between"
+          alignItems={{ xs: 'stretch', md: 'center' }}
+        >
           <FormControl>
             <FormLabel id="refund-type-label">Refund type</FormLabel>
             <RadioGroup
@@ -98,10 +101,7 @@ export default function FeeRefundDetailsForm({
               aria-labelledby="refund-type-label"
               name="refundType"
               value={formik.values.refundType || 'full'}
-              onChange={(e) => {
-                const newType = e.target.value;
-                formik.setFieldValue('refundType', newType);
-              }}
+              onChange={(event) => formik.setFieldValue('refundType', event.target.value)}
             >
               <FormControlLabel value="full" control={<Radio size="small" />} label="Full refund" />
               <FormControlLabel
@@ -111,9 +111,10 @@ export default function FeeRefundDetailsForm({
               />
             </RadioGroup>
           </FormControl>
-        )}
+          {totalField}
+        </Stack>
 
-        {canConfigureRefund && eligibility?.refundPolicyName && (
+        {eligibility?.refundPolicyName && (
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} useFlexGap flexWrap="wrap">
             <Typography variant="body2" sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
               Policy: <strong>{eligibility.refundPolicyName}</strong>
@@ -124,12 +125,22 @@ export default function FeeRefundDetailsForm({
             </Typography>
           </Stack>
         )}
+      </>
+    ) : null;
 
+  return (
+    <Box display="flex" flexDirection="column" gap={2} mt={0}>
+      <FormSectionCard
+        descriptionTooltip="Select eligible paid fee months and heads across receipts. Full refund uses each selected paid balance; partial refund lets you enter smaller amounts. The server applies policy deductions and limits on submission."
+        title="Refund Details"
+        icon="solar:bill-list-bold-duotone"
+      >
         {/* ── Fee Head-wise Refund Accordion Table ── */}
         <FeeHeadRefundTable
           lockedReceiptId={lockedReceiptId}
           compact
           formik={formik}
+          renderRefundHeader={renderRefundHeader}
           showError={formik.submitCount > 0 && typeof formik.errors.feeHeadRefunds === 'string'}
           errorMessage={
             typeof formik.errors.feeHeadRefunds === 'string'

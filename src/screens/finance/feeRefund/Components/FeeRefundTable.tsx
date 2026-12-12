@@ -45,7 +45,7 @@ function mapRefundItem(item: FeeRefundRequestDto, idx: number): IStudentFeeData 
     medium: item.educationMediumName ?? '',
     class: item.standardName ?? '',
     division: item.divisionName ?? '',
-    grNo: item.studentGrNo != null ? String(item.studentGrNo) : '',
+    grNo: String(item.studentGrNumber ?? item.studentGrNo ?? ''),
     rollNo: item.studentRollNo != null ? String(item.studentRollNo) : '',
     contactNo: item.studentContactNo ?? '',
     totalPaidFees: item.totalAmount,

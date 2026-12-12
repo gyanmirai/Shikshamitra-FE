@@ -6,8 +6,10 @@ interface ColorPickerProps {
   colors?: string[];
   onSelect: (color: string) => void;
   initialColor?: string;
+  value?: string;
   disabled?: boolean;
   ariaLabel?: string;
+  colorLabels?: Record<string, string>;
   invalid?: boolean;
   describedBy?: string;
 }
@@ -73,12 +75,15 @@ export default function ColorPickerCircle({
   colors = staticColors,
   onSelect,
   initialColor,
+  value,
   disabled = false,
   ariaLabel,
+  colorLabels,
   invalid,
   describedBy,
 }: ColorPickerProps) {
-  const [selectedColor, setSelectedColor] = useState(initialColor || '');
+  const [internalColor, setSelectedColor] = useState(initialColor || '');
+  const selectedColor = value ?? internalColor;
 
   const handleClick = (color: string) => {
     setSelectedColor(color);
@@ -102,7 +107,7 @@ export default function ColorPickerCircle({
         <IconButton
           key={color}
           disabled={disabled}
-          aria-label={`${colorNames[color.toUpperCase()] ?? 'Colour'} (${color})`}
+          aria-label={`${colorLabels?.[color] ?? colorNames[color.toUpperCase()] ?? 'Colour'} (${color})`}
           aria-pressed={selectedColor === color}
           aria-invalid={invalid || undefined}
           aria-describedby={describedBy}
