@@ -105,6 +105,9 @@ Use this table before searching `src/redux`:
 | `hrReportsApi.ts`                  | Narrow existing payroll salary-document preview/export adapter                                  | HR reports                      |
 | Calendar clients                   | Event and holiday type APIs, event and holiday APIs, employee selection                       | HR calendar and Calendar module |
 
+The biometric attendance history screen owns batch paging, locking, and downloads.
+The batch detail workspace owns its row queries, edit draft, and discard confirmation, and mounts only when an operator opens a batch.
+
 ## Cache and invalidation rules
 
 Operational overview queries use existing HR dashboard, employee, attendance, leave-policy, onboarding-application, professional-review, and payroll tags.
