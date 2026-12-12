@@ -511,11 +511,14 @@ If creation is rejected because the template name is already used, the editor ex
 An empty earning catalogue or active ESIC policy list shows its actual prerequisite and the shared permission-gated setup link. Setup opens in a separate tab; explicit Refresh setup keeps the original form values and invalidates the previous preview.
 Catalogue load failures are distinct from successful empty results, and denied salary-component reads explain that salary template View access needs review. Unknown errors do not invent a setup prerequisite.
 Late responses for superseded inputs are ignored, calculation errors remain inline, and the preview expires after 30 minutes.
-Sample Calculation shows the sample earning and deduction breakdown, employer contributions, target difference, and statutory warnings.
+Salary preview shows full-month gross, employee deductions, take-home pay, and cost to school.
+The earning, deduction, and employer contribution lines give the basis and rate or rule, including applicable caps, exemptions, and rounding.
 The sample does not establish universal employee eligibility.
 Basic Information explains that the new version applies to future salary setups while existing employees remain pinned to their saved version.
 Template formulas override component-master formulas only when the template generates an employee salary structure.
-Template versions define a default salary basis, PF applicability, and PF rule.
+Add or remove the provident fund deduction to include or exclude PF in the template sample.
+Choose its Default PF rule in Statutory Defaults when the deduction is present.
+School-level PF management and staff enrollment still determine staff applicability.
 New templates default to Monthly cost to school (CTC); the backend derives the corresponding protection target.
 One salary-basis selector determines the target and amount label; the backend derives the protection policy.
 Viewing or closing this help preserves the draft and preview, including in read-only mode.

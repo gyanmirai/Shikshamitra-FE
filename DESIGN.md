@@ -301,6 +301,8 @@ The footer shows preview validity and Save, which requires a current successful 
 Show four monthly figures: full-month gross, estimated deductions, estimated take-home and monthly cost to school.
 Group earnings, employee deductions and employer contributions below, without repeated yearly amounts.
 Pair PF and ESIC controls in Statutory defaults; disclose advanced policy parameters only when requested.
+Show the PF rule selector only when the template has a provident fund deduction.
+Pair each preview amount with its applied calculation basis and rate or rule, and show caps, exemptions, and rounding where they affect interpretation.
 Use compact component rows with the name and calculation summary beside the value and expand action.
 Omit Ordinary from row summaries and use inline text for meaningful purposes instead of purpose chips.
 Allow long names and mobile controls to wrap, and keep advanced settings expandable.

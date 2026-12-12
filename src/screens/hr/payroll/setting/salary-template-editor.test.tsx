@@ -1304,7 +1304,7 @@ describe('SalaryTemplateEditor', () => {
     expect(details).not.toHaveAttribute('open');
     await user.click(summary);
     expect(details).toHaveAttribute('open');
-    expect(screen.getByText(/ESIC eligibility remains based on staff enrollment/)).toBeVisible();
+    expect(screen.getByText(/Add or remove the provident fund deduction/)).toBeVisible();
     await user.click(summary);
     expect(details).not.toHaveAttribute('open');
   });

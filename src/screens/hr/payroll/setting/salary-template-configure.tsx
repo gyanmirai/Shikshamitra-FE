@@ -11,19 +11,18 @@ import {
   Alert,
   Button,
   Select,
-  Switch,
   MenuItem,
   TextField,
   Typography,
   InputLabel,
   FormControl,
   FormHelperText,
-  FormControlLabel,
 } from '@mui/material';
 
 import SalaryBasisChoice from './salary-basis-choice';
 import { EsiPolicyFields } from './esi-policy-fields';
 import SalaryTemplateRules from './salary-template-rules';
+import { hasPfDeduction } from './salary-template-form-model';
 import { SectionCard } from '../../employee/employee-form-fields/InformationFields';
 
 import type { EditorValues } from './salary-template-form-model';
@@ -51,11 +50,13 @@ export default function SalaryTemplateConfigure({
   issues,
 }: Props) {
   const openTask = useContext(HrSetupTaskContext);
-  const { data: pfData, isError: pfError } = useGetPFQuery({});
+  const pfFormulaPresent = hasPfDeduction(formik.values.rules);
+  const {
+    data: pfData,
+    isError: pfError,
+    isFetching: pfFetching,
+  } = useGetPFQuery({}, { skip: !pfFormulaPresent });
   const pfRules = (pfData?.items || []).filter((rule: { isActive: boolean }) => rule.isActive);
-  const pfFormulaPresent = formik.values.rules.some(
-    (rule) => rule.formulaType === 'EMPLOYEE_PROVIDENT_FUND'
-  );
   const common = { formik, readOnly, componentNames, expanded, onToggle, onReveal };
   return (
     <Box display="grid" gap={3}>
@@ -169,27 +170,13 @@ export default function SalaryTemplateConfigure({
             gridProps={{ spacing: 0 }}
           >
             <Box sx={{ width: 1, minWidth: 0 }}>
-              <Grid container spacing={2} sx={{ width: 1, minWidth: 0 }}>
-                <Grid size={{ xs: 12 }}>
-                  <FormControlLabel
-                    control={
-                      <Switch
-                        checked={formik.values.defaultPfApplicable}
-                        disabled={readOnly}
-                        onChange={(_, checked) =>
-                          formik.setFieldValue('defaultPfApplicable', checked)
-                        }
-                        inputProps={{ 'aria-label': 'PF applicable by default' }}
-                      />
-                    }
-                    label="PF applicable by default"
-                  />
-                </Grid>
-                <Grid size={{ xs: 12 }}>
+              {pfFormulaPresent && (
+                <Box sx={{ mb: 2 }}>
                   <FormControl
                     size="small"
                     fullWidth
-                    disabled={readOnly || !pfFormulaPresent || pfError}
+                    required
+                    disabled={readOnly || pfFetching || pfError}
                     error={formik.touched.defaultPfRuleId && Boolean(formik.errors.defaultPfRuleId)}
                   >
                     <InputLabel id="salary-template-pf" shrink>
@@ -202,6 +189,14 @@ export default function SalaryTemplateConfigure({
                       id="salary-default-pf-rule"
                       label="Default PF rule"
                       {...formik.getFieldProps('defaultPfRuleId')}
+                      value={
+                        pfRules.some(
+                          (rule: { id: string }) => rule.id === formik.values.defaultPfRuleId
+                        )
+                          ? formik.values.defaultPfRuleId
+                          : ''
+                      }
+                      aria-describedby="salary-template-pf-help"
                       error={
                         formik.touched.defaultPfRuleId && Boolean(formik.errors.defaultPfRuleId)
                       }
@@ -212,24 +207,22 @@ export default function SalaryTemplateConfigure({
                         </MenuItem>
                       ))}
                     </Select>
-                    <FormHelperText>
+                    <FormHelperText id="salary-template-pf-help">
                       {(formik.touched.defaultPfRuleId && formik.errors.defaultPfRuleId) ||
-                        (!pfFormulaPresent ? 'Add a PF deduction to choose its default rule.' : '')}
+                        (pfFetching
+                          ? 'Loading PF rules…'
+                          : 'Used to preview the provident fund deduction.')}
                     </FormHelperText>
                   </FormControl>
-                </Grid>
-              </Grid>
-              {openTask && pfFormulaPresent && !pfError && (
-                <Button size="small" disabled={readOnly} onClick={() => openTask('pf')}>
-                  Create required PF rule
-                </Button>
+                  {openTask && !pfFetching && !pfError && (
+                    <Button size="small" disabled={readOnly} onClick={() => openTask('pf')}>
+                      Create PF rule
+                    </Button>
+                  )}
+                  {pfError && <Alert severity="error">PF rules could not be loaded.</Alert>}
+                </Box>
               )}
-              {pfError ? (
-                <Alert severity="error" sx={{ mt: 2 }}>
-                  PF rules could not be loaded.
-                </Alert>
-              ) : null}
-              <Box sx={{ mt: 2 }}>
+              <Box>
                 <EsiPolicyFields
                   mode={formik.values.defaultEsiManagementMode}
                   policyId={formik.values.defaultEsiPolicyId}
@@ -279,9 +272,9 @@ export default function SalaryTemplateConfigure({
               >
                 <Box component="summary">How statutory rules apply</Box>
                 <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                  PF and ESIC policies default from this template. ESIC eligibility remains based on
-                  staff enrollment, wage classifications, and the payroll month. Professional Tax
-                  uses effective statutory rules.
+                  Add or remove the provident fund deduction to include or exclude PF from the
+                  sample. Staff PF follows enrollment and school settings. ESIC uses staff
+                  enrollment, wage classifications, and the payroll month.
                 </Typography>
               </Box>
             </Box>

@@ -114,3 +114,37 @@ test('template basis choices invalidate the server preview and settings explain 
     '/hr/payroll/setting/earning-component'
   );
 });
+
+test('template preview explains the amounts and follows the PF deduction', async ({ page }) => {
+  await page.goto('/?view=template');
+  await expect(page.getByRole('switch', { name: 'PF applicable by default' })).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: /Default PF rule/ })).toHaveText('Standard PF');
+  await page.getByRole('radio', { name: /^Monthly salary/ }).check();
+  await page.getByRole('textbox', { name: 'Monthly salary', exact: true }).fill('20000');
+  await page.getByRole('button', { name: 'Preview salary', exact: true }).click();
+  const breakdown = page.getByRole('region', { name: 'Salary calculation breakdown' });
+  await expect(breakdown.getByText(/80% of gross salary .*20,000/)).toBeVisible();
+  await expect(breakdown.getByText(/12% of capped PF wages .*15,000/)).toHaveCount(2);
+  await expect(breakdown.getByText(/Wage cap .*15,000 applied/)).toHaveCount(2);
+  await expect(breakdown.getByText(/Tax slab.*12,000\.01/)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Monthly salary preview results' })).toBeFocused();
+
+  const checkWidth = async (width: number) => {
+    await page.setViewportSize({ width, height: 900 });
+    await expect
+      .poll(() => breakdown.evaluate((node) => node.scrollWidth <= node.clientWidth))
+      .toBe(true);
+  };
+  await checkWidth(1440);
+  await checkWidth(768);
+  await checkWidth(390);
+
+  await page.getByRole('button', { name: 'Expand Staff Provident Fund' }).click();
+  await page.getByRole('button', { name: 'Remove Staff Provident Fund' }).click();
+  await expect(page.getByRole('combobox', { name: /Default PF rule/ })).toHaveCount(0);
+  await expect(breakdown).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Save Changes', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Refresh preview', exact: true }).click();
+  await expect(breakdown.getByText('Professional Tax', { exact: true })).toBeVisible();
+  await expect(breakdown.getByText(/Provident Fund/)).toHaveCount(0);
+});
