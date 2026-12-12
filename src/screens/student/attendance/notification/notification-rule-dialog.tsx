@@ -20,7 +20,10 @@ import { CommunicationChannelType } from 'src/redux/communication/communicationT
 import { Alert, Stack, Button, Switch, TextField, Typography, DialogActions, FormControlLabel } from '@mui/material';
 import { useSaveStudentNotificationRuleMutation, useStudentNotificationTemplateOptionsQuery } from 'src/redux/student/notifications/api';
 
-import { studentNotificationHref, studentNotificationEvent } from './notification-events';
+import { AbsenceCorrectionStatus } from './absence-correction-status';
+import { absenceUpdatedEvent, absenceRecordedEvent, studentNotificationHref, studentNotificationEvent } from './notification-events';
+
+import type { AbsenceCorrection } from './absence-correction-status';
 
 type Values = { enabled: boolean; templateIds: string[]; fallbackLanguage: string };
 
@@ -34,21 +37,22 @@ function ruleSaveErrorMessage(error: unknown, eventKey: string): string {
   const { detail, errorCode } = parseApiProblemDetail(error);
   const problem = (error as { data?: { data?: { RequiredEventKey?: string } } } | null)?.data;
   if (errorCode !== 'Communication:Notification:RuleConfigurationInvalid' ||
-      problem?.data?.RequiredEventKey !== 'Student.Attendance.AbsenceUpdated') return detail;
+      problem?.data?.RequiredEventKey !== absenceUpdatedEvent) return detail;
 
-  if (eventKey === 'Student.Attendance.AbsenceRecorded') {
+  if (eventKey === absenceRecordedEvent) {
     return 'Enable Absence updated with a published template for each affected scope, then save Absence recorded again.';
   }
-  if (eventKey === 'Student.Attendance.AbsenceUpdated') {
+  if (eventKey === absenceUpdatedEvent) {
     return 'Disable Absence recorded for each affected scope before turning off Absence updated.';
   }
   return detail;
 }
 
-export function NotificationRuleDialog({ row, identity, scopeLabel, onClose }: {
+export function NotificationRuleDialog({ row, identity, scopeLabel, correction, onClose }: {
   row: AcademicNotificationRuleRow;
   identity: StudentNotificationOwner;
   scopeLabel: string;
+  correction?: AbsenceCorrection;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -106,6 +110,7 @@ export function NotificationRuleDialog({ row, identity, scopeLabel, onClose }: {
   useFormikErrorFocus(form);
 
   const busy = form.isSubmitting;
+  const needsCorrection = form.values.enabled && Boolean(correction && (correction.checking || correction.rule?.state !== 'enabled'));
   const { requestNavigation, confirmation } = useUnsavedNavigation(form.dirty, {
     blockNavigation: busy, guardContextChanges: true, onNavigationApproved: onClose, push: router.push,
   });
@@ -128,7 +133,7 @@ export function NotificationRuleDialog({ row, identity, scopeLabel, onClose }: {
         handleClose={requestClose} guardUnsavedChanges={false} disableClose={busy}
         formProps={{ noValidate: true, onSubmit: (event) => {
           event.preventDefault();
-          if (!busy && form.dirty) form.submitForm();
+          if (!busy && form.dirty && !needsCorrection) form.submitForm();
         } }}>
         <DialogScrollContent>
           <FormBusyRegion busy={busy} label="Saving rule…">
@@ -142,10 +147,11 @@ export function NotificationRuleDialog({ row, identity, scopeLabel, onClose }: {
                   <Switch checked={form.values.enabled} disabled={busy || (!row.event.availability.isAvailable && !form.values.enabled)}
                     onChange={(_, value) => form.setFieldValue('enabled', value)} />
                 )} />
-                {row.id === 'Student.Attendance.AbsenceRecorded' && (
-                  <Typography variant="body2" color="text.secondary">Publish a template and enable the Absence updated rule first so guardians receive corrections.</Typography>
+                {correction && (
+                  <AbsenceCorrectionStatus {...correction} busy={busy}
+                    configure={(nextRule) => requestNavigation(() => correction.configure(nextRule))} />
                 )}
-                {row.id === 'Student.Attendance.AbsenceUpdated' && (
+                {row.id === absenceUpdatedEvent && (
                   <Typography variant="body2" color="text.secondary">Disable Absence recorded first if you need to turn off corrections.</Typography>
                 )}
                 <ShakingTextField error={Boolean(languageError)}>
@@ -179,7 +185,7 @@ export function NotificationRuleDialog({ row, identity, scopeLabel, onClose }: {
         <DialogActions>
           <Button size="small" variant="outlined" color="inherit" disabled={busy} onClick={requestClose}
             startIcon={<Iconify icon={GlobalIcons.cancel} width={16} />}>Cancel</Button>
-          <Button size="small" type="submit" variant="contained" color="inherit" disabled={!form.dirty || busy} loading={busy}
+          <Button size="small" type="submit" variant="contained" color="inherit" disabled={!form.dirty || busy || needsCorrection} loading={busy}
             startIcon={<Iconify icon={GlobalIcons.submit} width={16} />}>Submit</Button>
         </DialogActions>
       </CustomDialog>
