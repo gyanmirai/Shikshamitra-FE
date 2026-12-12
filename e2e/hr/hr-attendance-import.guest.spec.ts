@@ -15,7 +15,17 @@ const file = {
 };
 
 async function mockImport(page: Page, failure?: 'stale' | 'transient') {
-  const requests = { previews: 0, confirmations: 0 };
+  const requests = { previews: 0, confirmations: 0, batchDetails: 0 };
+  const batch = {
+    id: 'previous-upload',
+    fileName: file.name,
+    payrollMonth: 'OCTOBER-2026',
+    status: 2,
+    canOpen: true,
+    importedAt: '2026-10-08T09:00:00Z',
+    importedByName: 'Import Reviewer',
+    totalRows: 1,
+  };
   await page.clock.setFixedTime(new Date('2026-10-09T04:00:00Z'));
   await page.addInitScript((year) => {
     localStorage.setItem('onboarding_completed', 'true');
@@ -70,12 +80,10 @@ async function mockImport(page: Page, failure?: 'stale' | 'transient') {
     } else if (pathname.includes('academic-year')) {
       json = { items: [month], totalCount: 1 };
     } else if (pathname.endsWith('/hr/attendance/automated-runs')) {
-      json = {
-        items: [
-          { id: 'previous-upload', fileName: file.name, payrollMonth: 'OCTOBER-2026', status: 2 },
-        ],
-        totalCount: 1,
-      };
+      json = { items: [batch], totalCount: 1 };
+    } else if (pathname.endsWith(`/hr/attendance/automated-runs/${batch.id}`)) {
+      requests.batchDetails += 1;
+      json = batch;
     } else if (pathname.endsWith('/attendance-import/preview')) {
       requests.previews += 1;
       json = {
@@ -132,6 +140,23 @@ async function mockImport(page: Page, failure?: 'stale' | 'transient') {
   });
   return requests;
 }
+
+test('history loads an import detail only after opening its batch', async ({ page }) => {
+  const requests = await mockImport(page);
+  await page.goto('/hr/biometric-attendance');
+  const batchActions = page.getByRole('button', { name: 'More actions for staff.csv', exact: true });
+  await expect(batchActions).toBeVisible();
+  expect(requests.batchDetails).toBe(0);
+
+  await batchActions.click();
+  await page.getByRole('menuitem', { name: 'View Details' }).click();
+  await expect(page.getByRole('heading', { name: 'Attendance Import Details' })).toBeVisible();
+  await expect(page.getByText('Import Summary', { exact: true })).toBeVisible();
+  await expect.poll(() => requests.batchDetails).toBe(1);
+
+  await page.getByRole('button', { name: 'Device Integration', exact: true }).click();
+  await expect(batchActions).toBeVisible();
+});
 
 test('file selection previews attendance and only explicit confirmation saves it', async ({
   page,
