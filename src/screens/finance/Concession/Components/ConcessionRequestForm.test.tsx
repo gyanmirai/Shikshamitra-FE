@@ -102,9 +102,20 @@ vi.mock('@mui/lab', () => ({
     </button>
   ),
 }));
-vi.mock('src/components/form-section-card', () => ({
-  FormSectionCard: ({ title, children }: any) => <section aria-label={title}>{children}</section>,
-}));
+vi.mock('src/components/form-section-card', async (importOriginal) => {
+  const cards = await importOriginal<typeof import('src/components/form-section-card')>();
+  return {
+    ...cards,
+    FormSectionCard: (props: React.ComponentProps<typeof cards.FormSectionCard>) =>
+      props.collapsible ? (
+        <cards.FormSectionCard {...props} />
+      ) : (
+        <section aria-label={typeof props.title === 'string' ? props.title : undefined}>
+          {props.children}
+        </section>
+      ),
+  };
+});
 vi.mock('src/components/shaking-text-field', () => ({ default: ({ children }: any) => children }));
 vi.mock('src/components/confirm-dialog', () => ({ ConfirmDialog: () => null }));
 vi.mock('src/components/toast', () => ({
@@ -934,6 +945,27 @@ describe('concession request update concurrency', () => {
     fireEvent.click(submit);
     const dialog = await screen.findByRole('dialog', { name: 'Submit and Approve Concession?' });
     const confirm = within(dialog).getByRole('button', { name: 'Submit and approve' });
+    const studentToggle = within(dialog).getByRole('button', { name: 'Collapse Student Details' });
+    const concessionToggle = within(dialog).getByRole('button', {
+      name: 'Collapse Concession Details',
+    });
+    expect(studentToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(concessionToggle).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.click(studentToggle);
+    expect(studentToggle).toHaveAccessibleName('Expand Student Details');
+    expect(concessionToggle).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(concessionToggle);
+    expect(concessionToggle).toHaveAccessibleName('Expand Concession Details');
+    expect(confirm).toBeEnabled();
+
+    fireEvent.click(studentToggle);
+    expect(studentToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(concessionToggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(concessionToggle);
+    expect(concessionToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(state.update).not.toHaveBeenCalled();
+
     await waitFor(() => expect(confirm).toBeEnabled());
     fireEvent.click(confirm);
     await waitFor(() => expect(state.update).toHaveBeenCalledTimes(1));
@@ -1009,7 +1041,9 @@ describe('concession request update concurrency', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Submit and Approve Concession?' });
     const confirm = within(dialog).getByRole('button', { name: 'Submit and approve' });
-    const details = within(dialog).getByRole('region', { name: 'Concession Details' });
+    const details = within(dialog)
+      .getByRole('heading', { name: 'Concession Details' })
+      .closest('section')!;
     expect(details).toBeVisible();
     expect(within(details).getByText('2026-2027')).toBeVisible();
     expect(within(details).getByText('Test concession')).toBeVisible();

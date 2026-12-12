@@ -22,6 +22,7 @@ import { normalizeAdmissionEmailValue } from 'src/screens/student/admissions/adm
 import { canonicalInquiryBinding } from 'src/screens/student/admissions/admission-inquiry-field-bindings';
 import { buildDynamicAdmissionYupSchema } from 'src/screens/student/admissions/admission-form-validation';
 import { dependentAdmissionFieldValues } from 'src/screens/student/admissions/admission-field-dependencies';
+import { getAdmissionValidationMessage } from 'src/screens/student/admissions/admission-validation-message';
 import {
   useAdmissionAddressSync,
   isAdmissionCopiedAddressField,
@@ -713,6 +714,10 @@ function InquiryForm({
                           const RuntimeField = publicAcademicSource(field)
                             ? PublicAcademicField
                             : AdmissionRuntimeField;
+                          const error =
+                            formik.submitCount > 0 || touchedFields?.[field.code]
+                              ? fieldErrors?.[field.code]
+                              : undefined;
                           return (
                             <RuntimeField
                               fields={fields}
@@ -729,11 +734,7 @@ function InquiryForm({
                                 field.readOnly ||
                                 isAdmissionCopiedAddressField(field, sections, formik.values.fields)
                               }
-                              error={
-                                formik.submitCount > 0 || touchedFields?.[field.code]
-                                  ? fieldErrors?.[field.code]
-                                  : undefined
-                              }
+                              error={error && (getAdmissionValidationMessage(field) || error)}
                               formValues={formik.values.fields}
                               onChange={(value) => {
                                 const previous = formik.values.fields[field.code];

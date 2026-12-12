@@ -204,8 +204,15 @@ export function GrNumberReview({
     value.grUniquenessScope === 'board' ||
     section.ids.some((id) => value.academicMediumStageIds.includes(id))
   ).map((section) => section.label).join(', ');
-  const coveredSections =
-    sectionNames || (board && (value.grUniquenessScope === 'board' || legacy) ? 'All sections' : '—');
+  const sectionFallback = {
+    board: 'All sections',
+    section: 'Choose a section',
+  };
+  const coveredSections = !board
+    ? 'Choose a board'
+    : sectionNames || (value.grUniquenessScope
+      ? sectionFallback[value.grUniquenessScope]
+      : legacy ? 'Uses the saved academic path' : 'Choose a GR number scope');
   let uniquenessNote;
   if (value.grUniquenessScope === 'board') {
     uniquenessNote = board && `GR numbers must be unique across all sections in ${board.label}.`;

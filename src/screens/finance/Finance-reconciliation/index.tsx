@@ -327,6 +327,7 @@ const FinanceReconciliation = () => {
           <FinanceInsights
             title="Reconciliation Insights"
             description="Verification counts for the selected payment method and month, across all verification statuses."
+            showDescriptionInBody={false}
             guidance={!currentYear?.id ? 'Select an academic year to view reconciliation insights.' :
               !tabStats[activeTab] ? 'Verification counts are unavailable for this payment view.' : undefined}
             error={isError}

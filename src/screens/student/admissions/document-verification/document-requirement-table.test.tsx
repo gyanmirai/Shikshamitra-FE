@@ -200,7 +200,7 @@ describe('admission document table', { timeout: 15000 }, () => {
     const continueButton = screen.getByRole('button', { name: 'Continue' });
     expect(continueButton).toBeEnabled();
     expect(continueButton).toHaveAccessibleDescription(
-      'Complete pending documents in Student Onboarding before activation.'
+      'Verify required document evidence in Student Onboarding before activation.'
     );
     expect(screen.queryByText(/Document Requirements are Complete/)).not.toBeInTheDocument();
   });

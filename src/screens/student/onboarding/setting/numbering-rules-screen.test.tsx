@@ -166,6 +166,27 @@ beforeEach(() => {
 });
 
 describe('Onboarding numbering rules', () => {
+  it('opens the incomplete default GR draft with its board-wide draft scope selected', async () => {
+    const user = userEvent.setup();
+    render(<GrNumberSettingsScreen embedded showWorkspaceBar={false} />);
+
+    await user.click(screen.getByRole('button', { name: 'Edit Primary GR' }));
+    const drawer = screen.getByRole('dialog', { name: 'Edit GR Number Series' });
+    expect(within(drawer).getByRole('radio', { name: 'All sections in this board' })).toBeChecked();
+    expect(within(drawer).getByText('Select a board to finish setting up the GR series.')).toBeVisible();
+    expect(within(drawer).getByText('Choose a board')).toBeVisible();
+  });
+
+  it('explains the class coverage required for a roll rule', async () => {
+    const user = userEvent.setup();
+    render(<RollNumberSettingsScreen embedded showWorkspaceBar={false} />);
+
+    await user.click(screen.getByRole('button', { name: 'Edit Class 3' }));
+    expect(screen.getByText('Choose a board, a medium and one or more classes before publishing.'))
+      .toBeVisible();
+    expect(screen.getByText('This rule covers only the selected classes.')).toBeVisible();
+  });
+
   it('shows one toast and focuses the first invalid field when publishing a GR series', async () => {
     const user = userEvent.setup();
     render(<GrNumberSettingsScreen embedded />);

@@ -9,16 +9,19 @@ export default function ConcessionApprovalSummary({
   policyName,
   policyCode,
   amount,
+  collapsible,
 }: {
   academicYear?: string;
   concessionType: string;
   policyName?: string;
   policyCode?: string;
   amount?: number;
+  collapsible?: boolean;
 }) {
   return (
     <DetailSection
       title="Concession Details"
+      collapsible={collapsible}
       icon={GlobalIcons.notebook}
       helpText="The request details and the concession amount reviewed for approval."
     >

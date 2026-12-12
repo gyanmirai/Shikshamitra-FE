@@ -543,6 +543,8 @@ Eligibility, Review, and Offer are retired Admission Stage types. New drafts can
 The application decision client owns Approve, Reject, Waitlist and Finalize. Actions require the active Admission decision stage and current server state; Waitlist remains pending. Offer mutations and the Application Reviews route are removed. Backend permissions, scope, evidence, concurrency and finalization rules remain authoritative.
 
 Focused applicant identity and notes dialogs reuse `admission-applicants-api.ts`. Reads require exact Applicants View access and are lazy until their dialog opens; identity edits additionally require Applicants Add and remain locked for enrolled/finalized applications. Notes use the existing create/update mutations, with View-only access retaining a read-only history. Successful identity repair refreshes finalization readiness. Header counsellor assignment is retired. These presentation changes introduce no endpoint or permission identifier.
+Note creation inserts the server-confirmed note into the matching Applicant 360 cache.
+The Notes & Follow-Ups drawer shows the note during the existing background refresh and keeps the Add Note action disabled until the refresh finishes.
 
 Historical Inquiry stage configuration uses `admission-inquiry-policy.ts`; Inquiry is no longer selectable in new Admission Stage workflows, while disabled or missing settings preserve the Basic inquiry process.
 The retained legacy inquiry-settings client is not used for active counsellor setup.

@@ -14,6 +14,7 @@ import { SavedAdmissionFormValidationError } from '../form-publish-validation';
 import { UnchangedAdmissionFormError } from '../../form-list/form-validation-errors';
 import { getNewAdmissionFormInitialValues } from '../admission-form-template-catalog';
 import { getAdmissionWizardSteps, getAdmissionWizardSchema } from '../form-wizard-model';
+import { publicInquiryValidationJson } from '../../admission-validation-message';
 import { getInquiryFormConfigurationIssues } from '../../admission-inquiry-field-bindings';
 import { getAdmissionFormInitialValues, getAdmissionFormPrintSettings } from '../form-dialog-model';
 
@@ -75,6 +76,16 @@ export function useAdmissionFormWizard({
         code: editing?.code ?? '',
         inheritance: values.purpose === 1 ? values.inheritance : undefined,
         printSettings: getAdmissionFormPrintSettings(values.printSettings),
+        sections:
+          values.purpose === 0
+            ? values.sections.map((section) => ({
+                ...section,
+                fields: section.fields.map((field) => ({
+                  ...field,
+                  validationJson: publicInquiryValidationJson(field, values.defaultLanguage),
+                })),
+              }))
+            : values.sections,
       });
       formik.resetForm();
       onClose();

@@ -203,7 +203,7 @@ export default function StudentQuickSetupAcademic({
   editor: StudentQuickSetupAcademicEditor;
   overview?: boolean;
 }) {
-  const { caseData: item, form, disabled, closed, series, grPolicy } = editor;
+  const { caseData: item, form, disabled, closed, series, grPolicy, grSeries, grFormatError } = editor;
   const [editing, setEditing] = useState(false);
   const grInputRef = useRef<HTMLInputElement>(null);
   const divisionHelpId = useId();
@@ -276,15 +276,23 @@ export default function StudentQuickSetupAcademic({
   const rollManual =
     (item.rollAssignmentMode === 'manual' || item.rollAssignmentMode === 'both') &&
     !item.rollNumberLocked;
-  const grSeries =
-    series.find((entry) => entry.id === values.numberSeriesId) ??
-    (series.length === 1 ? series[0] : undefined);
   const selectedPlacement =
     values.divisionId && !editor.placements.isError
       ? editor.placements.currentData?.find((option) => option.id === values.divisionId)
       : undefined;
   const grSeriesName = grSeries?.name;
-  const grSeriesMissing = !editor.seriesQuery.isFetching && !series.length;
+  const grSeriesMissing =
+    !editor.seriesQuery.isFetching && Boolean(editor.seriesQuery.currentData) && !series.length;
+  const grPolicyMissing =
+    !editor.settingsQuery.isFetching && Boolean(editor.settingsQuery.currentData) && !grPolicy;
+  const grAcademicPath = [item.intendedBoardName, item.intendedMediumName, item.intendedStandardName]
+    .filter(Boolean)
+    .join(' / ');
+  const grValueError = grFormatError ?? fieldError('grValue');
+  const grFormatHelp =
+    !grAssigned && !grLoadError && values.grMode === 'manual' && grSeries
+      ? `Format example ${grSeries.nextPreview}`
+      : undefined;
   const grAutomaticValue = grLoadError ? '' : grSeries?.nextPreview ?? '';
   const placementRule = selectedPlacement?.rollNumberRuleName;
   const rollRuleName =
@@ -504,12 +512,14 @@ export default function StudentQuickSetupAcademic({
                   />
                 )}
                 <Stack direction="row" spacing={0.5} alignItems="flex-start" sx={numberInputRowSx}>
-                  <ShakingTextField animateOnError={false} error={Boolean(fieldError('grValue'))}>
+                  <ShakingTextField animateOnError={false} error={Boolean(grValueError)}>
                     <TextField
                       size="small"
                       fullWidth
                       inputRef={grInputRef}
                       {...field('grValue')}
+                      error={Boolean(grValueError)}
+                      helperText={grValueError || grFormatHelp || undefined}
                       value={
                         grAssigned
                           ? item.grNumber
@@ -551,20 +561,31 @@ export default function StudentQuickSetupAcademic({
                       Series: {grSeriesName}
                     </Typography>
                   )}
-                {!grAssigned &&
-                  !closed &&
-                  !grLoadError &&
-                  !editor.settingsQuery.isFetching &&
-                  !grPolicy && (
-                    <Typography variant="caption" color="text.secondary">
-                      GR settings are unavailable. Ask an administrator to check the settings.
-                    </Typography>
-                  )}
-                {!grAssigned && !closed && !grLoadError && grSeriesMissing && (
-                  <Typography variant="caption" color="text.secondary">
-                    No published GR series covers this student. Ask your administrator to check the
-                    academic path in Onboarding Settings.
-                  </Typography>
+                {!grAssigned && !closed && !grLoadError && (grSeriesMissing || grPolicyMissing) && (
+                  <StudentFeedback
+                    notificationKey="STU-1032"
+                    presentation="inline"
+                    severity="warning"
+                    action={
+                      <Stack direction="row" spacing={1}>
+                        <Button size="small" onClick={editor.retry}>
+                          Refresh
+                        </Button>
+                        <Button
+                          size="small"
+                          href={studentPaths.onboarding.settingsSections.grNumber}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Open GR settings
+                        </Button>
+                      </Stack>
+                    }
+                  >
+                    {grSeriesMissing
+                      ? `No published GR series covers ${grAcademicPath || 'this student'}. Publish a series that covers this academic path.`
+                      : 'Review the GR assignment settings for this academic year.'}
+                  </StudentFeedback>
                 )}
                 {!grAssigned &&
                   !closed &&

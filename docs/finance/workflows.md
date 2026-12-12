@@ -891,8 +891,10 @@ shortcut. Fee-head admission and early-withdrawal settings remain independent;
 presets and inline validation are retained. Loading and saving lock the form and
 close actions; unsaved changes retain the discard confirmation. The separate View
 drawer shows the version in General Information and lists the saved admission and early
-withdrawal settings for each fee head in Fee Head Configuration. In the Edit drawer, fee-head
-rows can be searched and expanded to review the saved rules.
+withdrawal settings for each fee head in Fee Head Configuration. The editor compares Admission
+and Early Withdrawal in separate columns. Search narrows the rows, and the row action opens
+both rule settings inline. Admission presets apply to all recurring fee heads without expanding
+their rows.
 
 Fee Head Configuration bounds its fee-head rows in a dedicated internal scroll area. Its title, search, admission presets, and section errors stay outside that list, while Cancel/Submit remain in the drawer footer. Scrolling does not change expanded rows or entered rules. The drawer body still provides access to General Information on short screens; list scrolling does not move that body or the document.
 

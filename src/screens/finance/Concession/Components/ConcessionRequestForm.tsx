@@ -2307,6 +2307,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
             {adminConfirmation && (
               <>
                 <FinanceDialogStudentDetails
+                  collapsible
                   student={{
                     studentName: adminConfirmation.studentName,
                     grNumber: values.selectedStudent?.grNo ?? student?.grNumber ?? student?.grNo,
@@ -2316,6 +2317,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                   }}
                 />
                 <ConcessionApprovalSummary
+                  collapsible
                   academicYear={adminConfirmation.academicYearName}
                   concessionType={adminConfirmation.concessionType}
                   policyName={adminConfirmation.policyName}

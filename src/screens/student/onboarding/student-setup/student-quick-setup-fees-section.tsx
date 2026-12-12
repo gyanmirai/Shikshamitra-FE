@@ -32,7 +32,7 @@ export default function StudentQuickSetupFeesSection({
     <StudentQuickSetupSection
       title="Fees"
       icon="mdi:receipt-text-outline"
-      help="Fee assignment and payment are optional for activation. Review fees and receipts here."
+      help="Fee assignment and payment can be completed after activation. Review fees and receipts here."
       expanded={opened}
       onExpandedChange={setOpened}
       disabled={disabled}

@@ -9,7 +9,7 @@ import { Iconify } from 'src/components/iconify';
 import { useRef, useState, useEffect } from 'react';
 import { Scrollbar } from 'src/components/scrollbar';
 import { shikshaMitraToast } from 'src/components/toast';
-import { Box, Stack, Button, Skeleton } from '@mui/material';
+import { Box, Stack, Button, Skeleton, Typography } from '@mui/material';
 import { LoadingButton } from 'src/components/loading-button';
 import { StudentFeedback } from 'src/components/student-feedback';
 import {
@@ -169,9 +169,14 @@ export default function StudentQuickSetupPage({
     ({ isRequired, status: documentStatus }) =>
       isRequired && !['accepted', 'waived', 'notRequired'].includes(documentStatus)
   ).length;
-  const pendingOriginals = cancelled ? 0 : documentRequirements.filter(
-    (requirement) => requirement.physicalOriginalRequired && !requirement.physicalOriginalCheckedAt
-  ).length;
+  const pendingOriginals = cancelled
+    ? []
+    : documentRequirements.filter(
+        (requirement) => requirement.physicalOriginalRequired && !requirement.physicalOriginalCheckedAt
+      );
+  const hasSeparateOriginalChecks = pendingOriginals.some(
+    ({ collectionMode }) => collectionMode === 'upload' || collectionMode === 'either'
+  );
   // The admissions API includes lifecycle notices alongside actual blockers on inactive stages.
   const documentsNeedAttention =
     pendingDocuments > 0 ||
@@ -249,6 +254,7 @@ export default function StudentQuickSetupPage({
       busy ||
       !canManage ||
       editor.readError ||
+      editor.grFormatError ||
       scopeChanged ||
       !current ||
       cancelled ||
@@ -708,7 +714,7 @@ export default function StudentQuickSetupPage({
                 sectionId="quick-setup-documents"
                 title="Admission & Documents"
                 icon="mdi:file-document-check-outline"
-                help="View document requirements and review results."
+                help="Verify required evidence before activation. Review document requirements and results here."
                 expanded={documentsOpen}
                 onExpandedChange={setDocumentsOpen}
                 disabled={busy || editor.readError || scopeChanged}
@@ -728,10 +734,17 @@ export default function StudentQuickSetupPage({
                       ) : (
                         resolvedDocumentLabel && <Label color="success">{resolvedDocumentLabel}</Label>
                       )}
-                      {pendingOriginals > 0 && (
-                        <Label color="warning">
-                          {pendingOriginals} {pendingOriginals === 1 ? 'original' : 'originals'} pending
-                        </Label>
+                      {pendingOriginals.length > 0 && (
+                        <Stack spacing={0.25} alignItems="flex-end">
+                          <Label color="warning">
+                            {pendingOriginals.length} {pendingOriginals.length === 1 ? 'original' : 'originals'} pending
+                          </Label>
+                          {hasSeparateOriginalChecks && (
+                            <Typography variant="caption" color="text.secondary">
+                              Separate original checks can be completed here after activation.
+                            </Typography>
+                          )}
+                        </Stack>
                       )}
                     </Stack>
                   )
@@ -830,7 +843,10 @@ export default function StudentQuickSetupPage({
                 size="small"
                 variant="outlined"
                 loading={saving === 'later'}
-                disabled={busy || editor.loading || editor.readError || scopeChanged || !current}
+                disabled={
+                  busy || editor.loading || editor.readError || Boolean(editor.grFormatError) ||
+                  scopeChanged || !current
+                }
                 onClick={() => save(false)}
               >
                 Save for Later
@@ -843,6 +859,7 @@ export default function StudentQuickSetupPage({
                   busy ||
                   editor.loading ||
                   editor.readError ||
+                  Boolean(editor.grFormatError) ||
                   (credentialSelection.parentSelected &&
                     (parentState.caseId !== student.id || !parentState.loaded)) ||
                   (credentialSelection.selectedCount > 0 && !credentialSelection.canSend) ||

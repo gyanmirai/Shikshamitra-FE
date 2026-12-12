@@ -11,8 +11,8 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 import { CustomTabs } from 'src/components/custom-tabs';
-import { EmptyContent } from 'src/components/empty-content';
 import CustomTooltip from 'src/components/custom-tooltip';
+import { EmptyContent } from 'src/components/empty-content';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { fDateTime, fTimestamp } from 'src/utils/format-time';
 import { StudentFeedback } from 'src/components/student-feedback';
@@ -32,6 +32,7 @@ import {
   Skeleton,
   Typography,
   IconButton,
+  LinearProgress,
 } from '@mui/material';
 
 import AdmissionApplicantNotes from '../admission-applicant-notes';
@@ -189,6 +190,8 @@ function ApplicationActivityContent({ application, onClose, onBusyChange }: Omit
           </Stack>
         ))}
       </Stack>
+    ) : notesQuery.isFetching ? (
+      <ActivityLoading label="Loading Notes" />
     ) : (
       !notesQuery.isError && (
         <EmptyContent
@@ -220,6 +223,9 @@ function ApplicationActivityContent({ application, onClose, onBusyChange }: Omit
         )
       }
     >
+      {notesQuery.isFetching && notes.length > 0 && (
+        <LinearProgress aria-label="Refreshing Notes" sx={{ mb: 1.5 }} />
+      )}
       {children}
     </FormSectionCard>
   );
