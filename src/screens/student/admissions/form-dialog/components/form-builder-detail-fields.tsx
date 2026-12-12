@@ -29,6 +29,8 @@ export function FormBuilderDetailFields({
   checkingName?: boolean;
 }) {
   const [confirmSinglePage, setConfirmSinglePage] = useState(false);
+  const languagesError = formik.touched.supportedLanguages && formik.errors.supportedLanguages;
+  const defaultLanguageError = formik.touched.defaultLanguage && formik.errors.defaultLanguage;
 
   return (
     <Grid container spacing={1.5}>
@@ -82,62 +84,89 @@ export function FormBuilderDetailFields({
         </TextField>
       </Grid>
       <Grid size={{ xs: 12, sm: 6 }}>
-        <Autocomplete
-          multiple
-          disableCloseOnSelect
-          slotProps={{
-            chip: {
-              size: 'small',
-              color: 'default',
-              variant: 'soft',
-              sx: {
-                bgcolor: 'action.selected',
-                color: 'text.primary',
-                border: 1,
-                borderColor: 'divider',
-                '& .MuiChip-deleteIcon': {
-                  color: 'text.secondary',
-                  opacity: 1,
-                  '&:hover': { color: 'text.primary' },
+        <ShakingTextField error={Boolean(languagesError)}>
+          <Autocomplete
+            multiple
+            disableCloseOnSelect
+            slotProps={{
+              chip: {
+                size: 'small',
+                color: 'default',
+                variant: 'soft',
+                sx: {
+                  bgcolor: 'action.selected',
+                  color: 'text.primary',
+                  border: 1,
+                  borderColor: 'divider',
+                  '& .MuiChip-deleteIcon': {
+                    color: 'text.secondary',
+                    opacity: 1,
+                    '&:hover': { color: 'text.primary' },
+                  },
                 },
               },
-            },
-          }}
-          options={AVAILABLE_ADMISSION_FORM_LANGUAGES}
-          value={ADMISSION_FORM_LANGUAGES.filter((option) =>
-            formik.values.supportedLanguages.includes(option.value)
-          )}
-          getOptionLabel={(option) => option.label}
-          isOptionEqualToValue={(option, value) => option.value === value.value}
-          onChange={(_, options) => {
-            const languages: string[] = options.map((option) => option.value);
-            formik.setFieldValue('supportedLanguages', languages);
-            if (!languages.map(String).includes(formik.values.defaultLanguage)) {
-              formik.setFieldValue('defaultLanguage', languages[0] ?? 'en');
-            }
-          }}
-          renderInput={(params) => (
-            <TextField {...params} size="small" label="Applicant Languages *" />
-          )}
-        />
+            }}
+            options={AVAILABLE_ADMISSION_FORM_LANGUAGES}
+            value={ADMISSION_FORM_LANGUAGES.filter((option) =>
+              formik.values.supportedLanguages.includes(option.value)
+            )}
+            getOptionLabel={(option) => option.label}
+            isOptionEqualToValue={(option, value) => option.value === value.value}
+            onChange={(_, options) => {
+              const languages: string[] = options.map((option) => option.value);
+              formik.setValues((current) => ({
+                ...current,
+                supportedLanguages: languages,
+                defaultLanguage: languages.includes(current.defaultLanguage)
+                  ? current.defaultLanguage
+                  : (languages[0] ?? ''),
+              }));
+              if (!languages.length) {
+                formik.setTouched(
+                  { ...formik.touched, supportedLanguages: true, defaultLanguage: true },
+                  false
+                );
+              }
+            }}
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                name="supportedLanguages"
+                size="small"
+                label="Applicant Languages *"
+                error={Boolean(languagesError)}
+                helperText={languagesError || undefined}
+              />
+            )}
+          />
+        </ShakingTextField>
       </Grid>
       <Grid size={{ xs: 12, sm: 6 }}>
-        <TextField
-          select
-          fullWidth
-          size="small"
-          label="Default Language *"
-          value={formik.values.defaultLanguage}
-          onChange={(event) => formik.setFieldValue('defaultLanguage', event.target.value)}
-        >
-          {ADMISSION_FORM_LANGUAGES.filter((option) =>
-            formik.values.supportedLanguages.includes(option.value)
-          ).map((option) => (
-            <MenuItem key={option.value} value={option.value}>
-              {option.label}
-            </MenuItem>
-          ))}
-        </TextField>
+        <ShakingTextField error={Boolean(defaultLanguageError)}>
+          <TextField
+            select
+            fullWidth
+            size="small"
+            label="Default Language *"
+            name="defaultLanguage"
+            value={
+              formik.values.supportedLanguages.includes(formik.values.defaultLanguage)
+                ? formik.values.defaultLanguage
+                : ''
+            }
+            error={Boolean(defaultLanguageError)}
+            helperText={defaultLanguageError || undefined}
+            onChange={(event) => formik.setFieldValue('defaultLanguage', event.target.value)}
+          >
+            {ADMISSION_FORM_LANGUAGES.filter((option) =>
+              formik.values.supportedLanguages.includes(option.value)
+            ).map((option) => (
+              <MenuItem key={option.value} value={option.value}>
+                {option.label}
+              </MenuItem>
+            ))}
+          </TextField>
+        </ShakingTextField>
       </Grid>
       <Grid size={{ xs: 12 }}>
         <TextField

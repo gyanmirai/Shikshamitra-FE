@@ -164,8 +164,8 @@ export default function AdmissionWorkflowBuilder({ workflowId }: Props) {
   }
   const canPublishCurrent = canPublish && isAdmissionWorkflowPublishable(workflow.status);
   const finalStageError = getWorkflowFinalStageError(draft.stages, draft.transitions);
-  const requestPublish = async () => {
-    if (!canPublishCurrent) return;
+  const requestPublish = async (journeyReady: boolean) => {
+    if (!canPublishCurrent || !journeyReady || finalStageError) return;
     if (workflow.version > 1) {
       if (preparingReview.current || publicationReview.value) return;
       preparingReview.current = true;
@@ -252,7 +252,7 @@ export default function AdmissionWorkflowBuilder({ workflowId }: Props) {
             canRedo={draft.canRedo}
             onUndo={draft.undo}
             onRedo={draft.redo}
-            footerActions={
+            footerActions={(journeyReady) => (
               <WorkflowLifecycleActions
                 dirty={draft.dirty}
                 readOnly={readOnly}
@@ -261,17 +261,27 @@ export default function AdmissionWorkflowBuilder({ workflowId }: Props) {
                 validating={commands.validateState.isLoading}
                 publishing={commands.publishState.isLoading}
                 finalStageError={finalStageError}
+                journeyReady={journeyReady}
                 reviewVersion={workflow.version > 1}
                 onSave={commands.saveDraft}
-                onPublish={requestPublish}
+                onPublish={() => requestPublish(journeyReady)}
               />
-            }
+            )}
             stages={draft.stages}
             transitions={draft.transitions}
             readOnly={readOnly || lifecycleBusy}
             loadingStageTypes={stageTypesQuery.isLoading}
             issuesByStage={draft.issuesByStage}
             hasBlockingIssues={draft.validation?.isValid === false}
+            pendingValidation={
+              canPreview && !draft.validation && !commands.validatePreviewState?.isError
+            }
+            workflowIssues={draft.validation?.issues.filter(
+              (issue) =>
+                issue.severity === 0 &&
+                !draft.stages.some((stage) => stage.id === issue.stageId) &&
+                !draft.transitions.some((route) => route.id === issue.transitionId)
+            )}
             onAddStage={() => {
               if (!draft.addStage(stageTypesQuery.data ?? [])) return;
               setPendingRouteSourceId(

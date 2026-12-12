@@ -27,7 +27,7 @@ function fieldPrompt(
   placeholder?: string | null,
   locationSelector = false
 ) {
-  if (placeholder) return placeholder;
+  if (placeholder != null) return placeholder;
   if (locationSelector) return `Select ${label.toLowerCase()}`;
   if (fieldType === 5) return 'DD / MM / YYYY';
   if ([6, 7].includes(fieldType)) return `Select ${label.toLowerCase()}`;
@@ -73,7 +73,7 @@ export function FormBuilderField({
   );
   const canReorder = reorderEnabled && !formik.isSubmitting;
   const fieldType = FIELD_TYPES.find(([, value]) => value === field.fieldType)?.[0] ?? 'Field';
-  const name = field.label || `Field ${fieldIndex + 1}`;
+  const name = field.label?.trim() ? field.label : 'Untitled field';
   const fieldHelp = field.helpText || getAdmissionBuilderFieldHint(field.code);
   const compactFourColumnCard = formik.values.fieldsPerRow === 4;
   const sortable = useSortable({
@@ -164,8 +164,13 @@ export function FormBuilderField({
             >
               <Typography variant="subtitle2" component="span" sx={{ overflowWrap: 'anywhere' }}>
                 {name}
-                {field.required && (
-                  <Box component="span" sx={{ color: 'error.main', ml: 0.5 }} aria-label="Required">
+                {(field.required || field.inheritedFrom?.sourceRequired) && (
+                  <Box
+                    component="span"
+                    sx={{ color: 'error.main', ml: 0.5 }}
+                    aria-label={field.required ? 'Required' : 'Required in Inquiry'}
+                    title={field.required ? undefined : 'Required in Inquiry'}
+                  >
                     *
                   </Box>
                 )}

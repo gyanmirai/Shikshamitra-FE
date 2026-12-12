@@ -105,6 +105,11 @@ function SettingsDeletionReview({
       contextIcon={GlobalIcons.calendar}
       closeOnBlocked={targetKind === 'form'}
       pendingConfirmationLabel={targetKind === 'form' ? labels.form.resource : undefined}
+      confirmationContext={
+        (targetKind === 'workflow' || targetKind === 'cycle') && currentData?.canDelete
+          ? 'Offerings: 0 · Applications: 0'
+          : undefined
+      }
       onRefresh={refetch}
       onDelete={removeSetting}
       onClose={onClose}

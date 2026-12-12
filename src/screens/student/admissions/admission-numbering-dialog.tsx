@@ -9,6 +9,8 @@ import type {
 } from 'src/redux/student/admissions/admission-numbering-api';
 
 import { useFormik } from 'formik';
+import { isEqual } from 'src/utils/helper';
+import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
@@ -96,7 +98,9 @@ export function AdmissionNumberingFormDrawer({
   } | null>(null);
   const initialized = useRef(false);
   const submitting = useRef(false);
-  const schoolPrefix = useRef('');
+  const presetDrafts = useRef<
+    Partial<Record<NumberingPreset, { initial: NumberingFormValues; values: NumberingFormValues }>>
+  >({});
   const formRef = useRef<HTMLFormElement>(null);
   const focusedSubmit = useRef(0);
   const formik = useFormik({
@@ -163,29 +167,38 @@ export function AdmissionNumberingFormDrawer({
   const disabled = busy || loading || !settings || !canEdit;
   const close = () => {
     if (submitting.current) return;
-    if (formik.dirty) setDiscard(true);
+    const hasInactiveChanges = Object.entries(presetDrafts.current).some(
+      ([style, draft]) => style !== preset && draft && !isEqual(draft.initial, draft.values)
+    );
+    if (formik.dirty || hasInactiveChanges) setDiscard(true);
     else onClose();
   };
   const fieldError = (name: keyof typeof formik.values) =>
     formik.touched[name] ? formik.errors[name] : undefined;
   const choosePreset = (choice: NumberingPreset) => {
-    if (disabled) return;
-    if (preset === 'school' || formik.values.prefix.trim()) {
-      schoolPrefix.current = formik.values.prefix;
+    if (disabled || choice === preset) return;
+    const drafts = presetDrafts.current;
+    drafts[preset] = {
+      initial: drafts[preset]?.initial ?? formik.initialValues,
+      values: formik.values,
+    };
+    if (!drafts[choice]) {
+      const academic = choice === 'academic';
+      const initial: NumberingFormValues = {
+        ...formik.initialValues,
+        prefix: choice === 'school' ? drafts.custom?.values.prefix ?? '' : '',
+        suffix: '',
+        separator: academic ? '/' : '-',
+        yearFormat: academic ? 2 : 0,
+        resetPolicy: academic ? 2 : 0,
+        startingNumber: '1',
+        digits: 3,
+      };
+      drafts[choice] = { initial, values: initial };
     }
     setPreset(choice);
-    if (choice === 'custom') return;
-    const academic = choice === 'academic';
-    formik.setValues({
-      ...formik.values,
-      prefix: choice === 'school' ? schoolPrefix.current : '',
-      suffix: '',
-      separator: academic ? '/' : '-',
-      yearFormat: academic ? 2 : 0,
-      resetPolicy: academic ? 2 : 0,
-      startingNumber: '1',
-      digits: 3,
-    });
+    formik.setTouched({}, false);
+    formik.setValues(drafts[choice].values);
   };
   const confirmReview = async () => {
     if (!review || submitting.current) return;
@@ -320,6 +333,9 @@ export function AdmissionNumberingFormDrawer({
                     title="Choose a Numbering Style"
                     descriptionTooltip="Choose a preset or configure your own application numbering format."
                   >
+                    {!settings.isConfigured && (
+                      <Label color="warning" sx={{ alignSelf: 'flex-start' }}>Not Configured</Label>
+                    )}
                     <AdmissionNumberingPresets
                       value={preset}
                       disabled={disabled}

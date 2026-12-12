@@ -60,6 +60,11 @@ export function FormReviewSection({
               }
               onChange={(value) => onChangeAnswer(field.code, value)}
             />
+            {!field.required && field.inheritedFrom?.sourceRequired && (
+              <Typography variant="caption" color="text.secondary">
+                * Required in Inquiry
+              </Typography>
+            )}
           </Box>
         )}
       />

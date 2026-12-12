@@ -33,6 +33,7 @@ type Props = {
   contextIcon?: string;
   closeOnBlocked?: boolean;
   pendingConfirmationLabel?: string;
+  confirmationContext?: string;
   onRefresh: () => Promise<unknown>;
   onDelete: (item: DeletionReviewItem) => Promise<void>;
   onClose: () => void;
@@ -154,6 +155,7 @@ export function DependencyDeletionDialog({
   contextIcon,
   closeOnBlocked = false,
   pendingConfirmationLabel,
+  confirmationContext,
   onRefresh,
   onDelete,
   onClose,
@@ -267,13 +269,22 @@ export function DependencyDeletionDialog({
         title={`Delete ${resourceLabel}?`}
         icon="error"
         content={
-          <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-            {confirmation ? (
-              <><strong>{confirmation.name}</strong> will be permanently deleted.</>
-            ) : (
-              'Checking whether this form can be deleted.'
+          <Stack spacing={1}>
+            <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+              {confirmation ? (
+                <>
+                  <strong>{confirmation.name}</strong> will be permanently deleted.
+                </>
+              ) : (
+                'Checking whether this form can be deleted.'
+              )}
+            </Typography>
+            {confirmation && confirmsOriginal && confirmationContext && (
+              <Typography variant="body2" color="text.secondary">
+                {confirmationContext}
+              </Typography>
             )}
-          </Typography>
+          </Stack>
         }
         onClose={selected ? () => setSelected(undefined) : onClose}
         lockOnActionLoading={!checkingConfirmation}

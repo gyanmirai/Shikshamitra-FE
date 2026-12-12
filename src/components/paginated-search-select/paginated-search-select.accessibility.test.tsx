@@ -1,13 +1,49 @@
 import { useState } from 'react';
 import { it, vi, expect, describe } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 import { PaginatedSearchSelect } from './paginated-search-select';
 
 type Option = { id: string; name: string };
 
 describe('PaginatedSearchSelect accessibility', () => {
+  it('keeps a saved display label out of remote searches', async () => {
+    const user = userEvent.setup();
+    const fetchOptions = vi.fn(async () => ({ data: [], hasMore: false }));
+    const saved = { id: 'saved', name: 'Saved Inquiry 1' };
+    const { rerender } = render(
+      <PaginatedSearchSelect<Option>
+        label="Inquiry"
+        value={saved}
+        fetchOptions={fetchOptions}
+        getOptionLabel={(option) => option.name}
+        debounceMs={0}
+        clearSearchOnOpen
+        searchOnValueReset={false}
+      />
+    );
+    const input = screen.getByRole('combobox', { name: 'Inquiry' });
+    expect(input).toHaveValue('Saved Inquiry 1');
+    rerender(
+      <PaginatedSearchSelect<Option>
+        label="Inquiry"
+        value={{ ...saved, name: 'Admission Inquiry Form · v1' }}
+        fetchOptions={fetchOptions}
+        getOptionLabel={(option) => option.name}
+        debounceMs={0}
+        clearSearchOnOpen
+        searchOnValueReset={false}
+      />
+    );
+    expect(input).toHaveValue('Admission Inquiry Form · v1');
+    await user.click(input);
+    fireEvent.change(input, { target: { value: 'Admission' } });
+    await waitFor(() => expect(fetchOptions).toHaveBeenCalledWith('Admission', 1));
+    expect(fetchOptions).not.toHaveBeenCalledWith('Saved Inquiry 1', expect.any(Number));
+    expect(fetchOptions).not.toHaveBeenCalledWith('Admission Inquiry Form · v1', expect.any(Number));
+  });
+
   it('shows all options when reopening a selected definition and filters typed text', async () => {
     const user = userEvent.setup();
     const options = [

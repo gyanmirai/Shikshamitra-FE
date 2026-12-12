@@ -118,11 +118,14 @@ export const admissionFormSchema = Yup.object({
     advanced: Yup.mixed<NonNullable<AdmissionFormPrintSettings['advanced']>>()
       .nullable()
       .optional()
-      .test('instructions-length', 'Shorten the print instructions or remove formatting.', (advanced) =>
-        Object.values(advanced?.content?.translations ?? {}).every(
-          ({ instructionsHtml }) =>
-            (instructionsHtml?.length ?? 0) <= MAX_ADMISSION_PRINT_INSTRUCTIONS_HTML_LENGTH
-        )
+      .test(
+        'instructions-length',
+        'Shorten the print instructions or remove formatting.',
+        (advanced) =>
+          Object.values(advanced?.content?.translations ?? {}).every(
+            ({ instructionsHtml }) =>
+              (instructionsHtml?.length ?? 0) <= MAX_ADMISSION_PRINT_INSTRUCTIONS_HTML_LENGTH
+          )
       ),
   })
     .nullable()
@@ -140,7 +143,11 @@ export const admissionFormSchema = Yup.object({
       'includes-default',
       'Supported languages must include the default language',
       function (value) {
-        return Boolean(value?.includes(this.parent.defaultLanguage));
+        return (
+          !value?.length ||
+          !this.parent.defaultLanguage ||
+          value.includes(this.parent.defaultLanguage)
+        );
       }
     ),
   inheritance: Yup.mixed<NonNullable<CreateUpdateAdmissionForm['inheritance']>>()

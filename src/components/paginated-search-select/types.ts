@@ -28,4 +28,5 @@ export type PaginatedSearchSelectProps<
   isLoading?: boolean;
   loadingLabel?: string;
   clearSearchOnOpen?: boolean;
+  searchOnValueReset?: boolean;
 };

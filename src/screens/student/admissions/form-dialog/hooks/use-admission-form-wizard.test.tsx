@@ -97,7 +97,13 @@ describe('admission form wizard identity', () => {
       },
     };
     const { result } = renderHook(() =>
-      useAdmissionFormWizard({ onSave: vi.fn(), onPublishNow, onClose: vi.fn(), canContinue })
+      useAdmissionFormWizard({
+        onSave: vi.fn(),
+        onPublishNow,
+        onClose: vi.fn(),
+        canContinue,
+        getInheritanceBlockReason: () => 'Inquiry questions could not be checked. Retry the compatibility check.',
+      })
     );
     const formik = { resetForm: vi.fn() } as unknown as FormikProps<CreateUpdateAdmissionForm>;
     await act(async () => result.current.next(false, values, formik, vi.fn()));
@@ -108,7 +114,10 @@ describe('admission form wizard identity', () => {
     expect(setLoading).toHaveBeenCalledWith(false);
     expect(shikshaMitraToast.warning).toHaveBeenNthCalledWith(
       1,
-      expect.objectContaining({ compact: true })
+      expect.objectContaining({
+        compact: true,
+        message: 'Inquiry questions could not be checked. Retry the compatibility check.',
+      })
     );
     act(() => result.current.goTo(2));
     expect(result.current.activeStep).toBe(1);

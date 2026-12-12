@@ -100,6 +100,17 @@ const effective = (id: string): AdmissionFormInheritancePreview => ({
               fieldIdentity: 'system:applicant.dateofbirth',
             },
           },
+          {
+            id: 'first-name',
+            code: 'APPLICANT_FIRST_NAME',
+            label: 'First name',
+            fieldType: 0,
+            bindingType: 0,
+            bindingKey: 'Applicant.FirstName',
+            required: true,
+            readOnly: false,
+            displayOrder: 1,
+          },
         ],
       },
     ],
@@ -129,6 +140,7 @@ function Observe() {
       </output>
       <output data-testid="draft">{JSON.stringify(value.formik.values)}</output>
       <output data-testid="failed">{String(value.failed)}</output>
+      <output data-testid="reuse-block">{value.blockReason ?? 'Ready'}</output>
       <button type="button" onClick={value.loadMoreConnections}>
         Load connected page
       </button>
@@ -205,6 +217,25 @@ beforeEach(() => {
   }));
 });
 describe('Registration source preview controller', () => {
+  it('keeps saved approval and reports a missing student name from the exact saved source preview', async () => {
+    const preview = effective('A');
+    preview.definition.sections[0].fields.pop();
+    requests.preview.mockReturnValue({ unwrap: async () => preview });
+    setup();
+
+    expect(await screen.findByText('Add a required Student first name before publishing.')).toBeVisible();
+    expect(requests.preview).toHaveBeenCalledWith(expect.objectContaining({
+      inquiryFormDefinitionId: 'A',
+      registrationFormDefinitionId: 'registration',
+      draft: expect.objectContaining({
+        inheritance: expect.objectContaining({
+          sources: [expect.objectContaining({ inquiryFormDefinitionId: 'A' })],
+        }),
+      }),
+    }));
+    expect(screen.getByRole('button', { name: 'Toggle inheritance' })).toBeEnabled();
+  });
+
   it('shows compatibility issues together and repeats them only after an explicit retry', async () => {
     const message = 'Country must come before State, and State before City.';
     requests.preview.mockImplementation(({ inquiryFormDefinitionId }) => ({
@@ -419,7 +450,7 @@ describe('Registration source preview controller', () => {
       unwrap: () => Promise.reject(new Error('Offline')),
     }));
     fireEvent.click(screen.getByRole('button', { name: 'Preview B' }));
-    expect(ready).toHaveBeenLastCalledWith(false);
+    expect(ready).toHaveBeenLastCalledWith(false, expect.any(String));
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     expect(JSON.parse(screen.getByTestId('draft').textContent!).inheritance.sources).toHaveLength(
       1
@@ -431,6 +462,6 @@ describe('Registration source preview controller', () => {
     expect(JSON.parse(screen.getByTestId('draft').textContent!).inheritance.sources).toHaveLength(
       1
     );
-    expect(ready).toHaveBeenLastCalledWith(false);
+    expect(ready).toHaveBeenLastCalledWith(false, expect.any(String));
   });
 });

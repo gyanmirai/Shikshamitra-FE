@@ -67,6 +67,7 @@ export function PaginatedSearchSelect<
   isLoading,
   loadingLabel = 'Loading options',
   clearSearchOnOpen = false,
+  searchOnValueReset = true,
   getOptionLabel,
   getOptionKey,
   renderOption,
@@ -150,7 +151,7 @@ export function PaginatedSearchSelect<
       onClose={() => {
         setOpen(false);
         if (clearSearchOnOpen && props.value && !Array.isArray(props.value)) {
-          handleInputChange(getOptionText(props.value as T));
+          handleInputChange(getOptionText(props.value as T), searchOnValueReset ? undefined : '');
         }
       }}
       openOnFocus
@@ -179,7 +180,7 @@ export function PaginatedSearchSelect<
       }}
       onInputChange={(_, newInputValue, reason) => {
         if (reason === 'input' || reason === 'reset') {
-          handleInputChange(newInputValue);
+          handleInputChange(newInputValue, reason === 'reset' && !searchOnValueReset ? '' : undefined);
         }
         if (reason === 'clear') {
           handleInputChange('');

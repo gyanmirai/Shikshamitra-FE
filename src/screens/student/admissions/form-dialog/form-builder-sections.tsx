@@ -162,6 +162,14 @@ export function FormBuilderSections({
   const [newStepId, setNewStepId] = useState<string | null>(null);
   const [mobilePanel, setMobilePanel] = useState<'fields' | 'form'>('form');
   const [sidePanel, setSidePanel] = useState<'settings' | null>(null);
+  const [invalidLabelDraft, setInvalidLabelDraft] = useState<{
+    fieldId: string | null;
+    value: string;
+  }>();
+  const closeFieldSettings = () => {
+    setInvalidLabelDraft(undefined);
+    setSidePanel(null);
+  };
   const [gridAnchor, setGridAnchor] = useState<HTMLElement | null>(null);
   const [navigationRequest, setNavigationRequest] = useState<BuilderNavigationRequest>();
 
@@ -306,6 +314,18 @@ export function FormBuilderSections({
       .find((item) => item.id === fieldId);
     setActiveFieldDrag(field ? { field, width: active.rect.current.initial?.width } : null);
   };
+  const selectedBaseField =
+    selectedBaseLocation &&
+    builderFormik.values.sections[selectedBaseLocation.sectionIndex]?.fields[
+      selectedBaseLocation.fieldIndex
+    ];
+  const labelDraft =
+    invalidLabelDraft?.fieldId === selection.selectedFieldId ? invalidLabelDraft?.value : undefined;
+  const invalidFieldLabel = Boolean(
+    selectedBaseField &&
+    !selectedBaseField.inheritedFrom &&
+    !(labelDraft ?? selectedBaseField.label).trim()
+  );
   const settingsContent = (
     <Stack sx={{ height: 1, minHeight: 0 }}>
       <Stack
@@ -329,7 +349,7 @@ export function FormBuilderSections({
             }
           />
         </Stack>
-        <IconButton aria-label="Close Field Settings" onClick={() => setSidePanel(null)}>
+        <IconButton aria-label="Close Field Settings" onClick={closeFieldSettings}>
           <Iconify icon="mdi:close" />
         </IconButton>
       </Stack>
@@ -355,6 +375,17 @@ export function FormBuilderSections({
             formik={builderFormik}
             selectedLocation={selectedBaseLocation}
             navigationRequest={navigationRequest}
+            labelDraft={labelDraft}
+            onLabelDraftChange={(value) =>
+              setInvalidLabelDraft(
+                value === undefined
+                  ? undefined
+                  : {
+                      fieldId: selection.selectedFieldId,
+                      value,
+                    }
+              )
+            }
             linkedFieldReason={
               selection.selectedFieldId
                 ? getLinkedFieldDeletionReasons(
@@ -375,7 +406,8 @@ export function FormBuilderSections({
           size="small"
           variant="contained"
           startIcon={<Iconify icon={GlobalIcons.approvedIcon} width={18} aria-hidden />}
-          onClick={() => setSidePanel(null)}
+          disabled={invalidFieldLabel}
+          onClick={closeFieldSettings}
         >
           Done
         </Button>
@@ -650,7 +682,7 @@ export function FormBuilderSections({
         <Drawer
           anchor="right"
           open={sidePanel !== null}
-          onClose={() => setSidePanel(null)}
+          onClose={closeFieldSettings}
           // Portal order keeps settings above the wizard and newly opened menus above settings.
           sx={{ zIndex: theme.zIndex.modal }}
           slotProps={{
