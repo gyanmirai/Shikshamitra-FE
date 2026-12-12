@@ -11,7 +11,7 @@ import { WorkflowStageList } from './workflow-stage-list';
 
 type Props = {
   dirty?: boolean;
-  footerActions: ReactNode;
+  footerActions: ReactNode | ((journeyReady: boolean) => ReactNode);
   canUndo: boolean;
   canRedo: boolean;
   onUndo: () => void;
@@ -22,6 +22,8 @@ type Props = {
   loadingStageTypes: boolean;
   issuesByStage?: Record<string, AdmissionWorkflowValidationIssue[]>;
   hasBlockingIssues?: boolean;
+  pendingValidation?: boolean;
+  workflowIssues?: AdmissionWorkflowValidationIssue[];
   onAddStage: () => void;
   onEditStage: (stage: AdmissionWorkflowStage) => void;
   onDuplicateStage: (stage: AdmissionWorkflowStage) => void;
@@ -44,6 +46,8 @@ export function WorkflowBuilderCanvas({
   loadingStageTypes,
   issuesByStage = {},
   hasBlockingIssues,
+  pendingValidation,
+  workflowIssues,
   onAddStage,
   onEditStage,
   onDuplicateStage,
@@ -76,6 +80,8 @@ export function WorkflowBuilderCanvas({
         loadingStageTypes={loadingStageTypes}
         issuesByStage={issuesByStage}
         hasBlockingIssues={hasBlockingIssues}
+        pendingValidation={pendingValidation}
+        workflowIssues={workflowIssues}
         onAdd={onAddStage}
         onEdit={onEditStage}
         onDuplicate={onDuplicateStage}

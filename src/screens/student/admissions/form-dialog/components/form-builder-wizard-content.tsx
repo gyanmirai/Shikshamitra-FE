@@ -11,11 +11,11 @@ import { StudentFeedback } from 'src/components/student-feedback';
 
 import { FormBuilderReview } from './form-builder-review';
 import { FormBuilderDetails } from './form-builder-details';
+import { formStepTransition } from '../form-step-transition';
 import { FormBuilderSections } from '../form-builder-sections';
 import { useFormWizardFocus } from '../hooks/use-form-wizard-focus';
 import { FormBuilderPrintLayout } from './form-builder-print-layout';
 import { FormInheritanceProvider } from '../hooks/use-form-inheritance';
-import { formStepTransition } from '../form-step-transition';
 
 import type { BuilderIssueTarget } from '../form-builder-issue-navigation';
 
@@ -24,7 +24,7 @@ type Props = {
   activeStep: number;
   footer?: ReactNode;
   editing?: AdmissionForm | null;
-  onInheritanceReadinessChange?: (ready: boolean) => void;
+  onInheritanceReadinessChange?: (ready: boolean, reason?: string) => void;
   nameConflictMessage?: string | null;
   checkingName?: boolean;
   publishMessage?: string | null;

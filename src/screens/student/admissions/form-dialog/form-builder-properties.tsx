@@ -26,6 +26,8 @@ type Props = {
   selectedLocation: { sectionIndex: number; fieldIndex: number } | null;
   navigationRequest?: BuilderNavigationRequest;
   linkedFieldReason?: string;
+  labelDraft?: string;
+  onLabelDraftChange?: (value?: string) => void;
 };
 
 const SETTINGS_TABS = [
@@ -38,6 +40,8 @@ export function FormBuilderProperties({
   selectedLocation,
   navigationRequest,
   linkedFieldReason,
+  labelDraft,
+  onLabelDraftChange,
 }: Props) {
   const settingsId = useId();
   const [activeTab, setActiveTab] = useState<'basic' | 'rules'>('basic');
@@ -180,7 +184,11 @@ export function FormBuilderProperties({
         >
           {displayedTab === 'basic' && (
             <>
-              <FormFieldCoreFields {...settingsProps} />
+              <FormFieldCoreFields
+                {...settingsProps}
+                labelDraft={labelDraft}
+                onLabelDraftChange={onLabelDraftChange}
+              />
               {!locked && (
                 <FormSectionCard
                   title="More Options"

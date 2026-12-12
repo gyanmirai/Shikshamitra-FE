@@ -26,14 +26,8 @@ type Props = {
   onSave: (value: CreateUpdateAdmissionForm) => Promise<void>;
   onPublishNow: (value: CreateUpdateAdmissionForm) => Promise<void>;
   canContinue?: () => boolean;
+  getInheritanceBlockReason?: () => string | undefined;
 };
-
-function showInquiryApprovalWarning() {
-  shikshaMitraToast.warning({
-    message: 'Review and approve the inquiry questions to continue.',
-    compact: true,
-  });
-}
 
 export function useAdmissionFormWizard({
   editing,
@@ -42,7 +36,14 @@ export function useAdmissionFormWizard({
   onSave,
   onPublishNow,
   canContinue,
+  getInheritanceBlockReason,
 }: Props) {
+  const showInquiryApprovalWarning = () => {
+    shikshaMitraToast.warning({
+      message: getInheritanceBlockReason?.() ?? 'Review and approve the inquiry questions to continue.',
+      compact: true,
+    });
+  };
   const [activeStep, setActiveStep] = useState(0);
   const [publishIssueTarget, setPublishIssueTarget] = useState<BuilderIssueTarget>();
   const [publishBlock, setPublishBlock] = useState<{

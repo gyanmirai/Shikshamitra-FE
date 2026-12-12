@@ -9,7 +9,13 @@ export function getAdmissionWizardSteps(purpose: AdmissionFormPurpose = 1) {
   return purpose === 0 ? ADMISSION_FORM_STEPS : REGISTRATION_FORM_STEPS;
 }
 
-const detailsSchema = admissionFormSchema.pick(['name', 'purpose', 'layoutType']);
+const detailsSchema = admissionFormSchema.pick([
+  'name',
+  'purpose',
+  'layoutType',
+  'supportedLanguages',
+  'defaultLanguage',
+]);
 const fieldsSchema = admissionFormSchema.pick(['sections']);
 
 export function getAdmissionWizardSchema(activeStep: number) {

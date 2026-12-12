@@ -29,7 +29,9 @@ export function FormFieldCoreFields({
   sectionIndex,
   fieldIndex,
   linkedFieldReason,
-}: FieldSettingsProps) {
+  labelDraft,
+  onLabelDraftChange,
+}: FieldSettingsProps & { labelDraft?: string; onLabelDraftChange?: (value?: string) => void }) {
   const field = formik.values.sections[sectionIndex].fields[fieldIndex];
   const locked = isLockedInquiryField(
     formik.values.purpose,
@@ -51,13 +53,26 @@ export function FormFieldCoreFields({
   const expectedType = FIELD_TYPES.find(([, type]) => type === linkedField?.fieldType)?.[0];
   const needsTypeRepair = Boolean(linkedField && linkedField.fieldType !== field.fieldType);
   const labelMeta = formik.getFieldMeta<string>(`${path}.label`);
-  const labelError = Boolean(labelMeta.touched && labelMeta.error);
   const hasEnglish = locked && formik.values.supportedLanguages.includes('en');
   const english = hasEnglish ? field.translations?.en : undefined;
   const textValue = (key: 'label' | 'placeholder' | 'helpText') =>
     english?.[key] || field[key] || '';
+  const labelValue = labelDraft ?? textValue('label');
+  const labelError = !labelValue.trim()
+    ? 'Field label is required'
+    : labelMeta.touched
+      ? labelMeta.error
+      : undefined;
+  const changeLabel = (label: string) => {
+    if (onLabelDraftChange && !label.trim()) {
+      onLabelDraftChange(label);
+      return;
+    }
+    onLabelDraftChange?.();
+    setText('label', label);
+  };
   const setText = (key: 'label' | 'placeholder' | 'helpText', text: string) => {
-    const value = key === 'label' ? text : text || undefined;
+    const value = key === 'helpText' ? text || undefined : text;
     if (english?.[key] !== undefined) {
       return formik.setFieldValue(path, {
         ...field,
@@ -80,18 +95,18 @@ export function FormFieldCoreFields({
         sx={{ minWidth: 0 }}
       >
         <Stack spacing={1.5}>
-          <ShakingTextField error={labelError}>
+          <ShakingTextField error={Boolean(labelError)}>
             <TextField
               fullWidth
               required
               size="small"
               label="Field Label"
-              value={textValue('label')}
+              value={labelValue}
               name={`${path}.label`}
               onBlur={formik.handleBlur}
-              error={labelError}
-              onChange={(event) => setText('label', event.target.value)}
-              helperText={labelError ? labelMeta.error : ''}
+              error={Boolean(labelError)}
+              onChange={(event) => changeLabel(event.target.value)}
+              helperText={labelError}
             />
           </ShakingTextField>
           <CustomSelect

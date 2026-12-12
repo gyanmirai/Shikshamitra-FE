@@ -7,7 +7,7 @@ import type {
 
 import { useState } from 'react';
 import { it, vi, expect } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import { AdmissionFormDialog } from './admission-form-dialog';
 import { UnchangedAdmissionFormError } from './form-list/form-validation-errors';
@@ -114,6 +114,12 @@ async function continueToStep(step: number) {
   );
 }
 
+async function confirmFirstVersionPublication() {
+  fireEvent.click(screen.getByRole('button', { name: 'Publish now' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Publish Form?' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
+}
+
 it('opens the affected field from a deduplicated draft publish error', async () => {
   const original = {
     ...getBlankAdmissionFormInitialValues(0),
@@ -148,7 +154,7 @@ it('opens the affected field from a deduplicated draft publish error', async () 
   );
   await continueToStep(1);
   await continueToStep(2);
-  fireEvent.click(screen.getByRole('button', { name: 'Publish now' }));
+  await confirmFirstVersionPublication();
   const message =
     'Draft saved, but not published. City needs Country and State fields. Add them or remove City to publish.';
   await waitFor(() =>
@@ -293,19 +299,20 @@ it.each([
     });
     await continueToStep(1);
     await continueToStep(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Publish now' }));
+    await confirmFirstVersionPublication();
     await waitFor(() => expect(screen.getByLabelText('Revision')).toHaveTextContent('after-save'));
     expect(screen.getByRole('textbox', { name: 'Form name' })).toHaveValue('Preserved Inquiry');
     expect(screen.getByLabelText('Current step')).toHaveTextContent('2');
     expect(close).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: action }));
     if (action === 'Publish now') {
+      await confirmFirstVersionPublication();
       await waitFor(() => expect(publish).toHaveBeenCalledTimes(2));
       expect(publish.mock.calls[1][0]).toMatchObject({
         name: 'Preserved Inquiry',
         concurrencyStamp: 'after-save',
       });
     } else {
+      fireEvent.click(screen.getByRole('button', { name: action }));
       await waitFor(() => expect(save).toHaveBeenCalledOnce());
       expect(save.mock.calls[0][0]).toMatchObject({
         name: 'Preserved Inquiry',

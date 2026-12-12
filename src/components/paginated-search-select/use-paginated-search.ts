@@ -84,12 +84,14 @@ export function usePaginatedSearch<T>({
   useEffect(() => () => debouncedLoadOptions.cancel(), [debouncedLoadOptions]);
 
   const handleInputChange = useCallback(
-    (newInputValue: string) => {
+    (newInputValue: string, searchQuery?: string) => {
       setInputValue(newInputValue);
+      if (searchQuery !== undefined && searchQuery === queryRef.current) return;
+      const query = searchQuery ?? newInputValue;
       // Invalidate responses immediately, including during the debounce delay or a short query.
       generationRef.current += 1;
       const generation = generationRef.current;
-      queryRef.current = newInputValue;
+      queryRef.current = query;
       activeRequestRef.current = null;
       loadedQueryRef.current = null;
       failedRequestRef.current = null;
@@ -99,10 +101,10 @@ export function usePaginatedSearch<T>({
       hasMoreRef.current = false;
       setHasMore(false);
       setError(null);
-      const request = { query: newInputValue, page: 1, append: false, generation };
-      if (!newInputValue) {
+      const request = { query, page: 1, append: false, generation };
+      if (!query) {
         loadOptions(request);
-      } else if (newInputValue.length >= minChars) {
+      } else if (query.length >= minChars) {
         setLoading(true);
         debouncedLoadOptions(request);
       } else {

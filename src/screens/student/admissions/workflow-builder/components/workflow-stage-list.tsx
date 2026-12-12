@@ -21,7 +21,7 @@ import { summarizeWorkflowRouteGap, suggestIncomingWorkflowRoute } from '../work
 
 type Props = {
   dirty?: boolean;
-  footerActions: ReactNode;
+  footerActions: ReactNode | ((journeyReady: boolean) => ReactNode);
   canUndo: boolean;
   canRedo: boolean;
   onUndo: () => void;
@@ -32,6 +32,8 @@ type Props = {
   loadingStageTypes: boolean;
   issuesByStage?: Record<string, AdmissionWorkflowValidationIssue[]>;
   hasBlockingIssues?: boolean;
+  pendingValidation?: boolean;
+  workflowIssues?: AdmissionWorkflowValidationIssue[];
   onAdd: () => void;
   onEdit: (stage: AdmissionWorkflowStage) => void;
   onDuplicate: (stage: AdmissionWorkflowStage) => void;
@@ -54,6 +56,8 @@ export function WorkflowStageList({
   loadingStageTypes,
   issuesByStage = {},
   hasBlockingIssues = false,
+  pendingValidation = false,
+  workflowIssues = [],
   onAdd,
   onEdit,
   onDuplicate,
@@ -71,21 +75,76 @@ export function WorkflowStageList({
   const hasTerminalStage = readOnly
     ? stages.some((stage) => stage.isTerminalStage)
     : !getWorkflowFinalStageError(stages, transitions);
+  const incomingStageIds = new Set(transitions.map((route) => route.toStageId));
+  const outgoingStageIds = new Set(transitions.map((route) => route.fromStageId));
   const hasCompleteRoutes = stages.every(
     (stage) =>
-      (stage.isTerminalStage || transitions.some((route) => route.fromStageId === stage.id)) &&
-      (stage.isEntryStage || transitions.some((route) => route.toStageId === stage.id))
+      (stage.isTerminalStage || outgoingStageIds.has(stage.id)) &&
+      (stage.isEntryStage || incomingStageIds.has(stage.id))
   );
   const hasValidDestinations = transitions.every(
     (transition) => stageIds.has(transition.fromStageId) && stageIds.has(transition.toStageId)
   );
-  const journeyReady =
+  const journeyConnected =
     stages.length > 0 &&
     hasEntryStage &&
     hasTerminalStage &&
     hasCompleteRoutes &&
     hasValidDestinations &&
     !hasBlockingIssues;
+  const journeyReady = journeyConnected && !pendingValidation;
+  const checkingJourney = journeyConnected && pendingValidation;
+  const blockingStages = !journeyConnected
+    ? orderedStages.flatMap((stage) => {
+        const connection = routeGap?.route;
+        if (connection?.toStageId === stage.id) {
+          const source = stages.find((item) => item.id === connection.fromStageId);
+          if (source && !readOnly) {
+            return [
+              {
+                key: stage.id,
+                message: `Connect ${source.name} to ${stage.name} before publishing.`,
+                onClick: () => onEditPath(connection),
+              },
+            ];
+          }
+        }
+        const issue = visibleIssuesByStage[stage.id]?.find((item) => item.severity === 0);
+        if (issue) {
+          const route = transitions.find((item) => item.id === issue.transitionId);
+          return [
+            {
+              key: stage.id,
+              message: `${stage.name}: ${issue.message}`,
+              onClick: () => (route ? onEditPath(route) : onEdit(stage)),
+            },
+          ];
+        }
+        if (connection?.fromStageId === stage.id && !readOnly) return [];
+        if (!stage.isTerminalStage && !outgoingStageIds.has(stage.id)) {
+          return [
+            {
+              key: stage.id,
+              message: `Choose the next step for ${stage.name}.`,
+              onClick: () => (readOnly ? onEdit(stage) : onAddPath(stage)),
+            },
+          ];
+        }
+        if (stage.isEntryStage || incomingStageIds.has(stage.id)) return [];
+        return [
+          {
+            key: stage.id,
+            message: `Connect ${stage.name} to the journey.`,
+            onClick: () => onEdit(stage),
+          },
+        ];
+      })
+    : [];
+  const blockingMessages = [
+    ...(!hasEntryStage ? ['Choose one entry stage.'] : []),
+    ...(!hasValidDestinations ? ['Review the routes that point to missing stages.'] : []),
+    ...new Set(workflowIssues.map((issue) => issue.message)),
+  ];
 
   return (
     <Stack
@@ -292,37 +351,62 @@ export function WorkflowStageList({
         }}
       >
         {stages.length > 0 ? (
-          <Stack
-            role="status"
-            aria-label="Journey Validation Summary"
-            direction="row"
-            spacing={1}
-            useFlexGap
-            flexWrap="wrap"
-            alignItems="center"
-            sx={{ minWidth: 0 }}
-          >
-            <Iconify
-              icon={journeyReady ? 'mdi:check-circle' : 'mdi:alert-circle-outline'}
-              color={journeyReady ? 'success.main' : 'warning.main'}
-              width={20}
-            />
-            <Typography
-              variant="body2"
-              fontWeight={600}
-              color={journeyReady ? 'success.main' : 'warning.main'}
+          <Stack spacing={0.5} sx={{ minWidth: 0 }}>
+            <Stack
+              role="status"
+              aria-label="Journey Validation Summary"
+              direction="row"
+              spacing={1}
+              useFlexGap
+              flexWrap="wrap"
+              alignItems="center"
             >
-              {journeyReady ? 'Journey Connected' : 'Journey Needs Attention'}
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              · {stages.length} Stages · {transitions.length} Routes
-            </Typography>
-            {dirty && <Label color="warning">Unsaved Changes</Label>}
+              <Iconify
+                icon={journeyReady ? 'mdi:check-circle' : 'mdi:alert-circle-outline'}
+                color={journeyReady ? 'success.main' : 'warning.main'}
+                width={20}
+              />
+              <Typography
+                variant="body2"
+                fontWeight={600}
+                color={journeyReady ? 'success.main' : 'warning.main'}
+              >
+                {checkingJourney
+                  ? 'Checking Journey…'
+                  : journeyReady
+                    ? 'Journey Connected'
+                    : 'Journey Needs Attention'}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                · {stages.length} Stages · {transitions.length} Routes
+              </Typography>
+              {dirty && <Label color="warning">Unsaved Changes</Label>}
+            </Stack>
+            {(blockingStages.length > 0 || blockingMessages.length > 0) && (
+              <Box
+                component="ul"
+                aria-label="Publish blockers"
+                sx={{ m: 0, pl: 2.5, maxHeight: 96, overflowY: 'auto' }}
+              >
+                {blockingStages.map(({ key, message, onClick }) => (
+                  <li key={key}>
+                    <Button size="small" onClick={onClick} sx={{ p: 0, textAlign: 'left' }}>
+                      {message}
+                    </Button>
+                  </li>
+                ))}
+                {blockingMessages.map((message) => (
+                  <Typography component="li" variant="body2" key={message}>
+                    {message}
+                  </Typography>
+                ))}
+              </Box>
+            )}
           </Stack>
         ) : (
           <Box />
         )}
-        {footerActions}
+        {typeof footerActions === 'function' ? footerActions(journeyReady) : footerActions}
       </Stack>
     </Stack>
   );
