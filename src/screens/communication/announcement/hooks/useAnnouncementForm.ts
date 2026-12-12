@@ -1,4 +1,3 @@
-import type { Medium } from 'src/types/school';
 import type { RootState } from 'src/redux/store';
 
 import dayjs from 'dayjs';
@@ -20,24 +19,16 @@ export const useAnnouncementForm = ({
   initialValues,
   onClose,
 }: ISchoolWiseAnnouncementFormProps) => {
-  const { currentYear, currentMedium } = useSelector((state: RootState) => state.globalState);
+  const { currentYear } = useSelector((state: RootState) => state.globalState);
 
   const [addAnnouncement, { isLoading: isAddLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useAddAnnouncementMutation,
-    params: { academicMediumId: (currentMedium as Medium)?.id },
-    options: {
-      skip: !(currentMedium as Medium)?.id,
-    },
   });
 
   const [updateAnnouncement, { isLoading: isUpdateLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useUpdateAnnouncementMutation,
-    params: { academicMediumId: (currentMedium as Medium)?.id },
-    options: {
-      skip: !(currentMedium as Medium)?.id,
-    },
   });
 
   const formik = useFormik({
@@ -45,15 +36,25 @@ export const useAnnouncementForm = ({
     validationSchema: schoolWiseValidationSchema(currentYear),
     onSubmit: async (values, { setSubmitting }) => {
       try {
+        if (!currentYear?.id) {
+          shikshaMitraToast.error({ message: 'Select an academic year first.' });
+          return;
+        }
         const payloadData = {
           id: initialValues?.id,
           title: values.title,
           description: values.description,
           body: values.description,
           message: values.description,
-          audience: values.audience.map((a) => a.value),
+          studentIds: values.audience
+            .filter((item) => item.kind === 'student')
+            .map((item) => item.value),
+          groupIds: values.audience
+            .filter((item) => item.kind === 'group')
+            .map((item) => item.value),
           type: values.type || [],
           importance_level: values.importance_level,
+          ...(values.priorityId ? { priorityId: values.priorityId } : {}),
           startDate: values.startDate ? dayjs(values.startDate).toISOString() : null,
           endDate: values.endDate ? dayjs(values.endDate).toISOString() : null,
           duration: Number(values.duration),
@@ -66,7 +67,7 @@ export const useAnnouncementForm = ({
 
         if (initialValues) {
           const payload = {
-            academicMediumId: (currentMedium as Medium).id,
+            academicYearId: currentYear.id,
             id: (initialValues as ISchoolWiseAnnouncement).id,
             data: payloadData,
           };
@@ -76,7 +77,7 @@ export const useAnnouncementForm = ({
           });
         } else {
           const payload = {
-            academicMediumId: (currentMedium as Medium).id,
+            academicYearId: currentYear.id,
             data: payloadData,
           };
           await addAnnouncement(payload).unwrap();

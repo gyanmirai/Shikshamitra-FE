@@ -1,10 +1,12 @@
 import type { Dayjs } from 'dayjs';
 import type { ReactNode } from 'react';
+import type { PriorityBadgeColor } from 'src/redux/communication/setting/catalogSettingsApi';
 
 import type { IImportanceLevel } from '../settings/ImportanceLevel/type';
 import type { IAnnouncementType } from '../settings/AnnouncementType/Components/type';
 
 export interface IAudience {
+  kind?: 'student' | 'group';
   name: ReactNode;
   color: string | undefined;
   value: string;
@@ -26,6 +28,8 @@ export interface ISchoolWiseAnnouncement {
   duration: string | number;
   attachment: File | null | string[];
   importance_level?: IImportanceLevel;
+  priorityId?: string | null;
+  priorityBadgeColor?: PriorityBadgeColor | null;
   link: string;
   active?: number;
   notification_preferences: string[];
@@ -41,7 +45,10 @@ export interface ISchoolWiseAnnouncementFormValues {
   description: string;
   type: IAnnouncementType[];
   audience: IAudience[];
+  id?: string;
   importance_level: IImportanceLevel | null;
+  priorityId?: string | null;
+  priorityBadgeColor?: PriorityBadgeColor | null;
   startDate: Dayjs | null;
   endDate: Dayjs | null;
   duration: number | string;

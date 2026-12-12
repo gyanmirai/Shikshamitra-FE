@@ -118,13 +118,14 @@ test.describe('Calendar group management UI', () => {
         timeout: 60_000,
       });
 
-      await page.getByRole('button', { name: /^Group$/i }).click();
-      await expect(page.getByRole('heading', { name: /Add Group/i })).toBeVisible({
+      await page.getByRole('button', { name: /^Add group$/i }).click();
+      const createDrawer = page.getByRole('dialog', { name: 'Add Group' });
+      await expect(createDrawer).toBeVisible({
         timeout: 30_000,
       });
 
       await page.getByTestId('calendar-group-name-input').locator('input').fill(groupName);
-      await page.getByRole('button', { name: /Save & Next/i }).click();
+      await createDrawer.getByRole('button', { name: 'Next', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Audience Builder' })).toBeVisible({
         timeout: 30_000,
       });
@@ -139,14 +140,15 @@ test.describe('Calendar group management UI', () => {
       });
       await expect(page.getByText(employeeSearch).last()).toBeVisible();
 
-      await page.getByRole('button', { name: /Save & Next/i }).click();
-      await expect(page.getByRole('button', { name: /^Create$/i })).toBeVisible({
+      await createDrawer.getByRole('button', { name: 'Next', exact: true }).click();
+      const submit = createDrawer.getByRole('button', { name: 'Submit', exact: true });
+      await expect(submit).toBeVisible({
         timeout: 30_000,
       });
       await expect(page.getByText(groupName)).toBeVisible();
       await expect(page.getByText('Employees')).toBeVisible();
 
-      await page.getByRole('button', { name: /^Create$/i }).click();
+      await submit.click();
 
       await expect
         .poll(
@@ -176,10 +178,11 @@ test.describe('Calendar group management UI', () => {
       await expect(createdRow).toContainText('1');
       await createdRow.getByTestId('table-action-edit').click();
 
-      await expect(page.getByRole('heading', { name: /Update Group/i })).toBeVisible({
+      const updateDrawer = page.getByRole('dialog', { name: 'Update Group' });
+      await expect(updateDrawer).toBeVisible({
         timeout: 30_000,
       });
-      await page.getByRole('button', { name: /Save & Next/i }).click();
+      await updateDrawer.getByRole('button', { name: 'Next', exact: true }).click();
       await expect(page.getByText(/Selected direct members \(1\)/i)).toBeVisible({
         timeout: 30_000,
       });

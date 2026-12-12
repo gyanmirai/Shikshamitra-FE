@@ -1,7 +1,9 @@
 'use client';
 
+import type { RootState } from 'src/redux/store';
 import type { TabComponentType } from 'src/screens/hr/leave-request';
 
+import { useSelector } from 'react-redux';
 import { Box, Card } from '@mui/material';
 
 import AnnouncementForm from './components/AnnouncementForm';
@@ -11,7 +13,7 @@ import AnnouncementBreadcrumbs from './components/AnnouncementBreadcrumbs';
 import AnnouncementActionDialogs from './components/AnnouncementActionDialogs';
 import SchoolManagementViewDetails from './components/SchoolWiseDetails/SchoolManagementViewDetails';
 
-const Announcement = (props: TabComponentType) => {
+const AnnouncementWorkspace = () => {
   const { state, dialogs, handlers } = useAnnouncementLogic();
 
   return (
@@ -70,6 +72,11 @@ const Announcement = (props: TabComponentType) => {
       />
     </Box>
   );
+};
+
+const Announcement = (_props: TabComponentType) => {
+  const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
+  return <AnnouncementWorkspace key={academicYearId} />;
 };
 
 export default Announcement;

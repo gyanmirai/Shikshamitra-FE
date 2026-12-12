@@ -16,6 +16,7 @@ export interface FeeHeadGroupHeaderProps {
   contentId?: string;
   headerId?: string;
   totalRefundInput: number;
+  totalRefundable: number;
   mode?: 'refund' | 'adjustment';
   selectedReceiptId?: string;
   selectedPayerKey?: string;
@@ -25,6 +26,7 @@ export interface FeeHeadGroupHeaderProps {
   isFullRefund?: boolean;
   onApplyInAllAmountChange?: (amount: number | string) => void;
   onApplyInAll?: () => void;
+  refundTotalAction?: React.ReactNode;
 }
 
 const FeeHeadGroupHeader: React.FC<FeeHeadGroupHeaderProps> = ({
@@ -34,6 +36,7 @@ const FeeHeadGroupHeader: React.FC<FeeHeadGroupHeaderProps> = ({
   contentId,
   headerId,
   totalRefundInput,
+  totalRefundable,
   mode = 'refund',
   selectedReceiptId,
   selectedPayerKey,
@@ -43,6 +46,7 @@ const FeeHeadGroupHeader: React.FC<FeeHeadGroupHeaderProps> = ({
   isFullRefund = false,
   onApplyInAllAmountChange,
   onApplyInAll,
+  refundTotalAction,
 }): React.ReactElement => {
   const isAdj = mode === 'adjustment';
   const summaryId = React.useId();
@@ -60,6 +64,8 @@ const FeeHeadGroupHeader: React.FC<FeeHeadGroupHeaderProps> = ({
   const isPartialSelected = selectedCount > 0 && !isAllSelected;
   const hasSelectable = selectableItems.length > 0;
   const hasSelectedMonths = selectedMonths.length > 0;
+  const showRefundSummary = !isAdj && hasSelectedMonths;
+  const showPerInstallment = !isAdj && !isFullRefund && (hasSelectedMonths || (isOpen && hasSelectable));
   const hasValidApplyAmount =
     String(applyInAllState.amount).trim() !== '' &&
     Number.isFinite(Number(applyInAllState.amount)) &&
@@ -130,9 +136,14 @@ const FeeHeadGroupHeader: React.FC<FeeHeadGroupHeaderProps> = ({
               minHeight: isAdj ? 44 : 40,
               py: 0.5,
               '@media (pointer: coarse)': { minHeight: 44 },
-              display: 'flex',
+              display: showRefundSummary ? 'grid' : 'flex',
               alignItems: 'center',
               gap: isAdj ? 2 : 1,
+              ...(showRefundSummary && {
+                gridTemplateColumns: { xs: 'minmax(0, 1fr) auto', md: 'minmax(0, 1fr) auto auto' },
+                columnGap: 2,
+                rowGap: 0.5,
+              }),
               textAlign: 'left',
               borderRadius: 1,
               '&:focus-visible': {
@@ -152,6 +163,7 @@ const FeeHeadGroupHeader: React.FC<FeeHeadGroupHeaderProps> = ({
             </Typography>
             <Box
               component="span"
+              id={showRefundSummary ? summaryId : undefined}
               sx={{
                 display: 'flex',
                 flexWrap: 'wrap',
@@ -159,31 +171,54 @@ const FeeHeadGroupHeader: React.FC<FeeHeadGroupHeaderProps> = ({
                 alignItems: 'center',
                 gap: isAdj ? 1 : 0.75,
                 minWidth: 0,
+                ...(showRefundSummary && {
+                  gridColumn: { xs: '1 / -1', md: 2 },
+                  gridRow: { xs: 2, md: 1 },
+                  justifyContent: { xs: 'flex-start', md: 'flex-end' },
+                }),
               }}
             >
-              <Typography
-                id={summaryId}
-                component="span"
-                variant={isAdj ? 'body2' : 'caption'}
-                color="text.secondary"
-                sx={isAdj ? { textAlign: 'right' } : undefined}
-              >
-                {isAdj && feeHead.totalAdjustable != null && (
-                  <Box
+              {showRefundSummary ? (
+                <>
+                  <Typography component="span" variant="body2" color="text.secondary">
+                    Selected: {selectedMonths.length} of {refundableItems.length} refundable
+                  </Typography>
+                  <Typography component="span" variant="body2" color="text.secondary">
+                    Max refundable: {formatNumber(totalRefundable, 'INR', { fractionDigits: 2 })}
+                  </Typography>
+                  <Typography
                     component="span"
-                    sx={{
-                      color: 'text.primary',
-                      fontWeight: 600,
-                      fontVariantNumeric: 'tabular-nums',
-                      whiteSpace: 'nowrap',
-                    }}
+                    variant="body2"
+                    sx={{ fontVariantNumeric: 'tabular-nums' }}
                   >
-                    {formatNumber(feeHead.totalAdjustable, 'INR', { fractionDigits: 2 })}
-                  </Box>
-                )}
-                {isAdj && feeHead.totalAdjustable != null && ' · '}
-                {refundableItems.length} {isAdj ? 'adjustable' : 'refundable'}
-              </Typography>
+                    Refund amount: {formatNumber(totalRefundInput, 'INR', { fractionDigits: 2 })}
+                  </Typography>
+                </>
+              ) : (
+                <Typography
+                  id={summaryId}
+                  component="span"
+                  variant={isAdj ? 'body2' : 'caption'}
+                  color="text.secondary"
+                  sx={isAdj ? { textAlign: 'right' } : undefined}
+                >
+                  {isAdj && feeHead.totalAdjustable != null && (
+                    <Box
+                      component="span"
+                      sx={{
+                        color: 'text.primary',
+                        fontWeight: 600,
+                        fontVariantNumeric: 'tabular-nums',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {formatNumber(feeHead.totalAdjustable, 'INR', { fractionDigits: 2 })}
+                    </Box>
+                  )}
+                  {isAdj && feeHead.totalAdjustable != null && ' · '}
+                  {refundableItems.length} {isAdj ? 'adjustable' : 'refundable'}
+                </Typography>
+              )}
               {refundableItems.length === 0 && (
                 <Chip
                   component="span"
@@ -193,29 +228,40 @@ const FeeHeadGroupHeader: React.FC<FeeHeadGroupHeaderProps> = ({
                   variant="soft"
                 />
               )}
-              {totalRefundInput > 0 && (
+              {isAdj && totalRefundInput > 0 && (
                 <Typography
                   component="span"
                   variant="body2"
                   sx={{ fontVariantNumeric: 'tabular-nums' }}
                 >
-                  {isAdj && 'Adjustment '}
-                  {formatNumber(totalRefundInput, 'INR', {
-                    fractionDigits: mode === 'adjustment' ? 2 : 0,
-                  })}
+                  Adjustment {formatNumber(totalRefundInput, 'INR', { fractionDigits: 2 })}
                 </Typography>
               )}
             </Box>
             <Iconify
               icon="mdi:chevron-down"
               width={isAdj ? 20 : 16}
-              sx={{ flexShrink: 0, transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
+              sx={{
+                flexShrink: 0,
+                ...(showRefundSummary && { gridColumn: { xs: 2, md: 3 }, gridRow: 1 }),
+                transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+              }}
             />
           </ButtonBase>
         </Box>
       </Box>
-      <Box sx={{ '&:not(:empty)': { py: 1 } }}>
-        {hasSelectedMonths && !isFullRefund && !isAdj && (
+      <Box
+        sx={{
+          display: 'flex',
+          flexDirection: { xs: 'column', sm: 'row' },
+          flexWrap: 'wrap',
+          justifyContent: 'flex-end',
+          alignItems: { sm: 'flex-start' },
+          gap: 2,
+          '&:not(:empty)': { py: 1 },
+        }}
+      >
+        {showPerInstallment && (
           <Box
             display="flex"
             alignItems="center"
@@ -231,6 +277,7 @@ const FeeHeadGroupHeader: React.FC<FeeHeadGroupHeaderProps> = ({
               size="small"
               label="Amount per installment"
               fullWidth
+              disabled={!hasSelectedMonths}
               name={`apply-amount-${feeHead.feeHeadId}`}
               roundToWholeRupees={false}
               decimalScale={2}
@@ -253,18 +300,21 @@ const FeeHeadGroupHeader: React.FC<FeeHeadGroupHeaderProps> = ({
             />
             <Tooltip
               title={
-                hasValidApplyAmount
-                  ? `Replace amounts for ${selectedMonths.length} selected installment${selectedMonths.length !== 1 ? 's' : ''}, up to each ${isAdj ? 'adjustable' : 'refundable'} balance`
-                  : 'Enter an amount first'
+                !hasSelectedMonths
+                  ? 'Select installments first'
+                  : hasValidApplyAmount
+                    ? `Replace amounts for ${selectedMonths.length} selected installment${selectedMonths.length !== 1 ? 's' : ''}, up to each refundable balance`
+                    : 'Enter an amount first'
               }
             >
               <span>
                 <Button
+                  type="button"
                   size="small"
                   variant="outlined"
                   color="inherit"
                   startIcon={<Iconify icon={GlobalIcons.approvedIcon} />}
-                  disabled={!hasValidApplyAmount}
+                  disabled={!hasSelectedMonths || !hasValidApplyAmount}
                   onClick={(e) => {
                     e.stopPropagation();
                     onApplyInAll?.();
@@ -276,6 +326,7 @@ const FeeHeadGroupHeader: React.FC<FeeHeadGroupHeaderProps> = ({
             </Tooltip>
           </Box>
         )}
+        {isOpen && hasSelectable && refundTotalAction}
       </Box>
     </Box>
   );

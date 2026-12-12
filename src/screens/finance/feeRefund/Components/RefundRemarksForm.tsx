@@ -76,7 +76,7 @@ const mapDtoToStudentFeeData = (dto: FeeRefundRequestDto): IStudentFeeData => ({
   medium: dto.educationMediumName ?? '',
   class: dto.standardName ?? '',
   division: dto.divisionName ?? '',
-  grNo: dto.studentGrNo != null ? String(dto.studentGrNo) : '',
+  grNo: String(dto.studentGrNumber ?? dto.studentGrNo ?? ''),
   rollNo: dto.studentRollNo != null ? String(dto.studentRollNo) : '',
   contactNo: dto.studentContactNo ?? '',
   totalPaidFees: dto.totalPaidAmount ?? 0,

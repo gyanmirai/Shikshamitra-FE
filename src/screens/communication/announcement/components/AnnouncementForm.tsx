@@ -10,6 +10,7 @@ import { useBoolean } from 'src/hooks/use-boolean';
 import React, { useMemo, useCallback } from 'react';
 import { Scrollbar } from 'src/components/scrollbar';
 import CustomTooltip from 'src/components/custom-tooltip';
+import { useCommunicationYearGuard } from 'src/screens/communication/hooks/use-communication-year-guard';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 import {
@@ -42,6 +43,7 @@ const AnnouncementForm: React.FC<ISchoolWiseAnnouncementFormProps> = ({
 
   // Custom hook extracting all form logic
   const { formik, isSubmitting } = useAnnouncementForm({ initialValues, isEdit, onClose });
+  const academicYearConfirmation = useCommunicationYearGuard(formik.dirty, isSubmitting);
 
   const handlePreview = useCallback(() => {
     formik.validateForm().then((errors) => {
@@ -127,6 +129,7 @@ const AnnouncementForm: React.FC<ISchoolWiseAnnouncementFormProps> = ({
 
   return (
     <>
+      {academicYearConfirmation}
       <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
         <FormikProvider value={formik}>
           <form onSubmit={formik.handleSubmit} style={{ height: '100%' }}>

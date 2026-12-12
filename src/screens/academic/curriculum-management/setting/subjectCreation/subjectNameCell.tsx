@@ -1,5 +1,6 @@
 import { Box, Stack, Typography } from '@mui/material';
 import CustomTooltip from 'src/components/custom-tooltip';
+import { TableNameColorIndicator } from 'src/components/customizabaleTable/components/TableNameColorIndicator';
 
 import type { ISubject } from './type';
 
@@ -15,17 +16,7 @@ const SubjectNameCell = ({ value, subject }: { value: string; subject: ISubject 
         minWidth: 0,
       }}
     >
-      <Box
-        component="span"
-        aria-hidden="true"
-        sx={{
-          width: 3,
-          height: 20,
-          flexShrink: 0,
-          borderRadius: 0.5,
-          bgcolor: subject.color || 'primary.main',
-        }}
-      />
+      <TableNameColorIndicator color={subject.color || 'primary.main'} />
 
       <Stack spacing={0.25} sx={{ flex: 1, minWidth: 0 }}>
         <Typography

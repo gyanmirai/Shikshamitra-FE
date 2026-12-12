@@ -1,29 +1,142 @@
-import React, { memo } from 'react';
+import type { RootState } from 'src/redux/store';
+
+import { useSelector } from 'react-redux';
 import { useFormikContext } from 'formik';
 import { Editor } from 'src/components/editor';
 import { useTheme } from '@mui/material/styles';
+import { skipToken } from '@reduxjs/toolkit/query';
 import FileUploader from 'src/components/custom-upload';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { CheckBox, CheckBoxOutlineBlank } from '@mui/icons-material';
+import React, { memo, useState, useEffect, useCallback } from 'react';
+import { priorityBadgeColors } from 'src/utils/communication-priority-colors';
+import { importanceValue } from 'src/redux/communication/communicationMappers';
 import { SubjectColorIndicator } from 'src/components/subject-color/SubejctColor';
 import { SectionCard } from 'src/screens/hr/employee/employee-form-fields/InformationFields';
 import { Box, Grid, Chip, Checkbox, TextField, Typography, Autocomplete } from '@mui/material';
+import CommunicationPrioritySelect from 'src/screens/communication/components/CommunicationPrioritySelect';
+import { useGetAnnouncementTypeOptionsQuery } from 'src/redux/communication/setting/announcementTypeSetting';
+import { useGetCommunicationGroupAudienceQuery, useGetCommunicationStudentAudienceQuery } from 'src/redux/communication/academic-audience-api';
+import {
+  type CommunicationPriorityOption,
+  useGetCommunicationPriorityOptionsQuery,
+} from 'src/redux/communication/setting/catalogSettingsApi';
 
-import type { ISchoolWiseAnnouncementFormValues } from '../../type';
+import type { IAudience, ISchoolWiseAnnouncementFormValues } from '../../type';
+import type { IAnnouncementType } from '../../../settings/AnnouncementType/Components/type';
 
-const options = [
-  { value: 'cricketGroup', label: 'Cricket Group' },
-  { value: 'mathLegendGroup', label: 'Math Legend Group' },
-  { value: 'scienceInnovators', label: 'Science Innovators' },
-  { value: 'literatureClub', label: 'Literature Club' },
-  { value: 'musicTeam', label: 'Music Team' },
-  { value: 'artCrew', label: 'Art Crew' },
-];
+function priorityFields(priority: CommunicationPriorityOption | null) {
+  return {
+    priorityId: priority?.id ?? null,
+    priorityBadgeColor: priority?.badgeColor ?? null,
+    importance_level: priority
+      ? {
+          levelName: priority.name,
+          description: priority.name,
+          color: priorityBadgeColors[priority.badgeColor ?? 'neutral'],
+        }
+      : null,
+  };
+}
 
 const BasicInformationSection = () => {
-  const { values, errors, touched, setFieldValue } =
+  const { values, errors, touched, setValues, setFieldValue, setFieldTouched, resetForm, dirty } =
     useFormikContext<ISchoolWiseAnnouncementFormValues>();
   const theme = useTheme();
+  const priorities = useGetCommunicationPriorityOptionsQuery();
+  const activePriorities = priorities.currentData;
+  const previousImportance = values.importance_level?.levelName;
+  const { id, priorityId } = values;
+  const priorityWasEdited = touched.priorityId;
+
+  const applyPriority = useCallback(
+    (priority: CommunicationPriorityOption | null) => {
+      if (!priority) setFieldTouched('priorityId', true, false);
+      setValues((current) => ({ ...current, ...priorityFields(priority) }));
+    },
+    [setFieldTouched, setValues]
+  );
+
+  const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
+  const [audienceSearch, setAudienceSearch] = useState('');
+  const [requestedAudienceSearch, setRequestedAudienceSearch] = useState('');
+  useEffect(() => {
+    const timeout = setTimeout(() => setRequestedAudienceSearch(audienceSearch.trim()), 250);
+    return () => clearTimeout(timeout);
+  }, [audienceSearch]);
+  const { currentData: studentAudience, isFetching: loadingAudience } =
+    useGetCommunicationStudentAudienceQuery(
+      academicYearId
+        ? { academicYearId, search: requestedAudienceSearch, maxResultCount: 25 }
+        : skipToken
+    );
+  const { currentData: groupAudience, isFetching: loadingGroups } = useGetCommunicationGroupAudienceQuery(
+    academicYearId ? { academicYearId, search: requestedAudienceSearch, maxResultCount: 25 } : skipToken
+  );
+  const audienceOptions: IAudience[] = [
+    ...(groupAudience?.items ?? [])
+
+      .map((group) => ({
+        kind: 'group' as const,
+        value: group.id,
+        label: group.name,
+        name: group.name,
+        color: undefined,
+      })),
+    ...(studentAudience?.items ?? []).map((student) => ({
+      kind: 'student' as const,
+      value: student.id,
+      label: student.grNumber ? `${student.name} (${student.grNumber})` : student.name,
+      name: student.name,
+      color: undefined,
+    })),
+  ];
+  const { currentData: announcementTypeData, isFetching: loadingTypes } =
+    useGetAnnouncementTypeOptionsQuery({ maxResultCount: 1000 });
+  const announcementTypes: (IAnnouncementType & { isActive?: boolean; isDefault?: boolean })[] =
+    announcementTypeData?.items ?? [];
+  const activeAnnouncementTypes = announcementTypes.filter((item) => item.isActive !== false);
+  const defaultType = activeAnnouncementTypes.find((item) => item.isDefault);
+  const selectedType = values.type[0];
+
+  const typeWasEdited = touched.type;
+  useEffect(() => {
+    const type = !id && !selectedType && !typeWasEdited ? defaultType : undefined;
+    const priority =
+      !priorityId && !priorityWasEdited
+        ? activePriorities?.find((item) =>
+            id
+              ? Boolean(previousImportance) &&
+                item.legacyLevel === importanceValue(previousImportance)
+              : item.isDefault
+          )
+        : undefined;
+
+    if (!type && !priority) return;
+
+    const withDefaults = (current: ISchoolWiseAnnouncementFormValues) => ({
+      ...current,
+      ...(type ? { type: [type] } : {}),
+      ...(priority ? priorityFields(priority) : {}),
+    });
+
+    if (dirty) setValues(withDefaults, false);
+    else resetForm({ values: withDefaults(values), touched });
+  }, [
+    activePriorities,
+    defaultType,
+    dirty,
+    id,
+    previousImportance,
+    priorityId,
+    priorityWasEdited,
+    resetForm,
+    selectedType,
+    setValues,
+    touched,
+    typeWasEdited,
+    values,
+  ]);
 
   return (
     <SectionCard title="Basic Information">
@@ -57,39 +170,15 @@ const BasicInformationSection = () => {
         <ShakingTextField error={!!(touched.type && errors.type)}>
           <Autocomplete
             fullWidth
-            multiple
-            filterSelectedOptions
-            options={[
-              { announcementType: 'Academic', description: 'Academic', color: '#d219b3ff' },
-              {
-                announcementType: 'Administrative',
-                description: 'Administrative',
-                color: '#FF9800',
-              },
-              {
-                announcementType: 'Extracurricular',
-                description: 'Extracurricular',
-                color: '#4CAF50',
-              },
-            ]}
-            isOptionEqualToValue={(option, value) =>
-              option.announcementType === value.announcementType
-            }
-            value={values.type}
-            onChange={(_, newValue) => setFieldValue('type', newValue)}
+            loading={loadingTypes}
+            options={activeAnnouncementTypes}
+            isOptionEqualToValue={(option, value) => option.id === value.id}
+            value={selectedType ?? null}
+            onChange={(_, newValue) => {
+              setFieldTouched('type', true, false);
+              setFieldValue('type', newValue ? [newValue] : []);
+            }}
             getOptionLabel={(option) => option.announcementType}
-            renderTags={(value, getTagProps) =>
-              value.map((option, index) => (
-                <Chip
-                  {...getTagProps({ index })}
-                  key={option.announcementType}
-                  label={option.description}
-                  size="small"
-                  color="default"
-                  variant="soft"
-                />
-              ))
-            }
             renderOption={(props, option) => (
               <Box component="li" {...props}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
@@ -123,7 +212,10 @@ const BasicInformationSection = () => {
           <Autocomplete
             multiple
             disableCloseOnSelect
-            options={options}
+            loading={loadingAudience || loadingGroups}
+            options={audienceOptions}
+            filterOptions={(rows) => rows}
+            onInputChange={(_, input) => setAudienceSearch(input)}
             getOptionLabel={(option) => option?.label || ''}
             value={values.audience}
             onChange={(_, newValue) => setFieldValue('audience', newValue)}
@@ -170,55 +262,25 @@ const BasicInformationSection = () => {
         </ShakingTextField>
       </Grid>
 
-      {/* Importance Level */}
+      {/* Priority */}
       <Grid size={{ xs: 12, md: 6, sm: 3 }}>
-        <ShakingTextField error={!!(touched.importance_level && errors.importance_level)}>
-          <Autocomplete
-            fullWidth
-            options={[
-              { levelName: 'normal', description: 'Normal', color: '#1976d2' },
-              { levelName: 'urgent', description: 'Urgent', color: '#FF5252' },
-              { levelName: 'critical', description: 'Critical', color: '#D32F2F' },
-            ]}
-            value={
-              [
-                { levelName: 'normal', description: 'Normal', color: '#1976d2' },
-                { levelName: 'urgent', description: 'Urgent', color: '#FF5252' },
-                { levelName: 'critical', description: 'Critical', color: '#D32F2F' },
-              ].find((opt) => opt.levelName === values?.importance_level?.levelName) || null
-            }
-            onChange={(_, newValue) =>
-              setFieldValue(
-                'importance_level',
-                newValue || { levelName: '', description: '', color: '' }
-              )
-            }
-            getOptionLabel={(option) => option.description}
-            renderOption={(props, option) => (
-              <Box component="li" {...props}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                  <SubjectColorIndicator color={option.color} />
-                  <Typography variant="caption" fontSize="13px">
-                    {option.description}
-                  </Typography>
-                </Box>
-              </Box>
-            )}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label="Importance Level"
-                size="small"
-                error={touched.importance_level && Boolean(errors.importance_level)}
-                helperText={
-                  touched.importance_level && errors.importance_level
-                    ? (errors.importance_level as string)
-                    : undefined
+        <CommunicationPrioritySelect
+          options={activePriorities ?? []}
+          value={
+            priorityId
+              ? {
+                  id: priorityId,
+                  name: previousImportance || 'Saved priority',
+                  badgeColor: values.priorityBadgeColor,
                 }
-              />
-            )}
-          />
-        </ShakingTextField>
+              : null
+          }
+          onChange={applyPriority}
+          onBlur={() => setFieldTouched('priorityId', true, false)}
+          loading={priorities.isFetching}
+          error={priorities.isError}
+          helperText={priorities.isError ? 'Could not load priorities.' : undefined}
+        />
       </Grid>
 
       {/* Description */}

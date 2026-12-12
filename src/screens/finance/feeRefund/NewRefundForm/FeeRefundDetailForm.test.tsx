@@ -38,11 +38,11 @@ vi.mock('src/components/custom-select', () => ({
 vi.mock('./FeeHeadRefundTable', async () => {
   const { useEffect } = await import('react');
   return {
-    default: function MockFeeHeadRefundTable({ onHasRecords }: any) {
+    default: function MockFeeHeadRefundTable({ onHasRecords, renderRefundHeader }: any) {
       useEffect(() => {
         onHasRecords(true);
       }, [onHasRecords]);
-      return null;
+      return renderRefundHeader(null);
     },
   };
 });

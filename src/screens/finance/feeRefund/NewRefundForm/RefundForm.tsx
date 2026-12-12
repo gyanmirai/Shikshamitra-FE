@@ -410,14 +410,14 @@ const FeeRefundFormComponent = ({
         chosen && chosen.studentId === values.studentId
           ? {
               studentName: values.studentName,
-              grNumber: chosen.grNo,
+              grNumber: (chosen.grNumber?.trim() || chosen.grNo) ?? undefined,
               rollNumber: chosen.rollNo,
               standardName: chosen.standardName,
               divisionName: chosen.divisionName,
             }
           : {
               studentName: values.studentName,
-              grNumber: saved?.studentGrNo ?? undefined,
+              grNumber: saved?.studentGrNumber ?? saved?.studentGrNo ?? undefined,
               rollNumber: saved?.studentRollNo ?? undefined,
               standardName: saved?.standardName || saved?.className || undefined,
               divisionName: saved?.divisionName ?? undefined,

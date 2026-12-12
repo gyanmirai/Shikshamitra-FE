@@ -80,7 +80,7 @@ function toRow(item: FeeRefundRequestDto, index: number): IStudentFeeData {
     class: item.standardName ?? '',
     division: item.divisionName ?? '',
     classDivision: `${item.standardName || '—'} / ${item.divisionName || '—'}`,
-    grNo: String(item.studentGrNo ?? ''),
+    grNo: String(item.studentGrNumber ?? item.studentGrNo ?? ''),
     rollNo: String(item.studentRollNo ?? ''),
     totalPaidFees: 0,
     totalPendingFees: 0,

@@ -36,7 +36,7 @@ export type CashDeposit = {
   bankLabel?: string;
 };
 export type CashExpense = { id: string; name: string; amount: number; paymentDate: string };
-export type CashExpenseRow = CashExpense & { sourceReference: string };
+export type CashExpenseRow = CashExpense & { sourceReference: string | null };
 export type CashManagementCriteria = {
   academicYearId: string;
   boardId?: string;

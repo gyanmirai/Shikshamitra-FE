@@ -1,6 +1,6 @@
 import { it, vi, expect, describe, beforeEach } from 'vitest';
 import { financePermissions } from 'src/constants/finance-menu';
-import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 
 import RefundForm from './RefundForm';
 
@@ -75,13 +75,17 @@ vi.mock('src/redux/finance/RefundManagement/feeRefundManage', () => ({
   usePreviewFeeRefundMutation: () => [mocks.preview, {}],
 }));
 vi.mock('./RefundGeneralInfoCard', () => ({
-  default: ({ formik, disabled }: any) => (
+  default: ({ formik, disabled, onStudentChange }: any) => (
     <div>
       <span>Student form ready</span>
       <button
         disabled={disabled}
         type="button"
-        onClick={() => formik.setFieldValue('studentId', 'student')}
+        onClick={() => {
+          formik.setFieldValue('studentId', 'student');
+          formik.setFieldValue('studentName', 'Synthetic student');
+          onStudentChange({ studentId: 'student', grNumber: 'GR-00029', grNo: null });
+        }}
       >
         Choose student
       </button>
@@ -460,6 +464,7 @@ describe('refund edit loading', () => {
     await waitFor(() => expect(mocks.preview).not.toHaveBeenCalled());
     expect(mocks.mutation).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Choose student' }));
     fireEvent.click(screen.getByRole('button', { name: 'Complete selected amounts' }));
     await waitFor(() => expect(submit).toBeEnabled());
     fireEvent.click(submit);
@@ -470,6 +475,8 @@ describe('refund edit loading', () => {
     expect(mocks.mutation).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog')).toHaveTextContent('Refund amount');
     expect(screen.getByRole('dialog')).not.toHaveTextContent('selected expense routing');
+    expect(screen.getByRole('dialog')).toHaveTextContent('GR-00029');
+    expect(within(screen.getByRole('dialog')).getByText('Cash', { exact: true })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Submit and pay cash' })).toBeEnabled();
     expect(screen.getByRole('dialog')).not.toHaveTextContent('payout is recorded separately');
   });

@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { useFormik } from 'formik';
+import { ValidationError } from 'yup';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { shikshaMitraToast } from 'src/components/toast';
@@ -10,6 +11,12 @@ import { DialogScrollContent } from 'src/components/customDialog';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
+import {
+  providerNameSchema,
+  normalizeSettingName,
+  formatSettingNameInput,
+  PROVIDER_NAME_MAX_LENGTH,
+} from 'src/screens/communication/settings/CommunicationSetting/validation';
 import {
   CommunicationChannelType,
   CommunicationProviderStatus,
@@ -46,11 +53,16 @@ import type { IProviderSettingFormProps, IProviderSettingFormValues } from '../t
 const enabledProvider = (values: IProviderSettingFormValues) =>
   values.isEnabled && values.status === CommunicationProviderStatus.Enabled;
 
-const validateProviderForm = (values: IProviderSettingFormValues) => {
+const validateProviderForm = (values: IProviderSettingFormValues, savedName?: string) => {
   const errors: Partial<Record<keyof IProviderSettingFormValues, string>> = {};
 
-  if (!values.providerName.trim()) {
-    errors.providerName = 'Provider name is required';
+  if (values.providerName !== savedName) {
+    try {
+      providerNameSchema.validateSync(values.providerName);
+    } catch (error) {
+      if (!(error instanceof ValidationError)) throw error;
+      errors.providerName = error.message;
+    }
   }
 
   if (values.dailyQuota && Number(values.dailyQuota) < 0) {
@@ -100,11 +112,15 @@ const DeliveryChannelForm: React.FC<IProviderSettingFormProps> = ({ onClose, edi
 
   const formik = useFormik<IProviderSettingFormValues>({
     initialValues: getProviderInitialValues(editData),
-    validate: validateProviderForm,
+    validate: (values) => validateProviderForm(values, editData?.providerName),
     enableReinitialize: true,
     onSubmit: async (values) => {
       try {
-        const data = mapProviderFormToPayload(values, editData);
+        const providerName =
+          values.providerName === editData?.providerName
+            ? values.providerName
+            : normalizeSettingName(values.providerName);
+        const data = mapProviderFormToPayload({ ...values, providerName }, editData);
 
         if (editData) {
           await updateProviderSetting({ id: editData.id, data }).unwrap();
@@ -160,9 +176,14 @@ const DeliveryChannelForm: React.FC<IProviderSettingFormProps> = ({ onClose, edi
                 fullWidth
                 label="Provider Name *"
                 name="providerName"
+                autoComplete="off"
                 size="small"
                 value={formik.values.providerName}
-                onChange={formik.handleChange}
+                onChange={(event) =>
+                  formik.setFieldValue('providerName', formatSettingNameInput(event.target.value))
+                }
+                onBlur={formik.handleBlur}
+                slotProps={{ htmlInput: { maxLength: PROVIDER_NAME_MAX_LENGTH } }}
                 error={formik.touched.providerName && Boolean(formik.errors.providerName)}
                 helperText={(formik.touched.providerName && formik.errors.providerName) ||
                   (formik.values.channel === CommunicationChannelType.WhatsApp && !metaWhatsApp

@@ -5,7 +5,6 @@ import type { INotification } from 'src/screens/communication/NotificationHistor
 import { Box } from '@mui/material';
 import React, { useCallback } from 'react';
 import CustomizableTable from 'src/components/customizabaleTable';
-import communicationData from 'src/json/communication/dummy-data/communicationData.json';
 
 import ViewNotificationDialog from './Components/ViewNotificationDialog';
 import { useSentNotificationTable } from './hooks/useSentNotificationTable';
@@ -20,7 +19,8 @@ import { useSentNotificationTableColumns } from './Components/SentNotificationTa
  */
 const SentNotificationTableView = () => {
   const {
-    // notificationData, // Note: Ready for API integration when JSON is replaced
+    notificationData,
+    isLoading,
     viewNotificationDialog,
     selectedNotification,
     setSelectedNotification,
@@ -59,7 +59,8 @@ const SentNotificationTableView = () => {
         tableId="sent-notification-table"
         noDataText="No Notifications Found"
         columns={columns}
-        data={communicationData?.sentNotificationData || []}
+        data={notificationData || []}
+        isLoading={isLoading}
       />
 
       <ViewNotificationDialog

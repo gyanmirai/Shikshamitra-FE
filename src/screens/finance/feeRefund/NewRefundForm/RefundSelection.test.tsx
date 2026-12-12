@@ -122,6 +122,58 @@ describe('refund receipt selection', () => {
     expect(otherReceipt).toBeDisabled();
   });
 
+  it('fills editable amounts across fee heads and replaces only the chosen head on a scoped apply', async () => {
+    const data = mocks.eligibility.currentData;
+    data.feeHeads.push({
+      feeHeadId: 'materials',
+      feeHeadName: 'Materials',
+      months: [
+        {
+          ...data.feeHeads[0].months[1],
+          dueFeeId: 'materials-due',
+          sourceAllocationId: 'materials-payment',
+        },
+      ],
+    });
+    render(<Request partial />);
+
+    fireEvent.change(screen.getByLabelText('Total refund amount across fee heads'), {
+      target: { value: '300.01' },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Distribute across fee heads' }));
+    });
+    expect(screen.getByLabelText('Selection total')).toHaveTextContent('3 installments · 300.01');
+    const header = screen.getByRole('button', { name: 'Collapse Examination fee' });
+    expect(header).toHaveTextContent('Selected: 2');
+    expect(header).toHaveTextContent('Max refundable: ₹ 400.00');
+    expect(header).toHaveTextContent('Refund amount: ₹ 200.00');
+
+    fireEvent.change(screen.getByLabelText('Total refund amount for Examination fee'), {
+      target: { value: '150.50' },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Distribute total for Examination fee' }));
+    });
+    fireEvent.click(header);
+    const collapsedHeader = screen.getByRole('button', { name: 'Expand Examination fee' });
+    expect(collapsedHeader).toHaveTextContent('Refund amount: ₹ 150.50');
+    fireEvent.click(collapsedHeader);
+    const payload = JSON.parse(screen.getByLabelText('Request payload').textContent!);
+    expect(payload.originalReceiptId).toBe('receipt-0');
+    expect(payload.lines).toHaveLength(3);
+    expect(payload.lines).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ sourceAllocationId: 'allocation-0', amount: 75.25 }),
+        expect.objectContaining({ sourceAllocationId: 'allocation-1', amount: 75.25 }),
+        expect.objectContaining({ sourceAllocationId: 'materials-payment', amount: 100.01 }),
+      ])
+    );
+    expect(
+      screen.getByRole('textbox', { name: 'Refund amount for December 2026 · FIN-0' })
+    ).toBeEnabled();
+  });
+
   it('locks other payment accounts across rows and groups until selected installments are cleared', async () => {
     const data = mocks.eligibility.currentData;
     data.receipts = [
@@ -203,7 +255,9 @@ describe('refund receipt selection', () => {
     const collapse = screen.getByRole('button', { name: 'Collapse Examination fee' });
     expect(collapse).toHaveAttribute('aria-expanded', 'true');
     expect(collapse).toHaveStyle({ minHeight: '40px' });
-    expect(collapse).toHaveAccessibleDescription('2 refundable');
+    expect(collapse).toHaveAccessibleDescription(
+      'Selected: 1 of 2 refundable Max refundable: ₹ 200.00 Refund amount: ₹ 0.00'
+    );
     fireEvent.change(
       screen.getByRole('textbox', { name: 'Refund amount for December 2026 · FIN-0' }),
       {
@@ -249,7 +303,9 @@ describe('refund receipt selection', () => {
     );
     expect(screen.getByRole('checkbox', { name: 'Select December 2026 · FIN-0' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Select June 2026 · FIN-1' })).toBeChecked();
-    expect(screen.getByText('2 refundable')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Collapse Examination fee' })).toHaveTextContent(
+      'Selected: 2'
+    );
     const payload = JSON.parse(screen.getByLabelText('Request payload').textContent!);
     expect(payload.originalReceiptId).toBe('receipt-0');
     expect(payload.lines).toEqual([
@@ -651,15 +707,20 @@ describe('refund receipt selection', () => {
     months[1].sourceReceiptId = 'receipt-0';
     months[1].refundable = 75;
     render(<Request partial />);
+    const amount = screen.getByRole('textbox', {
+      name: 'Amount for selected installments in Examination fee',
+    });
+    const apply = screen.getByRole('button', { name: 'Apply' });
+    expect(amount).toBeVisible();
+    expect(amount).toBeDisabled();
+    expect(apply).toBeDisabled();
+
     fireEvent.click(
       screen.getByRole('checkbox', {
         name: 'Select refundable installments for Examination fee',
       })
     );
-    const amount = screen.getByRole('textbox', {
-      name: 'Amount for selected installments in Examination fee',
-    });
-    const apply = screen.getByRole('button', { name: 'Apply' });
+    expect(amount).toBeEnabled();
     expect(apply).toBeDisabled();
     fireEvent.change(amount, { target: { value: '100.25' } });
     fireEvent.click(apply);

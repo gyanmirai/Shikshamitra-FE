@@ -3,6 +3,7 @@
 import { Box } from '@mui/material';
 import React, { memo, useRef, useEffect } from 'react';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
+import { useCommunicationYearGuard } from 'src/screens/communication/hooks/use-communication-year-guard';
 
 interface NotificationStepContentProps {
   formik: any;
@@ -34,6 +35,7 @@ const NotificationStepContent = memo(
     stepTwoData,
     stepThreeData,
   }: NotificationStepContentProps) => {
+    const academicYearConfirmation = useCommunicationYearGuard(formik.dirty, formik.isSubmitting);
     const initializedStepsRef = useRef<Record<number, boolean>>({});
 
     useEffect(() => {
@@ -65,6 +67,7 @@ const NotificationStepContent = memo(
 
     return (
       <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
+        {academicYearConfirmation}
         <Box p={2}>
           <StepComponent formik={formik} />
         </Box>

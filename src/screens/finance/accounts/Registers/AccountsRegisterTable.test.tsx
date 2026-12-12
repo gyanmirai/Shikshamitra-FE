@@ -195,18 +195,19 @@ describe('Accounts register table', () => {
     state.saveExport.mockClear();
   });
 
-  it('filters expenses by payment method before pagination, including cash', () => {
-    render(<AccountsRegister direction="expense" />);
-    fireEvent.click(screen.getByText('Next page'));
-    fireEvent.change(screen.getByRole('combobox', { name: 'Payment method' }), {
-      target: { value: String(PaymentMethod.CASH) },
-    });
-    expect(state.params).toMatchObject({ paymentMethod: PaymentMethod.CASH, page: 1 });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Payment method' }), {
-      target: { value: 'all' },
-    });
-    expect(state.params.paymentMethod).toBeUndefined();
-  });
+  it.each(['income', 'expense'] as const)(
+    'filters %s by payment method before pagination, including cash',
+    (direction) => {
+      render(<AccountsRegister direction={direction} />);
+      const filter = screen.getByRole('combobox', { name: 'Payment method' });
+      expect(filter).toHaveValue('all');
+      fireEvent.click(screen.getByText('Next page'));
+      fireEvent.change(filter, { target: { value: String(PaymentMethod.CASH) } });
+      expect(state.params).toMatchObject({ direction, paymentMethod: PaymentMethod.CASH, page: 1 });
+      fireEvent.change(filter, { target: { value: 'all' } });
+      expect(state.params.paymentMethod).toBeUndefined();
+    }
+  );
 
   it('labels the loaded-page income export as Export', () => {
     state.income = true;

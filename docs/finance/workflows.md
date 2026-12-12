@@ -163,8 +163,18 @@ Fee-head installments use embedded `CustomizableTable` instances inside separate
 of selection and preserves entered amounts; invalid installments reopen their section on submission.
 Radio buttons and checkboxes inherit the configured project theme. All installments remain visible
 without pagination, with no colored left stripe.
-The existing one-receipt selection, decimal amounts, per-line caps, bulk Apply and refund-policy
-validation remain owned by the refund workflow. The fixed footer keeps Cancel and Submit reachable.
+For a partial refund, enter a **Total refund amount** in a fee head and choose **Distribute total**
+to replace the installment amounts for that head. Use **Total refund amount across fee heads**
+and **Distribute across fee heads** beside **Refund type** to replace the amounts across all eligible
+heads in the request. After you select installments, the fee-head header shows the selected count,
+the maximum refundable amount for that selection, and the entered refund amount.
+Both actions split the amount evenly across eligible installments, redistribute any share above an
+installment's refundable balance, and select the rows that receive money. When sources span more
+than one payment account, select an installment from the intended account first. The form retains
+receipt restrictions, supports edits to individual amounts, and sends the same allocation lines for
+server policy validation. In an expanded fee head, **Amount per installment** and **Apply** appear
+beside the fee-head total and become available after you select installments. Apply sets one amount
+on each checked installment up to its refundable balance. The fixed footer keeps Cancel and Submit reachable.
 
 ## Copy policies, refund details and Demand Draft dates
 

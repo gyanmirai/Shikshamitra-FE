@@ -33,6 +33,7 @@ export interface FeeHeadGroupProps {
   applyInAllState?: { amount: number | string };
   onApplyInAllAmountChange?: (amount: number | string) => void;
   onApplyInAll?: () => void;
+  refundTotalAction?: React.ReactNode;
 }
 
 const FeeHeadGroup: React.FC<FeeHeadGroupProps> = ({
@@ -48,6 +49,7 @@ const FeeHeadGroup: React.FC<FeeHeadGroupProps> = ({
   applyInAllState = { amount: '' },
   onApplyInAllAmountChange,
   onApplyInAll,
+  refundTotalAction,
 }): React.ReactElement => {
   const contentId = useId();
   const headerId = useId();
@@ -267,6 +269,7 @@ const FeeHeadGroup: React.FC<FeeHeadGroupProps> = ({
             contentId={contentId}
             headerId={headerId}
             totalRefundInput={totalRefundInput}
+            totalRefundable={totalRefundable}
             mode={mode}
             selectedReceiptId={selectedReceiptId}
             selectedPayerKey={selectedPayerKey}
@@ -276,6 +279,7 @@ const FeeHeadGroup: React.FC<FeeHeadGroupProps> = ({
             applyInAllState={applyInAllState}
             onApplyInAllAmountChange={onApplyInAllAmountChange}
             onApplyInAll={onApplyInAll}
+            refundTotalAction={refundTotalAction}
           />
         }
         content={
@@ -312,7 +316,7 @@ const FeeHeadGroup: React.FC<FeeHeadGroupProps> = ({
                 onClick: () => onToggleMonth(row.month, row.dueFeeId),
               })}
             />
-            {selectedMonths.length > 0 && (
+            {isAdj && selectedMonths.length > 0 && (
               <Stack
                 direction="row"
                 spacing={2}
@@ -325,13 +329,11 @@ const FeeHeadGroup: React.FC<FeeHeadGroupProps> = ({
                   Selected: {selectedMonths.length} month{selectedMonths.length !== 1 ? 's' : ''}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                  {isAdj ? 'Max adjustable' : 'Max refundable'}:{' '}
-                  {formatNumber(totalRefundable, 'INR', { fractionDigits: isAdj ? 2 : 0 })}
+                  Max adjustable: {formatNumber(totalRefundable, 'INR', { fractionDigits: 2 })}
                 </Typography>
                 {totalRefundInput > 0 && (
                   <Typography variant="body2">
-                    {isAdj ? 'Adjustment' : 'Refund'}:{' '}
-                    {formatNumber(totalRefundInput, 'INR', { fractionDigits: isAdj ? 2 : 0 })}
+                    Adjustment: {formatNumber(totalRefundInput, 'INR', { fractionDigits: 2 })}
                   </Typography>
                 )}
               </Stack>

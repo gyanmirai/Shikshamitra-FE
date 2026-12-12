@@ -151,7 +151,7 @@ function RegisterContent({
     month: month === 'all' ? undefined : Number(month.slice(5)),
     year: month === 'all' ? undefined : Number(month.slice(0, 4)),
     categoryId: category === 'all' ? undefined : category,
-    paymentMethod: income || paymentMethod === 'all' ? undefined : paymentMethod,
+    paymentMethod: paymentMethod === 'all' ? undefined : paymentMethod,
     search: search || undefined,
     filters: serializeFinanceTableFilters(columnFilters),
     sortBy: sorts[0]?.column,
@@ -420,19 +420,17 @@ function RegisterContent({
               }}
             />
           </Box>
-          {!income && (
-            <Box sx={{ width: { xs: '100%', sm: 260 } }}>
-              <CustomSelect
-                label="Payment method"
-                value={paymentMethod}
-                options={paymentMethodOptions}
-                onChange={(value) => {
-                  setPaymentMethod(value === 'all' ? 'all' : (Number(value) as PaymentMethod));
-                  setPage(1);
-                }}
-              />
-            </Box>
-          )}
+          <Box sx={{ width: { xs: '100%', sm: 260 } }}>
+            <CustomSelect
+              label="Payment method"
+              value={paymentMethod}
+              options={paymentMethodOptions}
+              onChange={(value) => {
+                setPaymentMethod(value === 'all' ? 'all' : (Number(value) as PaymentMethod));
+                setPage(1);
+              }}
+            />
+          </Box>
           {canAdd && (
             <Box sx={{ display: 'flex', justifyContent: 'flex-end', ml: 'auto' }}>
               <Button
