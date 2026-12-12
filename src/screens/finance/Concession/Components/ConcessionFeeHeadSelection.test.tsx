@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { it, vi, expect, describe } from 'vitest';
 import { render, screen, within, fireEvent } from '@testing-library/react';
 
@@ -10,7 +9,6 @@ vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 
 describe('fee-head installment selection', () => {
   function Workspace({ loading = false, empty = false, unavailable = false, noSelection = false }) {
-    const [selectedIds, setSelectedIds] = useState(noSelection ? [] : ['tuition']);
     return (
       <ConcessionRequestWorkspace
         policyFields={<span>Policy fields</span>}
@@ -23,12 +21,9 @@ describe('fee-head installment selection', () => {
               ]
         }
         installments={context.eligibleDueFees}
-        selectedIds={selectedIds}
-        onToggle={(id) =>
-          setSelectedIds((ids) =>
-            ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id]
-          )
-        }
+        policyFixed
+        selectedIds={noSelection || empty ? [] : ['tuition']}
+        onToggle={vi.fn()}
         preview={unavailable ? null : preview}
         loading={loading}
         documents={<span>Upload supporting evidence</span>}
@@ -57,7 +52,7 @@ describe('fee-head installment selection', () => {
     expect(inspect).not.toHaveAccessibleDescription('Included');
     expect(selectedFee).toHaveAccessibleDescription('Included');
     expect(within(summary).getByText(/4,600/)).toBeVisible();
-    expect(within(details).getByRole('button', { name: 'Include fee' })).toBeVisible();
+    expect(within(details).queryByRole('button', { name: 'Include fee' })).not.toBeInTheDocument();
   });
 
   it('collapses the inline breakdown without changing fee selection', () => {
@@ -81,17 +76,16 @@ describe('fee-head installment selection', () => {
     fireEvent.click(fee);
     expect(fees.getByRole('region', { name: 'General school fees' })).toBeVisible();
     expect(fee).not.toHaveAccessibleDescription('Included');
-    fireEvent.click(fees.getByRole('button', { name: 'Include fee' }));
-    expect(fee).toHaveAccessibleDescription('Included');
+    expect(fees.queryByRole('button', { name: 'Include fee' })).not.toBeInTheDocument();
   });
 
-  it('updates selection independently and names the document blocking submission', () => {
+  it('shows included fees and supporting evidence alongside the read-only breakdown', () => {
     render(<Workspace />);
-    fireEvent.click(screen.getByRole('button', { name: 'Remove fee' }));
-    expect(screen.getByRole('button', { name: 'School tuition' })).not.toHaveAccessibleDescription(
+    expect(screen.queryByRole('button', { name: 'Remove fee' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'School tuition' })).toHaveAccessibleDescription(
       'Included'
     );
-    expect(screen.getByText('0 selected fees')).toBeVisible();
+    expect(screen.getByText('1 included fee')).toBeVisible();
     expect(screen.queryByText('Required', { exact: true })).not.toBeInTheDocument();
     expect(screen.getByText('Upload supporting evidence')).toBeVisible();
   });
@@ -108,6 +102,7 @@ describe('fee-head installment selection', () => {
     expect(screen.getByText('No eligible fees')).toBeVisible();
     expect(screen.queryByRole('list', { name: 'Eligible fee heads' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Fee Summary' })).toBeVisible();
+    expect(screen.queryByText('Select a fee to see its impact here.')).not.toBeInTheDocument();
   });
   it.each([
     ['Jun 2026', 2026, 'Jun 2026'],

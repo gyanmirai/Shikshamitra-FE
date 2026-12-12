@@ -140,13 +140,30 @@ export function AdmissionFeeSelectionEditor({
   });
   const { resetForm, dirty } = formik;
   const currentStructureId = formik.values.structureId;
+  const availableCandidates = candidates.currentData;
+  const preferredStructureId = (
+    availableCandidates?.find((item) => item.isClassDefault) ??
+    (availableCandidates?.length === 1 ? availableCandidates[0] : undefined)
+  )?.structureId;
   useEffect(() => {
-    if (!currentStructureId && !dirty && candidates.currentData?.length === 1) {
-      resetForm({
-        values: { ...formik.initialValues, structureId: candidates.currentData[0].structureId },
-      });
+    if (
+      !currentStructureId &&
+      !dirty &&
+      !candidates.isFetching &&
+      !candidates.isError &&
+      preferredStructureId
+    ) {
+      resetForm({ values: { ...formik.initialValues, structureId: preferredStructureId } });
     }
-  }, [candidates.currentData, currentStructureId, dirty, resetForm, formik.initialValues]);
+  }, [
+    candidates.isError,
+    candidates.isFetching,
+    currentStructureId,
+    dirty,
+    formik.initialValues,
+    preferredStructureId,
+    resetForm,
+  ]);
   const chosen = candidates.currentData?.find(
     (item) => item.structureId === formik.values.structureId
   );

@@ -5,6 +5,8 @@ import type {
 } from 'src/redux/finance/ConcessionManagement/types';
 
 import { financePaymentNameSchema, isFinancePaymentNameField } from 'src/utils/finance-name';
+import { concessionRequestErrorMessage } from 'src/utils/concession-request-error';
+import { isApiProblemCodeMessage } from 'src/utils/api-problem-details';
 
 import { getAllowedRefundMethodOptions } from '../../feeRefund/NewRefundForm/refundPayoutMethods';
 import {
@@ -24,6 +26,15 @@ export const emptyConcessionRefundPayment: ConcessionRefundPaymentDraft = {
 
 export const requiresConcessionRefundPayment = (impact?: ConcessionRefundImpact | null) =>
   Boolean(impact?.autoCreateRefund && (impact.refundRequestAmount ?? 0) > 0);
+
+export function getConcessionRefundBlockerMessage(blocker?: string | null) {
+  const message = blocker?.trim();
+  if (!message || !isApiProblemCodeMessage(message)) return message;
+  return (
+    concessionRequestErrorMessage(message) ||
+    'The refund could not be prepared. Reopen the approval preview and review the fee receipts and refunds.'
+  );
+}
 
 export const getConcessionRefundMethodOptions = (impact: ConcessionRefundImpact) =>
   getAllowedRefundMethodOptions(impact.allowedRefundMethods).filter(
@@ -91,6 +102,7 @@ export const requiresFreshConcessionApproval = (errorCode?: string | null) =>
   errorCode === 'Finance:Concession:010020' ||
   errorCode === 'Finance:Concession:010030' ||
   errorCode === 'Finance:Concession:010034' ||
+  errorCode === 'Finance:Concession:010038' ||
   errorCode === 'Finance:Concession:030003';
 
 export function isConcessionApprovalOutcomeUnknown(error: unknown) {

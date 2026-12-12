@@ -24,12 +24,16 @@ const MESSAGES: Record<string, string> = {
     'The saved concession configuration snapshot is invalid. Reopen the request and review its policy and fee selection.',
   'Finance:Concession:010028':
     'A supporting document upload has expired. Upload the affected document again before saving.',
+  'Finance:Concession:010030':
+    'There is not enough settled payment available for the selected installments to cover this refund. Review the fee receipts and any pending or completed refunds, then reopen the approval preview.',
   'Finance:Concession:010032':
     'Concession amount must be a whole rupee. Enter ₹1 or more for the affected installment.',
   'Finance:Concession:010033':
     'This change is unavailable in the concession request’s current status.',
   'Finance:Concession:010034':
     'This student already has an approved benefit for this concession type in this academic year. Another benefit cannot be requested or approved.',
+  'Finance:Concession:010038':
+    'A payment for the selected installments is awaiting verification. Once it has cleared, verify it in Finance → Accounts → Reconciliation, then reopen the approval preview.',
   'Finance:Concession:020002':
     'The selected student is not available in this academic context. Refresh the student selection.',
   'Finance:Concession:020003':

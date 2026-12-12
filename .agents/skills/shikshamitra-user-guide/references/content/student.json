@@ -1627,9 +1627,9 @@
           "location": "Student › Admissions › Pipeline",
           "access": "Access to change the Payment stage and a published Finance structure for the application’s academic scope.",
           "steps": [
-            "Open Payment and choose Select Fee Structure. If the case has a selection that you can edit, choose Change Fee Structure.",
-            "Choose the structure for the applicant’s class and review the mandatory and optional fee heads.",
-            "Save the selection. Use Refresh payment when you need the latest payment information."
+            "Open Payment. The fee editor opens automatically when the stage is editable and no selection has been saved. To edit a saved selection, choose Change Fee Structure if available.",
+            "Review the preselected class default, or choose another eligible structure. Review the mandatory and optional fee heads.",
+            "Choose Confirm Fee Structure to save the selection. Use Refresh payment when you need the latest payment information."
           ],
           "result": "The selected structure is saved to the case. Finance prepares dues when collection is explicitly started.",
           "help": "If no structure appears, verify the applicant’s academic year, Board, Medium and Class with your Finance team. A confirmed payment can lock the fee selection.",
@@ -1674,9 +1674,9 @@
             "title": "Review a structure with an optional activity fee",
             "scenario": "A published demo structure includes mandatory tuition and a separate optional activity fee.",
             "steps": [
-              "Open Select Fee Structure and choose the published structure for the applicant’s class.",
+              "Open Payment and review the preselected structure, or choose the published demo structure.",
               "Review Mandatory Fee Heads. Select the activity fee under Optional Fee Heads only if it applies.",
-              "Save the selection and review it in Payment."
+              "Choose Confirm Fee Structure and review the saved selection in Payment."
             ],
             "result": "The selected fee heads are saved to the case. Collection remains a separate Finance action."
           }
