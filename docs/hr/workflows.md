@@ -513,13 +513,14 @@ Catalogue load failures are distinct from successful empty results, and denied s
 Late responses for superseded inputs are ignored, calculation errors remain inline, and the preview expires after 30 minutes.
 Salary preview shows full-month gross, employee deductions, take-home pay, and cost to school.
 The earning, deduction, and employer contribution lines give the basis and rate or rule, including applicable caps, exemptions, and rounding.
+The totals and individual lines also show their share of the entered monthly salary or CTC.
 The sample does not establish universal employee eligibility.
 Basic Information explains that the new version applies to future salary setups while existing employees remain pinned to their saved version.
 Template formulas override component-master formulas only when the template generates an employee salary structure.
 Add or remove the provident fund deduction to include or exclude PF in the template sample.
 Choose its Default PF rule in Statutory Defaults when the deduction is present.
 School-level PF management and staff enrollment still determine staff applicability.
-New templates default to Monthly cost to school (CTC); the backend derives the corresponding protection target.
+Monthly cost to school (CTC) appears first as Recommended and is selected by default on new templates.
 One salary-basis selector determines the target and amount label; the backend derives the protection policy.
 Viewing or closing this help preserves the draft and preview, including in read-only mode.
 Fixed and percentage formulas keep an editable empty numeric value, while remainder and statutory formulas explicitly show that their value is calculated automatically.

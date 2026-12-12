@@ -194,13 +194,19 @@ export const useCreateSalaryTemplateMutation = () => [
 export const useUpdateSalaryTemplateMutation = useCreateSalaryTemplateMutation;
 function templatePreview(input: {
   monthlyAmount: number;
+  salaryBasis: 'GROSS' | 'EMPLOYER_COST';
   pfApplicable: boolean;
   pfRuleId?: string | null;
 }) {
-  const grossSalary = input.monthlyAmount;
+  const applyPf = input.pfApplicable && input.pfRuleId === 'pf';
+  const estimatedGross = input.monthlyAmount / 1.096;
+  const grossSalary =
+    input.salaryBasis === 'EMPLOYER_COST' && applyPf
+      ? input.monthlyAmount - Math.round(Math.min(estimatedGross * 0.8, 15000) * 0.12)
+      : input.monthlyAmount;
   const basic = grossSalary * 0.8;
   const pfBasis = Math.min(basic, 15000);
-  const pf = input.pfApplicable && input.pfRuleId === 'pf' ? Math.round(pfBasis * 0.12) : 0;
+  const pf = applyPf ? Math.round(pfBasis * 0.12) : 0;
   const tax = grossSalary > 12000 ? 200 : 0;
   const pfDetail = {
     basisAmount: pfBasis,
@@ -211,6 +217,7 @@ function templatePreview(input: {
   };
 
   return {
+    quotedMonthlyAmount: input.monthlyAmount,
     grossSalary,
     totalDeductions: pf + tax,
     netSalary: grossSalary - pf - tax,

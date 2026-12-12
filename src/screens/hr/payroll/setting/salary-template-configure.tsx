@@ -131,6 +131,7 @@ export default function SalaryTemplateConfigure({
               </Grid>
               <Grid size={{ xs: 12 }}>
                 <SalaryBasisChoice
+                  recommendCtc
                   label="Default salary basis"
                   value={formik.values.defaultSalaryBasis}
                   disabled={readOnly}

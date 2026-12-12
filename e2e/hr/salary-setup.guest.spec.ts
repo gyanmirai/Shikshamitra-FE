@@ -85,6 +85,8 @@ test('template basis choices invalidate the server preview and settings explain 
 }) => {
   await page.goto('/?view=template');
   const basis = page.getByRole('radiogroup', { name: 'Default salary basis' });
+  await expect(basis.getByRole('radio').first()).toHaveAccessibleName(/^Monthly cost to school/);
+  await expect(basis.getByText('Recommended', { exact: true })).toBeVisible();
   await expect(basis.getByRole('radio', { name: /^Monthly cost to school/ })).toBeChecked();
   await page.getByRole('button', { name: 'Preview salary', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Save Changes', exact: true })).toBeEnabled();
@@ -123,17 +125,38 @@ test('template preview explains the amounts and follows the PF deduction', async
   await page.getByRole('textbox', { name: 'Monthly salary', exact: true }).fill('20000');
   await page.getByRole('button', { name: 'Preview salary', exact: true }).click();
   const breakdown = page.getByRole('region', { name: 'Salary calculation breakdown' });
+  const totals = page.getByRole('region', { name: 'Monthly salary preview results' });
   await expect(breakdown.getByText(/80% of gross salary .*20,000/)).toBeVisible();
   await expect(breakdown.getByText(/12% of capped PF wages .*15,000/)).toHaveCount(2);
   await expect(breakdown.getByText(/Wage cap .*15,000 applied/)).toHaveCount(2);
   await expect(breakdown.getByText(/Tax slab.*12,000\.01/)).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Monthly salary preview results' })).toBeFocused();
+  await expect(totals).toBeFocused();
+  await expect(totals.getByText('109% of monthly salary', { exact: true })).toBeVisible();
+  await expect(breakdown.getByText('9% of monthly salary', { exact: true })).toHaveCount(2);
+
+  await page.getByRole('radio', { name: /^Monthly cost to school/ }).check();
+  await expect(breakdown).toHaveCount(0);
+  await page
+    .getByRole('textbox', { name: 'Monthly cost to school (CTC)', exact: true })
+    .fill('21800');
+  const refresh = page.getByRole('button', { name: 'Refresh preview', exact: true });
+  await refresh.click();
+  await expect(totals.getByText('91.74% of CTC', { exact: true })).toBeVisible();
+  await expect(totals.getByText('100% of CTC', { exact: true })).toBeVisible();
+  await expect(breakdown.getByText('8.26% of CTC', { exact: true })).toHaveCount(2);
+  await expect(breakdown.getByText(/12% of capped PF wages/)).toHaveCount(2);
 
   const checkWidth = async (width: number) => {
     await page.setViewportSize({ width, height: 900 });
     await expect
       .poll(() => breakdown.evaluate((node) => node.scrollWidth <= node.clientWidth))
       .toBe(true);
+    const rightInset = await refresh.evaluate((button) => {
+      const right = button.closest('section')?.getBoundingClientRect().right ?? 0;
+      return right - button.getBoundingClientRect().right;
+    });
+    expect(rightInset).toBeGreaterThan(0);
+    expect(rightInset).toBeLessThanOrEqual(24);
   };
   await checkWidth(1440);
   await checkWidth(768);

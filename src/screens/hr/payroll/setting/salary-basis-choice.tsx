@@ -3,6 +3,7 @@ import type { SalaryBasis } from 'src/redux/hr/salary-template-api';
 import { useId } from 'react';
 import {
   Box,
+  Chip,
   Radio,
   FormLabel,
   RadioGroup,
@@ -30,13 +31,16 @@ export default function SalaryBasisChoice({
   onChange,
   disabled = false,
   label = 'Amount basis',
+  recommendCtc = false,
 }: {
   value: SalaryBasis;
   onChange: (value: SalaryBasis) => void;
   disabled?: boolean;
   label?: string;
+  recommendCtc?: boolean;
 }) {
   const labelId = useId();
+  const orderedChoices = recommendCtc ? [...choices].reverse() : choices;
   return (
     <FormControl fullWidth disabled={disabled}>
       <FormLabel id={labelId} sx={{ typography: 'body2', mb: 1 }}>
@@ -52,7 +56,7 @@ export default function SalaryBasisChoice({
           gap: 1.5,
         }}
       >
-        {choices.map((choice) => (
+        {orderedChoices.map((choice) => (
           <FormControlLabel
             key={choice.value}
             value={choice.value}
@@ -60,7 +64,14 @@ export default function SalaryBasisChoice({
             control={<Radio size="small" />}
             label={
               <Box sx={{ py: 1.5, pr: 1.5 }}>
-                <Typography variant="subtitle2">{choice.title}</Typography>
+                <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.5 }}>
+                  <Typography component="span" variant="subtitle2">
+                    {choice.title}
+                  </Typography>
+                  {recommendCtc && choice.value === 'EMPLOYER_COST' && (
+                    <Chip label="Recommended" size="small" variant="outlined" />
+                  )}
+                </Box>
                 <Typography variant="caption" color="text.secondary">
                   {choice.description}
                 </Typography>

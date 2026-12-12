@@ -38,7 +38,9 @@ function describeLine(line: CalculatedSalaryLine) {
 
   const notes = [];
   if (detail.wageCeilingApplied != null) {
-    notes.push(`Wage cap ${formatPayrollCurrency(detail.wageCeilingApplied)} applied to ${detail.basisName}`);
+    notes.push(
+      `Wage cap ${formatPayrollCurrency(detail.wageCeilingApplied)} applied to ${detail.basisName}`
+    );
   }
   if (detail.treatment === 'NEAREST_RUPEE') notes.push('Rounded to the nearest rupee');
   if (detail.treatment === 'ROUND_UP_TO_RUPEE') notes.push('Rounded up to whole rupees');
@@ -51,8 +53,10 @@ function describeLine(line: CalculatedSalaryLine) {
 
 export function SalaryTemplatePreviewBreakdown({
   calculation,
+  formatShare,
 }: {
   calculation: SalaryTemplateCalculation;
+  formatShare?: (amount: number) => string;
 }) {
   const groups = [
     { title: 'Regular Earnings', lines: calculation.earnings },
@@ -105,21 +109,46 @@ export function SalaryTemplatePreviewBreakdown({
                 const { formula, note } = describeLine(line);
                 return (
                   <Box component="li" key={line.code} sx={{ py: 1.25, overflowWrap: 'anywhere' }}>
-                    <Box display="flex" justifyContent="space-between" gap={1.5}>
-                      <Typography component="span" variant="subtitle2">{line.name}</Typography>
-                      <Typography
-                        component="span"
-                        variant="subtitle2"
-                        sx={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}
-                      >
+                    <Box
+                      sx={{
+                        display: 'grid',
+                        gridTemplateColumns: 'minmax(0, 1fr) auto',
+                        columnGap: 1.5,
+                        rowGap: 0.25,
+                        '& > [data-value]': {
+                          gridColumn: 2,
+                          textAlign: 'right',
+                          fontVariantNumeric: 'tabular-nums',
+                          whiteSpace: 'nowrap',
+                        },
+                      }}
+                    >
+                      <Typography component="span" variant="subtitle2">
+                        {line.name}
+                      </Typography>
+                      <Typography component="span" variant="subtitle2" data-value>
                         {formatPayrollCurrency(line.amount)}
                       </Typography>
+                      {formula && (
+                        <Typography
+                          variant="body2"
+                          color="text.secondary"
+                          sx={{ gridColumn: formatShare ? 1 : '1 / -1' }}
+                        >
+                          {formula}
+                        </Typography>
+                      )}
+                      {formatShare && (
+                        <Typography
+                          component="span"
+                          variant="caption"
+                          color="text.secondary"
+                          data-value
+                        >
+                          {formatShare(line.amount)}
+                        </Typography>
+                      )}
                     </Box>
-                    {formula && (
-                      <Typography variant="body2" color="text.secondary" mt={0.5}>
-                        {formula}
-                      </Typography>
-                    )}
                     {note && (
                       <Typography
                         variant="caption"

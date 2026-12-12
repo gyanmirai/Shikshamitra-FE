@@ -11,6 +11,7 @@ import { formatCurrency } from 'src/utils/cureencyFormater';
 import { LoadingButton } from 'src/components/loading-button';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import ShakingTextField from 'src/components/shaking-text-field';
+import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
 import { Box, Chip, Grid, Alert, Button, Typography } from '@mui/material';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
@@ -44,6 +45,12 @@ type Props = {
   calculation?: SalaryTemplateCalculation;
   versions: SalaryTemplateVersion[];
 };
+
+const sharePercent = new Intl.NumberFormat(undefined, {
+  style: 'percent',
+  maximumFractionDigits: 2,
+});
+
 export default function SalaryTemplateReview({
   salaryBasis,
   readOnly,
@@ -68,6 +75,15 @@ export default function SalaryTemplateReview({
   calculation,
   versions,
 }: Props) {
+  const isCtc = salaryBasis === 'EMPLOYER_COST';
+  const amountLabel = isCtc ? 'Monthly cost to school (CTC)' : 'Monthly salary';
+  const shareBasis = isCtc ? 'CTC' : 'monthly salary';
+  const comparisonAmount = calculation?.quotedMonthlyAmount ?? sampleAmount;
+  const formatShare =
+    comparisonAmount > 0
+      ? (amount: number) => `${sharePercent.format(amount / comparisonAmount)} of ${shareBasis}`
+      : undefined;
+
   return (
     <Box display="grid" gap={2}>
       <Box
@@ -107,13 +123,6 @@ export default function SalaryTemplateReview({
             payable salary is calculated in Run Payroll.
           </Typography>
           <Grid container spacing={1} alignItems="flex-start">
-            <Grid size={{ xs: 12 }}>
-              <Typography variant="body2" color="text.secondary">
-                Sample basis:{' '}
-                {salaryBasis === 'GROSS' ? 'Monthly salary' : 'Monthly cost to school (CTC)'}. This
-                tests the template; each staff member has their own agreed amount.
-              </Typography>
-            </Grid>
             <Grid size={{ xs: 12, sm: 6, md: 3 }}>
               <ShakingTextField>
                 <NumericFormatCustom
@@ -122,11 +131,7 @@ export default function SalaryTemplateReview({
                   disabled={busy}
                   name="sampleMonthlyAmount"
                   id="salary-preview-monthly-amount"
-                  label={
-                    salaryBasis === 'EMPLOYER_COST'
-                      ? 'Monthly cost to school (CTC)'
-                      : 'Monthly salary'
-                  }
+                  label={amountLabel}
                   value={sampleAmount}
                   error={Boolean(previewError && previewFields.includes('monthlyAmount'))}
                   slotProps={{
@@ -167,7 +172,7 @@ export default function SalaryTemplateReview({
               </LocalizationProvider>
             </Grid>
             <Grid
-              size={{ xs: 12, sm: 6, md: 3 }}
+              size={{ xs: 12, md: 6 }}
               sx={{ display: 'flex', justifyContent: 'flex-end', alignSelf: 'center' }}
             >
               <LoadingButton
@@ -232,11 +237,18 @@ export default function SalaryTemplateReview({
               tabIndex={-1}
               sx={{ mt: 2 }}
             >
+              {formatShare && (
+                <Typography variant="body2" color="text.secondary" mb={1}>
+                  Percentages use the entered {shareBasis} of{' '}
+                  {formatPayrollCurrency(comparisonAmount)}.
+                </Typography>
+              )}
               <SalaryTotals
                 gross={calculation.grossSalary}
                 deductions={calculation.totalDeductions}
                 net={calculation.netSalary}
                 employerCost={calculation.employerCost}
+                formatShare={formatShare}
               />
               <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 2 }}>
                 <Chip
@@ -275,7 +287,7 @@ export default function SalaryTemplateReview({
       </Box>
       {calculation && (
         <>
-          <SalaryTemplatePreviewBreakdown calculation={calculation} />
+          <SalaryTemplatePreviewBreakdown calculation={calculation} formatShare={formatShare} />
           {calculation.warnings.map((warning) => (
             <Alert key={warning} severity="warning">
               {formatRuleLabel(warning)}
