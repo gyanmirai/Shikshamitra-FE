@@ -46,7 +46,7 @@ scenarios:
   - id: IST-INIT-004
     module: InstituteSetup
     submodule: Initial setup
-    title: Mobile save and exit resumes on the next login and concurrent edits preserve local entries
+    title: Mobile save and exit resumes on the next login and failed conflict reload preserves local entries
     risk: high
     priority: P1
     type: [functional, e2e, validation]
@@ -85,3 +85,17 @@ scenarios:
     automationFile: e2e/host-tenants/initial-setup.spec.ts
     status: automated
     tags: ['@high', '@accessibility']
+  - id: IST-INIT-007
+    module: InstituteSetup
+    submodule: Initial setup
+    title: Retrying a failed step confirms the retained edits and continues
+    risk: high
+    priority: P1
+    type: [functional, e2e, recovery]
+    roles: [institute-administrator]
+    tenants: [school]
+    routes: [/initial-setup]
+    automated: true
+    automationFile: e2e/host-tenants/initial-setup.spec.ts
+    status: automated
+    tags: ['@high', '@negative']
