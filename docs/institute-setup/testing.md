@@ -64,11 +64,14 @@ The browser fixture is `node node_modules/vite/bin/vite.js --config e2e/fixtures
 | Browser fixture | `node node_modules/vite/bin/vite.js --config e2e/fixtures/school-documents/vite.config.mjs` |
 | Real API browser workflows | `node e2e/school-documents/check.mjs` |
 | Access loss with an open preview | `node e2e/school-documents/access-loss-check.mjs` |
+| Download ownership with a delayed file response | `node e2e/school-documents/download-session-check.mjs` |
 
 Start the isolated backend bridge from the [backend testing guide](../../../Shikshamitra-BE/docs/modules/institute-setup/testing.md#school-documents) first. The frontend fixture listens at `http://127.0.0.1:4324` and uses the production screen, components and RTK Query with the real ABP API and disposable in-memory SQLite. Authentication and outer workspace are explicitly synthetic. `?access=view` and `?access=none` exercise frontend access states; backend permission enforcement is proven by API tests. No school data is modified.
 
 The access-loss check intercepts detail and file responses in the same frontend fixture and can run without the backend bridge.
 It verifies that a forbidden or missing detail refresh closes the open file preview and conceals cached details until a fresh successful read.
+The download check also runs without the backend bridge.
+It verifies allowed and denied downloads, plus cancellation after the dialog closes, the active account or school changes, or the View grant is lost.
 
 Final in-app browser acceptance must follow automated checks and cover create/edit/reload, grouped image/PDF preview and download, failure/retry, dirty-close confirmation, read-only access, deletion, keyboard focus, both themes and 390/768/1440 widths. Keep screenshots and logs under ignored `.artifacts/school-documents/`.
 

@@ -54,10 +54,14 @@ export const schoolDocumentsApi = api.injectEndpoints({
       query: (id) => ({ url: `${base}/${id}`, method: 'DELETE' }),
       invalidatesTags: [tag],
     }),
-    downloadSchoolDocument: builder.mutation<Blob, { id: string; fileId: string }>({
-      query: ({ id, fileId }) => ({
+    downloadSchoolDocument: builder.mutation<
+      Blob,
+      { id: string; fileId: string; expectedSessionOwner: string }
+    >({
+      query: ({ id, fileId, expectedSessionOwner }) => ({
         url: `${base}/${id}/files/${fileId}`,
         params: { download: true },
+        expectedSessionOwner,
         responseHandler: async (response) => (response.ok ? response.blob() : response.json()),
       }),
     }),
