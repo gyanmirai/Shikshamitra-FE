@@ -1,3 +1,4 @@
+import type { RootState } from 'src/redux/store';
 import type { PayrollPreviewPage } from 'src/redux/runPayroll/payroll-preview-run-api';
 
 import dayjs from 'dayjs';
@@ -6,6 +7,7 @@ import { createTheme } from 'src/theme/create-theme';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
+import { hrPermissions, payslipViewPermission } from 'src/constants/hr-menus';
 
 import PayrollHome from './payroll-home';
 
@@ -18,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   refreshStatus: vi.fn(),
   requestedRunId: 'run-1',
   refreshingStatus: false,
+  permissions: [] as string[],
   params: new URLSearchParams('month=2026-09'),
   replace: vi.fn(),
 }));
@@ -26,7 +29,13 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/hr/payroll',
   useSearchParams: () => mocks.params,
 }));
-vi.mock('react-redux', () => ({ useSelector: () => ({ currentYear: { id: mocks.yearId } }) }));
+vi.mock('react-redux', () => ({
+  useSelector: (selector: (state: RootState) => unknown) =>
+    selector({
+      auth: { permissions: mocks.permissions.map((name) => ({ name, isGranted: true })) },
+      globalState: { currentYear: { id: mocks.yearId } },
+    } as RootState),
+}));
 vi.mock('src/components/iconify', () => ({ Iconify: () => <span aria-hidden /> }));
 vi.mock('@mui/x-date-pickers', () => ({
   DatePicker: ({ value, onChange }: any) => (
@@ -83,6 +92,15 @@ describe('Payroll overview readiness', () => {
     mocks.params = new URLSearchParams('month=2026-09');
     mocks.requestedRunId = 'run-1';
     mocks.refreshingStatus = false;
+    mocks.permissions = [
+      `${hrPermissions.payroll.runPayroll}.View`,
+      payslipViewPermission,
+      hrPermissions.payroll.payrollStructure,
+      hrPermissions.payroll.compensationRevisionActions.view,
+      hrPermissions.policies.root,
+      hrPermissions.policies.payroll,
+      hrPermissions.policyActions.view,
+    ];
     vi.clearAllMocks();
   });
 
@@ -138,6 +156,56 @@ describe('Payroll overview readiness', () => {
     expect(screen.getAllByRole('link', { name: 'Open payslips' })[0]).toHaveAttribute(
       'href',
       '/hr/payroll/payslip-generation?month=2026-09'
+    );
+  });
+
+  it('keeps locked payroll on the permitted workbench when payslips are unavailable', () => {
+    mocks.permissions = [
+      `${hrPermissions.payroll.runPayroll}.View`,
+      hrPermissions.payroll.compensationRevisionActions.view,
+    ];
+    mocks.data = page({ lockedCount: 3 });
+    renderHome();
+    expect(screen.getAllByRole('link', { name: 'Open payroll workbench' })[0]).toHaveAttribute(
+      'href',
+      '/hr/payroll/run-payroll?month=2026-09'
+    );
+    expect(screen.queryByRole('link', { name: 'Open payslips' })).not.toBeInTheDocument();
+    expect(screen.getByText('Missing salary structure (2)')).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Review salary setup' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Review payroll policies' })).not.toBeInTheDocument();
+  });
+
+  it('keeps issued payslips accessible without displaying cached readiness or a refresh action', () => {
+    mocks.permissions = [payslipViewPermission, hrPermissions.payroll.runPayroll];
+    mocks.data = page();
+    mocks.error = { message: 'Previous readiness error' };
+    renderHome();
+    expect(screen.getByRole('status')).toHaveTextContent('requires Run Payroll access');
+    expect(screen.getAllByRole('link', { name: 'Open payslips' })[0]).toHaveAttribute(
+      'href',
+      '/hr/payroll/payslip-generation?month=2026-09'
+    );
+    expect(screen.queryByRole('button', { name: 'Refresh status' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Current cycle')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('requires settings access and exact salary template View for the templates link', () => {
+    const { settings } = hrPermissions.payroll;
+    mocks.permissions = [settings.root, settings.salaryTemplates];
+    const view = renderHome();
+    expect(screen.queryByRole('link', { name: 'Review salary templates' })).not.toBeInTheDocument();
+
+    mocks.permissions.push(settings.salaryTemplateActions.view);
+    view.rerender(
+      <ThemeProvider theme={createTheme(defaultSettings)}>
+        <PayrollHome />
+      </ThemeProvider>
+    );
+    expect(screen.getByRole('link', { name: 'Review salary templates' })).toHaveAttribute(
+      'href',
+      '/hr/payroll/setting/salary-templates'
     );
   });
 

@@ -3,7 +3,7 @@ module: hr
 domain: workflows
 content_type: Reference
 status: canonical
-updated_on: 2026-12-02
+updated_on: 2026-12-13
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -541,6 +541,9 @@ The payroll overview, monthly payslips and salary-document periods read the sele
 Overview links into Run Payroll and Payslips, salary setup recovery and payroll breadcrumbs retain that month.
 Changing month drops the previous preview generation and page while preserving unrelated query fields.
 Reload and browser navigation restore the URL month; invalid month values fall back to the current month.
+
+Payroll Overview opens with its own navigation grant, and only the separate Run Payroll View grant enables monthly readiness reads and Refresh status.
+The overview links to payroll tasks and blocker recovery destinations only when the user can open them.
 
 Refresh status repeats the month lookup or reads the existing preview status and employee results without starting a calculation or replacing its review generation.
 The action remains unavailable while an initial lookup or generation is in progress.
