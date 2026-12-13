@@ -116,15 +116,18 @@ describe('collection policy drawer sessions', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('locks payment priority and receipts when editing a saved policy', () => {
+  it('allows changes to payment priority and receipts when editing a saved policy', () => {
     const editData = { id: 'policy-1', policyName: 'Saved policy', status: 'Draft' } as IFinancePolicyRow;
     render(<CollectionPolicyDrawer open onClose={vi.fn()} editData={editData} />);
 
     expect(screen.getByLabelText('Policy name')).toBeEnabled();
-    expect(screen.getByRole('combobox', { name: 'Prioritize automatic payments by' }))
-      .toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('combobox', { name: 'Receipts for fees and charges' }))
-      .toHaveAttribute('aria-disabled', 'true');
+    expect(
+      screen.getByRole('combobox', { name: 'Prioritize automatic payments by' })
+    ).not.toHaveAttribute('aria-disabled');
+    const receipts = screen.getByRole('combobox', { name: 'Receipts for fees and charges' });
+    fireEvent.mouseDown(receipts);
+    fireEvent.click(screen.getByRole('option', { name: 'Single combined receipt' }));
+    expect(receipts).toHaveTextContent('Single combined receipt');
   });
 
   it.each(['Close drawer', 'Cancel form'])(

@@ -1,5 +1,5 @@
 import { it, vi, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 
 import ConcessionPolicyDrawer from './ConcessionPolicyDrawer';
 
@@ -38,7 +38,7 @@ it.each([
   { calculationMethod: 'FixedAmount', maximumFixedAmount: 30000, label: /maximum amount/i },
   { calculationMethod: 'Percentage', maximumPercentage: 25, label: /maximum percentage/i },
 ])(
-  'disables saved $calculationMethod rules and application scope when editing',
+  'allows editing saved $calculationMethod rules and application scope',
   ({ label, ...calculation }) => {
     const editData = { ...policy, ...calculation };
     render(<ConcessionPolicyDrawer open onClose={vi.fn()} editData={editData} />);
@@ -46,24 +46,22 @@ it.each([
     expect(screen.getByRole('textbox', { name: /policy name/i })).toBeEnabled();
     expect(screen.getByRole('textbox', { name: /change reason/i })).toBeEnabled();
     expect(screen.getByRole('combobox', { name: /status/i })).not.toHaveAttribute('aria-disabled');
-    expect(screen.getByRole('combobox', { name: /value source/i })).toHaveAttribute(
-      'aria-disabled',
-      'true'
+    expect(screen.getByRole('combobox', { name: /value source/i })).not.toHaveAttribute(
+      'aria-disabled'
     );
-    expect(screen.getByRole('combobox', { name: /calculation method/i })).toHaveAttribute(
-      'aria-disabled',
-      'true'
+    expect(screen.getByRole('combobox', { name: /calculation method/i })).not.toHaveAttribute(
+      'aria-disabled'
     );
-    expect(screen.getByRole('textbox', { name: label })).toBeDisabled();
-    expect(screen.getByRole('combobox', { name: /apply concession on/i })).toHaveAttribute(
-      'aria-disabled',
-      'true'
+    expect(screen.getByRole('textbox', { name: label })).toBeEnabled();
+    expect(screen.getByRole('combobox', { name: /apply concession on/i })).not.toHaveAttribute(
+      'aria-disabled'
     );
     const autoRefund = screen.getByRole('switch', {
       name: /automatically create refund requests/i,
     });
     expect(autoRefund).toBeChecked();
-    expect(autoRefund).toBeDisabled();
+    fireEvent.click(autoRefund);
+    expect(autoRefund).not.toBeChecked();
   }
 );
 

@@ -39,9 +39,7 @@ export default function ConcessionCalculationSection({
   return (
     <ConcessionSectionCard
       subtitle={
-        disabled
-          ? 'Calculation rules are locked after the policy is created.'
-          : isFullWaiver
+        isFullWaiver
           ? 'Full waiver covers 100% of the eligible balance. No value is required.'
           : 'Choose how the value is entered and set the concession or maximum limit.'
       }

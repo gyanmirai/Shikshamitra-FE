@@ -140,7 +140,7 @@ function ProrationPolicyDrawerSession({
         }}
       >
         <FinancePolicyDrawerHeader
-          description={`${isEditing ? 'Update general information' : 'Configure admission and early withdrawal rules per fee head'} · ${editData?.academicYearName || currentYear?.name || 'Current academic year'}. Existing recorded dues and receipts keep their amounts.`}
+          description={`Configure admission and early withdrawal rules per fee head · ${editData?.academicYearName || currentYear?.name || 'Current academic year'}. Existing recorded dues and receipts keep their amounts.`}
           title={isEditing ? 'Edit Proration Policy' : 'Create Proration Policy'}
           titleId="proration-policy-title"
 
@@ -218,7 +218,7 @@ function ProrationPolicyDrawerSession({
                       <ProrationFeeHeadsSection
                         formik={formik}
                         feeHeads={feeHeads}
-                        disabled={isEditing}
+                        disabled={busy}
                       />
                     )}
                   </>

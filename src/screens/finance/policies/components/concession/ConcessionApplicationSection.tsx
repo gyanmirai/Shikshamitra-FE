@@ -24,9 +24,7 @@ export default function ConcessionApplicationSection({
   return (
     <ConcessionSectionCard
       subtitle={
-        disabled
-          ? 'Application scope and automatic refund settings are locked after the policy is created.'
-          : includesPaid
+        includesPaid
           ? 'Paid collections remain in history. The paid concession is refundable through an automatically or manually created refund request.'
           : 'Choose eligible installments. Only unpaid balances are recalculated; paid collections remain in history.'
       }

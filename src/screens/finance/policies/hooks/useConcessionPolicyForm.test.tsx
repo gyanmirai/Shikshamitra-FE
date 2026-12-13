@@ -232,6 +232,9 @@ describe('useConcessionPolicyForm submission validation', () => {
     await act(async () => {
       await result.current.formik.setFieldValue('description', 'Reviewed for future requests');
       await result.current.formik.setFieldValue('changeReason', 'Reviewed concession setup');
+      await result.current.formik.setFieldValue('percentageValue', '15');
+      await result.current.formik.setFieldValue('applyOn', 'AllFees');
+      await result.current.formik.setFieldValue('autoCreateRefund', false);
     });
     await act(async () => {
       await result.current.handleCustomSubmit();
@@ -254,6 +257,9 @@ describe('useConcessionPolicyForm submission validation', () => {
       body: expect.objectContaining({
         description: 'Reviewed for future requests',
         changeReason: 'Reviewed concession setup',
+        percentageValue: 15,
+        applyOn: 'AllFees',
+        autoCreateRefund: false,
         concurrencyStamp: 'current-stamp',
         expectedPolicyVersion: 2,
         updateExistingUses: false,

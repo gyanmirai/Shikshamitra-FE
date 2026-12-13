@@ -201,14 +201,20 @@ const GroupViewDialog: React.FC<GroupViewDialogProps> = ({ open, group, onClose 
   );
 
   const getFieldValueLabel = useCallback(
-    (fieldValue: number, value: string, isStudent: boolean) => {
+    (fieldValue: number, value: string, isStudent: boolean, operator: number) => {
       const optionsList = isStudent ? studentFieldOptions : employeeFieldOptions;
       const field = optionsList.find((f) => Number(f.value) === Number(fieldValue));
       if (!field || !field.options) return value;
-      const option = field?.options?.find(
-        (o) => o.value === value || Number(o.intValue) === Number(value)
-      );
-      return option ? option.label : value;
+      const values = operator === 9 ? value.split(',') : [value];
+      return values
+        .map((item) => {
+          const key = item.trim();
+          return (
+            field.options?.find((option) => option.value === key || option.intValue === Number(key))
+              ?.label ?? key
+          );
+        })
+        .join(', ');
     },
     [studentFieldOptions, employeeFieldOptions]
   );
@@ -254,7 +260,7 @@ const GroupViewDialog: React.FC<GroupViewDialogProps> = ({ open, group, onClose 
         {filters.map((f, index) => {
           const fieldName = getFieldLabel(f.field, isStudent);
           const operatorName = getOperatorLabel(f.field, f.operator, isStudent);
-          const valueLabel = getFieldValueLabel(f.field, f.value, isStudent);
+          const valueLabel = getFieldValueLabel(f.field, f.value, isStudent, f.operator);
           const icon = getOperatorIcon(operatorName);
 
           return (

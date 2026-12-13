@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   close: vi.fn(),
   refresh: vi.fn(),
   setFieldValue: vi.fn(),
+  setValues: vi.fn(),
   requirements: [{ key: 'fee-head' }],
   values: {} as any,
   headsError: false,
@@ -79,6 +80,7 @@ const hookState = () => ({
     errors: {},
     isSubmitting: false,
     setFieldValue: state.setFieldValue,
+    setValues: state.setValues,
   },
   prerequisites: state.requirements,
   isFeeHeadsError: state.headsError,
@@ -100,9 +102,6 @@ vi.mock('../hooks/useCollectionPolicyForm', () => ({ useCollectionPolicyForm: ()
 vi.mock('./refund/RefundGeneralSection', () => ({ default: () => <div>Refund fields</div> }));
 vi.mock('./proration/ProrationGeneralSection', () => ({
   default: () => <div>Proration fields</div>,
-}));
-vi.mock('./proration/ProrationFeeHeadsSection', () => ({
-  default: () => <div>Fee head configuration</div>,
 }));
 vi.mock('./collection/CollectionGeneralSection', () => ({
   default: () => <div>Collection fields</div>,
@@ -165,7 +164,7 @@ describe('policy prerequisite drawers', () => {
     render(<ProrationPolicyDrawer open onClose={state.close} academicYearId="year" />);
     expect(screen.getByRole('alert')).toHaveTextContent('Active fee heads could not be loaded');
     expect(screen.queryByText('Missing setup')).not.toBeInTheDocument();
-    expect(screen.queryByText('Fee head configuration')).not.toBeInTheDocument();
+    expect(screen.queryByText('Fee Head Configuration')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
   });
@@ -204,15 +203,15 @@ describe('policy prerequisite drawers', () => {
     expect(screen.getByLabelText('Status')).toBeEnabled();
   });
 
-  it('locks refund scope and payment methods during a blocked edit', () => {
+  it('allows refund scope and payment methods to resolve missing setup during an edit', () => {
     const editData = { id: 'policy-1', status: 'Draft' } as IFinancePolicyRow;
     render(<RefundPolicyDrawer open onClose={vi.fn()} editData={editData} />);
-    expect(screen.getByLabelText('Refundable fee heads')).toBeDisabled();
-    expect(screen.getByLabelText('Payment methods')).toBeDisabled();
+    expect(screen.getByLabelText('Refundable fee heads')).toBeEnabled();
+    expect(screen.getByLabelText('Payment methods')).toBeEnabled();
     expect(screen.getByLabelText('Status')).toBeEnabled();
   });
 
-  it('locks refund eligibility and accounting when editing a saved policy', () => {
+  it('allows changes to refund eligibility and accounting on a saved policy', () => {
     state.requirements = [];
     state.values.allowedPayoutMethods = ['Cash', 'Cheque'];
     state.values.expenseCategoryId = 'refund-expense';
@@ -220,19 +219,45 @@ describe('policy prerequisite drawers', () => {
     const editData = { id: 'policy-1', status: 'Draft' } as IFinancePolicyRow;
     render(<RefundPolicyDrawer open onClose={vi.fn()} editData={editData} />);
 
-    expect(screen.getByLabelText('Refundable fee heads')).toBeDisabled();
-    expect(screen.getByRole('combobox', { name: /applicable fee heads/i })).toBeDisabled();
-    expect(screen.getByRole('switch', { name: 'Include paid charges' })).toBeDisabled();
-    expect(screen.getByRole('switch', { name: 'Include paid late fees' })).toBeDisabled();
-    expect(screen.getByLabelText('Payment methods *')).toBeDisabled();
-    expect(screen.getByLabelText('Expense category')).toBeDisabled();
-    expect(screen.getByLabelText('Default paying bank account')).toBeDisabled();
+    expect(screen.getByLabelText('Refundable fee heads')).toBeEnabled();
+    expect(screen.getByRole('combobox', { name: /applicable fee heads/i })).toBeEnabled();
+    fireEvent.click(screen.getByRole('switch', { name: 'Include paid charges' }));
+    expect(state.setFieldValue).toHaveBeenCalledWith('includePaidCharges', true);
+    expect(screen.getByRole('switch', { name: 'Include paid late fees' })).toBeEnabled();
+    expect(screen.getByLabelText('Payment methods *')).toBeEnabled();
+    expect(screen.getByLabelText('Expense category')).toBeEnabled();
+    expect(screen.getByLabelText('Default paying bank account')).toBeEnabled();
   });
 
-  it('locks the late-fee switch during a blocked collection edit', () => {
+  it('allows disabling late fees to resolve missing setup during a collection edit', () => {
     const editData = { id: 'policy-1', status: 'Draft' } as IFinancePolicyRow;
     render(<CollectionPolicyDrawer open onClose={vi.fn()} editData={editData} />);
-    expect(screen.getByRole('switch', { name: 'Enable late fee charges' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('switch', { name: 'Enable late fee charges' }));
+    expect(state.setFieldValue).toHaveBeenCalledWith('enableLateFee', false);
     expect(screen.getByLabelText('Status')).toBeEnabled();
+  });
+
+  it('allows applying an admission preset while editing a proration policy', () => {
+    state.requirements = [];
+    state.values.feeHeadRules = [
+      {
+        feeHeadId: 'tuition',
+        feeHeadName: 'Tuition',
+        feeType: 'Recurring',
+        ruleType: 'NoProration',
+        configuration: {},
+        applyOnAdmission: false,
+      },
+    ];
+    const editData = { id: 'policy-1', status: 'Draft' } as IFinancePolicyRow;
+    render(<ProrationPolicyDrawer open onClose={vi.fn()} editData={editData} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Admission presets' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'All daily' }));
+    const updateRules = state.setValues.mock.calls[0]?.[0];
+    expect(updateRules?.(state.values).feeHeadRules[0]).toMatchObject({
+      ruleType: 'DailyProration',
+      applyOnAdmission: true,
+    });
   });
 });
