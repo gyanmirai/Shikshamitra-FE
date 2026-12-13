@@ -311,6 +311,8 @@ async function mockPayroll(
         history: [esiVersion],
         current: esiVersion,
       };
+    } else if (path.endsWith(`${esiPoliciesEndpoint}/options`)) {
+      body = esiPolicies.filter((policy) => !policy.isArchived);
     } else if (path.endsWith(esiPoliciesEndpoint)) {
       if (route.request().method() === 'POST') {
         const payload = route.request().postDataJSON() as EsiPolicyVersionInput & {
