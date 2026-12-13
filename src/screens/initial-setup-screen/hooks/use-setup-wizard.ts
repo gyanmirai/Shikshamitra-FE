@@ -85,6 +85,10 @@ export function useSetupWizard(initial: InitialSetup, onReload: () => Promise<In
     await form.submitForm();
     document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }
+  async function createUser(input: Record<string, unknown>) {
+    const result = await command('users', input, form.values);
+    if (result) form.resetForm({ values: result.draft });
+  }
   function retry() {
     if (interruptedAction?.type === 'advance') return next();
     if (interruptedAction?.type === 'exit') return exit();
@@ -96,7 +100,7 @@ export function useSetupWizard(initial: InitialSetup, onReload: () => Promise<In
     saving,
     error,
     conflict,
-    command,
+    createUser,
     form,
     step,
     navigate,

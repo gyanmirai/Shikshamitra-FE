@@ -99,3 +99,17 @@ scenarios:
     automationFile: e2e/host-tenants/initial-setup.spec.ts
     status: automated
     tags: ['@high', '@negative']
+  - id: IST-INIT-009
+    module: InstituteSetup
+    submodule: Initial setup
+    title: Staff creation recovers from a lost response without replaying edited credentials
+    risk: high
+    priority: P1
+    type: [functional, e2e, recovery]
+    roles: [institute-administrator]
+    tenants: [school]
+    routes: [/initial-setup]
+    automated: true
+    automationFile: e2e/host-tenants/initial-setup.spec.ts
+    status: automated
+    tags: ['@high', '@negative']
