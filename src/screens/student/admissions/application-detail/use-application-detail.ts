@@ -194,7 +194,7 @@ export function useApplicationDetail(
 
   const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
-  const persistChanges = async (showSuccessMessage: boolean) => {
+  const persistChanges = async (intent: 'save' | 'next' | 'submit') => {
     if (savingRef.current || updateState.isLoading || draftApplicationId.current !== id)
       return false;
     const application = applicationQuery.data;
@@ -220,6 +220,19 @@ export function useApplicationDetail(
     const normalizedValues = formQuery.data
       ? normalizeAdmissionFormEmailValues(formQuery.data.definition, valuesAtSave)
       : valuesAtSave;
+    if (intent !== 'submit' && formQuery.data) {
+      const draftErrors = getDynamicAdmissionValidationErrors(
+        formQuery.data.definition,
+        normalizedValues,
+        formQuery.data,
+        'draft'
+      );
+      if (Object.keys(draftErrors).length) {
+        setFieldErrors(draftErrors);
+        setErrors([]);
+        return false;
+      }
+    }
     const writableCodes = new Set(
       formQuery.data?.definition.sections.flatMap(({ fields }) =>
         fields.filter((field) => !field.readOnly).map((field) => field.code)
@@ -244,7 +257,10 @@ export function useApplicationDetail(
     const changedValues = Object.entries(normalizedValues).filter(
       ([fieldCode, value]) => value !== baseline.current[fieldCode] || projectedCodes.has(fieldCode)
     );
-    if (!changedValues.length) return true;
+    if (!changedValues.length) {
+      if (intent === 'save') shikshaMitraToast.info({ message: 'No changes to save' });
+      return true;
+    }
     savingRef.current = true;
     setSaving(true);
     const savingApplicationId = id;
@@ -283,7 +299,7 @@ export function useApplicationDetail(
       latestValues.current = merged;
       formik.resetForm({ values: savedValues });
       formik.setValues(merged, false);
-      if (showSuccessMessage) shikshaMitraToast.success({ message: 'Application saved' });
+      if (intent !== 'submit') shikshaMitraToast.success({ message: 'Application saved' });
       return true;
     } catch (error) {
       shikshaMitraToast.error({
@@ -295,7 +311,7 @@ export function useApplicationDetail(
       setSaving(false);
     }
   };
-  const save = () => persistChanges(true);
+  const save = (intent: 'save' | 'next' = 'save') => persistChanges(intent);
   const [advancing, setAdvancing] = useState(false);
   const advancingRef = useRef(false);
   const advance = async (options?: AdvanceOptions) => {
@@ -431,7 +447,7 @@ export function useApplicationDetail(
           return;
         }
       }
-      const saved = await persistChanges(false);
+      const saved = await persistChanges('submit');
       if (!saved) return;
       const result = await submit(id).unwrap();
       const nextFieldErrors = result.fieldErrors ?? {};

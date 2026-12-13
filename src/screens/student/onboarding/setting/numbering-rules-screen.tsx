@@ -175,12 +175,19 @@ const rollSchema = Yup.object({
 
 function academicTableValues(configuration: Configuration, boards: Board[]) {
   const options = buildOnboardingAcademicStructureOptions(boards);
+  const status = getNumberingRuleStatus(configuration);
+  const isIncompleteDefault =
+    status === 'draft' && !configuration.boardIds.length &&
+    (configuration.id === defaultGrNumberConfiguration.id ||
+      configuration.id === defaultRollNumberConfiguration.id);
   const names = (ids: string[], choices: typeof options.boards) =>
     [...new Set(ids.map((id) => choices.find((item) => item.id === id)?.label ?? 'Unavailable'))].join(', ');
+  const allBoards = isIncompleteDefault ? 'Not selected' : 'All boards';
+  const allClasses = isIncompleteDefault ? 'Not selected' : 'All classes';
   return {
     board:
       configuration.boardMode === 'all'
-        ? 'All boards'
+        ? allBoards
         : names(configuration.boardIds, options.boards),
     medium:
       configuration.mediumMode === 'all'
@@ -194,9 +201,9 @@ function academicTableValues(configuration: Configuration, boards: Board[]) {
         : names(configuration.academicMediumStageIds, options.stages),
     class:
       configuration.classMode === 'all'
-        ? 'All classes'
+        ? allClasses
         : names(configuration.standardIds, options.standards),
-    status: getNumberingRuleStatus(configuration),
+    status,
   };
 }
 
@@ -441,9 +448,20 @@ function NumberingRulesScreen({
     dismissPublishWarning();
     setEditingRule(configuration);
     focusedSubmit.current = 0;
-    const normalized =
-      'grUniquenessScope' in configuration && configuration.grUniquenessScope
-        ? configuration
+    const grRule = isGr ? (configuration as GrNumberConfiguration) : undefined;
+    const isUnscopedGrDraft =
+      grRule &&
+      getNumberingRuleStatus(grRule) === 'draft' &&
+      !grRule.boardIds.length &&
+      !grRule.academicMediumIds.length &&
+      !grRule.academicMediumStageIds.length &&
+      !grRule.standardIds.length &&
+      !grRule.divisionIds.length &&
+      !grRule.campusIds?.length;
+    const normalized = grRule?.grUniquenessScope
+      ? configuration
+      : isUnscopedGrDraft
+        ? { ...configuration, grUniquenessScope: 'board' as const }
         : normalizeSingleAcademicApplicability(configuration, filters.allBoards, schoolLevels);
     formik.resetForm({
       values: createNumberingDraftVersion({ ...configuration, ...normalized }, `${kind}-${uuidv4()}`),
@@ -834,6 +852,11 @@ function NumberingRulesScreen({
                 slotProps={toastValidation ? { formHelperText: { sx: visuallyHiddenValidationText } } : undefined}
               />
             )}
+            {isGr && !legacyGr && !gr.boardIds.length && (
+              <Typography variant="body2" color="text.secondary">
+                Select a board to finish setting up the GR series.
+              </Typography>
+            )}
             {isGr ? (
               <GrNumberScopeFields
                 value={gr}
@@ -845,7 +868,19 @@ function NumberingRulesScreen({
                 hideValidationText={toastValidation}
                 onChange={(value) => formik.setValues({ ...gr, ...value }, true)}
               />
-            ) : academicPathFields}
+            ) : (
+              <>
+                <Stack spacing={0.25}>
+                  <Typography variant="body2" color="text.secondary">
+                    Choose a board, a medium and one or more classes before publishing.
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    This rule covers only the selected classes.
+                  </Typography>
+                </Stack>
+                {academicPathFields}
+              </>
+            )}
           </SettingsSectionCard>
           {!isGr && (
             <>

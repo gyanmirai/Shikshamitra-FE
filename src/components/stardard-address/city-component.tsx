@@ -30,6 +30,24 @@ export const resolveCityComponentStateCode = (
   );
 };
 
+function cityDisplayName(name: string, countryCode: string, stateCode: string) {
+  const trimmed = name.trim().replace(/,+$/, '').trimEnd();
+  if (countryCode === 'IN' && stateCode === 'GJ' && trimmed.toLowerCase() === 'dangs (india)') {
+    return 'Dangs';
+  }
+  return trimmed;
+}
+
+export function getCityOptions(countryCode: string, stateCode: string) {
+  const cities = new Map<string, ICity>();
+  City.getCitiesOfState(countryCode, stateCode).forEach((city) => {
+    const name = cityDisplayName(city.name, countryCode, stateCode);
+    const key = name.toLowerCase();
+    if (!cities.has(key) || city.name === name) cities.set(key, { ...city, name });
+  });
+  return Array.from(cities.values()).sort((a, b) => a.name.localeCompare(b.name));
+}
+
 const CityComponent = ({
   onChange,
   error,
@@ -55,9 +73,7 @@ const CityComponent = ({
   );
   const allCities = useMemo(
     () =>
-      stateValue?.name && countryCode && stateCode
-        ? City.getCitiesOfState(countryCode, stateCode)
-        : [],
+      stateValue?.name && countryCode && stateCode ? getCityOptions(countryCode, stateCode) : [],
     [countryCode, stateCode, stateValue?.name]
   );
   return (
@@ -70,7 +86,10 @@ const CityComponent = ({
       fullWidth
       value={value?.name ? value : null}
       onChange={onChange}
-      isOptionEqualToValue={(option, val) => option?.name === val?.name}
+      isOptionEqualToValue={(option, val) =>
+        option.name?.toLowerCase() ===
+        cityDisplayName(val.name ?? '', countryCode, stateCode).toLowerCase()
+      }
       getOptionKey={(option: any) =>
         `${option?.countryCode || ''}-${option?.stateCode || ''}-${option?.name || ''}`
       }
@@ -89,7 +108,7 @@ const CityComponent = ({
       }}
       disabled={!stateValue?.name || !countryCode || !stateCode}
       options={allCities || []}
-      getOptionLabel={(option: any) => `${option?.name || ''}`}
+      getOptionLabel={(option) => cityDisplayName(option.name ?? '', countryCode, stateCode)}
       renderInput={(params) => (
         <TextField
           {...params}

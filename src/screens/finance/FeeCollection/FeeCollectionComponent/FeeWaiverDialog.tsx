@@ -12,10 +12,10 @@ import SubmitButton from 'src/components/submit-button';
 import { shikshaMitraToast } from 'src/components/toast';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import ShakingTextField from 'src/components/shaking-text-field';
-import NumericFormatCustom from 'src/components/custom-numeric-format';
 import { FormBusyRegion } from 'src/components/form-busy-region';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
+import NumericFormatCustom from 'src/components/custom-numeric-format';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { DetailField } from 'src/screens/finance/components/detail-view';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
@@ -222,10 +222,12 @@ export default function FeeWaiverDialog({
                       layout="inline"
                     />
                   </Stack>
-                  <Typography variant="body2" color="text.secondary">
-                    This non-cash reduction takes effect immediately. No payment receipt is
-                    generated.
-                  </Typography>
+                  {sourceType === 'LateFee' && (
+                    <Typography variant="body2" color="text.secondary">
+                      This non-cash reduction takes effect immediately. No payment receipt is
+                      generated.
+                    </Typography>
+                  )}
                   <ShakingTextField error={Boolean(reasonError)}>
                     <TextField
                       inputRef={reasonRef}

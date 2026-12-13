@@ -155,6 +155,54 @@ it('keeps a duplicate-name error beside Slot name and leaves the dialog open', a
   fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
   expect(await dialog.findByText('This slot name already exists. Choose a different name.')).toBeVisible();
   expect(name).toHaveAttribute('aria-invalid', 'true');
+  await act(async () => {
+    fireEvent.change(dialog.getByLabelText(/Ends at/), { target: { value: '10:30' } });
+  });
+  expect(name).toHaveAttribute('aria-invalid', 'true');
+  fireEvent.change(name, { target: { value: 'Evening interview' } });
+  expect(dialog.queryByText('This slot name already exists. Choose a different name.')).not.toBeInTheDocument();
+});
+
+it.each(['Create', 'Edit'] as const)('ignores a late duplicate-name response for a corrected %s draft', async (mode) => {
+  const mutation = mode === 'Create' ? mocks.create : mocks.update;
+  let rejectSave!: (error: unknown) => void;
+  mutation.mockReturnValueOnce({
+    unwrap: () => new Promise<never>((_resolve, reject) => { rejectSave = reject; }),
+  });
+  mount();
+  fireEvent.click(screen.getByRole('button', {
+    name: mode === 'Create' ? 'Create Slot' : 'Edit slot Morning interview',
+  }));
+  const dialog = within(screen.getByRole('dialog', { name: `${mode} Assessment Slot` }));
+  const name = dialog.getByLabelText(/Slot name/);
+  fireEvent.change(name, { target: { value: 'Taken interview' } });
+  if (mode === 'Create') {
+    fireEvent.change(dialog.getByLabelText(/Starts at/), { target: { value: '09:00' } });
+    fireEvent.change(dialog.getByLabelText(/Ends at/), { target: { value: '10:00' } });
+  }
+  fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(mutation).toHaveBeenCalledOnce());
+  expect(dialog.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+  expect(name).toBeDisabled();
+  // Deliver a change that raced with the submit lock before resolving the request.
+  await act(async () => {
+    fireEvent.change(name, { target: { value: 'Evening interview' } });
+  });
+  expect(name).toHaveValue('Evening interview');
+  await act(async () => rejectSave({
+    status: 409,
+    data: { error: { code: 'Admissions:Assessment:SlotNameInUse' } },
+  }));
+
+  expect(dialog.queryByText('This slot name already exists. Choose a different name.')).not.toBeInTheDocument();
+  expect(name).toHaveValue('Evening interview');
+  fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(mutation).toHaveBeenCalledTimes(2);
+  const correctedName = expect.objectContaining({ name: 'Evening interview' });
+  expect(mutation).toHaveBeenLastCalledWith(
+    mode === 'Create' ? correctedName : expect.objectContaining({ input: correctedName })
+  );
 });
 
 it('keeps the slot name header and cells sticky on the left', () => {

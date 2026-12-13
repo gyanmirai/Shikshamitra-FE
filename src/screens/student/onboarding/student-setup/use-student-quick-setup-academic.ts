@@ -22,8 +22,10 @@ import { getOnboardingErrorMessage } from './student-onboarding-messages';
 import { useStudentRollAutoPreview } from './use-student-roll-auto-preview';
 import {
   readQuickGrMode,
+  getQuickGrSeries,
   saveQuickAcademic,
   quickAcademicSeries,
+  getQuickGrFormatError,
   quickAcademicInitialValues,
 } from './student-quick-setup-academic-model';
 
@@ -191,6 +193,13 @@ export function useStudentQuickSetupAcademic({
     draftDivisionId ? { id: caseId, divisionId: draftDivisionId } : caseId,
     { skip: skipSeries }
   );
+  const series = item ? quickAcademicSeries(seriesQuery.currentData ?? [], item) : [];
+  const grSeries = getQuickGrSeries(series, form.values.numberSeriesId);
+  const grDraft = form.values.grValue.trim();
+  const grFormatError = grSeries && !seriesQuery.isError && form.values.grMode === 'manual' &&
+    grDraft && grDraft !== item?.grNumber
+    ? getQuickGrFormatError(grSeries, grDraft)
+    : undefined;
   const rollPlacementChanged = Boolean(
     item?.divisionId && targetDivision !== item.divisionId && !item.rollNumberLocked
   );
@@ -250,6 +259,7 @@ export function useStudentQuickSetupAcademic({
     if (!canManage) throw new Error('You do not have permission to update student setup.');
     if (readError) throw new Error('Student setup could not be loaded. Retry before saving.');
     if (!baselineRef.current) throw new Error('Wait for student setup to load.');
+    if (grFormatError) throw new Yup.ValidationError(grFormatError, grDraft, 'grValue');
     const errors = await form.validateForm();
     if (Object.keys(errors).length) {
       await form.setTouched(Object.fromEntries(Object.keys(errors).map((name) => [name, true])));
@@ -336,7 +346,9 @@ export function useStudentQuickSetupAcademic({
     placements,
     seriesQuery,
     settingsQuery,
-    series: item ? quickAcademicSeries(seriesQuery.currentData ?? [], item) : [],
+    series,
+    grSeries,
+    grFormatError,
     editingGr,
     editingRoll,
     rollPreview,

@@ -9,18 +9,25 @@ import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 import CustomSelect from 'src/components/custom-select';
 import CustomTooltip from 'src/components/custom-tooltip';
+import { usePopover } from 'src/components/custom-popover';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { SearchNotFound } from 'src/components/search-not-found';
-import { useId, useRef, useState, useLayoutEffect } from 'react';
+import { useId, useRef, useState, Fragment, useLayoutEffect } from 'react';
 import {
   Box,
+  Menu,
   Stack,
   Alert,
+  Table,
   Button,
   Switch,
   Divider,
-  Collapse,
+  MenuItem,
+  TableRow,
   TextField,
+  TableBody,
+  TableCell,
+  TableHead,
   Typography,
   IconButton,
   InputAdornment,
@@ -51,13 +58,35 @@ function fieldError(formik: PolicyFormik, path: string): string | undefined {
 function eventSummary(rule: IProrationFeeHeadRule, withdrawal = false) {
   const enabled = withdrawal ? rule.applyOnEarlyWithdrawal : rule.applyOnAdmission !== false;
   const model = withdrawal ? (rule.earlyWithdrawalRuleType ?? 'NoProration') : rule.ruleType;
-  return enabled
-    ? model === 'NoProration'
-      ? 'No proration'
-      : model === 'FullMonthCharge'
-        ? 'Monthly proration · Full month charge'
-        : RULE_OPTIONS.find((option) => option.value === model)?.label
-    : 'Off';
+  const config = withdrawal ? rule.earlyWithdrawalConfiguration : rule.configuration;
+  if (!enabled) return { label: 'Off' };
+  if (model === 'FullMonthCharge') return { label: 'Monthly', detail: 'Full month charge' };
+  if (model === 'DailyProration')
+    return {
+      label: 'Daily',
+      detail: config?.calculationBasis === 'CalendarDays' ? 'Calendar days' : undefined,
+    };
+  if (model === 'MonthlyProration')
+    return {
+      label: 'Monthly',
+      detail: config?.cutOffDay != null ? `Cut-off day ${config.cutOffDay}` : undefined,
+    };
+  return { label: 'No proration' };
+}
+
+function EventSummary({ label, detail }: ReturnType<typeof eventSummary>) {
+  return (
+    <Stack>
+      <Typography component="span" variant="body2">
+        {label}
+      </Typography>
+      {detail && (
+        <Typography component="span" variant="caption" color="text.secondary">
+          {detail}
+        </Typography>
+      )}
+    </Stack>
+  );
 }
 
 function EventSettings({
@@ -198,8 +227,7 @@ function EventSettings({
             />
           </ShakingTextField>
           {model === 'DailyProration' && (
-            <>
-              <ShakingTextField error={Boolean(basisError)}>
+            <ShakingTextField error={Boolean(basisError)}>
                 <CustomSelect
                   label="Calculation basis"
                   disabled={disabled}
@@ -221,7 +249,6 @@ function EventSettings({
                   helperText={basisError}
                 />
               </ShakingTextField>
-            </>
           )}
           {(model === 'MonthlyProration' || model === 'FullMonthCharge') && (
             <>
@@ -326,6 +353,7 @@ export default function ProrationFeeHeadsSection({
   const id = useId();
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState('');
+  const presets = usePopover();
   const query = search.trim().toLocaleLowerCase();
   const categories = new Map(feeHeads.map((head) => [head.id, head.feeCategoryName]));
   const filteredRules = rules
@@ -335,8 +363,8 @@ export default function ProrationFeeHeadsSection({
         value?.toLocaleLowerCase().includes(query)
       )
     );
-  const presetsDisabled =
-    disabled || formik.isSubmitting || !rules.some((rule) => rule.feeType !== 'OneTime');
+  const recurringCount = rules.filter((rule) => rule.feeType !== 'OneTime').length;
+  const presetsDisabled = disabled || formik.isSubmitting || recurringCount === 0;
   const lastSubmit = useRef(0);
   const proratedCount = rules.filter(isProratedRule).length;
   const showSectionError = formik.submitCount > 0 && !proratedCount;
@@ -375,14 +403,11 @@ export default function ProrationFeeHeadsSection({
     }));
   };
   const applyBulkRule = (model: ProrationRuleType) => {
+    presets.onClose();
     formik.setValues((values) => ({
       ...values,
       feeHeadRules: applyAdmissionPreset(values.feeHeadRules, model),
     }));
-    if (model !== 'NoProration')
-      setExpandedRows(
-        new Set(rules.filter((rule) => rule.feeType !== 'OneTime').map((rule) => rule.feeHeadId))
-      );
   };
 
   return (
@@ -393,13 +418,23 @@ export default function ProrationFeeHeadsSection({
           : 'Choose when each recurring fee should be prorated.'
       }
       title="Fee Head Configuration"
-
       icon="solar:widget-bold-duotone"
-    >
-      <Stack spacing={1.5} sx={{ mb: 2 }}>
-        <Label color="default" sx={{ alignSelf: 'flex-start' }}>
-          {proratedCount} / {rules.filter((rule) => rule.feeType !== 'OneTime').length} prorated
+      action={
+        <Label
+          color={proratedCount ? 'success' : 'default'}
+          aria-live="polite"
+          sx={{ flexShrink: 0 }}
+        >
+          {proratedCount} / {recurringCount} prorated
         </Label>
+      }
+    >
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        alignItems={{ sm: 'center' }}
+        spacing={1}
+        sx={{ mb: 1.5 }}
+      >
         <TextField
           name="feeHeadSearch"
           label="Search fee heads"
@@ -435,52 +470,38 @@ export default function ProrationFeeHeadsSection({
             },
           }}
         />
-        <Stack
-          direction="row"
-          gap={1}
-          alignItems="center"
-          flexWrap="wrap"
-          role="group"
-          aria-label="Admission presets"
+        <Button
+          id={`${id}-presets`}
+          type="button"
+          size="small"
+          variant="outlined"
+          color="inherit"
+          aria-haspopup="menu"
+          aria-expanded={presets.open}
+          aria-controls={presets.open ? `${id}-preset-menu` : undefined}
+          disabled={presetsDisabled}
+          endIcon={<Iconify icon="solar:alt-arrow-down-bold" width={16} />}
+          onClick={presets.onOpen}
+          sx={{
+            alignSelf: { xs: 'flex-start', sm: 'center' },
+            flexShrink: 0,
+            whiteSpace: 'nowrap',
+          }}
         >
-          <Typography variant="body2" fontWeight={600} sx={{ width: { xs: '100%', sm: 'auto' } }}>
-            Admission Presets
-          </Typography>
-          <Button
-            type="button"
-            size="small"
-            variant="outlined"
-            color="inherit"
-            startIcon={<Iconify icon={GlobalIcons.clock} width={18} />}
-            disabled={presetsDisabled}
-            onClick={() => applyBulkRule('DailyProration')}
-          >
-            All Daily
-          </Button>
-          <Button
-            type="button"
-            size="small"
-            variant="outlined"
-            color="inherit"
-            startIcon={<Iconify icon={GlobalIcons.calendar} width={18} />}
-            disabled={presetsDisabled}
-            onClick={() => applyBulkRule('MonthlyProration')}
-          >
-            All Monthly
-          </Button>
-          <Button
-            type="button"
-            size="small"
-            variant="outlined"
-            color="inherit"
-            startIcon={<Iconify icon={GlobalIcons.resetIcon} width={18} />}
-            aria-label="Reset Admission"
-            disabled={presetsDisabled}
-            onClick={() => applyBulkRule('NoProration')}
-          >
-            Reset
-          </Button>
-        </Stack>
+          Admission presets
+        </Button>
+        <Menu
+          anchorEl={presets.anchorEl}
+          open={presets.open && !presetsDisabled}
+          onClose={presets.onClose}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+          transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+          slotProps={{ list: { id: `${id}-preset-menu`, 'aria-labelledby': `${id}-presets` } }}
+        >
+          <MenuItem onClick={() => applyBulkRule('DailyProration')}>All daily</MenuItem>
+          <MenuItem onClick={() => applyBulkRule('MonthlyProration')}>All monthly</MenuItem>
+          <MenuItem onClick={() => applyBulkRule('NoProration')}>Reset admission</MenuItem>
+        </Menu>
       </Stack>
       {showSectionError && (
         <Alert severity="error" tabIndex={-1} data-validation-error sx={{ mb: 2 }}>
@@ -522,120 +543,158 @@ export default function ProrationFeeHeadsSection({
             borderRadius: 1.5,
           }}
         >
-          {filteredRules.map(({ rule, index, category }) => {
-            const oneTime = rule.feeType === 'OneTime';
-            const expanded = expandedRows.has(rule.feeHeadId);
-            const rowError =
-              typeof formik.errors.feeHeadRules === 'string'
-                ? undefined
-                : getIn(formik.errors, `feeHeadRules[${index}]`);
-            const showRowError = formik.submitCount > 0 && Boolean(rowError);
-            const toggleId = `${id}-${rule.feeHeadId}`;
-            const feeHeadName = rule.feeHeadName || rule.feeHeadId;
-            const feeHeadLabel = [feeHeadName, category].filter(Boolean).join(', ');
-            const toggleLabel = `${expanded ? 'Collapse' : disabled ? 'View' : 'Configure'} ${feeHeadLabel}`;
-            return (
-              <Box key={rule.feeHeadId} sx={{ '& + &': { borderTop: 1, borderColor: 'divider' } }}>
-                <Stack direction="row" alignItems="center" gap={1} sx={{ p: 1.5 }}>
-                  <Stack spacing={0.75} sx={{ flex: 1, minWidth: 0 }}>
-                    <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap">
-                      <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
-                        {feeHeadName}
-                      </Typography>
-                      {category && (
-                        <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-                          {category}
+          <Table
+            size="small"
+            stickyHeader
+            aria-label="Fee Head Configuration"
+            sx={{
+              tableLayout: 'fixed',
+              '& .MuiTableCell-root': {
+                px: { xs: 0.75, sm: 1.5 },
+                py: 1,
+                overflowWrap: 'anywhere',
+              },
+            }}
+          >
+            <TableHead>
+              <TableRow>
+                <TableCell scope="col" sx={{ width: { xs: '35%', sm: '40%' } }}>
+                  Fee head
+                </TableCell>
+                <TableCell scope="col">Admission</TableCell>
+                <TableCell scope="col">Early withdrawal</TableCell>
+                <TableCell scope="col" align="right" sx={{ width: { xs: 71, sm: 102 } }}>
+                  Actions
+                </TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {filteredRules.map(({ rule, index, category }) => {
+                const oneTime = rule.feeType === 'OneTime';
+                const expanded = expandedRows.has(rule.feeHeadId);
+                const rowError =
+                  typeof formik.errors.feeHeadRules === 'string'
+                    ? undefined
+                    : getIn(formik.errors, `feeHeadRules[${index}]`);
+                const showRowError = formik.submitCount > 0 && Boolean(rowError);
+                const toggleId = `${id}-${rule.feeHeadId}`;
+                const feeHeadName = rule.feeHeadName || rule.feeHeadId;
+                const feeHeadLabel = [feeHeadName, category].filter(Boolean).join(', ');
+                const actionLabel = expanded ? 'Collapse' : disabled ? 'View' : 'Edit';
+                return (
+                  <Fragment key={rule.feeHeadId}>
+                    <TableRow>
+                      <TableCell component="th" scope="row">
+                        <Typography variant="subtitle2" component="span" display="block">
+                          {feeHeadName}
                         </Typography>
+                        {category && (
+                          <Typography variant="caption" color="text.secondary" display="block">
+                            {category}
+                          </Typography>
+                        )}
+                        {showRowError && (
+                          <Label
+                            color="error"
+                            sx={{ mt: 0.5, maxWidth: '100%', height: 'auto', whiteSpace: 'normal' }}
+                          >
+                            Check settings
+                          </Label>
+                        )}
+                      </TableCell>
+                      {oneTime ? (
+                        <TableCell colSpan={2}>
+                          <Typography variant="caption" color="text.secondary">
+                            One-time fees cannot be prorated.
+                          </Typography>
+                        </TableCell>
+                      ) : (
+                        <>
+                          <TableCell>
+                            <EventSummary {...eventSummary(rule)} />
+                          </TableCell>
+                          <TableCell>
+                            <EventSummary {...eventSummary(rule, true)} />
+                          </TableCell>
+                        </>
                       )}
-                      <Label color="default">{oneTime ? 'One-time' : 'Recurring'}</Label>
-                      {showRowError && <Label color="error">Check settings</Label>}
-                    </Stack>
-                    {oneTime ? (
-                      <Typography variant="caption" color="text.secondary">
-                        One-time fees cannot be prorated.
-                      </Typography>
-                    ) : (
-                      <Stack direction="row" gap={1.5} flexWrap="wrap">
-                        <Typography variant="caption" color="text.secondary">
-                          Admission: {eventSummary(rule)}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          Early withdrawal: {eventSummary(rule, true)}
-                        </Typography>
-                      </Stack>
+                      <TableCell align="right">
+                        {!oneTime && (
+                          <Button
+                            type="button"
+                            size="small"
+                            variant="outlined"
+                            color="inherit"
+                            aria-label={`${actionLabel} ${feeHeadLabel}`}
+                            aria-expanded={expanded}
+                            aria-controls={expanded ? toggleId : undefined}
+                            sx={{ minWidth: 0, px: { xs: 0.5, sm: 1 } }}
+                            onClick={() =>
+                              setExpandedRows((previous) => {
+                                const next = new Set(previous);
+                                if (next.has(rule.feeHeadId)) next.delete(rule.feeHeadId);
+                                else next.add(rule.feeHeadId);
+                                return next;
+                              })
+                            }
+                          >
+                            {actionLabel}
+                          </Button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                    {oneTime && showRowError && typeof rowError === 'string' && (
+                      <TableRow>
+                        <TableCell colSpan={4}>
+                          <Alert severity="error" tabIndex={-1} data-validation-error>
+                            {rowError}
+                          </Alert>
+                        </TableCell>
+                      </TableRow>
                     )}
-                  </Stack>
-                  {!oneTime && (
-                    <CustomTooltip title={toggleLabel}>
-                      <IconButton
-                        type="button"
-                        size="small"
-                        aria-label={toggleLabel}
-                        aria-expanded={expanded}
-                        aria-controls={expanded ? toggleId : undefined}
-                        onClick={() =>
-                          setExpandedRows((previous) => {
-                            const next = new Set(previous);
-                            if (next.has(rule.feeHeadId)) next.delete(rule.feeHeadId);
-                            else next.add(rule.feeHeadId);
-                            return next;
-                          })
-                        }
-                      >
-                        <Iconify
-                          icon={expanded ? 'solar:alt-arrow-up-bold' : 'solar:alt-arrow-down-bold'}
-                        />
-                      </IconButton>
-                    </CustomTooltip>
-                  )}
-                </Stack>
-                {oneTime && showRowError && typeof rowError === 'string' && (
-                  <Alert
-                    severity="error"
-                    tabIndex={-1}
-                    data-validation-error
-                    sx={{ m: 1.5, mt: 0 }}
-                  >
-                    {rowError}
-                  </Alert>
-                )}
-                <Collapse in={expanded && !oneTime} unmountOnExit>
-                  <Stack id={toggleId} spacing={2} sx={{ px: 1.5, pb: 2 }}>
-                    {showRowError && typeof rowError === 'string' && (
-                      <Alert severity="error" tabIndex={-1} data-validation-error>
-                        {rowError}
-                      </Alert>
+                    {expanded && !oneTime && (
+                      <TableRow id={toggleId}>
+                        <TableCell colSpan={4}>
+                          <Stack spacing={1.5}>
+                            {showRowError && typeof rowError === 'string' && (
+                              <Alert severity="error" tabIndex={-1} data-validation-error>
+                                {rowError}
+                              </Alert>
+                            )}
+                            <Stack
+                              spacing={2}
+                              divider={<Divider />}
+                              sx={{
+                                p: 1.5,
+                                borderRadius: 1,
+                                bgcolor: 'background.neutral',
+                              }}
+                            >
+                              <EventSettings
+                                formik={formik}
+                                index={index}
+                                feeHeadLabel={feeHeadLabel}
+                                disabled={disabled}
+                                update={update}
+                              />
+                              <EventSettings
+                                formik={formik}
+                                index={index}
+                                feeHeadLabel={feeHeadLabel}
+                                disabled={disabled}
+                                update={update}
+                                withdrawal
+                              />
+                            </Stack>
+                          </Stack>
+                        </TableCell>
+                      </TableRow>
                     )}
-                    <Stack
-                      spacing={2}
-                      divider={<Divider />}
-                      sx={{
-                        p: 1.5,
-                        borderRadius: 1,
-                        bgcolor: 'background.neutral',
-                      }}
-                    >
-                      <EventSettings
-                        formik={formik}
-                        index={index}
-                        feeHeadLabel={feeHeadLabel}
-                        disabled={disabled}
-                        update={update}
-                      />
-                      <EventSettings
-                        formik={formik}
-                        index={index}
-                        feeHeadLabel={feeHeadLabel}
-                        disabled={disabled}
-                        update={update}
-                        withdrawal
-                      />
-                    </Stack>
-                  </Stack>
-                </Collapse>
-              </Box>
-            );
-          })}
+                  </Fragment>
+                );
+              })}
+            </TableBody>
+          </Table>
         </Scrollbar>
       )}
     </SectionCard>

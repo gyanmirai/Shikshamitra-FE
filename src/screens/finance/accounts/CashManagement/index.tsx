@@ -123,6 +123,7 @@ export default function CashManagement() {
           <FinanceInsights
             title="Cash Management Insights"
             description="Cash movement and available cash for the academic year."
+            showDescriptionInBody={false}
             guidance="Select an academic year to view cash insights."
           />
         ))}
@@ -340,6 +341,7 @@ export function CashContent({ academicYearId }: { academicYearId: string }) {
         inHeader
         title="Cash Management Insights"
         description="Cash movement follows the activity filters. Available cash covers the selected academic year."
+        showDescriptionInBody={false}
         loading={query.isFetching && !query.currentData}
         error={query.isError}
         onRetry={query.refetch}

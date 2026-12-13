@@ -37,6 +37,7 @@ import { AdmissionSectionFields } from '../components/admission-section-fields';
 import { dependentAdmissionFieldValues } from '../admission-field-dependencies';
 import { getSavedRegistrationStepIds } from './application-registration-progress';
 import { waitForAdmissionValidationPaint } from '../admission-validation-feedback';
+import { getAdmissionValidationMessage } from '../admission-validation-message';
 import { AdmissionFormToolbarIcon } from '../form-print/admission-form-toolbar-icon';
 import { AdmissionFormStepNavigation } from '../components/admission-form-step-navigation';
 import { isAdmissionRuleVisible, readAdmissionFormValue } from '../admission-visibility-rules';
@@ -80,7 +81,7 @@ type Props = {
   submitting: boolean;
   onChange: (fieldCode: string, value: string) => void;
   onBlur: (fieldCode: string) => void;
-  onSave: () => Promise<boolean>;
+  onSave: (intent?: 'save' | 'next') => Promise<boolean>;
   onValidateStep: (sectionId: string) => boolean;
   onSubmit: () => void;
   showSaveDraft: boolean;
@@ -600,7 +601,7 @@ export function ApplicationRuntimeFormCore({
     setSavingStep(true);
     try {
       if (!(await validateNavigation(currentSections))) return;
-      const saved = await onSave();
+      const saved = await onSave('next');
       if (saved) {
         const stepId = visibleSteps[safeActiveStep]?.id;
         if (!stepId) return;
@@ -702,7 +703,9 @@ export function ApplicationRuntimeFormCore({
               error={
                 ageError ??
                 (fieldError
-                  ? field.translations?.[language]?.validationMessage || inheritedError
+                  ? (publicMode
+                      ? getAdmissionValidationMessage(field, language, form.definition.defaultLanguage)
+                      : field.translations?.[language]?.validationMessage) || inheritedError
                   : undefined)
               }
               onBlur={() => {
@@ -1240,7 +1243,7 @@ export function ApplicationRuntimeFormCore({
                   startIcon={<Iconify icon="mdi:content-save-outline" width={16} />}
                   loading={saving && !savingStep && !submitting}
                   disabled={interactionLocked || !canEditForm}
-                  onClick={onSave}
+                  onClick={() => onSave()}
                 >
                   {saving && !savingStep && !submitting ? 'Saving…' : (saveLabel ?? 'Save')}
                 </LoadingButton>

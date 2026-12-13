@@ -60,6 +60,63 @@ describe('admission form wizard identity', () => {
     );
     expect(values.inheritance.enabled).toBe(true);
   });
+  it.each(['Save draft', 'Publish'] as const)('carries configured Inquiry validation text through %s', async (action) => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const onPublishNow = vi.fn().mockResolvedValue(undefined);
+    const values = { ...getBlankAdmissionFormInitialValues(0), name: 'Inquiry' };
+    const field = values.sections[0].fields[0];
+    const message = "Enter the student's first name";
+    field.translations = { en: { validationMessage: message } };
+    field.validationJson = JSON.stringify({ maxLength: 80, messages: { maxLength: 'Use fewer characters.' } });
+    const { result } = renderHook(() => useAdmissionFormWizard({ onSave, onPublishNow, onClose: vi.fn() }));
+    const formik = { resetForm: vi.fn() } as unknown as FormikProps<CreateUpdateAdmissionForm>;
+    await act(async () => {
+      if (action === 'Publish') await result.current.next(true, values, formik, vi.fn());
+      else await result.current.saveDraft(false, values, formik, vi.fn());
+    });
+
+    const save = action === 'Publish' ? onPublishNow : onSave;
+    expect(save).toHaveBeenCalledOnce();
+    const payload: CreateUpdateAdmissionForm = save.mock.calls[0][0];
+    expect(JSON.parse(payload.sections[0].fields[0].validationJson!)).toEqual({
+      maxLength: 80,
+      messages: { maxLength: 'Use fewer characters.' },
+      validationMessage: message,
+    });
+  });
+
+  it('removes a cleared message on a saved Inquiry draft and handles fields without validation rules', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const values = { ...getBlankAdmissionFormInitialValues(0), name: 'Inquiry' };
+    const section = values.sections[0];
+    const [first, second, third] = section.fields;
+    first.translations = { en: { validationMessage: '   ' } };
+    first.validationJson = JSON.stringify({ validationMessage: 'Old message' });
+    second.translations = { en: { validationMessage: 'Use the primary parent name.' } };
+    second.validationJson = null;
+    third.translations = undefined;
+    third.validationJson = null;
+    const editing: AdmissionForm = {
+      ...values,
+      id: 'draft',
+      code: 'INQUIRY',
+      version: 2,
+      status: 0,
+      sectionCount: values.sections.length,
+      concurrencyStamp: 'reviewed-version',
+    };
+    const { result } = renderHook(() => useAdmissionFormWizard({ editing, onSave, onPublishNow: vi.fn(), onClose: vi.fn() }));
+    const formik = { resetForm: vi.fn() } as unknown as FormikProps<CreateUpdateAdmissionForm>;
+    await act(async () => result.current.saveDraft(false, values, formik, vi.fn()));
+
+    const payload: CreateUpdateAdmissionForm = onSave.mock.calls[0][0];
+    expect(payload.code).toBe('INQUIRY');
+    expect(payload.sections[0].fields.slice(0, 3).map((field) => field.validationJson)).toEqual([
+      null,
+      JSON.stringify({ validationMessage: 'Use the primary parent name.' }),
+      null,
+    ]);
+  });
   it.each([
     { purpose: 1 as const, template: 'simple' },
     { purpose: 0 as const, template: 'simple' },

@@ -6,7 +6,7 @@ const stageNotices = new Set([
 ]);
 
 export const documentOnboardingReminder =
-  'Complete pending documents in Student Onboarding before activation.';
+  'Verify required document evidence in Student Onboarding before activation.';
 
 export function getDocumentStageBlockers(summary: ApplicationDocumentVerification) {
   const rowBlockers = new Set(summary.requirements.flatMap((requirement) => requirement.blockers));

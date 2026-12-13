@@ -62,6 +62,7 @@ export default function AccountsRegister({ direction }: { direction: 'income' | 
             <FinanceInsights
               title={direction === 'income' ? 'Income Insights' : 'Expense Insights'}
               description="Register activity within the selected academic year."
+              showDescriptionInBody={false}
               guidance="Select an academic year to view register insights."
             />
           )}
@@ -358,6 +359,7 @@ function RegisterContent({
               <FinanceInsights
                 title={income ? 'Income Insights' : 'Expense Insights'}
                 description="Matching entries reflect the active filters. The source breakdown covers the current table page."
+                showDescriptionInBody={false}
                 guidance={months.length === 0 ? 'This academic year needs valid start and end dates.' : undefined}
                 loading={query.isFetching && !query.currentData}
                 error={query.isError}

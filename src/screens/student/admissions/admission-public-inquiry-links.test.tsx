@@ -545,7 +545,11 @@ describe('create public inquiry link', () => {
     expect(
       screen.getByRole('button', { name: 'Copy Inquiry Link For Existing link' })
     ).toBeEnabled();
-    expect(screen.queryByText(/Copy this link now/)).not.toBeInTheDocument();
+    const details = screen.getByRole('dialog', { name: 'Inquiry Link Details' });
+    expect(within(details).getByRole('textbox', { name: 'Inquiry Link' })).toHaveAttribute(
+      'readonly'
+    );
+    await user.click(within(details).getByRole('button', { name: /close/i }));
     expect(screen.queryByRole('textbox', { name: 'Inquiry Link' })).not.toBeInTheDocument();
     await user.click(copy);
     expect(clipboard).toHaveBeenCalledWith(
@@ -596,29 +600,76 @@ describe('create public inquiry link', () => {
     expect(copy).toBeEnabled();
   });
 
-  it('keeps row copy retryable after a clipboard failure', async () => {
-    hooks.setups.data = [activeSetup];
+  it('shows a selectable address after row copy fails and can retry or dismiss', async () => {
+    hooks.links = [activeLink];
     const user = userEvent.setup();
     const clipboard = vi
       .spyOn(navigator.clipboard, 'writeText')
       .mockRejectedValueOnce(new Error('denied'));
-    const { rerender } = renderDrawer();
+    renderList();
+
+    await user.click(screen.getByRole('button', { name: 'Copy Inquiry Link For School website' }));
+    const details = await screen.findByRole('dialog', { name: 'Inquiry Link Details' });
+    const address = within(details).getByRole('textbox', { name: 'Inquiry Link' });
+    expect(address).toHaveValue(`${window.location.origin  }/admission-inquiry/fixture-token`);
+    expect(address).toHaveAttribute('readonly');
+    expect(within(details).getByText(/select the address and copy it manually/i)).toBeVisible();
+    expect(hooks.errorToast).not.toHaveBeenCalled();
+
+    await user.click(within(details).getByRole('button', { name: 'Copy Link' }));
+    expect(clipboard).toHaveBeenCalledTimes(2);
+    expect(hooks.getCopyToken).toHaveBeenCalledOnce();
+    expect(hooks.successToast).toHaveBeenCalledWith({ message: 'Link copied' });
+    await user.click(within(details).getByRole('button', { name: /close/i }));
+    expect(screen.queryByRole('dialog', { name: 'Inquiry Link Details' })).not.toBeInTheDocument();
+  });
+
+  it('tries legacy copy before opening manual link details', async () => {
+    hooks.links = [activeLink];
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(new Error('denied'));
+    const previous = Object.getOwnPropertyDescriptor(document, 'execCommand');
+    const legacyCopy = vi.fn(() => true);
+    Object.defineProperty(document, 'execCommand', { configurable: true, value: legacyCopy });
+    try {
+      renderList();
+      await user.click(
+        screen.getByRole('button', { name: 'Copy Inquiry Link For School website' })
+      );
+      expect(legacyCopy).toHaveBeenCalledWith('copy');
+      expect(hooks.successToast).toHaveBeenCalledWith({ message: 'Link copied' });
+      expect(
+        screen.queryByRole('dialog', { name: 'Inquiry Link Details' })
+      ).not.toBeInTheDocument();
+    } finally {
+      if (previous) Object.defineProperty(document, 'execCommand', previous);
+      else Reflect.deleteProperty(document, 'execCommand');
+    }
+  });
+
+  it('shows the newly created address and a downloadable QR image for the QR Code source', async () => {
+    const user = userEvent.setup();
+    hooks.create.mockReturnValue({
+      unwrap: async () => ({
+        ...activeLink,
+        source: 10,
+        name: 'School fair',
+        token: 'fresh-token',
+      }),
+    });
+    renderDrawer();
     await fillLink(user);
     await user.click(screen.getByRole('button', { name: 'Create Link' }));
-    await waitFor(() => expect(hooks.close).toHaveBeenCalledOnce());
-    rerender(
-      <AdmissionPublicInquiryLinks canEdit createOpen={false} onCreateClose={hooks.close} />
-    );
 
-    const copy = await screen.findByRole('button', { name: 'Copy Inquiry Link For School fair' });
-    await user.click(copy);
-    expect(hooks.errorToast).toHaveBeenCalledWith({
-      message: 'Unable to copy the link. Allow clipboard access and try again.',
-    });
-    expect(copy).toBeEnabled();
-    await user.click(copy);
-    expect(clipboard).toHaveBeenCalledTimes(2);
-    expect(hooks.successToast).toHaveBeenCalledWith({ message: 'Link copied' });
+    const details = await screen.findByRole('dialog', { name: 'Inquiry Link Details' });
+    expect(within(details).getByRole('textbox', { name: 'Inquiry Link' })).toHaveValue(
+      `${window.location.origin  }/admission-inquiry/fresh-token`
+    );
+    expect(hooks.getCopyToken).not.toHaveBeenCalled();
+    expect(await within(details).findByRole('link', { name: 'Download QR Code' })).toHaveAttribute(
+      'download',
+      'inquiry-link-qr.svg'
+    );
   });
 
   it.each([
@@ -752,7 +803,9 @@ const activeLink: AdmissionPublicInquiryLink = {
 };
 vi.mock('./admission-settings-delete-dialog', () => ({
   AdmissionSettingsDeleteDialog: ({ target }: { target: { kind: string; id: string } }) => (
-    <div role="dialog">{target.kind}/{target.id}</div>
+    <div role="dialog">
+      {target.kind}/{target.id}
+    </div>
   ),
 }));
 
