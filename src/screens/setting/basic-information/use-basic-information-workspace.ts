@@ -3,17 +3,30 @@ import type { RootState } from 'src/redux/store';
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useBoolean } from 'src/hooks/use-boolean';
+import { hasGrantedPermission } from 'src/utils/permissions';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { hostTenantPermissions } from 'src/constants/host-tenant-menu';
+import { instituteSetupPermissions } from 'src/constants/institute-setup';
 import { useGetAllTenantsQuery, useGetTenantByIdQuery } from 'src/redux/tenant/tenantApi';
 
 import type { TenantRecord } from './types';
 
 export function useBasicInformationWorkspace() {
-  const tenantId: string | undefined = useSelector(
-    (state: RootState) => state.auth.user?.profile?.tenantid
+  const { sessionContext, permissionsInitialized, permissions } = useSelector(
+    (state: RootState) => state.auth
   );
-  const ready = useSelector((state: RootState) => state.auth.permissionsInitialized);
-  const isSuperAdmin = !tenantId;
+  const ready = permissionsInitialized && Boolean(sessionContext);
+  const tenantId = sessionContext?.accountMode === 'tenant' ? sessionContext.tenantId : null;
+  const isHost = sessionContext?.accountMode === 'host';
+  const canViewHostTenants = isHost && sessionContext.canViewTenants;
+  const canCreateHostTenants = canViewHostTenants && sessionContext.canCreateTenants;
+  const canUpdate = isHost
+    ? canViewHostTenants && sessionContext.canUpdateTenants
+    : Boolean(tenantId) && hasGrantedPermission(permissions, hostTenantPermissions.update);
+  const canViewSchoolIdentity = hasGrantedPermission(
+    permissions,
+    instituteSetupPermissions.schoolIdentity
+  );
   const form = useBoolean();
   const [editData, setEditData] = useState<TenantRecord | null>(null);
   const [images, setImages] = useState<string[] | null>(null);
@@ -27,7 +40,7 @@ export function useBasicInformationWorkspace() {
   const list = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetAllTenantsQuery,
-    options: { skip: !ready || !isSuperAdmin, refetchOnMountOrArgChange: false },
+    options: { skip: !ready || !canViewHostTenants, refetchOnMountOrArgChange: false },
     popupConfig: { error: false },
   });
   const close = () => {
@@ -36,7 +49,11 @@ export function useBasicInformationWorkspace() {
   };
   return {
     ready,
-    isSuperAdmin,
+    isHost,
+    canViewHostTenants,
+    canCreateHostTenants,
+    canUpdate,
+    canViewSchoolIdentity,
     form,
     editData,
     images,
