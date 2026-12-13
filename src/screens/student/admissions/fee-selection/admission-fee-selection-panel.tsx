@@ -540,6 +540,7 @@ export default function AdmissionFeeSelectionPanel({
                 key={applicationId}
                 state={state}
                 disabled={query.isError || query.isFetching || continuing}
+                continuing={continuing}
                 onClose={() => changeEditing(false)}
                 onEditorStateChange={onEditorStateChange}
                 compact={compact}

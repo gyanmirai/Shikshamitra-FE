@@ -47,6 +47,7 @@ import { documentOnboardingReminder } from './document-verification/document-sta
 import { ApplicationWorkspaceActions } from './application-detail/application-workspace-actions';
 import { ApplicationFinalizedActions } from './application-detail/application-finalized-summary';
 import { requiresStageCompletionDetails } from './application-detail/admission-stage-completion';
+import { ApplicationAdmissionsReview } from './application-detail/application-admissions-review';
 import { AdmissionWorkflowRuntimeActionDialog } from './admission-workflow-runtime-action-dialog';
 import { ApplicationEndJourneyDialog } from './application-detail/application-end-journey-dialog';
 import { ApplicationAdmissionOverview } from './application-detail/application-admission-summary';
@@ -282,6 +283,13 @@ export default function AdmissionApplicationDetailScreen({
   }, [displayedApplicationId, displayedStageId, displayedStageOrder]);
   const historical = Boolean(selectedStage && selectedStage.status >= 2);
   const selectedCurrentStage = selectedStage?.id === currentStage?.id;
+  const admissionsReview = selectedStage?.isAdmissionsReview === true;
+  const pendingPrincipalDecision =
+    workflow?.principalFinalizationRequired === true &&
+    workflow.status === 0 &&
+    currentStage?.stageType === 7 &&
+    currentStage.isTerminalStage === true &&
+    [1, 4, 6].includes(application?.status ?? -1);
   const decisionPrerequisite =
     workflow?.status === 0 &&
     !selectedCurrentStage &&
@@ -294,6 +302,7 @@ export default function AdmissionApplicationDetailScreen({
   const showDecisionReview =
     !isLoading &&
     workspace.view === 'journey' &&
+    !admissionsReview &&
     !decisionPrerequisite &&
     ((!historical && selectedStage?.stageType === 7 && selectedStage.isTerminalStage === true) ||
       (workflow?.status === 1 &&
@@ -304,7 +313,10 @@ export default function AdmissionApplicationDetailScreen({
     workspace.view === 'journey' &&
     !finalizationOpen &&
     !showDecisionReview &&
+    !admissionsReview &&
     !decisionPrerequisite;
+  const showReviewFooter =
+    workspace.view === 'journey' && admissionsReview && selectedCurrentStage && !historical;
   const paymentWorkspace =
     !showDecisionReview && selectedStage?.stageType === 4 && !isFormStage(selectedStage);
   const completedPaymentStage =
@@ -873,7 +885,13 @@ export default function AdmissionApplicationDetailScreen({
       !completedFormStage && Boolean(selectedStage?.completedAt) && (!stageIsForm || !form);
     const stageHeader = !showDecisionReview && selectedStage && (
       <ApplicationStageHeader
-        title={completedFormStage ? stageHandler : selectedStage.name}
+        title={
+          admissionsReview
+            ? 'Admissions Review'
+            : completedFormStage
+              ? stageHandler
+              : selectedStage.name
+        }
         details={
           showStageHandler && (
             <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
@@ -944,60 +962,80 @@ export default function AdmissionApplicationDetailScreen({
       >
         {stageHeader}
         {!showDecisionReview && isFormStage(selectedStage) && renderRuntimeForm(historical)}
-        {(showDecisionReview ||
-          (!historical && isAdmissionDecisionStage(selectedStage)) ||
-          (workflow?.status === 1 &&
-            (!selectedStage || isAdmissionDecisionStage(selectedStage)))) && (
-          <ApplicationDecisionCard
-            compact
-            simplified={showDecisionReview}
-            stageStatus={
-              isAdmissionDecisionStage(selectedStage) ? selectedStage?.status : undefined
-            }
-            showStageTitle={!stageHeader}
-            hideFinalizedActions
+        {admissionsReview && selectedStage && workflow && (
+          <ApplicationAdmissionsReview
+            key={selectedStage.id}
+            application={application}
+            stage={selectedStage}
+            workflow={workflow}
+            canManage={detail.canAdvance}
+            disabled={workspaceBusy || applicationQuery.isFetching || workflowQuery.isFetching}
+            canContinue={Boolean(canComplete)}
+            advancing={detail.advanceState.isLoading}
             footerElement={decisionFooter}
-            disabled={
-              workspaceBusy ||
-              detail.hasUnsavedAnswers ||
-              feeEditorState.dirty ||
-              stageDraftDirty ||
-              (!selectedCurrentStage && workflow?.status !== 1)
-            }
-            navigationDisabled={navigationLocked}
             onBusyChange={onDecisionBusyChange}
             onDirtyChange={setDecisionDraftDirty}
-            application={application}
-            journeyCompleted={workflow?.status === 1}
-            workflow={workflow}
-            onSelectStage={(stageId) => requestNavigation({ view: 'journey', stageId })}
-            onFinalizationOpenChange={setFinalizationOpen}
-            onPrepareFinalization={
-              !showDecisionReview &&
-              selectedCurrentStage &&
-              currentStage &&
-              isAdmissionDecisionStage(currentStage) &&
-              !requiresStageCompletionDetails(currentStage) &&
-              detail.canAdvance &&
-              canLeaveFeeEditor &&
-              !detail.hasUnsavedAnswers
-                ? () => detail.advance()
-                : undefined
-            }
-            onFinalized={(result) => {
-              if (
-                hasGrantedPermission(permissions, studentPermissions.onboarding.setup) &&
-                result.onboardingCaseId
-              ) {
-                router.push(
-                  `${studentPaths.onboarding.setup}?case=${encodeURIComponent(result.onboardingCaseId)}`
-                );
-                return true;
-              }
-              return false;
+            onContinue={async () => {
+              if (await detail.advance()) setWorkspace({ view: 'journey' });
             }}
+            onSelectStage={(stageId) => requestNavigation({ view: 'journey', stageId })}
           />
         )}
+        {!admissionsReview &&
+          (showDecisionReview ||
+            (!historical && isAdmissionDecisionStage(selectedStage)) ||
+            (workflow?.status === 1 &&
+              (!selectedStage || isAdmissionDecisionStage(selectedStage)))) && (
+            <ApplicationDecisionCard
+              compact
+              simplified={showDecisionReview}
+              stageStatus={
+                isAdmissionDecisionStage(selectedStage) ? selectedStage?.status : undefined
+              }
+              showStageTitle={!stageHeader}
+              hideFinalizedActions
+              footerElement={decisionFooter}
+              disabled={
+                workspaceBusy ||
+                detail.hasUnsavedAnswers ||
+                feeEditorState.dirty ||
+                stageDraftDirty ||
+                (!selectedCurrentStage && workflow?.status !== 1)
+              }
+              navigationDisabled={navigationLocked}
+              onBusyChange={onDecisionBusyChange}
+              onDirtyChange={setDecisionDraftDirty}
+              application={application}
+              journeyCompleted={workflow?.status === 1}
+              workflow={workflow}
+              onSelectStage={(stageId) => requestNavigation({ view: 'journey', stageId })}
+              onFinalizationOpenChange={setFinalizationOpen}
+              onPrepareFinalization={
+                !showDecisionReview &&
+                selectedCurrentStage &&
+                currentStage &&
+                isAdmissionDecisionStage(currentStage) &&
+                !requiresStageCompletionDetails(currentStage) &&
+                detail.canAdvance &&
+                canLeaveFeeEditor &&
+                !detail.hasUnsavedAnswers
+                  ? () => detail.advance()
+                  : undefined
+              }
+              onFinalized={(result) => {
+                if (
+                  hasGrantedPermission(permissions, studentPermissions.onboarding.setup) &&
+                  result.onboardingCaseId
+                ) {
+                  router.push(
+                    `${studentPaths.onboarding.setup}?case=${encodeURIComponent(result.onboardingCaseId)}`
+                  );
+                  return true;
+                }
+                return false;
+              }}
+            />
+          )}
         {!showDecisionReview && !isFormStage(selectedStage) && renderManagedStages()}
         {!showDecisionReview &&
           selectedStage &&
@@ -1149,10 +1187,16 @@ export default function AdmissionApplicationDetailScreen({
                     />
                   ) : (
                     <Label
-                      color={getAdmissionApplicationStatusColor(headerApplication.status)}
+                      color={
+                        pendingPrincipalDecision
+                          ? 'warning'
+                          : getAdmissionApplicationStatusColor(headerApplication.status)
+                      }
                       sx={{ flexShrink: 0 }}
                     >
-                      {getAdmissionApplicationStatusLabel(headerApplication.status)}
+                      {pendingPrincipalDecision
+                        ? 'Pending Principal Decision'
+                        : getAdmissionApplicationStatusLabel(headerApplication.status)}
                     </Label>
                   ))}
               </Stack>
@@ -1456,15 +1500,16 @@ export default function AdmissionApplicationDetailScreen({
             </Box>
           </Box>
         </Box>
-        {showDecisionReview && (
+        {(showDecisionReview || showReviewFooter) && (
           <Box
             ref={setDecisionFooter}
             component="footer"
             sx={{
               p: 1.5,
-              ...(isDrawer && application?.status === 11 && {
-                minHeight: (theme) => `calc(31px + ${theme.spacing(3)})`,
-              }),
+              ...(isDrawer &&
+                application?.status === 11 && {
+                  minHeight: (theme) => `calc(31px + ${theme.spacing(3)})`,
+                }),
               borderTop: 1,
               borderColor: 'divider',
               bgcolor: 'background.paper',

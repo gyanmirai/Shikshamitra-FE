@@ -62,9 +62,11 @@ type Props = {
 const ACTIONS: AdmissionDecisionAction[] = ['approve', 'waitlist', 'reject'];
 
 export function ApplicationDecisionCard(props: Props) {
-  const { compact, simplified = true, application, disabled, navigationDisabled } = props;
+  const { compact, simplified = true, application, disabled, navigationDisabled, workflow } = props;
   const familyEmailAction =
-    application.concurrencyStamp && [3, 5, 6].includes(application.status) ? (
+    !workflow?.principalFinalizationRequired &&
+    application.concurrencyStamp &&
+    [3, 5, 6].includes(application.status) ? (
       <AdmissionFamilyNotificationAction
         key={application.id}
         applicationId={application.id}
