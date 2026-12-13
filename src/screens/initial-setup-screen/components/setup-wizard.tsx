@@ -34,6 +34,8 @@ export default function SetupWizard({
     step,
     navigate,
     reload,
+    reloadFailed,
+    retry,
     exit,
     next,
     savedDraft,
@@ -104,17 +106,19 @@ export default function SetupWizard({
             severity="error"
             action={
               conflict ? (
-                <Button color="inherit" onClick={() => reload()}>
+                <Button color="inherit" loading={blocking} disabled={disabled} onClick={reload}>
                   Reload
                 </Button>
               ) : (
-                <Button color="inherit" onClick={() => navigate(step)}>
+                <Button color="inherit" loading={blocking} disabled={disabled} onClick={retry}>
                   Retry
                 </Button>
               )
             }
           >
-            {error}
+            {reloadFailed
+              ? 'Unable to reload saved setup. Your entries are still here. Try Reload again.'
+              : error}
           </Alert>
         )}
         <Box inert={disabled} sx={{ opacity: disabled ? 0.65 : 1 }}>
