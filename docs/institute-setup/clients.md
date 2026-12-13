@@ -94,6 +94,8 @@ The reports client reads compact paged `/history` rows and polls only pending ID
 History search, sorting and column filters run on the server. Search drafts remain visible when sorting before the search debounce completes; changing criteria resets pagination to the first page.
 The client supplies its browser timezone for displayed-date searches. History-list exports fetch matching compact rows in bounded pages only when explicitly requested, using the selected criteria/columns and cancelling on a session or school change.
 Preview and regeneration fetch a job's full request on demand.
+Single-file download and saved-job actions verify the initiating session and current source grants before using an asynchronous result.
+Leaving Reports cancels pending saved-job actions and file requests.
 Manual and AI exports invalidate cached history pages so returning to the first page shows newly queued work.
 Polling pauses while the document is unfocused.
 
