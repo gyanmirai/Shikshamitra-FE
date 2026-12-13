@@ -23,6 +23,12 @@ Navigation visibility is `ShikshaMitra.Module.InstituteSetup.SchoolIdentity`. Ac
 
 The authenticated shell remains mounted through loading and failure. The route uses a Suspense boundary for URL context. Screen state is owned by `src/screens/setting/school-identity/hooks/use-school-identity.ts`; contextual editing and confirmations are in `components/identity-workspace.tsx`.
 
+## Academic Setup
+
+The management route at `/setting/academic-setup` requires `InstituteSetup.AcademicSetup.View` before mounting the workspace or requesting year and hierarchy data.
+Institute Setup and Academic Setup navigation visibility remain separate from the action grant.
+The first-login wizard opens its Academic structure dialog through the [initial setup workflow](../initial-setup/workflows.md).
+
 ## Reports
 
 `/setting/reports` is a direct Institute Setup navigation item. `instituteSetupPaths.reports` and `instituteSetupPermissions.reports` own its route and exact `InstituteSetup.Reports.View` gate. Navigation visibility uses the independent `ShikshaMitra.Module.InstituteSetup.Reports` flag. `InstituteSetup.Reports.Add` controls manual generation, regeneration and AI planning/export. The user/role permission matrix maps only catalogue-defined View/Add actions; Edit/Delete remain unavailable.

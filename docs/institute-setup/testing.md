@@ -21,6 +21,8 @@ In the in-app browser, use an isolated academic year and board. Open Calendar Ma
 Run `use-academic-setup-year-context.test.tsx` and `use-academic-setup-workspace.test.tsx` under `src/components/academic-setup`.
 They cover the shell year, explicit initial year, manual selection, unavailable-year fallback, late context hydration and selected-year query/cache behavior.
 In browser verification, begin with a newer shell year and an older year first in the API list; Academic Setup must open the shell year, while explicitly provided years and manual changes retain their requested year.
+Run `academic-setup-route.test.tsx` for exact View and permission initialization.
+In the Codex browser, check that a direct link without View starts no year or hierarchy requests, an ordinary viewer can browse both, and the authorized first-login Academic structure dialog can still open.
 
 ## Academic field formatting
 
