@@ -1,19 +1,19 @@
-import type { UnknownAction } from '@reduxjs/toolkit';
-
 import 'src/components/scrollbar/styles.css';
+
+import type { UnknownAction } from '@reduxjs/toolkit';
 
 import { useState } from 'react';
 import { Toaster } from 'sonner';
 import { Provider } from 'react-redux';
+import { api } from 'src/redux/service';
 import { createRoot } from 'react-dom/client';
 import { configureStore } from '@reduxjs/toolkit';
-import { Box, Alert, Button, CssBaseline } from '@mui/material';
 import { ThemeProvider } from '@mui/material/styles';
-import { api } from 'src/redux/service';
-import { clearCachedAuthSession } from 'src/redux/session-cache';
 import { createTheme } from 'src/theme/create-theme';
-import { defaultSettings } from 'src/components/settings/config-settings';
+import { Box, Alert, Button, CssBaseline } from '@mui/material';
+import { clearCachedAuthSession } from 'src/redux/session-cache';
 import InstituteReportsScreen from 'src/screens/setting/reports';
+import { defaultSettings } from 'src/components/settings/config-settings';
 
 import { setFixtureSchool } from './auth';
 
@@ -34,7 +34,8 @@ const initialAuth = {
 };
 const store = configureStore({
   reducer: {
-    auth: (state: typeof initialAuth = initialAuth, action: UnknownAction) => {
+    auth: (previous: typeof initialAuth | undefined, action: UnknownAction) => {
+      const state = previous ?? initialAuth;
       if (action.type === 'fixture/switch-school')
         return { ...state, sessionContext: { tenantId: 'synthetic-school-two' } };
       if (action.type === 'fixture/revoke-shifts')
