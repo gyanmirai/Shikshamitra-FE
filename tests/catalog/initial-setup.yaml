@@ -99,6 +99,20 @@ scenarios:
     automationFile: e2e/host-tenants/initial-setup.spec.ts
     status: automated
     tags: ['@high', '@negative']
+  - id: IST-INIT-008
+    module: InstituteSetup
+    submodule: School Identity
+    title: A competing School Identity save keeps the first-login draft and its original version together
+    risk: high
+    priority: P1
+    type: [functional, e2e, recovery]
+    roles: [institute-administrator]
+    tenants: [school]
+    routes: [/initial-setup]
+    automated: true
+    automationFile: e2e/school-identity/setup-branding-check.mjs
+    status: automated
+    tags: ['@high', '@negative']
   - id: IST-INIT-009
     module: InstituteSetup
     submodule: Initial setup
