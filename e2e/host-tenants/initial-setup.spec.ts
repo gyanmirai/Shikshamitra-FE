@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 
-import { field, fixture, fixtureOrigin, login } from './helpers';
+import { field, login, fixture, fixtureOrigin } from './helpers';
 
 async function fillBoardDates(page: import('@playwright/test').Page) {
   const start = page.getByRole('group', { name: /^Start date/ });
@@ -95,7 +95,9 @@ test('retrying a failed setup step confirms the retained edits and continues', a
 }) => {
   let attempts = 0;
   await page.route('**/api/institute-setup/initial/profile', async (route) => {
-    if (route.request().method() === 'PUT' && ++attempts === 1) {
+    const method = route.request().method();
+    if (method === 'PUT') attempts += 1;
+    if (method === 'PUT' && attempts === 1) {
       await route.abort('failed');
       return;
     }
@@ -317,6 +319,55 @@ test('onboarding board options, standard, division and header regressions', asyn
   await verifyAcademicOnboarding(page);
 });
 
+[
+  { changePassword: false, title: 'recovers a committed staff account when its response is lost' },
+  { changePassword: true, title: 'treats edited credentials after a lost response as a new request' },
+].forEach(({ changePassword, title }) => {
+  test(title, async ({ page, request }) => {
+    await request.post(fixture, { data: { setupStep: 4, dropStaffResponseOnce: true } });
+    await login(page, 'SCHOOL_01');
+    await page.getByRole('button', { name: 'Add user', exact: true }).click();
+    await field(page, 'User name').fill('teacher.retry');
+    await field(page, 'Email').fill('teacher-retry@example.test');
+    await field(page, 'Initial password').fill('Fixture-Staff-29!');
+    const dialog = page.getByRole('dialog', { name: 'Add user', exact: true });
+    const submit = dialog.getByRole('button', { name: 'Submit', exact: true });
+    const isUserRequest = (outgoing: import('@playwright/test').Request) =>
+      outgoing.url().endsWith('/api/institute-setup/initial/users') &&
+      outgoing.method() === 'POST';
+
+    const firstRequest = page.waitForRequest(isUserRequest);
+    await submit.click();
+    const first = (await firstRequest).postDataJSON();
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    await expect(submit).toBeEnabled();
+    const snapshot = async () =>
+      (await request.get(`${fixtureOrigin}/fixture/setup-snapshot`)).json();
+    expect((await snapshot()).createdUsers).toHaveLength(1);
+
+    if (changePassword) {
+      await field(page, 'Initial password').fill('Fixture-Staff-30!');
+    } else {
+      await request.post(`${fixtureOrigin}/fixture/setup-conflict`);
+    }
+    const retryRequest = page.waitForRequest(isUserRequest, { timeout: 10_000 });
+    await submit.click();
+    const retry = (await retryRequest).postDataJSON();
+    expect(retry.concurrencyStamp).toBe(first.concurrencyStamp);
+    if (changePassword) {
+      expect(retry.requestId).not.toBe(first.requestId);
+      await expect(dialog.getByRole('alert')).toContainText(/changed|reload/i);
+    } else {
+      expect(retry.requestId).toBe(first.requestId);
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByText('teacher.retry', { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: /Institute profile/i }).click();
+      await expect(field(page, 'City')).toHaveValue('Changed by another administrator');
+    }
+    expect((await snapshot()).createdUsers).toHaveLength(1);
+  });
+});
+
 test('academic setup and staff creation finish the guided flow and preserve completed login', async ({
   page,
   request,
@@ -395,7 +446,9 @@ test('a concurrent setup edit retains entered values until explicit reload', asy
   await expect(field(page, 'City')).toHaveValue('My retained city');
   let reloadAttempts = 0;
   await page.route('**/api/institute-setup/initial', async (route) => {
-    if (route.request().method() === 'GET' && ++reloadAttempts === 1) {
+    const method = route.request().method();
+    if (method === 'GET') reloadAttempts += 1;
+    if (method === 'GET' && reloadAttempts === 1) {
       await route.abort('failed');
       return;
     }

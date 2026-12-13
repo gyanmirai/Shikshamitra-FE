@@ -82,7 +82,12 @@ export function useSetupPersistence(initial: InitialSetup) {
 
   function command(action: SetupAction, input: Record<string, unknown>, draft: SetupDraft) {
     return runBlocking(async () => {
-      if (action !== 'draft')
+      // A committed staff request can be replayed with its old stamp; a redundant draft write cannot.
+      if (action === 'users') await queue.current;
+      if (
+        action !== 'draft' &&
+        (action !== 'users' || JSON.stringify(draft) !== savedDraft.current)
+      )
         await write('draft', { draft, currentStep: latest.current.currentStep });
       return write(action, input);
     });
