@@ -385,7 +385,7 @@ const RunPayroll = () => {
     reviewAction, markLoading, unmarkLoading, runReviewMutation, reviewRefreshFailed, setReviewRefreshFailed,
     payrollActionBusy, lockFeedback, lockConfirmOpen, setLockConfirmOpen, openLockConfirmation,
     requiresSectionOverride, sectionOverrideReason, setSectionOverrideReason, lockLoading, lockPayroll,
-    adjustments,
+    pendingLockHere, checkLockResult, retryPendingLock, adjustments,
   } = usePayrollCommands({
     activeRow, activeRowIsCurrent, academicYearId, selectedMonthKey, previewContextKey, preview, previewContext,
     previewMounted, mutationPending, canReviewPayroll, canLockPayroll, canAdjustPayroll, directLockAvailable,
@@ -969,6 +969,7 @@ const RunPayroll = () => {
                         payrollActionBusy ||
                         !preview.isCurrent ||
                         !canLockPayroll ||
+                        Boolean(pendingLockHere) ||
                         !lockableIds.length
                       }
                       aria-describedby={registerGuidance ? 'payroll-lock-explanation' : undefined}
@@ -1025,6 +1026,22 @@ const RunPayroll = () => {
                 You do not have permission to review payroll. Contact an HR administrator to review
                 your access.
               </Typography>
+            )}
+            {pendingLockHere && canLockPayroll && (
+              <HrNotice severity="warning">
+                The lock result could not be confirmed. Check for a saved result or retry the same
+                lock request.
+                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 1 }}>
+                  <Button size="small" disabled={payrollActionBusy} onClick={checkLockResult}>
+                    Check lock result
+                  </Button>
+                  {directLockAvailable && (
+                    <Button size="small" disabled={payrollActionBusy} onClick={retryPendingLock}>
+                      Retry same lock
+                    </Button>
+                  )}
+                </Box>
+              </HrNotice>
             )}
             {!lockConfirmOpen && lockFeedback?.context === previewContextKey && (
               <HrNotice severity={lockFeedback.failed ? 'warning' : 'error'}>

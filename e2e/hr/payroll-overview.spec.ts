@@ -605,6 +605,59 @@ test('HR sends only ready rows and the principal confirms the exact batch', asyn
   });
 });
 
+test('recovers the result of a committed lock after its response is lost', async ({ page }) => {
+  let lockKey = '';
+  let committed: unknown;
+  let clicks = 0;
+  await page.route('**/api/payroll/run/locks/*', async (route) => {
+    expect(route.request().url()).toContain(lockKey);
+    await route.fulfill({ json: committed, status: 200 });
+  });
+  await page.route('**/api/payroll/run', async (route) => {
+    clicks += 1;
+    lockKey = route.request().postDataJSON().operationId;
+    expect(lockKey).toMatch(/^[0-9a-f-]{36}$/);
+    const issued = await route.fetch();
+    expect(issued.ok()).toBe(true);
+    committed = await issued.json();
+    await route.abort('failed');
+  });
+  await page.goto('/hr/payroll/run-payroll?month=2026-09&previewRunId=run-1&actor=section-hr');
+  await page.getByRole('checkbox', { name: 'Select payroll for Asha Rao' }).check();
+  await page.getByRole('button', { name: 'Lock Reviewed', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Lock Reviewed Payroll Rows' })
+    .getByRole('button', { name: /Yes, lock reviewed|Lock reviewed payroll/ })
+    .click();
+  await expect(page.getByRole('row', { name: /Asha Rao/ })).toContainText('Finalized');
+  await expect(page.getByText('Payroll locked.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Retry same lock' })).toHaveCount(0);
+  expect(clicks).toBe(1);
+});
+
+test('retries the exact lock when no receipt exists after a connection failure', async ({ page }) => {
+  const attempts: unknown[] = [];
+  await page.route('**/api/payroll/run/locks/*', (route) => route.fulfill({ status: 404 }));
+  await page.route('**/api/payroll/run', async (route) => {
+    attempts.push(route.request().postDataJSON());
+    if (attempts.length === 1) await route.abort('failed');
+    else await route.continue();
+  });
+  await page.goto('/hr/payroll/run-payroll?month=2026-09&previewRunId=run-1&actor=section-hr');
+  await page.getByRole('checkbox', { name: 'Select payroll for Asha Rao' }).check();
+  await page.getByRole('button', { name: 'Lock Reviewed', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Lock Reviewed Payroll Rows' })
+    .getByRole('button', { name: /Yes, lock reviewed|Lock reviewed payroll/ })
+    .click();
+  await expect(page.getByRole('row', { name: /Asha Rao/ })).not.toContainText('Finalized');
+  await expect(page.getByRole('button', { name: 'Lock Reviewed', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Retry same lock' }).click();
+  await expect(page.getByRole('row', { name: /Asha Rao/ })).toContainText('Finalized');
+  expect(attempts).toHaveLength(2);
+  expect(attempts[1]).toEqual(attempts[0]);
+});
+
 test('routes section payroll for review and requires an HR override after return', async ({ page }) => {
   const workbench = '/hr/payroll/run-payroll?month=2026-09&previewRunId=run-1';
   await page.goto('/hr/payroll/setting/approval-workflow?actor=manager');
