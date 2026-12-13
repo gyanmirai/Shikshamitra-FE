@@ -108,6 +108,10 @@ Use this table before searching `src/redux`:
 The biometric attendance history screen owns batch paging, locking, and downloads.
 The batch detail workspace owns its row queries, edit draft, and discard confirmation, and mounts only when an operator opens a batch.
 
+The staff profile Attendance tab requests the complete selected interval in one bounded employee-wise read.
+The server supports up to 91 inclusive days and returns one row per date.
+The table pages the loaded interval locally and enables export only when the returned rows match the server total.
+
 ## Cache and invalidation rules
 
 Operational overview queries use existing HR dashboard, employee, attendance, leave-policy, onboarding-application, professional-review, and payroll tags.

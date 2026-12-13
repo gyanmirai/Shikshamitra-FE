@@ -1,4 +1,5 @@
 /* eslint-disable import/no-extraneous-dependencies, no-await-in-loop, no-restricted-syntax */
+import * as XLSX from 'xlsx';
 import { test, expect, type Page } from '@playwright/test';
 
 import { hrPermissions } from '../../src/constants/hr-menus';
@@ -76,7 +77,9 @@ async function mockHr(page: Page) {
     } else if (url.pathname.includes('user-scope-hierarchy')) {
       body = { userId: employee.id, isAdmin: true, accessibleHierarchy: [] };
     } else if (url.pathname.endsWith('/me/preferences')) {
-      body = { toast: { position: 'bottom-end', buttonMode: 'ok-and-cancel', displayTimeMs: 5000 } };
+      body = {
+        toast: { position: 'bottom-end', buttonMode: 'ok-and-cancel', displayTimeMs: 5000 },
+      };
     }
     await route.fulfill({
       status: 200,
@@ -109,6 +112,59 @@ async function noOverflow(page: Page) {
 
 test.describe('HR UI polish', () => {
   test.beforeEach(async ({ page }) => mockHr(page));
+
+  test('staff attendance history exports every dated row in the selected period', async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date('2026-12-13T16:00:00Z'));
+    const rows = Array.from({ length: 12 }, (_, index) => ({
+      date: `2026-12-${String(index + 1).padStart(2, '0')}`,
+      day: 'Workday',
+      inTime: '09:00',
+      outTime: '17:00',
+      hoursWorked: '08:00',
+      status: 0,
+      description: `Attendance record ${index + 1}`,
+    }));
+    const requestPageSizes: number[] = [];
+    let truncateResponse = false;
+    await page.route(`**/api/employees/${employee.id}`, (route) =>
+      route.fulfill({ json: employee })
+    );
+    await page.route('**/api/attendance-tracking/employee-wise?*', (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      const pageNumber = Number(query.get('page'));
+      const pageSize = Number(query.get('pageSize'));
+      requestPageSizes.push(pageSize);
+      return route.fulfill({
+        json: {
+          items: rows.slice(
+            (pageNumber - 1) * pageSize,
+            truncateResponse ? 10 : pageNumber * pageSize
+          ),
+          totalCount: rows.length,
+          attendanceSummary: { present: rows.length },
+        },
+      });
+    });
+
+    await page.goto(`/hr/employee?employee=${employee.id}&tab=attendance`);
+    await expect(page.getByText('Attendance record 1', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
+    const completed = page.waitForEvent('download');
+    await page.getByRole('menuitem', { name: 'Excel', exact: true }).click();
+    const document = XLSX.readFile((await (await completed).path())!);
+    const cells = XLSX.utils
+      .sheet_to_json<string[]>(document.Sheets[document.SheetNames[0]], { header: 1 })
+      .flat();
+    expect(cells.filter((cell) => /^Attendance record \d+$/.test(cell))).toHaveLength(rows.length);
+    expect(requestPageSizes).toEqual([91]);
+
+    truncateResponse = true;
+    await page.reload();
+    await expect(page.getByText(/Some attendance records are missing/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Export', exact: true })).toHaveCount(0);
+  });
 
   test('failed leave details can be retried in the same dialog @accessibility', async ({
     page,
