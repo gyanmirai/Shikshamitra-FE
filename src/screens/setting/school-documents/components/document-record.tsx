@@ -1,10 +1,11 @@
+import { useState } from 'react';
 import { Alert, Button, Skeleton, DialogActions } from '@mui/material';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { useGetSchoolDocumentQuery } from 'src/redux/InstituteSetup/schoolDocumentsApi';
 
 import { DocumentView } from './document-view';
 import { DocumentEditor } from './document-editor';
-import { schoolDocumentError } from '../document-form';
+import { schoolDocumentError, schoolDocumentErrorStatus } from '../document-form';
 
 export function DocumentRecord({
   id,
@@ -18,7 +19,14 @@ export function DocumentRecord({
   onClose: () => void;
 }) {
   const query = useGetSchoolDocumentQuery(id);
-  if (!query.currentData)
+  const status = schoolDocumentErrorStatus(query.error);
+  const unavailable = status === 401 || status === 403 || status === 404;
+  const verified = query.status === 'fulfilled';
+  const [requiresFreshAccess, setRequiresFreshAccess] = useState(false);
+  // A later failed retry must not show the cached record once access has been lost.
+  if (unavailable && !requiresFreshAccess) setRequiresFreshAccess(true);
+  else if (verified && requiresFreshAccess) setRequiresFreshAccess(false);
+  if (!query.currentData || unavailable || (requiresFreshAccess && !verified))
     return (
       <CustomDialog
         open
