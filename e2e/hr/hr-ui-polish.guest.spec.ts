@@ -18,9 +18,9 @@ const year = {
 };
 const employee = { id: 'hr-ui-staff', fullName: 'HR UI Reviewer', status: 0 };
 
-async function mockHr(page: Page) {
+async function mockHr(page: Page, grantedPermissions = permissions, role = 'admin') {
   await page.addInitScript(
-    ({ academicYear, staff, grants }) => {
+    ({ academicYear, staff, grants, actorRole }) => {
       localStorage.setItem(
         'persist:root',
         JSON.stringify({
@@ -30,7 +30,7 @@ async function mockHr(page: Page) {
             currentMedium: {},
           }),
           auth: JSON.stringify({
-            user: { sub: staff.id, name: staff.fullName, role: 'admin' },
+            user: { sub: staff.id, name: staff.fullName, role: actorRole },
             isAuthenticated: true,
             loading: false,
             permissionsInitialized: true,
@@ -43,7 +43,7 @@ async function mockHr(page: Page) {
       );
       localStorage.setItem('onboarding_completed', 'true');
     },
-    { academicYear: year, staff: employee, grants: permissions }
+    { academicYear: year, staff: employee, grants: grantedPermissions, actorRole: role }
   );
 
   await page.route('**/api/**', async (route) => {
@@ -53,7 +53,7 @@ async function mockHr(page: Page) {
       body = {
         accessToken: 'local-hr-ui-fixture',
         expires: '2099-01-01T00:00:00Z',
-        profile: { sub: employee.id, name: employee.fullName, role: 'admin' },
+        profile: { sub: employee.id, name: employee.fullName, role },
       };
     } else if (url.pathname.includes('/host/session-context')) {
       body = {
@@ -67,15 +67,17 @@ async function mockHr(page: Page) {
       };
     } else if (url.pathname.includes('application-configuration')) {
       body = {
-        currentUser: { isAuthenticated: true, id: employee.id, roles: ['admin'] },
-        auth: { grantedPolicies: Object.fromEntries(permissions.map((name) => [name, true])) },
+        currentUser: { isAuthenticated: true, id: employee.id, roles: [role] },
+        auth: {
+          grantedPolicies: Object.fromEntries(grantedPermissions.map((name) => [name, true])),
+        },
       };
     } else if (url.pathname.includes('/employees/me')) {
       body = employee;
     } else if (url.pathname.includes('academic-year')) {
       body = { items: [year], totalCount: 1 };
     } else if (url.pathname.includes('user-scope-hierarchy')) {
-      body = { userId: employee.id, isAdmin: true, accessibleHierarchy: [] };
+      body = { userId: employee.id, isAdmin: role === 'admin', accessibleHierarchy: [] };
     } else if (url.pathname.endsWith('/me/preferences')) {
       body = {
         toast: { position: 'bottom-end', buttonMode: 'ok-and-cancel', displayTimeMs: 5000 },
@@ -93,7 +95,10 @@ async function mockHr(page: Page) {
       contentType: 'application/json',
       body: JSON.stringify({
         groups: [
-          { name: 'HR UI', permissions: permissions.map((name) => ({ name, isGranted: true })) },
+          {
+            name: 'HR UI',
+            permissions: grantedPermissions.map((name) => ({ name, isGranted: true })),
+          },
         ],
       }),
     })
@@ -109,6 +114,62 @@ async function noOverflow(page: Page) {
     )
     .toBe(true);
 }
+
+async function openStaffDirectory(page: Page, extraPermissions: string[] = []) {
+  await mockHr(
+    page,
+    [
+      hrPermissions.root,
+      hrPermissions.employee.root,
+      `${hrPermissions.employee.list}.View`,
+      ...extraPermissions,
+    ],
+    'teacher'
+  );
+  await page.route('**/api/employees?*', (route) =>
+    route.fulfill({
+      json: { items: [{ ...employee, employeeIdentifier: 'HR-READ-01' }], totalCount: 1 },
+    })
+  );
+  await page.goto('/hr/employee');
+  return page.getByRole('row', { name: /HR-READ-01/ });
+}
+
+test('staff directory viewers only see actions they can use', async ({ page }) => {
+  const staffRow = await openStaffDirectory(page);
+  await expect(staffRow.getByRole('button', { name: 'View', exact: true })).toBeVisible();
+  await expect(staffRow.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
+  await expect(staffRow.getByRole('button', { name: 'More actions', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add Staff', exact: true })).toHaveCount(0);
+
+  await page.goto('/hr/employee?mode=form');
+  await expect(page.getByText(/Unable to open this staff add form/)).toBeVisible();
+});
+
+test('staff directory separates edit and status actions from salary access', async ({ page }) => {
+  const staffRow = await openStaffDirectory(page, [`${hrPermissions.employee.list}.Edit`]);
+  await expect(staffRow.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
+  await staffRow.getByRole('button', { name: 'More actions', exact: true }).click();
+  await expect(page.getByRole('menuitem', { name: 'Change Status', exact: true })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Salary Structure', exact: true })).toHaveCount(
+    0
+  );
+});
+
+test('staff directory preserves the salary shortcut for an authorized salary viewer', async ({
+  page,
+}) => {
+  const staffRow = await openStaffDirectory(page, [
+    hrPermissions.payroll.root,
+    hrPermissions.payroll.compensationRevisionActions.view,
+  ]);
+  await expect(staffRow.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
+  await staffRow.getByRole('button', { name: 'More actions', exact: true }).click();
+  await expect(
+    page.getByRole('menuitem', { name: 'Salary Structure', exact: true })
+  ).toHaveAttribute('href', /\/hr\/payroll\/structure\/hr-ui-staff\/edit/);
+  await expect(page.getByRole('menuitem', { name: 'Change Status', exact: true })).toHaveCount(0);
+});
 
 test.describe('HR UI polish', () => {
   test.beforeEach(async ({ page }) => mockHr(page));

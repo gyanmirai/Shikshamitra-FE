@@ -147,6 +147,9 @@ Review stays mounted while moving through finalization steps, so returning to it
 Salary preview uses the complete unsaved PF/ESIC draft before staff creation. Missing-context responses explain how to review the draft and retry without losing entries or creating staff early.
 
 Staff Directory's Add Staff form opens Personal Information without fetching policy lists or requiring policy-management grants.
+Opening Add Staff requires the exact Staff Directory Add action.
+The row's Edit and Change Status actions require Staff Directory Edit.
+The Salary Structure shortcut follows the payroll editor's navigation and compensation access checks.
 Its profile photo is optional; a selected photo retains the 3MB form limit and is sent as the `ProfilePicture` multipart part.
 Saving a basic profile omits `policyOverride`; it uses backend effective-policy inheritance rather than creating an employee-specific assignment.
 Missing policy setup does not block profile entry. Payroll/activation readiness and explicit assignment remain separate authorized workflows.
