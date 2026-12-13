@@ -11,7 +11,6 @@ const mocks = vi.hoisted(() => ({
   routing: null as Record<string, unknown> | null,
   versionImpact: {
     usageAreas: ['Student charges'],
-    updatableTransportConfigurationCount: 0,
     updatableStudentChargeCount: 0,
     existingUsesToken: null as string | null,
   },
@@ -84,7 +83,6 @@ describe('Charge category approval configuration', () => {
     mocks.routing = null;
     mocks.versionImpact = {
       usageAreas: ['Student charges'],
-      updatableTransportConfigurationCount: 0,
       updatableStudentChargeCount: 0,
       existingUsesToken: null,
     };
@@ -212,28 +210,12 @@ describe('Charge category approval configuration', () => {
     );
   });
 
-  it.each([
-    {
-      usage: '1 published Transport fee configuration',
-      transportCount: 1,
-      studentCount: 0,
-      reasonTarget: 'published uses',
-      copy: 'Updates 1 published Transport fee configuration for future billing.',
-    },
-    {
-      usage: 'Student charges',
-      transportCount: 0,
-      studentCount: 2,
-      reasonTarget: 'existing uses',
-      copy: 'Shows the new category name on 2 student charges.',
-    },
-  ])(
-    'requires a reason and submits the scoped impact for $usage',
-    async ({ usage, transportCount, studentCount, reasonTarget, copy }) => {
+  it(
+    'requires a reason and updates only student charge labels',
+    async () => {
       mocks.versionImpact = {
-        usageAreas: [usage],
-        updatableTransportConfigurationCount: transportCount,
-        updatableStudentChargeCount: studentCount,
+        usageAreas: ['Student charges', 'Transport dues'],
+        updatableStudentChargeCount: 2,
         existingUsesToken: 'scope-token',
       };
       render(
@@ -245,15 +227,15 @@ describe('Charge category approval configuration', () => {
       );
       fireEvent.click(screen.getByRole('button', { name: 'Update' }));
       const dialog = await screen.findByRole('dialog');
-      expect(within(dialog).getByText(usage)).toBeVisible();
-      expect(within(dialog).queryByText(copy, { exact: false })).not.toBeInTheDocument();
+      expect(within(dialog).getByText('Student charges')).toBeVisible();
+      expect(within(dialog).getByText('Transport dues')).toBeVisible();
       const apply = within(dialog).getByRole('button', {
         name: 'Create version and update existing uses',
       });
       fireEvent.click(apply);
       expect(mocks.save).not.toHaveBeenCalled();
       fireEvent.change(
-        within(dialog).getByRole('textbox', { name: `Reason for updating ${reasonTarget}` }),
+        within(dialog).getByRole('textbox', { name: 'Reason for updating existing uses' }),
         {
           target: { value: ' Apply approved revision ' },
         }
@@ -265,7 +247,7 @@ describe('Charge category approval configuration', () => {
             chargeCategoryId: 'category',
             body: expect.objectContaining({
               updateExistingUses: true,
-              expectedExistingUseCount: transportCount + studentCount,
+              expectedExistingUseCount: 2,
               existingUsesToken: 'scope-token',
               changeReason: 'Apply approved revision',
             }),

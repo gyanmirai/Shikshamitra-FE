@@ -1,5 +1,5 @@
-import React from 'react';
-import FeeConfiguration from 'src/screens/transport/settings/FeeConfiguration';
+import PricingModel from 'src/screens/transport/settings/PricingModel';
 
-const FeeConfigurationPage = () => <FeeConfiguration />;
-export default FeeConfigurationPage;
+export default function PricingModelPage() {
+  return <PricingModel />;
+}

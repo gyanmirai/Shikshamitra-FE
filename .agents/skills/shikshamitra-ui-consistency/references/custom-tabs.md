@@ -36,8 +36,11 @@ Selected content: shared table / relevant workspace
 - In this reference, the selected tab determines the create label/action and insights context:
   Homework uses its Homework workflow; Assignment uses Assignment. Preserve actual permissions
   and backend contracts. No empty-state action or tab grants create/view permission.
-- Place the selected panel's domain filters below the workspace row; search/Columns/Export/
-  Fullscreen remain inside its shared table. Preserve the table's remaining-height flex chain,
+- Place the selected panel's domain filters below the workspace row by default. When the requested
+  layout puts a filter such as Status in the tab card, render it before the create action in the
+  right-hand control group of that same Paper. Keep the group a sibling of `CustomTabs`, outside
+  the tablist. Wrap inside the same card at narrow widths. Search, Columns, Export and Full screen
+  stay inside the shared table. Preserve the table's remaining-height flex chain,
   `minHeight: 0`, and scroll ownership. Do not add viewport-height calculations or large spacers.
 - Keep related filters, rows, counts, columns, export scope, loading, and empty messages consistent
   with the selected panel. Retain compatible context, clear incompatible criteria, and reset paging

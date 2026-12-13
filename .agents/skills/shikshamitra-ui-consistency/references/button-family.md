@@ -91,6 +91,10 @@ action; keep that exception scoped. On narrow screens keep actions content-width
 aligned, allowing the action row to wrap with its existing gap rather than clipping or shrinking
 text. Ensure footer space accounts for the last field/error and the mobile keyboard.
 
+When a creation button should omit the visible word “Add”, keep its leading plus and object name.
+For example, display **+ Vehicle Type** and keep `aria-label="Add Vehicle Type"`. The visible
+label is still text and follows the standard labeled button sizing.
+
 Icon-only controls use IconButton with a meaningful accessible name, tooltip, visible focus,
 and adequate hit area. The 30 px labeled-button rule does not prescribe an icon-only hit area.
 Table row actions still follow [AdaptiveThreeDotsActions](adaptive-three-dots-actions.md).

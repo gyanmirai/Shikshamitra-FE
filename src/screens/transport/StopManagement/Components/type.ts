@@ -16,16 +16,22 @@ export const StopStatusOptions = [
 ];
 
 export interface IStopData {
+  googlePlaceId?: string | null;
+  pinCode?: string | null;
+  description?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  routesUsingStop?: number;
   id: string;
   stopName: string;
   landmark: string;
   addressLine1?: string | null;
   addressLine2?: string | null;
-  pincode: number | null;
+  pincode: string | number | null;
   areaLocalityRoadName: string;
   zoneId: string;
   zone?: string | null;
-  amount: string;
+  amount: string | number | null;
   assignedStudents: number;
   status: StopStatusType;
   updatedDate?: string;
@@ -42,20 +48,20 @@ export interface IStopInformation {
 }
 
 export interface IStopPayload {
+  googlePlaceId?: string | null;
   stopName: string;
   landmark: string;
   addressLine1?: string | null;
   addressLine2?: string | null;
-  pincode: number | null;
+  pincode: string | number | null;
   areaLocalityRoadName: string;
   zoneId: string;
   zone?: string | null;
-  amount: string;
   status?: StopStatusType;
   description?: string | null;
   coordinates?: {
-    latitude?: number;
-    longitude?: number;
+    latitude?: string | number | null;
+    longitude?: string | number | null;
   };
   approxKmFromSchool?: number | null;
 }
@@ -110,7 +116,6 @@ export interface ChangeStopStatusProps {
   isOpen: boolean;
   onClose: (e: any, isSubmit: boolean) => void;
   stopData: IStopData | null;
-  onStatusChange: (statusData: any) => void;
 }
 
 // Stop Management Table Props

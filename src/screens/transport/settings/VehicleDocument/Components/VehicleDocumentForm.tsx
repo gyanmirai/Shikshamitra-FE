@@ -1,253 +1,186 @@
 'use client';
 
-import type { RootState } from 'src/redux/store';
+import type { FormEvent } from 'react';
+import type { RequiredVehicleDocumentBody } from 'src/redux/transport/vehicle-management/vehicleSettingsApi';
 
-import React from 'react';
 import { useFormik } from 'formik';
-import { useSelector } from 'react-redux';
+import { useRouter } from 'src/routes/hooks';
 import { GlobalIcons } from 'src/utils/icons';
+import { useId, useRef, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
-import { shikshaMitraToast } from 'src/components/toast';
+import CustomSelect from 'src/components/custom-select';
 import { DocumentTypeArray } from 'src/enums/documnet-type';
 import ShakingTextField from 'src/components/shaking-text-field';
-import { DialogScrollContent } from 'src/components/customDialog';
-import { CheckBox, CheckBoxOutlineBlank } from '@mui/icons-material';
-import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
+import { FormSectionCard } from 'src/components/form-section-card';
+import { useFormikErrorFocus } from 'src/hooks/use-formik-error-focus';
+import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
+import { Alert, Stack, Button, TextField, DialogActions } from '@mui/material';
+import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+
+import { settingErrorMessage } from '../../vehicle-settings-model';
 import {
-  useAddVehicleDocumentMutation,
-  useUpdateVehicleDocumentMutation,
-} from 'src/redux/transport/vehicle-management/vehicleSettingsApi';
+  buildDocumentSettingsBody,
+  getVehicleDocumentInitialValues,
+} from './VehicleDocumentInitialValues';
 import {
-  Chip,
-  Grid,
-  Button,
-  Switch,
-  Checkbox,
-  TextField,
-  Autocomplete,
-  DialogActions,
-  FormControlLabel,
-} from '@mui/material';
+  getDocumentSettingsFieldErrors,
+  vehicleDocumentValidationSchema,
+} from './VehicleDocumentValidation';
 
-import { vehicleDocumentValidationSchema } from './VehicleDocumentValidation';
-import { getVehicleDocumentInitialValues } from './VehicleDocumentInitialValues';
+import type { IVehicleDocument } from './type';
+import type { VehicleDocumentDraft } from './VehicleDocumentInitialValues';
 
-import type { IVehicleDocumentFormProps } from './type';
+type Props = {
+  editData?: IVehicleDocument | null;
+  onClose: () => void;
+  onSave: (body: RequiredVehicleDocumentBody) => Promise<unknown>;
+};
 
-const VehicleDocumentForm: React.FC<IVehicleDocumentFormProps> = ({ open, onClose, editData }) => {
-  const currentMedium = useSelector((state: RootState) => state.globalState.currentMedium);
-  const [addVehicleDocument, { isLoading: isAdding }] = useAddVehicleDocumentMutation();
-  const [updateVehicleDocument, { isLoading: isUpdating }] = useUpdateVehicleDocumentMutation();
+const formatOptions = DocumentTypeArray.map(({ label, value }) => ({
+  label: label.toUpperCase(),
+  value,
+}));
 
-  const formik = useFormik({
+export default function VehicleDocumentForm({ onClose, editData, onSave }: Props) {
+  const router = useRouter();
+  const fieldId = useId();
+  const locked = useRef(false);
+  const [error, setError] = useState('');
+
+  const form = useFormik<VehicleDocumentDraft>({
     initialValues: getVehicleDocumentInitialValues(editData),
     validationSchema: vehicleDocumentValidationSchema,
-    onSubmit: async (values) => {
+    onSubmit: async (values, helpers) => {
+      if (locked.current) return;
+      locked.current = true;
+      setError('');
       try {
-        if (!currentMedium?.id) {
-          shikshaMitraToast.error({ message: 'Please select an academic medium first' });
-          return;
-        }
-
-        const payload = {
-          name: values.documentName,
-          maxSizeMb: Number(values.documentSize),
-          acceptedFormats: values.acceptedFormat,
-          isRequired: values.required,
-          isActive: true,
-        };
-
-        if (editData) {
-          await updateVehicleDocument({
-            documentId: editData.id,
-            academicMediumId: currentMedium.id,
-            body: payload,
-          }).unwrap();
-          shikshaMitraToast.success({
-            message: `Vehicle Document: ${values.documentName} updated successfully`,
-          });
-        } else {
-          await addVehicleDocument({ academicMediumId: currentMedium.id, body: payload }).unwrap();
-          shikshaMitraToast.success({
-            message: `Vehicle Document: ${values.documentName} added successfully`,
-          });
-        }
-        onClose(null, true);
-      } catch (error: any) {
-        shikshaMitraToast.error({
-          message: error?.data?.message || 'Failed to save vehicle document',
-        });
+        await onSave(buildDocumentSettingsBody(values, editData));
+        onClose();
+      } catch (saveError) {
+        const fields = getDocumentSettingsFieldErrors(saveError);
+        if (Object.keys(fields).length) helpers.setErrors(fields);
+        else
+          setError(
+            settingErrorMessage(saveError, 'Could not save the vehicle document. Try again.')
+          );
+      } finally {
+        locked.current = false;
       }
     },
   });
 
+  useFormikErrorFocus(form);
+
+  const { isSubmitting, values } = form;
+  const navigation = useUnsavedNavigation(form.dirty, {
+    push: router.push,
+    blockNavigation: isSubmitting,
+    guardContextChanges: true,
+    onNavigationApproved: onClose,
+  });
+  const requestClose = () => navigation.requestNavigation(() => {});
+
+  const field = (name: 'documentName' | 'documentSize') => {
+    const message = form.touched[name] ? form.errors[name] : undefined;
+    return {
+      id: `${fieldId}-${name}`,
+      name,
+      value: values[name],
+      onChange: form.handleChange,
+      onBlur: form.handleBlur,
+      disabled: isSubmitting,
+      error: Boolean(message),
+      helperText: message,
+      fullWidth: true,
+      size: 'small' as const,
+    };
+  };
+  const nameField = field('documentName');
+  const sizeField = field('documentSize');
+  const formatsError = form.touched.acceptedFormat && form.errors.acceptedFormat;
+
   return (
-    <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
-      <DialogScrollContent>
-        <Grid container spacing={3}>
-          {/* Document Name */}
-          <Grid size={{ xs: 12 }}>
-            <ShakingTextField
-              error={!!(formik.touched.documentName && formik.errors.documentName) || false}
+    <>
+      <CustomDialog
+        open
+        title={editData ? 'Edit Vehicle Document' : 'Add Vehicle Document'}
+        titleInfo="Set the document name, file limits, and whether the document is required."
+        handleClose={requestClose}
+        closeButtonLabel="Close vehicle document editor"
+        disableClose={isSubmitting}
+        guardUnsavedChanges={false}
+        formProps={{
+          noValidate: true,
+          onSubmit: (event) => form.handleSubmit(event as FormEvent<HTMLFormElement>),
+        }}
+        paperProps={{ sx: { m: 2 } }}
+      >
+        <DialogScrollContent dividers={false}>
+          <Stack spacing={2}>
+            {error && <Alert severity="error">{error}</Alert>}
+            <FormSectionCard
+              icon={GlobalIcons.documentIcon}
+              title="Document Details"
+              descriptionTooltip="Give the document a name staff can recognize when uploading a file."
             >
-              <TextField
-                fullWidth
-                label="Document Name *"
-                name="documentName"
-                size="small"
-                value={formik.values.documentName}
-                onChange={(e) => {
-                  let value = e.target.value
-                    .replace(/[^a-zA-Z0-9\s]/g, '') // Allow letters, numbers, spaces
-                    .replace(/\s+/g, ' ') // Replace multiple spaces with single space
-                    .replace(/^\d+/, '') // Remove leading numbers
-                    .trimStart(); // Remove leading spaces
-                  value = value
-                    .split(' ')
-                    .map((word) =>
-                      word ? word.charAt(0).toUpperCase() + word.slice(1).toLowerCase() : ''
-                    )
-                    .join(' ');
-
-                  formik.setFieldValue('documentName', value);
-                }}
-                error={formik.touched.documentName && Boolean(formik.errors.documentName)}
-                helperText={formik.touched.documentName && formik.errors.documentName}
-              />
-            </ShakingTextField>
-          </Grid>
-
-          {/* Document Size */}
-          <Grid size={{ xs: 12 }}>
-            <ShakingTextField
-              error={!!(formik.touched.documentSize && formik.errors.documentSize) || false}
-            >
-              <TextField
-                fullWidth
-                disabled
-                label="Document Size (mb) *"
-                name="documentSize"
-                size="small"
-                value={formik.values.documentSize}
-                onChange={(e) => {
-                  const value = e.target.value.replace(/[^0-9]/g, ''); // Only allow numbers
-                  formik.setFieldValue('documentSize', value);
-                }}
-                error={formik.touched.documentSize && Boolean(formik.errors.documentSize)}
-                helperText={formik.touched.documentSize && formik.errors.documentSize}
-              />
-            </ShakingTextField>
-          </Grid>
-
-          {/* Accepted Format */}
-          <Grid size={{ xs: 12 }}>
-            <ShakingTextField
-              error={formik.touched.acceptedFormat && Boolean(formik.errors.acceptedFormat)}
-            >
-              <Autocomplete
-                multiple
-                options={DocumentTypeArray}
-                disableCloseOnSelect
-                getOptionLabel={(option) => option.label}
-                value={
-                  // Convert Formik's array of values (numbers/strings) into full option objects
-                  DocumentTypeArray.filter((opt) =>
-                    formik.values.acceptedFormat?.includes(opt.value)
-                  )
-                }
-                onChange={(_, newValue) => {
-                  // Store only the value fields in Formik
-                  formik.setFieldValue(
-                    'acceptedFormat',
-                    newValue.map((option) => option.value)
-                  );
-                }}
-                isOptionEqualToValue={(option, value) => option.value === value.value}
-                renderOption={(props, option, { selected }) => {
-                  const { key, ...rest } = props;
-                  return (
-                    <li key={key} {...rest}>
-                      <Checkbox
-                        icon={<CheckBoxOutlineBlank />}
-                        checkedIcon={<CheckBox />}
-                        style={{ marginRight: 8 }}
-                        checked={selected}
-                      />
-                      {option.label}
-                    </li>
-                  );
-                }}
-                renderTags={(value, getTagProps) =>
-                  value.map((option, index) => (
-                    <Chip
-                      label={option.label}
-                      {...getTagProps({ index })}
-                      key={option.value}
-                      variant="soft"
-                      size="small"
-                    />
-                  ))
-                }
-                renderInput={(params) => (
-                  <TextField
-                    {...params}
-                    label="Accepted Format *"
-                    size="small"
-                    error={Boolean(formik.touched.acceptedFormat && formik.errors.acceptedFormat)}
-                    helperText={
-                      (formik.touched.acceptedFormat && formik.errors.acceptedFormat) as string
-                    }
-                  />
-                )}
-              />
-            </ShakingTextField>
-          </Grid>
-
-          {/* Required Toggle */}
-          <Grid size={{ xs: 12 }}>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={formik.values.required}
-                  onChange={(e) => formik.setFieldValue('required', e.target.checked)}
-                  color="primary"
-                  size="small"
+              <ShakingTextField error={nameField.error} animateOnError={false}>
+                <TextField {...nameField} required label="Document name" />
+              </ShakingTextField>
+              <ShakingTextField error={sizeField.error} animateOnError={false}>
+                <TextField
+                  {...sizeField}
+                  required
+                  label="Maximum file size (MB)"
+                  slotProps={{ htmlInput: { inputMode: 'numeric' } }}
                 />
-              }
-              label={formik.values.required ? 'Required' : 'Optional'}
-            />
-          </Grid>
-        </Grid>
-      </DialogScrollContent>
+              </ShakingTextField>
+              <ShakingTextField error={Boolean(formatsError)} animateOnError={false}>
+                <CustomSelect
+                  id={`${fieldId}-acceptedFormat`}
+                  name="acceptedFormat"
+                  label="Accepted file formats"
+                  multiple
+                  required
+                  size="small"
+                  fullWidth
+                  options={formatOptions}
+                  value={values.acceptedFormat}
+                  onChange={(options) => form.setFieldValue('acceptedFormat', options.map(Number))}
+                  onBlur={() => form.setFieldTouched('acceptedFormat')}
+                  disabled={isSubmitting}
+                  error={Boolean(formatsError)}
+                  helperText={formatsError}
+                />
+              </ShakingTextField>
+            </FormSectionCard>
+          </Stack>
+        </DialogScrollContent>
 
-      <DialogActions sx={{ p: 2, boxShadow: 'var(--shadows-10)' }}>
-        <Button
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-          onClick={() => onClose(null, false)}
-          variant="outlined"
-          size="small"
-        >
-          Cancel
-        </Button>
-        <Button
-          startIcon={
-            <Iconify
-              icon={editData ? GlobalIcons.edit : GlobalIcons.submit}
-              width={editData ? 16 : 20}
-              height={editData ? 16 : 20}
-            />
-          }
-          type="submit"
-          variant="contained"
-          size="small"
-          onClick={(e: any) => formik.handleSubmit(e)}
-          disabled={isAdding || isUpdating}
-        >
-          {isAdding || isUpdating ? 'Saving...' : editData ? 'Update' : 'Submit'}
-        </Button>
-      </DialogActions>
-    </BackPopUpChecked>
+        <DialogActions sx={{ borderTop: 1, borderColor: 'divider' }}>
+          <Button
+            type="button"
+            size="small"
+            variant="outlined"
+            color="inherit"
+            disabled={isSubmitting}
+            onClick={requestClose}
+            startIcon={<Iconify icon={GlobalIcons.cancel} />}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            size="small"
+            variant="contained"
+            loading={isSubmitting}
+            startIcon={<Iconify icon={editData ? GlobalIcons.edit : GlobalIcons.submit} />}
+          >
+            {editData ? 'Update' : 'Submit'}
+          </Button>
+        </DialogActions>
+      </CustomDialog>
+      {navigation.confirmation}
+    </>
   );
-};
-
-export default VehicleDocumentForm;
+}
