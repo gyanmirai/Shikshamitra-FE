@@ -13,10 +13,10 @@ async function login(page: Page) {
     throw new Error('Set the local synthetic admin password.');
   await page.addInitScript(() => localStorage.setItem('onboarding_completed', 'true'));
   await page.goto('/login');
-  await page.getByLabel('School Code').fill('DDVS');
-  await page.getByLabel('Email / Username').fill('admin-ddvs');
+  await page.getByLabel('School code').fill('DDVS');
+  await page.getByLabel('Email or username').fill('admin-ddvs');
   await page.getByLabel('Password', { exact: true }).fill(process.env.SECURITY_ADMIN_PASSWORD);
-  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).not.toHaveURL(/\/login(?:\?|$)/, { timeout: 60_000 });
   if (await page.getByRole('button', { name: 'Skip', exact: true }).isVisible()) {
     await page.getByRole('button', { name: 'Skip', exact: true }).click();
@@ -26,6 +26,63 @@ async function login(page: Page) {
   expect(session.accessToken).toBeTruthy();
   return { Authorization: `Bearer ${session.accessToken}`, __tenant: 'DDVS' };
 }
+
+test('saves and reads back a direct academic assignment for a synthetic user', async ({ page }) => {
+  const headers = await login(page);
+  const userName = `qa-academic-${randomUUID().slice(0, 8)}`;
+  const created = await page.request.post(`${apiURL}/api/identity/users`, {
+    headers,
+    data: {
+      userName,
+      name: 'QA Academic',
+      email: `${userName}@example.invalid`,
+      password: `Zz9!${randomUUID().replaceAll('-', '')}`,
+      isActive: true,
+      lockoutEnabled: true,
+      roleNames: [],
+    },
+  });
+  expect(created.ok()).toBe(true);
+  const user = await created.json();
+
+  await page.goto('/security/user');
+  await page
+    .getByRole('textbox', { name: 'Search users by name, email, or mobile number' })
+    .fill(userName);
+  const row = page.getByRole('row').filter({ hasText: userName });
+  await activate(row.getByRole('button', { name: /More actions/ }));
+  await activate(page.getByRole('menuitem', { name: 'Academic Permission', exact: true }));
+  const dialog = page.getByRole('dialog', { name: 'Academic Permission' });
+  await activate(dialog.getByRole('combobox', { name: 'Academic year' }));
+  await activate(page.getByRole('option').first());
+
+  const board = dialog.getByRole('checkbox', { name: /^Access to / }).first();
+  await expect(board).not.toBeChecked();
+  const submit = dialog.getByRole('button', { name: 'Submit', exact: true });
+  await expect(submit).toBeDisabled();
+  await board.check();
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PUT' &&
+      new URL(response.url()).pathname.endsWith('/manual-academic-scope')
+  );
+  await activate(submit);
+  const write = await saved;
+  expect(write.ok()).toBe(true);
+  const submitted = write.request().postDataJSON();
+  expect(submitted.userIds).toEqual([user.id]);
+  expect(submitted.scopes).toHaveLength(1);
+
+  const query = new URLSearchParams({ userId: user.id, academicYearId: submitted.academicYearId });
+  const readback = await page.request.get(`${apiURL}/api/app/user-scope/manual-academic-scope?${query}`, {
+    headers,
+  });
+  expect(readback.ok()).toBe(true);
+  const persisted = await readback.json();
+  expect(persisted.scopes).toHaveLength(1);
+  expect(persisted.scopes[0].educationBoardId).toBe(submitted.scopes[0].educationBoardId);
+  expect(persisted.revision).not.toBe(submitted.expectedRevision);
+});
 
 async function openActions(page: Page, kind: 'role' | 'user', name: string) {
   await page.goto(`/security/${kind}`);

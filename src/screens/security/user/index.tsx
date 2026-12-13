@@ -8,6 +8,7 @@ import { securityPaths } from 'src/constants/security-menu';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 
 import UserTable from './user-table';
+import { getUserAccountLabel } from './user-record';
 import PermissionAccessForm from '../role/permission-access-form';
 import AcademicPermissionDialog from './academic-permission-dialog';
 
@@ -18,6 +19,7 @@ const UserManagementScreen = () => {
   const academicDialog = useBoolean();
   const visibilityDialog = useBoolean();
   const [user, setUser] = useState<UserRecord | null>(null);
+  const accountLabel = user ? getUserAccountLabel(user) : '';
   const [permissionBusy, setPermissionBusy] = useState(false);
   const onAction: UserActionHandler = (action, selectedUser) => {
     setUser(selectedUser);
@@ -40,7 +42,7 @@ const UserManagementScreen = () => {
       <UserTable onAction={onAction} />
       <CustomDialog
         fullScreen
-        title={`Permissions of ${user?.userName}`}
+        title={accountLabel ? `Permissions of ${accountLabel}` : 'Permissions'}
         open={dialog.value}
         disableClose={permissionBusy}
         paperProps={{ sx: { '& [aria-label="close"]': { minWidth: 44, minHeight: 44 } } }}
@@ -50,7 +52,7 @@ const UserManagementScreen = () => {
         }}
       >
         <PermissionAccessForm
-          editData={{ id: user?.id, userName: user?.userName }}
+          editData={{ id: user?.id, userName: accountLabel }}
           handleClose={dialog.onFalse}
           providerName="U"
           onBusyChange={setPermissionBusy}
@@ -64,14 +66,14 @@ const UserManagementScreen = () => {
       />
       <CustomDialog
         fullScreen
-        title={user?.userName ? `Set Visibility for ${user.userName}` : 'Set Visibility'}
+        title={accountLabel ? `Set Visibility for ${accountLabel}` : 'Set Visibility'}
         open={visibilityDialog.value}
         disableClose={permissionBusy}
         paperProps={{ sx: { '& [aria-label="close"]': { minWidth: 44, minHeight: 44 } } }}
         handleClose={visibilityDialog.onFalse}
       >
         <VisibilityForm
-          editData={{ id: user?.id, userName: user?.userName }}
+          editData={{ id: user?.id, userName: accountLabel }}
           handleClose={visibilityDialog.onFalse}
           onBusyChange={setPermissionBusy}
         />

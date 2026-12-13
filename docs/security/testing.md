@@ -16,6 +16,12 @@ Run `node --require ./src/test/patch-vite-windows-net-use.cjs node_modules/vites
 The tests cover bounded page requests, offsets, global search, page-size and sorting resets, error/retry without stale rows, last-page recovery after role cache invalidation, assigned roles, and complete/cancelled/incomplete exports.
 Run the synthetic browser suites with `node node_modules/@playwright/test/cli.js test --config e2e/user-directory.config.ts` and `node node_modules/@playwright/test/cli.js test --config e2e/security/role-management.config.ts`, then finish with an in-app browser smoke test. These fixtures exercise the production tables with simulated API data; they do not verify a deployed backend or school records.
 
+## Department entry
+
+Run `npx playwright test --config e2e/security/department-access.config.ts` against the loopback fixture.
+The real Department screen receives synthetic tree responses for denied, temporarily unavailable, empty, and populated states at desktop, tablet, and phone widths.
+Backend tenant administrator enforcement is validated separately.
+
 ## Protected admin permissions
 
 `use-permission-draft.test.tsx` covers blocked edits and programmatic submits for protected role/user catalogues. `e2e/security/admin-permissions.spec.ts` uses the real shared form and synthetic API responses to check both dialogs, disabled controls, and zero writes at desktop/mobile sizes. Run `node --require ./src/test/patch-vite-windows-net-use.cjs node_modules/@playwright/test/cli.js test --config e2e/security/admin-permissions.config.ts`, then complete the final in-app browser smoke test. These fixtures do not prove deployed backend authorization.
@@ -173,6 +179,14 @@ Pre-save drift checks and verified writes do not guarantee conflict-free simulta
 npx playwright test --config e2e/security/permission-consistency.config.ts
 ```
 
+To verify only the authenticated direct academic assignment workflow on desktop and mobile Chromium:
+
+```sh
+npx playwright test --config e2e/security/permission-consistency.config.ts --project chromium --project mobile-chrome --grep "saves and reads back a direct academic assignment"
+```
+
+The scenario creates a unique synthetic directory user, saves a direct assignment through the browser, and verifies the saved board and revision through the manual assignment API.
+
 The runner requires `SECURITY_LOCAL_WRITES=1` and explicit loopback-only `SECURITY_BROWSER_URL` and `SECURITY_API_URL`.
 Supply the synthetic administrator password through `SECURITY_ADMIN_PASSWORD`.
 Use an isolated, freshly seeded FullDemo database and local mail sink.
@@ -230,3 +244,9 @@ The draft tests distinguish Deny from Follow role during save verification, pres
 Use the same fixture in the Codex in-app browser for final visible checks when school credentials are unavailable.
 Synthetic evidence does not prove the role membership or grants of a deployed Akshay Patel account.
 The backend's safe seeding, exact API authorization, atomic batch validation, and tenant boundaries remain mandatory.
+
+## Academic Permission
+
+Run the tests in `src/screens/security/user/academic-permission*.test.tsx` for direct scope reads, year boundaries, assignment provenance, scoped-hierarchy wildcard protection, unsaved drafts, and access and conflict states.
+Use two authorized local sessions on synthetic users to verify that the server rejects a stale revision and keeps the newer assignment.
+Verify that a reporting change revokes inherited access after an unrelated edit to the manager's direct assignments.

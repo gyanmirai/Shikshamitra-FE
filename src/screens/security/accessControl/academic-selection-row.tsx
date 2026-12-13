@@ -20,11 +20,13 @@ export function AcademicSelectionRow({
   expanded,
   onExpand,
   onToggle,
+  readOnly = false,
 }: {
   node: AcademicSelectionNode;
   status: SelectionStatus;
   expanded: boolean;
   onExpand: () => void;
+  readOnly?: boolean;
   onToggle: (node: AcademicSelectionNode) => void;
 }) {
   const checkboxId = useId();
@@ -79,6 +81,7 @@ export function AcademicSelectionRow({
           'aria-label': `Access to ${node.name}`,
           'aria-checked': status === 'partial' ? 'mixed' : status === 'full',
         }}
+        disabled={readOnly}
         checked={status === 'full'}
         indeterminate={status === 'partial'}
         onChange={() => onToggle(node)}

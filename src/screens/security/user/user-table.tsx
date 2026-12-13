@@ -34,7 +34,6 @@ export default function UserTable({ onAction }: { onAction: UserActionHandler })
   });
   useIdentityPageBounds(data?.totalCount, tableProps.page, tableProps.rowsPerPage, setPage);
   const users: UserRecord[] = data?.items ?? [];
-  const tableData = users.map((user) => ({ ...user, userName: getUserDisplayName(user) }));
   const onRoleChange = (nextRoleId: string | undefined) => {
     setRoleId(nextRoleId);
     setPage(0);
@@ -57,7 +56,7 @@ export default function UserTable({ onAction }: { onAction: UserActionHandler })
         tableTitle="User Management"
         wrapperProps={{ sx: { height: 1, flex: 1, minHeight: 0, minWidth: 0 } }}
         tableContainerProps={{ sx: { height: 1 } }}
-        data={tableData}
+        data={users}
         totalCount={data?.totalCount}
         isLoading={isFetching && !data}
         isRefreshing={isFetching && Boolean(data)}
@@ -98,18 +97,27 @@ export default function UserTable({ onAction }: { onAction: UserActionHandler })
             isFilter: true,
             filterType: 'string',
             minWidth: 220,
-            render: (value, row) => (
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-                <Avatar
-                  alt=""
-                  src={row.profilePicture ? convertBase64Format(row.profilePicture) : ''}
-                  sx={{ height: 32, width: 32, flexShrink: 0 }}
-                />
-                <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-                  {value}
-                </Typography>
-              </Box>
-            ),
+            render: (_value, row) => {
+              const displayName = getUserDisplayName(row as UserRecord);
+              const userName = row.userName?.trim();
+              return (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+                  <Avatar
+                    alt=""
+                    src={row.profilePicture ? convertBase64Format(row.profilePicture) : ''}
+                    sx={{ height: 32, width: 32, flexShrink: 0 }}
+                  />
+                  <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                    <Typography variant="body2">{displayName}</Typography>
+                    {userName && userName !== displayName && (
+                      <Typography variant="caption" color="text.secondary">
+                        {userName}
+                      </Typography>
+                    )}
+                  </Box>
+                </Box>
+              );
+            },
           },
           { ...createUserRoleColumn(roles?.items ?? []), isSort: false },
           {

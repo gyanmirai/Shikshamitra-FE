@@ -5,6 +5,31 @@ test.beforeEach(async ({ request }) => {
   await request.get('/fixture/reset');
 });
 
+test('distinguishes two accounts with the same full name in permission actions', async ({
+  page,
+}) => {
+  await page.route('**/api/security/user-directory?*', (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          { id: 'qa-1', userName: 'qa-first', name: 'QA', surname: 'Educator' },
+          { id: 'qa-2', userName: 'qa-second', name: 'QA', surname: 'Educator' },
+        ],
+        totalCount: 2,
+      },
+    })
+  );
+  await page.goto('/?managePermissions', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByText('QA Educator', { exact: true })).toHaveCount(2);
+  await Promise.all(
+    ['qa-first', 'qa-second'].map(async (userName) => {
+      await expect(
+        page.getByRole('button', { name: `Module Permission for QA Educator (${userName})` })
+      ).toBeVisible();
+    })
+  );
+});
+
 test('pages the directory on demand, searches all users, and toggles Role through Columns', async ({
   page,
 }) => {
@@ -145,4 +170,55 @@ test('list errors retry and an empty directory retains its table controls', asyn
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(page.getByText('No users are available.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Columns', exact: true })).toBeVisible();
+});
+
+test('saves direct academic scope and keeps a stale draft visible until reloading', async ({
+  page,
+  context,
+}) => {
+  const otherSession = await context.newPage();
+  await otherSession.setViewportSize({ width: 390, height: 844 });
+  try {
+    await Promise.all(
+      [page, otherSession].map(async (session) => {
+        await session.goto('/?academic=write', { waitUntil: 'domcontentloaded' });
+        await session.getByRole('button', { name: 'Academic Permission for QA User 01' }).click();
+        await expect(session.getByRole('dialog', { name: 'Academic Permission' })).toBeVisible();
+        await expect(session.getByRole('checkbox', { name: 'Access to CBSE' })).not.toBeChecked();
+        await expect(
+          session.getByRole('checkbox', { name: 'Access to State Board' })
+        ).not.toBeChecked();
+        await expect(session.getByRole('button', { name: 'Submit' })).toBeDisabled();
+      })
+    );
+
+    await page.getByRole('checkbox', { name: 'Access to CBSE' }).check();
+    const firstWrite = page.waitForRequest(
+      (request) => request.method() === 'PUT' && request.url().endsWith('/manual-academic-scope')
+    );
+    await page.getByRole('button', { name: 'Submit' }).click();
+    expect((await firstWrite).postDataJSON()).toEqual({
+      userIds: ['qa-1'],
+      academicYearId: 'fixture-year',
+      scopes: [{ educationBoardId: 'board-1' }],
+      clearExisting: false,
+      expectedRevision: '0'.repeat(64),
+    });
+    await expect(page.getByRole('dialog')).toBeHidden();
+
+    const secondChoice = otherSession.getByRole('checkbox', { name: 'Access to State Board' });
+    await secondChoice.check();
+    await otherSession.getByRole('button', { name: 'Submit' }).click();
+    await expect(otherSession.getByText(/changed after you opened this dialog/)).toBeVisible();
+    await expect(secondChoice).toBeChecked();
+    await expect(otherSession.getByRole('button', { name: 'Submit' })).toBeDisabled();
+    otherSession.once('dialog', (dialog) => dialog.accept());
+    await otherSession.getByRole('button', { name: 'Reload assignments' }).click();
+    await expect(otherSession.getByRole('checkbox', { name: 'Access to CBSE' })).toBeChecked();
+    await expect(secondChoice).not.toBeChecked();
+    await expect(otherSession.getByRole('button', { name: 'Submit' })).toBeDisabled();
+    await expect(otherSession.getByRole('button', { name: 'Cancel' })).toBeInViewport();
+  } finally {
+    await otherSession.close();
+  }
 });
