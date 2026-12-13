@@ -4,12 +4,19 @@ import menuIconView from './icon-view';
 import { defaultModulePermissionName } from './student-menu';
 
 const defaultInstituteSetupPermissionName = 'InstituteSetup.';
+const roomPermissionName = `${defaultModulePermissionName}${defaultInstituteSetupPermissionName}RoomManagement.Room`;
 
 export const schoolShiftActions = {
   view: 'InstituteSetup.ShiftManagement.View',
   add: 'InstituteSetup.ShiftManagement.Add',
   edit: 'InstituteSetup.ShiftManagement.Edit',
   delete: 'InstituteSetup.ShiftManagement.Delete',
+};
+
+export const roomManagementActions = {
+  view: `${roomPermissionName}.View`,
+  add: `${roomPermissionName}.Add`,
+  delete: `${roomPermissionName}.Delete`,
 };
 
 export const instituteSetupPaths = {
@@ -38,7 +45,7 @@ export const instituteSetupPermissions = {
     root: `${defaultModulePermissionName}${defaultInstituteSetupPermissionName}RoomManagement`,
     building: `${defaultModulePermissionName}${defaultInstituteSetupPermissionName}BuildingManagement`,
     roomType: `${defaultModulePermissionName}${defaultInstituteSetupPermissionName}RoomTypeManagement`,
-    room: `${defaultModulePermissionName}${defaultInstituteSetupPermissionName}RoomManagement.Room`,
+    room: roomPermissionName,
   },
 };
 

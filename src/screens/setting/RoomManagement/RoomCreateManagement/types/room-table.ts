@@ -5,8 +5,8 @@ import type { IRoom } from '../types';
 export const ALL_ROOMS_FILTER = 'all';
 
 export interface RoomTableActions {
-  onEdit: (room: IRoom) => void;
-  onDelete: (room: IRoom, params: RoomListParams) => void;
+  onEdit?: (room: IRoom) => void;
+  onDelete?: (room: IRoom, params: RoomListParams) => void;
 }
 
 export interface RoomBuildingOption {

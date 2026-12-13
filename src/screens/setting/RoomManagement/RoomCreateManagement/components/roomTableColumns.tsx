@@ -9,9 +9,9 @@ import type { RoomTableActions } from '../types/room-table';
 export function getRoomTableColumns({
   onEdit,
   onDelete,
-}: Omit<RoomTableActions, 'onDelete'> & { onDelete: (room: IRoom) => void }): IColumn[] {
+}: Omit<RoomTableActions, 'onDelete'> & { onDelete?: (room: IRoom) => void }): IColumn[] {
   const textCell = { typography: 'body2', whiteSpace: 'normal', overflowWrap: 'anywhere' } as const;
-  return [
+  const columns: IColumn[] = [
     {
       id: 'roomName',
       label: 'Room Name/No.',
@@ -66,7 +66,9 @@ export function getRoomTableColumns({
       render: (value: IRoom['features'] | null) =>
         Array.isArray(value) ? value.join(', ') || '-' : value || '-',
     },
-    {
+  ];
+  if (onEdit || onDelete) {
+    columns.push({
       id: 'action',
       label: 'Actions',
       minWidth: 100,
@@ -80,15 +82,16 @@ export function getRoomTableColumns({
         <ThreeDotsActions
           showThreeDots={false}
           placement="right-top"
-          showEditIcon
-          showDeleteIcon
+          showEditIcon={Boolean(onEdit)}
+          showDeleteIcon={Boolean(onDelete)}
           editLabel={`Edit room ${row.roomName}`}
           deleteLabel={`Delete room ${row.roomName}`}
           sx={{ justifyContent: 'flex-end' }}
-          handleEditClick={() => onEdit(row as IRoom)}
-          handleDeleteClick={() => onDelete(row as IRoom)}
+          handleEditClick={() => onEdit?.(row as IRoom)}
+          handleDeleteClick={() => onDelete?.(row as IRoom)}
         />
       ),
-    },
-  ];
+    });
+  }
+  return columns;
 }
