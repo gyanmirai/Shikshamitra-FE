@@ -89,7 +89,7 @@ try {
       .getByRole('button', { name: 'Edit', exact: true })
       .click();
     await page
-      .getByRole('textbox', { name: 'Name', exact: true })
+      .getByRole('textbox', { name: 'Shift name', exact: true })
       .fill('Swaminarayan updated shift');
     await page.getByRole('button', { name: 'Submit', exact: true }).click();
     await expect(

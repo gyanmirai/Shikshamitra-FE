@@ -3,7 +3,7 @@ module: institute-setup
 domain: routes
 content_type: Reference
 status: canonical
-updated_on: 2026-11-02
+updated_on: 2026-12-13
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -37,5 +37,8 @@ The authenticated App Router entry wraps the screen in Suspense. `search`, `cate
 
 ## School Shifts
 
-The existing /setting/shift-management route is labelled School Shifts.
-Its existing Institute Setup action grants remain independent of HR grants.
+School Shifts uses the `/setting/shift-management` route.
+The route requires `InstituteSetup.ShiftManagement.View` before loading the shift catalogue.
+The screen checks `InstituteSetup.ShiftManagement.Add`, `InstituteSetup.ShiftManagement.Edit`, and `InstituteSetup.ShiftManagement.Delete` independently.
+The navigation visibility grant is `ShikshaMitra.Module.InstituteSetup.ShiftManagement`.
+School shift actions and HR work shift actions use separate grants.
