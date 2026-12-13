@@ -10,7 +10,6 @@ import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
-import { RouterLink } from 'src/routes/components';
 import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
 import { useResponsive } from 'src/hooks/use-responsive';
 import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
@@ -19,7 +18,6 @@ import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
-import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { formatHrAuditDateTime } from 'src/utils/hr-audit-format';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
@@ -39,11 +37,8 @@ import {
   Alert,
   Stack,
   Drawer,
-  Avatar,
   Button,
-  Tooltip,
   Divider,
-  Checkbox,
   Skeleton,
   TextField,
   Typography,
@@ -56,33 +51,21 @@ import { PayrollApprovalPanel } from './payroll-approval-panel';
 import { usePayrollPreviewRun } from './use-payroll-preview-run';
 import { PayrollAdjustmentsCard } from './payroll-adjustments-card';
 import { SalaryDetailsTableCard } from './salary-details-table-card';
+import { buildPayrollRegisterColumns } from './payroll-register-columns';
 import { DrawerHeader } from '../../policies/components/HRPolicySharedUI';
+import { statusColor, isAttendanceReviewBlocked } from './payroll-register-row';
 import { PayrollRegistrationReadiness } from './payroll-registration-readiness';
 import {
-  payrollIssueOptions,
-  payrollStatusOptions,
   getPayrollRegisterQuery,
   getPayrollRegisterFilters,
   payrollRegisterSortFields,
 } from './register-table-criteria';
 
-import type { PayrollAdjustment } from './use-payroll-commands';
+import type { PayrollRow, PayrollStatutoryTrace } from './payroll-register-row';
 
 dayjs.extend(isSameOrAfter);
 dayjs.extend(isSameOrBefore);
 
-type PayrollStatutoryTrace = {
-  CalculationSettings?: {
-    EligibilityBasis?: string;
-    CalculationBasis?: string;
-    WageBasis?: string;
-    OverrideReason?: string;
-    EvidenceReference?: string;
-  };
-  EligibilityWages?: number;
-  EmployeePercentage?: number;
-  EmployerPercentage?: number;
-};
 const parseStatutoryTrace = (value: unknown): PayrollStatutoryTrace | null => {
   if (typeof value !== 'string') return null;
   try {
@@ -92,58 +75,6 @@ const parseStatutoryTrace = (value: unknown): PayrollStatutoryTrace | null => {
     return null;
   }
 };
-type PayrollRow = {
-  statutoryTrace: PayrollStatutoryTrace | null;
-  id: string;
-  employeeName: string;
-  employeeIdentifier: string;
-  employeeGroup: string;
-  totalWorkingDays: number;
-  payableDays: number;
-  presentDays: number;
-  absentDays: number;
-  fullGrossSalary: number;
-  grossSalary: number;
-  additionalEarnings: number;
-  totalEarnings: number;
-  totalDeduction: number;
-  netSalary: number;
-  previousMonthNetPay: number | null;
-  netPayDelta: number | null;
-  netPayDeltaPercent: number | null;
-  status: 'PENDING' | 'REVIEWED' | 'SUBMITTED' | 'LOCKED';
-  hasPendingSectionReview: boolean;
-  issuedWithoutRegisterDetails: boolean;
-  reviewedAt?: string | null;
-  issueCodes: string[];
-  issueSeverity: 'CLEAN' | 'INFO' | 'WARNING' | 'CRITICAL';
-  issueFilter: 'CLEAN' | 'HAS_ISSUES' | 'CRITICAL';
-  earningComponents: any[];
-  deductionComponents: any[];
-  employerContributions: any[];
-  employerContributionTotal: number;
-  employerCost: number;
-  compensationRevisionId?: string | null;
-  compensationRevisionNumber?: number | null;
-  compensationSalaryBasis?: string | null;
-  compensationProtectionPolicy?: string | null;
-  compensationQuotedAmount?: number | null;
-  compensationProtectedAmount?: number | null;
-  compensationNormalizedProtectedAmount?: number | null;
-  compensationTargetDifference?: number | null;
-  payrollAdjustments: PayrollAdjustment[];
-  prorationFactor: number;
-  dayCalculationMode: string;
-  employeeStateInsuranceRuleId?: string | null;
-  employeeStateInsuranceRuleVersion?: number | null;
-  employeeStateInsuranceWages: number;
-  employeeStateInsuranceCoverageDecision?: string | null;
-  employeeStateInsuranceNumber?: string | null;
-  employeeStateInsuranceContributionPeriodStart?: string | null;
-  employeeStateInsuranceContributionPeriodEnd?: string | null;
-  employeeStateInsuranceGovernmentContribution: number;
-};
-
 type PayrollReadiness = {
   month: string;
   canPreview: boolean;
@@ -166,25 +97,7 @@ type PayrollPreviewError = {
   month?: string;
 };
 
-const statusColor = {
-  PENDING: 'warning',
-  REVIEWED: 'info',
-  SUBMITTED: 'primary',
-  LOCKED: 'success',
-} as const;
-
 const EMPTY_PREVIEW_ITEMS: Record<string, unknown>[] = [];
-
-function isAttendanceReviewBlocked(row: Pick<PayrollRow, 'status' | 'issueCodes'>) {
-  return row.status === 'PENDING' && row.issueCodes.includes('NO_ATTENDANCE');
-}
-
-const formatDelta = (value: number | null, percent: number | null) => {
-  if (value === null || value === undefined) return '-';
-  const sign = value > 0 ? '+' : '';
-  const pct = percent === null || percent === undefined ? '' : ` (${sign}${percent.toFixed(1)}%)`;
-  return `${sign}${formatPayrollCurrency(value)}${pct}`;
-};
 
 const getPayrollPreviewError = (error: any, fallbackMonth: string): PayrollPreviewError => ({
   message: error?.data?.detail || error?.data?.message || 'Payroll preview could not be prepared.',
@@ -586,278 +499,8 @@ const RunPayroll = () => {
     }
   }, [activeRow, tableData]);
 
-  const columns: IColumn[] = useMemo(
-    () => [
-      {
-        id: 'checkBox',
-        label: '',
-        minWidth: 56,
-        align: 'center',
-        sticky: true,
-        isFilter: false,
-        isSort: false,
-        renderColumn() {
-          const isAllSelected =
-            selectableRows.length > 0 &&
-            selectableRows.every((row) => selectedEmployeeIds.includes(row.id));
-          return (
-            <Checkbox
-              inputProps={{ 'aria-label': 'Select all eligible payroll rows on this page' }}
-              disabled={!selectableRows.length}
-              checked={isAllSelected}
-              indeterminate={
-                selectedEmployeeIds.length > 0 &&
-                selectableRows.some((row) => selectedEmployeeIds.includes(row.id)) &&
-                !isAllSelected
-              }
-              onChange={(event) =>
-                setSelectedEmployeeIds(event.target.checked ? selectableRows.map((row) => row.id) : [])
-              }
-            />
-          );
-        },
-        render(_value, row) {
-          const attendanceBlocked = isAttendanceReviewBlocked(row as PayrollRow);
-          const disabled =
-            attendanceBlocked || row.status === 'LOCKED' || row.status === 'SUBMITTED';
-          return (
-            <Checkbox
-              inputProps={{ 'aria-label': `Select payroll for ${row.employeeName}` }}
-              disabled={disabled}
-              checked={selectedEmployeeIds.includes(row.id)}
-              onChange={(event) =>
-                setSelectedEmployeeIds((prev) =>
-                  event.target.checked ? [...prev, row.id] : prev.filter((id) => id !== row.id)
-                )
-              }
-            />
-          );
-        },
-      },
-      {
-        id: 'employeeName',
-        label: 'Staff',
-        minWidth: 200,
-        align: 'left',
-        sticky: true,
-        render(value, row) {
-          return (
-            <Stack direction="row" spacing={1} alignItems="center">
-              <Avatar sx={{ width: 32, height: 32 }}>{String(value || '?').slice(0, 1)}</Avatar>
-              <Box>
-                <Typography
-                  component={RouterLink}
-                  href={`${hrPaths.employee.list}?employee=${row.id}&tab=leaveBalance`}
-                  variant="subtitle2"
-                  sx={{
-                    color: 'inherit',
-                    textDecoration: 'none',
-                    '&:hover': {
-                      color: 'primary.main',
-                      textDecoration: 'underline',
-                    },
-                  }}
-                >
-                  {value}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  {[row.employeeIdentifier, row.employeeGroup].filter(Boolean).join(' • ')}
-                </Typography>
-              </Box>
-            </Stack>
-          );
-        },
-      },
-      {
-        id: 'payableDays',
-        label: 'Payable days',
-        minWidth: 120,
-        align: 'center',
-        filterType: 'number',
-        render(_value, row) {
-          if (row.issuedWithoutRegisterDetails) return 'Unavailable';
-          const absentDays = Number(row.absentDays || 0);
-
-          return (
-            <Stack spacing={0.25} alignItems="center">
-              <Typography variant="body2" fontWeight={600} sx={{ whiteSpace: 'nowrap' }}>
-                {row.payableDays} / {row.totalWorkingDays}
-              </Typography>
-              <Typography
-                variant="caption"
-                color={absentDays > 0 ? 'error.main' : 'success.main'}
-                sx={{ lineHeight: 1.2 }}
-              >
-                {absentDays > 0 ? `${absentDays} absent` : 'Full payable'}
-              </Typography>
-            </Stack>
-          );
-        },
-      },
-      {
-        id: 'fullGrossSalary',
-        label: 'Full-month gross',
-        minWidth: 140,
-        defaultHidden: true,
-        align: 'right',
-        filterType: 'number',
-        render: (v, row) =>
-          row.issuedWithoutRegisterDetails ? 'Unavailable' : formatPayrollCurrency(v),
-      },
-      {
-        id: 'grossSalary',
-        label: 'Gross salary',
-        minWidth: 130,
-        defaultHidden: true,
-        align: 'right',
-        filterType: 'number',
-        render: (v, row) =>
-          row.issuedWithoutRegisterDetails ? 'Unavailable' : formatPayrollCurrency(v),
-      },
-      {
-        id: 'additionalEarnings',
-        label: 'Additional earnings',
-        minWidth: 140,
-        defaultHidden: true,
-        align: 'right',
-        filterType: 'number',
-        render: (v, row) =>
-          row.issuedWithoutRegisterDetails ? 'Unavailable' : formatPayrollCurrency(v),
-      },
-      {
-        id: 'totalEarnings',
-        label: 'Total earnings',
-        minWidth: 125,
-        align: 'right',
-        filterType: 'number',
-        render: (v) => formatPayrollCurrency(v),
-      },
-      {
-        id: 'totalDeduction',
-        label: 'Deductions',
-        minWidth: 110,
-        align: 'right',
-        filterType: 'number',
-        render: (v) => formatPayrollCurrency(v),
-      },
-      {
-        id: 'netSalary',
-        label: 'Net pay',
-        minWidth: 115,
-        align: 'right',
-        filterType: 'number',
-        render: (v) => (
-          <Typography variant="body2" fontWeight={600}>
-            {formatPayrollCurrency(v)}
-          </Typography>
-        ),
-      },
-      {
-        id: 'previousMonthNetPay',
-        label: 'Last month',
-        minWidth: 130,
-        defaultHidden: true,
-        align: 'right',
-        filterType: 'number',
-        render: (v) => (typeof v === 'number' ? formatPayrollCurrency(v) : '-'),
-      },
-      {
-        id: 'netPayDelta',
-        label: 'Variance',
-        minWidth: 120,
-        align: 'right',
-        render(_value, row) {
-          const isHighVariance = row.issueCodes?.includes('LARGE_SALARY_VARIANCE');
-          return (
-            <Typography variant="body2" color={isHighVariance ? 'warning.main' : 'text.primary'}>
-              {formatDelta(row.netPayDelta, row.netPayDeltaPercent)}
-            </Typography>
-          );
-        },
-      },
-      {
-        id: 'issueFilter',
-        label: 'Issues',
-        minWidth: 130,
-        align: 'left',
-        filterType: 'enum',
-        enumOptions: payrollIssueOptions,
-        render(_value, row) {
-          const issues = row.issueCodes || [];
-          if (!issues.length) {
-            return <Chip size="small" label="Clear" color="success" variant="outlined" />;
-          }
-
-          const state = row.issueSeverity;
-          const attendanceMissing = issues.includes('NO_ATTENDANCE');
-          const chipColor =
-            state === 'CRITICAL' ? 'error' : state === 'WARNING' ? 'warning' : 'info';
-          const issueLabels = issues
-            .filter((code: string | number) => code !== 'NO_ATTENDANCE')
-            .slice(0, 5)
-            .map((code: string | number) => ISSUE_LABELS[code]?.label || 'Additional payroll issue')
-            .join(', ');
-
-          const chip = (
-            <Chip
-              size="small"
-              color={chipColor}
-              variant="outlined"
-              tabIndex={attendanceMissing && issueLabels ? 0 : undefined}
-              label={
-                attendanceMissing
-                  ? ISSUE_LABELS.NO_ATTENDANCE.label
-                  : `${state === 'CRITICAL' ? 'Critical' : state === 'WARNING' ? 'Warning' : 'Info'} • ${issues.length}`
-              }
-            />
-          );
-          return issueLabels ? (
-            <Tooltip title={issueLabels} arrow describeChild>
-              {chip}
-            </Tooltip>
-          ) : chip;
-        },
-      },
-      {
-        id: 'status',
-        label: 'Status',
-        minWidth: 145,
-        align: 'left',
-        filterType: 'enum',
-        sticky: true,
-        stickyPosition: 'right' as const,
-        enumOptions: payrollStatusOptions,
-        render(value, row) {
-          if (row.hasPendingSectionReview)
-            return <Label color="info">Awaiting section review</Label>;
-          return (
-            <Label variant="soft" color={statusColor[value as keyof typeof statusColor] as any}>
-              {payrollStatusOptions.find((option) => option.value === value)?.label ?? value}
-            </Label>
-          );
-        },
-      },
-      {
-        id: 'actions',
-        label: 'Action',
-        minWidth: 72,
-        align: 'center',
-        isFilter: false,
-        isSort: false,
-        sticky: true,
-        stickyPosition: 'right',
-        render(_value, row) {
-          if (row.issuedWithoutRegisterDetails) return 'Unavailable';
-          return (
-            <ThreeDotsActions
-              showViewIcon
-              showThreeDots={false}
-              handleViewClick={() => setActiveRow(row as PayrollRow)}
-            />
-          );
-        },
-      },
-    ],
+  const columns = useMemo(
+    () => buildPayrollRegisterColumns(selectableRows, selectedEmployeeIds, setSelectedEmployeeIds, setActiveRow),
     [selectableRows, selectedEmployeeIds]
   );
 

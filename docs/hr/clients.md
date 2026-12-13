@@ -159,6 +159,9 @@ Download retains the original stored bytes.
 The durable payroll preview client is a pending coordinated release and requires the additive backend schema.
 `src/screens/hr/payroll/run-payroll/use-payroll-preview-run.ts` owns month/run URL state, bounded polling, debounced search, and late-response protection.
 Run Payroll delegates review, locking, and adjustment commands to the payroll command hook.
+The register column builder owns table presentation, selection controls, and row action rendering.
+The policy lifecycle hook owns archive, restore, and default commands and uses the existing policy impact confirmation.
+Onboarding finalization builds form defaults and the submitted API request in separate modules.
 The workbench still owns the selected period and staff selection, and the adjustments card renders the current staff draft.
 The Run Payroll register reads the selected month through `/payroll/run/register` and passes the same criteria to the generic export.
 On direct entry, the academic year, boards, and signed-in user's scope requests start alongside session initialization.
