@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client';
 import { configureStore } from '@reduxjs/toolkit';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
+import { instituteSetupType } from 'src/redux/tagTypes';
 import { Box, Alert, Stack, Button, CssBaseline } from '@mui/material';
 import SchoolDocumentsScreen from 'src/screens/setting/school-documents';
 import { defaultSettings } from 'src/components/settings/config-settings';
@@ -24,6 +25,10 @@ const store = configureStore({
     [api.reducerPath]: api.reducer,
   },
   middleware: (defaults) => defaults({ serializableCheck: false }).concat(api.middleware),
+});
+
+window.addEventListener('fixture:refresh-school-documents', () => {
+  store.dispatch(api.util.invalidateTags([instituteSetupType.schoolDocuments]));
 });
 
 function App() {

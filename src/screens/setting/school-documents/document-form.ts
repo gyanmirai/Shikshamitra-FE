@@ -59,8 +59,14 @@ export const documentSchema = Yup.object({
     }),
 });
 
+export function schoolDocumentErrorStatus(error: unknown): unknown {
+  if (!error || typeof error !== 'object' || !('status' in error)) return undefined;
+  if (error.status === 'PARSING_ERROR' && 'originalStatus' in error) return error.originalStatus;
+  return error.status;
+}
+
 export function schoolDocumentError(error: unknown): string {
-  const status = error && typeof error === 'object' && 'status' in error ? error.status : undefined;
+  const status = schoolDocumentErrorStatus(error);
   if (status === 409)
     return 'This document changed while you were editing. Close and reopen it to load the latest version.';
   if (status === 403)
