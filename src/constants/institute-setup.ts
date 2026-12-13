@@ -5,6 +5,13 @@ import { defaultModulePermissionName } from './student-menu';
 
 const defaultInstituteSetupPermissionName = 'InstituteSetup.';
 
+export const schoolShiftActions = {
+  view: 'InstituteSetup.ShiftManagement.View',
+  add: 'InstituteSetup.ShiftManagement.Add',
+  edit: 'InstituteSetup.ShiftManagement.Edit',
+  delete: 'InstituteSetup.ShiftManagement.Delete',
+};
+
 export const instituteSetupPaths = {
   academicSetup: '/setting/academic-setup',
   schoolIdentity: '/setting/school-identity',
@@ -92,7 +99,7 @@ const instituteSetupModule = {
           shortcutKeyName: 'Ctrl+S',
           permissionName: instituteSetupPermissions.shiftManagement,
           permissionChildren: [
-            { title: 'School Shifts', permissionName: 'InstituteSetup.ShiftManagement.View' },
+            { title: 'School Shifts', permissionName: schoolShiftActions.view },
           ],
           icon: menuIconView('mdi:clock-time-three-outline'),
         },
