@@ -29,6 +29,7 @@ export const instituteSetupPaths = {
 export const instituteSetupPermissions = {
   root: `${defaultModulePermissionName}InstituteSetup`,
   academicSetup: `${defaultModulePermissionName}${defaultInstituteSetupPermissionName}AcademicSetup`,
+  academicSetupView: 'InstituteSetup.AcademicSetup.View',
   schoolIdentity: 'InstituteSetup.SchoolIdentity.View',
   schoolDocuments: 'InstituteSetup.SchoolDocuments.View',
   reports: 'InstituteSetup.Reports.View',
@@ -111,7 +112,7 @@ const instituteSetupModule = {
           shortcutKeyName: 'Ctrl+A',
           permissionName: instituteSetupPermissions.academicSetup,
           permissionChildren: [
-            { title: 'Academic Setup', permissionName: 'InstituteSetup.AcademicSetup.View' },
+            { title: 'Academic Setup', permissionName: instituteSetupPermissions.academicSetupView },
           ],
           icon: menuIconView('mdi:school-outline'),
         },
