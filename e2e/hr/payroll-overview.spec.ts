@@ -17,6 +17,41 @@ test('opens saved and empty months without generating payroll', async ({ page })
   expect(starts).toHaveLength(0);
 });
 
+test('overview access alone never fetches payroll previews, even with a saved run in the URL', async ({ page }) => {
+  const previewRequests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/api/payroll/run/'))
+      previewRequests.push(request.url());
+  });
+
+  await page.goto('/hr/payroll?month=2026-09&actor=overview-only');
+  await expect(page.getByRole('status')).toContainText('requires Run Payroll access');
+  await expect(page.getByRole('link', { name: 'Open payroll workbench' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Refresh status' })).toHaveCount(0);
+
+  await page.goto('/hr/payroll?month=2026-09&previewRunId=run-1&actor=overview-payslips');
+  await expect(page.getByRole('status')).toContainText('requires Run Payroll access');
+  await expect(page.getByRole('link', { name: 'Open payslips' }).first()).toHaveAttribute(
+    'href',
+    '/hr/payroll/payslip-generation?month=2026-09'
+  );
+  expect(previewRequests).toEqual([]);
+});
+
+test('a direct Overview visit requires the separate Overview grant', async ({ page }) => {
+  const previewRequests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/api/payroll/run/'))
+      previewRequests.push(request.url());
+  });
+
+  await page.goto('/hr/payroll?month=2026-09&actor=run-only');
+  await expect(page.getByText('No permission')).toBeVisible();
+  await page.goto('/hr/payroll?month=2026-09&actor=denied');
+  await expect(page.getByText('No permission')).toBeVisible();
+  expect(previewRequests).toEqual([]);
+});
+
 test('direct entry still shows saved staff when both register reads are slow', async ({ page }) => {
   const registerReads: boolean[] = [];
   const calculations: string[] = [];
