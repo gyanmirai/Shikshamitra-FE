@@ -60,29 +60,22 @@ import {
   useCreatePayrollPolicyMutation,
   useGetWorkCalendarPoliciesQuery,
   useCloneAttendancePolicyMutation,
-  useUnarchivePayrollPolicyMutation,
   useCreateAttendancePolicyMutation,
   useCloneWorkCalendarPolicyMutation,
   useCreateWorkCalendarPolicyMutation,
-  useUnarchiveAttendancePolicyMutation,
   useGetPolicyHolidayImpactPreviewQuery,
-  useUnarchiveWorkCalendarPolicyMutation,
   useCreatePayrollPolicyWithTokenMutation,
-  useDeletePayrollPolicyWithTokenMutation,
   useUpdatePayrollPolicyWithTokenMutation,
   useLazyGetWorkCalendarPolicyHolidaysQuery,
   useCreateAttendancePolicyWithTokenMutation,
-  useDeleteAttendancePolicyWithTokenMutation,
   useUpdateAttendancePolicyWithTokenMutation,
-  useSetDefaultPayrollPolicyWithTokenMutation,
-  useDeleteWorkCalendarPolicyWithTokenMutation,
   useUpdateWorkCalendarPolicyWithTokenMutation,
-  useSetDefaultAttendancePolicyWithTokenMutation,
   useLazyGetWorkCalendarHolidayImportPreviewQuery,
 } from 'src/redux/hr/hr-policy-api';
 
 import { usePolicyVersionWorkflow } from './use-policy-version-workflow';
 import { usePolicyAssignmentEditor } from './use-policy-assignment-editor';
+import { usePolicyLifecycleCommands } from './use-policy-lifecycle-commands';
 import { usePolicyAssignmentCommands } from './use-policy-assignment-commands';
 import {
   defaultPayrollForm,
@@ -420,10 +413,6 @@ export function useHRPolicyWorkspace({
   const [updateWorkCalendarPolicyWithToken, updateCalendarState] =
     useUpdateWorkCalendarPolicyWithTokenMutation();
   const [cloneWorkCalendarPolicy, cloneCalendarState] = useCloneWorkCalendarPolicyMutation();
-  const [deleteWorkCalendarPolicyWithToken, deleteCalendarState] =
-    useDeleteWorkCalendarPolicyWithTokenMutation();
-  const [unarchiveWorkCalendarPolicy, unarchiveCalendarState] =
-    useUnarchiveWorkCalendarPolicyMutation();
   const [loadCalendarHolidays, loadCalendarHolidaysState] =
     useLazyGetWorkCalendarPolicyHolidaysQuery();
   const [loadHolidayImportPreview, loadHolidayImportPreviewState] =
@@ -434,24 +423,13 @@ export function useHRPolicyWorkspace({
   const [updatePayrollPolicyWithToken, updatePayrollState] =
     useUpdatePayrollPolicyWithTokenMutation();
   const [clonePayrollPolicy, clonePayrollState] = useClonePayrollPolicyMutation();
-  const [deletePayrollPolicyWithToken, deletePayrollState] =
-    useDeletePayrollPolicyWithTokenMutation();
-  const [unarchivePayrollPolicy, unarchivePayrollState] = useUnarchivePayrollPolicyMutation();
 
   const [createAttendancePolicy, createAttendanceState] = useCreateAttendancePolicyMutation();
   const [createAttendancePolicyWithToken] = useCreateAttendancePolicyWithTokenMutation();
   const [updateAttendancePolicyWithToken, updateAttendanceState] =
     useUpdateAttendancePolicyWithTokenMutation();
   const [cloneAttendancePolicy, cloneAttendanceState] = useCloneAttendancePolicyMutation();
-  const [deleteAttendancePolicyWithToken, deleteAttendanceState] =
-    useDeleteAttendancePolicyWithTokenMutation();
-  const [unarchiveAttendancePolicy, unarchiveAttendanceState] =
-    useUnarchiveAttendancePolicyMutation();
 
-  const [setDefaultPayrollPolicyWithToken, payrollDefaultState] =
-    useSetDefaultPayrollPolicyWithTokenMutation();
-  const [setDefaultAttendancePolicyWithToken, attendanceDefaultState] =
-    useSetDefaultAttendancePolicyWithTokenMutation();
 
   const [previewPolicyImpact, previewPolicyImpactState] = usePreviewPolicyImpactMutation();
   // --- Derived values (memoized) --------------------------------------------
@@ -969,6 +947,26 @@ export function useHRPolicyWorkspace({
     [clearImpactDrawer]
   );
 
+  const {
+    deleteCalendarState,
+    unarchiveCalendarState,
+    deletePayrollState,
+    unarchivePayrollState,
+    deleteAttendanceState,
+    unarchiveAttendanceState,
+    payrollDefaultState,
+    attendanceDefaultState,
+    archivePolicy,
+    unarchivePolicy,
+    setDefaultWithImpact,
+  } = usePolicyLifecycleCommands({
+    openImpactDrawerLoading,
+    previewPolicyImpact,
+    runPolicyOperation,
+    runWithImpactConfirmation,
+    setImpactPreviewError,
+  });
+
   const confirmPendingImpactAction = useCallback(async () => {
     if (!pendingImpactAction || !impactPreview) return;
     if (impactPreview.blockingWarnings?.length) return;
@@ -1427,120 +1425,6 @@ export function useHRPolicyWorkspace({
     runWithImpactConfirmation,
     updateAttendancePolicyWithToken,
   ]);
-
-  const archivePolicy = useCallback(
-    async (
-      type: 'payroll' | 'attendance' | 'calendar',
-      item: PayrollPolicy | AttendancePolicy | WorkCalendarPolicy
-    ) => {
-      openImpactDrawerLoading();
-      await runPolicyOperation(
-        {
-          key: 'archive-policy',
-          title: 'Archiving policy',
-          message: 'Checking impact before archiving this policy...',
-        },
-        async () => {
-          try {
-            const policyType = type === 'calendar' ? 'work_calendar' : type;
-            const preview = await previewPolicyImpact({
-              policyType,
-              policyId: item.id,
-              academicYearId: item.academicYearId,
-              action: 'archive',
-            }).unwrap();
-            await runWithImpactConfirmation(preview, 'Archive policy', async (token) => {
-              if (type === 'payroll')
-                await deletePayrollPolicyWithToken({ id: item.id, token }).unwrap();
-              else if (type === 'attendance')
-                await deleteAttendancePolicyWithToken({ id: item.id, token }).unwrap();
-              else await deleteWorkCalendarPolicyWithToken({ id: item.id, token }).unwrap();
-              shikshaMitraToast.success({ message: 'Policy archived successfully' });
-            });
-          } catch (error) {
-            setImpactPreviewError(getErrorMessage(error, 'Could not archive policy.'));
-          }
-        }
-      );
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      deleteAttendancePolicyWithToken,
-      deletePayrollPolicyWithToken,
-      deleteWorkCalendarPolicyWithToken,
-      openImpactDrawerLoading,
-      previewPolicyImpact,
-      runWithImpactConfirmation,
-    ]
-  );
-
-  const unarchivePolicy = useCallback(
-    async (
-      type: 'payroll' | 'attendance' | 'calendar',
-      item: PayrollPolicy | AttendancePolicy | WorkCalendarPolicy
-    ) => {
-      await runPolicyOperation(
-        {
-          key: 'unarchive-policy',
-          title: 'Unarchiving policy',
-          message: 'Restoring this policy as a draft...',
-        },
-        async () => {
-          try {
-            if (type === 'payroll') await unarchivePayrollPolicy(item.id).unwrap();
-            else if (type === 'attendance') await unarchiveAttendancePolicy(item.id).unwrap();
-            else await unarchiveWorkCalendarPolicy(item.id).unwrap();
-            shikshaMitraToast.success({ message: 'Policy restored as draft' });
-          } catch (error) {
-            shikshaMitraToast.error({
-              message: getErrorMessage(error, 'Could not unarchive policy.'),
-            });
-          }
-        }
-      );
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [unarchiveAttendancePolicy, unarchivePayrollPolicy, unarchiveWorkCalendarPolicy]
-  );
-
-  const setDefaultWithImpact = useCallback(
-    async (type: 'payroll' | 'attendance', item: PayrollPolicy | AttendancePolicy) => {
-      openImpactDrawerLoading();
-      await runPolicyOperation(
-        {
-          key: 'set-default',
-          title: 'Setting default policy',
-          message: 'Checking impact before changing the default policy...',
-        },
-        async () => {
-          try {
-            const preview = await previewPolicyImpact({
-              policyType: type,
-              policyId: item.id,
-              academicYearId: item.academicYearId,
-              action: 'set-default',
-            }).unwrap();
-            await runWithImpactConfirmation(preview, 'Set default policy', async (token) => {
-              if (type === 'payroll')
-                await setDefaultPayrollPolicyWithToken({ id: item.id, token }).unwrap();
-              else await setDefaultAttendancePolicyWithToken({ id: item.id, token }).unwrap();
-              shikshaMitraToast.success({ message: 'Default policy updated successfully' });
-            });
-          } catch (error) {
-            setImpactPreviewError(getErrorMessage(error, 'Could not set default policy.'));
-          }
-        }
-      );
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      openImpactDrawerLoading,
-      previewPolicyImpact,
-      runWithImpactConfirmation,
-      setDefaultAttendancePolicyWithToken,
-      setDefaultPayrollPolicyWithToken,
-    ]
-  );
 
   // --- Holiday form actions --------------------------------------------------
 
