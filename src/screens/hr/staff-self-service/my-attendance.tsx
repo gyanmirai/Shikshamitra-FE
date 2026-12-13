@@ -1,16 +1,16 @@
 'use client';
 
-import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useGetMyStaffAttendanceQuery } from 'src/redux/hr/staff-self-service-api';
 import { Alert, Stack, Button, TextField, Typography, LinearProgress } from '@mui/material';
 
 import { useStaffSessionOwner } from './use-staff-session-owner';
+import { indiaToday } from '../hr-dashboard/operational-dashboard-state';
 import ProfileDashboardAttendance from '../employee/profileDashboardComponent/ProfileDashboardAttendance';
 
 export default function MyAttendance() {
   const owner = useStaffSessionOwner();
-  const today = dayjs().format('YYYY-MM-DD');
+  const today = indiaToday();
   const [date, setDate] = useState(today);
   const { currentData, isFetching, isError, refetch } = useGetMyStaffAttendanceQuery(
     { owner: owner ?? '', date },
@@ -19,7 +19,9 @@ export default function MyAttendance() {
 
   return (
     <Stack gap={2} sx={{ p: { xs: 2, md: 3 } }}>
-      <Typography variant="h4" component="h1">My attendance</Typography>
+      <Typography variant="h4" component="h1">
+        My attendance
+      </Typography>
       <TextField
         label="As of date"
         type="date"
