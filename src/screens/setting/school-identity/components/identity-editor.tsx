@@ -37,6 +37,8 @@ export function IdentityEditor({
   const {
     formik,
     error,
+    hasConflict,
+    openingProfile,
     busy: saving,
     bodyRef,
     changeSelection,
@@ -45,7 +47,7 @@ export function IdentityEditor({
     uploadedAssets,
   } = useIdentityEditor(profile, context, onClose);
   const busy = saving || preparingImage;
-  const canSubmit = !busy && formik.dirty && identitySchema.isValidSync(formik.values);
+  const canSubmit = !busy && !hasConflict && formik.dirty && identitySchema.isValidSync(formik.values);
   const canPreviewDraft = Boolean(context.organizationId || context.boardId);
   const router = useRouter();
   const discardTitle = 'Discard School Identity Changes?';
@@ -82,7 +84,7 @@ export function IdentityEditor({
           onSubmit: (event) => {
             event.preventDefault();
             event.stopPropagation();
-            if (!busy) formik.submitForm();
+            if (!busy && !hasConflict) formik.submitForm();
           },
         }}
       >
@@ -108,9 +110,9 @@ export function IdentityEditor({
                     showResolutionAdvisory
                     value={value}
                     context={context}
-                    asset={uploadedAssets[kind] ?? profile.effective[kind]?.asset}
+                    asset={uploadedAssets[kind] ?? openingProfile.effective[kind]?.asset}
                     inheritLabel={context.boardId ? 'Use inherited asset' : 'No image configured'}
-                    disabled={busy}
+                    disabled={busy || hasConflict}
                     errors={typeof errors === 'object' ? errors : undefined}
                     onChange={(next) => changeSelection(kind, next)}
                     onUpload={(file) => {
@@ -128,7 +130,11 @@ export function IdentityEditor({
         </DialogScrollContent>
         <DialogActions>
           {canPreviewDraft && (
-            <IdentityPreviewButton context={context} choices={formik.values} disabled={busy} />
+            <IdentityPreviewButton
+              context={context}
+              choices={formik.values}
+              disabled={busy || hasConflict}
+            />
           )}
           <Button
             variant="outlined"

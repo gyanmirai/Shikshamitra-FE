@@ -43,9 +43,44 @@ try {
   await page.getByRole('option', { name: 'No image configured', exact: true }).click();
   await dialog.getByRole('button', { name: 'Submit', exact: true }).click();
   await expect(brands.locator('svg')).toHaveCount(2);
+
+  for (const scope of ['setup&', '']) {
+    await page.goto(`http://127.0.0.1:4519/?${scope}empty&commitBeforeSave`);
+    const editDefaults = page.getByRole('button', { name: 'Edit school defaults', exact: true });
+    await editDefaults.click();
+    const banner = dialog.getByRole('combobox', { name: 'School banner / letterhead setting' });
+    await banner.click();
+    await page.getByRole('option', { name: 'Do not display', exact: true }).click();
+    const submit = dialog.getByRole('button', { name: 'Submit', exact: true });
+    await submit.click();
+    await expect(dialog.getByRole('alert')).toContainText('changed since you opened');
+    await expect(banner).toContainText('Do not display');
+    await expect(
+      page.locator('article[aria-label="School logo"]').getByText('Do not display', { exact: true })
+    ).toBeVisible();
+    await dialog.locator('form').evaluate((form) => form.requestSubmit());
+    await expect(dialog.getByRole('alert')).toContainText('changed since you opened');
+    await expect(submit).toBeDisabled();
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.getByRole('button', { name: 'Discard changes', exact: true }).click();
+    await editDefaults.click();
+    await expect(dialog.getByRole('combobox', { name: 'School logo setting' })).toContainText(
+      'Do not display'
+    );
+    await banner.click();
+    await page.getByRole('option', { name: 'Do not display', exact: true }).click();
+    await submit.click();
+    await expect(dialog).not.toBeVisible();
+    const saved = await page.evaluate(async () => {
+      const response = await fetch('/api/institute-setup/school-identity');
+      return response.json();
+    });
+    expect(saved.choices.logo.mode).toBe(2);
+    expect(saved.choices.banner.mode).toBe(2);
+  }
   expect(errors).toEqual([]);
-  await writeFile(`${output}/browser-results.json`, JSON.stringify({ passed: ['default icon', 'school code', 'upload and submit', 'expanded and compact saved logo', 'mobile edit and cancel', 'removed logo fallback'], errors }, null, 2));
-  console.log('PASS setup identity upload, school-code branding, fallback and mobile controls');
+  await writeFile(`${output}/browser-results.json`, JSON.stringify({ passed: ['default icon', 'school code', 'upload and submit', 'expanded and compact saved logo', 'mobile edit and cancel', 'removed logo fallback', 'competing save preserves draft until reopened'], errors }, null, 2));
+  console.log('PASS setup identity upload, branding, mobile controls and concurrent-save recovery');
 } finally {
   await browser.close();
 }

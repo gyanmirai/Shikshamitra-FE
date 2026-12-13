@@ -3,7 +3,7 @@ module: institute-setup
 domain: workflows
 content_type: How-to
 status: canonical
-updated_on: 2026-11-27
+updated_on: 2026-12-13
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -97,7 +97,10 @@ TL;DR: submit shared assets once, then change only the assets that differ for a 
 6. Review each effective asset's source before editing. Reset to inherited requires confirmation and does not change issued documents.
 7. In a new year, select the target context and Copy from another year. Review an explicitly selected source of the same override level before copying. Files are reused, not uploaded again.
 
-Editing captures the original profile and stamp. Background refetches cannot silently update an open editor's version. A conflict preserves the draft and asks the administrator to reload and review the latest settings.
+Editing captures the original profile and stamp, including when opened from first-login setup.
+Background refetches cannot silently update an open editor's version.
+A conflict preserves the draft for review and disables submission.
+Close the editor and reopen it to review the latest saved settings before editing again.
 
 Changing the year, board or medium clears child selections, including the organization. The organization name dialog contains no banner upload; all organization image changes use School Identity.
 
