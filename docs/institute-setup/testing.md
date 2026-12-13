@@ -47,6 +47,9 @@ Run `report-source-permissions.test.ts` for exact source View, Reports View, sep
 
 The browser suite also checks that an AI shift request displays an extra Total hours column, with same-day and overnight example values, before explicit approval. Pass an alternate fixture base URL as the final argument to `node e2e/institute-reports/check.mjs` when the default port is in use.
 
+Run `node e2e/institute-reports/session-guard-check.mjs` against the same fixture to check single-file downloads and saved-report regeneration after a school switch, source grant revocation, or leaving Reports.
+The fixture holds responses until each transition and also verifies authorized actions while the original session remains active.
+
 Run `npm run ts`, focused ESLint on `src/screens/setting/reports`, `src/redux/InstituteSetup/instituteReportsApi.ts` and the route, and focused Vitest for `institute-report-permissions.test.ts` plus `report-filters.test.ts`. Backend contracts and file-format tests are owned by the [backend testing guide](../../../Shikshamitra-BE/docs/modules/institute-setup/testing.md#reports).
 
 The browser fixture is `node node_modules/vite/bin/vite.js --config e2e/fixtures/institute-reports/vite.config.mjs`. It serves the production screen at `http://127.0.0.1:4331` with explicitly synthetic APIs; it never contacts a school database or AI provider. `?access=view` and `?access=none` exercise frontend permissions. Run `node e2e/institute-reports/check.mjs` for automated UI coverage, then perform the final smoke in the Codex in-app browser. Check 390/768/1440 widths, both themes, keyboard access, manual/AI flows, preview failures, table utilities and downloads. Regression cases include Institute Setup provider-error copy with retained prompt, the exact single-division prompt preview, and no division prefilter on manual class summaries. Browser fixture downloads are synthetic; backend tests verify actual PDF/Excel/CSV bytes.
