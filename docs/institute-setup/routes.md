@@ -42,3 +42,10 @@ The route requires `InstituteSetup.ShiftManagement.View` before loading the shif
 The screen checks `InstituteSetup.ShiftManagement.Add`, `InstituteSetup.ShiftManagement.Edit`, and `InstituteSetup.ShiftManagement.Delete` independently.
 The navigation visibility grant is `ShikshaMitra.Module.InstituteSetup.ShiftManagement`.
 School shift actions and HR work shift actions use separate grants.
+
+## Rooms
+
+The `/setting/room` management route requires exact `ShikshaMitra.Module.InstituteSetup.RoomManagement.Room.View` before mounting the workspace and requesting the list.
+The same permission group uses Add for creating and editing rooms and Delete for removing them.
+Users with only View can browse and filter rooms.
+Building and room-type catalogue reads keep their existing endpoint permissions.

@@ -80,7 +80,10 @@ export default function RoomTable(actions: RoomTableActions) {
           tableId="room-data-table"
           tableTitle="Rooms"
           isLoading={roomsQuery.isFetching && !roomsQuery.currentData}
-          columns={getRoomTableColumns({ ...actions, onDelete: (room) => onDelete(room, params) })}
+          columns={getRoomTableColumns({
+            ...actions,
+            onDelete: onDelete ? (room) => onDelete(room, params) : undefined,
+          })}
           data={rooms}
           exportScope="loaded"
           wrapperProps={{
