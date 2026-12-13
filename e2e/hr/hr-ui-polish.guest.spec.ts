@@ -53,7 +53,7 @@ async function mockHr(page: Page, grantedPermissions = permissions, role = 'admi
       body = {
         accessToken: 'local-hr-ui-fixture',
         expires: '2099-01-01T00:00:00Z',
-        profile: { sub: employee.id, name: employee.fullName, role },
+        profile: { sub: employee.id, name: employee.fullName, role, tenantid: 'hr-ui-tenant' },
       };
     } else if (url.pathname.includes('/host/session-context')) {
       body = {
@@ -103,6 +103,54 @@ async function mockHr(page: Page, grantedPermissions = permissions, role = 'admi
       }),
     })
   );
+}
+
+for (const { timezoneId, now, schoolDate } of [
+  {
+    timezoneId: 'America/Vancouver',
+    now: '2026-12-13T20:00:00Z',
+    schoolDate: '2026-12-14',
+  },
+  {
+    timezoneId: 'Pacific/Kiritimati',
+    now: '2026-12-13T12:00:00Z',
+    schoolDate: '2026-12-13',
+  },
+]) {
+  test.describe(timezoneId, () => {
+    test.use({ timezoneId });
+
+    test('My Attendance uses the school date for a linked staff member', async ({ page }) => {
+      await page.clock.setFixedTime(new Date(now));
+      await mockHr(page, [], 'teacher');
+      await page.route('**/api/staff/self/attendance?*', (route) => {
+        const date = new URL(route.request().url()).searchParams.get('date');
+        if (date && date <= schoolDate) {
+          return route.fulfill({
+            json: {
+              employeeId: employee.id,
+              date,
+              academicYearId: year.id,
+              academicYearName: year.name,
+              attendanceDays: [],
+              attendanceTrend: [],
+              holidays: [],
+            },
+          });
+        }
+        return route.fulfill({ status: 400, json: { error: { message: 'Future date' } } });
+      });
+      const [request] = await Promise.all([
+        page.waitForRequest('**/api/staff/self/attendance?*', { timeout: 60_000 }),
+        page.goto('/dashboard/my-attendance'),
+      ]);
+      expect(new URL(request.url()).searchParams.get('date')).toBe(schoolDate);
+      const datePicker = page.getByLabel('As of date');
+      await expect(datePicker).toHaveValue(schoolDate);
+      await expect(datePicker).toHaveAttribute('max', schoolDate);
+      await expect(page.getByRole('region', { name: 'Attendance calendar' })).toBeVisible();
+    });
+  });
 }
 
 async function noOverflow(page: Page) {
