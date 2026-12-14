@@ -12,8 +12,9 @@ node --require ./src/test/patch-vite-windows-net-use.cjs node_modules/vite/bin/v
 
 Open `http://127.0.0.1:4326/` or `http://127.0.0.1:4326/?theme=dark` for the in-app browser
 smoke test. Select **Add room**, **Test Building**, and **Test Floor** to reach the full floor.
-The test floor starts with one assigned room and a room limit of one. Edit the building,
-raise **Total rooms** to two, and return to the room draft to submit it.
+The test floor starts with one assigned room and a room limit of one.
+Open **Edit building**, then **Add floor** and enter a name and room limit for the new floor.
+Submit the building changes, select the new floor in the room draft, and submit the room.
 
 `POST /fixture/reset` restores the synthetic starting state. `GET /fixture/writes` returns
 only saves performed in this local server. Restarting the fixture also resets its state.

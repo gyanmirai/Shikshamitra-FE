@@ -29,7 +29,7 @@ export default function SetupWizard({
     saving,
     error,
     conflict,
-    command,
+    createUser,
     form,
     step,
     navigate,
@@ -126,14 +126,7 @@ export default function SetupWizard({
           {step === 1 && <ProfileStep form={form} schoolCode={progress.schoolCode} />}
           {step === 2 && <YearStep form={form} />}
           {step === 3 && <StructureStep form={form} />}
-          {step === 4 && (
-            <UsersStep
-              progress={progress}
-              onCreate={async (input) => {
-                await command('users', input, form.values);
-              }}
-            />
-          )}
+          {step === 4 && <UsersStep progress={progress} onCreate={createUser} />}
           {step === 5 && <SchoolIdentityStep />}
           {step === 6 && (
             <ReviewStep

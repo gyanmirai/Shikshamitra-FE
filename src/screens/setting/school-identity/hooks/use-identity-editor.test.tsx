@@ -73,12 +73,36 @@ describe('School Identity editor lifecycle', () => {
       { initialProps: { current: profile } }
     );
     await act(async () => result.current.uploadFile('logo', new File(['image'], 'logo.png')));
-    rerender({ current: { ...profile, choices: { ...profile.choices, logo: { mode: 2 } } } });
+    rerender({
+      current: {
+        ...profile,
+        concurrencyStamp: 'new-version',
+        choices: { ...profile.choices, logo: { mode: 2 } },
+      },
+    });
     await act(async () => result.current.formik.submitForm());
     expect(result.current.formik.values.logo.assetId).toBe('draft-logo');
     expect(result.current.error).toMatch(/changed|reload/i);
     expect(close).not.toHaveBeenCalled();
     expect(mutations.save.mock.calls[0][0].concurrencyStamp).toBe('opened-version');
+    expect(result.current.hasConflict).toBe(true);
+    await act(async () => result.current.formik.submitForm());
+    expect(mutations.save).toHaveBeenCalledOnce();
+  });
+
+  it('allows retrying a temporary failure with the opening version', async () => {
+    const close = vi.fn();
+    mutations.save.mockReturnValueOnce({
+      unwrap: () => Promise.reject(Object.assign(new Error('Temporary failure'), { status: 500 })),
+    });
+    const { result } = renderHook(() => useIdentityEditor(profile, {}, close));
+    await act(async () => result.current.uploadFile('logo', new File(['image'], 'logo.png')));
+    await act(async () => result.current.formik.submitForm());
+    expect(result.current.hasConflict).toBe(false);
+    await act(async () => result.current.formik.submitForm());
+    expect(mutations.save).toHaveBeenCalledTimes(2);
+    expect(mutations.save.mock.calls[1][0].concurrencyStamp).toBe('opened-version');
+    expect(close).toHaveBeenCalledOnce();
   });
 
   it('preserves the selected asset when a replacement upload fails', async () => {

@@ -6,7 +6,7 @@ import {
   useUploadSchoolIdentityAssetMutation,
 } from 'src/redux/InstituteSetup/schoolIdentityApi';
 
-import { identityError, identitySchema } from '../identity-form';
+import { identityError, identitySchema, isIdentityConflict } from '../identity-form';
 
 import type {
   IdentityKind,
@@ -21,7 +21,9 @@ export function useIdentityEditor(
   context: IdentityContext,
   onClose: () => void
 ) {
+  const [openingProfile] = useState(profile);
   const [error, setError] = useState('');
+  const [hasConflict, setHasConflict] = useState(false);
   const [uploadedAssets, setUploadedAssets] = useState<
     Partial<Record<IdentityKind, IdentityAsset>>
   >({});
@@ -31,15 +33,21 @@ export function useIdentityEditor(
   const [save, saving] = useUpdateSchoolIdentityMutation();
   const [upload, uploading] = useUploadSchoolIdentityAssetMutation();
   const formik = useFormik({
-    initialValues: profile.choices,
+    initialValues: openingProfile.choices,
     validationSchema: identitySchema,
     onSubmit: async (choices) => {
+      if (hasConflict) return;
       setError('');
       try {
-        await save({ ...context, concurrencyStamp: profile.concurrencyStamp, choices }).unwrap();
+        await save({
+          ...context,
+          concurrencyStamp: openingProfile.concurrencyStamp,
+          choices,
+        }).unwrap();
         shikshaMitraToast.success({ message: 'School Identity saved.' });
         onClose();
       } catch (failure) {
+        setHasConflict(isIdentityConflict(failure));
         setError(identityError(failure));
       }
     },
@@ -80,6 +88,8 @@ export function useIdentityEditor(
   return {
     formik,
     error,
+    hasConflict,
+    openingProfile,
     busy,
     bodyRef,
     changeSelection,

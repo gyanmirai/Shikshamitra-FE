@@ -58,7 +58,11 @@ The screen reuses `CommonReport` and Curriculum's visual preview-table, clarific
 
 `src/redux/InstituteSetup/schoolDocumentsApi.ts` injects list/detail, multipart create/update, delete and binary-download endpoints into the shared authenticated API. Writes invalidate `SchoolDocuments`; detail entries have zero unused-cache retention. Edit submissions keep the version stamp captured when the form opened. Multipart payloads carry metadata, retained attachment IDs and new binary files, never tenant IDs or blob paths.
 
-Saved previews use `DocumentPreviewDialog` with `directUrl` against the owning authenticated file endpoint, including its checked API origin. Local-file previews own and release their object URLs. Downloads use RTK Query and release their temporary URLs. The [backend API guide](../../../Shikshamitra-BE/docs/modules/institute-setup/api.md#school-documents) owns endpoints, upload limits and authorization.
+Saved previews use `DocumentPreviewDialog` with `directUrl` against the owning authenticated file endpoint, including its checked API origin.
+Local-file previews own and release their object URLs.
+Downloads use RTK Query and release their temporary URLs.
+An in-progress download is cancelled when the document dialog closes, the active school or account changes, or the current View grant is lost.
+The [backend API guide](../../../Shikshamitra-BE/docs/modules/institute-setup/api.md#school-documents) owns endpoints, upload limits and authorization.
 
 The shared preview loads the installed PDF.js renderer lazily, with bounded canvas dimensions, page navigation, fit/zoom and selectable extracted page text. It works without a browser PDF plugin. Protected preview requests reject foreign origins and discard responses when the authentication session changes.
 
@@ -94,6 +98,8 @@ The reports client reads compact paged `/history` rows and polls only pending ID
 History search, sorting and column filters run on the server. Search drafts remain visible when sorting before the search debounce completes; changing criteria resets pagination to the first page.
 The client supplies its browser timezone for displayed-date searches. History-list exports fetch matching compact rows in bounded pages only when explicitly requested, using the selected criteria/columns and cancelling on a session or school change.
 Preview and regeneration fetch a job's full request on demand.
+Single-file download and saved-job actions verify the initiating session and current source grants before using an asynchronous result.
+Leaving Reports cancels pending saved-job actions and file requests.
 Manual and AI exports invalidate cached history pages so returning to the first page shows newly queued work.
 Polling pauses while the document is unfocused.
 
