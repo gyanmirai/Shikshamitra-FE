@@ -49,6 +49,7 @@ export type AdmissionFeeSelectionEditorState = { dirty: boolean; busy: boolean }
 type Props = {
   state: AdmissionFeeSelection;
   disabled?: boolean;
+  continuing?: boolean;
   onClose: () => void;
   onEditorStateChange?: (state: AdmissionFeeSelectionEditorState) => void;
   compact?: boolean;
@@ -62,6 +63,7 @@ type Props = {
 export function AdmissionFeeSelectionEditor({
   state,
   disabled = false,
+  continuing = false,
   onClose,
   onEditorStateChange,
   compact = false,
@@ -167,7 +169,9 @@ export function AdmissionFeeSelectionEditor({
   const chosen = candidates.currentData?.find(
     (item) => item.structureId === formik.values.structureId
   );
-  const draftStructureId = compact && canViewFinance ? chosen?.structureId : undefined;
+  // Stop both draft subscriptions while the workflow closes the Payment stage.
+  const draftStructureId =
+    compact && canViewFinance && !continuing ? chosen?.structureId : undefined;
   const draftQuery = useGetAdmissionJoiningDateQuery(
     { applicationId: state.applicationId, draftStructureId: draftStructureId ?? '' },
     { skip: !draftStructureId }

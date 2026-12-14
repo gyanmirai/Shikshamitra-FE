@@ -79,6 +79,9 @@ export function ApplicationAdmissionReview({
   const [action, setAction] = useState<'waitlist' | 'reject' | null>(null);
   const preview = decisions.previewQuery.data;
   const reviewable = [1, 4, 5, 6].includes(application.status);
+  const principalDecision = workflow?.principalFinalizationRequired === true;
+  const canDecide =
+    decisions.canManage && (!principalDecision || workflow?.canFinalizeAsPrincipal === true);
   const loading = decisions.previewQuery.isLoading || decisions.previewQuery.isFetching;
   const hasError = decisions.previewQuery.isError;
   const busy = submitting || decisions.busy || Boolean(opening);
@@ -100,7 +103,7 @@ export function ApplicationAdmissionReview({
     !preview?.items.length ||
     preview.items.some((item) => !item.passed && item.key !== 'duplicate_resolution');
   const canSubmit =
-    decisions.canManage &&
+    canDecide &&
     [1, 4, 5, 6].includes(application.status) &&
     Boolean(application.concurrencyStamp) &&
     !blocked &&
@@ -163,7 +166,7 @@ export function ApplicationAdmissionReview({
     <ApplicationFinalizedActions application={application} disabled={navigationDisabled} />
   ) : (
     <>
-      {decisions.canManage && (
+      {canDecide && (
         <>
           <Button
             size="small"
@@ -197,7 +200,7 @@ export function ApplicationAdmissionReview({
             startIcon={<Iconify icon="mdi:check-decagram-outline" />}
             onClick={submit}
           >
-            Approve
+            {principalDecision ? 'Finalize Admission' : 'Approve'}
           </Button>
         </>
       )}
@@ -312,6 +315,11 @@ export function ApplicationAdmissionReview({
         <StudentFeedback notificationKey="STU-0185" presentation="inline" severity="info">
           Decision actions are not available for your role.
         </StudentFeedback>
+      )}
+      {principalDecision && reviewable && !canDecide && (
+        <Typography role="status" variant="body2" color="text.secondary">
+          Finalization is available to the Principal.
+        </Typography>
       )}
       {decisions.canManage && reviewable && (
         <ApplicationFinalizationReadiness

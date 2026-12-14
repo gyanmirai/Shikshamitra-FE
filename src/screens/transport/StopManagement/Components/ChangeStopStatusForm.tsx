@@ -40,7 +40,6 @@ const ChangeStopStatusForm: React.FC<ChangeStopStatusProps> = ({
   isOpen,
   onClose,
   stopData,
-  onStatusChange,
 }) => {
   const { currentMedium } = useSelector((state: RootState) => state.globalState);
   const [changeStopStatus, { isLoading: isChangeStopStatusLoading }] = useQueryAndMutation({
@@ -51,18 +50,21 @@ const ChangeStopStatusForm: React.FC<ChangeStopStatusProps> = ({
     initialValues: getStopStatusChangeInitialValues(stopData),
     validationSchema: stopStatusChangeValidationSchema,
     onSubmit: async (values) => {
-      await changeStopStatus({
-        stopId: stopData?.id,
-        academicMediumId: currentMedium?.id,
-        body: {
-          status: values.status,
-          remarks: values.reason,
-        },
-      }).unwrap();
+      try {
+        await changeStopStatus({
+          stopId: stopData?.id,
+          academicMediumId: currentMedium?.id,
+          body: {
+            status: values.status,
+            remarks: values.reason,
+          },
+        }).unwrap();
+      } catch {
+        return;
+      }
       shikshaMitraToast.success({
         message: `Stop status for "${stopData?.stopName}" changed to ${StopStatusType[values.status]} successfully`,
       });
-      onStatusChange(values);
       onClose(null, true);
     },
   });

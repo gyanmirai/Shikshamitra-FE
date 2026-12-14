@@ -1,7 +1,8 @@
-import { it, vi, expect, describe } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
+import { mockViewport } from 'src/test/mock-viewport';
+import { it, vi, expect, describe, afterEach } from 'vitest';
 import { defaultSettings } from 'src/components/settings/config-settings';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
@@ -15,6 +16,7 @@ vi.mock('../iconify', () => ({
 
 describe('AdaptiveThreeDotsActions', () => {
   const theme = createTheme(defaultSettings);
+  afterEach(() => vi.unstubAllGlobals());
   it('focuses the first enabled menu action and skips disabled tooltip entries with arrows', async () => {
     const user = userEvent.setup();
     const select = vi.fn();
@@ -58,31 +60,42 @@ describe('AdaptiveThreeDotsActions', () => {
     expect(screen.getByRole('button', { name: 'More actions' })).toHaveFocus();
   });
 
-  it('shows three Finance actions directly and only overflows additional actions', async () => {
-    const actions = ['View', 'Edit', 'Clone', 'Archive'].map((label) => ({
-      id: label.toLowerCase(),
-      label,
-      icon: 'mdi:circle',
-      onClick: vi.fn(),
-    }));
-    const { rerender } = render(
-      <ThemeProvider theme={theme}>
-        <AdaptiveThreeDotsActions actions={actions.slice(0, 3)} directActionLimit={3} />
-      </ThemeProvider>
-    );
-    expect(screen.getByRole('button', { name: 'Clone' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
-    rerender(
-      <ThemeProvider theme={theme}>
-        <AdaptiveThreeDotsActions actions={actions} directActionLimit={3} />
-      </ThemeProvider>
-    );
-    expect(screen.getByRole('button', { name: 'Clone' })).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
-    expect(await screen.findAllByRole('menuitem')).toHaveLength(1);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Archive' }));
-    expect(actions[3].onClick).toHaveBeenCalledOnce();
-  });
+  it.each([1280, 390])(
+    'shows three direct actions and only overflows later actions at %ipx',
+    async (viewport) => {
+      mockViewport(viewport);
+      const actions = ['View', 'Edit', 'Delete', 'Archive', 'History'].map((label) => ({
+        id: label.toLowerCase(),
+        label,
+        icon: 'mdi:circle',
+        onClick: vi.fn(),
+      }));
+      const { rerender } = render(
+        <ThemeProvider theme={theme}>
+          <AdaptiveThreeDotsActions actions={actions.slice(0, 3)} />
+        </ThemeProvider>
+      );
+      expect(
+        screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))
+      ).toEqual(['View', 'Edit', 'Delete']);
+      expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+      rerender(
+        <ThemeProvider theme={theme}>
+          <AdaptiveThreeDotsActions actions={actions} />
+        </ThemeProvider>
+      );
+      expect(
+        screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))
+      ).toEqual(['View', 'Edit', 'Delete', 'More actions']);
+      fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+      expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual([
+        'Archive',
+        'History',
+      ]);
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Archive' }));
+      expect(actions[3].onClick).toHaveBeenCalledOnce();
+    }
+  );
 
   it('keeps the complete action set in one menu when collapseOnOverflow is enabled', async () => {
     const actions = ['View', 'Edit', 'Clone', 'Archive'].map((label) => ({

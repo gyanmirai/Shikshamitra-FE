@@ -1,12 +1,12 @@
 'use client';
 
-import { transportPermissions } from 'src/constants/transport-menu';
-import StudentPermissionGuard from 'src/components/student-permission-guard';
+import { transportVehicleSettings } from 'src/constants/transport-menu';
+import ExactPermissionGuard from 'src/components/exact-permission-guard';
 
 const VehicleTypeLayout = ({ children }: { children: React.ReactNode }) => (
-  <StudentPermissionGuard permissionKey={transportPermissions.settings.vehicleType}>
+  <ExactPermissionGuard permissionKey={transportVehicleSettings.vehicle.viewPermission}>
     {children}
-  </StudentPermissionGuard>
+  </ExactPermissionGuard>
 );
 
 export default VehicleTypeLayout;

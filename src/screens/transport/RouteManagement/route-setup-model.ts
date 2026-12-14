@@ -1,0 +1,258 @@
+import type { PricingFeePeriod } from 'src/redux/transport/pricing-model-api';
+
+import dayjs from 'dayjs';
+import * as yup from 'yup';
+
+import {
+  buildTripPayload,
+  createTripValues,
+  routeDetailsSchema,
+  scheduledTripSchema,
+} from './route-planning-model';
+
+import type { RoutePlan, TripValues, PlanningStop, ScheduledTrip } from './route-planning-model';
+
+export const routeSetupSteps = [
+  'Route Details',
+  'Assign Stops',
+  'Pickup / Drop Schedule',
+  'Review & Publish',
+];
+export const setupDirections = ['Pickup', 'Drop'] as const;
+export type SetupDirection = (typeof setupDirections)[number];
+
+export function canResumeRouteSetup(plan?: RoutePlan) {
+  return (
+    plan?.publicationStatus === 'Draft' &&
+    !plan.scheduledTrips.some((trip) => trip.publishedAt) &&
+    new Set(plan.scheduledTrips.map((trip) => trip.direction)).size === plan.scheduledTrips.length
+  );
+}
+
+export const setupDetailsSchema = routeDetailsSchema.shape({
+  startPoint: yup.string().trim().required('Enter a start point.').max(100),
+  endPoint: yup.string().trim().required('Enter an end point.').max(100),
+});
+
+export type SetupDetails = yup.InferType<typeof setupDetailsSchema>;
+export type SetupTrip = TripValues & { customStopOrder: boolean };
+export type RouteSetupValues = SetupDetails & {
+  stops: PlanningStop[];
+  direction: SetupDirection | 'Both';
+  pickup: SetupTrip;
+  drop: SetupTrip;
+};
+
+type StoredRoute = Partial<SetupDetails> & { stopData?: PlanningStop[] };
+
+export type RouteStopPricing = {
+  feePeriod: PricingFeePeriod;
+  start: string;
+  end: string;
+  today: string;
+};
+
+export function firstStopFareDate(stop: PlanningStop, pricing: RouteStopPricing) {
+  if (!stop.stopFareEffectiveFrom)
+    return pricing.start > pricing.today ? pricing.start : pricing.today;
+  const latest =
+    stop.stopFareEffectiveFrom > pricing.today ? stop.stopFareEffectiveFrom : pricing.today;
+  return dayjs(latest).add(1, 'day').format('YYYY-MM-DD');
+}
+
+export function getStopFareDraftError(stop: PlanningStop, pricing: RouteStopPricing) {
+  if (!stop.stopFareDraft) return {};
+  const { amount, effectiveFrom } = stop.stopFareDraft;
+  return {
+    amount:
+      amount && !/^\d{1,8}(\.\d{1,2})?$/.test(amount)
+        ? 'Enter an amount from ₹0 to ₹99,999,999.99.'
+        : undefined,
+    effectiveFrom:
+      !effectiveFrom ||
+      effectiveFrom < firstStopFareDate(stop, pricing) ||
+      effectiveFrom > pricing.end
+        ? 'Choose an available effective date.'
+        : undefined,
+  };
+}
+
+export function invalidStopFare(stops: PlanningStop[], pricing?: RouteStopPricing) {
+  return (
+    pricing &&
+    stops.find((stop) => {
+      const errors = getStopFareDraftError(stop, pricing);
+      return errors.amount || errors.effectiveFrom;
+    })
+  );
+}
+
+const assignStopsSchema = yup.object({
+  stops: yup
+    .array()
+    .min(1, 'Assign at least one stop.')
+    .max(100, 'Assign up to 100 stops.')
+    .required(),
+});
+const scheduleSchema = yup.object({
+  direction: yup.string().oneOf(['Pickup', 'Drop', 'Both']).required('Select a service direction.'),
+  pickup: yup.mixed().when('direction', {
+    is: (direction: RouteSetupValues['direction']) =>
+      direction === 'Pickup' || direction === 'Both',
+    then: () => scheduledTripSchema,
+  }),
+  drop: yup.mixed().when('direction', {
+    is: (direction: RouteSetupValues['direction']) => direction === 'Drop' || direction === 'Both',
+    then: () => scheduledTripSchema,
+  }),
+});
+
+const reviewSchema = setupDetailsSchema.concat(assignStopsSchema).concat(scheduleSchema);
+
+export function routeSetupSchema(step: number) {
+  if (step === 0) return setupDetailsSchema;
+  if (step === 1) return assignStopsSchema;
+  if (step === 2) return scheduleSchema;
+  return reviewSchema;
+}
+
+export function setupTripKey(direction: SetupDirection): 'pickup' | 'drop' {
+  return direction === 'Pickup' ? 'pickup' : 'drop';
+}
+
+export function getSetupDirections(mode: RouteSetupValues['direction']) {
+  return mode === 'Both' ? setupDirections : [mode];
+}
+
+export function remapSetupTripStops(trip: SetupTrip, routeStops: PlanningStop[]): SetupTrip {
+  const existing = new Map(trip.stops.map((stop) => [stop.stopId, stop]));
+  const sequence = [...routeStops].sort((first, second) => first.order - second.order);
+  if (trip.direction === 'Drop') sequence.reverse();
+  const ordered = trip.customStopOrder
+    ? [
+        ...trip.stops
+          .map((stop) => sequence.find((item) => item.stopId === stop.stopId))
+          .filter((stop): stop is PlanningStop => Boolean(stop)),
+        ...sequence.filter((stop) => !existing.has(stop.stopId)),
+      ]
+    : sequence;
+  return {
+    ...trip,
+    stops: ordered.map((stop) => ({
+      ...(existing.get(stop.stopId) ?? { selected: true, arrivalTime: '', departureTime: '' }),
+      stopId: stop.stopId,
+      stopName: stop.stopName,
+    })),
+  };
+}
+
+function initialTrip(direction: SetupDirection, stops: PlanningStop[], saved?: ScheduledTrip) {
+  const trip = {
+    ...createTripValues([], saved),
+    name: saved?.name ?? direction,
+    direction,
+    customStopOrder: Boolean(saved),
+  };
+  const ordered = remapSetupTripStops(trip, stops);
+  if (!saved) return ordered;
+  const savedOrder = [...saved.stops].sort((first, second) => first.order - second.order);
+  const savedStops = new Map(
+    createTripValues(stops, saved).stops.map((stop) => [stop.stopId, stop] as const)
+  );
+  return {
+    ...ordered,
+    stops: [
+      ...savedOrder
+        .map(({ stopId }) => savedStops.get(stopId))
+        .filter((stop) => stop !== undefined),
+      ...ordered.stops
+        .filter((stop) => !savedOrder.some(({ stopId }) => stopId === stop.stopId))
+        .map((stop) => ({ ...stop, selected: false })),
+    ],
+  };
+}
+
+export function buildRouteSetupValues(
+  route?: StoredRoute,
+  trips: ScheduledTrip[] = []
+): RouteSetupValues {
+  const stops = [...(route?.stopData ?? [])].sort((first, second) => first.order - second.order);
+  const pickup = trips.find((trip) => trip.direction === 'Pickup');
+  const drop = trips.find((trip) => trip.direction === 'Drop');
+  return {
+    routeName: route?.routeName ?? '',
+    routeCode: route?.routeCode ?? '',
+    startPoint: route?.startPoint ?? '',
+    endPoint: route?.endPoint ?? '',
+    description: route?.description ?? '',
+    stops,
+    direction: pickup && drop ? 'Both' : drop ? 'Drop' : 'Pickup',
+    pickup: initialTrip('Pickup', stops, pickup),
+    drop: initialTrip('Drop', stops, drop),
+  };
+}
+
+export const buildSetupTripPayload = buildTripPayload;
+
+export function sameSetupTrip(trip: ScheduledTrip, body: ReturnType<typeof buildTripPayload>) {
+  return (
+    trip.name === body.name &&
+    trip.direction === body.direction &&
+    (trip.startTime?.slice(0, 5) ?? null) === body.startTime &&
+    (trip.endTime?.slice(0, 5) ?? null) === body.endTime &&
+    trip.seatCapacity === body.seatCapacity &&
+    (trip.vehicleId ?? null) === body.vehicleId &&
+    (trip.driverStaffId ?? null) === body.driverStaffId &&
+    (trip.attendantStaffId ?? null) === body.attendantStaffId &&
+    JSON.stringify(trip.operatingDays) === JSON.stringify(body.operatingDays) &&
+    trip.stops.length === body.stops.length &&
+    trip.stops.every((stop, index) => {
+      const target = body.stops[index];
+      return (
+        stop.stopId === target.stopId &&
+        stop.order === target.order &&
+        (stop.arrivalTime?.slice(0, 5) ?? null) === target.arrivalTime &&
+        (stop.departureTime?.slice(0, 5) ?? null) === target.departureTime
+      );
+    })
+  );
+}
+
+export function isUncertainRouteWrite(error: unknown) {
+  if (!error || typeof error !== 'object' || !('status' in error)) return false;
+  const { status } = error;
+  return (
+    status === 'FETCH_ERROR' ||
+    status === 'TIMEOUT_ERROR' ||
+    status === 'PARSING_ERROR' ||
+    (typeof status === 'number' && status >= 500)
+  );
+}
+
+export function routeStopPayload(stops: PlanningStop[]) {
+  return stops.map((stop, index) => ({
+    stopId: stop.stopId,
+    order: index + 1,
+    expectedArrivalTime: stop.expectedArrivalTime ?? null,
+    expectedDepartureTime: stop.expectedDepartureTime ?? null,
+    distanceFromPrevious: stop.distanceFromPrevious ?? null,
+    ...(stop.stopFareDraft && {
+      pricing: {
+        amount: stop.stopFareDraft.amount === '' ? null : Number(stop.stopFareDraft.amount),
+        effectiveFrom: stop.stopFareDraft.effectiveFrom,
+      },
+    }),
+  }));
+}
+
+export function applySavedStopFares(stops: PlanningStop[]) {
+  return stops.map(({ stopFareDraft, ...stop }) =>
+    stopFareDraft
+      ? {
+          ...stop,
+          stopFare: stopFareDraft.amount === '' ? null : Number(stopFareDraft.amount),
+          stopFareEffectiveFrom: stopFareDraft.effectiveFrom,
+        }
+      : stop
+  );
+}

@@ -1,9 +1,22 @@
+import type { RequiredVehicleDocumentBody } from 'src/redux/transport/vehicle-management/vehicleSettingsApi';
+
 import type { IVehicleDocument } from './type';
 
 export const getVehicleDocumentInitialValues = (editData?: IVehicleDocument | null) => ({
   documentName: editData?.name || editData?.documentName || '',
-  documentSize: editData?.maxSizeMb?.toString() || editData?.documentSize?.toString() || '5',
-  acceptedFormat: editData?.acceptedFormats || editData?.acceptedFormat || [],
-  description: editData?.description || '',
-  required: editData?.isRequired ?? editData?.required ?? true,
+  documentSize: String(editData?.maxSizeMb ?? editData?.documentSize ?? 5),
+  acceptedFormat: editData?.acceptedFormats ?? editData?.acceptedFormat ?? [],
+});
+
+export type VehicleDocumentDraft = ReturnType<typeof getVehicleDocumentInitialValues>;
+
+export const buildDocumentSettingsBody = (
+  values: VehicleDocumentDraft,
+  record?: IVehicleDocument | null
+): RequiredVehicleDocumentBody => ({
+  name: values.documentName.trim(),
+  maxSizeMb: Number(values.documentSize),
+  acceptedFormats: values.acceptedFormat,
+  isRequired: false,
+  isActive: record?.isActive ?? true,
 });

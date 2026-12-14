@@ -16,6 +16,7 @@ export const transportPaths = {
   notification: '/transport/transport-notification',
   settings: {
     root: '/transport/settings',
+    vehicleSettings: '/transport/settings/vehicle',
     vehicleType: '/transport/settings/vehicleType',
     vehicleDocument: '/transport/settings/vehicleDocument',
     serviceType: '/transport/settings/serviceType',
@@ -46,6 +47,66 @@ export const transportPermissions = {
   },
 };
 
+export const transportPricingModelPermissions = {
+  view: `${transportPermissions.settings.feeConfiguration}.View`,
+  write: `${transportPermissions.settings.feeConfiguration}.Add`,
+} as const;
+
+export const transportVehicleSetupTitle = 'Vehicle Setup';
+
+export const transportVehicleSettings = {
+  vehicle: {
+    key: 'vehicle',
+    title: 'Vehicle Types',
+    path: `${transportPaths.settings.vehicleSettings}?tab=vehicle`,
+    viewPermission: `${transportPermissions.settings.vehicleType}.View`,
+    writePermission: `${transportPermissions.settings.vehicleType}.Add`,
+    deletePermission: `${transportPermissions.settings.vehicleType}.Delete`,
+    icon: menuIconView('mdi:car-info'),
+  },
+  documents: {
+    key: 'documents',
+    title: 'Vehicle Documents',
+    path: `${transportPaths.settings.vehicleSettings}?tab=documents`,
+    viewPermission: `${transportPermissions.settings.vehicleDocument}.View`,
+    writePermission: `${transportPermissions.settings.vehicleDocument}.Add`,
+    deletePermission: `${transportPermissions.settings.vehicleDocument}.Delete`,
+    icon: menuIconView('mdi:file-document-outline'),
+  },
+  servicing: {
+    key: 'servicing',
+    title: 'Servicing Types',
+    path: `${transportPaths.settings.vehicleSettings}?tab=servicing`,
+    viewPermission: `${transportPermissions.settings.serviceType}.View`,
+    writePermission: `${transportPermissions.settings.serviceType}.Add`,
+    deletePermission: `${transportPermissions.settings.serviceType}.Delete`,
+    icon: menuIconView('mdi:wrench-outline'),
+  },
+} as const;
+
+export const transportVehicleSettingTasks = Object.values(transportVehicleSettings);
+
+export const transportOtherSettingsTasks = [
+  {
+    title: 'Pricing Model',
+    path: transportPaths.settings.feeConfiguration,
+    _action: 'fee-configuration',
+    shortcutKey: 'Alt+T+S+6',
+    shortcutKeyName: 'Alt+T+S+6',
+    permissionName: transportPricingModelPermissions.view,
+    icon: menuIconView('mdi:cash-multiple'),
+  },
+  {
+    title: 'Zone/Area Configuration',
+    path: transportPaths.settings.zoneAreaConfiguration,
+    _action: 'zone-area-configuration',
+    shortcutKey: 'Alt+T+S+6',
+    shortcutKeyName: 'Alt+T+S+6',
+    permissionName: transportPermissions.settings.zoneAreaConfiguration,
+    icon: menuIconView('mdi:map-legend'),
+  },
+];
+
 const transportModule = {
   [transportPath]: [
     {
@@ -61,22 +122,33 @@ const transportModule = {
           icon: menuIconView('mdi:view-dashboard-outline'),
         },
         {
-          title: 'Stop Management',
-          path: transportPaths.stopManagement,
-          _action: 'stop-management',
-          shortcutKey: 'Alt+T+4',
-          shortcutKeyName: 'Alt+T+4',
-          permissionName: transportPermissions.stopManagement,
-          icon: menuIconView('mdi:bus-stop'),
-        },
-        {
-          title: 'Route Management',
-          path: transportPaths.routeManagement,
-          _action: 'route-management',
-          shortcutKey: 'Alt+T+2',
-          shortcutKeyName: 'Alt+T+2',
-          permissionName: transportPermissions.routeManagement,
+          title: 'Routes & Stops',
+          _action: 'routes-and-stops',
+          permissionName: [
+            transportPermissions.routeManagement,
+            transportPermissions.stopManagement,
+          ],
           icon: menuIconView('mdi:map-marker-path'),
+          children: [
+            {
+              title: 'Routes',
+              path: transportPaths.routeManagement,
+              _action: 'route-management',
+              shortcutKey: 'Alt+T+2',
+              shortcutKeyName: 'Alt+T+2',
+              permissionName: transportPermissions.routeManagement,
+              icon: menuIconView('mdi:map-marker-path'),
+            },
+            {
+              title: 'Stops',
+              path: transportPaths.stopManagement,
+              _action: 'stop-management',
+              shortcutKey: 'Alt+T+4',
+              shortcutKeyName: 'Alt+T+4',
+              permissionName: transportPermissions.stopManagement,
+              icon: menuIconView('mdi:bus-stop'),
+            },
+          ],
         },
         {
           title: 'Vehicle Management',
@@ -131,66 +203,15 @@ const transportModule = {
           icon: menuIconView('mdi:cog-outline'),
           children: [
             {
-              title: 'Vehicle Type',
-              path: transportPaths.settings.vehicleType,
-              _action: 'vehicle-type',
+              title: transportVehicleSetupTitle,
+              path: transportPaths.settings.vehicleSettings,
+              _action: 'vehicle-settings',
               shortcutKey: 'Alt+T+S+1',
               shortcutKeyName: 'Alt+T+S+1',
-              permissionName: transportPermissions.settings.vehicleType,
-              icon: menuIconView('mdi:car-info'),
+              permissionName: transportVehicleSettingTasks.map((task) => task.viewPermission),
+              icon: menuIconView('mdi:car-cog'),
             },
-            {
-              title: 'Required Vehicle Document',
-              path: transportPaths.settings.vehicleDocument,
-              _action: 'vehicle-document',
-              shortcutKey: 'Alt+T+S+2',
-              shortcutKeyName: 'Alt+T+S+2',
-              permissionName: transportPermissions.settings.vehicleDocument,
-              icon: menuIconView('mdi:file-document-outline'),
-            },
-            {
-              title: 'Servicing Type',
-              path: transportPaths.settings.serviceType,
-              _action: 'service-type',
-              shortcutKey: 'Alt+T+S+3',
-              shortcutKeyName: 'Alt+T+S+3',
-              permissionName: transportPermissions.settings.serviceType,
-              icon: menuIconView('mdi:wrench-outline'),
-            },
-            // {
-            //   title: 'Licence Type',
-            //   path: '/transport/settings/licenceType',
-            //   _action: 'license-type',
-            //   shortcutKey: 'Alt+T+S+4',
-            //   shortcutKeyName: 'Alt+T+S+4',
-            // },
-            {
-              title: 'Fuel Type',
-              path: transportPaths.settings.fuelType,
-              _action: 'fuel-type',
-              shortcutKey: 'Alt+T+S+5',
-              shortcutKeyName: 'Alt+T+S+5',
-              permissionName: transportPermissions.settings.fuelType,
-              icon: menuIconView('mdi:fuel'),
-            },
-            {
-              title: 'Fee Configuration',
-              path: transportPaths.settings.feeConfiguration,
-              _action: 'fee-configuration',
-              shortcutKey: 'Alt+T+S+6',
-              shortcutKeyName: 'Alt+T+S+6',
-              permissionName: transportPermissions.settings.feeConfiguration,
-              icon: menuIconView('mdi:cash-multiple'),
-            },
-            {
-              title: 'Zone/Area Configuration',
-              path: transportPaths.settings.zoneAreaConfiguration,
-              _action: 'zone-area-configuration',
-              shortcutKey: 'Alt+T+S+6',
-              shortcutKeyName: 'Alt+T+S+6',
-              permissionName: transportPermissions.settings.zoneAreaConfiguration,
-              icon: menuIconView('mdi:map-legend'),
-            },
+            ...transportOtherSettingsTasks,
           ],
         },
       ],

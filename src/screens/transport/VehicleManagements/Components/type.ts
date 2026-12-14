@@ -50,6 +50,12 @@ export interface IVehicleMaintenance {
   documents: File[]; // or any[] if you support other formats
 }
 
+export interface VehicleDocumentDraft {
+  id?: string;
+  requiredDocumentId: string;
+  file: File;
+}
+
 export interface IVehiclePayload {
   isNonAc: boolean;
   id?: string; // For edit mode
@@ -70,14 +76,7 @@ export interface IVehiclePayload {
   isAc?: boolean;
   description?: string | null;
 
-  // Documents step - array format for API
-  documents?: Array<{
-    id?: string;
-    requiredDocumentId?: string;
-    documentTypeId: string;
-    file: File | string; // File object or base64 string
-    fileName: string;
-  }>;
+  documents?: VehicleDocumentDraft[];
 
   // Maintenance step - organized into objects matching API structure
   insurance?: {

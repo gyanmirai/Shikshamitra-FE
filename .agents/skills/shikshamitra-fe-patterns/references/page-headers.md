@@ -93,8 +93,10 @@ verb-first label rather than repeating the name of the page or feature.
   near the page header and before the table region.
 - When page-level filters are present, use the standard compact dropdown/select
   controls shown in the product header pattern.
-- Keep page-level dropdown filters grouped on the left side of the context row.
+- In a separate context row, group page-level dropdown filters on the left.
 - Keep the page-level action buttons aligned on the right side of that same row.
+- When the design places Status and the primary action in the tab row, group both on the right
+  inside the same tab card. Follow the [CustomTabs workspace layout](../../shikshamitra-ui-consistency/references/custom-tabs.md).
 - The left filter group and right action group must share the same horizontal
   alignment, vertical rhythm, and control height.
 - Do not move the primary page action into the filter group or place filters

@@ -1,5 +1,6 @@
 import type { RootState } from 'src/redux/store';
 import type { LabelColor } from 'src/components/label';
+import type { VehicleDocument } from 'src/redux/transport/vehicle-management/vehicle-management-api';
 
 import { useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
@@ -9,7 +10,7 @@ import { Scrollbar } from 'src/components/scrollbar';
 import { CustomTabs } from 'src/components/custom-tabs';
 import { FormSlider } from 'src/components/form-slider';
 import { useSearchParam } from 'src/hooks/use-search-param';
-import { Tab, Card, Tooltip, IconButton } from '@mui/material';
+import { Tab, Card, Alert, IconButton } from '@mui/material';
 import CustomizableTable from 'src/components/customizabaleTable';
 import {
   VehicleRouteType,
@@ -28,6 +29,8 @@ import {
   useGetMaintenanceRecordsQuery,
   useLazyDownloadVehicleDocumentQuery,
 } from 'src/redux/transport/vehicle-management/vehicle-management-api';
+
+import { getVehicleDocumentStatus } from '../VehicleFormComponent/vehicle-documents';
 
 // Tab Components
 const RouteHistory = ({ vehicleId }: { vehicleId: string }) => {
@@ -160,85 +163,90 @@ const DriverHistory = ({ vehicleId }: { vehicleId: string }) => {
 };
 const DocumentDetailsTable = ({ vehicleId }: { vehicleId: string }) => {
   const academicMediumId = useSelector((state: RootState) => state.globalState.currentMedium?.id);
-  const { data, isLoading } = useGetVehicleDocumentsQuery(
+  const { currentData, isLoading, isFetching, isError, refetch } = useGetVehicleDocumentsQuery(
     { vehicleId, academicMediumId },
     { skip: !vehicleId || !academicMediumId }
   );
   const [downloadVehicleDocument, { isFetching: isDownloading }] =
     useLazyDownloadVehicleDocumentQuery();
+  const [fileError, setFileError] = useState<string>();
 
   return (
-    <CustomizableTable
-      tableId="vehicle-documents"
-      noDataText={<>No document data available.</>}
-      isFilter={false}
-      isLoading={isLoading}
-      columns={[
-        { id: 'name', label: 'Name', filterType: 'string' as const, align: 'left', isFilter: true },
-        {
-          id: 'status',
-          label: 'Status',
-          filterType: 'string' as const,
-          minWidth: '80px',
-          isSort: false,
-          align: 'left',
-          isFilter: true,
-          render(value, row) {
-            return (
-              <Tooltip title={row.status}>
-                <Iconify
-                  icon={row.status === 'Uploaded' ? 'mdi:approve' : 'mage:file-cross-fill'}
-                  height={20}
-                  width={20}
-                  sx={{
-                    color: (theme) =>
-                      row.status === 'Uploaded' ? 'success.main' : theme.vars.palette.grey[500],
-                  }}
-                />
-              </Tooltip>
-            );
+    <>
+      {fileError && <Alert severity="error">{fileError}</Alert>}
+      <CustomizableTable
+        tableId="vehicle-documents-details"
+        tableTitle="Vehicle documents"
+        noDataText="No documents available."
+        isFilter={false}
+        isLoading={isLoading || (isFetching && !currentData)}
+        isRefreshing={Boolean(isFetching && currentData)}
+        error={isError ? 'Could not load the vehicle documents.' : undefined}
+        onRetry={refetch}
+        columns={[
+          {
+            id: 'name',
+            label: 'Name',
+            filterType: 'string' as const,
+            align: 'left',
+            isFilter: true,
           },
-        },
-        {
-          id: 'view',
-          label: 'View',
-          isFilter: false,
-          isSort: false,
-          minWidth: '6vw',
-          align: 'left',
-          render(value, row) {
-            return (
-              <IconButton
-                style={{
-                  textAlign: 'left',
-                  marginLeft: '0px',
-                  justifyContent: 'flex-start',
-                  display: 'flex',
-                }}
-                disabled={row.status !== 'Uploaded'}
-                onClick={async () => {
-                  if (row.status !== 'Uploaded' || !academicMediumId) {
-                    return;
-                  }
+          {
+            id: 'status',
+            label: 'Status',
+            filterType: 'string' as const,
+            minWidth: '80px',
+            isSort: false,
+            align: 'left',
+            isFilter: true,
+            render(value, row) {
+              const status = getVehicleDocumentStatus(row as VehicleDocument);
+              return <Label color={status.color}>{status.label}</Label>;
+            },
+          },
+          {
+            id: 'view',
+            label: 'View',
+            isFilter: false,
+            isSort: false,
+            minWidth: '6vw',
+            align: 'left',
+            render(value, row) {
+              return (
+                <IconButton
+                  size="small"
+                  aria-label={`View document for ${row.name}`}
+                  disabled={row.status !== 'Uploaded' || isDownloading}
+                  onClick={async () => {
+                    if (row.status !== 'Uploaded' || !academicMediumId) {
+                      return;
+                    }
 
-                  const blob = await downloadVehicleDocument({
-                    vehicleId,
-                    documentId: row.id,
-                    academicMediumId,
-                  }).unwrap();
-                  const url = URL.createObjectURL(blob);
-                  window.open(url, '_blank');
-                  window.setTimeout(() => URL.revokeObjectURL(url), 10000);
-                }}
-              >
-                <Iconify icon={isDownloading ? 'eos-icons:loading' : 'carbon:view-filled'} />
-              </IconButton>
-            );
+                    setFileError(undefined);
+                    try {
+                      const blob = await downloadVehicleDocument({
+                        vehicleId,
+                        documentId: row.id,
+                        academicMediumId,
+                      }).unwrap();
+                      const url = URL.createObjectURL(blob);
+                      window.open(url, '_blank', 'noopener,noreferrer');
+                      window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+                    } catch {
+                      setFileError(`Could not open ${row.name}. Try again.`);
+                    }
+                  }}
+                >
+                  <Iconify icon={isDownloading ? 'eos-icons:loading' : 'carbon:view-filled'} />
+                </IconButton>
+              );
+            },
           },
-        },
-      ]}
-      data={data || []}
-    />
+        ]}
+        data={currentData ?? []}
+        getRowKey={(row) => row.requiredDocumentId}
+      />
+    </>
   );
 };
 

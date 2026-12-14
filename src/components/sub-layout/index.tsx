@@ -28,7 +28,8 @@ const SubLayout = ({ children }: any) => {
   const { permissions, loading, permissionsInitialized } = useSelector((state: RootState) => state.auth);
   const navigationLabel = currentModule === 'academic'
     ? 'Academic navigation'
-    : currentModule === 'hr' ? 'HR navigation' : 'Student navigation';
+    : currentModule === 'hr' ? 'HR navigation'
+      : currentModule === 'transport' ? 'Transport navigation' : 'Student navigation';
   const moduleData: Array<any> = navSubData()?.[
     `/${currentModule}` as keyof ReturnType<typeof navSubData>
   ];

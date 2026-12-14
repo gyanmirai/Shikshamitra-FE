@@ -137,7 +137,7 @@ describe('policy prerequisite lifecycle', () => {
     );
     expect(mocks.refetchHeads).not.toHaveBeenCalled();
   });
-  it('preserves saved proration rules when available fee heads change during a general-information edit', async () => {
+  it('keeps saved proration rules and lets staff configure new fee heads after a lookup refresh', async () => {
     mocks.heads = [{ id: 'existing-active-head', name: 'Active tuition' }];
     mocks.detail = {
       policyName: 'Saved terms',
@@ -162,6 +162,7 @@ describe('policy prerequisite lifecycle', () => {
       })
     );
     expect(result.current.formik.values.feeHeadRules.map((rule) => rule.feeHeadId)).toEqual([
+      'existing-active-head',
       'inactive',
     ]);
     expect(result.current.prerequisites).toEqual([]);
@@ -172,8 +173,17 @@ describe('policy prerequisite lifecycle', () => {
     rerender();
     expect(result.current.formik.values.policyName).toBe('Unsaved terms');
     expect(result.current.formik.values.feeHeadRules.map((rule) => rule.feeHeadId)).toEqual([
+      'new',
+      'existing-active-head',
       'inactive',
     ]);
+    await act(async () => {
+      await result.current.formik.setFieldValue('feeHeadRules[0].ruleType', 'DailyProration');
+      await result.current.formik.setFieldValue('feeHeadRules[0].configuration', {
+        calculationBasis: 'CalendarDays',
+      });
+      await result.current.formik.setFieldValue('feeHeadRules[2].ruleType', 'NoProration');
+    });
     await act(async () => {
       await result.current.handleCustomSubmit();
     });
@@ -188,7 +198,7 @@ describe('policy prerequisite lifecycle', () => {
       id: 'saved',
       body: expect.objectContaining({
         policyName: 'Unsaved terms',
-        feeHeadRules: [expect.objectContaining({ feeHeadId: 'inactive', ruleType: 'Daily' })],
+        feeHeadRules: [expect.objectContaining({ feeHeadId: 'new', ruleType: 'Daily' })],
       }),
     });
   });

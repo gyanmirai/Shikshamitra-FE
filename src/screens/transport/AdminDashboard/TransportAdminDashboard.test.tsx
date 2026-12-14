@@ -56,7 +56,6 @@ describe('TransportAdminDashboard', () => {
         routeCapacityUsagePercent: 37.5,
         missingRequiredDocuments: 2,
         expiringComplianceItems: 1,
-        feeRunsPendingFinancePost: 1,
         routeCapacityUsage: [
           {
             routeId: 'route-1',

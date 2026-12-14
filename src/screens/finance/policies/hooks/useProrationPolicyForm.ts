@@ -154,7 +154,7 @@ function getInitialValues(
     concurrencyStamp: policy?.concurrencyStamp ?? row?.concurrencyStamp ?? null,
     changeReason: '',
     policyType: 'proration',
-    feeHeadRules: editData?.id ? existingRules : buildFeeHeadRules(feeHeads, existingRules),
+    feeHeadRules: buildFeeHeadRules(feeHeads, existingRules),
   };
 }
 
@@ -458,13 +458,13 @@ export function useProrationPolicyForm({
   });
 
   useEffect(() => {
-    if (editData?.id || !feeHeads.length || isPolicyLoading) return;
+    if (!feeHeads.length || isPolicyLoading) return;
     const rebuilt = buildFeeHeadRules(feeHeads, formik.values.feeHeadRules);
     const currentIds = formik.values.feeHeadRules.map((rule) => rule.feeHeadId).join(',');
     const rebuiltIds = rebuilt.map((rule) => rule.feeHeadId).join(',');
     if (currentIds !== rebuiltIds) formik.setFieldValue('feeHeadRules', rebuilt);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [feeHeads, policyDetails, editData?.id, isPolicyLoading, formik.initialValues]);
+  }, [feeHeads, isPolicyLoading, formik.initialValues]);
 
   const handleCloseAttempt = () => {
     if (isCreating || isUpdating || isFeeHeadsLoading || isPolicyLoading || formik.isSubmitting)

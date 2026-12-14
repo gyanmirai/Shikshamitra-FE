@@ -1,0 +1,114 @@
+import { Provider } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
+import { ThemeProvider } from '@mui/material/styles';
+import { createTheme } from 'src/theme/create-theme';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultSettings } from 'src/components/settings/config-settings';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+
+import ZoneAreaSettingScreen from '.';
+
+const api = vi.hoisted(() => ({
+  query: vi.fn(),
+  add: vi.fn(),
+  update: vi.fn(),
+  remove: vi.fn(),
+  refetch: vi.fn(),
+}));
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof import('next/navigation')>()),
+  usePathname: () => '/transport/settings/zoneAreaConfiguration',
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => router,
+}));
+vi.mock('src/redux/transport/vehicle-management/vehicleSettingsApi', () => ({
+  vehicleSettingsApi: { util: {} },
+  useGetZoneAreaOptionsQuery: api.query,
+  useAddZoneAreaOptionsMutation: () => [api.add, {}],
+  useUpdateZoneAreaOptionsMutation: () => [api.update, {}],
+  useDeleteZoneAreaOptionsMutation: () => [api.remove, {}],
+}));
+
+const view = 'Transport.Settings.ZoneAreaConfiguration.View';
+const add = 'Transport.Settings.ZoneAreaConfiguration.Add';
+const remove = 'Transport.Settings.ZoneAreaConfiguration.Delete';
+const existing = { id: 'zone-1', name: 'North Zone', zoneName: 'North Zone', isActive: false };
+const theme = createTheme(defaultSettings);
+
+function setup(grants = [view, add, remove]) {
+  const store = configureStore({
+    reducer: {
+      auth: () => ({ permissions: grants.map((name) => ({ name, isGranted: true })) }),
+      confirmPopup: () => ({ isChanges: false }),
+      globalState: () => ({ currentMedium: { id: 'medium-1' } }),
+    },
+  });
+  return render(
+    <Provider store={store}>
+      <ThemeProvider theme={theme}>
+        <ZoneAreaSettingScreen />
+      </ThemeProvider>
+    </Provider>
+  );
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  api.query.mockReturnValue({ data: [existing], currentData: [existing], refetch: api.refetch });
+  api.update.mockReturnValue({ unwrap: async () => ({}) });
+});
+
+describe('Zone/Area Configuration', () => {
+  it('shows status and keeps write actions out of a view-only table', () => {
+    setup([view]);
+    expect(screen.getByText('Inactive')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /add zone\/area/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit North Zone' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete North Zone' })).not.toBeInTheDocument();
+  });
+
+  it('preserves inactive status when editing a zone', async () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit North Zone' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Zone/Area' });
+    const description = within(dialog).getByRole('textbox', { name: /description/i });
+    fireEvent.change(description, { target: { value: 'North of campus' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Update' }));
+    await waitFor(() =>
+      expect(api.update).toHaveBeenCalledWith({
+        zoneAreaId: 'zone-1',
+        academicMediumId: 'medium-1',
+        body: { name: 'North Zone', description: 'North of campus', isActive: false },
+      })
+    );
+  });
+
+  it('offers Retry for a failed load', () => {
+    api.query.mockReturnValue({ isError: true, error: { status: 500 }, refetch: api.refetch });
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(api.refetch).toHaveBeenCalledOnce();
+  });
+
+  it('shows a duplicate name on the field and leaves the edit draft open', async () => {
+    api.update.mockReturnValue({
+      unwrap: async () => {
+        throw Object.assign(new Error('Duplicate zone or area.'), {
+          response: { data: { error: { code: 'TR:Fee:090001' } } },
+        });
+      },
+    });
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit North Zone' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Zone/Area' });
+    const name = within(dialog).getByRole('textbox', { name: /zone\/area name/i });
+    fireEvent.change(name, { target: { value: 'East Zone' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Update' }));
+    expect(
+      await within(dialog).findByText('A zone or area with this name already exists.')
+    ).toBeVisible();
+    expect(name).toHaveValue('East Zone');
+  });
+});
