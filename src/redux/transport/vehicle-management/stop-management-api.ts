@@ -1,3 +1,6 @@
+import type { IStopData } from 'src/screens/transport/StopManagement/Components/type';
+import type { buildStopSaveBody } from 'src/screens/transport/StopManagement/Components/stop-save-body';
+
 import { transportType } from 'src/redux/tagTypes';
 
 import { transportApi } from '../transportApi';
@@ -12,6 +15,14 @@ type StopListQuery = {
   status?: number | string;
   academicMediumId?: string;
 };
+
+type StopSave = {
+  academicMediumId: string;
+  body: ReturnType<typeof buildStopSaveBody>;
+};
+
+const readSavedStop = (response: IStopData | { data: IStopData }) =>
+  'data' in response ? response.data : response;
 
 export const buildStopListRequest = (params?: StopListQuery | void) => {
   const { pageNumber = 1, pageSize = 10, search, zoneId, status, academicMediumId } = params ?? {};
@@ -41,24 +52,26 @@ export const stopManagementApi = transportApi.injectEndpoints({
     }),
 
     // Create stop
-    createStop: builder.mutation({
+    createStop: builder.mutation<IStopData, StopSave>({
       query: ({ body, academicMediumId }) => ({
         url: '/transport/stops',
         method: 'POST',
         params: { academicMediumId },
         body,
       }),
+      transformResponse: readSavedStop,
       invalidatesTags: [transportType.stopManagement],
     }),
 
     // Update stop
-    updateStop: builder.mutation({
+    updateStop: builder.mutation<IStopData, StopSave & { stopId: string }>({
       query: ({ stopId, body, academicMediumId }) => ({
         url: `/transport/stops/${stopId}`,
         method: 'PUT',
         params: { academicMediumId },
         body,
       }),
+      transformResponse: readSavedStop,
       invalidatesTags: [transportType.stopManagement],
     }),
 

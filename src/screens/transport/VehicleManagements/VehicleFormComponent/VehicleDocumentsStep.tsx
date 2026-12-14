@@ -1,178 +1,220 @@
 import type { FormikProps } from 'formik';
 import type { RootState } from 'src/redux/store';
+import type { IColumn } from 'src/components/customizabaleTable/types';
+import type { VehicleDocument } from 'src/redux/transport/vehicle-management/vehicle-management-api';
 
+import { useState } from 'react';
 import { useSelector } from 'react-redux';
-import { Iconify } from 'src/components/iconify';
-import { Tooltip, IconButton } from '@mui/material';
+import { Label } from 'src/components/label';
+import { skipToken } from '@reduxjs/toolkit/query';
+import { Box, Alert, Typography } from '@mui/material';
 import CustomizableTable from 'src/components/customizabaleTable';
-import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { useGetDocumentRowsQuery } from 'src/redux/transport/vehicle-management/vehicleDocumentDataApi';
+import { FormSectionCard } from 'src/components/form-section-card';
+import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
+import {
+  useGetVehicleDocumentsQuery,
+  useLazyDownloadVehicleDocumentQuery,
+} from 'src/redux/transport/vehicle-management/vehicle-management-api';
 
-import type { IVehiclePayload } from '../Components/type';
+import VehicleDocumentEditor from './vehicle-document-editor';
+import { getVehicleDocumentStatus } from './vehicle-documents';
 
-interface VehicleDocumentsStepProps {
-  formik: FormikProps<IVehiclePayload>;
-}
+import type { IVehiclePayload, VehicleDocumentDraft } from '../Components/type';
 
-const VehicleDocumentsStep = ({ formik }: VehicleDocumentsStepProps) => {
-  const { currentMedium } = useSelector((state: RootState) => state.globalState);
-  const { data: documentRows } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetDocumentRowsQuery,
-    params: { academicMediumId: currentMedium?.id },
-    options: { skip: !currentMedium?.id },
-  });
+type Props = { formik: FormikProps<IVehiclePayload>; vehicleId: string | null };
+type DocumentRow = VehicleDocument & { draft?: VehicleDocumentDraft };
+export type VehicleDocumentStepStatus = {
+  documentErrors?: Record<string, string>;
+};
 
-  // Prepare table data from formik values
-  const documents = documentRows?.map((doc: { key: string | number }) => {
-    const selectedDocument = formik.values.documents?.[doc.key as number] || null;
-    const file = selectedDocument?.file || null;
-    return {
-      ...doc,
-      status: file ? 'Uploaded' : 'Pending',
-      file,
-    };
-  });
+const VehicleDocumentsStep = ({ formik, vehicleId }: Props) => {
+  const academicMediumId = useSelector((state: RootState) => state.globalState.currentMedium?.id);
+  const scope = academicMediumId && vehicleId ? { academicMediumId, vehicleId } : undefined;
+  const { currentData, isLoading, isFetching, isError, refetch } = useGetVehicleDocumentsQuery(
+    scope ?? skipToken
+  );
+  const [download, { isFetching: isDownloading }] = useLazyDownloadVehicleDocumentQuery();
+  const [activeDocument, setActiveDocument] = useState<VehicleDocument>();
+  const [fileError, setFileError] = useState<string>();
+  const drafts = formik.values.documents ?? [];
+  const byDocumentType = new Map(drafts.map((draft) => [draft.requiredDocumentId, draft]));
+  const rows = currentData?.map((document) => ({
+    ...document,
+    draft: byDocumentType.get(document.requiredDocumentId),
+  }));
+  const { documentErrors = {} } = (formik.status ?? {}) as VehicleDocumentStepStatus;
+
+  function replaceDraft(requiredDocumentId: string, draft?: VehicleDocumentDraft) {
+    const filtered = drafts.filter((row) => row.requiredDocumentId !== requiredDocumentId);
+    formik.setFieldValue('documents', draft ? [...filtered, draft] : filtered);
+    const remainingErrors = { ...documentErrors };
+    delete remainingErrors[requiredDocumentId];
+    formik.setStatus({ documentErrors: remainingErrors });
+  }
+
+  async function openFile(row: DocumentRow, view: boolean) {
+    if (!scope) return;
+    setFileError(undefined);
+    try {
+      const file = row.draft?.file ?? (await download({ ...scope, documentId: row.id }).unwrap());
+      const url = URL.createObjectURL(file);
+      if (view) {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      } else {
+        const link = window.document.createElement('a');
+        link.href = url;
+        link.download = row.draft?.file?.name || row.fileName || row.name;
+        link.click();
+      }
+      window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch {
+      setFileError(`Could not open ${row.name}. Try again.`);
+    }
+  }
+
+  const columns: IColumn[] = [
+    {
+      id: 'name',
+      label: 'Document',
+      rowHeader: true,
+      minWidth: 180,
+      render: (_value, data) => {
+        const row = data as DocumentRow;
+        return (
+          <Box>
+            <Typography variant="body2">{row.name}</Typography>
+            <Typography
+              variant="caption"
+              sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}
+            >
+              {row.draft?.file?.name || row.fileName || (row.isRequired ? 'Required' : 'Optional')}
+            </Typography>
+          </Box>
+        );
+      },
+    },
+    {
+      id: 'status',
+      label: 'Status',
+      minWidth: 150,
+      isSort: false,
+      isFilter: false,
+      render: (_value, data) => {
+        const row = data as DocumentRow;
+        const status = getVehicleDocumentStatus(row, Boolean(row.draft));
+        const error = documentErrors[row.requiredDocumentId];
+        return (
+          <Box>
+            <Label color={status.color}>{status.label}</Label>
+            {error && (
+              <Typography
+                display="block"
+                variant="caption"
+                role="alert"
+                sx={{ color: 'error.main' }}
+              >
+                {error}
+              </Typography>
+            )}
+          </Box>
+        );
+      },
+    },
+    {
+      id: 'actions',
+      label: 'Actions',
+      minWidth: 122,
+      sticky: true,
+      stickyPosition: 'right',
+      isFilter: false,
+      isSort: false,
+      excludeFromExport: true,
+      render: (_value, data) => {
+        const row = data as DocumentRow;
+        const uploaded = row.status === 'Uploaded';
+        const fileAction = uploaded || row.draft?.file ? 'Replace document' : 'Select document';
+        const hasFile = uploaded || Boolean(row.draft?.file);
+        return (
+          <AdaptiveThreeDotsActions
+            moreLabel={`More actions for ${row.name}`}
+            actions={[
+              {
+                id: 'file',
+                label: fileAction,
+                ariaLabel: `${fileAction} for ${row.name}`,
+                icon: 'mdi:file-upload-outline',
+                onClick: () => setActiveDocument(row),
+              },
+              ...(hasFile
+                ? [
+                    {
+                      id: 'view',
+                      label: 'View document',
+                      ariaLabel: `View document for ${row.name}`,
+                      icon: 'mdi:eye-outline',
+                      disabled: isDownloading,
+                      onClick: () => openFile(row, true),
+                    },
+                    {
+                      id: 'download',
+                      label: 'Download document',
+                      ariaLabel: `Download document for ${row.name}`,
+                      icon: 'mdi:download-outline',
+                      disabled: isDownloading,
+                      onClick: () => openFile(row, false),
+                    },
+                  ]
+                : []),
+              ...(row.draft
+                ? [
+                    {
+                      id: 'discard',
+                      label: 'Discard changes',
+                      ariaLabel: `Discard changes to ${row.name}`,
+                      icon: 'mdi:undo',
+                      onClick: () => replaceDraft(row.requiredDocumentId),
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        );
+      },
+    },
+  ];
 
   return (
-    <CustomizableTable
-      tableId="vehicle-documents"
-      noDataText={<>No document data available.</>}
-      columns={[
-        { id: 'name', label: 'Name', align: 'left' },
-        {
-          id: 'status',
-          label: 'Status',
-          filterType: 'string' as const,
-          minWidth: '80px',
-          align: 'left',
-          isFilter: true,
-          render(value, row) {
-            return (
-              <Tooltip title={row.status}>
-                <Iconify
-                  icon={row.status === 'Uploaded' ? 'mdi:approve' : 'mage:file-cross-fill'}
-                  height={20}
-                  width={20}
-                  sx={{
-                    color: (theme) =>
-                      row.status === 'Uploaded' ? 'success.main' : theme.vars.palette.grey[500],
-                  }}
-                />
-              </Tooltip>
-            );
-          },
-        },
-        {
-          id: 'upload',
-          label: 'Upload',
-          isFilter: false,
-          minWidth: '80px',
-          align: 'left',
-          isSort: false,
-          render(value, row) {
-            return (
-              <IconButton
-                component="label"
-                sx={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: '50%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: 'transparent',
-                  transition: 'background-color 0.2s ease',
-                  '&:hover': { backgroundColor: '#e0e0e0' },
-                  p: 0,
-                  minWidth: 0,
-                }}
-              >
-                <input
-                  hidden
-                  type="file"
-                  accept=".pdf,.jpg,.jpeg,.png"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) {
-                      formik.setFieldValue(`documents.${row.key}`, {
-                        requiredDocumentId: row.requiredDocumentId,
-                        documentTypeId: row.requiredDocumentId,
-                        file,
-                        fileName: file.name,
-                      });
-                    }
-                  }}
-                />
-                <Iconify icon="ci:file-upload" />
-              </IconButton>
-            );
-          },
-        },
-        {
-          id: 'view',
-          label: 'View',
-          isFilter: false,
-          isSort: false,
-          minWidth: '6vw',
-          align: 'left',
-          render(value, row) {
-            return (
-              <IconButton
-                style={{
-                  textAlign: 'left',
-                  marginLeft: '0px',
-                  justifyContent: 'flex-start',
-                  display: 'flex',
-                }}
-                disabled={row.status !== 'Uploaded'}
-                onClick={() => {
-                  if (row.file) {
-                    window.open(URL.createObjectURL(row.file), '_blank');
-                  }
-                }}
-              >
-                <Iconify icon="carbon:view-filled" />
-              </IconButton>
-            );
-          },
-        },
-        {
-          id: 'download',
-          label: 'Download',
-          isFilter: false,
-          isSort: false,
-          minWidth: '6vw',
-          align: 'left',
-          render(value, row) {
-            return (
-              <IconButton
-                style={{
-                  textAlign: 'left',
-                  marginLeft: '0px',
-                  justifyContent: 'flex-start',
-                  display: 'flex',
-                }}
-                disabled={row.status !== 'Uploaded'}
-                onClick={() => {
-                  if (row.file) {
-                    const url = URL.createObjectURL(row.file);
-                    const link = document.createElement('a');
-                    link.href = url;
-                    link.download = row.name;
-                    link.click();
-                    URL.revokeObjectURL(url);
-                  }
-                }}
-              >
-                <Iconify icon="mdi:download" />
-              </IconButton>
-            );
-          },
-        },
-      ]}
-      data={documents || []}
-    />
+    <FormSectionCard icon="mdi:file-document-multiple-outline" title="Vehicle Documents">
+      {!scope && <Alert severity="info">Save the vehicle before adding documents.</Alert>}
+      {fileError && <Alert severity="error">{fileError}</Alert>}
+      {scope && (
+        <CustomizableTable
+          tableId="vehicle-documents-editor"
+          tableTitle="Vehicle documents"
+          noDataText="No document types are configured."
+          columns={columns}
+          data={rows ?? []}
+          getRowKey={(row) => row.requiredDocumentId}
+          error={isError ? 'Could not load the vehicle documents.' : undefined}
+          onRetry={refetch}
+          isFilter={false}
+          isLoading={isLoading || (isFetching && !currentData)}
+          isRefreshing={Boolean(isFetching && currentData)}
+          isPagination={false}
+        />
+      )}
+      {activeDocument && (
+        <VehicleDocumentEditor
+          document={activeDocument}
+          draft={byDocumentType.get(activeDocument.requiredDocumentId)}
+          onClose={() => setActiveDocument(undefined)}
+          onStage={(draft) => {
+            replaceDraft(draft.requiredDocumentId, draft);
+            setActiveDocument(undefined);
+          }}
+        />
+      )}
+    </FormSectionCard>
   );
 };
 

@@ -1,121 +1,163 @@
-import type { IColumn } from 'src/components/customizabaleTable/types';
+import type { ReactNode } from 'react';
+import type { IData, IColumn } from 'src/components/customizabaleTable/types';
 
-import React, { useMemo } from 'react';
-import { Box, Typography } from '@mui/material';
-import ThreeDotsActions from 'src/components/three-dots-actions';
+import { useMemo } from 'react';
+import { Alert, Box, Button } from '@mui/material';
+import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
 import CustomizableTable from 'src/components/customizabaleTable';
+import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 
-import type { IZoneArea, IZoneAreaTableProps } from './type';
+import { settingsActionColumn } from '../../../settings-action-column';
+import { vehicleSetupStatusOptions } from '../../../vehicle-setup-status-filter';
 
-const ZoneAreaTable: React.FC<IZoneAreaTableProps> = ({
-  onAddZoneArea,
-  setOpenDialog,
-  setEditData,
-  onDelete,
+import type { IZoneArea } from './type';
+
+type Props = {
+  rows: IZoneArea[];
+  loading: boolean;
+  refreshing: boolean;
+  error?: unknown;
+  onRetry: () => void;
+  emptyAction?: ReactNode;
+  onEdit?: (row: IZoneArea) => void;
+  onDelete?: (row: IZoneArea) => void;
+};
+
+const searchFields = ['zoneName', 'description'];
+const cellTextSx = { whiteSpace: 'normal', overflowWrap: 'anywhere' };
+
+export default function ZoneAreaTable({
+  rows,
+  loading,
+  refreshing,
+  error,
+  onRetry,
+  emptyAction,
   onEdit,
-  data: zoneAreaData,
-  isLoading: zoneAreaLoading,
-}) => {
-  // Transform API response to match table format
-  const transformedData = React.useMemo(() => {
-    if (!zoneAreaData) return [];
-    const data = Array.isArray(zoneAreaData) ? zoneAreaData : zoneAreaData?.data;
-    if (!Array.isArray(data)) return [];
-
-    return data.map((item: any) => ({
-      ...item,
-      zoneName: item.name || item.zoneName,
-    }));
-  }, [zoneAreaData]);
-
-  const columns: IColumn[] = useMemo(
+  onDelete,
+}: Props) {
+  const data = useMemo(
+    () => rows.map((row) => ({ ...row, zoneName: row.name || row.zoneName })),
+    [rows]
+  );
+  const actionCount = Number(Boolean(onEdit)) + Number(Boolean(onDelete));
+  const columns = useMemo<IColumn[]>(
     () => [
       {
         id: 'zoneName',
-        label: 'Name',
-        align: 'left',
-        minWidth: 180,
-        render: (value) => (
-          <Typography variant="caption" fontSize="13px">
-            {value}
-          </Typography>
-        ),
+        label: 'Zone/Area name',
+        rowHeader: true,
+        minWidth: 150,
+        cellSx: cellTextSx,
       },
       {
         id: 'description',
         label: 'Description',
-        align: 'left',
+        minWidth: 180,
+        cellSx: cellTextSx,
+        render: (value?: string) => value?.trim() || '—',
       },
       {
-        id: 'action',
-        label: 'Actions',
-        minWidth: 50,
-        align: 'left',
-        isSort: false,
-        sticky: true,
-        isFilter: false,
-        render(value, row) {
-          return (
-            <ThreeDotsActions
-              showThreeDots={false}
-              placement="right-top"
-              showDeleteIcon
-              showEditIcon
-              handleDeleteClick={() => {
-                onDelete(row as IZoneArea);
-              }}
-              handleEditClick={() => {
-                onEdit(row as IZoneArea);
-              }}
-            />
-          );
-        },
+        id: 'isActive',
+        label: 'Status',
+        width: 100,
+        filterType: 'enum',
+        enumOptions: vehicleSetupStatusOptions,
+        filterValue: (active) => (active == null ? '' : active ? 'active' : 'inactive'),
+        render: (active: boolean | undefined) =>
+          active == null ? (
+            '—'
+          ) : (
+            <Label color={active ? 'success' : 'default'}>{active ? 'Active' : 'Inactive'}</Label>
+          ),
       },
+      ...(actionCount
+        ? [
+            {
+              id: 'actions',
+              label: 'Actions',
+              align: 'right' as const,
+              sticky: true,
+              stickyPosition: 'right' as const,
+              stickyOnMobile: true,
+              ...settingsActionColumn(actionCount),
+              render: (_value: unknown, row: IData) => {
+                const dataRow = row as IZoneArea;
+                return (
+                  <AdaptiveThreeDotsActions
+                    moreLabel={`More actions for ${dataRow.zoneName}`}
+                    sx={{ justifyContent: 'flex-end' }}
+                    actions={[
+                      ...(onEdit
+                        ? [
+                            {
+                              id: 'edit',
+                              label: 'Edit',
+                              ariaLabel: `Edit ${dataRow.zoneName}`,
+                              icon: GlobalIcons.edit,
+                              onClick: () => onEdit(dataRow),
+                            },
+                          ]
+                        : []),
+                      ...(onDelete
+                        ? [
+                            {
+                              id: 'delete',
+                              label: 'Delete',
+                              ariaLabel: `Delete ${dataRow.zoneName}`,
+                              icon: GlobalIcons.delete,
+                              color: 'error.main',
+                              onClick: () => onDelete(dataRow),
+                            },
+                          ]
+                        : []),
+                    ]}
+                  />
+                );
+              },
+            },
+          ]
+        : []),
     ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
+    [actionCount, onDelete, onEdit]
   );
 
   return (
-    <CustomizableTable
-      tableId="zone-area-data-table"
-      isLoading={zoneAreaLoading}
-      noDataText={
-        <>
-          Zone/Area Data Not Found{' '}
-          <Box
-            onClick={() => {
-              onAddZoneArea.onTrue();
-              setOpenDialog(true);
-              setEditData(null);
-            }}
-            color="primary.main"
-            fontWeight={600}
-            role="button"
-            tabIndex={0}
-            aria-label="Add Zone/Area"
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                onAddZoneArea.onTrue();
-                setOpenDialog(true);
-                setEditData(null);
+    <Box sx={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+      <CustomizableTable
+        tableId="zone-area-data-table"
+        tableTitle="Zone/Area Configuration"
+        columns={columns}
+        data={data}
+        getRowKey={(row) => row.id}
+        isLoading={loading}
+        isRefreshing={refreshing}
+        isSearch
+        isFilter={false}
+        showColumns
+        showExport
+        showFullScreen
+        isPagination
+        searchableFields={searchFields}
+        searchFieldProps={{ placeholder: 'Search zones or areas' }}
+        noDataText="No zones or areas yet."
+        emptyAction={emptyAction}
+        errorContent={
+          error ? (
+            <Alert
+              severity="error"
+              action={
+                <Button size="small" color="inherit" onClick={onRetry}>
+                  Retry
+                </Button>
               }
-            }}
-            sx={{
-              '&:hover': {
-                cursor: 'pointer',
-                textDecoration: 'underline',
-              },
-            }}
-          >
-            Add Zone/Area
-          </Box>
-        </>
-      }
-      columns={columns}
-      data={transformedData}
-    />
+            >
+              Could not load zones or areas. Try again.
+            </Alert>
+          ) : undefined
+        }
+      />
+    </Box>
   );
-};
-
-export default ZoneAreaTable;
+}

@@ -1050,18 +1050,16 @@ function ChargeCategoryVersionImpact({
   const impact = useGetChargeCategoryVersionImpactQuery(categoryId, {
     refetchOnMountOrArgChange: true,
   });
-  const transportCount = impact.currentData?.updatableTransportConfigurationCount ?? 0;
   const studentCount = impact.currentData?.updatableStudentChargeCount ?? 0;
-  const updateCount = transportCount + studentCount;
   const token = impact.currentData?.existingUsesToken;
 
   return (
     <FinanceVersionImpactDialog
       name={categoryName}
       usages={impact.currentData?.usageAreas ?? []}
-      canUpdateExisting={updateCount > 0 && !!token}
+      canUpdateExisting={studentCount > 0 && !!token}
       requireReason
-      reasonTarget={studentCount > 0 ? 'existing uses' : 'published uses'}
+      reasonTarget="existing uses"
       loading={impact.isFetching}
       error={impact.isError}
       saving={saving}
@@ -1070,11 +1068,11 @@ function ChargeCategoryVersionImpact({
       onSave={(updateExisting, reason) => {
         if (!updateExisting) {
           onSave();
-        } else if (token && updateCount > 0 && reason) {
+        } else if (token && studentCount > 0 && reason) {
           onSave(
             {
               updateExistingUses: true,
-              expectedExistingUseCount: updateCount,
+              expectedExistingUseCount: studentCount,
               existingUsesToken: token,
               changeReason: reason,
             },

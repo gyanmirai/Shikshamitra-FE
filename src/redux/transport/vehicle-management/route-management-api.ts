@@ -7,6 +7,7 @@ type RouteListQuery = {
   pageSize?: number;
   search?: string;
   status?: number | string;
+  publicationStatus?: 'Draft' | 'Published' | 'Legacy';
   academicMediumId?: string;
 };
 
@@ -17,12 +18,26 @@ type RouteStopsQuery = {
 };
 
 export const buildRouteListRequest = (params?: RouteListQuery | void) => {
-  const { pageNumber = 1, pageSize = 10, search, status, academicMediumId } = params ?? {};
+  const {
+    pageNumber = 1,
+    pageSize = 10,
+    search,
+    status,
+    publicationStatus,
+    academicMediumId,
+  } = params ?? {};
 
   return {
     url: '/transport/routes',
     method: 'GET',
-    params: { pageNumber, pageSize, search, status, academicMediumId },
+    params: {
+      pageNumber,
+      pageSize,
+      search,
+      status,
+      ...(publicationStatus && { publicationStatus }),
+      academicMediumId,
+    },
   };
 };
 
@@ -121,6 +136,7 @@ export const routeManagementApi = transportApi.injectEndpoints({
       transformResponse: (response: any) => response?.data ?? response ?? [],
       invalidatesTags: (result, error, { routeId }) => [
         { type: transportType.routeManagement, id: `${routeId}-stops` },
+        transportType.routeManagement,
         { type: transportType.routeManagement, id: routeId },
       ],
     }),
@@ -214,6 +230,7 @@ export const routeManagementApi = transportApi.injectEndpoints({
 
 export const {
   useGetRoutesQuery,
+  useLazyGetRoutesQuery,
   useCreateRouteMutation,
   useGetRouteByIdQuery,
   useUpdateRouteMutation,

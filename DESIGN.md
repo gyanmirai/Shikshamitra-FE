@@ -1073,7 +1073,7 @@ Use `ThreeDotsActions` from `src/components/three-dots-actions/` for row actions
 | Status column    | Always set `sticky: true`, normally use `stickyPosition: 'right'`, set `filterType: 'enum'` when filterable, and render the value with `Label`.                   |
 | Action column    | Always set `sticky: true`, `stickyPosition: 'right'`, `isSort: false`, and `isFilter: false`; always use the shared `ThreeDotsActions` component for its row actions. |
 | View destination | Set `ThreeDotsActions.viewHref` for a profile/detail destination with native link semantics; keep `viewLabel` specific to the row. Existing `handleViewClick` consumers remain supported. |
-| Direct actions   | Show at most three frequent row actions directly. Use built-in view/edit/delete props first and `directActions` for a feature-specific `mdi:` action; place every remaining action in the three-dot menu. |
+| Direct actions   | On desktop and mobile, show the first three permitted row actions as direct icons in their configured order. Put the fourth and later actions in the three-dot menu. Delete follows the same order. |
 | Server-side data | When the API supports server-side pagination, search, sorting, or filtering, enable the corresponding `serverSide*` props and provide the matching callbacks.     |
 | Loading          | Pass the API loading state through `isLoading`; retain the table geometry while the request is in progress.                                                       |
 | Scoped refresh   | Use `isRefreshing` for a same-scope refetch. The default shows body skeletons and marks the table busy. Student tables use the Student layout's silent refresh policy to retain safe rows. |
@@ -1176,7 +1176,7 @@ When the API provides paging, search, sorting, or filtering, connect those capab
 - Always render status values with `Label`; do not use plain text, an unstyled `Chip`, or color alone for status presentation.
 - Use one consistent label and color mapping for the same domain status across related screens.
 - Always use the shared `ThreeDotsActions` component in the action column; do not create ad-hoc icon buttons or menus for standard view, edit, and delete actions.
-- Keep at most three direct icons before the three-dot control. Configure feature-specific direct icons through `directActions` with a stable id, specific label, `mdi:` icon, disabled state, and handler; keep less-frequent actions in `actions`.
+- Build the ordered action list after applying permission and record-state checks. Use `AdaptiveThreeDotsActions` with its shared three-action default on desktop and mobile. Show the three-dot trigger only when a fourth or later action is available. Delete can appear directly when it falls within the first three positions.
 - Give row actions specific accessible labels that identify the affected record, such as `Edit Spring admission cycle`, rather than repeating generic labels when the row context is available.
 - Stop row-action events from triggering row navigation; `ThreeDotsActions` handles event propagation for its built-in actions.
 - When View navigates to another workspace, use `viewHref` so modifier-click and opening a new tab retain native link behavior; do not prevent the link's default action. A disabled View renders as a disabled button without a destination.
@@ -1200,6 +1200,7 @@ When the API provides paging, search, sorting, or filtering, connect those capab
 - Verify status and action columns are both sticky and remain visible during horizontal scrolling.
 - Verify status cells render through `Label` with the correct label and color mapping.
 - Verify action cells render through `ThreeDotsActions` with specific accessible labels and correct handlers.
+- Verify action order for full and limited permissions at desktop and mobile widths. Three permitted actions show three direct icons. A fourth action adds the three-dot menu without removing any of the first three.
 - Verify the table receives view-shaped data rather than incorrectly displaying raw API values.
 - Verify server-side pagination, search, sorting, and filtering callbacks are connected whenever the API supports them.
 - Verify loading, empty, error, permission, pagination, filter, and refetch states.

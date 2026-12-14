@@ -3,6 +3,8 @@
 import type { Dayjs } from 'dayjs';
 import type { RootState } from 'src/redux/store';
 
+import dayjs from 'dayjs';
+import { useState } from 'react';
 import { useFormik } from 'formik';
 import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
@@ -12,14 +14,14 @@ import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { DialogScrollContent } from 'src/components/customDialog';
-import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import CustomUpload from 'src/components/custom-upload/custom-upload';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
-import { Grid, Button, TextField, DialogActions } from '@mui/material';
+import { Grid, Alert, Button, TextField, DialogActions } from '@mui/material';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
-import { useGetServiceTypesQuery } from 'src/redux/transport/vehicle-management/vehicleSettingsApi';
+import { useGetServiceTypeOptionsQuery } from 'src/redux/transport/vehicle-management/vehicleSettingsApi';
 import { useAddMaintenanceRecordMutation } from 'src/redux/transport/vehicle-management/vehicle-management-api';
 
+import { suggestNextServiceDate } from './maintenance-service-date';
 import { maintenanceValidationSchema } from './MaintenanceValidationSchema';
 
 interface AddMaintenanceFormProps {
@@ -34,7 +36,7 @@ interface MaintenanceFormValues {
   serviceNotes: string;
   serviceCost: string;
   serviceProvider: string;
-  nextServiceDate: Dayjs | null;
+  nextServiceDate: Dayjs | null | undefined;
   documents: File[];
 }
 
@@ -44,31 +46,48 @@ const initialValues: MaintenanceFormValues = {
   serviceNotes: '',
   serviceCost: '',
   serviceProvider: '',
-  nextServiceDate: null,
+  nextServiceDate: undefined,
   documents: [],
 };
 
 const AddMaintenanceForm: React.FC<AddMaintenanceFormProps> = ({ open, onClose, vehicleId }) => {
   const { currentMedium } = useSelector((state: RootState) => state.globalState);
+  const academicMediumId = currentMedium?.id;
+  const [saveFailed, setSaveFailed] = useState(false);
   const [addMaintenanceRecord, { isLoading }] = useAddMaintenanceRecordMutation();
-  const { data: serviceTypes } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetServiceTypesQuery,
-    params: { academicMediumId: currentMedium?.id },
-    options: { skip: !currentMedium?.id },
-  });
+  const {
+    currentData: serviceTypes,
+    isError: serviceTypesFailed,
+    refetch: retryServiceTypes,
+  } = useGetServiceTypeOptionsQuery({ academicMediumId }, { skip: !open || !academicMediumId });
+
+  // Undefined follows the suggestion. Null is an explicit choice to leave the date blank.
+  const getNextServiceDate = (values: MaintenanceFormValues) =>
+    values.nextServiceDate === undefined
+      ? suggestNextServiceDate(values.serviceDate, values.serviceType, serviceTypes ?? [])
+      : values.nextServiceDate;
 
   const formik = useFormik({
     initialValues,
     validationSchema: maintenanceValidationSchema,
+    validate: (values) => {
+      const errors: { serviceType?: string; nextServiceDate?: string } = {};
+      if (serviceTypes && values.serviceType.some((name) => !serviceTypes.some((row) => row.name === name))) {
+        errors.serviceType = 'Select an active service type.';
+      }
+      if (
+        values.nextServiceDate === undefined &&
+        getNextServiceDate(values)?.isBefore(dayjs(), 'day')
+      ) {
+        errors.nextServiceDate = 'The suggested date has passed. Choose a new date or clear it.';
+      }
+      return errors;
+    },
     onSubmit: async (values) => {
+      if (!academicMediumId || !vehicleId || !serviceTypes || serviceTypesFailed) return;
+
+      setSaveFailed(false);
       try {
-        if (!currentMedium?.id) {
-          shikshaMitraToast.error({
-            message: 'Please select an academic medium before adding maintenance',
-          });
-          return;
-        }
         // Create FormData to match API specification
         const formData = new FormData();
 
@@ -77,8 +96,9 @@ const AddMaintenanceForm: React.FC<AddMaintenanceFormProps> = ({ open, onClose, 
         formData.append('serviceDate', values.serviceDate?.format('YYYY-MM-DD') || '');
 
         // Optional fields
-        if (values.nextServiceDate) {
-          formData.append('nextServiceDate', values.nextServiceDate.format('YYYY-MM-DD'));
+        const nextServiceDate = getNextServiceDate(values);
+        if (nextServiceDate) {
+          formData.append('nextServiceDate', nextServiceDate.format('YYYY-MM-DD'));
         }
         if (values.serviceCost) {
           formData.append('cost', values.serviceCost);
@@ -99,7 +119,7 @@ const AddMaintenanceForm: React.FC<AddMaintenanceFormProps> = ({ open, onClose, 
 
         await addMaintenanceRecord({
           vehicleId,
-          academicMediumId: currentMedium.id,
+          academicMediumId,
           body: formData,
         }).unwrap();
 
@@ -107,26 +127,45 @@ const AddMaintenanceForm: React.FC<AddMaintenanceFormProps> = ({ open, onClose, 
           message: 'Maintenance record added successfully',
         });
         onClose(values, true);
-      } catch (error: any) {
-        shikshaMitraToast.error({
-          message: error?.data?.message || 'Failed to add maintenance record',
-        });
+      } catch {
+        setSaveFailed(true);
       }
     },
   });
+
+  const nextServiceDate = getNextServiceDate(formik.values);
 
   return (
     <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
       <DialogScrollContent>
         <Grid container spacing={3}>
-          {/* Service Date */}
+          {(!academicMediumId || saveFailed) && (
+            <Grid size={{ xs: 12 }}>
+              <Alert severity={!academicMediumId ? 'info' : 'error'} variant="outlined">
+                {!academicMediumId
+                  ? 'Select an academic medium before adding maintenance.'
+                  : 'Could not save the maintenance record. Try submitting again.'}
+              </Alert>
+            </Grid>
+          )}
 
           <Grid size={{ xs: 12 }}>
+            {serviceTypesFailed && (
+              <Alert
+                severity="error"
+                variant="outlined"
+                sx={{ mb: 1 }}
+                action={<Button onClick={() => retryServiceTypes()}>Retry</Button>}
+              >
+                Could not load service types.
+              </Alert>
+            )}
             <ShakingTextField error={!!(formik.touched.serviceType && formik.errors.serviceType)}>
               <CustomSelect
                 label="Service Type *"
                 multiple
-                options={(serviceTypes || []).map((row: any) => ({
+                disabled={!serviceTypes || serviceTypesFailed}
+                options={(serviceTypes ?? []).map((row) => ({
                   value: row.name,
                   label: row.name,
                 }))}
@@ -136,7 +175,10 @@ const AddMaintenanceForm: React.FC<AddMaintenanceFormProps> = ({ open, onClose, 
                 formControlProps={{ sx: { minWidth: 275, width: '100%' } }}
                 error={!!(formik.touched.serviceType && formik.errors.serviceType)}
                 helperText={
-                  ((formik.touched.serviceType && formik.errors.serviceType) as string) || ''
+                  ((formik.touched.serviceType && formik.errors.serviceType) as string) ||
+                  (academicMediumId && !serviceTypes && !serviceTypesFailed
+                    ? 'Loading service types…'
+                    : '')
                 }
               />
             </ShakingTextField>
@@ -168,16 +210,20 @@ const AddMaintenanceForm: React.FC<AddMaintenanceFormProps> = ({ open, onClose, 
             >
               <DatePicker
                 label="Next Service Date"
-                value={formik.values.nextServiceDate}
+                value={nextServiceDate}
                 onChange={(date) => formik.setFieldValue('nextServiceDate', date)}
                 format="DD-MM-YYYY"
                 slotProps={{
+                  field: { clearable: true },
                   textField: {
                     fullWidth: true,
                     size: 'small',
                     error: !!(formik.touched.nextServiceDate && formik.errors.nextServiceDate),
-                    helperText: (formik.touched.nextServiceDate &&
-                      formik.errors.nextServiceDate) as string,
+                    helperText:
+                      (formik.touched.nextServiceDate && formik.errors.nextServiceDate) ||
+                      (formik.values.nextServiceDate === undefined && nextServiceDate
+                        ? 'Suggested from the shortest service interval. You can change this date.'
+                        : undefined),
                   },
                 }}
               />
@@ -266,7 +312,7 @@ const AddMaintenanceForm: React.FC<AddMaintenanceFormProps> = ({ open, onClose, 
           type="submit"
           size="small"
           variant="contained"
-          disabled={isLoading}
+          disabled={formik.isSubmitting || isLoading || !vehicleId || !academicMediumId || !serviceTypes || serviceTypesFailed}
           onClick={(e: any) => {
             formik.handleSubmit(e);
           }}

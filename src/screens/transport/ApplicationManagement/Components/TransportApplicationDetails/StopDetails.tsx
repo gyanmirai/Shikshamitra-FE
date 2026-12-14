@@ -37,26 +37,6 @@ const StopsDetails = ({ formik }: { formik: any }) => {
     });
   };
 
-  const handleAddStop = (newStop: any) => {
-    const updatedStops = formik.values.stops.map((stop: any) => ({
-      ...stop,
-      isLatestAdded: false,
-    }));
-
-    const newStopWithFlag = {
-      ...newStop,
-      id: `ST${Math.floor(Math.random() * 100000)}`,
-      isLatestAdded: true, // Mark only the new stop as latest added
-    };
-
-    formik.setFieldValue('stops', [...updatedStops, newStopWithFlag]);
-    formik.setFieldValue('studentDetails', {
-      ...formik.values.studentDetails,
-      assignedStop: newStopWithFlag.id,
-      assignedRoute: formik.values.selectedRoute.routeId,
-    });
-  };
-
   const handleClose = (_e: any, isSubmit?: boolean) => {
     if (isSubmit || (isChanges && window.confirm('Are you sure you want to leave this page?'))) {
       addStopDialog.onFalse();
@@ -245,11 +225,9 @@ const StopsDetails = ({ formik }: { formik: any }) => {
         handleClose={() => addStopDialog.onFalse()}
       >
         <AddStopIndex
-          open={addStopDialog}
           onClose={handleClose}
           routeDetails={formik.values.selectedRoute}
           stopName={formik.values.studentDetails.searchStop}
-          handleSubmit={(newStop: any) => handleAddStop(newStop)}
         />
       </CustomDialog>
     </Box>

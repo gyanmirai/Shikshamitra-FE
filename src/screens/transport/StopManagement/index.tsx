@@ -2,108 +2,80 @@
 
 import type { RootState } from 'src/redux/store';
 
-import React, { useState } from 'react';
-import { Add } from '@mui/icons-material';
-import { Box, Card, Button } from '@mui/material';
-import { useBoolean } from 'src/hooks/use-boolean';
-import { useDispatch, useSelector } from 'react-redux';
+import { useState } from 'react';
+import { useSelector } from 'react-redux';
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
+import { Box, Card, Button, Typography } from '@mui/material';
+import { transportPaths } from 'src/constants/transport-menu';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 
-import AddStopIndex from './AddStopComponents';
 import StopManagementTable from './Components/StopManagementTable';
+import { StopEditorDrawer } from './AddStopComponents/stop-editor-drawer';
 
 import type { IStopData } from './Components/type';
 
-const StopManagement = () => {
-  // State for selected stop record
-  const [selectedStop, setSelectedStop] = useState<IStopData | null>(null);
-
-  // Custom hooks for dialogs
-  const addStopDialog = useBoolean();
-
-  // Redux
-  const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
-  const dispatch = useDispatch();
-
-  // Handle form/dialog close
-  const handleClose = (_e: any, isSubmit?: boolean) => {
-    if (isSubmit || (isChanges && window.confirm('Are you sure you want to leave this page?'))) {
-      addStopDialog.onFalse();
-      setSelectedStop(null);
-      dispatch(setIsChanges(false));
-    } else if (!isChanges) {
-      addStopDialog.onFalse();
-      setSelectedStop(null);
-    }
-  };
+function StopsWorkspace({ mediumId }: { mediumId?: string }) {
+  const [form, setForm] = useState<{ stop: IStopData | null }>();
 
   return (
-    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      {addStopDialog.value ? (
-        <CustomBreadcrumbs
-          heading={selectedStop ? 'Update Stop' : 'Add Stop'}
-          description={
-            selectedStop
-              ? 'Update stop details such as stop name, location, and assigned routes to maintain accurate transport management.'
-              : 'This screen allows users to create a new stop by filling in all related fields such as stop name, landmark, and route assignment.'
-          }
-          isBack
-          onBack={() => handleClose(null, false)}
-          links={[
-            { name: 'Transport', href: '/transport/dashboard' },
-            {
-              name: 'Stop Management',
-              href: '/transport/stopManagement',
-              onClick: () => {
-                addStopDialog.onFalse();
-                setSelectedStop(null);
-              },
-            },
-            { name: selectedStop ? 'Update Stop' : 'Add Stop' },
-          ]}
-        />
-      ) : (
-        <CustomBreadcrumbs
-          heading="Stop Management"
-          description="This screen displays all created transport stops with details like stop name, location, and assigned routes. It also provides an option to create a new stop for better route management."
-          links={[
-            { name: 'Transport', href: '/transport/dashboard' },
-            { name: 'Stop Management', href: '/transport/stopManagement' },
-          ]}
-          action={
+    <Box
+      sx={{
+        height: 1,
+        minHeight: 0,
+        minWidth: 0,
+        overflow: 'hidden',
+        display: 'flex',
+        flexDirection: 'column',
+      }}
+    >
+      <CustomBreadcrumbs
+        heading="Stops"
+        description="Manage shared pickup and drop stops."
+        links={[{ name: 'Transport', href: transportPaths.dashboard }, { name: 'Stops' }]}
+        action={
+          mediumId && (
             <Button
-              onClick={() => addStopDialog.onTrue()}
-              size="small"
-              startIcon={<Add />}
               variant="contained"
-              sx={{ px: '32px' }}
+              size="small"
+              startIcon={<Iconify icon={GlobalIcons.addIcon} />}
+              onClick={() => setForm({ stop: null })}
             >
-              Stop
+              Add stop
             </Button>
-          }
-        />
+          )
+        }
+      />
+
+      {mediumId ? (
+        <Box
+          sx={{
+            flex: 1,
+            minHeight: 0,
+            minWidth: 0,
+            overflow: 'hidden',
+            display: 'flex',
+            flexDirection: 'column',
+          }}
+        >
+          <StopManagementTable onEdit={(stop) => setForm({ stop })} />
+        </Box>
+      ) : (
+        <Card role="status" sx={{ mt: 1, p: { xs: 2, sm: 3 } }}>
+          <Typography variant="body2" color="text.secondary">
+            Select an academic medium to manage stops.
+          </Typography>
+        </Card>
       )}
 
-      <>
-        {/* Form for add/edit stop */}
-        {addStopDialog.value ? (
-          <Card sx={{ height: '100%', boxShadow: 'var(--shadows-4)' }}>
-            <AddStopIndex open={addStopDialog} onClose={handleClose} editData={selectedStop} />
-          </Card>
-        ) : (
-          <StopManagementTable
-            addStop={addStopDialog}
-            setEditData={setSelectedStop}
-            onEdit={(data) => {
-              addStopDialog.onTrue();
-              setSelectedStop(data);
-            }}
-          />
-        )}
-      </>
+      {form && (
+        <StopEditorDrawer stop={form.stop} googleSearch onClose={() => setForm(undefined)} />
+      )}
     </Box>
   );
-};
+}
 
-export default StopManagement;
+export default function StopManagement() {
+  const mediumId = useSelector((state: RootState) => state.globalState.currentMedium?.id);
+  return <StopsWorkspace key={mediumId} mediumId={mediumId} />;
+}
