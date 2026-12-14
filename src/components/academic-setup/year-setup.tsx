@@ -1,8 +1,13 @@
 'use client';
 
+import type { RootState } from 'src/redux/store';
+
 import { useMemo, useState } from 'react';
+import { useSelector } from 'react-redux';
 import { Box, Grid } from '@mui/material';
 import { useBoolean } from 'src/hooks/use-boolean';
+import { hasGrantedPermission } from 'src/utils/permissions';
+import { instituteSetupPermissions } from 'src/constants/institute-setup';
 
 import { AcademicSetupHeader } from './academic-setup-header';
 import { AcademicSetupStatus } from './academic-setup-status';
@@ -18,6 +23,9 @@ import type { AcademicYearRecord } from './academic-setup-model';
 const YearSetup = ({ initialYearId }: { initialYearId?: string } = {}) => {
   const workspace = useAcademicSetupWorkspace(initialYearId);
   const { isOnboarding } = useAcademicSetupContext();
+  const permissions = useSelector((state: RootState) => state.auth.permissions);
+  const canAdd = hasGrantedPermission(permissions, instituteSetupPermissions.academicSetupAdd);
+  const canEdit = hasGrantedPermission(permissions, instituteSetupPermissions.academicSetupEdit);
   const detailsContext = useMemo(
     () => ({ isOnboarding, boards: workspace.boards }),
     [isOnboarding, workspace.boards]
@@ -58,9 +66,9 @@ const YearSetup = ({ initialYearId }: { initialYearId?: string } = {}) => {
         currentYear={workspace.currentYear}
         isLoading={workspace.isLoading}
         onSelectYear={workspace.selectYear}
-        onCreateYear={openCreateYear}
-        onEditYear={openEditYear}
-        onAddBoard={boardDialog.onTrue}
+        onCreateYear={canAdd ? openCreateYear : undefined}
+        onEditYear={canEdit ? openEditYear : undefined}
+        onAddBoard={canAdd ? boardDialog.onTrue : undefined}
       />
 
       <AcademicSetupProgress counts={workspace.counts} isLoading={workspace.isLoading} />
@@ -89,8 +97,8 @@ const YearSetup = ({ initialYearId }: { initialYearId?: string } = {}) => {
                 onSelect={workspace.selectNode}
                 onToggleExpand={workspace.toggleExpanded}
                 onCollapseAll={workspace.collapseAll}
-                onAddBoard={boardDialog.onTrue}
-                onCreateYear={openCreateYear}
+                onAddBoard={canAdd ? boardDialog.onTrue : undefined}
+                onCreateYear={canAdd ? openCreateYear : undefined}
               />
             </Grid>
             <Grid
@@ -108,11 +116,14 @@ const YearSetup = ({ initialYearId }: { initialYearId?: string } = {}) => {
                     currentYear={workspace.currentYear}
                     onSelectNode={workspace.selectNode}
                     onSelectCrumb={workspace.selectCrumb}
-                    onAddBoard={boardDialog.onTrue}
+                    onAddBoard={canAdd ? boardDialog.onTrue : undefined}
                   />
                 </AcademicSetupContext.Provider>
               ) : (
-                <AcademicSetupStatus kind="empty" onCreateYear={openCreateYear} />
+                <AcademicSetupStatus
+                  kind="empty"
+                  onCreateYear={canAdd ? openCreateYear : undefined}
+                />
               )}
             </Grid>
           </Grid>
@@ -123,8 +134,8 @@ const YearSetup = ({ initialYearId }: { initialYearId?: string } = {}) => {
         boards={workspace.boards}
         currentYear={workspace.currentYear}
         editYear={editYear}
-        isYearDialogOpen={yearDialog.value}
-        isBoardDialogOpen={boardDialog.value}
+        isYearDialogOpen={yearDialog.value && (editYear ? canEdit : canAdd)}
+        isBoardDialogOpen={boardDialog.value && canAdd}
         onCloseYearDialog={closeYearDialog}
         onCloseBoardDialog={boardDialog.onFalse}
       />
