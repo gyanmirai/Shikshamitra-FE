@@ -24,55 +24,63 @@ describe('explicit report history exports', () => {
     clearCachedAuthSession();
   });
 
-  it('loads all matching rows only on export and snapshots the latest draft, criteria and selected columns', async () => {
-    const urls: URL[] = [];
-    mswServer.use(
-      http.get('*/api/app/institute-setup-report/history', ({ request }) => {
-        const url = new URL(request.url);
-        urls.push(url);
-        const skip = Number(url.searchParams.get('skipCount'));
-        const size = Number(url.searchParams.get('maxResultCount'));
-        return HttpResponse.json({
-          items: exportRows.slice(skip, skip + size),
-          totalCount: exportRows.length,
-        });
-      })
-    );
-    const { store, wrapper } = historyExportFixture();
-    const { result, unmount } = renderHook(useReportWorkspace, { wrapper });
-    await waitFor(() => expect(result.current.options.data?.reportTypes).toHaveLength(1));
-    await waitFor(() => expect(result.current.history.data?.items).toHaveLength(10));
-    expect(urls).toHaveLength(1);
-    expect(exportTable).not.toHaveBeenCalled();
-    act(() => result.current.setSearchInput('Shift'));
-    await act(() => result.current.exportHistory({ ...exportRequest, searchTerm: '' }));
-    const pages = urls.slice(1);
-    expect(pages.map((url) => url.searchParams.get('skipCount'))).toEqual(['0', '100', '200']);
-    pages.forEach((url) => {
-      expect(url.searchParams.get('maxResultCount')).toBe('100');
-      expect(url.searchParams.get('filter')).toBe('Shift');
-      expect(url.searchParams.get('sorting')).toBe('creationTime desc');
-      expect(JSON.parse(url.searchParams.get('columnFilters')!)).toEqual([
-        { column: 'status', type: 'equals', value: 'Completed' },
-      ]);
-      expect(url.searchParams.get('timeZone')).toBe(
-        Intl.DateTimeFormat().resolvedOptions().timeZone
+  it.each([
+    { pageCap: 500, exportOffsets: ['0', '500'] },
+    { pageCap: 100, exportOffsets: ['0', '100', '200', '300', '400', '500'] },
+  ])(
+    'exports all matching rows when the server caps pages at $pageCap',
+    async ({ pageCap, exportOffsets }) => {
+      const urls: URL[] = [];
+      mswServer.use(
+        http.get('*/api/app/institute-setup-report/history', ({ request }) => {
+          const url = new URL(request.url);
+          urls.push(url);
+          const skip = Number(url.searchParams.get('skipCount'));
+          const size = Number(url.searchParams.get('maxResultCount'));
+          return HttpResponse.json({
+            items: exportRows.slice(skip, skip + Math.min(size, pageCap)),
+            totalCount: exportRows.length,
+          });
+        })
       );
-    });
-    expect(exportTable).toHaveBeenCalledOnce();
-    expect(vi.mocked(exportTable).mock.calls[0][0]).toMatchObject({
-      rows: exportRows,
-      columns: exportRequest.columns,
-      columnVisibility: { fileName: true },
-    });
-    expect(
-      Object.values(store.getState().api.queries).filter(
-        (query) => query?.endpointName === 'instituteReportHistory'
-      )
-    ).toHaveLength(1);
-    unmount();
-    store.dispatch(api.util.resetApiState());
-  });
+      const { store, wrapper } = historyExportFixture();
+      const { result, unmount } = renderHook(useReportWorkspace, { wrapper });
+      await waitFor(() => expect(result.current.options.data?.reportTypes).toHaveLength(1));
+      await waitFor(() => expect(result.current.history.data?.items).toHaveLength(10));
+      expect(urls).toHaveLength(1);
+      expect(urls[0].searchParams.has('exportBatch')).toBe(false);
+      expect(exportTable).not.toHaveBeenCalled();
+      act(() => result.current.setSearchInput('Shift'));
+      await act(() => result.current.exportHistory({ ...exportRequest, searchTerm: '' }));
+      const pages = urls.slice(1);
+      expect(pages.map((url) => url.searchParams.get('skipCount'))).toEqual(exportOffsets);
+      pages.forEach((url) => {
+        expect(url.searchParams.get('maxResultCount')).toBe('500');
+        expect(url.searchParams.get('exportBatch')).toBe('true');
+        expect(url.searchParams.get('filter')).toBe('Shift');
+        expect(url.searchParams.get('sorting')).toBe('creationTime desc');
+        expect(JSON.parse(url.searchParams.get('columnFilters')!)).toEqual([
+          { column: 'status', type: 'equals', value: 'Completed' },
+        ]);
+        expect(url.searchParams.get('timeZone')).toBe(
+          Intl.DateTimeFormat().resolvedOptions().timeZone
+        );
+      });
+      expect(exportTable).toHaveBeenCalledOnce();
+      expect(vi.mocked(exportTable).mock.calls[0][0]).toMatchObject({
+        rows: exportRows,
+        columns: exportRequest.columns,
+        columnVisibility: { fileName: true },
+      });
+      expect(
+        Object.values(store.getState().api.queries).filter(
+          (query) => query?.endpointName === 'instituteReportHistory'
+        )
+      ).toHaveLength(1);
+      unmount();
+      store.dispatch(api.util.resetApiState());
+    }
+  );
 
   it('rejects an overfilled final page without downloading a workbook', async () => {
     const exportOffsets: number[] = [];
@@ -81,9 +89,9 @@ describe('explicit report history exports', () => {
         const params = new URL(request.url).searchParams;
         const skip = Number(params.get('skipCount'));
         const size = Number(params.get('maxResultCount'));
-        if (size === 100) exportOffsets.push(skip);
-        const end = Math.min(skip + size, skip > 0 ? 106 : 105);
-        return HttpResponse.json({ items: exportRows.slice(skip, end), totalCount: 105 });
+        if (params.get('exportBatch') === 'true') exportOffsets.push(skip);
+        const end = Math.min(skip + size, skip > 0 ? 506 : 505);
+        return HttpResponse.json({ items: exportRows.slice(skip, end), totalCount: 505 });
       })
     );
     const { store, wrapper } = historyExportFixture();
@@ -96,7 +104,7 @@ describe('explicit report history exports', () => {
       );
     });
 
-    expect(exportOffsets).toEqual([0, 100]);
+    expect(exportOffsets).toEqual([0, 500]);
     expect(exportTable).not.toHaveBeenCalled();
     unmount();
     store.dispatch(api.util.resetApiState());
@@ -114,7 +122,7 @@ describe('explicit report history exports', () => {
       });
       mswServer.use(
         http.get('*/api/app/institute-setup-report/history', async ({ request }) => {
-          if (new URL(request.url).searchParams.get('maxResultCount') === '100') {
+          if (new URL(request.url).searchParams.get('exportBatch') === 'true') {
             exportCalls += 1;
             started = true;
             request.signal.addEventListener('abort', () => {
@@ -122,7 +130,10 @@ describe('explicit report history exports', () => {
             });
             await gate;
           }
-          return HttpResponse.json({ items: exportRows.slice(0, 100), totalCount: 205 });
+          return HttpResponse.json({
+            items: exportRows.slice(0, 500),
+            totalCount: exportRows.length,
+          });
         })
       );
       const { store, wrapper } = historyExportFixture();

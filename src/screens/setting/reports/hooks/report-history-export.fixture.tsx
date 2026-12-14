@@ -14,7 +14,7 @@ export const exportRequest: TableExportRequest = {
   filters: [{ column: 'status', type: 'equals', value: 'Completed', valueType: 'string' }],
   sorts: [{ column: 'creationTime', direction: 'desc' }],
 };
-export const exportRows = Array.from({ length: 205 }, (_, index) => ({
+export const exportRows = Array.from({ length: 506 }, (_, index) => ({
   id: `job-${index}`,
   reportTypeId: 'shift-register',
   reportType: 'Shifts',
