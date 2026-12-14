@@ -130,6 +130,7 @@ test.describe('Calendar group management UI', () => {
         timeout: 30_000,
       });
 
+      await createDrawer.getByRole('tab', { name: 'Direct selection' }).click();
       await page.getByTestId('calendar-group-member-search').locator('input').fill(employeeSearch);
       const employeeRow = page.locator('tr').filter({ hasText: employeeSearch }).first();
       await expect(employeeRow).toBeVisible({ timeout: 60_000 });
@@ -183,6 +184,7 @@ test.describe('Calendar group management UI', () => {
         timeout: 30_000,
       });
       await updateDrawer.getByRole('button', { name: 'Next', exact: true }).click();
+      await updateDrawer.getByRole('tab', { name: 'Direct selection' }).click();
       await expect(page.getByText(/Selected direct members \(1\)/i)).toBeVisible({
         timeout: 30_000,
       });

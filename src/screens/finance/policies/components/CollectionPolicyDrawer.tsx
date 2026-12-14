@@ -131,7 +131,7 @@ function CollectionPolicyDrawerSession({
         }}
       >
         <FinancePolicyDrawerHeader
-          description={`${isEditing ? 'Update general information' : 'Configure payment priority, receipts, and late fees'} · ${editData?.academicYearName || currentYear?.name || 'Current academic year'}`}
+          description={`Configure payment priority, receipts, and late fees · ${editData?.academicYearName || currentYear?.name || 'Current academic year'}`}
           title={isEditing ? 'Edit Collection Policy' : 'Create Collection Policy'}
           titleId="collection-policy-title"
 
@@ -198,7 +198,7 @@ function CollectionPolicyDrawerSession({
                       control={
                         <Switch
                           size="small"
-                          disabled={isEditing}
+                          disabled={busy}
                           checked={formik.values.enableLateFee}
                           onChange={(_, checked) => formik.setFieldValue('enableLateFee', checked)}
                         />
@@ -217,11 +217,11 @@ function CollectionPolicyDrawerSession({
                       automaticallyDefault={automaticallyDefault}
                       activeEdit={isAlreadyActive}
                     />
-                    <CollectionAllocationSection formik={formik} disabled={isEditing} />
-                    <CollectionReceiptSection formik={formik} disabled={isEditing} />
+                    <CollectionAllocationSection formik={formik} disabled={busy} />
+                    <CollectionReceiptSection formik={formik} disabled={busy} />
                     <CollectionLateFeeSection
                       formik={formik}
-                      disabled={isEditing}
+                      disabled={busy}
                       addSlab={handleAddSlab}
                       removeSlab={handleRemoveSlab}
                     />

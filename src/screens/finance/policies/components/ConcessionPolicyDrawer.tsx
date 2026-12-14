@@ -100,7 +100,7 @@ function ConcessionPolicyDrawerSession({
           aria-busy={busy}
         >
           <FinancePolicyDrawerHeader
-            description={`${isEditing ? 'Update general information' : 'Configure calculation rules and limits'} · ${editData?.academicYearName || currentYear?.name || 'Current academic year'}`}
+            description={`Configure calculation rules and limits · ${editData?.academicYearName || currentYear?.name || 'Current academic year'}`}
             title={isEditing ? 'Edit Concession Policy' : 'Create Concession Policy'}
             titleId="concession-policy-title"
 
@@ -135,8 +135,8 @@ function ConcessionPolicyDrawerSession({
                     impact={impact}
                     isImpactLoading={isImpactLoading}
                   />
-                  <ConcessionCalculationSection formik={formik} disabled={isEditing} />
-                  <ConcessionApplicationSection formik={formik} disabled={isEditing} />
+                  <ConcessionCalculationSection formik={formik} disabled={busy} />
+                  <ConcessionApplicationSection formik={formik} disabled={busy} />
                 </Stack>
               </Box>
             </Scrollbar>

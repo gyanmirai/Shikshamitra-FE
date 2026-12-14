@@ -859,9 +859,9 @@ first. Default selection uses the policy's current immutable version; manual cho
 clears are retained when lookups refresh. The backend owns the
 [default invariant](../../../Shikshamitra-BE/docs/modules/finance/product.md).
 
-In the Collection, Concession, Refund, and Proration Policy editors, only General Information
-is editable for saved policies. Rule and accounting controls show their saved values and are
-disabled during edit. Set these rules when creating a policy.
+Use **Edit** on a Collection, Concession, Refund, or Proration Policy to update its general
+information and rule settings, including accounting fields where applicable. Select **Submit**
+to review the version change before saving.
 
 ### Collection Policy form
 
@@ -892,9 +892,9 @@ presets and inline validation are retained. Loading and saving lock the form and
 close actions; unsaved changes retain the discard confirmation. The separate View
 drawer shows the version in General Information and lists the saved admission and early
 withdrawal settings for each fee head in Fee Head Configuration. The editor compares Admission
-and Early Withdrawal in separate columns. Search narrows the rows, and the row action opens
-both rule settings inline. Admission presets apply to all recurring fee heads without expanding
-their rows.
+and Early Withdrawal in separate columns. Search for a fee head and select **Edit** on its row
+to change existing rules or configure another active fee head. Both rule settings open inline.
+Admission presets apply to all recurring fee heads without expanding their rows.
 
 Fee Head Configuration bounds its fee-head rows in a dedicated internal scroll area. Its title, search, admission presets, and section errors stay outside that list, while Cancel/Submit remain in the drawer footer. Scrolling does not change expanded rows or entered rules. The drawer body still provides access to General Information on short screens; list scrolling does not move that body or the document.
 
