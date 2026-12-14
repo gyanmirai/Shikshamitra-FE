@@ -31,7 +31,7 @@ export const useSubjectCreation = () => {
     type: 'mutation',
     currentQueryAndMutation: useArchiveSubjectMutation,
   });
-  const [restoreSubject, { isLoading: isRestoreLoading }] = useQueryAndMutation({
+  const [restoreSubject] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useRestoreSubjectMutation,
   });
@@ -56,7 +56,6 @@ export const useSubjectCreation = () => {
     archiveDialog,
     isDeleteLoading,
     isArchiveLoading,
-    isRestoreLoading,
     currentMedium,
     selectedSubject,
     setSelectedSubject,

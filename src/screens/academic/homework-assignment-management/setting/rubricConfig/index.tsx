@@ -4,7 +4,6 @@ import type { RootState } from 'src/redux/store';
 import type { AssessmentRubricDto } from 'src/redux/academicAPI/HomeworkAssignmentApi/AssessmentAndFeedbackApi/RubricAssessmentApi';
 
 import React, { useState } from 'react';
-import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
 import { varAlpha } from 'src/theme/styles';
 import { useRouter } from 'src/routes/hooks';
@@ -13,7 +12,7 @@ import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { AcademicArchiveDialog } from 'src/screens/academic/components/AcademicArchiveDialog';
 import { academicPermissions } from 'src/constants/academic-menu';
 import { FormSectionCard } from 'src/components/form-section-card';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
@@ -477,47 +476,36 @@ const RubricConfigScreen = () => {
             </Stack>
           </DialogScrollContent>
         </CustomDialog>
-        <ConfirmDialog
+        <AcademicArchiveDialog
           open={archiveDialog.value}
-          disableBackdropClick
           onClose={() => {
             setSelectedData(null);
             archiveDialog.onFalse();
           }}
-          title="Archive"
+          title="Archive Rubric Template"
           content={
             <>
-              Are you sure you want to archive rubric template{' '}
-              <strong>{selectedData?.title}</strong>?
+              Archive <strong>{selectedData?.title}</strong>?
             </>
           }
-          action={
-            <LoadingButton
-              loading={isArchiving || isPublishing || isDuplicating}
-              variant="contained"
-              color="error"
-              size="small"
-              onClick={async () => {
-                if (!selectedData) return;
-                try {
-                  await archiveRubric(selectedData.id).unwrap();
-                  shikshaMitraToast.success({ message: 'Rubric template archived successfully.' });
-                } catch (error: unknown) {
-                  const apiError = error as { data?: { message?: string; detail?: string } };
-                  shikshaMitraToast.error({
-                    message:
-                      apiError.data?.detail ||
-                      apiError.data?.message ||
-                      'Failed to archive rubric template.',
-                  });
-                }
-                archiveDialog.onFalse();
-                setSelectedData(null);
-              }}
-            >
-              Archive
-            </LoadingButton>
-          }
+          loading={isArchiving || isPublishing || isDuplicating}
+          onConfirm={async () => {
+            if (!selectedData) return;
+            try {
+              await archiveRubric(selectedData.id).unwrap();
+              shikshaMitraToast.success({ message: 'Rubric template archived successfully.' });
+            } catch (error: unknown) {
+              const apiError = error as { data?: { message?: string; detail?: string } };
+              shikshaMitraToast.error({
+                message:
+                  apiError.data?.detail ||
+                  apiError.data?.message ||
+                  'Failed to archive rubric template.',
+              });
+            }
+            archiveDialog.onFalse();
+            setSelectedData(null);
+          }}
         />
       </AcademicContextContent>
     </Box>

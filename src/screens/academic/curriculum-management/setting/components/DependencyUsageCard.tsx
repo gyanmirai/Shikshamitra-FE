@@ -1,24 +1,25 @@
 import { Box, Grid, Typography } from '@mui/material';
 import { FormSectionCard } from 'src/components/form-section-card';
 
-import type { SubjectDependencyMetric } from '../subjectUsage.types';
-
-interface SubjectUsageMetricsSectionProps {
-  metrics: SubjectDependencyMetric[];
-  dependentModuleCount: number;
+export interface DependencyUsageMetric {
+  label: string;
+  value: number;
 }
 
-export function SubjectUsageMetricsSection({
+export function DependencyUsageCard({
   metrics,
-  dependentModuleCount,
-}: SubjectUsageMetricsSectionProps) {
+  helpText,
+}: {
+  metrics: DependencyUsageMetric[];
+  helpText: string;
+}) {
   return (
     <FormSectionCard
+      collapsible
       icon="solar:chart-2-linear"
       title="Dependencies & Usage"
       titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
-      descriptionTooltip="Counts show the academic records currently linked to this subject in each module."
-      description={`${dependentModuleCount} active module${dependentModuleCount === 1 ? '' : 's'} currently reference this subject.`}
+      descriptionTooltip={helpText}
     >
       <Grid container spacing={1}>
         {metrics.map((metric) => (

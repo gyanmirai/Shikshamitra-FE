@@ -27,6 +27,7 @@ describe('getSettingSubjectTableActions', () => {
     const actions = getSettingSubjectTableActions(subject, false, createOptions());
 
     expect(actions.map((action) => action.id)).toEqual(['edit', 'archive', 'delete']);
+    expect(actions[2]).toMatchObject({ label: 'Delete', ariaLabel: 'Delete Science' });
   });
 
   it('returns only restore for an archived subject', () => {

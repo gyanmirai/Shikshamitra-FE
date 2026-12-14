@@ -1,7 +1,5 @@
 import React from 'react';
-import { LoadingButton } from '@mui/lab';
-import { Iconify } from 'src/components/iconify';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { AcademicArchiveDialog } from 'src/screens/academic/components/AcademicArchiveDialog';
 
 import { getSubjectDisplayLabel } from '../utils/getSubjectDisplayLabel';
 
@@ -25,29 +23,18 @@ const SubjectArchiveDialog = ({
   const subjectLabel = getSubjectDisplayLabel(selectedSubject);
 
   return (
-    <ConfirmDialog
+    <AcademicArchiveDialog
       open={open}
       onClose={onClose}
-      disableBackdropClick
       title="Archive Subject"
+      titleInfo="After archiving, this subject is unavailable for timetable, homework, and exam setup. Existing records are preserved, and you can restore the subject later."
       content={
         <>
-          Archive <strong>{subjectLabel}</strong>? It will no longer appear in timetable, homework
-          or exam setup but existing records are preserved. You can restore it later.
+          Archive <strong>{subjectLabel}</strong>?
         </>
       }
-      action={
-        <LoadingButton
-          loading={isLoading}
-          variant="contained"
-          color="warning"
-          size="small"
-          startIcon={<Iconify icon="solar:archive-bold" />}
-          onClick={onConfirm}
-        >
-          Archive
-        </LoadingButton>
-      }
+      loading={isLoading}
+      onConfirm={onConfirm}
     />
   );
 };
