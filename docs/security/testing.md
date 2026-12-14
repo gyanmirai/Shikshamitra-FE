@@ -16,6 +16,12 @@ Run `node --require ./src/test/patch-vite-windows-net-use.cjs node_modules/vites
 The tests cover bounded page requests, offsets, global search, page-size and sorting resets, error/retry without stale rows, last-page recovery after role cache invalidation, assigned roles, and complete/cancelled/incomplete exports.
 Run the synthetic browser suites with `node node_modules/@playwright/test/cli.js test --config e2e/user-directory.config.ts` and `node node_modules/@playwright/test/cli.js test --config e2e/security/role-management.config.ts`, then finish with an in-app browser smoke test. These fixtures exercise the production tables with simulated API data; they do not verify a deployed backend or school records.
 
+## Department entry
+
+Run `npx playwright test --config e2e/security/department-access.config.ts` against the loopback fixture.
+The real Department screen receives synthetic tree responses for denied, temporarily unavailable, empty, and populated states at desktop, tablet, and phone widths.
+Backend tenant administrator enforcement is validated separately.
+
 ## Protected admin permissions
 
 `use-permission-draft.test.tsx` covers blocked edits and programmatic submits for protected role/user catalogues. `e2e/security/admin-permissions.spec.ts` uses the real shared form and synthetic API responses to check both dialogs, disabled controls, and zero writes at desktop/mobile sizes. Run `node --require ./src/test/patch-vite-windows-net-use.cjs node_modules/@playwright/test/cli.js test --config e2e/security/admin-permissions.config.ts`, then complete the final in-app browser smoke test. These fixtures do not prove deployed backend authorization.
@@ -170,22 +176,33 @@ Pre-save drift checks and verified writes do not guarantee conflict-free simulta
 ## Local browser runner
 
 ```sh
-npx playwright test --config e2e/security/permission-consistency.config.ts
+node --use-system-ca node_modules/@playwright/test/cli.js test --config e2e/security/permission-consistency.config.ts
 ```
+
+To verify only the authenticated direct academic assignment workflow on desktop and mobile Chromium:
+
+```sh
+node --use-system-ca node_modules/@playwright/test/cli.js test --config e2e/security/permission-consistency.config.ts --project chromium --project mobile-chrome --grep "saves and reads back a direct academic assignment"
+```
+
+The scenario creates a unique synthetic directory user, saves a direct assignment through the browser, and verifies the saved board and revision through the manual assignment API.
 
 The runner requires `SECURITY_LOCAL_WRITES=1` and explicit loopback-only `SECURITY_BROWSER_URL` and `SECURITY_API_URL`.
 Supply the synthetic administrator password through `SECURITY_ADMIN_PASSWORD`.
 Use an isolated, freshly seeded FullDemo database and local mail sink.
+Trust the ASP.NET development certificate in the system trust store.
 Never point the runner at DDVS staging or a production database.
 
 Each browser project covers Chromium, Firefox, WebKit, mobile Chrome emulation, or mobile Safari emulation.
 Round trips and retained-dialog smoke cover 390x844, 768x1024, and 1440x900.
 Failure/loading/history coverage is an additional case per browser project.
-The tests create isolated synthetic roles and use a synthetic HR Manager account with verified inherited grants.
-They restore the exact initial direct user grant in a finally block, so an existing local fixture is supported.
-The complete Statutory Schemes user-revocation test restores all five original direct grants in a finally block and verifies the full catalogue afterward.
-They verify the account's full catalogue before and after the direct-grant round trip.
-The existing identity-create role-membership path is not a reliable fixture and is not claimed as validated by this suite.
+The grant round trips create isolated synthetic roles and users and check inherited permissions from the seeded HR Manager role.
+The Statutory Schemes test verifies all six catalogue permissions, including ConfigureCalculation in the Edit group.
+It verifies that Revoke all persists explicit user denials, keeps role provenance, and preserves unrelated grants.
+Follow role clears overrides and restores the initial effective catalogue.
+The read-only dialog checks use existing synthetic records and assert zero writes.
+Pointer and keyboard dismissal return focus to the same Role or User row action by record ID.
+The directory search receives focus when its row is unavailable or a new search is pending.
 Browser setup does not fabricate compensation approvals, alter payroll, or activate ESI.
 
 ## Evidence for the approved matrix
@@ -230,3 +247,9 @@ The draft tests distinguish Deny from Follow role during save verification, pres
 Use the same fixture in the Codex in-app browser for final visible checks when school credentials are unavailable.
 Synthetic evidence does not prove the role membership or grants of a deployed Akshay Patel account.
 The backend's safe seeding, exact API authorization, atomic batch validation, and tenant boundaries remain mandatory.
+
+## Academic Permission
+
+Run the tests in `src/screens/security/user/academic-permission*.test.tsx` for direct scope reads, year boundaries, assignment provenance, scoped-hierarchy wildcard protection, unsaved drafts, and access and conflict states.
+Use two authorized local sessions on synthetic users to verify that the server rejects a stale revision and keeps the newer assignment.
+Verify that a reporting change revokes inherited access after an unrelated edit to the manager's direct assignments.

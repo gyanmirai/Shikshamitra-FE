@@ -19,6 +19,16 @@ export function useRoleForm(role: RoleRecord | null, onClose: () => void) {
     validationSchema: roleFormSchema,
     onSubmit: async (values) => {
       if (submitting.current) return;
+      if (
+        role &&
+        (typeof role.isDefault !== 'boolean' ||
+          typeof role.isPublic !== 'boolean' ||
+          typeof role.concurrencyStamp !== 'string' ||
+          !role.concurrencyStamp.trim())
+      ) {
+        setError('Could not load the current role settings. Reopen the role and try again.');
+        return;
+      }
       submitting.current = true;
       setError('');
       try {
@@ -33,8 +43,6 @@ export function useRoleForm(role: RoleRecord | null, onClose: () => void) {
           color: values.color,
           employeeGroupAudience: values.employeeGroupAudience,
           employeeOnboardingAssignable,
-          isDefault: true,
-          isPublic: false,
           extraProperties: {
             color: values.color,
             roleAudience,
@@ -42,8 +50,19 @@ export function useRoleForm(role: RoleRecord | null, onClose: () => void) {
             employeeOnboardingAssignable,
           },
         };
-        if (role) await updateRole({ id: role.id, body }).unwrap();
-        else await addRole(body).unwrap();
+        if (role) {
+          await updateRole({
+            id: role.id,
+            body: {
+              ...body,
+              isDefault: role.isDefault,
+              isPublic: role.isPublic,
+              concurrencyStamp: role.concurrencyStamp,
+            },
+          }).unwrap();
+        } else {
+          await addRole({ ...body, isDefault: false, isPublic: false }).unwrap();
+        }
         shikshaMitraToast.success({
           message: role
             ? `${role.name} to ${values.role} role updated successfully`

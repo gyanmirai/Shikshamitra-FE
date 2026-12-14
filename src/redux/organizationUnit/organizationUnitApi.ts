@@ -1,11 +1,18 @@
 import { api } from 'src/redux/service';
 import { organizationUnitType } from 'src/redux/tagTypes';
 
+export type OrganizationUnitNode = {
+  key: string;
+  title: string;
+  children: OrganizationUnitNode[];
+};
+
 export const organizationUnitApi = api.injectEndpoints({
   endpoints: (builder) => ({
-    getOrganizationUnits: builder.query({
+    getOrganizationUnits: builder.query<OrganizationUnitNode[], void>({
       query: () => ({ url: '/organization-units/tree' }),
       providesTags: [organizationUnitType.organizationUnit],
+      keepUnusedDataFor: 0,
     }),
     addOrganizationUnit: builder.mutation({
       query: ({ title, parentId }) => ({

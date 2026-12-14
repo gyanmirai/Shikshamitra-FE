@@ -14,14 +14,21 @@ audience: humans-and-agents
 | --- | --- | --- |
 | `/security/role` | Role management | Current caller needs `AbpIdentity.Roles.ManagePermissions` |
 | `/security/user` | User management | Current caller needs `AbpIdentity.Users.ManagePermissions` |
+| `/security/department` | Department administration, partial and hidden from navigation | Department controls require a successful tree response under the [backend tenant administrator rule](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/common/security/permission-consistency.md#server-enforcement). |
 
 The Security sidebar's Dashboard item is commented out in `src/constants/security-menu.ts`; its route and permission constants are retained. Role Management and User Management remain under Role And Permission.
+
+Department uses the authenticated organization-unit tree request to decide whether to mount its controls and assignment dialogs.
+Access denial shows the shared permission page, and a temporary failure offers retry.
+The separate standalone employee assignment form remains incomplete.
+Department administrators can use the existing role and user assignment drawer.
 
 The authenticated header does not mount the global academic year, board, and medium selector on `/security` or its descendant routes. This uses the same route-aware wrapper as Institute Setup. Other modules, including the separate `/security-guard` module, retain their existing selector behavior.
 
 Module Permission opens the original module, sub-module, and permission panels.
 Set Module Visibility opens the separate original visibility dialog.
-The user Academic Permission dialog remains separate and requires `ShikshaMitra.UserScope.Manage`.
+The user Academic Permission dialog remains separate and requires both `ShikshaMitra.UserScope.Manage` and `ShikshaMitra.UserScope.View`.
+Saving also requires `ShikshaMitra.UserScope.BulkAssign`.
 
 These controls do not authorize API calls.
 Existing page and module requirements remain in the authenticated shell.
