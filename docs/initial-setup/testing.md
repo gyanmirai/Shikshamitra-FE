@@ -26,6 +26,9 @@ Run commands from the frontend repository.
 | Hygiene | `git diff --check` |
 
 The browser suite covers saved-step reload, direct-link guards, completed login, permission-pending state, full configuration, extra classes/divisions, staff creation, working year, mobile exit/resume and concurrent editing.
+Recovery checks interrupt a profile confirmation before it reaches the fixture and fail the first reload after a conflict.
+They verify that Retry reissues the profile confirmation, and that a failed Reload reports the error and keeps local edits until Reload succeeds.
+The fixture also drops a committed staff response and verifies that an untouched retry restores exactly one account, preserves a more recent draft edit, and uses a different request ID if the administrator changes credentials.
 Scenario ownership is recorded in `tests/catalog/initial-setup.yaml`.
 The motion regression covers focused step headings, uninterrupted input, saved values across Back/next navigation and reduced-motion removal of section and progress transitions.
 Finish UI verification in the Codex in-app browser after automated checks.

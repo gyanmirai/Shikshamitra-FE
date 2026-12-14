@@ -112,6 +112,7 @@ export function AttendancePolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext 
     activeCalendars,
     canEditPolicy,
     canCreatePolicy,
+    canSetDefaultPolicy,
     closeDrawer,
     saveAttendance,
     getAttendanceNumericFieldProps,
@@ -164,15 +165,17 @@ export function AttendancePolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext 
           <DrawerSelectField
             label="Status"
             value={attendanceForm.status}
-            onChange={(event) =>
-              setAttendanceForm((current) => ({
-                ...current,
-                status: event.target.value as EditablePolicyStatus,
-                isDefault: event.target.value === 'active' ? current.isDefault : false,
-              }))
-            }
+            onChange={(event) => {
+              const status = event.target.value as EditablePolicyStatus;
+              setAttendanceForm((current) => {
+                if (status === 'draft' && current.isDefault && !canSetDefaultPolicy) return current;
+                return { ...current, status, isDefault: status === 'active' && current.isDefault };
+              });
+            }}
           >
-            <MenuItem value="draft">Draft</MenuItem>
+            <MenuItem value="draft" disabled={attendanceForm.isDefault && !canSetDefaultPolicy}>
+              Draft
+            </MenuItem>
             <MenuItem value="active">Active</MenuItem>
           </DrawerSelectField>
           <Box sx={{ gridColumn: { sm: 'span 2' } }}>
@@ -198,7 +201,7 @@ export function AttendancePolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext 
             label="Default policy"
             help="Applies to staff without an explicit staff or group assignment. Changing the calendar keeps this choice."
             checked={attendanceForm.isDefault}
-            disabled={attendanceForm.status !== 'active'}
+            disabled={!canSetDefaultPolicy || attendanceForm.status !== 'active'}
             onChange={(checked) =>
               setAttendanceForm((current) => ({ ...current, isDefault: checked }))
             }

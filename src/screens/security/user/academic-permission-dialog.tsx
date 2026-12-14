@@ -5,18 +5,20 @@ import type { AcademicYear } from 'src/types/school';
 
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
-import CustomDialog from 'src/components/customDialog';
+import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+import { hasGrantedPermission } from 'src/utils/permissions';
 import { useGetYearQuery } from 'src/redux/year/yearApi';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { Box, Alert, Button, MenuItem, TextField, Typography } from '@mui/material';
+import { Box, Alert, Button, MenuItem, TextField, Typography, DialogActions } from '@mui/material';
 
-import { AccessControlForm } from '../accessControl/access-control-form';
+import { getUserAccountLabel } from './user-record';
+import { ManualAcademicScopeForm } from './manual-academic-scope-form';
 
-type AcademicPermissionUser = { id: string; userName: string };
+import type { UserRecord } from './user-record';
 
 type AcademicPermissionDialogProps = {
   open: boolean;
-  user: AcademicPermissionUser | null;
+  user: UserRecord | null;
   onClose: () => void;
 };
 
@@ -28,19 +30,25 @@ export default function AcademicPermissionDialog({
   const currentYear = useSelector(
     (state: RootState) => state.globalState.currentYear
   ) as Partial<AcademicYear>;
+  const permissions = useSelector((state: RootState) => state.auth.permissions);
+  const canView =
+    hasGrantedPermission(permissions, 'ShikshaMitra.UserScope.Manage') &&
+    hasGrantedPermission(permissions, 'ShikshaMitra.UserScope.View');
+  const canEdit = canView && hasGrantedPermission(permissions, 'ShikshaMitra.UserScope.BulkAssign');
   const [yearOverride, setYearOverride] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const { data, isLoading, isError, refetch } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetYearQuery,
-    options: { skip: !open },
+    options: { skip: !open || !canView },
   });
   const years: AcademicYear[] = data?.items ?? [];
   const requestedYearId = yearOverride ?? currentYear?.id ?? '';
   const selectedYearId = years.some((year) => year.id === requestedYearId) ? requestedYearId : '';
 
   const changeYear = (yearId: string) => {
+    if (busy) return;
     if (dirty && !window.confirm('Discard unsaved academic permission changes and switch years?'))
       return;
     setDirty(false);
@@ -55,13 +63,18 @@ export default function AcademicPermissionDialog({
     <CustomDialog
       fullScreen
       title="Academic Permission"
-      titleInfo="Choose an academic year and select the academic areas this user can access. Changes apply only to the selected year."
+      titleInfo="Review or edit direct academic assignments for the selected year."
       open={open}
       handleClose={onClose}
       disableClose={busy}
       hasUnsavedChanges={dirty}
     >
-      {open && (
+      {open && !canView && (
+        <Alert severity="warning" sx={{ m: 2 }}>
+          Academic Permission is unavailable with your current access.
+        </Alert>
+      )}
+      {open && canView && (
         <>
           <Box
             sx={{
@@ -76,10 +89,10 @@ export default function AcademicPermissionDialog({
           >
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Typography variant="subtitle1" sx={{ overflowWrap: 'anywhere' }}>
-                {user?.userName}
+                {user && getUserAccountLabel(user)}
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                Manage academic access for the selected year.
+                Direct assignments for the selected year
               </Typography>
             </Box>
             <TextField
@@ -123,15 +136,36 @@ export default function AcademicPermissionDialog({
               assigning access.
             </Alert>
           )}
-          <AccessControlForm
-            key={`${user?.id}:${selectedYearId}`}
-            user={user}
-            academicYearId={selectedYearId}
-            handleClose={onClose}
-            onCancel={cancel}
-            onBusyChange={setBusy}
-            onDirtyChange={setDirty}
-          />
+          {user && selectedYearId && !isError ? (
+            <ManualAcademicScopeForm
+              key={`${user.id}:${selectedYearId}`}
+              userId={user.id}
+              academicYearId={selectedYearId}
+              canEdit={canEdit}
+              onSave={onClose}
+              onCancel={cancel}
+              onBusyChange={setBusy}
+              onDirtyChange={setDirty}
+            />
+          ) : (
+            <>
+              <DialogScrollContent>
+                <Typography variant="body2" color="text.secondary">
+                  Choose an academic year to load this user’s direct assignments.
+                </Typography>
+              </DialogScrollContent>
+              <DialogActions>
+                <Button size="small" variant="outlined" onClick={cancel}>
+                  Close
+                </Button>
+                {canEdit && (
+                  <Button size="small" variant="contained" disabled>
+                    Submit
+                  </Button>
+                )}
+              </DialogActions>
+            </>
+          )}
         </>
       )}
     </CustomDialog>

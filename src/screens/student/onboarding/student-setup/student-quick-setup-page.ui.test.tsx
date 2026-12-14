@@ -12,10 +12,12 @@ const mocks = vi.hoisted(() => ({
   academicLoading: false,
   academicBusy: false,
   academicDirty: true,
+  grFormatError: undefined as string | undefined,
   feeLoading: false,
   readError: false,
   permissionDenied: false,
   documentsBlocked: false,
+  originalsPending: false,
   documentStageBlockers: [] as string[],
   saveAcademic: vi.fn(),
   saveFees: vi.fn(),
@@ -119,6 +121,8 @@ vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
           {
             status: mocks.documentsBlocked ? 'rejected' : 'accepted',
             isRequired: true,
+            collectionMode: 'upload',
+            physicalOriginalRequired: mocks.originalsPending,
             blockers: [],
           },
         ],
@@ -133,6 +137,7 @@ vi.mock('./use-student-quick-setup-academic', () => ({
     busy: mocks.academicBusy,
     loading: mocks.academicLoading,
     dirty: mocks.academicDirty,
+    grFormatError: mocks.grFormatError,
     readError: mocks.readError,
     permissionDenied: mocks.permissionDenied,
     retry: vi.fn(),
@@ -320,6 +325,19 @@ describe('single-student setup page', () => {
     );
     expect(mocks.activate).not.toHaveBeenCalled();
   });
+
+  it('explains and retains separate physical-original follow-ups across activation', async () => {
+    mocks.originalsPending = true;
+    renderPage();
+
+    expect(screen.getByText('1 original pending')).toBeVisible();
+    expect(screen.getByText('Separate original checks can be completed here after activation.'))
+      .toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Save & Activate' }));
+
+    expect(await screen.findByText('Student active')).toBeVisible();
+    expect(screen.getByText('1 original pending')).toBeVisible();
+  });
   it.each([
     'This document verification stage is read-only.',
     'Documents can be prepared now. Continue admission from the current journey stage.',
@@ -383,6 +401,7 @@ describe('single-student setup page', () => {
   });
   beforeEach(() => {
     mocks.documentsBlocked = false;
+    mocks.originalsPending = false;
     mocks.documentStageBlockers = [];
     mocks.feeLoading = false;
     mocks.readError = false;
@@ -392,6 +411,7 @@ describe('single-student setup page', () => {
     mocks.academicLoading = false;
     mocks.academicBusy = false;
     mocks.academicDirty = true;
+    mocks.grFormatError = undefined;
     mocks.deliverySent = false;
     mocks.events = [];
     mocks.credentialSelection = { selectedCount: 0, canSend: false };
@@ -422,6 +442,15 @@ describe('single-student setup page', () => {
         return mocks.current;
       },
     }));
+  });
+
+  it('blocks both save actions while the manual GR format is invalid', () => {
+    mocks.grFormatError = 'Enter a GR number in the published format.';
+    renderPage();
+
+    expect(screen.getByRole('button', { name: 'Save for Later' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save & Activate' })).toBeDisabled();
+    expect(mocks.saveAcademic).not.toHaveBeenCalled();
   });
 
   it('shows active enrollment and onboarding attention as separate statuses', () => {

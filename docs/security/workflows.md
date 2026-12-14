@@ -63,6 +63,22 @@ It defaults to All Roles and lists the available roles alphabetically, excluding
 Changing the role returns to page one and keeps the current search.
 Columns can hide or show the Role column independently of the dropdown.
 
+## Edit direct academic assignments
+
+Open Academic Permission from a user row and choose an academic year.
+The tree displays direct assignments for that year.
+Reporting, role, and system-derived access are never copied into the draft.
+Users with View and Manage can open the dialog, and Bulk Assign is required to edit.
+
+Changes replace the user's direct assignments for the selected year.
+Submit is disabled until the assignments change.
+A full-year assignment persists as a wildcard, and removing it leaves independently assigned paths intact.
+The hierarchy only shows academic areas visible to the caller.
+The dialog blocks narrowing a stored wildcard when doing so would require splitting it across a potentially incomplete hierarchy.
+
+A concurrent change keeps the draft visible and blocks Save.
+Reload assignments asks before discarding the draft and then loads the latest assignments.
+
 ## Delete a role
 
 Role Management opens the shared `ConfirmDialog` through `role-delete-dialog.tsx`.

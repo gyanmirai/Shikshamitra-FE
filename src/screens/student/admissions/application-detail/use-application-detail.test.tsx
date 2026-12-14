@@ -447,6 +447,11 @@ describe('application answer validation timing', () => {
     const { result } = renderHook(() => useApplicationDetail('application'));
     await act(async () => expect(await result.current.save()).toBe(true));
     expect(requests.update).not.toHaveBeenCalled();
+    expect(toast.info).toHaveBeenCalledWith({ message: 'No changes to save' });
+    toast.info.mockClear();
+    await act(async () => expect(await result.current.save('next')).toBe(true));
+    expect(toast.info).not.toHaveBeenCalled();
+    expect(requests.update).not.toHaveBeenCalled();
     await act(async () => result.current.setFieldValue('FirstName', 'Typed student'));
     requests.update.mockReturnValue({
       unwrap: async () => {
@@ -456,6 +461,78 @@ describe('application answer validation timing', () => {
     await act(async () => expect(await result.current.save()).toBe(false));
     expect(result.current.currentValues.FirstName).toBe('Typed student');
     expect(result.current.hasUnsavedAnswers).toBe(true);
+  });
+
+  it('blocks a draft save with invalid populated answers and keeps required blanks optional', async () => {
+    context.formOverride = {
+      academicYearStartDate: '2026-04-01',
+      minimumAgeYears: 9,
+      values: [],
+      definition: {
+        sections: [
+          {
+            id: 'student',
+            fields: [
+              { code: 'NAME', label: 'First name', fieldType: 0, required: true },
+              {
+                code: 'BIRTH',
+                label: 'Date of birth',
+                fieldType: 5,
+                bindingType: 0,
+                bindingKey: 'Applicant.DateOfBirth',
+                required: true,
+              },
+            ],
+          },
+          {
+            id: 'emergency',
+            fields: [
+              { code: 'PHONE', label: 'Emergency contact number', fieldType: 4, required: true },
+              { code: 'EMAIL', label: 'Emergency email', fieldType: 3, required: false },
+              { code: 'DATE', label: 'Emergency contact date', fieldType: 5, required: false },
+            ],
+          },
+        ],
+      },
+    };
+    const { result } = renderHook(() => useApplicationDetail('application'));
+    await act(async () => {
+      await result.current.setFieldValue('PHONE', '123');
+      await result.current.setFieldValue('EMAIL', 'invalid.email');
+      await result.current.setFieldValue('DATE', 'not-a-date');
+      await result.current.setFieldValue('BIRTH', '2018-04-01');
+    });
+
+    await act(async () => expect(await result.current.save()).toBe(false));
+    expect(requests.update).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(result.current.currentValues.PHONE).toBe('123');
+    expect(result.current.fieldErrors).toEqual({
+      PHONE: 'Emergency contact number must be a valid phone number.',
+      EMAIL: 'Emergency email must be a valid email address.',
+      DATE: 'Emergency contact date must be a valid date.',
+      BIRTH: 'The student must be at least 9 years old on 01/04/2026.',
+    });
+
+    await act(async () => {
+      await result.current.setFieldValue('PHONE', '9876543210');
+      await result.current.setFieldValue('EMAIL', ' CONTACT@EXAMPLE.COM ');
+      await result.current.setFieldValue('DATE', '2026-03-31');
+      await result.current.setFieldValue('BIRTH', '');
+    });
+    await act(async () => expect(await result.current.save()).toBe(true));
+    expect(requests.update).toHaveBeenCalledOnce();
+    expect(requests.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        values: expect.arrayContaining([
+          { fieldCode: 'PHONE', valueJson: '"9876543210"' },
+          { fieldCode: 'EMAIL', valueJson: '"contact@example.com"' },
+          { fieldCode: 'BIRTH', valueJson: '""' },
+        ]),
+      })
+    );
+    act(() => expect(result.current.validateStep('student')).toBe(false));
+    expect(result.current.fieldErrors.BIRTH).toBe('Date of birth is required.');
   });
 
   it('prevents two saves from posting the same projected values while the first save is pending', async () => {

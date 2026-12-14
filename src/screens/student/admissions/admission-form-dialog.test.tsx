@@ -9,7 +9,7 @@ import { vi, it, expect } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, within, waitFor } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
 
 import { AdmissionFormDialog } from './admission-form-dialog';
@@ -79,53 +79,56 @@ async function clickContinue(user: { click: (element: HTMLElement) => Promise<vo
 it.each([
   { purpose: 0, title: 'Edit Inquiry Form' },
   { purpose: 1, title: 'Edit Registration Form' },
-] as const)('opens $title in the full-screen editor while details load', async ({ purpose, title }) => {
-  const user = userEvent.setup();
-  const onClose = vi.fn();
-  const props = {
-    editingId: 'form',
-    initialPurpose: purpose,
-    saving: false,
-    onClose,
-    onSave: vi.fn(),
-    onPublishNow: vi.fn(),
-  };
-  const theme = createTheme(defaultSettings);
-  const { rerender } = render(
-    <ThemeProvider theme={theme}>
-      <AdmissionFormDialog open {...props} />
-    </ThemeProvider>
-  );
+] as const)(
+  'opens $title in the full-screen editor while details load',
+  async ({ purpose, title }) => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const props = {
+      editingId: 'form',
+      initialPurpose: purpose,
+      saving: false,
+      onClose,
+      onSave: vi.fn(),
+      onPublishNow: vi.fn(),
+    };
+    const theme = createTheme(defaultSettings);
+    const { rerender } = render(
+      <ThemeProvider theme={theme}>
+        <AdmissionFormDialog open {...props} />
+      </ThemeProvider>
+    );
 
-  const editor = screen.getByRole('dialog', { name: title });
-  expect(editor).toHaveClass('MuiDialog-paperFullScreen');
-  expect(screen.getByRole('status', { name: 'Loading form details' })).toHaveAttribute(
-    'aria-busy',
-    'true'
-  );
-  expect(editor.querySelector('.MuiSkeleton-rounded')).toBeInTheDocument();
-  expect(screen.queryByRole('textbox', { name: 'Form Name *' })).not.toBeInTheDocument();
-  await user.click(screen.getByRole('button', { name: 'close' }));
-  expect(onClose).toHaveBeenCalledOnce();
+    const editor = screen.getByRole('dialog', { name: title });
+    expect(editor).toHaveClass('MuiDialog-paperFullScreen');
+    expect(screen.getByRole('status', { name: 'Loading form details' })).toHaveAttribute(
+      'aria-busy',
+      'true'
+    );
+    expect(editor.querySelector('.MuiSkeleton-rounded')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Form Name *' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'close' }));
+    expect(onClose).toHaveBeenCalledOnce();
 
-  const editing = {
-    ...getBlankAdmissionFormInitialValues(purpose),
-    id: 'form',
-    name: 'Latest form',
-    version: 1,
-    status: 0,
-    concurrencyStamp: 'fresh',
-  } as AdmissionForm;
-  rerender(
-    <ThemeProvider theme={theme}>
-      <AdmissionFormDialog open editing={editing} {...props} />
-    </ThemeProvider>
-  );
+    const editing = {
+      ...getBlankAdmissionFormInitialValues(purpose),
+      id: 'form',
+      name: 'Latest form',
+      version: 1,
+      status: 0,
+      concurrencyStamp: 'fresh',
+    } as AdmissionForm;
+    rerender(
+      <ThemeProvider theme={theme}>
+        <AdmissionFormDialog open editing={editing} {...props} />
+      </ThemeProvider>
+    );
 
-  expect(screen.getByRole('dialog', { name: title })).toHaveClass('MuiDialog-paperFullScreen');
-  expect(screen.queryByRole('status', { name: 'Loading form details' })).not.toBeInTheDocument();
-  expect(screen.getByRole('textbox', { name: 'Form Name *' })).toHaveValue('Latest form');
-});
+    expect(screen.getByRole('dialog', { name: title })).toHaveClass('MuiDialog-paperFullScreen');
+    expect(screen.queryByRole('status', { name: 'Loading form details' })).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Form Name *' })).toHaveValue('Latest form');
+  }
+);
 
 it('keeps the form draft on Keep editing and discards only after an explicit styled decision', async () => {
   const user = userEvent.setup();
@@ -181,6 +184,42 @@ it('shows duplicate-name guidance on Form details and blocks continuing or savin
   expect(screen.queryByText('This form name is already in use.')).not.toBeInTheDocument();
 });
 
+it('explains both required language fields after clearing and focuses Applicant Languages on Continue', async () => {
+  const user = userEvent.setup({ delay: null });
+  render(
+    <ThemeProvider theme={createTheme(defaultSettings)}>
+      <AdmissionFormDialog
+        open
+        initialPurpose={0}
+        saving={false}
+        onClose={vi.fn()}
+        onSave={vi.fn()}
+        onPublishNow={vi.fn()}
+      />
+    </ThemeProvider>
+  );
+
+  const languages = screen.getByRole('combobox', { name: 'Applicant Languages *' });
+  const defaultLanguage = screen.getByRole('combobox', { name: /Default Language/ });
+  await user.click(screen.getByRole('textbox', { name: 'Form Name *' }));
+  await user.paste('Language test form');
+  await user.click(screen.getByRole('button', { name: 'English' }).querySelector('svg')!);
+  await waitFor(() =>
+    expect(languages).toHaveAccessibleDescription('Choose at least one language')
+  );
+  expect(defaultLanguage).toHaveAccessibleDescription('Choose the default language');
+  await clickContinue(user);
+  await waitFor(() => expect(languages).toHaveFocus());
+  expect(screen.queryByRole('heading', { name: 'Build fields' })).not.toBeInTheDocument();
+
+  await user.click(languages);
+  await user.click(await screen.findByRole('option', { name: 'Gujarati' }));
+  await user.keyboard('{Escape}');
+  expect(defaultLanguage).toHaveTextContent('Gujarati');
+  await clickContinue(user);
+  expect(await screen.findByRole('heading', { name: 'Build fields' })).toBeVisible();
+}, 45000);
+
 it.each([
   { purpose: 0 as const, type: 'Inquiry' },
   { purpose: 1 as const, type: 'Registration' },
@@ -232,7 +271,7 @@ it.each([
   { purpose: 0 as const, type: 'Inquiry' },
   { purpose: 1 as const, type: 'Registration' },
 ])(
-  'keeps the selected $type type and heading through all steps and submission',
+  'keeps the selected $type type and confirms the publication impact before saving',
   async ({ purpose, type }) => {
     const user = userEvent.setup();
     const onPublishNow = vi.fn().mockResolvedValue(undefined);
@@ -283,10 +322,26 @@ it.each([
       ).not.toBeInTheDocument();
     }
     await user.click(screen.getByRole('button', { name: 'Publish' }));
+    const confirmation = await screen.findByRole('dialog', { name: 'Publish Form?' });
+    expect(within(confirmation).getByText(`New ${type} form`)).toBeVisible();
+    expect(confirmation).toHaveAccessibleDescription(
+      /version 1 will become available for new admission offerings/i
+    );
+    expect(onPublishNow).not.toHaveBeenCalled();
+    await user.click(within(confirmation).getByRole('button', { name: 'Cancel' }));
+    expect(onPublishNow).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Publish' }));
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Publish Form?' })).getByRole('button', {
+        name: 'Publish',
+      })
+    );
     await waitFor(() =>
       expect(onPublishNow).toHaveBeenCalledWith(expect.objectContaining({ purpose }))
     );
-  }
+    expect(onPublishNow).toHaveBeenCalledOnce();
+  },
+  45000
 );
 
 it('restores print choices on reopen, retains them across Back and saves the changed draft', async () => {

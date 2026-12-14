@@ -13,6 +13,7 @@ export default function DraftPostingQueue() {
         action={<FinanceInsights
           title="Posting Exception Insights"
           description="Readiness of the accounting exception queue."
+          showDescriptionInBody={false}
           guidance="Posting exception counts will be available once automatic journals are implemented."
         />}
 

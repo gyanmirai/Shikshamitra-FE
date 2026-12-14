@@ -32,6 +32,7 @@ import {
 
 import { getAdmissionFormAccess } from '../../form-access';
 import { changeNewFormInheritance } from '../inquiry-default-fields';
+import { getRegistrationStudentNameIssue } from '../../admission-inquiry-field-bindings';
 import {
   getInheritedFields,
   approveInquirySource,
@@ -50,6 +51,7 @@ type ContextValue = {
   previewBaseSectionIds?: readonly string[];
   loading: boolean;
   failed: boolean;
+  blockReason?: string;
   sourceLoading: boolean;
   sourceFailed: boolean;
   initializingSources: boolean;
@@ -84,7 +86,7 @@ type Props = {
   editingId?: string;
   active: boolean;
   children: ReactNode;
-  onReadinessChange?: (ready: boolean) => void;
+  onReadinessChange?: (ready: boolean, reason?: string) => void;
 };
 
 export function FormInheritanceProvider({
@@ -111,6 +113,7 @@ export function FormInheritanceProvider({
       selectSource: () => undefined,
       loading: false,
       failed: false,
+      blockReason: enabled && active ? 'Checking the saved Inquiry questions…' : undefined,
       sourceLoading: false,
       sourceFailed: false,
       initializingSources: enabled && active,
@@ -222,18 +225,21 @@ const EnabledInheritanceController = memo(
     const approved = Boolean(
       formik.values.inheritance?.sources.some((item) => item.inquiryFormDefinitionId === sourceId)
     );
-    const ready = Boolean(
-      sourceId &&
-      approved &&
-      !loading &&
-      !failed &&
-      previewKey === valuesKey &&
-      preview?.isValid &&
-      preview.inquiryFormDefinitionId === sourceId
+    const currentPreview = preview?.inquiryFormDefinitionId === sourceId ? preview : undefined;
+    const checking = Boolean(sourceId && !failed && (loading || previewKey !== valuesKey || !currentPreview));
+    let blockReason: string | undefined;
+    if (!sourceId) blockReason = 'Choose and approve an Inquiry form to reuse its questions.';
+    else if (failed) blockReason = 'Inquiry questions could not be checked. Retry the compatibility check.';
+    else if (checking) blockReason = 'Checking the Inquiry questions. Continue when the check finishes.';
+    else if (!currentPreview?.isValid) blockReason = 'Resolve the Inquiry compatibility issues before continuing.';
+    else if (!approved) blockReason = 'Review and approve the inquiry questions to continue.';
+    else blockReason = getRegistrationStudentNameIssue(
+      getInheritancePreviewValues(formik.values, currentPreview.definition)
     );
     useEffect(() => {
-      onReadinessChange?.(ready);
-    }, [onReadinessChange, ready]);
+      if (blockReason) onReadinessChange?.(false, blockReason);
+      else onReadinessChange?.(true);
+    }, [onReadinessChange, blockReason]);
     useEffect(() => {
       const ticket = sequence.current + 1;
       sequence.current = ticket;
@@ -243,17 +249,18 @@ const EnabledInheritanceController = memo(
         return undefined;
       }
       setLoading(true);
+      let request: ReturnType<typeof loadPreview> | undefined;
       const timer = setTimeout(() => {
         const draft = approveInquirySource(
           JSON.parse(valuesKey) as CreateUpdateAdmissionForm,
           sourceId
         );
-        loadPreview({
+        request = loadPreview({
           inquiryFormDefinitionId: sourceId,
           registrationFormDefinitionId: editingId,
           draft,
-        })
-          .unwrap()
+        });
+        request.unwrap()
           .then((result) => {
             if (ticket === sequence.current) {
               setPreview(result);
@@ -305,6 +312,7 @@ const EnabledInheritanceController = memo(
       return () => {
         clearTimeout(timer);
         if (sequence.current === ticket) sequence.current += 1;
+        request?.abort?.();
       };
     }, [dismissCompatibilityWarning, editingId, loadPreview, sourceId, valuesKey, revision]);
     const fetchSources = useCallback(
@@ -344,11 +352,12 @@ const EnabledInheritanceController = memo(
           setSelectedIdentity(null);
         },
         source: canViewSources ? source.currentData : undefined,
-        preview: preview?.inquiryFormDefinitionId === sourceId ? preview : undefined,
+        preview: currentPreview,
         previewBaseSectionIds:
-          preview?.inquiryFormDefinitionId === sourceId ? previewBaseSectionIds : undefined,
-        loading: loading || Boolean(sourceId && !failed && previewKey !== valuesKey),
+          currentPreview ? previewBaseSectionIds : undefined,
+        loading: checking,
         failed,
+        blockReason,
         sourceLoading: canViewSources && source.isLoading,
         sourceFailed: canViewSources && source.isError,
         initializingSources: false,
@@ -398,9 +407,12 @@ const EnabledInheritanceController = memo(
         source.isLoading,
         source.isError,
         preview,
+        currentPreview,
         previewBaseSectionIds,
         loading,
+        checking,
         failed,
+        blockReason,
         previewKey,
         valuesKey,
         canViewSources,

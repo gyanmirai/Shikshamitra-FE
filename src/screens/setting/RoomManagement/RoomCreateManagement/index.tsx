@@ -1,15 +1,19 @@
 'use client';
 
+import type { RootState } from 'src/redux/store';
+
 import { useState } from 'react';
 import { LoadingButton } from '@mui/lab';
 import { Add } from '@mui/icons-material';
+import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { Box, Stack, Button } from '@mui/material';
 import { useBoolean } from 'src/hooks/use-boolean';
+import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import { instituteSetupPaths } from 'src/constants/institute-setup';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { instituteSetupPaths, roomManagementActions } from 'src/constants/institute-setup';
 import { InstituteFieldFormattingPopover } from 'src/components/institute-field-formatting/institute-field-formatting-popover';
 
 import RoomTable from './components/roomTable';
@@ -19,12 +23,19 @@ import { useRoomDeletion } from './hooks/use-room-deletion';
 import type { IRoom } from './types';
 
 export default function RoomCreateManagement() {
+  const permissions = useSelector((state: RootState) => state.auth.permissions);
+  const canWrite = hasGrantedPermission(permissions, roomManagementActions.add);
+  const canDelete = hasGrantedPermission(permissions, roomManagementActions.delete);
   const form = useBoolean();
   const deletion = useRoomDeletion();
   const [selectedRoom, setSelectedRoom] = useState<IRoom | null>(null);
   const handleClose = () => {
     form.onFalse();
     setSelectedRoom(null);
+  };
+  const editRoom = (room: IRoom) => {
+    setSelectedRoom(room);
+    form.onTrue();
   };
   return (
     <Box
@@ -46,32 +57,33 @@ export default function RoomCreateManagement() {
           { name: 'Rooms' },
         ]}
         action={
-          <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
-            <InstituteFieldFormattingPopover scope="rooms" />
-            <Button
-              variant="contained"
-              onClick={form.onTrue}
-              startIcon={<Add />}
-              size="small"
-              sx={{
-                width: '130px',
-              }}
-            >
-              Add room
-            </Button>
-          </Stack>
+          canWrite && (
+            <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
+              <InstituteFieldFormattingPopover scope="rooms" />
+              <Button
+                variant="contained"
+                onClick={form.onTrue}
+                startIcon={<Add />}
+                size="small"
+                sx={{
+                  width: '130px',
+                }}
+              >
+                Add room
+              </Button>
+            </Stack>
+          )
         }
       />
-      {form.value && <RoomForm open={form} onClose={handleClose} editData={selectedRoom} />}
+      {canWrite && form.value && (
+        <RoomForm open={form} onClose={handleClose} editData={selectedRoom} />
+      )}
       <RoomTable
-        onDelete={deletion.requestDelete}
-        onEdit={(room) => {
-          setSelectedRoom(room);
-          form.onTrue();
-        }}
+        onDelete={canDelete ? deletion.requestDelete : undefined}
+        onEdit={canWrite ? editRoom : undefined}
       />
       <ConfirmDialog
-        open={Boolean(deletion.selection)}
+        open={canDelete && Boolean(deletion.selection)}
         disableBackdropClick
         onClose={deletion.close}
         title="Delete Room?"

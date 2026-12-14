@@ -10,6 +10,7 @@ import { varAlpha } from 'src/theme/styles';
 import { Label } from 'src/components/label';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Box, Card, Stack, Typography } from '@mui/material';
+import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import { durationHours } from 'src/screens/hr/utils/table-values';
 import CustomizableTable from 'src/components/customizabaleTable';
 import {
@@ -25,6 +26,9 @@ import {
 type EmployeeAttendanceHistoryProps = {
   employeeId?: string;
 };
+
+// A 90-day span can return 91 dates because both endpoints are included.
+const MAX_ATTENDANCE_HISTORY_ROWS = 91;
 
 const getStatusColor = (status: number | string): LabelColor => {
   const statusLabel = getAttendanceTrackingStatusLabel(Number(status));
@@ -77,6 +81,7 @@ const EmployeeAttendanceHistory = ({ employeeId }: EmployeeAttendanceHistoryProp
       startDate: startDate?.format('DD/MM/YYYY') || '',
       endDate: endDate?.format('DD/MM/YYYY') || '',
       academicYearId: currentYear?.id,
+      pageSize: MAX_ATTENDANCE_HISTORY_ROWS,
     },
     {
       skip: !employeeId || !startDate || !endDate,
@@ -84,6 +89,7 @@ const EmployeeAttendanceHistory = ({ employeeId }: EmployeeAttendanceHistoryProp
   );
 
   const attendanceItems = data?.items || [];
+  const hasIncompleteHistory = Boolean(data && attendanceItems.length !== data.totalCount);
   const summary = data?.attendanceSummary || {};
 
   const columns = useMemo<IColumn[]>(
@@ -173,10 +179,16 @@ const EmployeeAttendanceHistory = ({ employeeId }: EmployeeAttendanceHistoryProp
         ))}
       </Box>
 
+      {hasIncompleteHistory && (
+        <HrNotice severity="warning">
+          Some attendance records are missing. Select a shorter date range to export the complete
+          history.
+        </HrNotice>
+      )}
       <CustomizableTable
         variant="embedded"
         showColumns
-        showExport
+        showExport={Boolean(data) && !hasIncompleteHistory}
         showFullScreen
         exportScope="all"
         tableId="employee-attendance-history"

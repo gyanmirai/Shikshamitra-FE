@@ -14,6 +14,7 @@ import { SavedAdmissionFormValidationError } from '../form-publish-validation';
 import { UnchangedAdmissionFormError } from '../../form-list/form-validation-errors';
 import { getNewAdmissionFormInitialValues } from '../admission-form-template-catalog';
 import { getAdmissionWizardSteps, getAdmissionWizardSchema } from '../form-wizard-model';
+import { publicInquiryValidationJson } from '../../admission-validation-message';
 import { getInquiryFormConfigurationIssues } from '../../admission-inquiry-field-bindings';
 import { getAdmissionFormInitialValues, getAdmissionFormPrintSettings } from '../form-dialog-model';
 
@@ -26,14 +27,8 @@ type Props = {
   onSave: (value: CreateUpdateAdmissionForm) => Promise<void>;
   onPublishNow: (value: CreateUpdateAdmissionForm) => Promise<void>;
   canContinue?: () => boolean;
+  getInheritanceBlockReason?: () => string | undefined;
 };
-
-function showInquiryApprovalWarning() {
-  shikshaMitraToast.warning({
-    message: 'Review and approve the inquiry questions to continue.',
-    compact: true,
-  });
-}
 
 export function useAdmissionFormWizard({
   editing,
@@ -42,7 +37,14 @@ export function useAdmissionFormWizard({
   onSave,
   onPublishNow,
   canContinue,
+  getInheritanceBlockReason,
 }: Props) {
+  const showInquiryApprovalWarning = () => {
+    shikshaMitraToast.warning({
+      message: getInheritanceBlockReason?.() ?? 'Review and approve the inquiry questions to continue.',
+      compact: true,
+    });
+  };
   const [activeStep, setActiveStep] = useState(0);
   const [publishIssueTarget, setPublishIssueTarget] = useState<BuilderIssueTarget>();
   const [publishBlock, setPublishBlock] = useState<{
@@ -74,6 +76,16 @@ export function useAdmissionFormWizard({
         code: editing?.code ?? '',
         inheritance: values.purpose === 1 ? values.inheritance : undefined,
         printSettings: getAdmissionFormPrintSettings(values.printSettings),
+        sections:
+          values.purpose === 0
+            ? values.sections.map((section) => ({
+                ...section,
+                fields: section.fields.map((field) => ({
+                  ...field,
+                  validationJson: publicInquiryValidationJson(field, values.defaultLanguage),
+                })),
+              }))
+            : values.sections,
       });
       formik.resetForm();
       onClose();

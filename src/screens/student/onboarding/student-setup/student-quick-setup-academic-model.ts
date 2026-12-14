@@ -90,6 +90,29 @@ export const quickAcademicSeries = (
       (candidate.maximumSequence == null || candidate.nextSequence <= candidate.maximumSequence)
   );
 
+export function getQuickGrSeries(series: StudentIdentifierSeries[], selectedId: string) {
+  if (selectedId) return series.find(({ id }) => id === selectedId);
+  return series.length === 1 ? series[0] : undefined;
+}
+
+export function getQuickGrFormatError(series: StudentIdentifierSeries, value: string) {
+  const { prefix, suffix, padding, nextPreview } = series;
+  const digits = value.slice(prefix.length, value.length - suffix.length);
+  const sequence = digits.replace(/^0+(?=\d)/, '');
+  // The server compares the formatted Int64 sequence. Padding is a minimum width.
+  const maxSequence = '9223372036854775807';
+  const followsFormat =
+    value.startsWith(prefix) &&
+    value.endsWith(suffix) &&
+    /^[0-9]+$/.test(digits) &&
+    sequence.length <= maxSequence.length &&
+    (sequence.length < maxSequence.length || sequence <= maxSequence) &&
+    digits === sequence.padStart(padding, '0');
+  return followsFormat
+    ? undefined
+    : `Enter a GR number in the format shown, for example ${nextPreview}.`;
+}
+
 const checkCase = (current: StudentOnboardingCase, baseline: StudentOnboardingCase) => {
   if (
     current.id !== baseline.id ||
@@ -194,11 +217,7 @@ export async function saveQuickAcademic({
       if (current.grNumber && !values.grReason.trim())
         throw new Error('Explain why this number needs to change.');
       const available = quickAcademicSeries(await services.getSeries(current.id), current);
-      const series = values.numberSeriesId
-        ? available.find((item) => item.id === values.numberSeriesId)
-        : available.length === 1
-          ? available[0]
-          : undefined;
+      const series = getQuickGrSeries(available, values.numberSeriesId);
       if (!series)
         throw new Error(
           available.length

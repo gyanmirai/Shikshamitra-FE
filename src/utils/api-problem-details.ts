@@ -122,8 +122,6 @@ const KNOWN_ERROR_MESSAGES: Record<string, string> = {
   'Finance:PaymentTerm:000039':
     'These template options cannot produce a valid schedule for the selected board period. Review the installment count and date rules, then try again.',
   'Finance:Concession:030004': 'Select and review due-fee allocations before approval.',
-  'Finance:Concession:010030':
-    'The paid fee has no settled receipt available for an automatic refund. Review its payment before approving the concession.',
   'Finance:Concession:010031':
     'Close or reverse the linked refund requests before fully reversing this concession.',
   'Academic:Timetable:020004':

@@ -34,7 +34,11 @@ export async function collectReportHistory(
       throw new Error(
         `The export exceeds ${limit.toLocaleString()} rows. Narrow the filters${request.format === 'pdf' ? ' or use Excel' : ''}.`
       );
-    if (page.totalCount !== total || (rows.length < total && !page.items.length))
+    if (
+      page.totalCount !== total ||
+      rows.length + page.items.length > total ||
+      (rows.length < total && !page.items.length)
+    )
       throw new Error('Report history changed during export. Export again for a complete result.');
     page.items.forEach((row) => {
       if (ids.has(row.id))

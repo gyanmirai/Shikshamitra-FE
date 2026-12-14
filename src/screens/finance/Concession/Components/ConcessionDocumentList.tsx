@@ -248,32 +248,12 @@ const ConcessionDocumentList: React.FC<IConcessionDocumentListProps> = ({
                       label={`${doc.documentName} requirements`}
                     />
                   </Stack>
-                  <UploadButton
-                    sx={{ gridColumn: 2, gridRow: 1, justifySelf: 'end' }}
-                    size="small"
-                    variant="outlined"
-                    accept={getFileAccept(doc)}
-                    onChange={(event) => handleFileChange(event, docId)}
-                    loading={uploadingDocId === docId}
-                    startIcon={<Iconify icon={GlobalIcons.upload} />}
-                    disabled={!canUpload || isUploading || Boolean(uploadingDocId)}
-                    aria-label={`${submitted?.url ? 'Replace' : 'Upload'} ${doc.documentName}`}
-                    aria-describedby={fileError ? errorId : undefined}
-                    fileInputProps={{
-                      'aria-label': `Choose ${doc.documentName} file`,
-                      'aria-required': Boolean(doc.isRequired),
-                      'aria-invalid': Boolean(fileError),
-                      'aria-describedby': fileError ? errorId : undefined,
-                    }}
-                  >
-                    {submitted?.url ? 'Replace' : 'Upload'}
-                  </UploadButton>
-                  {submitted?.url ? (
+                  {submitted?.url && (
                     <Stack
                       direction="row"
                       alignItems="center"
                       gap={1}
-                      sx={{ gridColumn: '1 / -1', minWidth: 0 }}
+                      sx={{ gridColumn: 1, gridRow: 2, minWidth: 0 }}
                     >
                       <FileThumbnail
                         file={submitted.fileName || doc.documentName}
@@ -286,41 +266,70 @@ const ConcessionDocumentList: React.FC<IConcessionDocumentListProps> = ({
                       >
                         {submitted.fileName || 'Document attached'}
                       </Typography>
-                      <Stack direction="row" gap={0.5} sx={{ flexShrink: 0 }}>
-                        {canView && (
-                          <Tooltip title={`Preview ${doc.documentName}`}>
-                            <IconButton
-                              size="small"
-                              aria-label={`Preview ${doc.documentName}`}
-                              onClick={() =>
-                                setPreviewDoc({
-                                  url: submitted.url,
-                                  name: submitted.fileName || submitted.documentName,
-                                })
-                              }
-                            >
-                              <Iconify icon={GlobalIcons.eye} width={18} />
-                            </IconButton>
-                          </Tooltip>
-                        )}
-                        {canUpload && (
-                          <Tooltip title={`Remove ${doc.documentName}`}>
-                            <span>
-                              <IconButton
-                                size="small"
-                                color="error"
-                                disabled={isUploading || Boolean(uploadingDocId)}
-                                onClick={() => handleRemove(docId)}
-                                aria-label={`Remove ${doc.documentName}`}
-                              >
-                                <Iconify icon={GlobalIcons.delete} width={18} />
-                              </IconButton>
-                            </span>
-                          </Tooltip>
-                        )}
-                      </Stack>
                     </Stack>
-                  ) : (
+                  )}
+                  <Stack
+                    direction="row"
+                    alignItems="center"
+                    gap={0.5}
+                    sx={{
+                      gridColumn: 2,
+                      gridRow: submitted?.url ? '1 / span 2' : 1,
+                      justifySelf: 'end',
+                    }}
+                  >
+                    <UploadButton
+                      size="small"
+                      variant="outlined"
+                      accept={getFileAccept(doc)}
+                      onChange={(event) => handleFileChange(event, docId)}
+                      loading={uploadingDocId === docId}
+                      startIcon={<Iconify icon={GlobalIcons.upload} />}
+                      disabled={!canUpload || isUploading || Boolean(uploadingDocId)}
+                      aria-label={`${submitted?.url ? 'Replace' : 'Upload'} ${doc.documentName}`}
+                      aria-describedby={fileError ? errorId : undefined}
+                      fileInputProps={{
+                        'aria-label': `Choose ${doc.documentName} file`,
+                        'aria-required': Boolean(doc.isRequired),
+                        'aria-invalid': Boolean(fileError),
+                        'aria-describedby': fileError ? errorId : undefined,
+                      }}
+                    >
+                      {submitted?.url ? 'Replace' : 'Upload'}
+                    </UploadButton>
+                    {submitted?.url && canView && (
+                      <Tooltip title={`Preview ${doc.documentName}`}>
+                        <IconButton
+                          size="small"
+                          aria-label={`Preview ${doc.documentName}`}
+                          onClick={() =>
+                            setPreviewDoc({
+                              url: submitted.url,
+                              name: submitted.fileName || submitted.documentName,
+                            })
+                          }
+                        >
+                          <Iconify icon={GlobalIcons.eye} width={18} />
+                        </IconButton>
+                      </Tooltip>
+                    )}
+                    {submitted?.url && canUpload && (
+                      <Tooltip title={`Remove ${doc.documentName}`}>
+                        <span>
+                          <IconButton
+                            size="small"
+                            color="error"
+                            disabled={isUploading || Boolean(uploadingDocId)}
+                            onClick={() => handleRemove(docId)}
+                            aria-label={`Remove ${doc.documentName}`}
+                          >
+                            <Iconify icon={GlobalIcons.delete} width={18} />
+                          </IconButton>
+                        </span>
+                      </Tooltip>
+                    )}
+                  </Stack>
+                  {!submitted?.url && (
                     <Typography
                       variant="caption"
                       color="text.secondary"

@@ -52,6 +52,21 @@ function renderTable() {
   return { onEdit, onDelete };
 }
 
+it.each([
+  { edit: false, remove: false },
+  { edit: true, remove: false },
+  { edit: false, remove: true },
+])('shows only the room actions supplied by the workspace: %o', async ({ edit, remove }) => {
+  render(
+    <RoomTable onEdit={edit ? vi.fn() : undefined} onDelete={remove ? vi.fn() : undefined} />,
+    createRoomTestWrapper()
+  );
+  await screen.findByText('A101');
+  expect(Boolean(screen.queryByRole('button', { name: 'Edit room A101' }))).toBe(edit);
+  expect(Boolean(screen.queryByRole('button', { name: 'Delete room A101' }))).toBe(remove);
+  expect(Boolean(screen.queryByRole('columnheader', { name: 'Actions' }))).toBe(edit || remove);
+});
+
 it('names the table and row actions, searches rendered room values, and clears no-results', async () => {
   const { onEdit, onDelete } = renderTable();
   const table = await screen.findByRole('table', { name: 'Rooms table' });

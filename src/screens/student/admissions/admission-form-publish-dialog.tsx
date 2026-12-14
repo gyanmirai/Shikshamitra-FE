@@ -7,19 +7,13 @@ import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { LoadingButton } from 'src/components/loading-button';
 
 type Props = {
-  form: AdmissionForm | null;
+  form: Pick<AdmissionForm, 'name' | 'version'> | null;
   publishing: boolean;
   onClose: () => void;
   onPublish: () => void;
 };
 
-export function AdmissionFormPublishDialog({
-  form,
-  publishing,
-  onClose,
-  onPublish,
-}: Props) {
-
+export function AdmissionFormPublishDialog({ form, publishing, onClose, onPublish }: Props) {
   return (
     <ConfirmDialog
       open={Boolean(form)}
@@ -32,9 +26,12 @@ export function AdmissionFormPublishDialog({
       sx={{ '& .MuiDialogActions-root': { p: 2, borderTop: 1, borderColor: 'divider' } }}
       content={
         <Stack spacing={1.5}>
+          <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
+            {form?.name}
+          </Typography>
           <Typography variant="body2">
-            Version {form?.version} will become available for new admission offerings. Later edits
-            will open in a draft for review.
+            Version {form?.version} will become available for new admission offerings. The published
+            version is read-only. Later edits will open in a draft for review.
           </Typography>
         </Stack>
       }

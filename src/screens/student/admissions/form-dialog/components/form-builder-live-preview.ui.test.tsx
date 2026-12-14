@@ -62,6 +62,31 @@ it('renders an editable preview without scenarios or validation actions and neve
   expect(draft).toEqual(before);
 });
 
+it('shows the configured field message in Preview when the selected language has no message', async () => {
+  const user = userEvent.setup();
+  const draft = getBlankAdmissionFormInitialValues();
+  draft.defaultLanguage = 'en';
+  draft.supportedLanguages = ['en', 'hi'];
+  const section = draft.sections[0];
+  const message = "Enter the student's first name";
+  section.fields = [
+    {
+      ...newField(section.id!, 0, 0),
+      label: 'First name',
+      required: true,
+      translations: { en: { validationMessage: message }, hi: { label: 'प्रथम नाम' } },
+    },
+  ];
+  renderDocumentUi(<FormBuilderLivePreview form={draft} />);
+
+  await user.click(screen.getByRole('combobox', { name: 'Form Language' }));
+  await user.click(screen.getByRole('option', { name: 'Hindi' }));
+  await user.click(screen.getByRole('textbox', { name: /^प्रथम नाम/ }));
+  await user.tab();
+
+  expect(await screen.findByText(message)).toBeVisible();
+});
+
 it('switches English, Gujarati, and Hindi field copy without section translations or losing answers', async () => {
   const user = userEvent.setup();
   const draft = getBlankAdmissionFormInitialValues();

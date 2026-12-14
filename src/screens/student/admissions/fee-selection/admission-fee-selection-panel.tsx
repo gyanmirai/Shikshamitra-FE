@@ -141,7 +141,7 @@ export default function AdmissionFeeSelectionPanel({
   const query = useGetAdmissionFeeSelectionQuery(applicationId, {
     skip: !applicationId || !canRead,
   });
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<boolean>();
   const [confirmedDraft, setConfirmedDraft] = useState<ConfirmedAdmissionAssignmentDraft>();
   const [confirmedAssignment, setConfirmedAssignment] = useAdmissionPaymentDraft(
     draftScope,
@@ -158,12 +158,28 @@ export default function AdmissionFeeSelectionPanel({
   const [confirm, confirmState] = useConfirmAdmissionFeeSelectionOnboardingMutation();
   const [confirmationError, setConfirmationError] = useState<string>();
   const state = query.currentData;
+  const canEdit =
+    !readOnly &&
+    mode === 'admissions' &&
+    state?.canEdit &&
+    hasGrantedPermission(permissions, ADMISSION_APPLICATION_PERMISSIONS.manage);
+  const openByDefault =
+    canEdit &&
+    state?.available &&
+    !state.selection &&
+    !query.isError &&
+    completionStageId !== undefined &&
+    completionStageId === state.ownerStageId;
+  // Keep the draft open through later query updates and respect an explicit close.
+  if (editing === undefined && openByDefault) setEditing(true);
+  const showEditor = canEdit && (editing ?? openByDefault);
+
   useApplicationStageReadiness(onReadinessChange, {
     stageId: completionStageId ?? '',
     canComplete: Boolean(
       canRead &&
       !readOnly &&
-      !editing &&
+      !showEditor &&
       state?.selection &&
       (mode !== 'admissions' || state.paymentCompletion?.canComplete === true) &&
       !collectionOpen &&
@@ -224,11 +240,6 @@ export default function AdmissionFeeSelectionPanel({
   )
     return null;
 
-  const canEdit =
-    !readOnly &&
-    mode === 'admissions' &&
-    state.canEdit &&
-    hasGrantedPermission(permissions, ADMISSION_APPLICATION_PERMISSIONS.manage);
   const canConfirmSelection =
     !readOnly &&
     mode === 'onboarding' &&
@@ -256,7 +267,6 @@ export default function AdmissionFeeSelectionPanel({
     structureToggle.current?.focus({ preventScroll: true });
   };
   const financeAccess = getAdmissionFeeCollectionAccess(permissions);
-  const showEditor = canEdit && editing;
   const hideCollection = paymentStage && showEditor;
   const changeEditing = (next: boolean) => {
     setEditing(next);
@@ -271,7 +281,7 @@ export default function AdmissionFeeSelectionPanel({
     workspaceLayout && readOnly && !showStageTitle && headerActions !== undefined;
   const refreshInStageHeading =
     workspaceLayout && !readOnly && !showStageTitle && stageHeadingActions !== undefined;
-  const refreshDisabled = query.isFetching || continuing || editing || collectionOpen;
+  const refreshDisabled = query.isFetching || continuing || showEditor || collectionOpen;
   const refreshPayment = () => {
     query.refetch();
     if (showCollection) {
@@ -309,7 +319,7 @@ export default function AdmissionFeeSelectionPanel({
       </Button>
     );
   const completionBlocker =
-    mode === 'admissions' && !readOnly && !editing ? state.paymentCompletion?.blocker : null;
+    mode === 'admissions' && !readOnly && !showEditor ? state.paymentCompletion?.blocker : null;
   const showCompletionBlocker =
     completionBlocker &&
     completionBlocker !== 'Record a confirmed fee payment in Finance before continuing.';
@@ -712,13 +722,13 @@ export default function AdmissionFeeSelectionPanel({
                 justifyContent="flex-end"
                 sx={{ '&:empty': { display: 'none' } }}
               >
-                {!showCollection && !showEditor && deferralAction}
+                {!showCollection && (!showEditor || !selection) && deferralAction}
                 {!selection && !showEditor && selectionAction}
               </Stack>
               {showCollection && <Box ref={setCollectionActionsElement} hidden={hideCollection} />}
             </Box>
           )}
-        {!workspaceLayout && !hideCollection && deferralAction && (
+        {!workspaceLayout && (!hideCollection || !selection) && deferralAction && (
           <Stack
             direction={{ xs: 'column', sm: 'row' }}
             justifyContent="space-between"
@@ -755,7 +765,7 @@ export default function AdmissionFeeSelectionPanel({
               disabled={
                 !canContinue ||
                 continuing ||
-                editing ||
+                showEditor ||
                 !selection ||
                 state.paymentCompletion?.canComplete !== true ||
                 collectionOpen ||

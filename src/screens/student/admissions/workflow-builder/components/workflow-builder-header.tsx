@@ -29,6 +29,7 @@ export type WorkflowLifecycleActionsProps = {
   validating: boolean;
   publishing: boolean;
   finalStageError?: string;
+  journeyReady?: boolean;
   reviewVersion?: boolean;
   onSave: () => void;
   onPublish: () => void;
@@ -48,6 +49,7 @@ export function WorkflowLifecycleActions({
   validating,
   publishing,
   finalStageError,
+  journeyReady = true,
   reviewVersion,
   onSave,
   onPublish,
@@ -91,7 +93,7 @@ export function WorkflowLifecycleActions({
           size="small"
           variant="contained"
           loading={publishing || validating}
-          disabled={busy || Boolean(finalStageError)}
+          disabled={busy || !journeyReady || Boolean(finalStageError)}
           aria-describedby={finalStageError ? finalStageHelpId : undefined}
           startIcon={<Iconify icon="mdi:publish" />}
           onClick={onPublish}

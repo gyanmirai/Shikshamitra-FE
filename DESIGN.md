@@ -283,7 +283,7 @@ Group advanced numeric controls by purpose instead of rendering an unexplained w
 Use dedicated pages for complex template configuration that requires comparing interdependent settings.
 Salary Template create, edit, and view pages use one continuous form with Basic Information beside compact Statutory Defaults in a two-to-one desktop layout.
 Use 24 px field-row spacing, 16 px column spacing, and persistent labels in Basic Information.
-Use one salary-basis selector with Monthly cost to school (CTC) as the new-template default and Monthly salary as the alternative.
+Use one salary-basis selector with Monthly cost to school (CTC) first and marked Recommended as the new-template default, followed by Monthly salary.
 Derive the compensation target from this selection; do not add a separate protection selector or comparison dialog.
 Use the chosen basis as the amount label, without routine helper text.
 Show the calculated breakdown in the existing calculation section before saving.
@@ -297,10 +297,14 @@ Use SectionCard headers for section titles and Add actions without component-cou
 Use a subtle success-green header divider for Earnings and warning-amber for Deductions; retain neutral panel surfaces and explicit section labels.
 These accents distinguish component categories and do not represent validation status.
 Keep amount, salary basis, month and one Preview salary or Refresh preview action together in Salary preview.
+Align the preview action to the right edge of the form row, or to the right of its own row on narrow screens.
 The footer shows preview validity and Save, which requires a current successful server preview.
 Show four monthly figures: full-month gross, estimated deductions, estimated take-home and monthly cost to school.
 Group earnings, employee deductions and employer contributions below, without repeated yearly amounts.
 Pair PF and ESIC controls in Statutory defaults; disclose advanced policy parameters only when requested.
+Show the PF rule selector only when the template has a provident fund deduction.
+Pair each preview amount with its applied calculation basis and rate or rule, and show caps, exemptions, and rounding where they affect interpretation.
+Label the share of the entered CTC or monthly salary beside each monthly total and line amount.
 Use compact component rows with the name and calculation summary beside the value and expand action.
 Omit Ordinary from row summaries and use inline text for meaningful purposes instead of purpose chips.
 Allow long names and mobile controls to wrap, and keep advanced settings expandable.

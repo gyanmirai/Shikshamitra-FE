@@ -8,6 +8,9 @@ const seed = () =>
   Array.from({ length: 18 }, (_, index) => ({
     id: `qa-role-${index + 1}`,
     name: `QA Role ${String(index + 1).padStart(2, '0')}`,
+    isDefault: false,
+    isPublic: index === 0,
+    concurrencyStamp: `role-${index + 1}-initial`,
     extraProperties: { color: '#00B96B', roleAudience: 'Employee', employeeGroupAudience: 'Both' },
   }));
 let roles = seed();
@@ -85,10 +88,11 @@ export default defineConfig({
               ? send({ detail: 'Synthetic role list unavailable. Retry the request.' }, 503)
               : send({ items: roles });
           if (url.pathname.startsWith('/api/identity/roles') && request.method !== 'GET') {
+            const data = body ? JSON.parse(body) : null;
             writes.push({
               method: request.method,
               path: url.pathname,
-              body: body ? JSON.parse(body) : null,
+              body: data,
             });
             if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
             if (failSave) {
@@ -97,11 +101,25 @@ export default defineConfig({
             }
             const id = url.pathname.split('/').at(-1)!;
             if (request.method === 'DELETE') roles = roles.filter((role) => role.id !== id);
-            else if (request.method === 'PUT')
+            else if (request.method === 'PUT') {
+              const currentRole = roles.find((item) => item.id === id);
+              if (data.concurrencyStamp && data.concurrencyStamp !== currentRole?.concurrencyStamp)
+                return send(
+                  { detail: 'This role changed while you were editing. Reopen it and try again.' },
+                  409
+                );
               roles = roles.map((role) =>
-                role.id === id ? { ...role, ...JSON.parse(body) } : role
+                role.id === id
+                  ? { ...role, ...data, concurrencyStamp: `updated-${writes.length}` }
+                  : role
               );
-            else roles.push({ id: `qa-new-${roles.length}`, ...JSON.parse(body) });
+            } else {
+              roles.push({
+                id: `qa-new-${roles.length}`,
+                ...data,
+                concurrencyStamp: `created-${writes.length}`,
+              });
+            }
             return send({}, 200);
           }
           if (url.pathname === '/api/permission-management/permissions')

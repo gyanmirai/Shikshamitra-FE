@@ -58,6 +58,10 @@ const server = http.createServer(async (request, response) => {
     response.writeHead(status, { 'Content-Type': 'application/json' });
     response.end(JSON.stringify(value));
   };
+  const disconnect = () => {
+    response.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': '10' });
+    response.write('{', () => response.destroy());
+  };
   if (request.method === 'OPTIONS') {
     response.writeHead(204);
     response.end();
@@ -112,7 +116,7 @@ const server = http.createServer(async (request, response) => {
     Buffer.from(request.headers.authorization.split('.')[1], 'base64url').toString()
   );
   const isSchool = Boolean(claims.tenantid);
-  if (isSchool && (await setup.handle(url, request.method, body, send))) return;
+  if (isSchool && (await setup.handle(url, request.method, body, send, disconnect))) return;
   if (url.pathname === '/api/permission-management/permissions') {
     send(200, {
       groups: [

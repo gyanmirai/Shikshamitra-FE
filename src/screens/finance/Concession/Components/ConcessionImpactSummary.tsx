@@ -10,14 +10,16 @@ export default function ConcessionImpactSummary({
   preview,
   concessionName,
   selectedFeeHeadCount,
+  policyFixed = false,
   loading = false,
 }: {
   preview?: ConcessionRequestPreview | null;
   concessionName?: string;
   selectedFeeHeadCount: number;
+  policyFixed?: boolean;
   loading?: boolean;
 }) {
-  const awaitingSelection = !loading && !preview && selectedFeeHeadCount === 0;
+  const awaitingSelection = !policyFixed && !loading && !preview && selectedFeeHeadCount === 0;
 
   return (
     <FormSectionCard
@@ -27,11 +29,14 @@ export default function ConcessionImpactSummary({
       iconContainerSize={28}
       contentSpacing={1}
       sx={{ p: { xs: 1.25, sm: 1.25 }, bgcolor: 'background.paper', minWidth: 0 }}
-      descriptionTooltip={`Server-calculated totals for ${selectedFeeHeadCount} selected fee head${selectedFeeHeadCount === 1 ? '' : 's'}${concessionName ? ` under ${concessionName}` : ''}. Net payable is the eligible fee amount after concession.`}
+      descriptionTooltip={`Server-calculated totals for ${selectedFeeHeadCount} ${policyFixed ? 'included' : 'selected'} fee head${selectedFeeHeadCount === 1 ? '' : 's'}${concessionName ? ` under ${concessionName}` : ''}. Net payable is the eligible fee amount after concession.`}
     >
       <Stack spacing={0.75} aria-busy={loading} aria-live="polite" aria-atomic="true">
         {[
-          { label: 'Selected fees', amount: preview?.totalEligibleBase },
+          {
+            label: policyFixed ? 'Included fees' : 'Selected fees',
+            amount: preview?.totalEligibleBase,
+          },
           { label: 'Concession', amount: preview?.totalConcessionAmount },
         ].map(({ label, amount }) => (
           <DetailField
@@ -64,7 +69,7 @@ export default function ConcessionImpactSummary({
             Select a fee to see its impact here.
           </Typography>
         )}
-        {!awaitingSelection && (loading || !preview) && (
+        {(loading || (!policyFixed && !awaitingSelection && !preview)) && (
           <Box
             component="span"
             role="status"

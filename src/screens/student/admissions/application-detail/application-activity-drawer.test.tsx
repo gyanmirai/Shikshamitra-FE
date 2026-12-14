@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { http, HttpResponse } from 'msw';
 import { mswServer } from 'src/test/mswServer';
 import { vi, it, expect, beforeEach } from 'vitest';
+import { shikshaMitraToast } from 'src/components/toast';
 import { expectStudentErrorToast } from 'src/test/student-toast-test-fixture';
 import { act, screen, within, waitFor, fireEvent } from '@testing-library/react';
 import { admissionApplicationFollowUpsApi } from 'src/redux/student/admissions/admission-application-follow-ups-api';
@@ -256,10 +257,17 @@ it('keeps the header simple and opens activity editors only when requested', asy
 
 it('preserves the note endpoint and edit flow', async () => {
   const writes = vi.fn();
+  const newNote = { ...note, id: 'new-note', text: 'Parent asked for a morning visit' };
+  const savedNotes = [note];
   mswServer.use(
+    http.get(notesPath, () => {
+      notesReads += 1;
+      return HttpResponse.json({ notes: savedNotes });
+    }),
     http.post(`${notesPath}/notes`, async ({ request }) => {
       writes(await request.json());
-      return HttpResponse.json({ ...note, id: 'new-note' });
+      savedNotes.push(newNote);
+      return HttpResponse.json(newNote);
     })
   );
   renderDrawer();
@@ -282,10 +290,54 @@ it('preserves the note endpoint and edit flow', async () => {
     expect(writes).toHaveBeenCalledWith({ text: 'Parent asked for a morning visit' })
   );
   await waitFor(() => expect(field).not.toBeInTheDocument());
-  const edit = screen.getByRole('button', { name: 'Edit note' });
+  expect(await screen.findByText(newNote.text)).toBeVisible();
+  const originalRow = screen.getByText(note.text).parentElement!.parentElement!;
+  const edit = within(originalRow).getByRole('button', { name: 'Edit note' });
+  await waitFor(() => expect(edit).toBeEnabled());
   expect(edit).toHaveTextContent(/^$/);
   fireEvent.click(edit);
   expect(screen.getByRole('textbox', { name: 'Note' })).toHaveValue(note.text);
+});
+
+it('shows the server-confirmed note and locks another add while the list refreshes', async () => {
+  const saved = { ...note, text: 'Server-confirmed team note' };
+  let finishRefresh = () => {};
+  const refreshPending = new Promise<void>((resolve) => {
+    finishRefresh = resolve;
+  });
+  const success = vi.spyOn(shikshaMitraToast, 'success').mockImplementation(() => 'test-success');
+  mswServer.use(
+    http.get(notesPath, async () => {
+      notesReads += 1;
+      if (notesReads === 1) return HttpResponse.json({ notes: [] });
+      await refreshPending;
+      return HttpResponse.json({ notes: [saved] });
+    }),
+    http.post(`${notesPath}/notes`, () => HttpResponse.json({ data: saved }))
+  );
+
+  try {
+    renderDrawer();
+    expect(await screen.findByText('No Notes Yet')).toBeVisible();
+    const add = screen.getByRole('button', { name: 'Add Note' });
+    await waitFor(() => expect(add).toBeEnabled());
+    fireEvent.click(add);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Note' }), {
+      target: { value: 'Entered team note' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add Note' }));
+
+    await waitFor(() => expect(success).toHaveBeenCalledWith({ message: 'Note added' }));
+    expect(await screen.findByText(saved.text)).toBeVisible();
+    expect(screen.queryByText('No Notes Yet')).not.toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Refreshing Notes' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Add Note' })).toBeDisabled();
+  } finally {
+    await act(async () => finishRefresh());
+  }
+
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Add Note' })).toBeEnabled());
+  expect(screen.getAllByText(saved.text)).toHaveLength(1);
 });
 
 it('schedules a follow-up through the existing application route with an ISO date and current stamp', async () => {

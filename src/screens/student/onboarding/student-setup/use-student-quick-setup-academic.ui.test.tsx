@@ -236,6 +236,35 @@ function Harness({
   );
 }
 
+it('shows the published GR format and marks an invalid manual number immediately', async () => {
+  mocks.availableSeries.mockReturnValue([{
+    ...mocks.seriesQuery.data[0], prefix: 'GR-', suffix: '/A', nextPreview: 'GR-001/A',
+  }]);
+  render(<Harness />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Change GR number' }));
+  const input = screen.getByRole('textbox', { name: 'GR number' });
+  expect(input).toHaveAccessibleDescription('Format example GR-001/A');
+
+  fireEvent.change(input, { target: { value: 'abc' } });
+  expect(input).toBeInvalid();
+  expect(input).toHaveAccessibleDescription('Enter a GR number in the format shown, for example GR-001/A.');
+
+  fireEvent.change(input, { target: { value: 'GR-1234/A' } });
+  expect(input).not.toBeInvalid();
+});
+
+it('names the uncovered academic path and links to the GR settings after an empty series response', async () => {
+  mocks.caseQuery.currentData = makeCase({ intendedBoardName: 'CBSE', intendedMediumName: 'English' });
+  mocks.availableSeries.mockReturnValue([]);
+  render(<Harness />);
+
+  expect(await screen.findByText(/No published GR series covers CBSE \/ English \/ Class 1/))
+    .toBeVisible();
+  expect(screen.getByRole('link', { name: 'Open GR settings' })).toHaveAttribute(
+    'href', '/student/onboarding/settings?tab=gr-number'
+  );
+});
+
 it('shows the matched GR series and the backend roll rule before assigning numbers', async () => {
   mocks.caseQuery.currentData = makeCase({ rollNumberRuleName: 'Class 1 roll rule' });
   mocks.preview.mockImplementation((input) => ({
