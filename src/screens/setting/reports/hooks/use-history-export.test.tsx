@@ -160,4 +160,42 @@ describe('explicit report history exports', () => {
       store.dispatch(api.util.resetApiState());
     }
   );
+
+  it('cancels workbook preparation when a source grant is revoked in the same session', async () => {
+    mswServer.use(
+      http.get('*/api/app/institute-setup-report/history', ({ request }) => {
+        const size = Number(new URL(request.url).searchParams.get('maxResultCount'));
+        return HttpResponse.json({
+          items: exportRows.slice(0, Math.min(size, 15)),
+          totalCount: 15,
+        });
+      })
+    );
+    const saved = vi.fn();
+    let workerSignal: AbortSignal | undefined;
+    vi.mocked(exportTable).mockImplementationOnce(async ({ beforeDownload, excelWorkerSignal }) => {
+      workerSignal = excelWorkerSignal;
+      await new Promise<void>((resolve) => {
+        workerSignal?.addEventListener('abort', () => resolve(), { once: true });
+      });
+      beforeDownload?.();
+      saved();
+    });
+    const { store, wrapper } = historyExportFixture();
+    const { result, unmount } = renderHook(useReportWorkspace, { wrapper });
+    await waitFor(() => expect(result.current.options.data?.reportTypes).toHaveLength(1));
+    let pending!: Promise<void>;
+    act(() => {
+      pending = result.current.exportHistory(exportRequest);
+    });
+    await waitFor(() => expect(workerSignal?.aborted).toBe(false));
+    await act(async () => {
+      store.dispatch({ type: 'test/revoke-source' });
+      await pending;
+    });
+    expect(workerSignal?.aborted).toBe(true);
+    expect(saved).not.toHaveBeenCalled();
+    unmount();
+    store.dispatch(api.util.resetApiState());
+  });
 });

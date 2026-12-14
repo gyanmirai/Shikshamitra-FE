@@ -53,6 +53,12 @@ export function historyExportFixture() {
       [api.reducerPath]: api.reducer,
       auth: (state: typeof initialAuth | undefined, action: { type: string }) => {
         const current = state ?? initialAuth;
+        if (action.type === 'test/revoke-source') {
+          return {
+            ...current,
+            permissions: current.permissions.filter(({ name }) => name !== 'Source.View'),
+          };
+        }
         return action.type === 'test/switch-school'
           ? { ...current, sessionContext: { tenantId: 'school-b' } }
           : current;
