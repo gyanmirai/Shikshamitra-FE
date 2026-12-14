@@ -4,8 +4,7 @@ import type { RootState } from 'src/redux/store';
 import { useSelector } from 'react-redux';
 import CustomSelect from 'src/components/custom-select';
 import ShakingTextField from 'src/components/shaking-text-field';
-import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { Grid, Checkbox, TextField, FormControlLabel } from '@mui/material';
+import { Grid, Alert, Button, Checkbox, TextField, FormControlLabel } from '@mui/material';
 import { SectionCard } from 'src/screens/hr/employee/employee-form-fields/InformationFields';
 import {
   useGetfuelTypeOptionsQuery,
@@ -16,27 +15,70 @@ import type { IVehiclePayload } from '../Components/type';
 
 interface VehicleGeneralStepProps {
   formik: FormikProps<IVehiclePayload>;
+  savedVehicle?: IVehiclePayload;
 }
 
-const VehicleGeneralStep = ({ formik }: VehicleGeneralStepProps) => {
-  const { currentMedium } = useSelector((state: RootState) => state.globalState);
-  const { data: vehicleTypeOptions } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetvehicleTypeOptionsQuery,
-    params: { academicMediumId: currentMedium?.id },
-    options: { skip: !currentMedium?.id },
-  });
+type TypeOption = { value: string; label: string };
 
-  const { data: fuelTypeOptions } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetfuelTypeOptionsQuery,
-    params: { academicMediumId: currentMedium?.id },
-    options: { skip: !currentMedium?.id },
-  });
+function includeSavedType(
+  options: TypeOption[] | undefined,
+  value: string,
+  savedId: string | undefined,
+  savedLabel: string | undefined
+) {
+  const activeOptions = options ?? [];
+  if (!savedId || value !== savedId || activeOptions.some((option) => option.value === savedId)) {
+    return { options: activeOptions, disabledValues: [] };
+  }
+
+  return {
+    options: [...activeOptions, { value: savedId, label: savedLabel || 'Currently assigned' }],
+    disabledValues: [savedId],
+  };
+}
+
+const VehicleGeneralStep = ({ formik, savedVehicle }: VehicleGeneralStepProps) => {
+  const { currentMedium } = useSelector((state: RootState) => state.globalState);
+  const scope = { academicMediumId: currentMedium?.id };
+  const queryOptions = { skip: !currentMedium?.id };
+  const vehicleTypes = useGetvehicleTypeOptionsQuery(scope, queryOptions);
+  const fuelTypes = useGetfuelTypeOptionsQuery(scope, queryOptions);
+  const vehicleTypeOptions = includeSavedType(
+    vehicleTypes.currentData,
+    formik.values.vehicleType,
+    savedVehicle?.vehicleTypeId,
+    savedVehicle?.vehicleType
+  );
+  const fuelTypeOptions = includeSavedType(
+    fuelTypes.currentData,
+    formik.values.fuelType,
+    savedVehicle?.fuelTypeId,
+    savedVehicle?.fuelType
+  );
 
   return (
     <SectionCard title="Basic Information">
       <Grid container spacing={2}>
+        {(vehicleTypes.isError || fuelTypes.isError) && (
+          <Grid size={{ xs: 12 }}>
+            <Alert
+              severity="error"
+              variant="outlined"
+              action={
+                <Button
+                  onClick={() => {
+                    if (vehicleTypes.isError) vehicleTypes.refetch();
+                    if (fuelTypes.isError) fuelTypes.refetch();
+                  }}
+                >
+                  Retry
+                </Button>
+              }
+            >
+              Could not load all vehicle and fuel type choices.
+            </Alert>
+          </Grid>
+        )}
         {/* Registration No. */}
         <Grid size={{ xs: 12, md: 4 }} sx={{ mb: 1 }}>
           <ShakingTextField
@@ -85,7 +127,9 @@ const VehicleGeneralStep = ({ formik }: VehicleGeneralStepProps) => {
             <CustomSelect
               label="Vehicle Type *"
               name="vehicleType"
-              options={vehicleTypeOptions || []}
+              {...vehicleTypeOptions}
+              disabledLabel="Currently assigned"
+              isLoading={vehicleTypes.isFetching && !vehicleTypes.currentData}
               value={formik.values.vehicleType}
               onChange={(value) => formik.setFieldValue('vehicleType', value)}
               error={!!(formik.touched.vehicleType && formik.errors.vehicleType)}
@@ -252,7 +296,9 @@ const VehicleGeneralStep = ({ formik }: VehicleGeneralStepProps) => {
             <CustomSelect
               label="Fuel Type *"
               name="fuelType"
-              options={fuelTypeOptions || []}
+              {...fuelTypeOptions}
+              disabledLabel="Currently assigned"
+              isLoading={fuelTypes.isFetching && !fuelTypes.currentData}
               value={formik.values.fuelType}
               onChange={(value) => formik.setFieldValue('fuelType', value)}
               error={!!(formik.touched.fuelType && formik.errors.fuelType)}

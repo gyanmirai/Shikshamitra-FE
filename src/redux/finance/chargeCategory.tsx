@@ -1,5 +1,4 @@
-import { transportType, financeModuleType } from 'src/redux/tagTypes';
-import { transportApi } from 'src/redux/transport/transportApi';
+import { financeModuleType } from 'src/redux/tagTypes';
 
 import { financeModuleApi } from './financeModuleApi';
 
@@ -16,7 +15,6 @@ export interface ChargeCategoryUsage {
 
 interface ChargeCategoryVersionImpact {
   usageAreas: string[];
-  updatableTransportConfigurationCount: number;
   updatableStudentChargeCount?: number;
   existingUsesToken?: string | null;
 }
@@ -110,16 +108,6 @@ export const chargeCategoryApi = financeModuleApi.injectEndpoints({
           financeModuleType.chargeCategory,
           ...(body.updateExistingUses ? [financeModuleType.charges] : []),
         ],
-      async onQueryStarted({ body }, { dispatch, queryFulfilled }) {
-        try {
-          await queryFulfilled;
-          if (body.updateExistingUses) {
-            dispatch(transportApi.util.invalidateTags([transportType.feeConfiguration]));
-          }
-        } catch {
-          // The editor handles request errors and keeps the pending changes.
-        }
-      },
     }),
 
     // Delete charge category

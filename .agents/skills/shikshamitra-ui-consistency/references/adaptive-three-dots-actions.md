@@ -9,9 +9,9 @@ existing component and the user's visual references; it does not change applicat
 
 Supplied by the user and visually inspected on 16 October 2026. Both show Concession Policy under
 Finance / Policies & Rules, light theme, populated table. Routes, viewport dimensions, and scale
-are unknown; dimensions below describe image files. No numbered annotations were supplied.
+are unknown; dimensions below describe image files. Apply the action-count rule below when translating the menu appearance in these references to a current table.
 
-| Reference | Asset | Preserve |
+| Reference | Asset | Observed layout |
 | --- | --- | --- |
 | Direct actions, menu closed | [Closed menu](../assets/adaptive-three-dots-actions-closed.png), 1171 x 633 | Edit and Copy direct, then vertical three dots in the compact rightmost Actions column |
 | Overflow menu open | [Open menu](../assets/adaptive-three-dots-actions-open.png), 1157 x 656 | Anchored compact menu; leading icons and left-aligned labels; Audit Trail, Version History, and disabled Archive as the illustrated overflow order |
@@ -20,27 +20,22 @@ are unknown; dimensions below describe image files. No numbered annotations were
 
 ![Open action menu showing Audit Trail, Version History, and disabled Archive](../assets/adaptive-three-dots-actions-open.png)
 
-These illustrate action placement and menu treatment, not universal operations. Other records
-use their own allowed actions. Do not infer why Archive is disabled or copy Finance permissions
-from a screenshot. The images' centered/right-aligned Actions heading is superseded by the
-user's requirement that every column heading be left aligned.
+Use these references for icon styling, spacing, and menu treatment. Determine permitted actions and their order from the owning workflow. Use a left-aligned Actions heading.
 
 ## Action-count rule
 
-Build the permitted, ordered action list first, then let the shared component split it.
+Follow [DESIGN.md](../../../../DESIGN.md#04-table-family) on desktop and mobile. Build the permitted, ordered action list first, then let the shared component split it.
 
 | Available action count | Outside the menu | Inside the menu | Three dots |
 | --- | --- | --- | --- |
 | 0 | None | None | Hidden; component returns null |
 | 1 | First action | None | Hidden |
 | 2 | First two actions | None | Hidden |
-| 3 | First two actions | Third action | Visible |
-| 4 or more | First two actions | Every action from the third onward, in order | Visible |
+| 3 | First three actions | None | Hidden |
+| 4 or more | First three actions | Every action from the fourth onward, in order | Visible |
 
-- Use `directActionLimit={2}` and `collapseOnOverflow={false}`. Omit
-  `mobileDirectActionLimit` to retain the same rule on mobile for this reference pattern.
-- Never show three or more direct actions, duplicate direct items in the menu, or collapse the
-  complete list into the menu merely because more than two actions exist.
+- Use the shared default of `directActionLimit={3}` and `collapseOnOverflow={false}`. Leave `mobileDirectActionLimit` unset so the same split applies on mobile.
+- Keep the first three actions directly available when a menu is present. Apply the same position-based rule to Delete.
 - Order actions by stable product priority: frequent operations first, history/audit and less
   frequent operations later, consequential actions after safe ones. The image's Edit/Copy order
   is specific to that record; do not force Copy onto unrelated tables.
@@ -54,7 +49,7 @@ Build the permitted, ordered action list first, then let the shared component sp
 | --- | --- |
 | Column | Actions is rightmost and sticky; its heading is left aligned; no sort/filter controls; exclude it from export |
 | Action group | One horizontal, vertically centered row; existing `gap: 1` (8 px); right-align controls within the cell with `sx={{ justifyContent: 'flex-end' }}` |
-| Direct controls | Existing 30 x 30 px icon buttons, 16 px icons; no extra outlined/contained wrapper button |
+| Direct controls | Compact 30 x 30 px buttons and 16 px icons on desktop. Provide 44 x 44 px mobile targets and room in the Actions cell. Reuse the shared icon buttons. |
 | Overflow trigger | Shared vertical-dots icon after direct actions; same size, tooltip, accessible contextual `moreLabel` |
 | Menu | Use the existing `CustomPopover` and dense `MenuList` supplied by the wrapper; paper surface, shadow, radius, spacing, and arrow come from shared theme/components |
 | Menu labels | Short verb/task names; left aligned, leading icon on the left, consistent icon/text spacing; preserve existing family capitalization |
@@ -93,9 +88,9 @@ Inspected on 16 October 2026. Recheck the source before implementation.
 | Item `ariaLabel` | Optional accessible name for direct or overflow actions. The tooltip and menu text use `label` by default. |
 | Item `disabled`, `tooltip`, `color` | Optional availability, explanatory help, semantic icon/menu color; disabled color is neutral |
 | `moreLabel` | Trigger tooltip/accessible name and menu accessible name; default is generic `More actions`, so supply record context |
-| `directActionLimit` | Supports 0/1/2; use 2 for this standard |
+| `directActionLimit` | Supports 0/1/2/3; the standard table uses the default of 3 |
 | `collapseOnOverflow` | Defaults false; true moves all actions into overflow above the limit, which is not this reference pattern |
-| `mobileDirectActionLimit` | Optional 0/1/2 below theme `sm`; omit for the same two-direct-action rule |
+| `mobileDirectActionLimit` | Optional 0/1/2/3 below theme `sm`; omit to inherit the three-direct-action rule |
 | `placement` | Supported shared placement string; defaults `left-top`; controls anchor/arrow behavior, not permission/action order |
 | `onClickThreeDots`, `onClosePopover` | Optional callbacks for feature integration; do not create a second open-state owner |
 | `sx` | Styles the action group; not a public popover-paper/menu-item styling prop |
@@ -146,8 +141,6 @@ const actionsColumn: IColumn = {
       <AdaptiveThreeDotsActions
         actions={getActionsForRecord(record)}
         moreLabel={`More actions for ${record.name}`}
-        directActionLimit={2}
-        collapseOnOverflow={false}
         sx={{ justifyContent: 'flex-end' }}
       />
     );
@@ -161,9 +154,8 @@ the handler safe even if record state changes before a click; server enforcement
 
 ## Interaction and verification
 
-- Verify counts 0, 1, 2, 3, and more: correct direct/overflow split, stable order, no empty trigger.
-- Verify Edit/Copy/overflow as depicted when those operations exist; click a menu item and confirm
-  only the intended row/workflow opens. The wrapper closes overflow before calling its handler.
+- Verify counts 0–4 and a row with more than four actions at desktop and mobile widths. Check order after permission filtering and confirm that the trigger appears only from the fourth action.
+- Click an overflow item to confirm that it opens the intended row and workflow. The wrapper closes overflow before calling its handler.
 - The underlying component stops action/trigger/popover click propagation. Preserve that behavior
   so row navigation or selection is not triggered accidentally.
 - Verify outside click and Escape close the menu, focus returns appropriately, and keyboard users
