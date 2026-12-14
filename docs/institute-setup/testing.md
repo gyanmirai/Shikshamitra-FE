@@ -125,6 +125,9 @@ Division regression coverage also checks that known duplicates send no POST, tha
 
 ## Shift tenant isolation
 
+Run `standard-management-form.test.tsx` under `src/components/academic-setup` to verify that editing a class shows its existing shift when the first catalogue page does not include it.
+Check that the class keeps its saved shift ID on an unchanged submission, that a matching catalogue entry replaces the saved option when available, and that unrelated shift metadata stays out of the list.
+
 | Check | Command |
 | --- | --- |
 | Identity transition and cached bearer token | `node --require ./src/test/patch-vite-windows-net-use.cjs ./node_modules/vitest/vitest.mjs run src/redux/auth/load-session.test.tsx src/redux/session-cache.test.ts --pool=threads` |
