@@ -74,6 +74,34 @@ describe('explicit report history exports', () => {
     store.dispatch(api.util.resetApiState());
   });
 
+  it('rejects an overfilled final page without downloading a workbook', async () => {
+    const exportOffsets: number[] = [];
+    mswServer.use(
+      http.get('*/api/app/institute-setup-report/history', ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        const skip = Number(params.get('skipCount'));
+        const size = Number(params.get('maxResultCount'));
+        if (size === 100) exportOffsets.push(skip);
+        const end = Math.min(skip + size, skip > 0 ? 106 : 105);
+        return HttpResponse.json({ items: exportRows.slice(skip, end), totalCount: 105 });
+      })
+    );
+    const { store, wrapper } = historyExportFixture();
+    const { result, unmount } = renderHook(useReportWorkspace, { wrapper });
+    await waitFor(() => expect(result.current.options.data?.reportTypes).toHaveLength(1));
+
+    await act(async () => {
+      await expect(result.current.exportHistory(exportRequest)).rejects.toThrow(
+        'Report history changed during export'
+      );
+    });
+
+    expect(exportOffsets).toEqual([0, 100]);
+    expect(exportTable).not.toHaveBeenCalled();
+    unmount();
+    store.dispatch(api.util.resetApiState());
+  });
+
   it.each(['cancel', 'session', 'school', 'unmount'])(
     'does not download or request more pages after %s',
     async (change) => {
