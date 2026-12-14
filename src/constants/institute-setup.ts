@@ -37,6 +37,8 @@ export const instituteSetupPermissions = {
   root: `${defaultModulePermissionName}InstituteSetup`,
   academicSetup: `${defaultModulePermissionName}${defaultInstituteSetupPermissionName}AcademicSetup`,
   academicSetupView: 'InstituteSetup.AcademicSetup.View',
+  academicSetupAdd: 'InstituteSetup.AcademicSetup.Add',
+  academicSetupEdit: 'InstituteSetup.AcademicSetup.Edit',
   schoolIdentity: 'InstituteSetup.SchoolIdentity.View',
   schoolDocuments: 'InstituteSetup.SchoolDocuments.View',
   reports: 'InstituteSetup.Reports.View',

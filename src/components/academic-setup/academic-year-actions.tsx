@@ -14,19 +14,22 @@ export const AcademicYearActions = ({
   onCreateYear,
   onEditYear,
   onAddBoard,
-}: Props) => (
-  <Box
-    sx={{
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: { xs: 'flex-start', md: 'flex-end' },
-      flexWrap: 'wrap',
-      flexShrink: 0,
-      gap: 1,
-    }}
-  >
-    {currentYear ? (
-      <>
+}: Props) => {
+  const primaryAction = currentYear ? onAddBoard : onCreateYear;
+  if (!primaryAction && !(currentYear && (onEditYear || onCreateYear))) return null;
+
+  return (
+    <Box
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: { xs: 'flex-start', md: 'flex-end' },
+        flexWrap: 'wrap',
+        flexShrink: 0,
+        gap: 1,
+      }}
+    >
+      {currentYear && onEditYear && (
         <Button
           type="button"
           size="small"
@@ -38,6 +41,8 @@ export const AcademicYearActions = ({
         >
           Edit year
         </Button>
+      )}
+      {currentYear && onCreateYear && (
         <Button
           type="button"
           size="small"
@@ -49,19 +54,21 @@ export const AcademicYearActions = ({
         >
           Academic year
         </Button>
-      </>
-    ) : null}
-    <Button
-      type="button"
-      size="small"
-      variant="contained"
-      aria-label={currentYear ? 'Add board' : 'Create academic year'}
-      startIcon={<Iconify icon="mingcute:add-line" width={16} aria-hidden />}
-      disabled={isLoading}
-      onClick={currentYear ? onAddBoard : onCreateYear}
-      sx={{ whiteSpace: 'nowrap' }}
-    >
-      {currentYear ? 'Board' : 'Academic year'}
-    </Button>
-  </Box>
-);
+      )}
+      {primaryAction && (
+        <Button
+          type="button"
+          size="small"
+          variant="contained"
+          aria-label={currentYear ? 'Add board' : 'Create academic year'}
+          startIcon={<Iconify icon="mingcute:add-line" width={16} aria-hidden />}
+          disabled={isLoading}
+          onClick={primaryAction}
+          sx={{ whiteSpace: 'nowrap' }}
+        >
+          {currentYear ? 'Board' : 'Academic year'}
+        </Button>
+      )}
+    </Box>
+  );
+};

@@ -27,6 +27,8 @@ The authenticated shell remains mounted through loading and failure. The route u
 
 The management route at `/setting/academic-setup` requires `InstituteSetup.AcademicSetup.View` before mounting the workspace or requesting year and hierarchy data.
 Institute Setup and Academic Setup navigation visibility remain separate from the action grant.
+The management workspace and the first-login Academic structure dialog offer academic year and education board creation with `InstituteSetup.AcademicSetup.Add`, including empty-state actions.
+Editing an academic year requires `InstituteSetup.AcademicSetup.Edit`.
 The first-login wizard opens its Academic structure dialog through the [initial setup workflow](../initial-setup/workflows.md).
 
 ## Reports

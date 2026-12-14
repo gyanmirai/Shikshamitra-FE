@@ -39,19 +39,21 @@ export const AcademicSetupStatus = ({ kind, onRetry, onCreateYear }: AcademicSet
       />
     ) : (
       <EmptyContent
-        title="Create the first academic year"
+        title={onCreateYear ? 'Create the first academic year' : 'No academic year yet'}
         description="An academic year is the starting point for boards, mediums, stages, standards, and divisions."
         action={
-          <Button
-            type="button"
-            size="small"
-            variant="contained"
-            onClick={onCreateYear}
-            startIcon={<Iconify icon="mingcute:add-line" aria-hidden />}
-            sx={{ mt: 2, minHeight: 36 }}
-          >
-            Create academic year
-          </Button>
+          onCreateYear && (
+            <Button
+              type="button"
+              size="small"
+              variant="contained"
+              onClick={onCreateYear}
+              startIcon={<Iconify icon="mingcute:add-line" aria-hidden />}
+              sx={{ mt: 2, minHeight: 36 }}
+            >
+              Create academic year
+            </Button>
+          )
         }
       />
     )}
