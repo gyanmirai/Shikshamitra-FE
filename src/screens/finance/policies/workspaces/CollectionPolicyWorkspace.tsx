@@ -61,7 +61,7 @@ export default function CollectionPolicyWorkspace() {
                 onClick={handleAdd}
                 disabled={!academicYearId}
               >
-                Policy
+                Add Collection Policy
               </Button>
             )}
           </Stack>

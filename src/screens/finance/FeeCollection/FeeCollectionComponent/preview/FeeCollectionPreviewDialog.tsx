@@ -23,7 +23,6 @@ import FeeCollectionReceiptPreviewDialog from './FeeCollectionReceiptPreviewDial
 import {
   allocatePayment,
   selectedChargesInOrder,
-  summarizeFundedAllocations,
 } from './paymentAllocationUtils';
 
 import type { IFeeCharge, IStudentFee, FeeCollectionFormValues } from '../../Components/type';
@@ -81,27 +80,26 @@ const FeeCollectionPreviewDialog = ({
       ),
     [formValues.selectedItems, formValues.charges, chargesData, feeHeadMap, paidAmount]
   );
-  const rows = summarizeFundedAllocations(allocatedRows, oneTimeFeeHeadIds);
-  const periodOrder = new Map(
-    formValues.selectedItems.map(({ period }) => [dayjs(`${period}-01`).format('MMM YYYY'), period])
-  );
-  const formatPeriodRange = (periods: string[]) => {
-    const sorted = [...new Set(periods)].sort((first, second) =>
-      (periodOrder.get(first) ?? first).localeCompare(periodOrder.get(second) ?? second)
-    );
-    const start = sorted[0];
-    const end = sorted[sorted.length - 1];
-    if (sorted.length < 2) return start;
-    const span = dayjs(`${periodOrder.get(end)}-01`).diff(
-      dayjs(`${periodOrder.get(start)}-01`), 'month'
-    ) + 1;
-    const range = `${start} to ${end}`;
-    return span > sorted.length ? `${range} (${sorted.length} months selected)` : range;
-  };
+  const rows = allocatedRows.filter((row) => row.paidAmount > 0).map((row) => ({
+    id: `${row.type}:${row.key}`,
+    originalAmount: row.originalAmount,
+    paidAmount: row.paidAmount,
+    ...(row.type === 'fee'
+      ? {
+          name: row.feeHeadName,
+          context: row.installmentLabel || row.period,
+          oneTime: oneTimeFeeHeadIds?.has(row.feeHeadId),
+        }
+      : {
+          name: row.chargeName,
+          context: row.sourceType === 'LateFee' ? 'Late fee' : 'Additional charge',
+        }),
+  }));
+  const canConfirm = !loading && rows.length > 0 && unallocatedAmount === 0;
   const columns: IColumn[] = [
     {
       id: 'name',
-      label: 'Fee head',
+      label: 'Fee or charge',
       rowHeader: true,
       minWidth: 180,
       render: (value: string, row: IData) => (
@@ -111,21 +109,20 @@ const FeeCollectionPreviewDialog = ({
             {row.oneTime && <Label>One time</Label>}
           </Stack>
           <Typography variant="caption" color="text.secondary" component="span">
-            {row.context ?? formatPeriodRange(row.periods)}
+            {row.context}
           </Typography>
         </Box>
       ),
     },
     ...(['originalAmount', 'paidAmount'] as const).map((id, index) => ({
       id,
-      label: ['Original', 'To collect'][index],
+      label: ['Outstanding', 'To collect'][index],
       align: 'right' as const,
       minWidth: 100,
       render: (value: number) => formatNumber(value, 'INR'),
       cellSx: { fontVariantNumeric: 'tabular-nums' },
     })),
   ].map((column) => ({ ...column, isSort: false, isFilter: false }));
-  const periodLabel = formatPeriodRange(rows.flatMap((row) => row.periods)) ?? 'Selected Charges';
   const { paymentMethod, details: paymentDetails } = formValues.payment;
   const isCash = paymentMethod === 'Cash';
   const details = Object.entries(
@@ -184,7 +181,7 @@ const FeeCollectionPreviewDialog = ({
             </Typography>
             <Stack direction="row" spacing={2} useFlexGap flexWrap="wrap">
               <Typography variant="body2" color="text.secondary">
-                Admission {student?.grNumber || student?.rollNumber || '—'}
+                GR No. {student?.grNumber || '—'}
               </Typography>
               {student?.className && (
                 <Typography variant="body2" color="text.secondary">
@@ -206,11 +203,11 @@ const FeeCollectionPreviewDialog = ({
             </Stack>
           </Box>
           <FormSectionCard
-            title={periodLabel}
+            title="Payment Allocation"
             icon={GlobalIcons.receiptIcon}
             iconSize={16}
             iconContainerSize={28}
-            descriptionTooltip="Each funded fee head appears once. Original shows the amounts for the installments and charges included in this payment."
+            descriptionTooltip="Each fee installment and charge receiving part of this payment has its own row."
             titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
             sx={{ pt: { xs: 1, sm: 1 }, boxShadow: 'none' }}
             action={
@@ -293,7 +290,7 @@ const FeeCollectionPreviewDialog = ({
             type="button"
             variant="outlined"
             color="inherit"
-            disabled={loading}
+            disabled={!canConfirm}
             onClick={() => {
               onPreviewReceipt();
               setReceiptDraftOpen(true);
@@ -310,9 +307,9 @@ const FeeCollectionPreviewDialog = ({
           variant="contained"
           color="inherit"
           loading={loading}
-          disabled={loading}
+          disabled={!canConfirm}
           onClick={() => {
-            if (!loading) onConfirm();
+            if (canConfirm) onConfirm();
           }}
           startIcon={<Iconify icon={GlobalIcons.receiptIcon} width={18} />}
           size="small"
@@ -322,8 +319,9 @@ const FeeCollectionPreviewDialog = ({
             : 'Record & issue provisional receipt'}
         </LoadingButton>
       </DialogActions>
-      {open && receiptDraftOpen && receiptPreviewInput && (
+      {open && receiptPreviewInput && (
         <FeeCollectionReceiptPreviewDialog
+          open={receiptDraftOpen}
           input={receiptPreviewInput}
           onClose={() => setReceiptDraftOpen(false)}
         />

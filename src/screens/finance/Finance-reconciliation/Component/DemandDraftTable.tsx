@@ -23,6 +23,7 @@ import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { Button, TextField, Typography, DialogActions } from '@mui/material';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
+import { DetailField, DetailGrid } from 'src/screens/finance/components/detail-view';
 import {
   PamentMethodsStatusColor,
   PaymentMethodsStatusType,
@@ -37,6 +38,7 @@ import {
 
 import ReconciliationReceiptDialog from './ReconciliationReceiptDialog';
 import { useReconciliationTableQuery } from './useReconciliationTableQuery';
+import { reconciliationPaymentEvidence } from './reconciliationPaymentEvidence';
 
 const DemandDraftTable = ({
   queryParams,
@@ -479,6 +481,17 @@ export const ApproveRejectForm = ({
   return (
     <>
       <DialogScrollContent>
+        {editData && (
+          <Box sx={{ mb: 2 }}>
+            <DetailGrid>
+              <DetailField label="Amount" value={editData.amount != null ? formatNumber(editData.amount, 'INR') : undefined} />
+              <DetailField label="Payment date" value={editData.receiptDate ? fDate(editData.receiptDate, 'dd/MM/yyyy') : undefined} />
+              {reconciliationPaymentEvidence(editData.instrumentDetails).map((field) => (
+                <DetailField key={field.label} {...field} />
+              ))}
+            </DetailGrid>
+          </Box>
+        )}
         {editData?.paymentReceiptCount > 1 && (
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             This payment has separate fee and charge receipts.{' '}

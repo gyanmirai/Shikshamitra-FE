@@ -1,3 +1,5 @@
+import type { ConcessionRequestStatusEnum } from 'src/redux/finance/ConcessionManagement/types';
+
 export interface IConcession {
   id?: string;
   board: string;
@@ -91,6 +93,7 @@ export interface IConcessionFormProps {
   scopeOptions?: import('src/redux/finance/financeWorkContextApi').FinanceScopeOption[] | null;
   open: boolean;
   onClose: (data?: any, refresh?: boolean) => void;
+  onSaved?: (status: ConcessionRequestStatusEnum) => void;
   onBusyChange?: (busy: boolean) => void;
   student: IStudentInfo;
   editData?: IConcession;

@@ -11,7 +11,7 @@ import { useRef, useMemo, useEffect, useState } from 'react';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { financeNameSchema } from 'src/utils/finance-name';
+import { financeSettingNameSchema } from 'src/utils/finance-name';
 import { financePermissions } from 'src/constants/finance-menu';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useGetActiveFeeHeadsQuery } from 'src/redux/feeHeadManage/feeHeadManageApi';
@@ -213,7 +213,7 @@ export function toProrationPolicyPayload(
 export const buildProrationValidationSchema = (activeEdit: boolean) =>
   Yup.object({
     academicYearId: Yup.string().required('Academic year is required'),
-    policyName: financeNameSchema('Proration Policy Name')
+    policyName: financeSettingNameSchema('Proration Policy Name')
       .trim()
       .required('Proration Policy Name is required')
       .min(3, 'Must be at least 3 characters')

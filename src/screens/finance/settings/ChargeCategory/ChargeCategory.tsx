@@ -371,7 +371,7 @@ const FinanceChargeCategory = () => {
   );
 
   const createAction = canAdd ? (
-    <FinanceSettingAddButton onClick={handleAdd}>Charge Category</FinanceSettingAddButton>
+    <FinanceSettingAddButton onClick={handleAdd}>Add Charge Category</FinanceSettingAddButton>
   ) : undefined;
 
   return (
@@ -839,7 +839,7 @@ export const ChargeCategoryDialog = ({ open, onClose, editData }: ChargeCategory
           body: payload,
         }).unwrap();
         shikshaMitraToast.success({
-          message: `${values.chargeName} Charge Category Added Successfully`,
+          message: `Charge category “${values.chargeName}” added.`,
         });
       }
       onClose(null, true);

@@ -199,7 +199,7 @@ const BankAccountManagement: React.FC = () => {
         ]}
         action={
           <FinanceSettingAddButton disabled={!canAdd} onClick={openCreateDialog}>
-            Bank Account
+            Add Bank Account
           </FinanceSettingAddButton>
         }
         sx={{ px: 1 }}

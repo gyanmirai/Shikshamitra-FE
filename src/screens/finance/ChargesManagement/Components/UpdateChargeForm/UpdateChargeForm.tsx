@@ -26,6 +26,7 @@ import { FormSectionCard } from 'src/components/form-section-card';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
+import { ChargeWorkflowStatus } from 'src/enums/fee-charges-status';
 import { useGetChargeCategoriesQuery } from 'src/redux/finance/chargeCategory';
 import React, { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
@@ -81,6 +82,7 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
   chargeId,
   open,
   onClose,
+  onCreated,
   isEdit,
   defaultBoardId = '',
   defaultMediumId = '',
@@ -323,6 +325,9 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
             academicYearId: currentYear.id,
             body: payload,
           }).unwrap();
+          onCreated?.(created.data.workflowStatus ?? (
+            created.data.status === 1 ? ChargeWorkflowStatus.InProcess : ChargeWorkflowStatus.Pending
+          ));
           shikshaMitraToast.success({
             message:
               created.data.status === 1

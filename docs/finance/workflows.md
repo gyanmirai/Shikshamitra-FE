@@ -418,7 +418,7 @@ permission-gated review links. Missing counts are reported as unavailable. The r
 deactivation guards remain unchanged. These warnings belong in the affected action dialogs;
 editing a fee category does not display a usage warning beneath each fee head.
 
-Charge authoring keeps academic scope and selected students in the form. Search and quick filters narrow results without removing selections; Select All applies to matching results, and All students in scope remains the complete eligible academic scope. Failed reloads preserve selections and offer retry. Invalid selections are removed only after an authoritative scope load and a visible notice. The persistent footer checks the canonical Add/Update grant, required values and audience. Successful creation returns to the list as Pending; Cancel and back use the unsaved-changes guard. Fee Structure Policies validate Collection before Next/Review while retaining optional Refund and incomplete draft saves.
+Charge authoring keeps academic scope and selected students in the form. Search and quick filters narrow results without removing selections; Select All applies to matching results, and All students in scope remains the complete eligible academic scope. Failed reloads preserve selections and offer retry. Invalid selections are removed only after an authoritative scope load and a visible notice. The persistent footer checks the canonical Add/Update grant, required values and audience. After creation the worklist opens the tab for the charge’s returned status. Cancel and back use the unsaved-changes guard. Fee Structure Policies validate Collection before Next/Review while retaining optional Refund and incomplete draft saves.
 
 ## Accounts setting forms and history
 
@@ -519,9 +519,9 @@ highlight clears the amount; manual selections still limit the collection. Group
 payment priority or the amount-only candidate set. No fee-head priority editor is introduced.
 Configured fee rows have numbered positions; table sorting and summary dragging cannot change
 the automatic allocation sequence. Charge ordering remains in its existing separate group.
-Review Payment shows each funded fee head once, with its first and last funded month
-and combined allocation. A range with gaps also shows the number of selected months.
-Charges appear individually when funded. Collection submits every candidate due ID,
+Review Payment shows each funded installment and charge on its own line. Installments show their
+scheduled label when available. The cashier can confirm or preview the receipt only when the
+amount to collect matches the allocation. Collection submits every candidate due ID,
 including unfunded rows, and the revision through `automaticAllocation`. A changed-policy/balance rejection refreshes the form and requires
 another review; an uncertain network outcome retains the original retry key.
 Policies and historical snapshots without the setting retain **Existing selection order**.
@@ -714,7 +714,7 @@ The adjustment workspace follows Refund Management's shared finance presentation
 | Permissions          | Add gates creation only. Approve and Reject are distinct grants; list and detail actions also require the matching server `availableActions` entry and an independent checker. A server `unavailableReason` is shown in the detail drawer when credit transfer is unavailable.                        |
 | Amounts and recovery | Decimal drafts remain strings until validated. Adjustment money displays opt into two decimals through the shared formatter. Saving locks conflicting controls; confirmed navigation discards the owned form. Retrying an unchanged allocation payload reuses its idempotency key.                    |
 
-The Create form loads eligibility for the selected student and academic year. Returning to the form refreshes unmet prerequisites. Once eligible installments are loaded, returning focus keeps the draft ready to submit. Submit sends `POST /api/fee-adjustments`, which revalidates the selected installments and amounts. If a later payment or credit makes a saved adjustment amount exceed the balance, the request needs editing before approval.
+The Create form loads eligibility for the selected student and academic year. Returning to the form refreshes unmet prerequisites. Once eligible installments are loaded, returning focus keeps the draft ready to submit. Submit opens a confirmation with the student, selected installments, adjustment amounts, and the pending balance after approval when available. Confirm adjustment sends `POST /api/fee-adjustments`, which revalidates the selected installments and amounts. If a later payment or credit makes a saved adjustment amount exceed the balance, the request needs editing before approval.
 
 The Approved worklist group includes partially applied and fully applied requests. Its row labels show the actual application state. A successful administrator submission returns an applied status and refreshes the worklist and fee details. [Backend administrator approval contract](../../../Shikshamitra-BE/docs/modules/finance/references/admin-request-auto-approval-contract.md).
 

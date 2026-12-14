@@ -77,7 +77,7 @@ const FeeCategoryCreation = () => {
               startIcon={<Iconify icon={GlobalIcons.addIcon} />}
               variant="contained"
             >
-              Fee Category
+              Add Fee Category
             </Button>
           ) : undefined
         }

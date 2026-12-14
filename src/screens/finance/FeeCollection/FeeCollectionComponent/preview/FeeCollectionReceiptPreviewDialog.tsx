@@ -23,9 +23,11 @@ const receiptLabels: Record<FeeReceiptPreview['scope'], string> = {
 };
 
 export default function FeeCollectionReceiptPreviewDialog({
+  open,
   input,
   onClose,
 }: {
+  open: boolean;
   input: FeeReceiptPreviewInput;
   onClose: () => void;
 }) {
@@ -51,7 +53,7 @@ export default function FeeCollectionReceiptPreviewDialog({
   const unavailable = isError || data?.length === 0;
   return (
     <CustomDialog
-      open
+      open={open}
       handleClose={onClose}
       title="Receipt Preview"
       titleInfo="The receipt number is assigned when you record the payment."

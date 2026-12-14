@@ -316,6 +316,7 @@ const buildDueFeeConcessions = (
 
 const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
   onClose,
+  onSaved,
   onBusyChange,
   student,
   editData,
@@ -508,6 +509,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
       });
     }
     setAdminConfirmation(null);
+    onSaved?.(saved.status);
     onClose(null, true);
   };
 
@@ -1271,6 +1273,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
             ? 'Concession changes saved.'
             : 'Concession request saved as a draft.',
         });
+        onSaved?.(isPendingEdit ? ConcessionRequestStatusEnum.PENDING : ConcessionRequestStatusEnum.DRAFT);
         onClose(null, true);
       } catch (error: any) {
         const message = concessionErrorMessage(error, 'Could not save the concession request.');
@@ -2213,6 +2216,11 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                     icon={GlobalIcons.doc}
                     descriptionTooltip="Upload the documents required for the selected concession type."
                   >
+                    {hasMissingRequiredDocuments && (
+                      <Alert severity="info" sx={{ mb: 1.5 }}>
+                        Upload the required documents to continue: {missingRequiredDocuments.map((document) => document.documentName).join(', ')}.
+                      </Alert>
+                    )}
                     <ConcessionDocumentList
                       concessionId={values.concessionTypeId}
                       concessionName={selectedConcessionType?.name || ''}
@@ -2310,7 +2318,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                   collapsible
                   student={{
                     studentName: adminConfirmation.studentName,
-                    grNumber: values.selectedStudent?.grNo ?? student?.grNumber ?? student?.grNo,
+                    grNumber: values.selectedStudent?.grNumber || values.selectedStudent?.grNo || student?.grNumber || student?.grNo,
                     rollNumber: values.selectedStudent?.rollNo ?? student?.rollNo,
                     standardName: values.selectedStudent?.standardName ?? student?.standardName,
                     divisionName: values.selectedStudent?.divisionName ?? student?.divisionName,

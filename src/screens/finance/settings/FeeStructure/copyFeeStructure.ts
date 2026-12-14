@@ -4,7 +4,6 @@ import type {
   StructureCopyPolicy,
 } from 'src/redux/finance/feeStructureWorkspace';
 
-import { sanitizeFinanceName } from 'src/utils/finance-name';
 
 import { structureCandidate, feeStructureNameMaxLength } from './feeStructureModel';
 
@@ -41,7 +40,7 @@ export function availableCopyName(name: string, existingNames: string[]): string
   const used = new Set(existingNames.map((item) => item.trim().toLocaleLowerCase()));
   const fitName = (value: string, length: number) =>
     value.slice(0, length).replace(/[\uD800-\uDBFF]$/, '').trimEnd();
-  const base = fitName(sanitizeFinanceName(name).trim() || 'Fee Structure', feeStructureNameMaxLength);
+  const base = fitName(name.replace(/[^\p{L}\p{M}\p{N}\s-]/gu, '').trim() || 'Fee Structure', feeStructureNameMaxLength);
   if (!used.has(base.toLocaleLowerCase())) return base;
   let index = 1;
   let candidate: string;

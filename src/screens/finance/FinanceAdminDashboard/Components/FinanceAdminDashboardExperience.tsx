@@ -91,7 +91,7 @@ function FinanceYearDashboard({
     !to.isBefore(from, 'day') &&
     !from.isBefore(yearStart, 'day') &&
     !to.isAfter(yearEnd, 'day')
-      ? { academicYearId, scopeKey, from: from.format('YYYY-MM-DD'), to: to.format('YYYY-MM-DD') }
+      ? { academicYearId, scopeKey, from: from.format('YYYY-MM-DD'), to: to.format('YYYY-MM-DD'), roleView: true }
       : skipToken;
   const today = schoolToday();
   const nextDueStart = maxDate(yearStart, today.add(1, 'day'));

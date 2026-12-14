@@ -63,7 +63,7 @@ import SelectedCollectionItems from './SelectedCollectionItems';
 import FeeCollectionFormSkeleton from './FeeCollectionFormSkeleton';
 import FeeCollectionOutcomePanel from './FeeCollectionOutcomePanel';
 import { resolveCollectionItems } from './collectionAllocationOrder';
-import { collectionPaymentDetails } from './collectionPaymentDetails';
+import { collectionPaymentDetails, collectionPaymentCommandDetails } from './collectionPaymentDetails';
 import { useFinancePermissions } from '../../hooks/useFinancePermissions';
 import { paymentMethodsConfig } from '../Components/paymentConfigMethods';
 import FeeCollectionPreviewDialog from './preview/FeeCollectionPreviewDialog';
@@ -772,7 +772,7 @@ const FeeCollectComponentForm = ({
       const totalPaise = toPaise(total);
       const paidPaise = toPaise(Number.isNaN(paid) ? 0 : paid);
       if (totalPaise > 0 && paidPaise > totalPaise) {
-        errors.payment = { amount: `Amount cannot exceed ₹${formatNumber(totalPaise / 100)}` };
+        errors.payment = { amount: `Amount cannot exceed ${formatNumber(totalPaise / 100, 'INR')}` };
       }
 
       const activeMethodFields =
@@ -1047,7 +1047,7 @@ const FeeCollectComponentForm = ({
       amount: receivedAmount,
       details: Object.fromEntries(
         Object.entries(
-          collectionPaymentDetails(
+          collectionPaymentCommandDetails(
             formik.values.payment.paymentMethod,
             formik.values.payment.details
           )
@@ -1117,6 +1117,9 @@ const FeeCollectComponentForm = ({
       feeHeadMap,
       receivedAmount
     );
+    if (toPaise(receivedAmount) <= 0 || toPaise(allocation.allocatedAmount) !== toPaise(receivedAmount)) {
+      throw new Error('The payment amount must match the total allocated to fees and charges.');
+    }
 
     const dueFeePayments = allocation.allocatedRows
       .filter((r): r is AllocatedFeeRow => r.type === 'fee' && r.principalPaidAmount > 0)
@@ -2455,8 +2458,8 @@ const FeeCollectComponentForm = ({
           {showOverAllocationWarning && (
             <Box sx={{ width: 1 }}>
               <Typography variant="caption" color="error" textAlign="center">
-                Total allocated <strong>(₹ {formatNumber(totalAllocated)})</strong> exceeds the
-                payable amount <strong>(₹{formatNumber(finalAmount)})</strong>. Please reduce
+                Total allocated <strong>({formatNumber(totalAllocated, 'INR')})</strong> exceeds the
+                payable amount <strong>({formatNumber(finalAmount, 'INR')})</strong>. Please reduce
                 payment amounts.
               </Typography>
             </Box>

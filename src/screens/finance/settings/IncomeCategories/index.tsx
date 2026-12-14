@@ -117,7 +117,7 @@ const FinanceIncomeCategoriesScreen = () => {
         ]}
         action={
           <FinanceSettingAddButton disabled={!canAdd} onClick={openCreateDialog}>
-            Income Category
+            Add Income Category
           </FinanceSettingAddButton>
         }
       />
