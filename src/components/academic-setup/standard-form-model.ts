@@ -1,9 +1,12 @@
+import type { Standards } from 'src/types/school';
+
 import * as Yup from 'yup';
 
 export type ExistingStandard = { id: string; name: string };
 export type StandardEditData = ExistingStandard & {
   ageLowerLimit?: number;
   shiftId?: string | null;
+  shift?: Standards['shift'];
 };
 export type StandardFormProps = {
   handleClose: () => void;
