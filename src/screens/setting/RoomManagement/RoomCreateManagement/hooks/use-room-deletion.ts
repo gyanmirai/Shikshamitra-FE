@@ -3,6 +3,7 @@ import type { RoomListParams } from 'src/redux/InstituteSetup/RoomApi/room-contr
 
 import { useRef, useState } from 'react';
 import { useStore, useDispatch } from 'react-redux';
+import { shikshaMitraToast } from 'src/components/toast';
 import { useConfirmWithUndo } from 'src/hooks/useConfirmWithUndo';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { getAuthSessionCacheRevision } from 'src/redux/session-cache';
@@ -44,7 +45,7 @@ export function useRoomDeletion() {
     };
     confirmWithUndo({
       item: room,
-      message: `Room "${room.roomName}" deleted successfully`,
+      message: `Room "${room.roomName}" pending deletion`,
       onOptimisticRemove: () => {
         dispatch(removeRoomFromPage(params, room.id));
       },
@@ -61,6 +62,9 @@ export function useRoomDeletion() {
         try {
           if (revision !== getAuthSessionCacheRevision()) return { error: 'The session changed.' };
           const result = await deleteRoom(room.id);
+          if (!result.error && revision === getAuthSessionCacheRevision()) {
+            shikshaMitraToast.success({ message: `Room "${room.roomName}" deleted successfully.` });
+          }
           return result;
         } finally {
           release();

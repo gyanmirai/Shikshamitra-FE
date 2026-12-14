@@ -9,9 +9,11 @@ export function AcademicSelectionTreeNode({
   node,
   statuses,
   onToggle,
+  readOnly = false,
 }: {
   node: AcademicSelectionNode;
   statuses: Map<string, SelectionStatus>;
+  readOnly?: boolean;
   onToggle: (node: AcademicSelectionNode) => void;
 }) {
   const expanded = useBoolean(true);
@@ -37,6 +39,7 @@ export function AcademicSelectionTreeNode({
         expanded={expanded.value}
         onExpand={expanded.onToggle}
         onToggle={onToggle}
+        readOnly={readOnly}
       />
       {hasChildren && expanded.value && (
         <Box sx={{ display: 'flex', flexDirection: 'column' }}>
@@ -46,6 +49,7 @@ export function AcademicSelectionTreeNode({
               node={child}
               statuses={statuses}
               onToggle={onToggle}
+              readOnly={readOnly}
             />
           ))}
         </Box>

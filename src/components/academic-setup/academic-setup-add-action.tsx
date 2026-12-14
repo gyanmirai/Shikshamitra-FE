@@ -20,7 +20,7 @@ export function AcademicSetupAddAction({
   onAddBoard,
 }: {
   node: AcademicSetupNode;
-  onAddBoard: () => void;
+  onAddBoard?: () => void;
 }) {
   const dialog = useBoolean();
   const canAdd = useSelector((state: RootState) =>
@@ -29,7 +29,8 @@ export function AcademicSetupAddAction({
         permission.name === 'InstituteSetup.AcademicSetup.Add' && permission.isGranted
     )
   );
-  if (!canAdd || node.type === 'Division') return null;
+  if (!canAdd || node.type === 'Division' || (node.type === 'Academic Year' && !onAddBoard))
+    return null;
 
   const { addLabel } = NODE_TYPE_META[node.type];
   const childLabel = addLabel.replace(/^Add\s+/i, '');

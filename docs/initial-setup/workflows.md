@@ -32,6 +32,10 @@ Closing the browser resumes the last successfully saved entries on the next logi
 Changing a confirmed section marks it as needing another save without deleting later work.
 Changing the selected year requires academic structure confirmation for that year.
 A conflict keeps entered values and offers explicit Reload, with confirmation before replacing unsaved edits.
+If Reload fails, the wizard shows an error and keeps the entered values so you can try again.
+For other save failures, Retry repeats the action that failed using the current entries.
+If the response to Add user is lost, Submit with the same entries recovers the saved account without creating it twice.
+Editing the account fields starts a new submission, which still requires current setup progress.
 
 The academic workspace starts on the setup year and reuses existing CRUD dialogs.
 Shift and room assignment are optional, consistent with their backend contracts.

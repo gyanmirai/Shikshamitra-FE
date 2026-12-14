@@ -45,11 +45,17 @@ export default function RoleTable({
         tableId="role-table"
         tableTitle="Role Management"
         wrapperProps={{ sx: { height: 1, flex: 1, minHeight: 0 } }}
-        tableContainerProps={{ sx: { height: 1 } }}
+        tableContainerProps={{
+          sx: { height: 1 },
+          'data-security-directory-filter': params.filter,
+        }}
         searchFieldProps={{
           placeholder: 'Search roles...',
           label: 'Search Role',
-          inputProps: { 'aria-label': 'Search roles by name' },
+          inputProps: {
+            'aria-label': 'Search roles by name',
+            'data-security-directory-search': true,
+          },
         }}
         searchableFields={['name']}
         noDataText={
@@ -101,9 +107,11 @@ export default function RoleTable({
           },
         ]}
         data={data?.items ?? []}
+        rowProps={(row) => ({ 'data-security-directory-id': (row as RoleRecord).id })}
         totalCount={data?.totalCount}
         isLoading={isFetching && !data}
         isRefreshing={isFetching && Boolean(data)}
+        refreshIndicator="linear"
         paginationDisabled={isFetching}
         exportScope="all"
         onExport={(request) => exportIdentityTable(dispatch, 'roles', params, request)}

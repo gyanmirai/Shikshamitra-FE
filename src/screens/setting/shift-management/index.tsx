@@ -1,13 +1,20 @@
 'use client';
 
+import type { RootState } from 'src/redux/store';
+import type { IColumn } from 'src/components/customizabaleTable/types';
+
 import { useState } from 'react';
 import { Add } from '@mui/icons-material';
+import { useSelector } from 'react-redux';
 import { Box, Stack, Button } from '@mui/material';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
+import { hasGrantedPermission } from 'src/utils/permissions';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
+import { schoolShiftActions } from 'src/constants/institute-setup';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import {
   useGetShiftsQuery,
@@ -21,6 +28,10 @@ import { ShiftDeleteDialog } from './ShiftDeleteDialog';
 import type { ShiftRecord } from './use-shift-form';
 
 const ShiftManageMentScreen = () => {
+  const permissions = useSelector((state: RootState) => state.auth.permissions);
+  const canAdd = hasGrantedPermission(permissions, schoolShiftActions.add);
+  const canEdit = hasGrantedPermission(permissions, schoolShiftActions.edit);
+  const canDelete = hasGrantedPermission(permissions, schoolShiftActions.delete);
   const open = useBoolean();
   const confirm = useBoolean(false);
   const [editData, setEditData] = useState<ShiftRecord | null>(null);
@@ -28,31 +39,66 @@ const ShiftManageMentScreen = () => {
     setEditData(null);
     open.onFalse();
   };
-  const { data, isLoading } = useQueryAndMutation({
+  const { currentData, isFetching, isError, error, refetch } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetShiftsQuery,
     options: { refetchOnMountOrArgChange: false },
+    popupConfig: { error: false },
   });
-  const [deleteShift, { isLoading: isDeleteLoading }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useDeleteShiftMutation,
-  });
+  const [deleteShift, { isLoading: isDeleteLoading, error: deleteError, reset: resetDelete }] =
+    useDeleteShiftMutation();
+  const deleteProblem = deleteError && parseApiProblemDetail(deleteError);
+  const deleteErrorMessage =
+    deleteProblem?.errorCode === 'HR:Attendance:020311'
+      ? 'This shift is assigned to one or more active or archived classes. Check the class assignments before trying again.'
+      : deleteProblem?.detail;
+  const closeDelete = () => {
+    resetDelete();
+    setEditData(null);
+    confirm.onFalse();
+  };
+  const columns: IColumn[] = [
+    { label: 'Name', id: 'shiftName' },
+    { label: 'Start Time', id: 'startTime' },
+    { label: 'End Time', id: 'endTime' },
+  ];
+  if (canEdit || canDelete) {
+    columns.push({
+      label: 'Action',
+      id: 'action',
+      isFilter: false,
+      render: (_value, row) => (
+        <ThreeDotsActions
+          showDeleteIcon={canDelete}
+          showEditIcon={canEdit}
+          handleEditClick={() => {
+            setEditData(row as ShiftRecord);
+            open.onTrue();
+          }}
+          handleDeleteClick={() => {
+            setEditData(row as ShiftRecord);
+            confirm.onTrue();
+          }}
+          showThreeDots={false}
+        />
+      ),
+    });
+  }
 
   return (
     <Box height="100%" display="flex" flexDirection="column">
       <ShiftDeleteDialog
-        open={confirm.value}
+        open={canDelete && confirm.value}
         name={editData?.shiftName}
         busy={isDeleteLoading}
-        onClose={() => {
-          setEditData(null);
-          confirm.onFalse();
-        }}
+        errorMessage={deleteErrorMessage}
+        onClose={closeDelete}
         onDelete={async () => {
-          await deleteShift(editData?.id || '').unwrap();
+          if (!editData) return;
+          const result = await deleteShift(editData.id);
+          if (result.error) return;
           shikshaMitraToast.success({ message: 'Shift deleted successfully.' });
-          confirm.onFalse();
-          setEditData(null);
+          closeDelete();
         }}
       />
       <CustomBreadcrumbs
@@ -62,9 +108,11 @@ const ShiftManageMentScreen = () => {
         action={
           <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
             <InstituteFieldFormattingPopover scope="shifts" />
-            <Button startIcon={<Add />} size="small" variant="contained" onClick={open.onTrue}>
-              Shift
-            </Button>
+            {canAdd && (
+              <Button startIcon={<Add />} size="small" variant="contained" onClick={open.onTrue}>
+                Shift
+              </Button>
+            )}
           </Stack>
         }
       />
@@ -72,57 +120,24 @@ const ShiftManageMentScreen = () => {
         noDataText={
           <>
             No shifts have been added yet.{' '}
-            <Box
-              onClick={() => {
-                open.onTrue();
-              }}
-              color="primary.main"
-              fontWeight={600}
-              sx={{
-                '&:hover': {
-                  cursor: 'pointer',
-                  color: 'primary.main',
-                  textDecoration: 'underline',
-                },
-              }}
-            >
-              Add Shift
-            </Box>
+            {canAdd && (
+              <Button size="small" onClick={open.onTrue}>
+                Add Shift
+              </Button>
+            )}
           </>
         }
         tableId="shift-management"
         clientSideSortMode="single"
-        isLoading={isLoading}
-        columns={[
-          { label: 'Name', id: 'shiftName' },
-          { label: 'Start Time', id: 'startTime' },
-          { label: 'End Time', id: 'endTime' },
-          {
-            label: 'Action',
-            id: 'action',
-            isFilter: false,
-            render(value, row) {
-              return (
-                <ThreeDotsActions
-                  showDeleteIcon
-                  showEditIcon
-                  handleEditClick={() => {
-                    setEditData(row as ShiftRecord);
-                    open.onTrue();
-                  }}
-                  handleDeleteClick={() => {
-                    setEditData(row as ShiftRecord);
-                    confirm.onTrue();
-                  }}
-                  showThreeDots={false}
-                />
-              );
-            },
-          },
-        ]}
-        data={data?.items || []}
+        isLoading={isFetching && !currentData}
+        error={isError ? error : undefined}
+        onRetry={refetch}
+        columns={columns}
+        data={currentData?.items ?? []}
       />
-      {open.value && <ShiftFormDialog onClose={closeShiftForm} editData={editData} />}
+      {open.value && (editData ? canEdit : canAdd) && (
+        <ShiftFormDialog onClose={closeShiftForm} editData={editData} />
+      )}
     </Box>
   );
 };

@@ -47,13 +47,20 @@ export function changedSelection(mode: 0 | 1 | 2, kind: IdentityKind): IdentityS
 export function inheritedChoices(signature: boolean): IdentityChoices {
   return { logo: { mode: 0 }, banner: { mode: 0 }, signature: signature ? { mode: 0 } : null };
 }
+type IdentityFailure = { status?: number; data?: { error?: { code?: string } } };
+
+export function isIdentityConflict(error: unknown): boolean {
+  const failure = error as IdentityFailure | null | undefined;
+  return failure?.status === 409 || Boolean(failure?.data?.error?.code?.includes('Concurrency'));
+}
+
 export function identityError(error: unknown, operation: 'save' | 'upload' = 'save') {
-  const value = error as { status?: number; data?: { error?: { code?: string } } };
-  if (value.status === 409 || value.data?.error?.code?.includes('Concurrency'))
+  if (isIdentityConflict(error))
     return 'These settings changed since you opened them. Close the editor, refresh, and review the latest settings.';
-  if (value.data?.error?.code?.includes('DraftExpired'))
+  const code = (error as IdentityFailure | null | undefined)?.data?.error?.code;
+  if (code?.includes('DraftExpired'))
     return 'This draft image expired. Upload the image again before submitting.';
-  if (value.data?.error?.code === 'SchoolIdentity:ImageTooSmall')
+  if (code === 'SchoolIdentity:ImageTooSmall')
     return 'The image is too small. Use at least 32 × 32 px for a logo or signature, or 1400 × 300 px for a letterhead.';
   if (operation === 'upload')
     return 'The image could not be uploaded. Use a valid PNG or JPG within the stated size limit and try again.';

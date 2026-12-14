@@ -3,7 +3,7 @@ module: hr
 domain: workflows
 content_type: Reference
 status: canonical
-updated_on: 2026-12-02
+updated_on: 2026-12-13
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -147,6 +147,9 @@ Review stays mounted while moving through finalization steps, so returning to it
 Salary preview uses the complete unsaved PF/ESIC draft before staff creation. Missing-context responses explain how to review the draft and retry without losing entries or creating staff early.
 
 Staff Directory's Add Staff form opens Personal Information without fetching policy lists or requiring policy-management grants.
+Opening Add Staff requires the exact Staff Directory Add action.
+The row's Edit and Change Status actions require Staff Directory Edit.
+The Salary Structure shortcut follows the payroll editor's navigation and compensation access checks.
 Its profile photo is optional; a selected photo retains the 3MB form limit and is sent as the `ProfilePicture` multipart part.
 Saving a basic profile omits `policyOverride`; it uses backend effective-policy inheritance rather than creating an employee-specific assignment.
 Missing policy setup does not block profile entry. Payroll/activation readiness and explicit assignment remain separate authorized workflows.
@@ -190,6 +193,7 @@ The one-card preview clamps its position whenever the selected employee set shri
 ## School CPD and personal staff records
 
 The account menu can open a read-only personal attendance calendar and the current issued payslip for a selected month.
+My Attendance defaults to the current school date in Asia/Kolkata and uses that date as the picker limit.
 My Training displays the employee's records and any available outside claim or correction action.
 In School CPD, a coordinator can paste staff codes from a signed roster, resolve unmatched codes and preview the rows before saving.
 Removing the optional official-duty nomination reference clears the duty dates and the nomination selections for all attendees.
@@ -346,6 +350,8 @@ Work calendars prevent all seven days from becoming weekly offs and constrain ef
 The leave-policy impact drawer is read-only, and archive confirmation is a separate explicit action.
 Attendance advanced-rule disclosure preserves both draft values and the save payload; a separate cancelable reset lists the values it will replace with existing form defaults.
 Changing the selected work calendar preserves the explicit default-policy choice.
+The attendance and payroll policy editors, including those opened from HR Setup, enable the Default policy switch only with the Set Default grant.
+Editors without that grant can change other fields but cannot move an existing default policy to Draft.
 Dirty policy drawers and the leave editor use Keep editing / Discard changes for local dismissal while retaining existing navigation guards and save locks.
 Saved leave rules open separately from the qualitative impact checklist, whose affected-record measures remain Not calculated until an authoritative server assessment exists.
 Leave create/duplicate, edit, set-default and archive/restore controls use their exact existing action grants.
@@ -541,6 +547,9 @@ The payroll overview, monthly payslips and salary-document periods read the sele
 Overview links into Run Payroll and Payslips, salary setup recovery and payroll breadcrumbs retain that month.
 Changing month drops the previous preview generation and page while preserving unrelated query fields.
 Reload and browser navigation restore the URL month; invalid month values fall back to the current month.
+
+Payroll Overview opens with its own navigation grant, and only the separate Run Payroll View grant enables monthly readiness reads and Refresh status.
+The overview links to payroll tasks and blocker recovery destinations only when the user can open them.
 
 Refresh status repeats the month lookup or reads the existing preview status and employee results without starting a calculation or replacing its review generation.
 The action remains unavailable while an initial lookup or generation is in progress.

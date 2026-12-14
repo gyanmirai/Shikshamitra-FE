@@ -11,7 +11,6 @@ import type {
 import dayjs from 'dayjs';
 import * as Yup from 'yup';
 import * as React from 'react';
-import { isNaN } from 'lodash';
 import { useFormik } from 'formik';
 import { useSelector } from 'react-redux';
 import { useRouter } from 'src/routes/hooks';
@@ -19,6 +18,7 @@ import { Iconify } from 'src/components/iconify';
 import { DatePicker } from '@mui/x-date-pickers';
 import PhoneInput from 'src/components/phone-input';
 import { hrPermissions } from 'src/constants/hr-menus';
+import { ReligionTypeArray } from 'src/enums/religion';
 import { shikshaMitraToast } from 'src/components/toast';
 import { HrBloodGroupArray } from 'src/enums/blood-group';
 import { hasGrantedPermission } from 'src/utils/permissions';
@@ -26,7 +26,6 @@ import { useRef, useMemo, useState, useEffect } from 'react';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { MaritalStatusTypeArray } from 'src/enums/marriatal-status';
-import { ReligionType, ReligionTypeArray } from 'src/enums/religion';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { CustomStepperWithFormik } from 'src/components/custom-stepper';
@@ -72,6 +71,7 @@ import {
   FormControlLabel,
 } from '@mui/material';
 
+import { buildFinalizeRequest } from './finalize-request';
 import { getOnboardingErrorMessage } from './error-message';
 import { FinalizePageHeader } from './finalize-page-header';
 import { AcademicPermissionCard } from './academic-permission-card';
@@ -80,6 +80,7 @@ import { useFinalizeRoles, FinalizeRoleField } from './finalize-role-field';
 import { statutoryProfileSchema } from '../employee/statutory-profile-fields';
 import { SalaryStructureBuilder } from '../payroll/structure/SalaryStructureBuilder';
 import { getLocalMonthKey } from '../payroll/structure/salary-structure-builder-utils';
+import { toDatePickerValue, buildFinalizeInitialValues } from './finalize-form-defaults';
 import {
   finalizeEmployeeFieldsSchema,
   applyFinalizeEmployeeValidation,
@@ -87,7 +88,6 @@ import {
 import {
   workAssignmentText,
   emptyWorkAssignment,
-  workAssignmentRequest,
   type EmployeeWorkAssignment,
 } from './work-assignment';
 import {
@@ -113,88 +113,6 @@ const formatDate = (value?: string | null) => {
 
   return parsedDate.isValid() ? parsedDate.format('DD MMM YYYY') : '-';
 };
-
-const toDatePickerValue = (value?: string | null): Dayjs | null => {
-  const parsed = value ? dayjs(value) : null;
-  return parsed?.isValid() ? parsed : null;
-};
-
-const parseReligionToValue = (value: any): ReligionType | '' => {
-  if (value === null || value === undefined || value === '') return '';
-  if (typeof value === 'number') return value;
-  if (!isNaN(Number(value))) return Number(value) as ReligionType;
-  const enumVal = ReligionType[value as keyof typeof ReligionType];
-  return typeof enumVal === 'number' ? enumVal : '';
-};
-
-const buildFinalizeInitialValues = (application: EmployeeApplication): FinalizeFormState => {
-  const { personalInfo } = application;
-  return {
-    firstName: personalInfo?.firstName || application.firstName || '',
-    middleName: personalInfo?.middleName || application.middleName || '',
-    lastName: personalInfo?.lastName || application.lastName || '',
-    dob: toDatePickerValue(personalInfo?.dateOfBirth || application.dateOfBirth),
-    gender:
-      personalInfo?.gender !== null && personalInfo?.gender !== undefined
-        ? String(personalInfo.gender)
-        : application.gender
-          ? String(application.gender)
-          : '',
-    religion:
-      personalInfo?.religion !== null && personalInfo?.religion !== undefined
-        ? parseReligionToValue(personalInfo.religion)
-        : application.religion !== null && application.religion !== undefined
-          ? parseReligionToValue(application.religion)
-          : '',
-    casteType:
-      personalInfo?.casteType !== null && personalInfo?.casteType !== undefined
-        ? String(personalInfo.casteType)
-        : application.casteType !== null && application.casteType !== undefined
-          ? String(application.casteType)
-          : '',
-    familyCaste: personalInfo?.familyCaste || application.familyCaste || '',
-    maritalStatus:
-      personalInfo?.maritalStatus !== null && personalInfo?.maritalStatus !== undefined
-        ? String(personalInfo.maritalStatus)
-        : application.maritalStatus !== null && application.maritalStatus !== undefined
-          ? String(application.maritalStatus)
-          : '',
-    bloodGroup:
-      personalInfo?.bloodGroup !== null && personalInfo?.bloodGroup !== undefined
-        ? String(personalInfo.bloodGroup)
-        : application.bloodGroup !== null && application.bloodGroup !== undefined
-          ? String(application.bloodGroup)
-          : '',
-    email: personalInfo?.email || application.email || '',
-    mobileNo: personalInfo?.mobileNo || application.mobileNo || '',
-    secondaryMobileNo: personalInfo?.secondaryMobileNo || application.secondaryMobileNo || '',
-    panNo: '',
-    adharNo: '',
-    doj: dayjs().format('YYYY-MM-DD'),
-    isTeaching: personalInfo?.isTeaching ?? true,
-    department: personalInfo?.department || '',
-    designation: personalInfo?.designation || application.positionAppliedFor || '',
-    qualification: personalInfo?.qualification || application.qualificationSummary || '',
-    identificationMark1: personalInfo?.identificationMark1 || '',
-    roleId: '',
-    shiftId: '',
-    shiftEffectiveFrom: '',
-    academicPermissionStageIds: '',
-    address1: personalInfo?.address1 || application.address1 || '',
-    address2: personalInfo?.address2 || application.address2 || '',
-    address3: personalInfo?.address3 || application.address3 || '',
-    countryName: personalInfo?.country?.name || application.country?.name || 'India',
-    countryIsoCode: personalInfo?.country?.isoCode || application.country?.isoCode || 'IN',
-    stateName: personalInfo?.state?.name || application.state?.name || '',
-    stateIsoCode: personalInfo?.state?.isoCode || application.state?.isoCode || '',
-    city: personalInfo?.city || application.city || '',
-    pinCode: personalInfo?.pincode || application.pinCode || '',
-    useSubmittedPhoto: application.hasPhoto,
-    attachResumeAsDocument: application.hasResume,
-  };
-};
-
-const toNullableNumber = (value: string) => (value === '' ? null : Number(value));
 
 const parseStageIds = (value: string) =>
   value
@@ -645,61 +563,16 @@ export function FinalizeWorkflow({
       if (!alive.current || !readyRef.current || completedRef.current) return;
       const result = await finalizeApplication({
         id: application.id,
-        body: {
-          workAssignment: workAssignmentRequest(workAssignment),
+        body: buildFinalizeRequest({
+          application,
+          form,
+          workAssignment,
           workAssignmentConfirmed,
-          personalInfo: {
-            firstName: form.firstName,
-            middleName: form.middleName,
-            lastName: form.lastName,
-            dob: form.dob?.isValid() ? form.dob.format('YYYY-MM-DD') : null,
-            gender: toNullableNumber(form.gender),
-            religion:
-              form.religion !== '' && form.religion !== null && form.religion !== undefined
-                ? (ReligionType[Number(form.religion) as ReligionType] as any)
-                : undefined,
-            casteType: toNullableNumber(form.casteType),
-            familyCaste: form.familyCaste || null,
-            maritalStatus: toNullableNumber(form.maritalStatus),
-            bloodGroup: toNullableNumber(form.bloodGroup),
-            email: form.email,
-            mobileNo: form.mobileNo,
-            secondaryMobileNo: form.secondaryMobileNo || null,
-            panNo: form.panNo,
-            adharNo: form.adharNo,
-            doj: form.doj,
-            isTeaching: form.isTeaching,
-            department: form.department || null,
-            designation: form.designation || null,
-            qualification: form.qualification || null,
-            identificationMark1: form.identificationMark1 || null,
-            roleId: form.roleId,
-            initialWorkShiftAssignment: {
-              workShiftId: form.shiftId,
-              effectiveFrom: form.shiftEffectiveFrom,
-            },
-            address1: form.address1,
-            address2: form.address2,
-            address3: form.address3 || null,
-            country: { name: form.countryName, isoCode: form.countryIsoCode || 'IN' },
-            state: { name: form.stateName, isoCode: form.stateIsoCode },
-            city: form.city,
-            pinCode: form.pinCode || null,
-          },
-          ...(form.isTeaching
-            ? {
-                academicYearId: currentYear!.id,
-                academicScopes: academicPermissionScopeRows.scopeRows,
-              }
-            : {}),
+          academicYearId: currentYear?.id,
+          academicScopes: academicPermissionScopeRows.scopeRows,
           salary,
           statutoryProfile: statutoryForm.values,
-          familyInfo: application.familyInfo || null,
-          additionalInfo: application.additionalInfo || null,
-          workExperiences: application.workExperiences || [],
-          useSubmittedPhoto: form.useSubmittedPhoto,
-          attachResumeAsDocument: form.attachResumeAsDocument,
-        },
+        }),
       }).unwrap();
 
       const employeeId = String(result.employee.id || result.application.finalizedEmployeeId || '');

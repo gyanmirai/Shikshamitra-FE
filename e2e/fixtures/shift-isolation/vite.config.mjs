@@ -4,6 +4,18 @@ import { defineConfig } from 'vite';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(root, '../../..');
+const fixturePermissions = [
+  'InstituteSetup.ShiftManagement.View',
+  'InstituteSetup.ShiftManagement.Add',
+  'InstituteSetup.ShiftManagement.Edit',
+  'InstituteSetup.ShiftManagement.Delete',
+  'HR.AttendanceAndLeave.Setting.ShiftManagement.View',
+  'HR.AttendanceAndLeave.Setting.ShiftManagement.Add',
+  'HR.AttendanceAndLeave.Setting.ShiftManagement.Delete',
+  'HR.Employee.EmployeeList.View',
+  'HR.Employee.EmployeeList.Edit',
+];
+
 export default defineConfig({
   root,
   publicDir: path.join(repo, 'public'),
@@ -25,7 +37,12 @@ export default defineConfig({
               canManageSetup: false,
             };
           } else if (request.url?.startsWith('/api/permission-management/permissions')) {
-            body = { groups: [{ name: 'Synthetic', permissions: ['HR.AttendanceAndLeave.Setting.ShiftManagement.View','HR.AttendanceAndLeave.Setting.ShiftManagement.Add','HR.AttendanceAndLeave.Setting.ShiftManagement.Delete','HR.Employee.EmployeeList.View','HR.Employee.EmployeeList.Edit'].map(name => ({ name, isGranted: true })) }] };
+            body = {
+              groups: [{
+                name: 'Synthetic',
+                permissions: fixturePermissions.map((name) => ({ name, isGranted: true })),
+              }],
+            };
           } else {
             next();
             return;

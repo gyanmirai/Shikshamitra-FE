@@ -23,12 +23,16 @@ export const BoardScreenStep = ({
   checkedItem,
   setCheckedItem,
   setSelectedData,
+  onScopeToggle,
+  readOnly = false,
 }: {
   boards?: Board[];
   academicYearId?: string;
   checkedItem: AccessSelection;
-  setCheckedItem: (selection: AccessSelection) => void;
-  setSelectedData: (selection: AccessSelection) => void;
+  setCheckedItem?: (selection: AccessSelection) => void;
+  setSelectedData?: (selection: AccessSelection) => void;
+  readOnly?: boolean;
+  onScopeToggle?: (nodeId: string, deselect: boolean) => void;
 }) => {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const yearId = academicYearId ?? currentYear?.id;
@@ -42,14 +46,15 @@ export const BoardScreenStep = ({
   const statuses = buildAcademicSelectionStatus(nodeData, checkedItem);
 
   const handleNodeSelect = (node: AcademicSelectionNode) => {
-    const updated = toggleAcademicSelection(
-      nodeData,
-      node,
-      checkedItem,
-      statuses.get(node.id) === 'full'
-    );
-    setCheckedItem(updated);
-    setSelectedData(compressExplicitAcademicSelection(updated, allBoards));
+    if (readOnly) return;
+    const deselect = statuses.get(node.id) === 'full';
+    if (onScopeToggle) {
+      onScopeToggle(node.id, deselect);
+      return;
+    }
+    const updated = toggleAcademicSelection(nodeData, node, checkedItem, deselect);
+    setCheckedItem?.(updated);
+    setSelectedData?.(compressExplicitAcademicSelection(updated, allBoards));
   };
 
   return (
@@ -77,6 +82,7 @@ export const BoardScreenStep = ({
                           'aria-label': `Access to ${boardNode.name}`,
                           'aria-checked': status === 'partial' ? 'mixed' : status === 'full',
                         }}
+                        disabled={readOnly}
                         checked={status === 'full'}
                         indeterminate={status === 'partial'}
                         onChange={() => handleNodeSelect(boardNode)}
@@ -99,6 +105,7 @@ export const BoardScreenStep = ({
                           node={child}
                           statuses={statuses}
                           onToggle={handleNodeSelect}
+                          readOnly={readOnly}
                         />
                       ))}
                       {!boardNode.children?.length && (

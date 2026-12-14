@@ -49,7 +49,12 @@ const permissions = [
   `${hrPermissions.payroll.settings.deductionComponents}.Add`,
   `${hrPermissions.payroll.settings.deductionComponents}.Delete`,
   `${hrPermissions.payroll.generateSalarySlip}.Add`,
-].map((name) => ({ name, isGranted: true }));
+]
+  .filter(
+    (name) =>
+      query.get('withoutSetDefault') !== '1' || name !== hrPermissions.policyActions.setDefault
+  )
+  .map((name) => ({ name, isGranted: true }));
 const settingsScreens: Record<string, React.ComponentType> = {
   earnings: EarningComponent,
   deductions: DeductionComponent,

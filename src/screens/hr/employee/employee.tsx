@@ -16,7 +16,6 @@ import { useDispatch, useSelector } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
 import CustomSelect from 'src/components/custom-select';
 import CustomTooltip from 'src/components/custom-tooltip';
-import { hasGrantedPermission } from 'src/utils/permissions';
 import { convertBase64Format } from 'src/utils/base64Formate';
 import { LoadingScreen } from 'src/components/loading-screen';
 import UserHoverProfile from 'src/components/student-popover';
@@ -32,6 +31,7 @@ import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import { RoleColorIndicator } from 'src/components/role-color/RoleColorIndicator';
+import { hasGrantedPermission, hasNavigationPermission } from 'src/utils/permissions';
 import { EmployeeGroupType, EmployeeGroupTypeFilter } from 'src/enums/employee-group';
 import { useGetEmployeeQuery, useGetEmployeeByIdQuery } from 'src/redux/hr/employeeApi';
 import { useAcademicOrganizationOptions } from 'src/screens/hr/hooks/useAcademicOrganizationOptions';
@@ -84,6 +84,7 @@ const HrEmployee = () => {
     useAcademicOrganizationOptions(currentYear?.id);
   const dispatch = useDispatch();
   const statusDialog = useBoolean();
+  const { onTrue: openStatusDialog } = statusDialog;
   const probationDialog = useBoolean();
 
   const {
@@ -107,12 +108,21 @@ const HrEmployee = () => {
   );
   const [editData, setEditData] = useState<any>(null);
   const requestedEditId = open ? searchParams.editEmployee || '' : '';
+  const canOpenAdd = hasGrantedPermission(permissions, `${hrPermissions.employee.list}.Add`);
   const canOpenEdit = hasGrantedPermission(permissions, `${hrPermissions.employee.list}.Edit`);
+  const canOpenSalary =
+    hasNavigationPermission(permissions, hrPermissions.payroll.root) &&
+    hasGrantedPermission(permissions, [
+      hrPermissions.payroll.compensationRevisionActions.view,
+      hrPermissions.payroll.compensationRevisionActions.manage,
+    ]);
   const requestedEdit = useGetEmployeeByIdQuery(requestedEditId, {
     skip: !requestedEditId || !canOpenEdit,
     refetchOnMountOrArgChange: true,
   });
   const formEmployee = requestedEditId ? requestedEdit.currentData : editData;
+  const isEditForm = Boolean(requestedEditId || formEmployee?.id);
+  const canOpenForm = isEditForm ? canOpenEdit : canOpenAdd;
   const [createdEmployee, setCreatedEmployee] = useState<{ id: string; name: string }>();
 
   // Clear editData only after the form panel is gone, so the heading
@@ -142,9 +152,8 @@ const HrEmployee = () => {
 
   const actions = useCallback(
     ({ popover: pop, row }: any) => (
-      <>
-        {' '}
-        <MenuList>
+      <MenuList>
+        {canOpenSalary && (
           <MenuItem
             component={RouterLink}
             href={salaryEditorHref(row.id, salaryReturnHref)}
@@ -156,21 +165,22 @@ const HrEmployee = () => {
             />
             Salary Structure
           </MenuItem>
+        )}
+        {canOpenEdit && (
           <MenuItem
             onClick={() => {
               pop.onClose();
-              statusDialog.onTrue();
+              openStatusDialog();
               setEditData(row);
             }}
           >
             <Iconify icon="mdi:form-dropdown" sx={{ height: '16px', width: '16px' }} />
             Change Status
           </MenuItem>
-        </MenuList>
-      </>
+        )}
+      </MenuList>
     ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [salaryReturnHref, statusDialog.onTrue]
+    [canOpenEdit, canOpenSalary, openStatusDialog, salaryReturnHref]
   );
 
   const handleServerPagination = useCallback((page: number, rowsPerPage: number) => {
@@ -468,11 +478,11 @@ const HrEmployee = () => {
                 actions={(props) => actions({ ...props, row })}
                 placement="right-top"
                 showViewIcon
-                showEditIcon
+                showEditIcon={canOpenEdit}
+                showThreeDots={canOpenEdit || canOpenSalary}
                 handleViewClick={() => {
                   setSearchParams('employee', row?.id);
                 }}
-                // showThreeDots={false}
                 handleEditClick={() => {
                   setEditData(row);
                   setOpen(true);
@@ -482,7 +492,7 @@ const HrEmployee = () => {
           },
         },
       ]),
-    [actions, setOpen, setSearchParams]
+    [actions, canOpenEdit, canOpenSalary, setOpen, setSearchParams]
   );
   return (
     <Box
@@ -505,18 +515,20 @@ const HrEmployee = () => {
           />
 
           <Card sx={{ height: '100%' }}>
-            {requestedEditId && (!canOpenEdit || (requestedEdit.isError && !formEmployee)) ? (
+            {!canOpenForm || (requestedEditId && requestedEdit.isError && !formEmployee) ? (
               <Alert
                 severity="error"
                 action={
-                  canOpenEdit ? (
+                  requestedEditId && canOpenEdit ? (
                     <Button size="small" onClick={() => requestedEdit.refetch()}>
                       Retry
                     </Button>
                   ) : undefined
                 }
               >
-                Unable to open this staff edit form. Check your access or retry.
+                {isEditForm
+                  ? 'Unable to open this staff edit form. Check your access or retry.'
+                  : 'Unable to open this staff add form. Check your access.'}
               </Alert>
             ) : requestedEditId && !formEmployee ? (
               <LoadingScreen />
@@ -553,15 +565,17 @@ const HrEmployee = () => {
                     Probation decisions
                   </Button>
                 )}
-                <Button
-                data-testid="hr-employee-add-button"
-                variant="contained"
-                size="small"
-                startIcon={<Add />}
-                onClick={() => setOpen(true)}
-              >
-                Add Staff
-                </Button>
+                {canOpenAdd && (
+                  <Button
+                    data-testid="hr-employee-add-button"
+                    variant="contained"
+                    size="small"
+                    startIcon={<Add />}
+                    onClick={() => setOpen(true)}
+                  >
+                    Add Staff
+                  </Button>
+                )}
               </Stack>
             }
             description="This section displays the staff list. Click 'View' to see their detailed profile information."
@@ -656,15 +670,17 @@ const HrEmployee = () => {
             noDataText={
               <>
                 No staff match the selected filters.
-                <Button
-                  size="small"
-                  variant="outlined"
-                  color="primary"
-                  sx={{ display: 'flex', mx: 'auto', mt: 1 }}
-                  onClick={() => setOpen(true)}
-                >
-                  Add Staff
-                </Button>
+                {canOpenAdd && (
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="primary"
+                    sx={{ display: 'flex', mx: 'auto', mt: 1 }}
+                    onClick={() => setOpen(true)}
+                  >
+                    Add Staff
+                  </Button>
+                )}
               </>
             }
             onSendNotification={handlerSendNotification}
