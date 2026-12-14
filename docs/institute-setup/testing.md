@@ -143,6 +143,10 @@ The existing shift form emits React warnings about nested block elements inside 
 
 ## Room form
 
+For Rooms deletion, verify Undo restores the row without sending DELETE.
+After Undo expires, the room remains pending until the server responds.
+A dependency error restores the row without success feedback, and only a confirmed deletion in the current session produces a success notice.
+
 Capacity regressions in `room-capacity.test.tsx` and `room-capacity-race.test.tsx` use the real forms, Redux and RTK Query with controlled HTTP responses. They cover immediate full-floor feedback, blocked native submission, permission-aware building editing, save/cancel/failure recovery, retained room details, same-floor room edits, unchanged full limits, refresh retry and server conflicts. Start the synthetic browser fixture with `node --require ./src/test/patch-vite-windows-net-use.cjs node_modules/vite/bin/vite.js --config e2e/fixtures/room-capacity/vite.config.mts`; it uses synthetic HTTP data and never writes school records. Run the focused Playwright spec in `e2e/institute-setup/room-capacity.spec.ts`, then finish with the Codex in-app browser. Keep evidence in ignored `.artifacts/room-capacity/`. This does not establish deployed backend acceptance.
 
 Run `node --require ./src/test/patch-vite-windows-net-use.cjs ./node_modules/vitest/vitest.mjs run src/screens/setting/RoomManagement/BuildingManagement --pool=threads` for building-floor validation, exact-capacity and unused-capacity reductions, rejected-save draft retention, successful retry, supported error envelopes and recovery after refreshing room counts.
