@@ -14,6 +14,7 @@ import CustomDialog from 'src/components/customDialog';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { AcademicArchiveDialog } from 'src/screens/academic/components/AcademicArchiveDialog';
 import { academicPermissions } from 'src/constants/academic-menu';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
@@ -305,45 +306,35 @@ const HomeworkTypeCreation = () => {
         }
       />
 
-      <ConfirmDialog
+      <AcademicArchiveDialog
         open={archiveDialog.value}
-        disableBackdropClick
         onClose={() => {
           setSelectedData(null);
           archiveDialog.onFalse();
         }}
-        title="Archive"
+        title="Archive Homework Type"
+        titleInfo="Archived homework types are unavailable for future homework."
         content={
           <>
-            Archive Homework Type <strong>{selectedData?.homeworkTypeName}</strong>? It will not be
-            available for future homework.
+            Archive <strong>{selectedData?.homeworkTypeName}</strong>?
           </>
         }
-        action={
-          <LoadingButton
-            loading={isArchiveLoading || isRestoreLoading}
-            variant="contained"
-            size="small"
-            color="warning"
-            onClick={async () => {
-              try {
-                await archiveHomeworkType({
-                  academicMediumId: (medium as Medium)?.id || '',
-                  homeworkTypeId: selectedData?.id || '',
-                }).unwrap();
-                shikshaMitraToast.success({ message: 'Homework Type archived successfully' });
-              } catch (error: any) {
-                shikshaMitraToast.error({
-                  message: error?.data?.message || 'Failed to archive Homework Type',
-                });
-              }
-              archiveDialog.onFalse();
-              setSelectedData(null);
-            }}
-          >
-            Archive
-          </LoadingButton>
-        }
+        loading={isArchiveLoading || isRestoreLoading}
+        onConfirm={async () => {
+          try {
+            await archiveHomeworkType({
+              academicMediumId: (medium as Medium)?.id || '',
+              homeworkTypeId: selectedData?.id || '',
+            }).unwrap();
+            shikshaMitraToast.success({ message: 'Homework Type archived successfully' });
+          } catch (error: any) {
+            shikshaMitraToast.error({
+              message: error?.data?.message || 'Failed to archive Homework Type',
+            });
+          }
+          archiveDialog.onFalse();
+          setSelectedData(null);
+        }}
       />
     </Box>
   );

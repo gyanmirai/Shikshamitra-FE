@@ -77,9 +77,6 @@ export default function CalendarAuditLogs() {
             filters={audit.filters}
             onChange={audit.changeFilters}
             onReset={audit.resetFilters}
-            totalCount={audit.error ? undefined : audit.totalCount}
-            displayedCount={audit.displayedLogs.length}
-            failed={Boolean(audit.error)}
           />
           <AuditContentPanels audit={audit} />
           <AuditLogDetailsDrawer

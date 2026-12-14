@@ -15,6 +15,7 @@ import CustomDialog from 'src/components/customDialog';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { AcademicArchiveDialog } from 'src/screens/academic/components/AcademicArchiveDialog';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { academicPermissions } from 'src/constants/academic-menu';
 import { useConfirmWithUndo } from 'src/hooks/useConfirmWithUndo';
@@ -502,45 +503,35 @@ const ExamTypeSettings = () => {
         }
       />
 
-      <ConfirmDialog
+      <AcademicArchiveDialog
         open={archiveDialog.value}
-        disableBackdropClick
         onClose={() => {
           archiveDialog.onFalse();
           setSelectedExamType(null);
         }}
         title="Archive Exam Type"
+        titleInfo="Archived exam types are unavailable for future exams. Existing records remain unchanged."
         content={
           <>
-            Archive <strong>&quot;{selectedExamType?.examType}&quot;</strong>? It will not be
-            available for future exams, but old records will remain unchanged.
+            Archive <strong>{selectedExamType?.examType}</strong>?
           </>
         }
-        action={
-          <LoadingButton
-            loading={isArchiveLoading}
-            variant="contained"
-            color="warning"
-            size="small"
-            onClick={async () => {
-              try {
-                await archiveExamType({
-                  academicMediumId: (currentMedium as any).id,
-                  id: (selectedExamType as any).id,
-                }).unwrap();
-                shikshaMitraToast.success({ message: 'Exam type archived successfully.' });
-              } catch (error: any) {
-                shikshaMitraToast.error({
-                  message: error?.data?.message || 'Failed to archive exam type.',
-                });
-              }
-              archiveDialog.onFalse();
-              setSelectedExamType(null);
-            }}
-          >
-            Archive
-          </LoadingButton>
-        }
+        loading={isArchiveLoading}
+        onConfirm={async () => {
+          try {
+            await archiveExamType({
+              academicMediumId: (currentMedium as any).id,
+              id: (selectedExamType as any).id,
+            }).unwrap();
+            shikshaMitraToast.success({ message: 'Exam type archived successfully.' });
+          } catch (error: any) {
+            shikshaMitraToast.error({
+              message: error?.data?.message || 'Failed to archive exam type.',
+            });
+          }
+          archiveDialog.onFalse();
+          setSelectedExamType(null);
+        }}
       />
     </Box>
   );

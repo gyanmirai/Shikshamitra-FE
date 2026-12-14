@@ -17,6 +17,7 @@ import CustomTooltip from 'src/components/custom-tooltip';
 import { academicPaths } from 'src/constants/academic-menu';
 import { EmptyContent } from 'src/components/empty-content';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { AcademicArchiveDialog } from 'src/screens/academic/components/AcademicArchiveDialog';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
@@ -390,7 +391,7 @@ export default function QuestionPaperScreen() {
     type: 'mutation',
     currentQueryAndMutation: useDeleteQuestionPaperMutation,
   });
-  const [archivePaper] = useQueryAndMutation({
+  const [archivePaper, { isLoading: isArchivingPaper }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useArchiveQuestionPaperMutation,
   });
@@ -1072,21 +1073,17 @@ export default function QuestionPaperScreen() {
       />
 
       {/* ── Archive confirmation ───────────────────────────────────── */}
-      <ConfirmDialog
+      <AcademicArchiveDialog
         open={Boolean(archiveConfirmPaper)}
         onClose={() => setArchiveConfirmPaper(null)}
-        title="Archive Question Paper?"
-        content={`Are you sure you want to archive question paper "${archiveConfirmPaper?.paperTitle}"?`}
-        action={
-          <Button
-            variant="contained"
-            color="warning"
-            size="small"
-            onClick={handleArchivePaperConfirm}
-          >
-            Archive
-          </Button>
+        title="Archive Question Paper"
+        content={
+          <>
+            Archive <strong>{archiveConfirmPaper?.paperTitle}</strong>?
+          </>
         }
+        loading={isArchivingPaper}
+        onConfirm={handleArchivePaperConfirm}
       />
     </Box>
   );
