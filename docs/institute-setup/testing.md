@@ -130,6 +130,10 @@ Division regression coverage also checks that known duplicates send no POST, tha
 | Identity transition and cached bearer token | `node --require ./src/test/patch-vite-windows-net-use.cjs ./node_modules/vitest/vitest.mjs run src/redux/auth/load-session.test.tsx src/redux/session-cache.test.ts --pool=threads` |
 | Production grid and standard form | `node node_modules/vite/bin/vite.js --config e2e/fixtures/shift-isolation/vite.config.mjs` |
 | Automated isolation, forged foreign CRUD/reference and own edit | `node e2e/fixtures/shift-isolation/check.mjs` |
+| Delete failure, dialog recovery, and successful retry | `node e2e/fixtures/shift-isolation/check-delete-feedback.mjs` |
+
+The delete-feedback check uses the production grid and mutation client with controlled HTTP responses.
+It verifies actionable feedback for class assignments, a separate request failure, keyboard dismissal, no duplicate error toast, and a successful retry.
 
 Start the backend bridge using the command in the [backend testing guide](../../../Shikshamitra-BE/docs/modules/institute-setup/testing.md) before the Vite fixture. The fixture at `http://127.0.0.1:4321` uses the production grid, ClassForm, LoadSession, session cache and RTK Query. Shift and standard requests go to the real ABP HTTP pipeline in the bridge; authentication, permissions and school context are synthetic. It never writes to QA/Staging.
 
