@@ -17,8 +17,8 @@ type AcademicSetupSidebarProps = {
   onSelect: (node: AcademicSetupNode) => void;
   onToggleExpand: (nodeId: string) => void;
   onCollapseAll: () => void;
-  onAddBoard: () => void;
-  onCreateYear: () => void;
+  onAddBoard?: () => void;
+  onCreateYear?: () => void;
 };
 
 export const AcademicSetupSidebar = ({
@@ -112,21 +112,27 @@ export const AcademicSetupSidebar = ({
           title={hasAcademicYear ? 'No boards yet' : 'No academic year yet'}
           description={
             hasAcademicYear
-              ? 'Add the first education board to begin building this hierarchy.'
-              : 'Create an academic year before adding boards and classes.'
+              ? onAddBoard
+                ? 'Add the first education board to begin building this hierarchy.'
+                : 'Ask a school administrator to add the first education board.'
+              : onCreateYear
+                ? 'Create an academic year before adding boards and classes.'
+                : 'Ask a school administrator to create the first academic year.'
           }
           action={
-            <Button
-              type="button"
-              size="small"
-              variant="contained"
-              aria-label={hasAcademicYear ? 'Add first board' : 'Create academic year'}
-              startIcon={<Iconify icon="mingcute:add-line" width={16} aria-hidden />}
-              onClick={hasAcademicYear ? onAddBoard : onCreateYear}
-              sx={{ mt: 1 }}
-            >
-              {hasAcademicYear ? 'Board' : 'Academic year'}
-            </Button>
+            (hasAcademicYear ? onAddBoard : onCreateYear) && (
+              <Button
+                type="button"
+                size="small"
+                variant="contained"
+                aria-label={hasAcademicYear ? 'Add first board' : 'Create academic year'}
+                startIcon={<Iconify icon="mingcute:add-line" width={16} aria-hidden />}
+                onClick={hasAcademicYear ? onAddBoard : onCreateYear}
+                sx={{ mt: 1 }}
+              >
+                {hasAcademicYear ? 'Board' : 'Academic year'}
+              </Button>
+            )
           }
         />
       )}

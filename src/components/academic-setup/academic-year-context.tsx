@@ -12,9 +12,9 @@ export type AcademicYearContextProps = {
   currentYear?: AcademicYearRecord;
   isLoading: boolean;
   onSelectYear: (yearId: string) => void;
-  onCreateYear: () => void;
-  onEditYear: () => void;
-  onAddBoard: () => void;
+  onCreateYear?: () => void;
+  onEditYear?: () => void;
+  onAddBoard?: () => void;
 };
 
 export const AcademicYearContext = ({
