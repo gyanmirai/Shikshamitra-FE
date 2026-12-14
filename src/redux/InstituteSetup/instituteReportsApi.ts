@@ -17,7 +17,7 @@ export const instituteReportsApi = api.injectEndpoints({
       providesTags: [instituteSetupType.reportHistory],
     }),
     instituteReportHistoryExportPage: builder.mutation<ReportHistoryPage, ReportHistoryParams>({
-      query: (params) => ({ url: `${root}/history`, params }),
+      query: (params) => ({ url: `${root}/history`, params: { ...params, exportBatch: true } }),
     }),
     instituteReportJob: builder.query<ReportJob, OwnedReportJob>({
       query: ({ id, expectedSessionOwner }) => ({
