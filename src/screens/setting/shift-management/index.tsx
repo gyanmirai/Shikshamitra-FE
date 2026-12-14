@@ -14,6 +14,7 @@ import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { schoolShiftActions } from 'src/constants/institute-setup';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import {
   useGetShiftsQuery,
@@ -44,10 +45,18 @@ const ShiftManageMentScreen = () => {
     options: { refetchOnMountOrArgChange: false },
     popupConfig: { error: false },
   });
-  const [deleteShift, { isLoading: isDeleteLoading }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useDeleteShiftMutation,
-  });
+  const [deleteShift, { isLoading: isDeleteLoading, error: deleteError, reset: resetDelete }] =
+    useDeleteShiftMutation();
+  const deleteProblem = deleteError && parseApiProblemDetail(deleteError);
+  const deleteErrorMessage =
+    deleteProblem?.errorCode === 'HR:Attendance:020311'
+      ? 'This shift is assigned to one or more active or archived classes. Check the class assignments before trying again.'
+      : deleteProblem?.detail;
+  const closeDelete = () => {
+    resetDelete();
+    setEditData(null);
+    confirm.onFalse();
+  };
   const columns: IColumn[] = [
     { label: 'Name', id: 'shiftName' },
     { label: 'Start Time', id: 'startTime' },
@@ -82,15 +91,14 @@ const ShiftManageMentScreen = () => {
         open={canDelete && confirm.value}
         name={editData?.shiftName}
         busy={isDeleteLoading}
-        onClose={() => {
-          setEditData(null);
-          confirm.onFalse();
-        }}
+        errorMessage={deleteErrorMessage}
+        onClose={closeDelete}
         onDelete={async () => {
-          await deleteShift(editData?.id || '').unwrap();
+          if (!editData) return;
+          const result = await deleteShift(editData.id);
+          if (result.error) return;
           shikshaMitraToast.success({ message: 'Shift deleted successfully.' });
-          confirm.onFalse();
-          setEditData(null);
+          closeDelete();
         }}
       />
       <CustomBreadcrumbs
