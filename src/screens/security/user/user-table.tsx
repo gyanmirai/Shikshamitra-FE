@@ -55,11 +55,16 @@ export default function UserTable({ onAction }: { onAction: UserActionHandler })
         tableId="user-management-table"
         tableTitle="User Management"
         wrapperProps={{ sx: { height: 1, flex: 1, minHeight: 0, minWidth: 0 } }}
-        tableContainerProps={{ sx: { height: 1 } }}
+        tableContainerProps={{
+          sx: { height: 1 },
+          'data-security-directory-filter': params.filter,
+        }}
         data={users}
+        rowProps={(row) => ({ 'data-security-directory-id': (row as UserRecord).id })}
         totalCount={data?.totalCount}
         isLoading={isFetching && !data}
         isRefreshing={isFetching && Boolean(data)}
+        refreshIndicator="linear"
         paginationDisabled={isFetching}
         exportScope="all"
         onExport={(request) => exportIdentityTable(dispatch, 'users', params, request)}
@@ -85,7 +90,10 @@ export default function UserTable({ onAction }: { onAction: UserActionHandler })
         searchFieldProps={{
           placeholder: 'Search users...',
           label: 'Search Users',
-          inputProps: { 'aria-label': 'Search users by name, email, or mobile number' },
+          inputProps: {
+            'aria-label': 'Search users by name, email, or mobile number',
+            'data-security-directory-search': true,
+          },
         }}
         searchableFields={['userName', 'email', 'phoneNumber']}
         columns={[

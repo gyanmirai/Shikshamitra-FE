@@ -2,7 +2,7 @@
 
 import type { RootState } from 'src/redux/store';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Box, Button } from '@mui/material';
 import { GlobalIcons } from 'src/utils/icons';
@@ -15,6 +15,7 @@ import RoleTable from './role-table';
 import RoleFormDialog from './role-form-dialog';
 import RoleDeleteDialog from './role-delete-dialog';
 import RolePermissionDialogs from './role-permission-dialogs';
+import { restorePermissionDialogFocus } from '../restore-permission-dialog-focus';
 
 import type { RoleRecord, RoleDialogState } from './role-form-values';
 
@@ -23,12 +24,18 @@ export { default as PermissionForm } from './permission-access-form';
 const RoleScreen = () => {
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canCreate = hasGrantedPermission(permissions, 'AbpIdentity.Roles.Create');
+  const screenRef = useRef<HTMLDivElement>(null);
   const [dialog, setDialog] = useState<RoleDialogState | null>(null);
-  const close = () => setDialog(null);
+  const close = () => {
+    setDialog(null);
+    if (dialog?.role && (dialog.type === 'permissions' || dialog.type === 'visibility')) {
+      restorePermissionDialogFocus(screenRef.current, dialog.role.id, dialog.type);
+    }
+  };
   const open = (type: RoleDialogState['type'], role: RoleRecord) => setDialog({ type, role });
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: 1, minHeight: 0 }}>
+    <Box ref={screenRef} sx={{ display: 'flex', flexDirection: 'column', height: 1, minHeight: 0 }}>
       <CustomBreadcrumbs
         heading="Role Management"
         description="Manage roles, employee availability, module visibility, and permissions."

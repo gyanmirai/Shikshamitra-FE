@@ -176,13 +176,13 @@ Pre-save drift checks and verified writes do not guarantee conflict-free simulta
 ## Local browser runner
 
 ```sh
-npx playwright test --config e2e/security/permission-consistency.config.ts
+node --use-system-ca node_modules/@playwright/test/cli.js test --config e2e/security/permission-consistency.config.ts
 ```
 
 To verify only the authenticated direct academic assignment workflow on desktop and mobile Chromium:
 
 ```sh
-npx playwright test --config e2e/security/permission-consistency.config.ts --project chromium --project mobile-chrome --grep "saves and reads back a direct academic assignment"
+node --use-system-ca node_modules/@playwright/test/cli.js test --config e2e/security/permission-consistency.config.ts --project chromium --project mobile-chrome --grep "saves and reads back a direct academic assignment"
 ```
 
 The scenario creates a unique synthetic directory user, saves a direct assignment through the browser, and verifies the saved board and revision through the manual assignment API.
@@ -190,16 +190,19 @@ The scenario creates a unique synthetic directory user, saves a direct assignmen
 The runner requires `SECURITY_LOCAL_WRITES=1` and explicit loopback-only `SECURITY_BROWSER_URL` and `SECURITY_API_URL`.
 Supply the synthetic administrator password through `SECURITY_ADMIN_PASSWORD`.
 Use an isolated, freshly seeded FullDemo database and local mail sink.
+Trust the ASP.NET development certificate in the system trust store.
 Never point the runner at DDVS staging or a production database.
 
 Each browser project covers Chromium, Firefox, WebKit, mobile Chrome emulation, or mobile Safari emulation.
 Round trips and retained-dialog smoke cover 390x844, 768x1024, and 1440x900.
 Failure/loading/history coverage is an additional case per browser project.
-The tests create isolated synthetic roles and use a synthetic HR Manager account with verified inherited grants.
-They restore the exact initial direct user grant in a finally block, so an existing local fixture is supported.
-The complete Statutory Schemes user-revocation test restores all five original direct grants in a finally block and verifies the full catalogue afterward.
-They verify the account's full catalogue before and after the direct-grant round trip.
-The existing identity-create role-membership path is not a reliable fixture and is not claimed as validated by this suite.
+The grant round trips create isolated synthetic roles and users and check inherited permissions from the seeded HR Manager role.
+The Statutory Schemes test verifies all six catalogue permissions, including ConfigureCalculation in the Edit group.
+It verifies that Revoke all persists explicit user denials, keeps role provenance, and preserves unrelated grants.
+Follow role clears overrides and restores the initial effective catalogue.
+The read-only dialog checks use existing synthetic records and assert zero writes.
+Pointer and keyboard dismissal return focus to the same Role or User row action by record ID.
+The directory search receives focus when its row is unavailable or a new search is pending.
 Browser setup does not fabricate compensation approvals, alter payroll, or activate ESI.
 
 ## Evidence for the approved matrix
