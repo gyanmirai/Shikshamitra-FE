@@ -379,7 +379,7 @@ describe('AdmissionFeeSelectionPanel', () => {
       setRead(selected);
       return selected;
     });
-    const tree = (open = true) => (
+    const tree = (open = true, continuing = false) => (
       <ThemeProvider theme={createTheme(defaultSettings)}>
         <LocalizationProvider dateAdapter={AdapterDayjs}>
           <AdmissionPaymentDraftProvider>
@@ -388,6 +388,7 @@ describe('AdmissionFeeSelectionPanel', () => {
                 applicationId="application-1"
                 compact
                 completionStageId="payment"
+                continuing={continuing}
               />
             )}
           </AdmissionPaymentDraftProvider>
@@ -513,6 +514,18 @@ describe('AdmissionFeeSelectionPanel', () => {
     expect(
       within(proration).getByText('Review the configured installment dates for this applicant.')
     ).toBeVisible();
+
+    mocks.draftRead.mockClear();
+    mocks.draftPreview.mockClear();
+    view.rerender(tree(true, true));
+    expect(mocks.draftRead).not.toHaveBeenCalledWith(expect.anything(), { skip: false });
+    expect(mocks.draftPreview).not.toHaveBeenCalledWith(expect.anything(), { skip: false });
+    expect(screen.getByRole('button', { name: 'Confirm Fee Structure' })).toBeDisabled();
+
+    // A failed Advance leaves Payment active and keeps the editable quote inputs.
+    view.rerender(tree());
+    expect(await screen.findByRole('textbox', { name: 'Monthly amount' })).toHaveValue('₹ 750');
+    expect(await footer.findByText(/8,250/)).toBeVisible();
     expect(mocks.save).not.toHaveBeenCalled();
     expect(mocks.saveDate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm Fee Structure' }));

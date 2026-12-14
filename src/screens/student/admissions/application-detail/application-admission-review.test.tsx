@@ -1,4 +1,7 @@
-import type { AdmissionApplication } from 'src/redux/student/admissions/admission-applications-api';
+import type {
+  AdmissionApplication,
+  AdmissionApplicationWorkflow,
+} from 'src/redux/student/admissions/admission-applications-api';
 
 import { vi, it, expect, beforeEach } from 'vitest';
 import { render, screen, within, waitFor, fireEvent } from '@testing-library/react';
@@ -66,7 +69,9 @@ it('shows direct small decisions and pending setup without a manual verification
     'Set the GR number',
     'Set the roll number',
   ]);
-  expect(onboarding.queryByText(/complete these|completed in Student Setup/i)).not.toBeInTheDocument();
+  expect(
+    onboarding.queryByText(/complete these|completed in Student Setup/i)
+  ).not.toBeInTheDocument();
   const summary = within(screen.getByRole('region', { name: 'Admission Summary' }));
   expect(summary.getByText('QA Admission')).toBeVisible();
   expect(summary.getByText('Class 2')).toBeVisible();
@@ -122,6 +127,26 @@ it('blocks incomplete checks and keeps duplicate identity resolution explicit', 
   expect(screen.queryByText('Status: Ready for Review')).not.toBeInTheDocument();
   expect(screen.getByText('Date of birth missing')).toBeVisible();
   expect(screen.getByRole('radiogroup', { name: 'Student Identity' })).toBeVisible();
+});
+
+it('reuses the final decision screen and only gives the Principal the finalization action', () => {
+  const workflow = {
+    stages: [],
+    principalFinalizationRequired: true,
+    canFinalizeAsPrincipal: false,
+  } as unknown as AdmissionApplicationWorkflow;
+  const view = render(<ApplicationAdmissionReview application={application} workflow={workflow} />);
+  expect(screen.getByRole('region', { name: 'Admission Summary' })).toBeVisible();
+  expect(screen.getByRole('region', { name: 'Next in Student Onboarding' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /^(Approve|Finalize Admission)$/ })).toBeNull();
+  view.rerender(
+    <ApplicationAdmissionReview
+      application={application}
+      workflow={{ ...workflow, canFinalizeAsPrincipal: true } as AdmissionApplicationWorkflow}
+    />
+  );
+  expect(screen.getByRole('button', { name: 'Finalize Admission' })).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'Return to Admissions' })).toBeNull();
 });
 
 it('retains the review after a rejected request and permits a safe retry', async () => {
