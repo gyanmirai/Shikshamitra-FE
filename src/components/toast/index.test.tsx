@@ -38,6 +38,25 @@ it('applies separate severity settings through the shared feedback entry points'
   expect(screen.queryByRole('button', { name: 'OK' })).not.toBeInTheDocument();
 });
 
+it('dismisses an informational Finance success toast without OK or Cancel', () => {
+  const originalUrl = window.location.href;
+  window.history.replaceState(null, '', '/finance/fee-structure');
+  try {
+    setActiveToastPreferences({
+      ...defaultToastPreferences,
+      success: { presentation: 'dialog', dialogButtonMode: 'ok-and-cancel' },
+    });
+    shikshaMitraToast.success({ message: 'Fee structure published.' });
+    expect(toast.custom).toHaveBeenCalledOnce();
+    const [renderToast] = toast.custom.mock.calls[0];
+    render(renderToast('toast-id'));
+    expect(screen.getByText('Fee structure published.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^(OK|Cancel)$/ })).not.toBeInTheDocument();
+  } finally {
+    window.history.replaceState(null, '', originalUrl);
+  }
+});
+
 it.each(['error', 'success', 'warning', 'info'] as const)(
   'keeps %s toast width and height content-sized and constrained to the corner container',
   (severity) => {

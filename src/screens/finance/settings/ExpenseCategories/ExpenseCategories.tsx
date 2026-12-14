@@ -101,7 +101,7 @@ const FinanceExpenseCategoriesScreen = () => {
         ]}
         action={
           <FinanceSettingAddButton disabled={!canAdd} onClick={openCreateDialog}>
-            Expense Category
+            Add Expense Category
           </FinanceSettingAddButton>
         }
       />

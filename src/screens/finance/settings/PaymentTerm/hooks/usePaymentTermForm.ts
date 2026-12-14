@@ -9,7 +9,7 @@ import { useSelector } from 'react-redux';
 import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
 import { shikshaMitraToast } from 'src/components/toast';
 import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
-import { financeNameSchema } from 'src/utils/finance-name';
+import { financeSettingNameSchema } from 'src/utils/finance-name';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useGetAcademicHierarchyQuery } from 'src/redux/board/boardApi';
@@ -627,7 +627,7 @@ export function usePaymentTermForm(
       normalizePaymentTermName(nameConflict.name) === normalizePaymentTermName(v.paymentTermName);
     const nameValid =
       v.paymentTermName.trim().length >= 3 &&
-      financeNameSchema('Payment term name').isValidSync(v.paymentTermName) &&
+      financeSettingNameSchema('Payment term name').isValidSync(v.paymentTermName) &&
       !hasNameConflict;
     const codeValid = /^[A-Z0-9-]{3,24}$/.test(v.paymentTermCode.trim());
     const hasInstallments = v.installments.length >= 1;

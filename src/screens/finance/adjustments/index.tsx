@@ -198,7 +198,7 @@ export default function Adjustments() {
                     setMode('create');
                   }}
                 >
-                  Adjustment
+                  Add Adjustment
                 </Button>
               ) : undefined
             }
@@ -255,6 +255,7 @@ export default function Adjustments() {
           }}
         >
           <AdjustmentForm
+            requireConfirmation
             scopeOptions={academicFilters.scopeOptions}
             onCancel={handleClose}
             onSubmit={submit}

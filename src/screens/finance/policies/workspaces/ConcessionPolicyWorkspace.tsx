@@ -57,7 +57,7 @@ export default function ConcessionPolicyWorkspace() {
                 onClick={handleAdd}
                 disabled={!academicYearId}
               >
-                Policy
+                Add Concession Policy
               </Button>
             )}
           </Stack>

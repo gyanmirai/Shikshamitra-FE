@@ -1,5 +1,4 @@
-import { sanitizeFinanceName } from 'src/utils/finance-name';
-import { financeNameSchema } from 'src/utils/finance-name';
+import { financeSettingNameSchema } from 'src/utils/finance-name';
 import type { RootState } from 'src/redux/store';
 
 import * as Yup from 'yup';
@@ -70,7 +69,7 @@ import CustomTooltip from 'src/components/custom-tooltip';
 // Validation schema
 // ---------------------------------------------------------------------------
 const feeStructureSchema = Yup.object({
-  name: financeNameSchema('Fee Structure Name').trim().required('Fee Structure name is required'),
+  name: financeSettingNameSchema('Fee Structure Name').trim().required('Fee Structure name is required'),
   collectionPolicyId: Yup.string().required('Collection Policy is required'),
   refundPolicyId: Yup.string().required('Refund Policy is required'),
   feeHeads: Yup.array(
@@ -575,7 +574,7 @@ const IndependentFeeStructureCard: React.FC<IndependentFeeStructureCardProps> = 
                   name="name"
                   value={formik.values.name}
                   onChange={(event) =>
-                    formik.setFieldValue(event.target.name, sanitizeFinanceName(event.target.value))
+                    formik.setFieldValue(event.target.name, event.target.value)
                   }
                   onBlur={formik.handleBlur}
                   onClick={(e) => e.stopPropagation()}

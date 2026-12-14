@@ -16,7 +16,7 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
-import { financeNameSchema } from 'src/utils/finance-name';
+import { financeSettingNameSchema } from 'src/utils/finance-name';
 import { useRef, useMemo, useState, useEffect, useLayoutEffect } from 'react';
 import { FinanceLifecycleImpact } from '../../components/FinanceLifecycleImpact';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
@@ -361,8 +361,8 @@ export default function FeeStructureWorkspaceCard({
     : candidate.name.trim() !== record?.name &&
         candidate.name.trim().length > feeStructureNameMaxLength
       ? feeStructureNameLengthError
-      : !financeNameSchema('Fee Structure Name').isValidSync(candidate.name)
-        ? 'Fee Structure Name can only contain letters, numbers, and spaces'
+      : !financeSettingNameSchema('Fee Structure Name').isValidSync(candidate.name)
+        ? 'Fee Structure Name can only contain letters, numbers, spaces and hyphens'
         : hasDuplicateRevisionName
           ? duplicateStructureNameError
           : serverNameError;

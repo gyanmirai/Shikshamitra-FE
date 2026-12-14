@@ -1,6 +1,6 @@
 'use client';
 
-import { financeNameSchema, sanitizeFinanceName } from 'src/utils/finance-name';
+import { financeSettingNameSchema } from 'src/utils/finance-name';
 import type { RootState } from 'src/redux/store';
 import type { PolicyVersionChoice } from 'src/redux/finance/policyVersionImpact';
 import type { PolicyVersionReviewRequest } from '../components/PolicyVersionReview';
@@ -82,7 +82,7 @@ const getInitialValues = (
 // ─── Validation Schema ────────────────────────────────────────────────────────
 
 const validationSchema = Yup.object().shape({
-  policyName: financeNameSchema('Policy name')
+  policyName: financeSettingNameSchema('Policy name')
     .trim()
     .required('Policy name is required')
     .min(3, 'Must be at least 3 characters')
@@ -277,7 +277,7 @@ export function useConcessionPolicyForm({
   });
 
   const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    formik.setFieldValue('policyName', capitalizeWords(sanitizeFinanceName(e.target.value)));
+    formik.setFieldValue('policyName', capitalizeWords(e.target.value));
   };
 
   // ─── Close Handler ─────────────────────────────────────────────────────────
@@ -329,7 +329,7 @@ export function useConcessionPolicyForm({
     const generalValid =
       !!values.policyName &&
       values.policyName.trim().length >= 3 &&
-      financeNameSchema('Policy name').isValidSync(values.policyName) &&
+      financeSettingNameSchema('Policy name').isValidSync(values.policyName) &&
       !errors.policyName &&
       !errors.status &&
       !errors.description;

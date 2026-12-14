@@ -420,7 +420,7 @@ describe('embedded Finance collection context', () => {
     );
     fireEvent.change(screen.getByLabelText('Amount to collect *'), { target: { value: '600' } });
     fireEvent.blur(screen.getByLabelText('Amount to collect *'));
-    expect(await screen.findByText('Amount cannot exceed ₹500')).toBeInTheDocument();
+    expect(await screen.findByText('Amount cannot exceed ₹ 500')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Clear All' }));
     await waitFor(() => expect(screen.getByLabelText('Amount to collect *')).toHaveValue(''));
     expect(screen.getByRole('button', { name: 'Collect Payment' })).toBeDisabled();

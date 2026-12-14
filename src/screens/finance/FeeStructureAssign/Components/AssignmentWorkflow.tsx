@@ -1230,7 +1230,12 @@ function AssignmentEditor({
                   { ...request, editReason: '' },
                   assignmentEditRequest(admissionContext, candidate, academicYearId)
                 ));
-            const prorationPolicy = admissionContext?.prorationPolicy;
+            const structureProrationPolicy = candidate?.policies?.find(
+              (policy) => policy.family === 'proration'
+            );
+            const prorationPolicy = editAssignedStructure && !hasPendingAssignmentChanges
+              ? admissionContext?.prorationPolicy
+              : structureProrationPolicy ?? admissionContext?.prorationPolicy;
             const joinedBeforeYear =
               !!admissionContext?.joiningDate &&
               !!academicYearBounds &&
@@ -1337,7 +1342,9 @@ function AssignmentEditor({
                         />
                         <DetailField
                           label={
-                            editAssignedStructure ? 'Saved proration policy' : 'Proration policy'
+                            editAssignedStructure && !hasPendingAssignmentChanges
+                              ? 'Saved proration policy'
+                              : 'Proration policy'
                           }
                           value={prorationPolicy ? prorationPolicy.name : 'No applicable policy'}
                         />

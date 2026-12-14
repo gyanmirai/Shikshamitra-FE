@@ -73,6 +73,7 @@ interface ICombinedProps {
 interface StudentConcessionTableProps extends ICombinedProps {
   primaryAction?: React.ReactNode;
   academicFilters?: UseFinanceAcademicFiltersResult;
+  initialTab?: 'pending' | 'approved';
 }
 
 const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
@@ -84,6 +85,7 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
   onViewAllConcession,
   academicFilters,
   primaryAction,
+  initialTab = 'pending',
 }) => {
   const localFilters = useFinanceAcademicFilters();
   const filters = academicFilters || localFilters;
@@ -106,7 +108,7 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
     academicOptionsLoading,
     classesLoading,
   } = filters;
-  const tabs = useTabs('pending');
+  const tabs = useTabs(initialTab);
   const currentYear = useSelector((state: RootState) => state.globalState.currentYear);
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const actions = financePermissions.fees.concessionActions;

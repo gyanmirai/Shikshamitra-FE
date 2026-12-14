@@ -1,6 +1,6 @@
 'use client';
 
-import { sanitizeFinanceName } from 'src/utils/finance-name';
+import { financeSettingNameCharacters } from 'src/utils/finance-name';
 import type { FormikProps } from 'formik';
 
 import { getIn } from 'formik';
@@ -311,12 +311,12 @@ export function InstallmentSection({ formik, onAdd, onRemove, board }: Installme
                         onChange={(event) =>
                           formik.setFieldValue(
                             event.target.name,
-                            sanitizeFinanceName(event.target.value)
+                            event.target.value
                           )
                         }
                         onBlur={formik.handleBlur}
                         error={Boolean(errObj?.installmentName)}
-                        helperText={errObj?.installmentName}
+                        helperText={errObj?.installmentName || financeSettingNameCharacters}
                       />
                     </ShakingTextField>
 

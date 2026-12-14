@@ -87,7 +87,7 @@ const BankAccountForm: React.FC<IBankAccountFormProps> = ({ open, onClose, editD
         accountNumber: String(values.accountNumber),
         purpose: values.purpose || '',
         ifscCode: values.ifscCode,
-        upiId: values.upiId || '',
+        upiId: values.upiId?.trim().toLowerCase() || '',
         effectiveFrom:
           editData && !editData.effectiveFrom
             ? null
@@ -309,20 +309,15 @@ const BankAccountForm: React.FC<IBankAccountFormProps> = ({ open, onClose, editD
                     name="accountNumber"
                     type="text"
                     value={formik.values.accountNumber}
-                    onChange={(e) => {
-                      const value = e.target.value.replace(/\D/g, '');
-                      if (value.length <= 18) {
-                        formik.setFieldValue('accountNumber', value);
-                      }
-                    }}
+                    onChange={formik.handleChange}
                     onBlur={(e) => {
                       formik.setFieldValue('accountNumber', e.target.value.trim());
                       formik.handleBlur(e);
                     }}
-                    inputProps={{ inputMode: 'numeric', pattern: '[0-9]*', maxLength: 18 }}
+                    inputProps={{ inputMode: 'numeric' }}
                     error={formik.touched.accountNumber && Boolean(formik.errors.accountNumber)}
                     helperText={
-                      (formik.touched.accountNumber && formik.errors.accountNumber) || undefined
+                      (formik.touched.accountNumber && formik.errors.accountNumber) || 'Enter 6–18 digits.'
                     }
                   />
                 </ShakingTextField>
@@ -393,15 +388,10 @@ const BankAccountForm: React.FC<IBankAccountFormProps> = ({ open, onClose, editD
                     label="UPI ID"
                     name="upiId"
                     value={formik.values.upiId}
-                    onChange={(e) => {
-                      const value = e.target.value
-                        .toLowerCase()
-                        .replace(/[^a-z0-9@._-]/g, '')
-                        .slice(0, 50);
-                      formik.setFieldValue('upiId', value);
-                    }}
+                    onChange={formik.handleChange}
+                    onBlur={formik.handleBlur}
                     error={formik.touched.upiId && Boolean(formik.errors.upiId)}
-                    helperText={(formik.touched.upiId && formik.errors.upiId) || undefined}
+                    helperText={(formik.touched.upiId && formik.errors.upiId) || 'Use a UPI ID such as name@bank.'}
                   />
                 </ShakingTextField>
               </Grid>

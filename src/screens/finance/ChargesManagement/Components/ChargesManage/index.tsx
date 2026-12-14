@@ -301,7 +301,7 @@ const ChargesManagement = () => {
                   size="small"
                   sx={{ px: 4 }}
                 >
-                  Charge
+                  Add Charge
                 </Button>
               ) : undefined
             }
@@ -351,6 +351,7 @@ const ChargesManagement = () => {
             scopeOptions={academicFilters.canViewAllTenant ? null : academicFilters.scopeOptions}
             open={addChargeDialog}
             onClose={handleClose}
+            onCreated={setSelectedTab}
             defaultBoardId={academicFilters.selectedBoard}
             defaultMediumId={academicFilters.selectedMedium}
             defaultStandardId={
