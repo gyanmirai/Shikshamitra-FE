@@ -3,6 +3,7 @@ import type { AdmissionNumberingHistoryEntry } from 'src/redux/student/admission
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { fDateTime } from 'src/utils/format-time';
+import { EmptyContent } from 'src/components/empty-content';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { Box, Alert, Stack, Button, Skeleton, Typography } from '@mui/material';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
@@ -141,9 +142,11 @@ export function AdmissionNumberingHistoryDialog({ onClose }: { onClose: () => vo
             })}
           </Stack>
         ) : (
-          <Typography variant="body2" color="text.secondary">
-            No numbering changes have been recorded yet.
-          </Typography>
+          <EmptyContent
+            title="No numbering changes yet"
+            slotProps={{ img: { maxWidth: { xs: 88, sm: 192 } } }}
+            sx={{ py: 2 }}
+          />
         )}
       </DialogScrollContent>
     </CustomDialog>

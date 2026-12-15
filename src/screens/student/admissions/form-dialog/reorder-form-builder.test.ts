@@ -8,6 +8,7 @@ import { shikshaMitraToast } from 'src/components/toast';
 
 import { getFieldMoveDestinations } from './form-builder-field-move';
 import { addAcademicClassSelector } from './academic-class-selector';
+import { getInheritanceBuilderValues } from './form-inheritance-model';
 import { newField, getBlankAdmissionFormInitialValues } from './form-dialog-model';
 import { reorderFormBuilder, getFormBuilderMoveOrderError } from './reorder-form-builder';
 import { moveBuilderSection, getSectionMoveDestinations } from './form-builder-section-move';
@@ -77,6 +78,73 @@ function inquiryWithSeparateCoreSections() {
 }
 
 describe('form builder reordering', () => {
+  it('persists mixed section order and drags questions across ownership boundaries', () => {
+    let form = makeForm();
+    form.purpose = 1;
+    form.inheritance = {
+      enabled: true,
+      useRegistrationSteps: true,
+      sources: [{ inquiryFormDefinitionId: 'inquiry', layouts: [], fieldMappings: [], requiredFieldIdentities: [] }],
+    };
+    const inquiry = {
+      id: 'inquiry-details',
+      sourceSectionCode: 'DETAILS',
+      code: 'INQ_DETAILS',
+      name: 'Inquiry details',
+      displayOrder: 0,
+      fields: ['left', 'right'].map((id, index) => ({
+        ...form.sections[0].fields[0], id, code: id, sectionId: 'inquiry-details', displayOrder: index,
+        inheritedFrom: { inquiryFormDefinitionId: 'inquiry', sourceFieldCode: id, fieldIdentity: id },
+      })),
+    };
+    const snapshot = { ...form, sections: [inquiry, ...form.sections] };
+    let currentSnapshot = snapshot;
+    let emptyInquirySections: CreateUpdateAdmissionForm['sections'] = [];
+    const project = (draft: CreateUpdateAdmissionForm) => getInheritanceBuilderValues(
+      draft, currentSnapshot, snapshot.sections.slice(1).map((section) => section.id), [],
+      { inquiryFormDefinitionId: 'inquiry', emptyInquirySections }
+    );
+    const drag = (active: string, over: string) => reorderFormBuilder(
+      { active: { id: active }, over: { id: over } },
+      {
+        values: form,
+        setFieldValue: vi.fn(async (key, value) => { form = { ...form, [key]: value }; }),
+        setValues: vi.fn(async (value) => { form = value as CreateUpdateAdmissionForm; }),
+      },
+      vi.fn(),
+      project
+    );
+
+    drag('section:first', 'section:inquiry-details');
+    expect(project(form).sections[0].id).toBe('first');
+    drag('field:inquiry-details:left', 'field:inquiry-details:right');
+    expect(project(form).sections.find(({ id }) => id === 'inquiry-details')?.fields.map(({ id }) => id))
+      .toEqual(['right', 'left']);
+    drag('field:inquiry-details:left', 'field:first:a');
+    expect(project(form).sections[0].fields[0].inheritedFrom?.sourceFieldCode).toBe('left');
+    drag('field:first:b', 'section:inquiry-details');
+    expect(form.sections[0].fields.find(({ id }) => id === 'b')?.inquirySectionPlacements)
+      .toEqual({ inquiry: 'DETAILS' });
+    expect(project(form).sections.find(({ id }) => id === 'inquiry-details')?.fields.map(({ id }) => id))
+      .toEqual(['right', 'b']);
+
+    drag('field:first:left', 'field:inquiry-details:right');
+    drag('field:inquiry-details:b', 'section:first');
+    drag('field:first:a', 'field:first:b');
+    expect(project(form).sections[0].fields.map(({ id }) => id)).toEqual(['c', 'b', 'a']);
+
+    drag('field:inquiry-details:left', 'section:first');
+    drag('field:inquiry-details:right', 'section:first');
+    const registrationWithQuestions = project(form).sections[0];
+    currentSnapshot = { ...snapshot, sections: [registrationWithQuestions, snapshot.sections[2]] };
+    emptyInquirySections = [{ ...inquiry, fields: [] }];
+    expect(project(form).sections.find(({ id }) => id === inquiry.id)?.fields).toEqual([]);
+    drag('field:first:left', 'section:inquiry-details');
+    expect(project(form).sections.find(({ id }) => id === inquiry.id)?.fields.map(({ id }) => id))
+      .toEqual(['left']);
+    expect(inquiry.fields.map(({ id }) => id)).toEqual(['left', 'right']);
+  });
+
   it.each([
     ['field:first:a', 'field:first:b'],
     ['field:first:b', 'field:first:a'],

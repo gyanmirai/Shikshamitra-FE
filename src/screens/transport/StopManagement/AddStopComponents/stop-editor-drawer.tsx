@@ -20,6 +20,7 @@ export function StopEditorDrawer({
   const [loadingLocation, setLoadingLocation] = useState(false);
   const { form, mediumId } = useStopEditor({
     stop,
+    googleSearch,
     onSaved: (saved) => {
       onSaved?.(saved);
       onClose();
@@ -32,6 +33,7 @@ export function StopEditorDrawer({
       description="Save a pickup or drop location that can be reused across routes."
       dirty={form.dirty}
       busy={form.isSubmitting}
+      wide={googleSearch}
       submitDisabled={!mediumId || loadingLocation}
       onClose={onClose}
       onSubmit={(event) => {

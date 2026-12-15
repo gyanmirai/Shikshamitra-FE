@@ -2,137 +2,137 @@
 
 import type { RootState } from 'src/redux/store';
 
-import React, { useState } from 'react';
-import { Add } from '@mui/icons-material';
-import { Box, Card, Button } from '@mui/material';
-import { useBoolean } from 'src/hooks/use-boolean';
-import { useSelector, useDispatch } from 'react-redux';
+import { useState } from 'react';
+import { useSelector } from 'react-redux';
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
+import { hasGrantedPermission } from 'src/utils/permissions';
+import { useGetTenantByIdQuery } from 'src/redux/tenant/tenantApi';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
+import { Box, Alert, Stack, Button, CircularProgress } from '@mui/material';
+import { useGetVehicleDetailsQuery } from 'src/redux/transport/vehicle-management/vehicle-management-api';
+import {
+  transportPaths,
+  transportPermissions,
+  registerVehiclePermission,
+} from 'src/constants/transport-menu';
 
 import VehicleViewDetails from './VehicleViewDetails';
 import VehicleTableView from './Components/VehicleTableView';
-import VehicleFormStepper from './VehicleFormComponent/VehicleForm';
+import { TransportDrawer } from '../components/transport-form-drawer';
+import { RegisterVehicleDrawer } from './VehicleFormComponent/register-vehicle-drawer';
 
-import type { IVehicleData } from './Components/type';
+type VehicleWorkspaceProps = {
+  mediumId?: string;
+  showBreadCumb: boolean;
+};
 
-const VehicleManagement = ({ showBreadCumb = true }: { showBreadCumb?: boolean }) => {
-  const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
-  const [open, setOpen] = useState(false);
-  const [selectedVehicle, setSelectedVehicle] = useState<any | null>(null);
-  const [viewVehicle, setViewVehicle] = useState<IVehicleData | null>(null);
-  const viewDialog = useBoolean();
-  const dispatch = useDispatch();
+function VehicleWorkspace({ mediumId, showBreadCumb }: VehicleWorkspaceProps) {
+  const canRegister = useSelector((state: RootState) =>
+    hasGrantedPermission(state.auth.permissions, registerVehiclePermission)
+  );
+  const canUpdateVehicle = useSelector((state: RootState) =>
+    hasGrantedPermission(state.auth.permissions, transportPermissions.vehicleManagement)
+  );
+  const tenantId = useSelector((state: RootState) => state.auth.sessionContext?.tenantId);
+  const [drawer, setDrawer] = useState<{ vehicleId?: string }>();
+  const [viewVehicleId, setViewVehicleId] = useState<string>();
+  const editingId = drawer?.vehicleId;
+  const canOpenDrawer = drawer && (editingId ? canUpdateVehicle : canRegister);
 
-  const handleClose = (_e: any, isSubmit?: boolean) => {
-    if (isSubmit || (isChanges && window.confirm('Are you sure you want to leave this page?'))) {
-      setOpen(false);
-      dispatch(setIsChanges(false));
-      setSelectedVehicle(null);
-    } else if (!isChanges) {
-      setOpen(false);
-      setSelectedVehicle(null);
-    }
-  };
+  const { currentData: tenant } = useGetTenantByIdQuery(tenantId, {
+    skip: !canOpenDrawer || !tenantId,
+  });
+  const vehicleDetails = useGetVehicleDetailsQuery(
+    { vehicleId: editingId ?? '', academicMediumId: mediumId },
+    { skip: !editingId || !mediumId || !canUpdateVehicle }
+  );
 
-  const handleViewClose = () => {
-    viewDialog.onFalse();
-    setViewVehicle(null);
-  };
+  const closeDrawer = () => setDrawer(undefined);
 
   return (
     <Box height="100%" display="flex" flexDirection="column">
-      {showBreadCumb &&
-        (open ? (
-          <CustomBreadcrumbs
-            heading={selectedVehicle ? 'Update Vehicle' : 'Register Vehicle'}
-            description={
-              selectedVehicle
-                ? 'Update existing vehicle details such as registration, type, and status.'
-                : 'Register a new vehicle by entering details like registration, documents, and maintenance.'
-            }
-            isBack
-            onBack={() => handleClose(null, false)}
-            links={[
-              { name: 'Transport', href: '/transport/dashboard' },
-              {
-                name: 'Vehicle Management',
-                href: '/transport/vehicle-management',
-                onClick: () => {
-                  setOpen(false);
-                  setSelectedVehicle(null);
-                },
-              },
-              {
-                name: selectedVehicle ? 'Update Vehicle' : 'Register Vehicle',
-                href: '/transport/vehicle-management',
-              },
-            ]}
-            sx={{ px: 1 }}
-          />
-        ) : viewDialog.value ? (
-          <CustomBreadcrumbs
-            heading="Vehicle Details"
-            description="This modal displays the complete details of a selected vehicle, including its specifications, documents, and status. It helps in quickly reviewing and managing vehicle information."
-            isBack
-            onBack={handleViewClose}
-            links={[
-              { name: 'Transport', href: '/transport/dashboard' },
-              {
-                name: 'Vehicle Management',
-                href: '/transport/vehicle-management',
-                onClick: handleViewClose,
-              },
-              {
-                name: 'Vehicle Details',
-                href: '/transport/vehicle-management',
-              },
-            ]}
-          />
-        ) : (
-          <CustomBreadcrumbs
-            heading="Vehicle Management"
-            description="This screen displays all registered vehicles with options to view them in table format, along with the option to register new vehicles. It helps in maintaining accurate vehicle records and ensuring efficient transport management."
-            links={[
-              { name: 'Transport', href: '/transport/dashboard' },
-              { name: 'Vehicle Management' },
-            ]}
-            action={
+      {showBreadCumb && (
+        <CustomBreadcrumbs
+          heading="Vehicle Management"
+          description="Register vehicles and manage the school fleet."
+          links={[
+            { name: 'Transport', href: transportPaths.dashboard },
+            { name: 'Vehicle Management' },
+          ]}
+          action={
+            canRegister &&
+            mediumId && (
               <Button
-                startIcon={<Add />}
+                startIcon={<Iconify icon={GlobalIcons.addIcon} />}
                 variant="contained"
                 size="small"
-                onClick={() => setOpen(true)}
-                sx={{ px: '32px' }}
+                onClick={() => setDrawer({})}
               >
                 Register Vehicle
               </Button>
-            }
-          />
-        ))}
-
-      {open ? (
-        <Card sx={{ height: '100%', boxShadow: 'var(--shadows-4)', mt: 2 }}>
-          <VehicleFormStepper onClose={handleClose} editData={selectedVehicle} />
-        </Card>
-      ) : viewDialog.value ? (
-        <Card sx={{ height: '100%', boxShadow: 'var(--shadows-4)' }}>
-          <VehicleViewDetails vehicleData={viewVehicle} />
-        </Card>
-      ) : (
-        <VehicleTableView
-          onEdit={(data) => {
-            setSelectedVehicle(data);
-            setOpen(true);
-          }}
-          onView={(data) => {
-            viewDialog.onTrue();
-            setViewVehicle(data);
-          }}
+            )
+          }
         />
       )}
+
+      <VehicleTableView
+        onEdit={canUpdateVehicle ? (vehicle) => setDrawer({ vehicleId: vehicle.id }) : undefined}
+        onView={(vehicle) => setViewVehicleId(vehicle.id)}
+      />
+
+      {viewVehicleId && mediumId && (
+        <VehicleViewDetails
+          key={viewVehicleId}
+          vehicleId={viewVehicleId}
+          academicMediumId={mediumId}
+          onClose={() => setViewVehicleId(undefined)}
+        />
+      )}
+
+      {canOpenDrawer &&
+        mediumId &&
+        (editingId && !vehicleDetails.currentData ? (
+          <TransportDrawer
+            wide
+            title="Edit Vehicle"
+            description="Update the saved vehicle and its records."
+            onClose={closeDrawer}
+          >
+            <Box sx={{ p: 3 }}>
+              {vehicleDetails.isError ? (
+                <Alert
+                  severity="error"
+                  action={
+                    <Button color="inherit" size="small" onClick={() => vehicleDetails.refetch()}>
+                      Retry
+                    </Button>
+                  }
+                >
+                  Vehicle details could not load.
+                </Alert>
+              ) : (
+                <Stack alignItems="center" sx={{ py: 4 }}>
+                  <CircularProgress size={24} aria-label="Loading vehicle details" />
+                </Stack>
+              )}
+            </Box>
+          </TransportDrawer>
+        ) : (
+          <RegisterVehicleDrawer
+            key={editingId ?? 'new-vehicle'}
+            academicMediumId={mediumId}
+            schoolName={tenant?.extraProperties?.InstituteName || tenant?.name}
+            editVehicle={editingId ? vehicleDetails.currentData : undefined}
+            onClose={closeDrawer}
+            onFinish={closeDrawer}
+          />
+        ))}
     </Box>
   );
-};
+}
 
-export default VehicleManagement;
+export default function VehicleManagement({ showBreadCumb = true }: { showBreadCumb?: boolean }) {
+  const mediumId = useSelector((state: RootState) => state.globalState.currentMedium?.id);
+  return <VehicleWorkspace key={mediumId} mediumId={mediumId} showBreadCumb={showBreadCumb} />;
+}

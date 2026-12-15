@@ -3,6 +3,7 @@ import type { AdmissionWorkflow } from 'src/redux/student/admissions/admission-w
 import { it, vi, expect, describe } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 
+import { getWorkflowFinalStageError } from './workflow-final-stage';
 import { useWorkflowBuilderDraft } from './hooks/use-workflow-builder-draft';
 
 vi.mock('../use-admission-unsaved-changes', () => ({ useAdmissionUnsavedChanges: vi.fn() }));
@@ -65,6 +66,27 @@ const paths = (routes: AdmissionWorkflow['transitions']) =>
   routes.map((route) => `${route.fromStageId}->${route.toStageId}`);
 
 describe('workflow stage graph actions', () => {
+  it('adds Registration before the first stage and replaces the final decision in one connected journey', () => {
+    const original = {
+      ...workflow,
+      stages: [{ ...stages[0], stageType: 5 as const }, stages[1], stages[2]],
+    };
+    const { result } = renderHook(() => useWorkflowBuilderDraft(original, null));
+    const registration = { ...added, stageType: 1 as const, name: 'Registration form' };
+    act(() => result.current.saveStage(registration, false, 'journey-start'));
+    expect(result.current.stages.map(({ id }) => id)).toEqual(['new', 'a', 'b', 'c']);
+    expect(result.current.stages.filter(({ isEntryStage }) => isEntryStage).map(({ id }) => id))
+      .toEqual(['new']);
+    expect(result.current.transitions).toEqual(expect.arrayContaining(transitions));
+    expect(paths(result.current.transitions)).toContain('new->a');
+
+    const decision = { ...stages[2], id: 'replacement', code: 'REPLACEMENT' };
+    act(() => result.current.saveStage(decision, false, 'c'));
+    act(() => result.current.deleteStage('c'));
+    expect(result.current.stages.at(-1)).toMatchObject({ id: 'replacement', isTerminalStage: true });
+    expect(paths(result.current.transitions)).toEqual(['a->b', 'b->replacement', 'new->a']);
+    expect(getWorkflowFinalStageError(result.current.stages, result.current.transitions)).toBeUndefined();
+  });
   it('inserts between connected stages and restores the whole graph with one undo', () => {
     const { result } = renderHook(() => useWorkflowBuilderDraft(workflow, null));
     act(() => result.current.saveStage(added, false, 'b'));

@@ -16,10 +16,18 @@ import { useBoolean } from 'src/hooks/use-boolean';
 import CustomAccordion from 'src/components/custom-accordian';
 
 import { getAdmissionLanguageLabel } from './form-languages';
-import { removeRegistrationFormSection } from './form-inheritance-model';
 import { isSectionDeletionLocked } from './inquiry-default-fields';
 import { FormBuilderSectionHeader } from './components/form-builder-section-header';
 import { FormBuilderSectionFields } from './components/form-builder-section-fields';
+import { removeEmptyInquirySectionFromRegistration } from './form-inheritance-arrangement';
+import { isRegistrationStepSection, getAdmissionFormStepGroups } from './form-step-groups';
+import { getFormDependencyMoveError, getFormBuilderMoveOrderError } from './reorder-form-builder';
+import { removeRegistrationFormSection, removeCoveredRegistrationSection } from './form-inheritance-model';
+import {
+  changeBuilderFieldLocations,
+  getCoreFieldDestinationError,
+  getInquiryFieldPlacementTarget,
+} from './form-builder-field-move';
 
 import type { BuilderNavigationRequest } from './types/builder-navigation';
 
@@ -36,6 +44,7 @@ type Props = {
   sectionFieldLocks?: ReadonlyMap<string, string>;
   onFieldAction?: (fieldId: string, type: 'move' | 'delete') => void;
   onMoveSection?: () => void;
+  projectForm?: (form: CreateUpdateAdmissionForm) => CreateUpdateAdmissionForm;
   onSelectSection: (sectionId: string) => void;
   onSelectField: (fieldId: string) => void;
 };
@@ -53,6 +62,7 @@ export function FormBuilderSection({
   sectionFieldLocks = linkedFieldLocks,
   onFieldAction,
   onMoveSection,
+  projectForm,
   onSelectSection,
   onSelectField,
 }: Props) {
@@ -103,22 +113,74 @@ export function FormBuilderSection({
     section,
     formik.values.coreFieldPolicyVersion
   );
-  const canReorder = !readOnly && sectionReorderEnabled && !formik.isSubmitting;
+  const approvedInquirySection = Boolean(getInquiryFieldPlacementTarget(formik.values, section));
+  const canRemoveFromRegistration = readOnly && approvedInquirySection && !section.fields.length && !formik.isSubmitting;
+  const canReorder = (!readOnly || approvedInquirySection) && sectionReorderEnabled && !formik.isSubmitting;
   const sortable = useSortable({
     id: `section:${section.id}`,
-    disabled: !canReorder,
+    disabled: { draggable: !canReorder, droppable: formik.isSubmitting },
   });
   const linkedFieldReason = [section, formik.values.sections[sectionIndex]]
     .flatMap((item) => item.fields)
     .map((field) => sectionFieldLocks?.get(field.id))
     .find(Boolean);
+  const authored = formik.values.sections[sectionIndex];
+  const preserveFieldsOnDelete = !readOnly && formik.values.purpose === 1 &&
+    Boolean(formik.values.inheritance?.enabled) && !section.fields.length &&
+    authored.fields.length > 0 && !authored.isRepeatable;
+  const removeCoveredCard = preserveFieldsOnDelete && projectForm
+    ? removeCoveredRegistrationSection(formik.values, authored, projectForm(formik.values))
+    : undefined;
+  const getSectionsAfterDelete = () => removeRegistrationFormSection(
+    formik.values, sectionIndex, projectForm?.(formik.values).sections
+  );
   const removeSection = () => {
-    if (hasLockedFields || linkedFieldReason) return;
-    formik.setFieldValue(
-      'sections',
-      removeRegistrationFormSection(formik.values, sectionIndex)
-    );
+    if (formik.isSubmitting) return;
+    if (readOnly) {
+      if (!canRemoveFromRegistration) return;
+      const next = removeEmptyInquirySectionFromRegistration(formik.values, section);
+      if (next) formik.setFieldValue('inheritance', next.inheritance);
+      return;
+    }
+    if (removeCoveredCard) {
+      formik.setFieldValue('inheritance', removeCoveredCard.inheritance);
+      return;
+    }
+    if (!preserveFieldsOnDelete && !hasLockedFields && !linkedFieldReason)
+      formik.setFieldValue('sections', getSectionsAfterDelete());
   };
+  const getRelocation = (target: AdmissionFormSection, withoutSection: AdmissionFormSection[]) => {
+    const form = formik.values;
+    const sections = changeBuilderFieldLocations(withoutSection, authored.fields, target.id);
+    const next = { ...form, sections };
+    const reason = getCoreFieldDestinationError(target, withoutSection) ??
+      getFormDependencyMoveError(form, next) ?? getFormBuilderMoveOrderError(form, next, projectForm);
+    return { reason, sections };
+  };
+  const isDestination = (item: AdmissionFormSection) =>
+    item.id !== authored.id && !isRegistrationStepSection(item) && !item.sourceSectionCode;
+  const moveAndDelete = preserveFieldsOnDelete && !removeCoveredCard ? {
+    getDestinations: () => {
+      const withoutSection = getSectionsAfterDelete();
+      return getAdmissionFormStepGroups(formik.values.sections).flatMap((step, index) =>
+        step.sections.filter(({ section: target }) => isDestination(target)).map(({ section: target }) => ({
+          value: target.id,
+          label: target.name,
+          group: formik.values.layoutType === 1 ? `Step ${index + 1} · ${step.name}` : '',
+          reason: getRelocation(target, withoutSection).reason ?? '',
+        }))
+      );
+    },
+    move: (id: string) => {
+      const target = formik.values.sections.find((item) => item.id === id && isDestination(item));
+      if (formik.isSubmitting || !target) return 'Choose an available destination section.';
+      const { sections, reason } = getRelocation(target, getSectionsAfterDelete());
+      if (reason) return reason;
+      formik.setFieldValue('sections', sections);
+      onSelectSection(target.id);
+      return undefined;
+    },
+  } : undefined;
 
   return (
     <Card
@@ -159,8 +221,11 @@ export function FormBuilderSection({
               expanded={expanded}
               contentId={contentId}
               readOnly={readOnly}
-              deleteDisabled={hasLockedFields}
-              deleteBlockedReason={linkedFieldReason}
+              canRemoveFromRegistration={canRemoveFromRegistration}
+              removeCoveredCard={Boolean(removeCoveredCard)}
+              deleteDisabled={hasLockedFields && !preserveFieldsOnDelete}
+              deleteBlockedReason={preserveFieldsOnDelete ? undefined : linkedFieldReason}
+              moveAndDelete={moveAndDelete}
               onToggleExpanded={() => {
                 if (settingsOpen) settings.onFalse();
                 expansion.setValue(!expanded);

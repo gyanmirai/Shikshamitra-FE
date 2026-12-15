@@ -95,6 +95,10 @@ a toast alone does not replace required/form-level validation.
 
 - Keep values in the owning Formik form. Connect onChange to that field and mark it touched
   after a meaningful selection/removal; do not create a second authoritative file list.
+- When one selection handler updates both the Formik value and touched state, pass
+  `false` as the third argument to `setFieldTouched`. Let `setFieldValue` validate the new
+  value once. Test the real uploader before submitting: a valid file clears the previous
+  required error, and removal restores it when the field is required.
 - Use the owning workflow's supported upload/mutation client. Selection, local parsing,
   server transfer, and final save are different phases; show accurate status for the active phase.
   Do not introduce immediate upload unless the workflow actually requires it.

@@ -11,11 +11,11 @@ import {
   useGetvehicleTypeOptionsQuery,
 } from 'src/redux/transport/vehicle-management/vehicleDocumentDataApi';
 
-import type { IVehiclePayload } from '../Components/type';
+import type { IVehiclePayload, VehicleEditData } from '../Components/type';
 
 interface VehicleGeneralStepProps {
   formik: FormikProps<IVehiclePayload>;
-  savedVehicle?: IVehiclePayload;
+  savedVehicle?: VehicleEditData;
 }
 
 type TypeOption = { value: string; label: string };
@@ -43,6 +43,7 @@ const VehicleGeneralStep = ({ formik, savedVehicle }: VehicleGeneralStepProps) =
   const queryOptions = { skip: !currentMedium?.id };
   const vehicleTypes = useGetvehicleTypeOptionsQuery(scope, queryOptions);
   const fuelTypes = useGetfuelTypeOptionsQuery(scope, queryOptions);
+  const showOwner = !savedVehicle?.ownershipType || Boolean(savedVehicle.owner);
   const vehicleTypeOptions = includeSavedType(
     vehicleTypes.currentData,
     formik.values.vehicleType,
@@ -87,13 +88,12 @@ const VehicleGeneralStep = ({ formik, savedVehicle }: VehicleGeneralStepProps) =
             <TextField
               fullWidth
               name="registrationNo"
-              label="Registration No. *"
+              label="Registration No."
+              required
               value={formik.values.registrationNo}
-              onChange={(e) => {
-                let value = e.target.value.replace(/[^a-zA-Z0-9\s]/g, '');
-                value = value.toUpperCase();
-                formik.setFieldValue('registrationNo', value);
-              }}
+              onChange={(event) =>
+                formik.setFieldValue('registrationNo', event.target.value.toUpperCase())
+              }
               error={!!(formik.touched.registrationNo && formik.errors.registrationNo)}
               helperText={formik.touched.registrationNo && formik.errors.registrationNo}
               size="small"
@@ -107,13 +107,12 @@ const VehicleGeneralStep = ({ formik, savedVehicle }: VehicleGeneralStepProps) =
             <TextField
               fullWidth
               name="vehicleNo"
-              label="Vehicle No. *"
+              label="Vehicle No."
+              required
               value={formik.values.vehicleNo}
-              onChange={(e) => {
-                let value = e.target.value.replace(/[^a-zA-Z0-9-\s]/g, '');
-                value = value.toUpperCase();
-                formik.setFieldValue('vehicleNo', value);
-              }}
+              onChange={(event) =>
+                formik.setFieldValue('vehicleNo', event.target.value.toUpperCase())
+              }
               error={!!(formik.touched.vehicleNo && formik.errors.vehicleNo)}
               helperText={formik.touched.vehicleNo && formik.errors.vehicleNo}
               size="small"
@@ -125,7 +124,7 @@ const VehicleGeneralStep = ({ formik, savedVehicle }: VehicleGeneralStepProps) =
         <Grid size={{ xs: 12, md: 4 }}>
           <ShakingTextField error={!!(formik.touched.vehicleType && formik.errors.vehicleType)}>
             <CustomSelect
-              label="Vehicle Type *"
+              label="Vehicle type *"
               name="vehicleType"
               {...vehicleTypeOptions}
               disabledLabel="Currently assigned"
@@ -148,14 +147,9 @@ const VehicleGeneralStep = ({ formik, savedVehicle }: VehicleGeneralStepProps) =
             <TextField
               fullWidth
               name="vehicleCompany"
-              label="Vehicle Company *"
+              label="Make"
               value={formik.values.vehicleCompany}
-              onChange={(e) => {
-                let value = e.target.value.replace(/[^a-zA-Z\s]/g, '');
-                // Capitalize first letter of each word
-                value = value.replace(/\b\w/g, (char) => char.toUpperCase());
-                formik.setFieldValue('vehicleCompany', value);
-              }}
+              onChange={formik.handleChange}
               error={!!(formik.touched.vehicleCompany && formik.errors.vehicleCompany)}
               helperText={formik.touched.vehicleCompany && formik.errors.vehicleCompany}
               size="small"
@@ -169,14 +163,9 @@ const VehicleGeneralStep = ({ formik, savedVehicle }: VehicleGeneralStepProps) =
             <TextField
               fullWidth
               name="model"
-              label="Model *"
+              label="Model"
               value={formik.values.model}
-              onChange={(e) => {
-                let value = e.target.value.replace(/[^a-zA-Z0-9\s-]/g, '');
-                // Capitalize first letter of each word
-                value = value.replace(/\b\w/g, (char) => char.toUpperCase());
-                formik.setFieldValue('model', value);
-              }}
+              onChange={formik.handleChange}
               error={!!(formik.touched.model && formik.errors.model)}
               helperText={formik.touched.model && formik.errors.model}
               size="small"
@@ -192,7 +181,7 @@ const VehicleGeneralStep = ({ formik, savedVehicle }: VehicleGeneralStepProps) =
             <TextField
               fullWidth
               name="yearOfManufacture"
-              label="Year of Manufacture *"
+              label="Year of manufacture"
               value={formik.values.yearOfManufacture}
               onChange={(e) => {
                 // Only allow numbers and limit to 4 digits
@@ -214,7 +203,8 @@ const VehicleGeneralStep = ({ formik, savedVehicle }: VehicleGeneralStepProps) =
             <TextField
               fullWidth
               name="seatingCapacity"
-              label="Seating Capacity *"
+              label="Seating capacity"
+              required
               value={formik.values.seatingCapacity === 0 ? '' : formik.values.seatingCapacity}
               onChange={(e) => {
                 const value = e.target.value.replace(/[^0-9]/g, '');
@@ -233,14 +223,9 @@ const VehicleGeneralStep = ({ formik, savedVehicle }: VehicleGeneralStepProps) =
             <TextField
               fullWidth
               name="vehicleColor"
-              label="Vehicle Color *"
+              label="Vehicle colour"
               value={formik.values.vehicleColor}
-              onChange={(e) => {
-                let value = e.target.value.replace(/[^a-zA-Z\s]/g, '');
-                // Capitalize first letter of each word
-                value = value.replace(/\b\w/g, (char) => char.toUpperCase());
-                formik.setFieldValue('vehicleColor', value);
-              }}
+              onChange={formik.handleChange}
               error={!!(formik.touched.vehicleColor && formik.errors.vehicleColor)}
               helperText={formik.touched.vehicleColor && formik.errors.vehicleColor}
               size="small"
@@ -258,10 +243,7 @@ const VehicleGeneralStep = ({ formik, savedVehicle }: VehicleGeneralStepProps) =
               name="schoolAssignedNo"
               label="School Assigned No."
               value={formik.values.schoolAssignedNo ?? ''}
-              onChange={(e) => {
-                const value = e.target.value.replace(/[^0-9]/g, '');
-                formik.setFieldValue('schoolAssignedNo', value);
-              }}
+              onChange={formik.handleChange}
               error={!!(formik.touched.schoolAssignedNo && formik.errors.schoolAssignedNo)}
               helperText={formik.touched.schoolAssignedNo && formik.errors.schoolAssignedNo}
               size="small"
@@ -269,32 +251,29 @@ const VehicleGeneralStep = ({ formik, savedVehicle }: VehicleGeneralStepProps) =
           </ShakingTextField>
         </Grid>
 
-        {/* Owner */}
-        <Grid size={{ xs: 12, md: 4 }} sx={{ mb: 1 }}>
-          <ShakingTextField error={!!(formik.touched.owner && formik.errors.owner)}>
-            <TextField
-              fullWidth
-              name="owner"
-              label="Owner *"
-              value={formik.values.owner}
-              onChange={(e) => {
-                let value = e.target.value.replace(/[^a-zA-Z\s]/g, '');
-                // Capitalize first letter of each word
-                value = value.replace(/\b\w/g, (char) => char.toUpperCase());
-                formik.setFieldValue('owner', value);
-              }}
-              error={!!(formik.touched.owner && formik.errors.owner)}
-              helperText={formik.touched.owner && formik.errors.owner}
-              size="small"
-            />
-          </ShakingTextField>
-        </Grid>
+        {showOwner && (
+          <Grid size={{ xs: 12, md: 4 }} sx={{ mb: 1 }}>
+            <ShakingTextField error={!!(formik.touched.owner && formik.errors.owner)}>
+              <TextField
+                fullWidth
+                name="owner"
+                label="Owner"
+                required={!savedVehicle?.ownershipType}
+                value={formik.values.owner}
+                onChange={formik.handleChange}
+                error={!!(formik.touched.owner && formik.errors.owner)}
+                helperText={formik.touched.owner && formik.errors.owner}
+                size="small"
+              />
+            </ShakingTextField>
+          </Grid>
+        )}
 
         {/* Fuel Type */}
         <Grid size={{ xs: 12, md: 4 }}>
           <ShakingTextField error={!!(formik.touched.fuelType && formik.errors.fuelType)}>
             <CustomSelect
-              label="Fuel Type *"
+              label="Fuel type *"
               name="fuelType"
               {...fuelTypeOptions}
               disabledLabel="Currently assigned"

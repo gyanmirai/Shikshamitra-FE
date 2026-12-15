@@ -90,7 +90,9 @@ export function FormBuilderSectionFields({
                 onFieldAction ? onFieldAction(field.id, 'delete') : removeField(field.id)
               }
               onMove={
-                onFieldAction && !field.inheritedFrom
+                onFieldAction && (!field.inheritedFrom || formik.values.inheritance?.sources.some(
+                  (source) => source.inquiryFormDefinitionId === field.inheritedFrom?.inquiryFormDefinitionId
+                ))
                   ? () => onFieldAction(field.id, 'move')
                   : undefined
               }
@@ -99,7 +101,11 @@ export function FormBuilderSectionFields({
                   ? undefined
                   : linkedFieldLocks?.get(field.id)
               }
-              reorderEnabled={!section.sourceSectionCode && !field.inheritedFrom}
+              reorderEnabled={!field.inheritedFrom || Boolean(
+                formik.values.inheritance?.enabled && formik.values.inheritance.sources.some(
+                  (source) => source.inquiryFormDefinitionId === field.inheritedFrom?.inquiryFormDefinitionId
+                )
+              )}
             />
           ))}
         </Box>
@@ -119,11 +125,13 @@ export function FormBuilderSectionFields({
           }}
         >
           <Iconify icon="mdi:form-textbox" width={28} sx={{ mb: 0.5, color: 'text.disabled' }} />
-          <Typography variant="subtitle2">Add Your First Field</Typography>
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="subtitle2">
+            {section.sourceSectionCode ? 'Drop a field here' : 'Add Your First Field'}
+          </Typography>
+          {!section.sourceSectionCode && <Typography variant="caption" color="text.secondary">
             Select this section heading, then choose Student fields or Custom fields from Add
             fields.
-          </Typography>
+          </Typography>}
         </Stack>
       )}
     </Stack>

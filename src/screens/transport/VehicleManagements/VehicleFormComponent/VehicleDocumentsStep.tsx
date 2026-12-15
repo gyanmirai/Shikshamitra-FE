@@ -6,8 +6,10 @@ import type { VehicleDocument } from 'src/redux/transport/vehicle-management/veh
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
 import { skipToken } from '@reduxjs/toolkit/query';
 import { Box, Alert, Typography } from '@mui/material';
+import { shikshaMitraToast } from 'src/components/toast';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { FormSectionCard } from 'src/components/form-section-card';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
@@ -17,11 +19,17 @@ import {
 } from 'src/redux/transport/vehicle-management/vehicle-management-api';
 
 import VehicleDocumentEditor from './vehicle-document-editor';
-import { getVehicleDocumentStatus } from './vehicle-documents';
+import { showVehicleDocument, getVehicleDocumentStatus } from './vehicle-documents';
 
 import type { IVehiclePayload, VehicleDocumentDraft } from '../Components/type';
 
-type Props = { formik: FormikProps<IVehiclePayload>; vehicleId: string | null };
+type Props = {
+  formik: Pick<FormikProps<IVehiclePayload>, 'setStatus' | 'status'> & {
+    values: Pick<IVehiclePayload, 'documents'>;
+    setFieldValue: (field: 'documents', value: VehicleDocumentDraft[]) => void;
+  };
+  vehicleId: string | null;
+};
 type DocumentRow = VehicleDocument & { draft?: VehicleDocumentDraft };
 export type VehicleDocumentStepStatus = {
   documentErrors?: Record<string, string>;
@@ -35,7 +43,6 @@ const VehicleDocumentsStep = ({ formik, vehicleId }: Props) => {
   );
   const [download, { isFetching: isDownloading }] = useLazyDownloadVehicleDocumentQuery();
   const [activeDocument, setActiveDocument] = useState<VehicleDocument>();
-  const [fileError, setFileError] = useState<string>();
   const drafts = formik.values.documents ?? [];
   const byDocumentType = new Map(drafts.map((draft) => [draft.requiredDocumentId, draft]));
   const rows = currentData?.map((document) => ({
@@ -54,21 +61,11 @@ const VehicleDocumentsStep = ({ formik, vehicleId }: Props) => {
 
   async function openFile(row: DocumentRow, view: boolean) {
     if (!scope) return;
-    setFileError(undefined);
     try {
       const file = row.draft?.file ?? (await download({ ...scope, documentId: row.id }).unwrap());
-      const url = URL.createObjectURL(file);
-      if (view) {
-        window.open(url, '_blank', 'noopener,noreferrer');
-      } else {
-        const link = window.document.createElement('a');
-        link.href = url;
-        link.download = row.draft?.file?.name || row.fileName || row.name;
-        link.click();
-      }
-      window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+      showVehicleDocument(file, row.draft?.file?.name || row.fileName || row.name, view);
     } catch {
-      setFileError(`Could not open ${row.name}. Try again.`);
+      shikshaMitraToast.error({ message: `Could not open ${row.name}. Try again.` });
     }
   }
 
@@ -80,6 +77,8 @@ const VehicleDocumentsStep = ({ formik, vehicleId }: Props) => {
       minWidth: 180,
       render: (_value, data) => {
         const row = data as DocumentRow;
+        const fileName = row.draft?.file.name || row.fileName;
+        const error = documentErrors[row.requiredDocumentId];
         return (
           <Box>
             <Typography variant="body2">{row.name}</Typography>
@@ -87,32 +86,11 @@ const VehicleDocumentsStep = ({ formik, vehicleId }: Props) => {
               variant="caption"
               sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}
             >
-              {row.draft?.file?.name || row.fileName || (row.isRequired ? 'Required' : 'Optional')}
+              {row.isRequired ? 'Required' : 'Optional'}
+              {fileName && ` · ${fileName}`}
             </Typography>
-          </Box>
-        );
-      },
-    },
-    {
-      id: 'status',
-      label: 'Status',
-      minWidth: 150,
-      isSort: false,
-      isFilter: false,
-      render: (_value, data) => {
-        const row = data as DocumentRow;
-        const status = getVehicleDocumentStatus(row, Boolean(row.draft));
-        const error = documentErrors[row.requiredDocumentId];
-        return (
-          <Box>
-            <Label color={status.color}>{status.label}</Label>
             {error && (
-              <Typography
-                display="block"
-                variant="caption"
-                role="alert"
-                sx={{ color: 'error.main' }}
-              >
+              <Typography display="block" variant="caption" role="alert" color="error.main">
                 {error}
               </Typography>
             )}
@@ -121,11 +99,27 @@ const VehicleDocumentsStep = ({ formik, vehicleId }: Props) => {
       },
     },
     {
+      id: 'status',
+      label: 'Status',
+      minWidth: 118,
+      sticky: true,
+      stickyPosition: 'right',
+      stickyOnMobile: false,
+      isSort: false,
+      isFilter: false,
+      render: (_value, data) => {
+        const row = data as DocumentRow;
+        const status = getVehicleDocumentStatus(row, Boolean(row.draft));
+        return <Label color={status.color}>{status.label}</Label>;
+      },
+    },
+    {
       id: 'actions',
       label: 'Actions',
       minWidth: 122,
       sticky: true,
       stickyPosition: 'right',
+      stickyOnMobile: false,
       isFilter: false,
       isSort: false,
       excludeFromExport: true,
@@ -142,7 +136,7 @@ const VehicleDocumentsStep = ({ formik, vehicleId }: Props) => {
                 id: 'file',
                 label: fileAction,
                 ariaLabel: `${fileAction} for ${row.name}`,
-                icon: 'mdi:file-upload-outline',
+                icon: GlobalIcons.upload,
                 onClick: () => setActiveDocument(row),
               },
               ...(hasFile
@@ -151,7 +145,7 @@ const VehicleDocumentsStep = ({ formik, vehicleId }: Props) => {
                       id: 'view',
                       label: 'View document',
                       ariaLabel: `View document for ${row.name}`,
-                      icon: 'mdi:eye-outline',
+                      icon: GlobalIcons.eye,
                       disabled: isDownloading,
                       onClick: () => openFile(row, true),
                     },
@@ -159,7 +153,7 @@ const VehicleDocumentsStep = ({ formik, vehicleId }: Props) => {
                       id: 'download',
                       label: 'Download document',
                       ariaLabel: `Download document for ${row.name}`,
-                      icon: 'mdi:download-outline',
+                      icon: GlobalIcons.download,
                       disabled: isDownloading,
                       onClick: () => openFile(row, false),
                     },
@@ -171,7 +165,7 @@ const VehicleDocumentsStep = ({ formik, vehicleId }: Props) => {
                       id: 'discard',
                       label: 'Discard changes',
                       ariaLabel: `Discard changes to ${row.name}`,
-                      icon: 'mdi:undo',
+                      icon: GlobalIcons.restore,
                       onClick: () => replaceDraft(row.requiredDocumentId),
                     },
                   ]
@@ -184,9 +178,12 @@ const VehicleDocumentsStep = ({ formik, vehicleId }: Props) => {
   ];
 
   return (
-    <FormSectionCard icon="mdi:file-document-multiple-outline" title="Vehicle Documents">
+    <FormSectionCard
+      icon="mdi:file-document-multiple-outline"
+      title="Vehicle Documents"
+      descriptionTooltip="Selected files are uploaded when you choose Save & next."
+    >
       {!scope && <Alert severity="info">Save the vehicle before adding documents.</Alert>}
-      {fileError && <Alert severity="error">{fileError}</Alert>}
       {scope && (
         <CustomizableTable
           tableId="vehicle-documents-editor"

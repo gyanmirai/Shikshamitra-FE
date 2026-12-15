@@ -77,7 +77,11 @@ const fieldDropAnimation = {
 const sectionDragTarget = (id: string | number) => String(id).startsWith('section:');
 
 const detectBuilderDrop: CollisionDetection = (args) => {
-  if (!sectionDragTarget(args.active.id)) return closestCenter(args);
+  if (!sectionDragTarget(args.active.id)) {
+    if (!args.pointerCoordinates) return closestCenter(args);
+    const hits = pointerWithin(args);
+    return [...hits.filter(({ id }) => !sectionDragTarget(id)), ...hits.filter(({ id }) => sectionDragTarget(id))];
+  }
   const sectionArgs = {
     ...args,
     droppableContainers: args.droppableContainers.filter(({ id }) => sectionDragTarget(id)),
@@ -126,7 +130,8 @@ export function FormBuilderSections({
       form,
       inheritance?.preview?.definition,
       inheritance?.previewBaseSectionIds,
-      inheritance?.preview?.inquiryContextSections
+      inheritance?.preview?.inquiryContextSections,
+      inheritance?.preview
     );
   const effectiveForm = projectForm(formik.values);
   const selection = useFormBuilderSelection(effectiveForm.sections);
@@ -309,7 +314,7 @@ export function FormBuilderSections({
       return;
     }
     const fieldId = activeId.slice(activeId.lastIndexOf(':') + 1);
-    const field = formik.values.sections
+    const field = effectiveForm.sections
       .flatMap((section) => section.fields)
       .find((item) => item.id === fieldId);
     setActiveFieldDrag(field ? { field, width: active.rect.current.initial?.width } : null);

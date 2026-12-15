@@ -85,6 +85,13 @@ describe('create route setup', () => {
     expect(values.drop.stops.map((stop) => stop.stopId)).toEqual(['b', 'a']);
   });
 
+  it('resumes the saved service direction before any schedules exist', () => {
+    const values = buildRouteSetupValues({ stopData: stops, serviceDirection: 'Both' });
+    expect(values.direction).toBe('Both');
+    expect(values.pickup.operatingDays).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(values.drop.operatingDays).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
   it('preserves arrival times by stop ID when reordering or expanding the assignment', () => {
     const { pickup } = buildRouteSetupValues({ stopData: stops });
     pickup.stops[0].arrivalTime = '07:05';
@@ -140,6 +147,7 @@ describe('create route setup', () => {
     const pickup = {
       ...init.pickup,
       name: 'Morning',
+      operatingDays: [],
       startTime: '07:00',
       endTime: '08:00',
       seatCapacity: '25',

@@ -7,6 +7,7 @@ import { createTheme } from 'src/theme/create-theme';
 import { render, screen, within } from '@testing-library/react';
 import confirmPopup from 'src/redux/confirmPopup/confirmPopupSlice';
 import { defaultSettings } from 'src/components/settings/config-settings';
+import { STUDENT_EMPTY_STATE_SRC } from 'src/assets/illustrations/student-character-asset';
 
 import { AdmissionNumberingHistoryDialog } from './admission-numbering-history-dialog';
 
@@ -38,6 +39,15 @@ const show = () =>
   );
 
 describe('numbering history', () => {
+  it('shows the shared table illustration when there are no numbering changes', () => {
+    query.mockReturnValue({ currentData: [], isFetching: false, isError: false });
+    show();
+
+    const dialog = screen.getByRole('dialog', { name: 'Numbering History' });
+    expect(dialog.querySelector('image')).toHaveAttribute('href', STUDENT_EMPTY_STATE_SRC);
+    expect(within(dialog).getByText('No numbering changes yet')).toBeVisible();
+  });
+
   it('shows who changed the numbering and both previous and new settings', () => {
     query.mockReturnValue({
       currentData: [

@@ -9,12 +9,6 @@ export type StopGooglePlace = StopMapCoordinates & {
   pinCode: string | null;
 };
 
-export type StopPlaceSuggestion = {
-  id: string;
-  label: string;
-  getDetails: () => Promise<StopGooglePlace>;
-};
-
 type GoogleMapPoint = { lat: number; lng: number };
 type GoogleMap = { setCenter: (point: GoogleMapPoint) => void };
 type GoogleMarker = {
@@ -36,15 +30,21 @@ type GooglePrediction = {
   text: { toString: () => string };
   toPlace: () => GooglePlace;
 };
+
+export type GoogleStopAutocomplete = HTMLElement & {
+  value: string;
+  disabled: boolean;
+  noClearButton: boolean;
+};
+
 type GooglePlacesLibrary = {
-  AutocompleteSessionToken: new () => object;
-  AutocompleteSuggestion: {
-    fetchAutocompleteSuggestions: (request: {
-      input: string;
-      region: string;
-      sessionToken: object;
-    }) => Promise<{ suggestions: { placePrediction?: GooglePrediction | null }[] }>;
-  };
+  PlaceAutocompleteElement: new (options: {
+    description: string;
+    placeholder: string;
+    requestedRegion: string;
+    disabled: boolean;
+    noClearButton: boolean;
+  }) => GoogleStopAutocomplete;
   Place: new (options: { id: string }) => GooglePlace;
 };
 
@@ -199,26 +199,20 @@ async function getPlaceDetails(
   };
 }
 
-export async function createGoogleStopSearch() {
+export async function loadGoogleStopAutocomplete() {
   const maps = await loadMaps();
-  const { AutocompleteSessionToken, AutocompleteSuggestion } = await maps.importLibrary('places');
-  const sessionToken = new AutocompleteSessionToken();
+  const { PlaceAutocompleteElement } = await maps.importLibrary('places');
+  return PlaceAutocompleteElement;
+}
 
-  return async (input: string): Promise<StopPlaceSuggestion[]> => {
-    const { suggestions } = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
-      input,
-      region: 'in',
-      sessionToken,
-    });
-    return suggestions.flatMap(({ placePrediction }) => {
-      if (!placePrediction) return [];
-      const id = placePrediction.placeId;
-      const label = placePrediction.text.toString();
-      return [
-        { id, label, getDetails: () => getPlaceDetails(placePrediction.toPlace(), id, label) },
-      ];
-    });
-  };
+export function loadGoogleStopSelection(event: Event) {
+  const { placePrediction } = event as Event & { placePrediction: GooglePrediction };
+  // The selected prediction's Place carries the widget's autocomplete session token.
+  return getPlaceDetails(
+    placePrediction.toPlace(),
+    placePrediction.placeId,
+    placePrediction.text.toString()
+  );
 }
 
 export async function loadGoogleStopPlace(id: string) {
