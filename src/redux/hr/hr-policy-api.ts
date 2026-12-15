@@ -83,6 +83,7 @@ export type AttendancePolicy = {
   id: string;
   academicYearId: string;
   workCalendarPolicyId: string;
+  workCalendarPolicyName?: string | null;
   name: string;
   status: PolicyStatus;
   isDefault: boolean;
@@ -788,7 +789,10 @@ export const hrPolicyApi = api.injectEndpoints({
       }),
       invalidatesTags: policyTags,
     }),
-    getAttendancePolicies: builder.query<PagedResult<AttendancePolicy>, PolicyListArgs>({
+    getAttendancePolicies: builder.query<
+      PagedResult<AttendancePolicy> & { activeDefaultCount?: number },
+      PolicyListArgs
+    >({
       query: (args) => ({
         url: '/hr/attendance/policies',
         method: 'GET',
@@ -1027,7 +1031,8 @@ export const hrPolicyApi = api.injectEndpoints({
         method: 'GET',
         params,
       }),
-      providesTags: (_result, _error, args) => args.payrollMonth ? [employeeType.runPayroll] : policyTags,
+      providesTags: (_result, _error, args) =>
+        args.payrollMonth ? [employeeType.runPayroll] : policyTags,
     }),
     getHrEntityAuditEvents: builder.query<
       PagedResult<HrAuditEvent>,

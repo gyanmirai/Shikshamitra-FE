@@ -72,6 +72,11 @@ jobs:
       - name: Verify build output
         run: ls -la build/standalone
 
+      - name: Verify staging leave settlement API contract
+        run: node scripts/hr/verify-leave-settlement-deploy-contract.mjs "$STAGING_API_ORIGIN"
+        env:
+          STAGING_API_ORIGIN: https://stage-api.gyanmirai.in
+
       - name: Deploy to Azure Web App
         uses: azure/webapps-deploy@v3
         with:
