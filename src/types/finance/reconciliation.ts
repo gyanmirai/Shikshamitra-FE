@@ -45,7 +45,7 @@ export interface ReconciliationListItemDto {
   receiptNumber: string;
   studentId: string;
   studentName: string;
-  grNumber: number | null;
+  grNumber: string | number | null;
   rollNumber: number | null;
   board: string;
   medium: string;
@@ -65,6 +65,7 @@ export interface ReconciliationListItemDto {
   statusLabel: string;
   verificationStatus: ReconciliationVerificationStatus;
   finalReceiptNumber: string | null;
+  provisionalReceiptNumber?: string | null;
   receiptDate: string;
   /** Recorded collection date; DD instrument details can contain the entered payment date. */
   paymentDate?: string | null;

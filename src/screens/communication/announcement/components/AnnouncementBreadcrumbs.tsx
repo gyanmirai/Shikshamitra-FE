@@ -78,9 +78,8 @@ export default function AnnouncementBreadcrumbs({
           startIcon={<Add />}
           variant="contained"
           onClick={onAddAnnouncement}
-          sx={{ px: '32px' }}
         >
-          Announcement
+          Add announcement
         </Button>
       }
     />

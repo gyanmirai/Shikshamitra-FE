@@ -4,6 +4,7 @@ import type { RoutingOption } from 'src/redux/finance/financeRoutingApi';
 
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
+import { useDefaultBankAccount } from 'src/screens/finance/components/useDefaultBankAccount';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useRef, useState, useEffect } from 'react';
@@ -84,6 +85,7 @@ export default function RefundPaymentDialog({
     ? [...expenseCategories, { id: savedCategoryId, label: refund._expenseCategoryName ?? 'Saved refund expense category' }]
     : expenseCategories;
   const payoutBankId = refund._payingBankAccountId;
+  const policyBankId = bankAccounts.find(({ id }) => id === refund._defaultPayingBankAccountId)?.id;
   const bankOptions = refund._payoutPending && payoutBankId &&
     !bankAccounts.some(({ id }) => id === payoutBankId)
     ? [...bankAccounts, { id: payoutBankId, label: refund._payingBankLabel ?? 'Recorded payout bank account' }]
@@ -95,7 +97,7 @@ export default function RefundPaymentDialog({
       bankAccountId:
         normalizeRefundMethod(refund._refundMethod ?? '') === 'Cash'
           ? ''
-          : (payoutBankId ?? refund._defaultPayingBankAccountId ?? ''),
+          : (payoutBankId ?? policyBankId ?? ''),
       expenseCategoryId: savedCategoryId ?? '',
     },
     validationSchema: Yup.object({
@@ -166,6 +168,12 @@ export default function RefundPaymentDialog({
   }, [formik.submitCount, formik.isSubmitting, formik.isValidating]);
   const busy = loading || formik.isSubmitting;
   const nonCash = Boolean(formik.values.method) && formik.values.method !== 'Cash';
+  useDefaultBankAccount(
+    formik,
+    nonCash && !busy && !routingUnavailable
+      ? (policyBankId ?? bankAccounts.find((bank) => bank.isDefault)?.id)
+      : undefined
+  );
   const requestClose = () => {
     if (busy) return;
     if (formik.dirty) setConfirmClose(true);
@@ -326,7 +334,10 @@ export default function RefundPaymentDialog({
                           busy || Boolean(refund._payoutPending && refund._payingBankAccountId)
                         }
                         error={fieldError('bankAccountId')}
-                        onChange={formik.handleChange}
+                        onChange={(event) => {
+                          void formik.setFieldTouched('bankAccountId', true, false);
+                          formik.handleChange(event);
+                        }}
                         onBlur={formik.handleBlur}
                       />
                     )}

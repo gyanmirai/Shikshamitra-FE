@@ -17,6 +17,12 @@ const { createGroup, updateGroup, getGroupById, getUsersForSelection, getBoards,
   getBoards: vi.fn(() => ({})),
   getStudentFields: vi.fn(() => ({})),
 }));
+const { validateDetails, previewSelection } = vi.hoisted(() => ({
+  validateDetails: vi.fn(() => ({ unwrap: async () => undefined })),
+  previewSelection: vi.fn(() => ({
+    unwrap: async () => ({ memberCount: 1, studentCount: 1, employeeCount: 0, directMemberCount: 0 }),
+  })),
+}));
 
 vi.mock('src/components/editor', () => ({ Editor: () => null }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
@@ -32,6 +38,8 @@ vi.mock('src/redux/calendar/GroupManagement/groupManagementApi', () => ({
   useGetEmployeeRuleFieldsQuery: () => ({}),
   useCreateGroupMutation: () => [createGroup, {}],
   useUpdateGroupMutation: () => [updateGroup, {}],
+  useValidateGroupDetailsMutation: () => [validateDetails, {}],
+  usePreviewGroupSelectionMutation: () => [previewSelection, {}],
   useGetUsersForSelectionMutation: () => [getUsersForSelection, {}],
 }));
 
@@ -85,6 +93,18 @@ it('saves a numeric fee condition as part of the dynamic student rules', async (
 
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   await screen.findByText('Final Preview');
+  expect(within(screen.getByRole('group', { name: 'Students' })).getByText('1')).toBeVisible();
+  expect(validateDetails).toHaveBeenCalledWith(expect.objectContaining({
+    academicYearId: 'year-1',
+    body: expect.objectContaining({ name: 'Pending fees' }),
+  }));
+  expect(previewSelection).toHaveBeenCalledWith(expect.objectContaining({
+    academicYearId: 'year-1',
+    body: expect.objectContaining({
+      ruleBased: expect.objectContaining({ studentFilters: [{ field: 9, operator: 5, value: '350.50' }] }),
+    }),
+  }));
+  expect(createGroup).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
   await waitFor(() => expect(createGroup).toHaveBeenCalledWith(expect.objectContaining({
     body: expect.objectContaining({
@@ -92,6 +112,39 @@ it('saves a numeric fee condition as part of the dynamic student rules', async (
     }),
   })));
 }, 30_000);
+
+it('keeps rules after a preview error and refreshes the counts after going back', async () => {
+  previewSelection.mockReturnValueOnce({
+    unwrap: () => Promise.reject(new Error('Preview temporarily unavailable')),
+  });
+  renderGroupForm();
+  const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+  fireEvent.change(screen.getByRole('textbox', { name: /group name/i }), {
+    target: { value: 'Teaching staff' },
+  });
+  next();
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Teacher' }));
+  next();
+  expect(await screen.findByText('Preview temporarily unavailable')).toBeVisible();
+  expect(screen.getByRole('checkbox', { name: 'Teacher' })).toBeChecked();
+
+  next();
+  await screen.findByText('Final Preview');
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Clerk' }));
+  previewSelection.mockReturnValueOnce({
+    unwrap: async () => ({ memberCount: 0, studentCount: 0, employeeCount: 0, directMemberCount: 0 }),
+  });
+  next();
+  expect(await screen.findByText(/No one matches the current rules/)).toBeVisible();
+  expect(within(screen.getByRole('group', { name: 'Students' })).getByText('0')).toBeVisible();
+  expect(previewSelection).toHaveBeenLastCalledWith(expect.objectContaining({
+    body: expect.objectContaining({
+      ruleBased: expect.objectContaining({ roleIds: ['teacher', 'clerk'] }),
+    }),
+  }));
+});
 
 it('guards drawer dismissal and preserves the form when the user keeps editing', async () => {
   const onClose = renderGroupForm();
@@ -153,6 +206,56 @@ it('validates each step and submits the group from the preview', async () => {
     })
   );
 }, 15_000);
+
+it('filters unsupported characters and validates the group name length before advancing', async () => {
+  renderGroupForm();
+  const name = screen.getByRole('textbox', { name: /group name/i });
+  const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  const lengthError = 'Group name must be between 3 and 100 characters';
+
+  expect(name).toHaveAttribute('maxlength', '100');
+  fireEvent.change(name, { target: { value: '  A!2  ' } });
+  expect(name).toHaveValue('  A2  ');
+  next();
+  expect(await screen.findByText(lengthError)).toBeVisible();
+
+  fireEvent.change(name, { target: { value: 'A'.repeat(100) } });
+  await waitFor(() => expect(screen.queryByText(lengthError)).not.toBeInTheDocument());
+  fireEvent.change(name, { target: { value: 'A'.repeat(101) } });
+  next();
+  expect(await screen.findByText(lengthError)).toBeVisible();
+
+  fireEvent.change(name, { target: { value: 'शिक्षक 2' } });
+  next();
+  expect(await screen.findByRole('tab', { name: /rule-based selection/i })).toBeVisible();
+});
+
+it('returns to the name field when the server rejects a duplicate group name', async () => {
+  createGroup.mockReturnValueOnce({
+    unwrap: () =>
+      Promise.reject(Object.assign(new Error('Duplicate group'), {
+        data: { error: { message: "A group with name 'Teaching staff' already exists." } },
+      })),
+  });
+  renderGroupForm();
+  const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+  fireEvent.change(screen.getByRole('textbox', { name: /group name/i }), {
+    target: { value: ' Teaching staff ' },
+  });
+  next();
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Teacher' }));
+  next();
+  fireEvent.click(await screen.findByRole('button', { name: 'Submit' }));
+
+  expect(await screen.findByText('Group name already exists')).toBeVisible();
+  const name = screen.getByRole('textbox', { name: /group name/i });
+  expect(name).toHaveValue(' Teaching staff ');
+  expect(name).toHaveAttribute('aria-invalid', 'true');
+  fireEvent.change(name, { target: { value: 'New teaching staff' } });
+  next();
+  expect(await screen.findByRole('checkbox', { name: 'Teacher' })).toBeChecked();
+});
 
 it('keeps role choices, draft rule rows, and member search separate across method tabs', async () => {
   const user = userEvent.setup();
@@ -223,7 +326,10 @@ it('applies or cancels academic filters within Rule-based Selection only', async
             standards: [{
               id: 'class-1',
               name: 'Grade 8',
-              divisions: [{ id: 'division-1', name: 'Division A' }],
+              divisions: [
+                { id: 'division-1', name: 'Division A' },
+                { id: 'division-2', name: 'Division B' },
+              ],
             }],
           }],
         }],
@@ -260,13 +366,20 @@ it('applies or cancels academic filters within Rule-based Selection only', async
   expect(within(directPanel).queryByRole('button', { name: /academic filters/i })).toBeNull();
   await click(screen.getByRole('tab', { name: 'Rule-based selection' }));
   expect(await (await academicSection()).findByText(/Sample Board/)).toBeVisible();
+  await click((await academicSection()).getByRole('button', {
+    name: /remove academic selection .*Division A.*Division B/i,
+  }));
+  expect((await academicSection()).getByText('No academic filters selected.')).toBeVisible();
+  await click(screen.getByRole('button', { name: 'Next' }));
+  expect(await screen.findByText(/at least one selection is required/i)).toBeVisible();
+  expect(previewSelection).not.toHaveBeenCalled();
 }, 25_000);
 
 it('keeps saved direct members while editing rule-based roles and submits both methods', async () => {
   getGroupById.mockReturnValue({
     data: {
       id: 'group-1',
-      name: 'School notices',
+      name: 'School notices (legacy)',
       ruleBased: { roles: [{ id: 'teacher', name: 'Teacher' }] },
       nameBased: {
         roles: [{ id: 'clerk', name: 'Clerk' }],
@@ -304,6 +417,7 @@ it('keeps saved direct members while editing rule-based roles and submits both m
     expect.objectContaining({
       groupId: 'group-1',
       body: expect.objectContaining({
+        name: 'School notices (legacy)',
         ruleBased: expect.objectContaining({ roleIds: ['teacher', 'clerk'] }),
         nameBased: expect.objectContaining({
           roleIds: ['clerk'],

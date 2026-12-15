@@ -3,14 +3,19 @@ import type { RootState } from 'src/redux/store';
 import dayjs from 'dayjs';
 import { useFormik } from 'formik';
 import { useSelector } from 'react-redux';
+import { skipToken } from '@reduxjs/toolkit/query';
 import { shikshaMitraToast } from 'src/components/toast';
+import { useGetYearByIdQuery } from 'src/redux/year/yearApi';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { toChannelValue } from 'src/redux/communication/communicationMappers';
 import {
   useAddAnnouncementMutation,
   useUpdateAnnouncementMutation,
+  useUploadAnnouncementAttachmentMutation,
 } from 'src/redux/communication/announcement/schoolWiseAnnouncement';
 
 import { schoolWiseValidationSchema } from '../validationSchema';
+import { getAnnouncementAcademicYearBounds } from '../announcementDateTime';
 import { getSchoolWiseAnnouncementInitialValues } from '../components/getSchoolInitialValues';
 
 import type { ISchoolWiseAnnouncement, ISchoolWiseAnnouncementFormProps } from '../type';
@@ -31,21 +36,46 @@ export const useAnnouncementForm = ({
     currentQueryAndMutation: useUpdateAnnouncementMutation,
   });
 
+  const [upload, { isLoading: isUploading }] = useUploadAnnouncementAttachmentMutation();
+  const academicYearId = initialValues?.academicYearId ?? currentYear?.id;
+  const matchingYear = academicYearId === currentYear?.id ? currentYear : undefined;
+  const { currentData: storedYear } = useGetYearByIdQuery(
+    academicYearId && !getAnnouncementAcademicYearBounds(matchingYear) ? academicYearId : skipToken
+  );
+  const academicYear = storedYear ?? matchingYear;
+
   const formik = useFormik({
     initialValues: getSchoolWiseAnnouncementInitialValues(initialValues),
-    validationSchema: schoolWiseValidationSchema(currentYear),
-    onSubmit: async (values, { setSubmitting }) => {
+    validationSchema: schoolWiseValidationSchema(academicYear, 'draft'),
+    onSubmit: async (values, { setSubmitting, setFieldError, setFieldTouched, setStatus }) => {
+      setStatus(undefined);
       try {
-        if (!currentYear?.id) {
+        if (!academicYearId) {
           shikshaMitraToast.error({ message: 'Select an academic year first.' });
           return;
         }
+        let attachments = values.attachment ? (values.attachments ?? []) : [];
+        if (values.attachment instanceof File) {
+          const file = values.attachment;
+          const url = await upload(file).unwrap();
+          attachments = [{ name: file.name, url, contentType: file.type, sizeInBytes: file.size }];
+        }
         const payloadData = {
           id: initialValues?.id,
-          title: values.title,
+          title: values.title.trim(),
           description: values.description,
           body: values.description,
           message: values.description,
+          audienceMode: values.audienceMode,
+          autoGroup: values.audienceMode === 'AutoGroup' ? values.autoGroup : undefined,
+          templateId: values.templateId,
+          channelFormats: (values.channelFormats ?? []).filter((format) =>
+            values.notification_preferences.some(
+              (label) => toChannelValue(label) === format.channel
+            )
+          ),
+          linkUrl: values.link.trim() || null,
+          attachments,
           studentIds: values.audience
             .filter((item) => item.kind === 'student')
             .map((item) => item.value),
@@ -59,15 +89,18 @@ export const useAnnouncementForm = ({
           endDate: values.endDate ? dayjs(values.endDate).toISOString() : null,
           duration: Number(values.duration),
           durationUnit: values.durationUnit === 'days' ? 'DAY' : 'HOUR',
-          documents: values.attachment ? ['string'] : [], // Mocking file upload for now as per original
           channels: values.notification_preferences,
           notification_preferences: values.notification_preferences,
-          isAllowAcknoledgement: values.isAllowAcknoledgement,
+          requiresAcknowledgement:
+            values.isAllowAcknoledgement &&
+            values.notification_preferences.some((channel) =>
+              ['in-app', 'inapp'].includes(channel.toLowerCase())
+            ),
         };
 
         if (initialValues) {
           const payload = {
-            academicYearId: currentYear.id,
+            academicYearId,
             id: (initialValues as ISchoolWiseAnnouncement).id,
             data: payloadData,
           };
@@ -77,17 +110,29 @@ export const useAnnouncementForm = ({
           });
         } else {
           const payload = {
-            academicYearId: currentYear.id,
+            academicYearId,
             data: payloadData,
           };
           await addAnnouncement(payload).unwrap();
           shikshaMitraToast.success({
-            message: `"${values.title}" Announcement added successfully`,
+            message: 'Announcement draft saved.',
           });
         }
         onClose(null, true);
       } catch (error) {
-        console.error('Failed to save announcement', error);
+        const problem = (error as { data?: { detail?: string; errors?: Record<string, string[]> } })
+          ?.data;
+        (['startDate', 'endDate'] as const).forEach((field) => {
+          const message = problem?.errors?.[field]?.[0];
+          if (message) {
+            setFieldTouched(field, true, false);
+            setFieldError(field, message);
+          }
+        });
+        setStatus(problem?.errors);
+        shikshaMitraToast.error({
+          message: problem?.detail || 'Could not save the announcement draft.',
+        });
       } finally {
         setSubmitting(false);
       }
@@ -96,7 +141,9 @@ export const useAnnouncementForm = ({
 
   return {
     formik,
-    isSubmitting: isAddLoading || isUpdateLoading,
-    currentYear,
+    isSubmitting: formik.isSubmitting || isAddLoading || isUpdateLoading || isUploading,
+    academicYearId,
+    academicYearLabel: academicYear?.name,
+    academicYear,
   };
 };

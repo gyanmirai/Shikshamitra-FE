@@ -178,7 +178,7 @@ export default function PaymentHistory({
             sx={{ justifyContent: 'flex-end' }}
             actions={payment.receipts.map((receipt) => ({
               id: receipt.receiptId,
-              label: `Download receipt ${receipt.receiptNumber}`,
+              label: `Download ${receipt.isProvisional ? 'provisional receipt' : 'receipt'} ${receipt.receiptNumber}`,
               icon: GlobalIcons.download,
               loading: downloadingId === receipt.receiptId,
               disabled: downloadingId !== null,

@@ -332,8 +332,9 @@ export function useApplicationDetail(
         !workflowQuery.isFetching
       );
       try {
-        // Managed actions can update the stamp before both workspace reads catch up.
-        if (!hasCurrentSnapshot) {
+        // The deferral dialog can save the joining date immediately before calling advance.
+        // Its submit handler can still hold the application snapshot from before that save.
+        if (!hasCurrentSnapshot || options?.deferFeeCollection) {
           [application, workflow] = await Promise.all([
             applicationQuery.refetch().unwrap(),
             workflowQuery.refetch().unwrap(),

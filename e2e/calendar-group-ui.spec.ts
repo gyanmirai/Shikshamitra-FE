@@ -1,4 +1,4 @@
-import { test, expect, type Page, type APIResponse } from '@playwright/test';
+import { test, expect, type Page, type Locator, type APIResponse } from '@playwright/test';
 
 import { employeeApiRequest } from './hr/employee/employee-api';
 
@@ -96,6 +96,16 @@ const searchGroupTable = async (page: Page, groupName: string) => {
   });
 };
 
+async function addPendingFeesRule(page: Page, drawer: Locator, operator: string) {
+  const rules = drawer.getByRole('region', { name: 'Student Rules' });
+  await rules.getByRole('button', { name: 'Add student rule' }).click();
+  await rules.getByRole('combobox', { name: 'Field' }).last().click();
+  await page.getByRole('option', { name: 'Pending Fees', exact: true }).click();
+  await rules.getByRole('combobox', { name: 'Operator' }).last().click();
+  await page.getByRole('option', { name: operator, exact: true }).click();
+  await rules.getByRole('spinbutton', { name: 'Value' }).last().fill('0');
+}
+
 test.describe('Calendar group management UI', () => {
   test.setTimeout(420_000);
 
@@ -147,7 +157,8 @@ test.describe('Calendar group management UI', () => {
         timeout: 30_000,
       });
       await expect(page.getByText(groupName)).toBeVisible();
-      await expect(page.getByText('Employees')).toBeVisible();
+      await expect(createDrawer.getByRole('group', { name: 'Employees' })).toContainText('1');
+      await expect(createDrawer.getByRole('group', { name: 'Direct members' })).toContainText('1');
 
       await submit.click();
 
@@ -197,5 +208,33 @@ test.describe('Calendar group management UI', () => {
         await employeeApiRequest(page, `/groups/${createdGroupId}`, { method: 'DELETE' });
       }
     }
+  });
+
+  test('previews students with pending fees and recalculates after an additional rule', async ({ page }) => {
+    await page.goto('/communication/group-management', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: 'Group Management' })).toBeVisible({ timeout: 60_000 });
+    await page.getByRole('button', { name: /^Add group$/i }).click();
+    const drawer = page.getByRole('dialog', { name: 'Add Group' });
+    const next = drawer.getByRole('button', { name: 'Next', exact: true });
+    await drawer.getByRole('textbox', { name: /group name/i }).fill(`Pending fees ${randomLetters()}`);
+    const detailsChecked = page.waitForResponse((response) => response.url().includes('/groups/validate-details'));
+    await next.click();
+    expect((await detailsChecked).status()).toBe(204);
+
+    await addPendingFeesRule(page, drawer, 'Greater Than');
+    const firstPreview = page.waitForResponse((response) => response.url().includes('/groups/preview-audience'));
+    await next.click();
+    const response = await firstPreview;
+    expect(response.ok()).toBe(true);
+    const { studentCount } = await response.json();
+    expect(studentCount, 'The local academic year must include a student with pending fees').toBeGreaterThan(0);
+    await expect(drawer.getByRole('group', { name: 'Students' })).toContainText(String(studentCount));
+    await expect(drawer.getByRole('group', { name: 'Direct members' })).toContainText('0');
+
+    await drawer.getByRole('button', { name: 'Back', exact: true }).click();
+    await addPendingFeesRule(page, drawer, 'Less Than');
+    await next.click();
+    await expect(drawer.getByRole('group', { name: 'Students' })).toContainText('0');
+    await expect(drawer.getByText(/No one matches the current rules/)).toBeVisible();
   });
 });
