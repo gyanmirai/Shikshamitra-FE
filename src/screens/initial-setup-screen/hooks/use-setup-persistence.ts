@@ -17,6 +17,14 @@ export function useSetupPersistence(initial: InitialSetup) {
   const [conflict, setConflict] = useState(false);
   const [mutate] = useSaveInitialSetupMutation();
 
+  const adopt = useCallback((response: InitialSetup) => {
+    latest.current = response;
+    savedDraft.current = JSON.stringify(response.draft);
+    setProgress(response);
+    setError('');
+    setConflict(false);
+  }, []);
+
   // Stable identity is required by the autosave effect; all queued writes use the latest server stamp.
   const write = useCallback(
     async (action: SetupAction, input: Record<string, unknown>) => {
@@ -27,11 +35,7 @@ export function useSetupPersistence(initial: InitialSetup) {
             action,
             input: { ...input, concurrencyStamp: latest.current.concurrencyStamp },
           }).unwrap();
-          latest.current = response;
-          savedDraft.current = JSON.stringify(response.draft);
-          setProgress(response);
-          setError('');
-          setConflict(false);
+          adopt(response);
           return response;
         } catch (failure) {
           if (action !== 'users' || isSetupConflict(failure)) {
@@ -46,7 +50,7 @@ export function useSetupPersistence(initial: InitialSetup) {
       queue.current = operation.catch(() => undefined);
       return operation;
     },
-    [mutate]
+    [adopt, mutate]
   );
 
   // Autosave observes a stable function, while refs keep step/concurrency state current.
@@ -64,25 +68,39 @@ export function useSetupPersistence(initial: InitialSetup) {
     [write]
   );
 
-  async function command(action: SetupAction, input: Record<string, unknown>, draft: SetupDraft) {
+  async function runBlocking(operation: () => Promise<InitialSetup>) {
     if (locked.current) return undefined;
     locked.current = true;
     setBlocking(true);
     try {
-      if (action !== 'draft')
-        await write('draft', { draft, currentStep: latest.current.currentStep });
-      return await write(action, input);
+      return await operation();
     } finally {
       locked.current = false;
       setBlocking(false);
     }
   }
-  function adopt(response: InitialSetup) {
-    latest.current = response;
-    savedDraft.current = JSON.stringify(response.draft);
-    setProgress(response);
-    setError('');
-    setConflict(false);
+
+  function command(action: SetupAction, input: Record<string, unknown>, draft: SetupDraft) {
+    return runBlocking(async () => {
+      // A committed staff request can be replayed with its old stamp; a redundant draft write cannot.
+      if (action === 'users') await queue.current;
+      if (
+        action !== 'draft' &&
+        (action !== 'users' || JSON.stringify(draft) !== savedDraft.current)
+      )
+        await write('draft', { draft, currentStep: latest.current.currentStep });
+      return write(action, input);
+    });
   }
-  return { progress, blocking, saving, error, conflict, savedDraft, autosave, command, adopt };
+
+  function reload(read: () => Promise<InitialSetup>) {
+    return runBlocking(async () => {
+      await queue.current;
+      const response = await read();
+      adopt(response);
+      return response;
+    });
+  }
+
+  return { progress, blocking, saving, error, conflict, savedDraft, autosave, command, reload };
 }

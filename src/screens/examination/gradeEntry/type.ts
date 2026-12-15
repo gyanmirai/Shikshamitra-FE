@@ -76,6 +76,7 @@ export interface IExamMarksQueryParams {
 export interface IExamMarkItem {
   id: string;
   studentId: string;
+  lateEnrollmentDate?: string | null;
   rollNo: string;
   studentName: string;
   subject?: string;

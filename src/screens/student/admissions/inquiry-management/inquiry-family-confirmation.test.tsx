@@ -8,7 +8,7 @@ import { it, vi, expect, beforeEach } from 'vitest';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { defaultSettings } from 'src/components/settings/config-settings';
-import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import { InquiryFamilyConfirmation } from './inquiry-family-confirmation';
 
@@ -50,6 +50,7 @@ const parent = {
   relationship: 'father' as const,
   name: 'Amit',
   firstName: 'Amit',
+  mobile: '9876543210',
 };
 const match = {
   applicantId: 'source-child',
@@ -137,7 +138,7 @@ it('opens Check Parent Details from a list selection and confirms the saved fami
   expect(screen.getByText('Priya')).toBeVisible();
   expect(screen.getByText('Amit')).toBeVisible();
   expect(requests.lookup).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Add as Sibling' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add as sibling' }));
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   expect(requests.confirm).toHaveBeenCalledWith({
     id: 'target',
@@ -158,8 +159,18 @@ it('shows the same confirmed family from either inquiry without offering to add 
   });
   expect(await screen.findByText('Riya')).toBeVisible();
   expect(screen.getByText('Priya')).toBeVisible();
-  expect(screen.getByText('Siblings linked')).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Add as Sibling' })).not.toBeInTheDocument();
+  const dialog = within(screen.getByRole('dialog', { name: 'Check Parent Details' }));
+  const title = dialog.getByRole('heading', { name: 'Check Parent Details' });
+  expect(title.parentElement).toContainElement(dialog.getByText('Siblings linked'));
+  expect(title.closest('form')).toBeNull();
+  expect(dialog.queryByRole('group')).not.toBeInTheDocument();
+  expect(dialog.getByRole('heading', { name: 'Saved Parent Details' })).toBeVisible();
+  expect(dialog.getByRole('button', { name: 'Saved Parent Details information' })).toBeVisible();
+  expect(dialog.getAllByText('Mobile number')).toHaveLength(2);
+  expect(dialog.getByRole('heading', { name: 'Children in This Family' })).toBeVisible();
+  expect(dialog.getByRole('button', { name: 'Children in This Family information' })).toBeVisible();
+  expect(dialog.getByRole('list', { name: 'Children in this family' })).toHaveTextContent('INQ-A');
+  expect(screen.queryByRole('button', { name: 'Add as sibling' })).not.toBeInTheDocument();
   first.unmount();
   const other = { ...linked, id: 'source', applicantId: 'source-child', applicantName: 'Riya' };
   open({
@@ -181,7 +192,7 @@ it('shows the same confirmed family from either inquiry without offering to add 
   });
   expect(await screen.findByText('Priya')).toBeVisible();
   expect(screen.getByText('Riya')).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Add as Sibling' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Add as sibling' })).not.toBeInTheDocument();
   expect(requests.confirm).not.toHaveBeenCalled();
 });
 
@@ -195,14 +206,14 @@ it('offers a read-only retry when the list review fails for an inquiry viewer', 
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'The family review could not be loaded.'
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Reload Matches' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Reload matches' }));
   await screen.findByRole('combobox', { name: /^Family/ });
   await selectFamily();
   expect(await screen.findByText('Amit')).toBeVisible();
   expect(screen.getByRole('alert')).toHaveTextContent(
     'You do not have permission to confirm siblings.'
   );
-  expect(screen.queryByRole('button', { name: 'Add as Sibling' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Add as sibling' })).not.toBeInTheDocument();
   expect(load).toHaveBeenCalledTimes(2);
   expect(requests.confirm).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: /^Close$/ }));
@@ -293,7 +304,7 @@ it('treats self-only and unavailable-family results as no matches and retries on
   expect(requests.confirm).not.toHaveBeenCalled();
   expect(requests.lookup).toHaveBeenCalledOnce();
   requests.lookup.mockReturnValue({ unwrap: async () => [match, otherMatch] });
-  fireEvent.click(screen.getByRole('button', { name: 'Reload Matches' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Reload matches' }));
   await screen.findByRole('combobox', { name: /^Family/ });
   expect(requests.lookup).toHaveBeenCalledTimes(2);
 });
@@ -309,7 +320,7 @@ it('reports lookup errors without blocking normal entry and keeps the explicit r
   open();
   fireEvent.click(screen.getByRole('button', { name: 'Confirm Siblings' }));
   await screen.findByText('Matches are unavailable.');
-  fireEvent.click(screen.getByRole('button', { name: 'Reload Matches' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Reload matches' }));
   await waitFor(() => expect(requests.lookup).toHaveBeenCalledTimes(2));
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   expect(requests.busy).toHaveBeenLastCalledWith(false);
@@ -331,7 +342,7 @@ it('retains the chosen source and parent on a failed confirmation and reload cle
   await screen.findByText('The saved parent changed. Reload matches.');
   expect(screen.getByRole('combobox', { name: /^Family/ })).toHaveTextContent('Riya');
   expect(requests.saved).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Reload Matches' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Reload matches' }));
   await waitFor(() =>
     expect(screen.getByRole('combobox', { name: /^Family/ })).not.toHaveTextContent('Riya')
   );
@@ -423,7 +434,7 @@ it('blocks a stale target stamp until an explicit reload rather than sending the
   expect(screen.getByRole('button', { name: 'Confirm siblings' })).toBeDisabled();
   expect(screen.getByText(/This inquiry changed/)).toBeVisible();
   expect(requests.confirm).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Reload Matches' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Reload matches' }));
   await waitFor(() => expect(requests.lookup).toHaveBeenCalledTimes(2));
 });
 
@@ -442,7 +453,7 @@ it('recovers a rejected server stamp by explicitly GETting the target before rel
   expect(requests.refresh).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Confirm siblings' }));
   await screen.findByText('This inquiry changed.');
-  fireEvent.click(screen.getByRole('button', { name: 'Reload Matches' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Reload matches' }));
   await waitFor(() => expect(requests.refresh).toHaveBeenCalledWith('target', false));
   await waitFor(() => expect(requests.lookup).toHaveBeenCalledTimes(2));
   expect(requests.refreshed).toHaveBeenCalledWith(
@@ -466,7 +477,7 @@ it('preserves the selection and blocks another POST when explicit target refresh
     },
   });
   review.rerenderProps({ inquiry: { ...inquiry, concurrencyStamp: 'newer' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Reload Matches' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Reload matches' }));
   await screen.findByText('Target is unavailable.');
   expect(screen.getByRole('combobox', { name: /^Family/ })).toHaveTextContent('Riya');
   expect(screen.getByRole('button', { name: 'Confirm siblings' })).toBeDisabled();
@@ -482,7 +493,7 @@ it('does not reload sources or confirm when the refreshed target has already sta
     unwrap: async () => ({ ...inquiry, concurrencyStamp: 'server-B', applicationId: 'app' }),
   });
   review.rerenderProps({ inquiry: { ...inquiry, concurrencyStamp: 'newer' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Reload Matches' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Reload matches' }));
   await waitFor(() => expect(requests.refresh).toHaveBeenCalledOnce());
   await screen.findByText('Only an editable pending inquiry can be confirmed as a sibling.');
   expect(screen.getByRole('button', { name: 'Confirm siblings' })).toBeDisabled();
@@ -502,7 +513,7 @@ it('retains selected source details but blocks confirmation when the source relo
     },
   });
   review.rerenderProps({ inquiry: { ...inquiry, concurrencyStamp: 'newer' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Reload Matches' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Reload matches' }));
   await screen.findByText('Family source is unavailable.');
   expect(screen.getByRole('combobox', { name: /^Family/ })).toHaveTextContent('Riya');
   expect(screen.getByRole('button', { name: 'Confirm siblings' })).toBeDisabled();
@@ -521,7 +532,7 @@ it('does not apply refreshed data to a parent draft that became dirty while the 
       }),
   });
   rendered.rerenderProps({ inquiry: { ...inquiry, concurrencyStamp: 'newer' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Reload Matches' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Reload matches' }));
   rendered.rerenderProps({ dirty: true });
   await act(async () => finish({ ...inquiry, concurrencyStamp: 'server-B' }));
   await waitFor(() =>

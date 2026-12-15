@@ -1,25 +1,34 @@
 import type { RootState } from 'src/redux/store';
 import type { TableExportRequest } from 'src/components/customizabaleTable/types';
 
-import { useSelector } from 'react-redux';
 import { useRef, useEffect } from 'react';
+import { useStore, useSelector } from 'react-redux';
+import { hasGrantedPermission } from 'src/utils/permissions';
 import { exportTable } from 'src/components/customizabaleTable/table-export';
-import { useInstituteReportHistoryExportPageMutation } from 'src/redux/InstituteSetup/instituteReportsApi';
 import {
   getCachedAuthSession,
   isAuthSessionCacheCurrent,
   getAuthSessionCacheRevision,
 } from 'src/redux/session-cache';
+import {
+  instituteReportsApi,
+  useInstituteReportHistoryExportPageMutation,
+} from 'src/redux/InstituteSetup/instituteReportsApi';
 
+import { reportActions } from '../types';
+import { canReadReport } from '../report-source-permissions';
 import { collectReportHistory } from '../services/report-history-export';
 
 import type { ReportOptions } from '../types';
+
+const selectReportOptions = instituteReportsApi.endpoints.instituteReportOptions.select(undefined);
 
 export function useHistoryExport(
   canView: boolean,
   options: ReportOptions | undefined,
   timeZone: string
 ) {
+  const store = useStore<RootState>();
   const scopeKey = useSelector(
     (state: RootState) =>
       `${state.auth.sessionContext?.tenantId ?? ''}:${state.auth.user?.sub ?? ''}:${state.auth.initializationVersion ?? ''}`
@@ -46,9 +55,27 @@ export function useHistoryExport(
     const revision = getAuthSessionCacheRevision();
     const columns = request.columns.map((column) => ({ ...column }));
     const allowed = new Set(options.reportTypes.map((definition) => definition.id));
+    const cancelIfUnreadable = () => {
+      const state = store.getState();
+      const { permissions, permissionsInitialized } = state.auth;
+      const current = selectReportOptions(state).data;
+      if (
+        !permissionsInitialized ||
+        !hasGrantedPermission(permissions, reportActions.view) ||
+        !current ||
+        !options.reportTypes.every(({ id }) =>
+          current.reportTypes.some(
+            (definition) => definition.id === id && canReadReport(definition, permissions)
+          )
+        )
+      )
+        cancel();
+    };
+    const unsubscribe = store.subscribe(cancelIfUnreadable);
     try {
       const session = await getCachedAuthSession();
       const assertCurrent = () => {
+        cancelIfUnreadable();
         if (
           !isAuthSessionCacheCurrent(revision, session?.accessToken) ||
           scope.current !== scopeKey
@@ -83,6 +110,7 @@ export function useHistoryExport(
         columnVisibility: Object.fromEntries(columns.map((column) => [column.id, true])),
         tableTitle: 'Institute Setup Reports',
         beforeDownload: assertCurrent,
+        excelWorkerSignal: controller.signal,
         context: [
           request.searchTerm ? `Search: ${request.searchTerm}` : '',
           ...request.filters.map(
@@ -94,6 +122,7 @@ export function useHistoryExport(
     } catch (error) {
       if (!controller.signal.aborted) throw error;
     } finally {
+      unsubscribe();
       request.signal?.removeEventListener('abort', cancel);
       if (active.current === controller) active.current = null;
     }

@@ -15,10 +15,12 @@ export function AdmissionFeeHeads({
   heads,
   currency,
   label = 'Selected fee heads',
+  showAmounts = true,
 }: {
   heads: AdmissionFeeHead[];
   currency: string | null;
   label?: string;
+  showAmounts?: boolean;
 }) {
   return heads.length ? (
     <Stack
@@ -47,12 +49,14 @@ export function AdmissionFeeHeads({
                 {head.isOneTime ? ' · One-time' : ''}
               </Typography>
             </Box>
-            <Typography
-              variant="body2"
-              sx={{ textAlign: { sm: 'right' }, overflowWrap: 'anywhere' }}
-            >
-              {formatAdmissionFeeHeadAmount(head, currency)}
-            </Typography>
+            {showAmounts && (
+              <Typography
+                variant="body2"
+                sx={{ textAlign: { sm: 'right' }, overflowWrap: 'anywhere' }}
+              >
+                {formatAdmissionFeeHeadAmount(head, currency)}
+              </Typography>
+            )}
           </Stack>
         </Box>
       ))}

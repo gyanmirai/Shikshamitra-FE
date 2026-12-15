@@ -3,7 +3,7 @@
 import type { RootState } from 'src/redux/store';
 
 import dayjs from 'dayjs';
-import { toast } from 'sonner';
+import { shikshaMitraToast } from 'src/components/toast';
 import { Add } from '@mui/icons-material';
 import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
@@ -71,7 +71,7 @@ const HomeworkReportsList = () => {
       setSelectedReportTitle(row.reportType);
       setPreviewOpen(true);
     } catch (e) {
-      toast.error('Failed to parse report parameters.');
+      shikshaMitraToast.error({ message: 'Failed to parse report parameters.' });
     }
   };
 

@@ -3,9 +3,10 @@
 import type { RootState } from 'src/redux/store';
 import type { IParams } from 'src/components/customizabaleTable/types';
 
-import { Add } from '@mui/icons-material';
 import { useSearchParams } from 'next/navigation';
 import { Box, Alert, Button } from '@mui/material';
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useSelector } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
@@ -23,21 +24,26 @@ import {
 
 import BankAccountForm from './Components/BankManageForm';
 import BankAccountTable from './Components/BankAccountTable';
+import { accountDeletionBlocker } from '../components/account-setting-lifecycle';
+import { FinanceSettingAddButton } from '../components/FinanceSettingAddButton';
+import { BankActivityDrawerShell, BankActivityDrawerLoading } from './Components/BankActivityDrawerShell';
 
 import type { IBankAccount } from './Components/type';
 
-const BankAccountActivityDrawer = lazy(() => import('./Components/BankAccountActivityDrawer'));
+const BankAccountActivityContent = lazy(() => import('./Components/BankAccountActivityContent'));
 
 function replaceActivitySelection(bankId?: string) {
   const url = new URL(window.location.href);
   if (bankId) url.searchParams.set('bankActivity', bankId);
   else url.searchParams.delete('bankActivity');
-  window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+  // Let the App Router update useSearchParams and copy its internal history state.
+  window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
 }
 
 const BankAccountManagement: React.FC = () => {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const access = useAccountSettingPermissions('BankAccount');
+  const canAdd = access.canAdd && Boolean(currentYear?.id);
   const searchParams = useSearchParams();
   const [activityBank, setActivityBank] = useState<IBankAccount | null>(null);
   const openActivity = useCallback((bank: IBankAccount) => {
@@ -49,7 +55,6 @@ const BankAccountManagement: React.FC = () => {
   const previousYear = useRef(currentYear?.id);
   const [activitySelectionError, setActivitySelectionError] = useState<'unavailable' | 'failed' | null>(null);
   const [activitySelectionAttempt, setActivitySelectionAttempt] = useState(0);
-  const [activitySelectionLoading, setActivitySelectionLoading] = useState(false);
 
   const [queryParams, setQueryParams] = useState(() => ({
     page: Math.max(1, Number(searchParams.get('bankListPage')) || 1),
@@ -74,7 +79,7 @@ const BankAccountManagement: React.FC = () => {
     url.searchParams.set('bankListPageSize', String(queryParams.pageSize));
     url.searchParams.set('bankListSearch', queryParams.search);
     url.searchParams.set('bankListFilters', JSON.stringify(filters));
-    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}`);
+    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
   }, [activityBank, queryParams, filters]);
 
   const handleServerPagination = useCallback((page: number, rowsPerPage: number) => {
@@ -111,16 +116,13 @@ const BankAccountManagement: React.FC = () => {
     setActivitySelectionError(null);
     if (!activityId || !currentYear?.id || !access.canView || (previousYear.current && previousYear.current !== currentYear.id)) {
       setActivityBank(null);
-      setActivitySelectionLoading(false);
       return undefined;
     }
     if (selectedListBank) {
       setActivityBank(selectedListBank);
-      setActivitySelectionLoading(false);
       return undefined;
     }
     setActivityBank(null);
-    setActivitySelectionLoading(true);
     getBankAccountDetail(activityId, activitySelectionAttempt === 0).unwrap().then((detail) => {
       if (cancelled) return;
       if (detail.academicYearId !== currentYear.id) {
@@ -130,8 +132,6 @@ const BankAccountManagement: React.FC = () => {
       setActivityBank(detail);
     }).catch(() => {
       if (!cancelled) setActivitySelectionError('failed');
-    }).finally(() => {
-      if (!cancelled) setActivitySelectionLoading(false);
     });
     return () => { cancelled = true; };
   }, [activityId, currentYear?.id, access.canView, selectedListBank, getBankAccountDetail, activitySelectionAttempt]);
@@ -151,18 +151,24 @@ const BankAccountManagement: React.FC = () => {
     replaceActivitySelection();
     setActivityBank(null);
     setActivitySelectionError(null);
-    setActivitySelectionLoading(false);
   };
+  const drawerBank =
+    activityBank && (!activityId || activityBank.id === activityId) ? activityBank : selectedListBank;
+  const canOpenActivity =
+    access.canView && currentYear?.id && previousYear.current === currentYear.id;
 
   // Dialog control states
   const deleteBankAccountDialog = useBoolean();
   const addBankAccountDialog = useBoolean();
-  const [open, setOpen] = useState(false);
 
   // Global state for tracking unsaved changes
 
   // State to store currently selected bank account for edit/delete operations
   const [selectedBankAccount, setSelectedBankAccount] = useState<IBankAccount | null>(null);
+  const openCreateDialog = () => {
+    setSelectedBankAccount(null);
+    addBankAccountDialog.onTrue();
+  };
 
   /**
    * Handles closing of add/edit bank account dialog
@@ -192,66 +198,45 @@ const BankAccountManagement: React.FC = () => {
           { name: 'Bank Accounts' },
         ]}
         action={
-          <Button
-            disabled={!access.canAdd}
-            onClick={() => addBankAccountDialog.onTrue()}
-            size="small"
-            startIcon={<Add />}
-            variant="contained"
-            color="inherit"
-          >
-            Bank Account
-          </Button>
+          <FinanceSettingAddButton disabled={!canAdd} onClick={openCreateDialog}>
+            Add Bank Account
+          </FinanceSettingAddButton>
         }
         sx={{ px: 1 }}
       />
 
-      {activitySelectionLoading && <Box role="status">Loading selected bank account…</Box>}
-      {activitySelectionError && (
-        <Alert
-          severity={activitySelectionError === 'failed' ? 'error' : 'info'}
-          action={
-            <Box sx={{ display: 'flex', gap: 1 }}>
-              {activitySelectionError === 'failed' && (
-                <Button size="small" color="inherit" onClick={() => setActivitySelectionAttempt((attempt) => attempt + 1)}>Retry selected bank</Button>
-              )}
-              <Button size="small" color="inherit" onClick={closeActivity}>Clear selection</Button>
-            </Box>
-          }
-        >
-          {activitySelectionError === 'failed'
-            ? 'The selected bank account could not be loaded. Please try again.'
-            : 'The selected bank account is unavailable in the current academic year.'}
-        </Alert>
-      )}
       {!currentYear?.id ? (
         <Alert severity="info">Select an academic year to load bank accounts.</Alert>
       ) : (
         <BankAccountTable
           onView={openActivity}
           onDelete={(data) => {
-            if (!access.canDelete || !data.canDelete) return;
+            if (!access.canDelete) return;
             setSelectedBankAccount(data);
             deleteBankAccountDialog.onTrue();
           }}
           onEdit={async (data) => {
             try {
               const detail = await getBankAccountDetail(data.id).unwrap();
-              setSelectedBankAccount(detail);
+              setSelectedBankAccount({
+                ...detail,
+                usageAreas: detail.usageAreas?.length ? detail.usageAreas : data.usageAreas,
+              });
               addBankAccountDialog.onTrue();
             } catch {
               // Global API handler displays the error.
             }
           }}
-          open={open}
-          onAddBankAccount={addBankAccountDialog}
-          setOpenDialog={setOpen}
-          editData={selectedBankAccount}
-          setEditData={setSelectedBankAccount}
+          emptyAction={
+            canAdd && (
+              <FinanceSettingAddButton onClick={openCreateDialog}>
+                Add Bank Account
+              </FinanceSettingAddButton>
+            )
+          }
           data={bankAccountData?.items || []}
-          isLoading={bankAccountsLoading || (bankAccountFetching && !bankAccountData)}
-          isRefreshing={bankAccountFetching && Boolean(bankAccountData)}
-          error={bankAccountError}
+          isLoading={bankAccountsLoading || bankAccountFetching}
+          error={bankAccountFetching ? undefined : bankAccountError}
           onRetry={() => refetch()}
           totalCount={bankAccountData?.totalCount}
           onServerPagination={handleServerPagination}
@@ -267,19 +252,48 @@ const BankAccountManagement: React.FC = () => {
         />
       )}
 
-      <Suspense fallback={<Box role="status">Loading bank activity…</Box>}>
-      {activityBank && currentYear?.id && previousYear.current === currentYear.id && (
-        <BankAccountActivityDrawer
+      {canOpenActivity && (activityId || drawerBank) && (
+        <BankActivityDrawerShell
           open
-          bank={activityBank}
-          academicYearId={currentYear.id}
+          bank={drawerBank}
+          academicYearName={currentYear.name}
           onClose={closeActivity}
-        />
+        >
+          {drawerBank ? (
+            <Suspense fallback={<BankActivityDrawerLoading />}>
+              <BankAccountActivityContent open bank={drawerBank} academicYearId={currentYear.id} />
+            </Suspense>
+          ) : activitySelectionError ? (
+            <Box sx={{ p: { xs: 2, sm: 3 } }}>
+              <Alert
+                severity={activitySelectionError === 'failed' ? 'error' : 'info'}
+                action={
+                  activitySelectionError === 'failed' && (
+                    <Button
+                      size="small"
+                      color="inherit"
+                      startIcon={<Iconify icon={GlobalIcons.refresh} />}
+                      onClick={() => setActivitySelectionAttempt((attempt) => attempt + 1)}
+                    >
+                      Retry
+                    </Button>
+                  )
+                }
+              >
+                {activitySelectionError === 'failed'
+                  ? 'Unable to load the selected bank account.'
+                  : 'The selected bank account is unavailable in the current academic year.'}
+              </Alert>
+            </Box>
+          ) : (
+            <BankActivityDrawerLoading />
+          )}
+        </BankActivityDrawerShell>
       )}
-      </Suspense>
 
       <CustomDialog
         titleInfo="Maintain bank, account, and payment details used by Finance."
+        titleInfoPlacement="right"
         open={addBankAccountDialog.value}
         guardUnsavedChanges={false}
         handleClose={() => handleClose()}
@@ -299,6 +313,8 @@ const BankAccountManagement: React.FC = () => {
       <FinanceSettingDeleteDialog
         open={deleteBankAccountDialog.value}
         title="Delete Bank Account"
+        usages={selectedBankAccount?.usageAreas}
+        blocker={accountDeletionBlocker(selectedBankAccount)}
         onClose={() => {
           setSelectedBankAccount(null);
           deleteBankAccountDialog.onFalse();
@@ -310,8 +326,8 @@ const BankAccountManagement: React.FC = () => {
         }
         successMessage="Bank account deleted successfully."
       >
-        Delete <strong>{selectedBankAccount?.bankName}</strong> (
-        {selectedBankAccount?.branchName}, <strong>{selectedBankAccount?.maskedAccountNumber}</strong>)?
+        Deleting <strong>{selectedBankAccount?.bankName}</strong> ({selectedBankAccount?.branchName},{' '}
+        <strong>{selectedBankAccount?.maskedAccountNumber}</strong>) permanently removes the account from Accounts Settings.
       </FinanceSettingDeleteDialog>
     </Box>
   );

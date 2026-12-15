@@ -112,8 +112,7 @@ export function RoomLayoutPreview({
         <RoomLayoutCanvas columns={columns} students={students} zoom={zoom} />
       </Box>
       <Typography variant="caption" color="text.secondary">
-        Figures show available student seats at each bench. This schematic is based on the entered
-        layout.
+        Figures show available seats at each bench. Door position is illustrative.
       </Typography>
     </Stack>
   );

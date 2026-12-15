@@ -11,7 +11,8 @@ it('reads exact Gujarati logical text from immutable tagged PDF bytes using the 
   const pdfjs: typeof import('pdfjs-dist') = await import(/* @vite-ignore */ pathToFileURL(
     createRequire(import.meta.url).resolve('pdfjs-dist/legacy/build/pdf.mjs')
   ).href);
-  expect(pdfjs.version).toBe('5.6.205');
+  const manifest = JSON.parse(await readFile(new URL('../../../../../package.json', import.meta.url), 'utf8'));
+  expect(pdfjs.version).toBe(manifest.dependencies['pdfjs-dist']);
   const bytes = await readFile(new URL('./__fixtures__/tagged-gujarati.pdf', import.meta.url));
   const hash = createHash('sha256').update(bytes).digest('hex');
   expect(hash).toBe('825c561c6dc8951dcf284bc398a80f3d6b91ef62845a410b9f38db01901d87a7');

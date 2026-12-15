@@ -84,6 +84,13 @@ export const chargesApi = financeModuleApi.injectEndpoints({
       transformResponse: unwrapChargeList,
       providesTags: [financeModuleType.charges],
     }),
+    getChargeCategoryOptions: builder.query<Array<{ id: string; name: string }>, string>({
+      query: (academicYearId) => ({
+        url: '/charges/category-options',
+        params: { academicYearId },
+      }),
+      providesTags: [financeModuleType.chargeCategory],
+    }),
     getChargeLines: builder.query<IChargeLineListResponse, IGetChargeLinesParams>({
       query: (params) => ({
         url: '/charges/lines',
@@ -192,6 +199,7 @@ export const chargesApi = financeModuleApi.injectEndpoints({
 export const {
   useLazyGetEligibleChargeStudentsQuery,
   useGetChargesQuery,
+  useGetChargeCategoryOptionsQuery,
   useGetChargeLinesQuery,
   usePostChargeMutation,
   useUpdateChargeMutation,

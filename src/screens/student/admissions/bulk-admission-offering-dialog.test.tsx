@@ -1,3 +1,5 @@
+import type { ComponentProps } from 'react';
+import type { FormSlider } from 'src/components/form-slider';
 import type { AdmissionCycle } from 'src/redux/student/admissions/admission-cycles-api';
 
 import userEvent from '@testing-library/user-event';
@@ -30,6 +32,24 @@ vi.mock('src/redux/student/admissions/admission-cycles-api', () => ({
 }));
 vi.mock('src/components/iconify', () => ({
   Iconify: () => <span aria-hidden="true" />,
+}));
+vi.mock('src/components/form-slider', () => ({
+  FormSlider: ({
+    children,
+    step,
+    appear,
+    active = true,
+    isBackClick,
+  }: ComponentProps<typeof FormSlider>) => (
+    <div
+      data-testid={`slide-${step}`}
+      hidden={!active}
+      data-appear={appear}
+      data-backwards={isBackClick}
+    >
+      {children}
+    </div>
+  ),
 }));
 vi.mock('src/redux/student/admissions/admission-intake-profiles-api', () => ({
   useGetAdmissionIntakeSetupsQuery: () => ({ data: [] }),
@@ -109,7 +129,42 @@ vi.mock('./bulk-admission-hierarchy-fields', () => ({
   ),
 }));
 
+async function selectDefinition(
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+  option: string
+) {
+  await user.click(screen.getByRole('combobox', { name: label }));
+  await user.keyboard('{ArrowDown}');
+  await user.click(await screen.findByRole('option', { name: option }));
+}
+
 describe('Bulk offering step navigation', () => {
+  it('uses Discard for the unsaved confirmation and Preview for the next action', async () => {
+    const user = userEvent.setup();
+    const cycle = {
+      id: 'cycle-1',
+      name: 'School admission',
+      academicYearId: 'year-1',
+      status: 1,
+      windowStatus: 1,
+    } as AdmissionCycle;
+    const onClose = vi.fn();
+    render(
+      <ThemeProvider theme={createTheme(defaultSettings)}>
+        <BulkAdmissionOfferingDialog open cycle={cycle} onClose={onClose} />
+      </ThemeProvider>
+    );
+    expect(screen.getByRole('button', { name: 'Preview' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Select Class 1' }));
+    await user.click(screen.getByRole('button', { name: 'Close Bulk Admission Offering Drawer' }));
+    const confirmation = screen.getByRole('dialog', { name: 'Discard Unsaved Changes?' });
+    expect(within(confirmation).getByRole('button', { name: 'Keep editing' })).toBeVisible();
+    await user.click(within(confirmation).getByRole('button', { name: 'Discard' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
   it('starts in the table cycle and synchronizes a changed cycle without resetting the entered draft', async () => {
     const user = userEvent.setup();
     const cycle = {
@@ -207,7 +262,8 @@ describe('Bulk offering step navigation', () => {
       expect.objectContaining({ skip: false })
     );
     await user.click(screen.getByRole('button', { name: 'Select Class 1' }));
-    await user.click(screen.getByRole('button', { name: 'Preview Offerings' }));
+    await selectDefinition(user, 'Published Workflow', 'School workflow · v1');
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
     const previewHeading = await screen.findByRole('heading', { name: 'Preview Offerings' });
     expect(mocks.preview).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -215,13 +271,15 @@ describe('Bulk offering step navigation', () => {
         track: 1,
         entryMode: 1,
         standardIds: ['class-1'],
+        workflowDefinitionId: 'workflow-1',
         inquiryFormDefinitionId: '',
         inquiryIntakeProfileId: '',
       })
     );
     const preview = within(previewHeading.closest('section')!);
-    expect(preview.getByText('RTE')).toBeVisible();
-    expect(preview.getByText('Direct Registration')).toBeVisible();
+    expect(preview.getByRole('table', { name: 'Offerings to Create table' })).toBeVisible();
+    expect(preview.queryByText('RTE')).not.toBeInTheDocument();
+    expect(preview.queryByText('Direct Registration')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('combobox', { name: /Admission Type/ })).toHaveTextContent('RTE');
     expect(screen.getByTestId('chosen-classes')).toHaveTextContent('["class-1"]');
@@ -281,9 +339,7 @@ describe('Bulk offering step navigation', () => {
         <BulkAdmissionOfferingDialog open cycle={cycle} onClose={vi.fn()} />
       </ThemeProvider>
     );
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Preview Offerings' })).toBeDisabled()
-    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Preview' })).toBeDisabled());
     expect(screen.getByTestId('chosen-classes')).toHaveTextContent('["class-1"]');
     mocks.classQueryState.isFetching = false;
     await selectCycle(/Second cycle/);
@@ -293,10 +349,44 @@ describe('Bulk offering step navigation', () => {
       expect.objectContaining({ admissionCycleId: second.id }),
       expect.objectContaining({ skip: false })
     );
-    await user.click(screen.getByRole('button', { name: 'Preview Offerings' }));
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
     expect(mocks.preview).not.toHaveBeenCalled();
     expect(mocks.create).not.toHaveBeenCalled();
   }, 20000);
+  it('announces preview progress while waiting for the server', async () => {
+    const user = userEvent.setup();
+    const cycle = {
+      id: 'cycle-1',
+      name: 'General Admission',
+      academicYearId: 'year-1',
+      status: 1,
+      windowStatus: 1,
+      startDate: '2026-10-01',
+      endDate: '2026-10-31',
+    } as AdmissionCycle;
+    const preview = Promise.withResolvers<{ canCommit: boolean }>();
+    mocks.preview.mockReturnValue(preview.promise);
+    render(
+      <ThemeProvider theme={createTheme(defaultSettings)}>
+        <BulkAdmissionOfferingDialog open cycle={cycle} onClose={vi.fn()} />
+      </ThemeProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Select Class 1' }));
+    await selectDefinition(user, 'Published Workflow', 'School workflow · v1');
+    await selectDefinition(user, 'Inquiry Form', 'School inquiry · v2');
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    try {
+      expect(
+        await screen.findByRole('progressbar', { name: 'Preparing offering preview…' })
+      ).toBeVisible();
+      expect(mocks.create).not.toHaveBeenCalled();
+    } finally {
+      preview.resolve({ canCommit: false });
+      await screen.findByRole('heading', { name: 'Preview Offerings' });
+    }
+  });
+
   it('retains visible remote-select labels and selected IDs after Preview and Back', async () => {
     const user = userEvent.setup();
     mocks.preview.mockResolvedValue({ canCommit: false });
@@ -316,7 +406,7 @@ describe('Bulk offering step navigation', () => {
         <BulkAdmissionOfferingDialog open cycle={cycle} onClose={() => undefined} />
       </ThemeProvider>
     );
-    await user.click(screen.getByRole('button', { name: 'Preview Offerings' }));
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
     expect(screen.queryByText('Admission Cycle is Required')).not.toBeInTheDocument();
     expect(
       (screen.getByRole('combobox', { name: 'Admission Cycle *' }) as HTMLInputElement).value
@@ -329,17 +419,22 @@ describe('Bulk offering step navigation', () => {
       expect(screen.queryByText('Admission Cycle is Required')).not.toBeInTheDocument()
     );
     await user.click(screen.getByRole('button', { name: 'Select Class 1' }));
-    await user.click(screen.getByRole('combobox', { name: 'Published Workflow' }));
-    await user.keyboard('{ArrowDown}');
-    await user.click(await screen.findByRole('option', { name: 'School workflow · v1' }));
-    await user.click(screen.getByRole('combobox', { name: 'Inquiry Form' }));
-    await user.keyboard('{ArrowDown}');
-    await user.click(await screen.findByRole('option', { name: 'School inquiry · v2' }));
+    await selectDefinition(user, 'Published Workflow', 'School workflow · v1');
+    await selectDefinition(user, 'Inquiry Form', 'School inquiry · v2');
 
-    await user.click(screen.getByRole('button', { name: 'Preview Offerings' }));
+    const configureSlide = screen.getByTestId('slide-0');
+    const backButton = screen.getByRole('button', { name: 'Back' });
+    expect(configureSlide).toHaveAttribute('data-appear', 'false');
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
     await screen.findByRole('heading', { name: 'Preview Offerings' });
+    expect(configureSlide).not.toBeVisible();
+    expect(screen.getByTestId('slide-1')).toHaveAttribute('data-backwards', 'false');
+    expect(screen.getByRole('button', { name: 'Back' })).toBe(backButton);
     expect(screen.queryByRole('combobox', { name: 'Published Workflow' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByTestId('slide-0')).toBe(configureSlide);
+    expect(configureSlide).toHaveAttribute('data-backwards', 'true');
+    expect(configureSlide).toBeVisible();
     expect(screen.getByRole('combobox', { name: 'Published Workflow' })).toHaveValue(
       'School workflow · v1'
     );
@@ -349,7 +444,7 @@ describe('Bulk offering step navigation', () => {
     expect(
       screen.queryByRole('combobox', { name: 'Intake & Assignment Setup (optional)' })
     ).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Preview Offerings' }));
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
     await waitFor(() => expect(mocks.preview).toHaveBeenCalledTimes(2));
     expect(mocks.preview).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -410,10 +505,9 @@ describe('Bulk offering step navigation', () => {
       })
     );
     await user.click(screen.getByRole('button', { name: 'Select Class 1' }));
-    await user.click(screen.getByRole('combobox', { name: 'Published Workflow' }));
-    await user.keyboard('{ArrowDown}');
-    await user.click(await screen.findByRole('option', { name: 'School workflow · v1' }));
-    await user.click(screen.getByRole('button', { name: 'Preview Offerings' }));
+    await selectDefinition(user, 'Published Workflow', 'School workflow · v1');
+    await selectDefinition(user, 'Inquiry Form', 'School inquiry · v2');
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
     await screen.findByRole('heading', { name: 'Preview Offerings' });
     expect(mocks.preview).toHaveBeenLastCalledWith(
       expect.objectContaining({ admissionCycle: second })
@@ -439,7 +533,7 @@ describe('Bulk offering step navigation', () => {
       screen.queryByRole('option', { name: /Draft cycle|Ended cycle|Other year/ })
     ).not.toBeInTheDocument();
     await user.keyboard('{Escape}');
-    await user.click(screen.getByRole('button', { name: 'Preview Offerings' }));
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
     await waitFor(() => expect(mocks.preview).toHaveBeenCalledTimes(2));
     expect(mocks.preview).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -492,7 +586,7 @@ describe('Bulk offering step navigation', () => {
     expect(mocks.create).not.toHaveBeenCalled();
   });
 
-  it('returns server inquiry checks to the field when editing the preview without blocking inactive preparation', async () => {
+  it('requires both definitions before preview and omits redundant server reminders', async () => {
     const user = userEvent.setup();
     const cycle = {
       id: 'cycle-1',
@@ -519,17 +613,22 @@ describe('Bulk offering step navigation', () => {
     await user.keyboard('{ArrowDown}');
     await user.click(await screen.findByRole('option', { name: /General Admission/ }));
     await user.click(screen.getByRole('button', { name: 'Select Class 1' }));
-    await user.click(screen.getByRole('button', { name: 'Preview Offerings' }));
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(await screen.findByText('Select a published workflow.')).toBeVisible();
+    expect(screen.getByText('Select a published inquiry form.')).toBeVisible();
+    expect(mocks.preview).not.toHaveBeenCalled();
+    await selectDefinition(user, 'Published Workflow', 'School workflow · v1');
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(mocks.preview).not.toHaveBeenCalled();
+    await selectDefinition(user, 'Inquiry Form', 'School inquiry · v2');
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
     await screen.findByRole('heading', { name: 'Preview Offerings' });
+    expect(screen.queryByText(/Published Inquiry Form is required/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create 1 Offering' })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Edit Selection' }));
+    await user.click(screen.getByRole('button', { name: 'Edit offering configuration' }));
     const inquiry = screen.getByRole('combobox', { name: 'Inquiry Form' });
-    expect(
-      within(inquiry.closest('.MuiFormControl-root')! as HTMLElement).getByText(
-        'Before activation: Published Inquiry Form is required.'
-      )
-    ).toBeVisible();
-    expect(inquiry).not.toBeRequired();
+    expect(screen.queryByText(/Published Inquiry Form is required/)).not.toBeInTheDocument();
+    expect(inquiry).toBeRequired();
     expect(mocks.create).not.toHaveBeenCalled();
   }, 20000);
 });

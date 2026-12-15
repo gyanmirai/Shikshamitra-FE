@@ -10,6 +10,7 @@ let failDeduction = false;
 let failCatalog = false;
 let updates: any[] = [];
 let classificationBlock = false;
+let previewClockTime: number | undefined;
 let treatmentSaves: any[] = [];
 let previewRequests: any[] = [];
 let seededTreatments: any[] = [];
@@ -66,6 +67,7 @@ const fixture: Plugin = {
         failCatalog = false;
         updates = [];
         classificationBlock = false;
+        previewClockTime = undefined;
         treatmentSaves = [];
         previewRequests = [];
         seededTreatments = [];
@@ -97,6 +99,7 @@ const fixture: Plugin = {
         failDeduction = Boolean(body.failDeduction);
         failCatalog = Boolean(body.failCatalog);
         classificationBlock = Boolean(body.classificationBlock);
+        previewClockTime = typeof body.previewClockTime === 'number' ? body.previewClockTime : undefined;
         return send({ ok: true });
       }
       if (path === '/fixture/state')
@@ -274,7 +277,7 @@ const fixture: Plugin = {
           );
         return send({
           previewToken: 'synthetic-preview-proof',
-          expiresAt: new Date(Date.now() + 300000).toISOString(),
+          expiresAt: new Date((previewClockTime ?? Date.now()) + 300000).toISOString(),
           isSample: true,
           calculation: {
             grossSalary: classificationBlock ? 10000 : 50000,

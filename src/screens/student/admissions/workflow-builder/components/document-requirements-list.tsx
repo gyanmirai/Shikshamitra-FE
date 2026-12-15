@@ -7,7 +7,10 @@ import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { Box, Stack, Button, Typography } from '@mui/material';
-import { createDocumentRequirement } from 'src/redux/student/admissions/admission-document-policy';
+import {
+  createDocumentRequirement,
+  assignMissingDocumentCodes,
+} from 'src/redux/student/admissions/admission-document-policy';
 
 import { DocumentRequirementItem } from './document-requirement-item';
 import { DocumentRequirementDialog } from './document-requirement-dialog';
@@ -53,11 +56,6 @@ export function DocumentRequirementsList({ requirements, onChange, readOnly, ...
       {requirements.length >= 25 && (
         <Typography variant="caption" color="text.secondary">
           {requirements.length} Of 30 Documents
-        </Typography>
-      )}
-      {!requirements.length && (
-        <Typography variant="body2" color="text.secondary">
-          Add a standard or custom document to build the applicant checklist.
         </Typography>
       )}
       <Stack component="ul" aria-label="Selected Documents" spacing={1} sx={{ m: 0, p: 0 }}>
@@ -130,9 +128,11 @@ export function DocumentRequirementsList({ requirements, onChange, readOnly, ...
           onClose={() => setEditing(null)}
           onSave={(value) =>
             onChange(
-              editing.index < 0
-                ? [...requirements, value]
-                : requirements.map((item, index) => (index === editing.index ? value : item))
+              assignMissingDocumentCodes(
+                editing.index < 0
+                  ? [...requirements, value]
+                  : requirements.map((item, index) => (index === editing.index ? value : item))
+              )
             )
           }
         />
@@ -152,7 +152,7 @@ export function DocumentRequirementsList({ requirements, onChange, readOnly, ...
               setRemoving(null);
             }}
           >
-            Remove Requirement
+            Remove
           </Button>
         }
       />

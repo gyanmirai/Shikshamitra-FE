@@ -1,8 +1,6 @@
-import React from 'react';
-import ProfessionalManagementScreen from 'src/screens/hr/professional-management';
+import { redirect } from 'next/navigation';
+import { hrPaths } from 'src/constants/hr-menus';
 
-const ProfessionalManagementSettingsPage = () => (
-  <ProfessionalManagementScreen workspace="settings" />
-);
-
-export default ProfessionalManagementSettingsPage;
+export default function RetiredPerformanceRoute() {
+  redirect(hrPaths.professionalManagement.root);
+}

@@ -7,6 +7,7 @@ export type AdmissionDocumentRequirementPolicy = {
   requirement: 'required' | 'optional' | 'conditional';
   conditionJson?: string | null;
   collectionMode: 'upload' | 'original' | 'either' | 'both';
+  requirePhysicalOriginal?: boolean;
   allowedExtensions: string[];
   maxFileSizeMb: number;
   documentTypeId?: string | null;
@@ -30,6 +31,28 @@ export const DEFAULT_DOCUMENT_POLICY: AdmissionDocumentPolicy = {
   requireIndependentReview: false,
   requirements: [],
 };
+
+export function assignMissingDocumentCodes(
+  requirements: AdmissionDocumentRequirementPolicy[]
+): AdmissionDocumentRequirementPolicy[] {
+  const codes = new Set(requirements.map((item) => item.code.trim().toUpperCase()).filter(Boolean));
+  return requirements.map((item) => {
+    if (item.code.trim()) return item;
+    const suffixName = item.name
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '');
+    const stem = `DOC_${suffixName}`.slice(0, 54);
+    let code = stem;
+    let suffix = 2;
+    while (codes.has(code)) {
+      code = `${stem}_${suffix}`;
+      suffix += 1;
+    }
+    codes.add(code);
+    return { ...item, code };
+  });
+}
 
 export function createDocumentRequirement(
   code: string,
@@ -56,6 +79,7 @@ function isRequirement(value: unknown): value is AdmissionDocumentRequirementPol
       (key) => item[key] == null || typeof item[key] === 'string'
     ) &&
     typeof item.maxFileSizeMb === 'number' &&
+    (item.requirePhysicalOriginal === undefined || typeof item.requirePhysicalOriginal === 'boolean') &&
     Number.isFinite(item.maxFileSizeMb) &&
     (item.standardIds == null ||
       (Array.isArray(item.standardIds) &&

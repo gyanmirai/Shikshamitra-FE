@@ -65,7 +65,7 @@ export function ReportRunResult({ id }: { id: string }) {
         <Typography variant="subtitle1">{run.name}</Typography>
         <Chip size="small" label={run.isExpired ? 'Expired' : run.status} />
         <Typography variant="caption" color="text.secondary">
-          {run.rowCount.toLocaleString('en-IN')} rows ·{' '}
+          {run.rowCount.toLocaleString('en-IN')} {run.rowCount === 1 ? 'row' : 'rows'} ·{' '}
           {displayReportValue(run.capturedAt, 'datetime', run.parameters.timeZone)}
         </Typography>
       </Stack>

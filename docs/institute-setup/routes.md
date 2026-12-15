@@ -3,7 +3,7 @@ module: institute-setup
 domain: routes
 content_type: Reference
 status: canonical
-updated_on: 2026-11-02
+updated_on: 2026-12-13
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -23,6 +23,14 @@ Navigation visibility is `ShikshaMitra.Module.InstituteSetup.SchoolIdentity`. Ac
 
 The authenticated shell remains mounted through loading and failure. The route uses a Suspense boundary for URL context. Screen state is owned by `src/screens/setting/school-identity/hooks/use-school-identity.ts`; contextual editing and confirmations are in `components/identity-workspace.tsx`.
 
+## Academic Setup
+
+The management route at `/setting/academic-setup` requires `InstituteSetup.AcademicSetup.View` before mounting the workspace or requesting year and hierarchy data.
+Institute Setup and Academic Setup navigation visibility remain separate from the action grant.
+The management workspace and the first-login Academic structure dialog offer academic year and education board creation with `InstituteSetup.AcademicSetup.Add`, including empty-state actions.
+Editing an academic year requires `InstituteSetup.AcademicSetup.Edit`.
+The first-login wizard opens its Academic structure dialog through the [initial setup workflow](../initial-setup/workflows.md).
+
 ## Reports
 
 `/setting/reports` is a direct Institute Setup navigation item. `instituteSetupPaths.reports` and `instituteSetupPermissions.reports` own its route and exact `InstituteSetup.Reports.View` gate. Navigation visibility uses the independent `ShikshaMitra.Module.InstituteSetup.Reports` flag. `InstituteSetup.Reports.Add` controls manual generation, regeneration and AI planning/export. The user/role permission matrix maps only catalogue-defined View/Add actions; Edit/Delete remain unavailable.
@@ -37,5 +45,15 @@ The authenticated App Router entry wraps the screen in Suspense. `search`, `cate
 
 ## School Shifts
 
-The existing /setting/shift-management route is labelled School Shifts.
-Its existing Institute Setup action grants remain independent of HR grants.
+School Shifts uses the `/setting/shift-management` route.
+The route requires `InstituteSetup.ShiftManagement.View` before loading the shift catalogue.
+The screen checks `InstituteSetup.ShiftManagement.Add`, `InstituteSetup.ShiftManagement.Edit`, and `InstituteSetup.ShiftManagement.Delete` independently.
+The navigation visibility grant is `ShikshaMitra.Module.InstituteSetup.ShiftManagement`.
+School shift actions and HR work shift actions use separate grants.
+
+## Rooms
+
+The `/setting/room` management route requires exact `ShikshaMitra.Module.InstituteSetup.RoomManagement.Room.View` before mounting the workspace and requesting the list.
+The same permission group uses Add for creating and editing rooms and Delete for removing them.
+Users with only View can browse and filter rooms.
+Building and room-type catalogue reads keep their existing endpoint permissions.

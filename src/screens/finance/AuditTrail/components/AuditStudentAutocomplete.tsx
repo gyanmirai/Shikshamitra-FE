@@ -5,8 +5,9 @@ import type { RootState } from 'src/redux/store';
 import { useSelector } from 'react-redux';
 import { useRef, useMemo, useState } from 'react';
 import { useDebounceEffect } from 'src/hooks/use-debounce';
-import { TextField, Autocomplete, CircularProgress } from '@mui/material';
+import { Skeleton, TextField, Autocomplete } from '@mui/material';
 import { useLazyGetFinanceAuditStudentLookupQuery } from 'src/redux/finance/audit/financeAuditApi';
+import { renderFinanceStudentOption } from 'src/screens/finance/components/FinanceStudentOption';
 
 import type { FinanceAuditStudentLookup } from '../types/financeAudit.types';
 
@@ -87,6 +88,13 @@ const AuditStudentAutocomplete = ({
       }}
       options={options}
       getOptionLabel={(option) => option.label}
+      getOptionKey={(option) => option.studentId}
+      renderOption={(props, option) =>
+        renderFinanceStudentOption(props, {
+          ...option,
+          name: [option.displayName, option.standardDivision].filter(Boolean).join(' · '),
+        })
+      }
       isOptionEqualToValue={(option, value) => option.studentId === value.studentId}
       loading={isFetching}
       renderInput={(params) => (
@@ -99,7 +107,15 @@ const AuditStudentAutocomplete = ({
             ...params.InputProps,
             endAdornment: (
               <>
-                {isFetching ? <CircularProgress color="inherit" size={18} /> : null}
+                {isFetching && (
+                  <Skeleton
+                    variant="rounded"
+                    width={18}
+                    height={18}
+                    role="status"
+                    aria-label="Loading students"
+                  />
+                )}
                 {params.InputProps.endAdornment}
               </>
             ),

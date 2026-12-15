@@ -91,16 +91,21 @@ export function fShortenNumber(inputValue: InputNumberValue, options?: Options) 
 
 // ----------------------------------------------------------------------
 
-export function fData(inputValue: InputNumberValue) {
+export function fData(
+  inputValue: InputNumberValue,
+  { minimumUnit = 'B', maximumFractionDigits = 2 }: {
+    minimumUnit?: 'B' | 'KB';
+    maximumFractionDigits?: number;
+  } = {}
+) {
   const number = processInput(inputValue);
-  if (number === null || number === 0) return '0 bytes';
+  if (number === null || !Number.isFinite(number) || number <= 0) return '0 B';
 
-  const units = ['bytes', 'Kb', 'Mb', 'Gb', 'Tb', 'Pb', 'Eb', 'Zb', 'Yb'];
-  const decimal = 2;
+  const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB'];
   const baseValue = 1024;
-
-  const index = Math.floor(Math.log(number) / Math.log(baseValue));
-  const fm = `${parseFloat((number / baseValue ** index).toFixed(decimal))} ${units[index]}`;
-
-  return fm;
+  const index = Math.min(
+    units.length - 1,
+    Math.max(units.indexOf(minimumUnit), Math.floor(Math.log(number) / Math.log(baseValue)))
+  );
+  return `${Number((number / baseValue ** index).toFixed(maximumFractionDigits))} ${units[index]}`;
 }

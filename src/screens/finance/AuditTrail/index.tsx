@@ -1,11 +1,13 @@
 'use client';
 
+import { FinanceInsights } from 'src/screens/finance/components/FinanceInsights';
 import { useRef, useEffect } from 'react';
 import { Iconify } from 'src/components/iconify';
 import 'src/redux/finance/audit/financeAuditApi';
 import { useSearchParams } from 'next/navigation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { Box, Chip, Alert, Button, Skeleton, Typography, CircularProgress } from '@mui/material';
+import { Box, Chip, Alert, Button, Skeleton, Typography } from '@mui/material';
+import { FinanceListSkeleton } from 'src/screens/finance/components/FinanceContentSkeletons';
 
 import AuditFilter from './components/AuditFilter';
 import AuditTimeline from './components/AuditTimeline';
@@ -22,6 +24,8 @@ const AuditTrail = () => {
     visibleLogs,
     totalCount,
     filteredCount,
+    insightCount,
+    insightScopeReady,
     hasMore,
     isFiltered,
     isLoading,
@@ -66,6 +70,20 @@ const AuditTrail = () => {
       <CustomBreadcrumbs
         description="Comprehensive log of all finance-related activities, changes, and approvals."
         heading="Audit Trail"
+        action={
+          <FinanceInsights
+            title="Audit Trail Insights"
+            description="Matching events cover the current audit filters. Loaded events reflect the portion of the timeline fetched so far."
+            error={isError}
+            guidance={!insightScopeReady ? 'Select an academic year to view audit insights.' : undefined}
+            loading={isLoading || (isFetching && insightCount == null)}
+            onRetry={refetch}
+            counts={[
+              ['Matching events', insightCount],
+              ['Loaded events', insightCount == null || isFetching ? undefined : visibleLogs.length],
+            ]}
+          />
+        }
 
         links={[{ name: 'Finance', href: '/finance/dashboard' }, { name: 'Audit Trail' }]}
       />
@@ -187,8 +205,10 @@ const AuditTrail = () => {
           </>
         )}
 
-        <Box ref={sentinelRef} sx={{ py: 2, display: 'flex', justifyContent: 'center' }}>
-          {hasMore && <CircularProgress size={24} thickness={3} />}
+        <Box ref={sentinelRef} sx={{ py: 2 }}>
+          {hasMore && isFetching && !isLoading && (
+            <FinanceListSkeleton label="Loading more audit events" rows={1} />
+          )}
         </Box>
       </Box>
     </Box>

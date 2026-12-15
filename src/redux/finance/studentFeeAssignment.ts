@@ -12,6 +12,8 @@ export interface AssignmentServicePeriod {
 }
 
 export interface AssignmentHead {
+  monthlyRateEffectiveDate?: string | null;
+  canChangeVariableFee?: boolean;
   feeHeadId: string;
   feeHeadName: string;
   isOptional: boolean;
@@ -66,6 +68,7 @@ export interface AssignmentLine {
 }
 
 export interface AssignmentPreview {
+  fullYearTotal?: number | null;
   registrationJoiningDate?: string | null;
   chargeStartDate?: string;
   chargeEndDate?: string;
@@ -116,6 +119,14 @@ export interface AssignmentPolicySelection {
   family: AssignmentPolicyFamily;
   versionId: string | null;
 }
+
+export interface AssignmentTransportSource {
+  id: string;
+  label: string;
+  startDate: string;
+  endDate: string;
+}
+
 export interface OptionalServiceStopRequest {
   studentId: string;
   academicYearId: string;
@@ -255,6 +266,7 @@ export interface AssignmentRequest {
 }
 
 export interface AssignmentCandidate {
+  isClassDefault?: boolean;
   policies?: AssignmentPolicy[];
   id: string;
   name: string;
@@ -268,6 +280,7 @@ export interface AssignmentCandidate {
 }
 
 export interface AssignmentStudent {
+  canChangeVariableFees?: boolean;
   canEditStructure?: boolean;
   structureEditBlocker?: string;
   assignmentId?: string;
@@ -417,6 +430,27 @@ const assignmentChangedTags = (items: { studentId: string; academicYearId: strin
   ...items.map(assignmentStudentTag),
   ...Array.from(new Set(items.map((x) => x.academicYearId))).map(assignmentYearTag),
 ];
+export interface VariableFeeChangeInput {
+  studentId: string;
+  academicYearId: string;
+  feeHeadId: string;
+  requestId: string;
+  concurrencyStamp: string;
+  effectiveDate: string;
+  serviceEndDate: string;
+  monthlyRate: number;
+  reason: string;
+  previewToken?: string;
+}
+
+export interface VariableFeeChangeResult {
+  previousAmount: number;
+  newAmount: number;
+  previousInstallments: AssignmentLine[];
+  newInstallments: AssignmentLine[];
+  previewToken?: string;
+}
+
 export const studentFeeAssignmentApi = api.injectEndpoints({
   endpoints: (builder) => ({
     assignmentContexts: builder.query<
@@ -429,6 +463,21 @@ export const studentFeeAssignmentApi = api.injectEndpoints({
         { type: financePolicyType.prorationPolicy, id: `year:${academicYearId}` },
         financeModuleType.feeStructure,
       ],
+    }),
+    previewVariableFeeChange: builder.mutation<VariableFeeChangeResult, VariableFeeChangeInput>({
+      query: ({ studentId, ...body }) => ({
+        url: `/student-fee-structure/student/${studentId}/variable-fee-change/preview`,
+        method: 'POST',
+        body,
+      }),
+    }),
+    commitVariableFeeChange: builder.mutation<VariableFeeChangeResult, VariableFeeChangeInput>({
+      query: ({ studentId, ...body }) => ({
+        url: `/student-fee-structure/student/${studentId}/variable-fee-change`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: (result, _error, input) => (result ? assignmentChangedTags([input]) : []),
     }),
     assignmentPolicyOptions: builder.query<
       AssignmentPolicy[],
@@ -527,6 +576,7 @@ export const studentFeeAssignmentApi = api.injectEndpoints({
       { items: AssignmentStudent[]; totalCount: number },
       {
         academicYearId: string;
+        scopeKey?: string;
         standardId?: string;
         feeHeadId?: string;
         divisionId?: string;
@@ -540,7 +590,7 @@ export const studentFeeAssignmentApi = api.injectEndpoints({
         maxResultCount: number;
       }
     >({
-      query: (params) => ({ url: '/student-fee-structure/students', params }),
+      query: ({ scopeKey: _scopeKey, ...params }) => ({ url: '/student-fee-structure/students', params }),
       providesTags: (_r, _e, { academicYearId }) => [assignmentYearTag(academicYearId)],
     }),
     assignmentCandidates: builder.query<
@@ -551,7 +601,7 @@ export const studentFeeAssignmentApi = api.injectEndpoints({
       providesTags: [financeModuleType.feeStructure],
     }),
     assignmentTransportSources: builder.query<
-      { id: string; label: string; startDate: string; endDate: string }[],
+      AssignmentTransportSource[],
       { studentId: string; academicYearId: string }
     >({
       query: (params) => ({ url: '/student-fee-structure/transport-sources', params }),
@@ -601,6 +651,8 @@ export const studentFeeAssignmentApi = api.injectEndpoints({
 });
 
 export const {
+  usePreviewVariableFeeChangeMutation,
+  useCommitVariableFeeChangeMutation,
   useAssignmentContextsQuery,
   useAssignmentPolicyOptionsQuery,
   useAssignmentUpdatePoliciesMutation,

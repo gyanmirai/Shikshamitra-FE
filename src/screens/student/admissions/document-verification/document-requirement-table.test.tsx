@@ -91,11 +91,88 @@ function reviewedSummary(): ApplicationDocumentVerification {
 }
 
 async function openHistory() {
-  await userEvent.click(screen.getByRole('button', { name: 'More Actions For Birth certificate' }));
-  await userEvent.click(screen.getByRole('menuitem', { name: 'History' }));
+  await userEvent.click(screen.getByRole('button', { name: 'History for Birth certificate' }));
 }
 
 describe('admission document table', { timeout: 15000 }, () => {
+  it('records physical receipt for an upload-only requirement without approving the copy', async () => {
+    const requirement = {
+      ...documentSummary.requirements[0],
+      canRecordPhysicalReceipt: true,
+      status: 'pendingReview' as const,
+      evidence: [documentEvidence],
+    };
+    let summary: ApplicationDocumentVerification = {
+      ...documentSummary,
+      requirements: [requirement],
+    };
+    const receive = vi.fn();
+    renderTable(summary);
+    mswServer.use(
+      http.get(documentStagePath, () => HttpResponse.json(summary)),
+      http.post(`${documentStagePath}/requirements/BIRTH_CERTIFICATE/physical-receipt`, async ({ request }) => {
+        receive(await request.json());
+        summary = {
+          ...summary,
+          concurrencyStamp: 'updated-stamp',
+          requirements: [{
+            ...requirement,
+            canRecordPhysicalReceipt: false,
+            physicalReceipt: { receivedAt: '2026-12-09T06:00:00Z', receivedByName: 'Office Admin' },
+          }],
+        };
+        return HttpResponse.json(summary);
+      })
+    );
+    await screen.findByText('Not received');
+    fireEvent.click(screen.getByRole('button', { name: 'More Actions For Birth certificate' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark physical copy received' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Mark Physical Copy Received' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Mark received' }));
+    const table = await screen.findByRole('table', { name: 'Document Requirements table' });
+    expect(await within(table).findByText('Received', { exact: true })).toBeVisible();
+    expect(within(table).getByText('Pending Review')).toBeVisible();
+    expect(receive).toHaveBeenCalledExactlyOnceWith({ concurrencyStamp: 'application-stamp' });
+    await openHistory();
+    const history = await screen.findByRole('dialog', { name: 'Birth certificate · History' });
+    expect(within(history).getByText('Physical copy received')).toBeVisible();
+    expect(within(history).getByText(/Office Admin/)).toBeVisible();
+  });
+
+  it('allows history on a receipt-only row and keeps historical and view-only rows read-only', async () => {
+    const requirement = {
+      ...documentSummary.requirements[0],
+      canRecordPhysicalReceipt: true,
+      physicalReceipt: { receivedAt: '2026-12-09T06:00:00Z', receivedByName: 'Office Admin' },
+    };
+    renderTable({ ...documentSummary, requirements: [requirement] }, ['View'], true);
+    expect(await screen.findByText('Received', { exact: true })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'View Document For Birth certificate' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Mark physical copy received' })).not.toBeInTheDocument();
+    await openHistory();
+    expect(await screen.findByText('Physical copy received')).toBeVisible();
+  });
+
+  it('keeps upcoming document guidance on the affected row', async () => {
+    const notice =
+      'Documents can be prepared now. Continue admission from the current journey stage.';
+    const evidence = 'Birth certificate: provide the required evidence.';
+    const mapping =
+      'The mapped document type is unavailable. Existing evidence history remains available.';
+    renderTable({
+      ...documentSummary,
+      isActive: false,
+      blockers: [evidence, notice],
+      requirements: [{ ...documentSummary.requirements[0], blockers: [evidence, mapping] }],
+    });
+    const row = within(await screen.findByRole('row', { name: /Birth certificate/ }));
+    expect(row.getByText('Missing')).toBeVisible();
+    expect(row.getByText('Provide the required evidence.')).toBeVisible();
+    expect(row.getByText(mapping)).toBeVisible();
+    expect(screen.queryByText(evidence)).not.toBeInTheDocument();
+    expect(screen.queryByText(notice)).not.toBeInTheDocument();
+  });
+
   it('shows pending requirements honestly when the workflow allows onboarding deferral', async () => {
     mswServer.use(
       http.get(documentStagePath, () =>
@@ -119,8 +196,12 @@ describe('admission document table', { timeout: 15000 }, () => {
     expect(
       screen.queryByRole('progressbar', { name: 'Required Document Progress' })
     ).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Document verification help' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Continue Admission' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Document verification help' })).not.toBeInTheDocument();
+    const continueButton = screen.getByRole('button', { name: 'Continue' });
+    expect(continueButton).toBeEnabled();
+    expect(continueButton).toHaveAccessibleDescription(
+      'Verify required document evidence in Student Onboarding before activation.'
+    );
     expect(screen.queryByText(/Document Requirements are Complete/)).not.toBeInTheDocument();
   });
 
@@ -148,18 +229,18 @@ describe('admission document table', { timeout: 15000 }, () => {
     expect(within(table).getByText('Missing')).toBeInTheDocument();
     expect(view).toBeDisabled();
     expect(view).toHaveTextContent('');
-    const upload = screen.getByRole('button', { name: 'Upload Document for Birth certificate' });
+    const upload = screen.getByRole('button', { name: 'Upload document for Birth certificate' });
     expect(upload).toBeEnabled();
     expect(upload).toHaveTextContent('');
     const row = within(table).getAllByRole('row')[1];
     expect(within(row).getAllByRole('button')).toEqual([
       view,
       upload,
-      screen.getByRole('button', { name: 'More Actions For Birth certificate' }),
+      screen.getByRole('button', { name: 'Waive Requirement' }),
     ]);
     await userEvent.hover(upload);
     expect(
-      await screen.findByRole('tooltip', { name: 'Upload Document for Birth certificate' })
+      await screen.findByRole('tooltip', { name: 'Upload document' })
     ).toBeVisible();
     await userEvent.click(upload);
     const dialog = await screen.findByRole('dialog', {
@@ -196,7 +277,7 @@ describe('admission document table', { timeout: 15000 }, () => {
     });
     expect(within(dialog).getByText('birth-certificate.pdf')).toBeVisible();
     expect(within(dialog).queryByRole('button', { name: /History/ })).not.toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /^close$/i }));
     await openHistory();
     const history = within(screen.getByRole('dialog', { name: 'Birth certificate · History' }));
     expect(history.getByText('Version 2 · Latest')).toBeInTheDocument();
@@ -221,12 +302,14 @@ describe('admission document table', { timeout: 15000 }, () => {
       await screen.findByRole('img', { name: 'Birth certificate Document Preview' })
     ).toHaveAttribute('src', 'blob:uploaded-copy');
     expect(screen.getByText('birth-certificate.pdf')).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: /^close$/i })
+    );
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(view).toHaveFocus();
   });
 
-  it('respects independent review and collection/waiver permissions inside View', async () => {
+  it('respects incomplete evidence and collection/waiver permissions inside View', async () => {
     renderTable(reviewedSummary());
     await userEvent.click(
       await screen.findByRole('button', { name: 'View Document For Birth certificate' })
@@ -234,7 +317,7 @@ describe('admission document table', { timeout: 15000 }, () => {
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Reject' })).toBeEnabled();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /^close$/i }));
     await userEvent.click(
       screen.getByRole('button', { name: 'More Actions For Birth certificate' })
     );
@@ -243,6 +326,56 @@ describe('admission document table', { timeout: 15000 }, () => {
     const waiverDialog = await screen.findByRole('dialog', { name: 'Waive Requirement' });
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(within(waiverDialog).getByRole('textbox', { name: 'Reason' })).toBeInTheDocument();
+  });
+
+  it('explains when independent review prevents approval', async () => {
+    const summary = reviewedSummary();
+    renderTable({
+      ...summary,
+      policy: { ...summary.policy!, requireIndependentReview: true },
+      requirements: [{ ...summary.requirements[0], canReview: false }],
+    });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'View Document For Birth certificate' })
+    );
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByRole('button', { name: 'Approve' })).toBeDisabled();
+    expect(dialog.getByRole('button', { name: 'Approve' })).toHaveAccessibleDescription(
+      'A different authorized reviewer must approve this document.'
+    );
+    expect(dialog.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument();
+  });
+
+  it('shows the latest rejection reason in Document Review', async () => {
+    const reason = 'The date of birth is blurred.';
+    renderTable({
+      ...documentSummary,
+      requirements: [
+        {
+          ...documentSummary.requirements[0],
+          status: 'rejected',
+          evidence: [
+            {
+              ...documentEvidence,
+              status: 'rejected',
+              reviews: [
+                {
+                  id: 'review-1',
+                  decision: 'rejected',
+                  reason,
+                  reviewedBy: 'staff-1',
+                  reviewedAt: '2026-12-01T09:30:00Z',
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'View Document For Birth certificate' })
+    );
+    expect(within(screen.getByRole('dialog')).getByText(reason)).toBeVisible();
   });
 
   it('previews and downloads the selected copy through the protected evidence endpoint', async () => {
@@ -266,11 +399,13 @@ describe('admission document table', { timeout: 15000 }, () => {
     );
     await screen.findByTitle('Birth certificate Document Preview');
     expect(evidenceRequests).toBe(1);
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: /^close$/i })
+    );
     await userEvent.click(
       screen.getByRole('button', { name: 'More Actions For Birth certificate' })
     );
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Download' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Download Birth certificate' }));
     await waitFor(() => expect(click).toHaveBeenCalledOnce());
     expect(evidenceRequests).toBe(2);
   });
@@ -286,7 +421,7 @@ describe('admission document table', { timeout: 15000 }, () => {
         name: /Upload Replacement|Reject|Approve|Waive Requirement|Record Physical Original/,
       })
     ).not.toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /^close$/i }));
     await openHistory();
     expect(screen.getByText('Version 2 · Latest')).toBeVisible();
   });
@@ -316,7 +451,7 @@ describe('admission document table', { timeout: 15000 }, () => {
         name: /Upload|Approve|Reject|Waive Requirement|Record Physical Original|Download/,
       })
     ).not.toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /^close$/i }));
     await openHistory();
     expect(screen.getByText('Version 2 · Latest')).toBeVisible();
     expect(downloads).toBe(0);
@@ -377,7 +512,7 @@ describe('admission document table', { timeout: 15000 }, () => {
     ['Approve', 'Reject'].forEach((name) => {
       expect(within(dialog).getByRole('button', { name })).toBeDisabled();
     });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /^close$/i }));
     await openHistory();
     expect(screen.getByText('Version 2 · Latest')).toBeVisible();
   });
@@ -461,7 +596,7 @@ describe('admission document table', { timeout: 15000 }, () => {
     expect(
       within(screen.getByRole('dialog')).queryByRole('button', { name: 'Upload Replacement' })
     ).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Continue Admission' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument();
     expect(currentCalls).toBe(0);
   });
 

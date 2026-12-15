@@ -6,33 +6,48 @@ import {
   useUploadSchoolIdentityAssetMutation,
 } from 'src/redux/InstituteSetup/schoolIdentityApi';
 
-import { identityError, identitySchema } from '../identity-form';
+import { identityError, identitySchema, isIdentityConflict } from '../identity-form';
 
-import type { IdentityKind, IdentityAsset, IdentityContext, IdentityProfile } from '../types';
+import type {
+  IdentityKind,
+  IdentityAsset,
+  IdentityContext,
+  IdentityProfile,
+  IdentitySelection,
+} from '../types';
 
 export function useIdentityEditor(
   profile: IdentityProfile,
   context: IdentityContext,
   onClose: () => void
 ) {
+  const [openingProfile] = useState(profile);
   const [error, setError] = useState('');
+  const [hasConflict, setHasConflict] = useState(false);
   const [uploadedAssets, setUploadedAssets] = useState<
     Partial<Record<IdentityKind, IdentityAsset>>
   >({});
   const bodyRef = useRef<HTMLDivElement>(null);
   const focusedSubmit = useRef(0);
+  const customSelections = useRef<Partial<Record<IdentityKind, IdentitySelection>>>({});
   const [save, saving] = useUpdateSchoolIdentityMutation();
   const [upload, uploading] = useUploadSchoolIdentityAssetMutation();
   const formik = useFormik({
-    initialValues: profile.choices,
+    initialValues: openingProfile.choices,
     validationSchema: identitySchema,
     onSubmit: async (choices) => {
+      if (hasConflict) return;
       setError('');
       try {
-        await save({ ...context, concurrencyStamp: profile.concurrencyStamp, choices }).unwrap();
+        await save({
+          ...context,
+          concurrencyStamp: openingProfile.concurrencyStamp,
+          choices,
+        }).unwrap();
         shikshaMitraToast.success({ message: 'School Identity saved.' });
         onClose();
       } catch (failure) {
+        setHasConflict(isIdentityConflict(failure));
         setError(identityError(failure));
       }
     },
@@ -50,6 +65,16 @@ export function useIdentityEditor(
     control?.focus();
     control?.scrollIntoView({ block: 'nearest' });
   }, [formik.errors, formik.isSubmitting, formik.submitCount]);
+  const changeSelection = (kind: IdentityKind, next: IdentitySelection) => {
+    const previous = formik.values[kind];
+    if (previous?.mode === next.mode) {
+      formik.setFieldValue(kind, next);
+      return;
+    }
+    if (previous?.mode === 1) customSelections.current[kind] = previous;
+    formik.setFieldTouched(kind, false, false);
+    formik.setFieldValue(kind, next.mode === 1 ? customSelections.current[kind] ?? next : next);
+  };
   const uploadFile = async (kind: IdentityKind, file: File) => {
     setError('');
     try {
@@ -63,8 +88,11 @@ export function useIdentityEditor(
   return {
     formik,
     error,
+    hasConflict,
+    openingProfile,
     busy,
     bodyRef,
+    changeSelection,
     uploadFile,
     uploadedAssets,
     uploading: uploading.isLoading,

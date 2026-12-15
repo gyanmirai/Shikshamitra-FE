@@ -16,10 +16,12 @@ export function canAdvanceAssessmentApplications(permissions: GrantedPermission[
 export function getAssessmentPermissions(permissions: GrantedPermission[] | undefined) {
   const granted = (action: string) =>
     hasGrantedPermission(permissions, `Students.Admissions.Assessments.${action}`);
+  const view = granted('View');
   const canAddOrUpdate = granted('Add');
   return {
-    view: granted('View'),
+    view,
     manageSessions: canAddOrUpdate,
+    deleteSlots: view && granted('Delete'),
     book: canAddOrUpdate,
     attendance: canAddOrUpdate,
     results: canAddOrUpdate,

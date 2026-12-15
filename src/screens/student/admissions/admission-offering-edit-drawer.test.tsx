@@ -1,3 +1,5 @@
+import type { ComponentProps } from 'react';
+import type { FormSlider } from 'src/components/form-slider';
 import type { AdmissionCycle } from 'src/redux/student/admissions/admission-cycles-api';
 import type { AdmissionOffering } from 'src/redux/student/admissions/admission-offerings-api';
 
@@ -23,6 +25,24 @@ vi.mock('src/components/toast', () => ({
   shikshaMitraToast: { error: mocks.errorToast, dismiss: vi.fn() },
 }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => <span aria-hidden="true" /> }));
+vi.mock('src/components/form-slider', () => ({
+  FormSlider: ({
+    children,
+    step,
+    appear,
+    active = true,
+    isBackClick,
+  }: ComponentProps<typeof FormSlider>) => (
+    <div
+      data-testid={`slide-${step}`}
+      hidden={!active}
+      data-appear={appear}
+      data-backwards={isBackClick}
+    >
+      {children}
+    </div>
+  ),
+}));
 vi.mock('./use-admission-unsaved-changes', () => ({ useAdmissionUnsavedChanges: () => undefined }));
 vi.mock('./use-admission-campus-options', () => ({
   useAdmissionCampusOptions: () => async () => ({ data: [], hasMore: false }),
@@ -162,6 +182,21 @@ describe('Offering edit drawer experience', () => {
     expect(screen.getByRole('button', { name: 'Close Admission Offering' })).toBeDisabled();
     expect(props.onClose).not.toHaveBeenCalled();
   });
+  it('keeps one drawer until exit when the edit details arrive late', async () => {
+    const onExited = vi.fn();
+    const view = show({ offering: null, loadingDetail: true, onExited });
+    const drawer = screen.getByRole('dialog', { name: 'Edit Admission Offering' });
+    view.rerender(
+      <ThemeProvider theme={createTheme(defaultSettings)}>
+        <AdmissionOfferingEditDrawer {...props} closing onExited={onExited} />
+      </ThemeProvider>
+    );
+    expect(drawer).toBeInTheDocument();
+    expect(drawer).toHaveAttribute('inert');
+    expect(onExited).not.toHaveBeenCalled();
+    await waitFor(() => expect(onExited).toHaveBeenCalledOnce());
+    expect(drawer).not.toBeInTheDocument();
+  });
   it('merges class and configuration, shows cycle below two steps and preserves choices after Preview/Back', async () => {
     const user = userEvent.setup();
     show({
@@ -200,6 +235,10 @@ describe('Offering edit drawer experience', () => {
       Node.DOCUMENT_POSITION_FOLLOWING
     );
     expect(screen.getByRole('button', { name: 'Step 2: Preview' })).toBeDisabled();
+    const configureSlide = screen.getByTestId('slide-0');
+    const backButton = screen.getByRole('button', { name: 'Back' });
+    expect(configureSlide).toHaveAttribute('data-appear', 'false');
+    expect(configureSlide).not.toContainElement(cycleHeading);
     expect(screen.queryByRole('button', { name: /Step 3:/ })).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Continue' }).querySelector('.MuiButton-endIcon')
@@ -220,11 +259,17 @@ describe('Offering edit drawer experience', () => {
     await user.click(await screen.findByRole('option', { name: 'Another workflow · v1' }));
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     expect(await screen.findByRole('heading', { name: 'Preview Offering' })).toBeVisible();
+    expect(configureSlide).not.toBeVisible();
+    expect(screen.getByTestId('slide-1')).toHaveAttribute('data-backwards', 'false');
+    expect(screen.getByRole('button', { name: 'Back' })).toBe(backButton);
     expect(screen.queryByText(offering.code)).not.toBeInTheDocument();
     expect(screen.getByText('Class 1', { selector: 'p' })).toBeVisible();
     expect(screen.queryByRole('combobox', { name: 'Published Workflow' })).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByTestId('slide-0')).toBe(configureSlide);
+    expect(configureSlide).toHaveAttribute('data-backwards', 'true');
+    expect(configureSlide).toBeVisible();
     expect(screen.getByRole('combobox', { name: 'Published Workflow' })).toHaveValue(
       'Another workflow · v1'
     );

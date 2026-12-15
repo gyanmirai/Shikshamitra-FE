@@ -14,12 +14,16 @@ import type { AssessmentSubjectValues } from './assessment-subject-results';
 
 export function AssessmentSubjectScoreFields({
   profile,
+  showSummary = true,
+  showProfileName = true,
   values,
   errors = {},
   disabled,
   onChange,
 }: {
   profile: AssessmentEffectiveProfile;
+  showSummary?: boolean;
+  showProfileName?: boolean;
   values: AssessmentSubjectValues;
   errors?: Record<string, string>;
   disabled: boolean;
@@ -27,13 +31,15 @@ export function AssessmentSubjectScoreFields({
 }) {
   return (
     <Stack spacing={1.5} sx={{ minWidth: 0 }}>
-      <Stack spacing={0.25}>
-        <Typography variant="subtitle2">{profile.name}</Typography>
-        <Typography variant="caption" color="text.secondary">
-          {assessmentPassRuleLabels[profile.passRule]}
-          {profile.passRule !== 'everySubject' ? ` · Passing: ${profile.passingMarks}` : ''}
-        </Typography>
-      </Stack>
+      {showSummary && (
+        <Stack spacing={0.25}>
+          {showProfileName && <Typography variant="subtitle2">{profile.name}</Typography>}
+          <Typography variant="caption" color="text.secondary">
+            {assessmentPassRuleLabels[profile.passRule]}
+            {profile.passRule !== 'everySubject' ? ` · Passing: ${profile.passingMarks}` : ''}
+          </Typography>
+        </Stack>
+      )}
       {errors._profile && (
         <Typography color="error" variant="body2">
           {errors._profile}
@@ -61,7 +67,9 @@ export function AssessmentSubjectScoreFields({
               error={Boolean(errors[subject.code])}
               helperText={
                 errors[subject.code] ||
-                (profile.passRule !== 'overall' ? `Passing: ${subject.passingMarks}` : undefined)
+                (showSummary && profile.passRule !== 'overall'
+                  ? `Passing: ${subject.passingMarks}`
+                  : undefined)
               }
               onValueChange={({ value }, source) => {
                 if (source.source === 'event') onChange(subject.code, value);
@@ -70,9 +78,11 @@ export function AssessmentSubjectScoreFields({
           </ShakingTextField>
         ))}
       </Box>
-      <Typography variant="body2" aria-live="polite">
-        Total Entered: {assessmentEnteredTotal(profile, values)} / {assessmentProfileTotal(profile)}
-      </Typography>
+      {showSummary && (
+        <Typography variant="body2" aria-live="polite">
+          Total Entered: {assessmentEnteredTotal(profile, values)} / {assessmentProfileTotal(profile)}
+        </Typography>
+      )}
     </Stack>
   );
 }

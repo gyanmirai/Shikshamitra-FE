@@ -10,15 +10,27 @@ env:
   WEBAPP_NAME: 'shikshamitra-dev-fe'
   HUSKY: 0 # ✅ disable husky in CI
 
-concurrency:
-  group: staging-frontend-deploy
-  cancel-in-progress: false
-
 jobs:
+  user-guide:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/user-guide.yml
+
+  security:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/security-regression.yml
+
   build:
     if: github.ref == 'refs/heads/main'
+    needs: [user-guide, security]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    concurrency:
+      group: staging-frontend-deploy
+      cancel-in-progress: false
 
     steps:
       - uses: actions/checkout@v4
@@ -26,7 +38,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: 'npm'
 
       - name: Install dependencies
@@ -34,6 +46,12 @@ jobs:
 
       - name: Validate HR documentation
         run: npm run docs:hr:check
+
+      - name: Add the public user guide
+        uses: actions/download-artifact@v4
+        with:
+          name: shikshamitra-user-guide
+          path: public
 
       - name: Build Next.js
         run: npm run build
@@ -49,6 +67,7 @@ jobs:
           echo "Preparing standalone build..."
           cp -r public build/standalone/public
           cp -r build/static build/standalone/build/static
+          test -s build/standalone/public/documentation.html
 
       - name: Verify build output
         run: ls -la build/standalone

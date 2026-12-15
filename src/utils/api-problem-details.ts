@@ -14,6 +14,8 @@ export interface ParsedApiProblemDetail {
 }
 
 const KNOWN_ERROR_MESSAGES: Record<string, string> = {
+  'TR:Route:020001': 'A route already uses this code. Enter a different route code.',
+  'TR:Stop:010001': 'A stop already uses this name. Choose the existing stop or enter a different name.',
   'Admissions.InquiryDuplicateStudent':
     'An inquiry for this student already exists in this admission cycle. Review the student name and date of birth or open the existing inquiry. A shared parent mobile is allowed for a different child; use Confirm Siblings to link their family.',
   'HR:Payroll:SalaryTemplateNameExists':
@@ -104,6 +106,8 @@ const KNOWN_ERROR_MESSAGES: Record<string, string> = {
     'Enter a change reason before updating an Active concession policy.',
   'Finance:ConcessionPolicy:010022': 'Only an Active concession policy can be the default.',
   'Finance:RefundPolicy:010028': 'Only an Active refund policy can be the default.',
+  'Finance:FeeAdjustment:SelectedInstallmentsChanged':
+    'A selected installment or its pending balance has changed. Edit the request to use the current installments and balances before approving.',
   'Finance:FeeRefund:010010':
     "No refund policy is assigned to this student's fee structure. Assign a refund policy before creating a refund request.",
   'Finance:FeeRefund:010002': 'No refundable paid balance remains for the selected fee lines.',
@@ -120,8 +124,6 @@ const KNOWN_ERROR_MESSAGES: Record<string, string> = {
   'Finance:PaymentTerm:000039':
     'These template options cannot produce a valid schedule for the selected board period. Review the installment count and date rules, then try again.',
   'Finance:Concession:030004': 'Select and review due-fee allocations before approval.',
-  'Finance:Concession:010030':
-    'The paid fee has no settled receipt available for an automatic refund. Review its payment before approving the concession.',
   'Finance:Concession:010031':
     'Close or reverse the linked refund requests before fully reversing this concession.',
   'Academic:Timetable:020004':

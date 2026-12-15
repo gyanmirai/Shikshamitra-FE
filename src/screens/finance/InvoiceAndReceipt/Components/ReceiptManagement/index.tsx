@@ -1,3 +1,4 @@
+import { FinanceInsights } from 'src/screens/finance/components/FinanceInsights';
 import type { RootState } from 'src/redux/store';
 import type { IColumn, IParams } from 'src/components/customizabaleTable/types';
 import type {
@@ -69,6 +70,7 @@ const ReceiptManagement = () => {
     setSelectedMedium,
     setSelectedStandardId,
     setSelectedDivisionId,
+    academicOptionsLoading,
     classesLoading,
   } = useFinanceAcademicFilters();
 
@@ -163,6 +165,11 @@ const ReceiptManagement = () => {
 
   const tableData: FeeReceiptListItem[] = currentData?.items ?? [];
   const totalCount: number = currentData?.totalCount ?? 0;
+  const receiptKinds = new Map<string, number>();
+  for (const receipt of tableData) {
+    receiptKinds.set(receipt.receiptKindLabel, (receiptKinds.get(receipt.receiptKindLabel) ?? 0) + 1);
+  }
+  const receiptMetrics = [['Matching receipts', currentData?.totalCount] as const, ...receiptKinds];
 
   // ── Columns ───────────────────────────────────────────────────────────────
 
@@ -191,7 +198,11 @@ const ReceiptManagement = () => {
         minWidth: 150,
         maxWidth: 200,
         sticky: true,
-        render: (value, row) => (row.grNo ? `${value} (${row.grNo})` : value),
+        stickyOnMobile: false,
+        render: (value, row) => {
+          const gr = row.grNumber ?? row.grNo;
+          return gr ? `${value} (${gr})` : value;
+        },
       },
       {
         id: 'receiptKind',
@@ -202,7 +213,10 @@ const ReceiptManagement = () => {
         width: 140,
         minWidth: 140,
         maxWidth: 200,
-        render: (value, row) => row.receiptKindLabel || FEE_RECEIPT_KIND_LABELS[value as FeeReceiptKind] || '—',
+        render: (value, row) => {
+          const label = row.receiptKindLabel || FEE_RECEIPT_KIND_LABELS[value as FeeReceiptKind] || '—';
+          return label.replace(/^(Provisional )?Receipt \(([^)]+)\)$/, '$1$2 Receipt');
+        },
       },
       {
         id: 'paymentMethodLabel',
@@ -219,7 +233,7 @@ const ReceiptManagement = () => {
         label: 'Verification',
         minWidth: 140,
         render: (value, row) => row.linkedFinalReceiptNumber
-          ? `Receipt: ${row.linkedFinalReceiptNumber}`
+          ? `Final receipt: ${row.linkedFinalReceiptNumber}`
           : FEE_RECEIPT_VERIFICATION_LABELS[value as FeeReceiptVerificationStatus] || 'Not required',
       },
       {
@@ -234,17 +248,6 @@ const ReceiptManagement = () => {
         render: (value) => value ?? '—',
       },
       {
-        cellSx: { textAlign: 'right' as const },
-        id: 'totalPaidAmount',
-        label: 'Paid Amount',
-        align: 'left',
-        width: 120,
-        minWidth: 100,
-        filterType: 'number',
-        maxWidth: 160,
-        render: (value) => formatNumber(value ?? 0, 'INR'),
-      },
-      {
         id: 'receiptDate',
         label: 'Receipt Date',
         align: 'left',
@@ -257,6 +260,19 @@ const ReceiptManagement = () => {
           return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString('en-IN');
         },
       },
+      {
+        id: 'totalPaidAmount',
+        label: 'Paid Amount',
+        align: 'right',
+        cellSx: { fontVariantNumeric: 'tabular-nums' },
+        width: 144,
+        minWidth: 136,
+        maxWidth: 144,
+        filterType: 'number',
+        sticky: true,
+        stickyPosition: 'right',
+        render: (value) => formatNumber(value ?? 0, 'INR'),
+      },
     ],
     []
   );
@@ -265,6 +281,18 @@ const ReceiptManagement = () => {
 
   return (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+      <FinanceInsights
+        inHeader
+        title="Receipt Insights"
+        description="Matching receipts follow the active filters. Receipt kinds on the chart cover the current table page."
+        showDescriptionInBody={false}
+        guidance={queryParams === null ? 'Select an academic year, board and medium to view receipt insights.' : undefined}
+        loading={isReceiptListFetching && !currentData}
+        error={Boolean(receiptListError)}
+        onRetry={refetchReceipts}
+        counts={receiptMetrics}
+        comparison={{ title: 'Receipt Kinds on This Page', counts: receiptMetrics.slice(1) }}
+      />
       {/* ── Filter bar ──────────────────────────────────────────────────────── */}
       <Box
         display="flex"
@@ -286,6 +314,7 @@ const ReceiptManagement = () => {
           selectedMedium={selectedMedium}
           onBoardChange={handleBoardChange}
           onMediumChange={handleMediumChange}
+          isLoading={academicOptionsLoading}
         />
         <FinanceClassDivisionFilter
           classOptions={classOptions}
@@ -342,7 +371,6 @@ const ReceiptManagement = () => {
         })}
         tableId="fee-receipts"
         tableTitle="Receipts"
-        exportLabel="Export current page"
         columns={columns}
         data={tableData}
         isLoading={isReceiptListLoading || (isReceiptListFetching && !currentData)}
@@ -385,6 +413,7 @@ const ReceiptManagement = () => {
         <ReceiptPreviewDialog
           receiptId={previewReceiptId}
           onClose={() => setPreviewReceiptId(null)}
+          onSelectReceipt={setPreviewReceiptId}
         />
       )}
     </Box>

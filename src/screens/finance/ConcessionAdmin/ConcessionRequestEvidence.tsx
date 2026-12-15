@@ -6,6 +6,8 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { formatNumber } from 'src/utils/formate_number';
 import { DetailSection } from 'src/components/detail-view';
+
+import { normalizeRefundMethod } from '../feeRefund/NewRefundForm/refundPayoutMethods';
 import { Box, Stack, Tooltip, Typography, IconButton } from '@mui/material';
 import DocumentPreviewDialog from 'src/components/preview-document/DocumentPreviewDialog';
 
@@ -83,7 +85,7 @@ export default function ConcessionRequestEvidence({
         <DetailSection
           title="Linked Refunds"
           icon={GlobalIcons.retrunIcon}
-          helpText="Refund requests linked to this concession. Their approval and payout are handled separately."
+          helpText="Refund vouchers and payout status for this concession."
         >
           <Stack spacing={1}>
             {detail.refundRequests.map((refund) => (
@@ -96,9 +98,10 @@ export default function ConcessionRequestEvidence({
               >
                 <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
                   {refund.voucherNumber} · {formatNumber(refund.amount, 'INR')}
+                  {refund.method && ' · ' + normalizeRefundMethod(refund.method)}
                 </Typography>
                 <Label color={refund.status === 'Processed' ? 'success' : 'default'}>
-                  {refund.status}
+                  {refund.status === 'Processed' ? 'Completed' : refund.status}
                 </Label>
               </Stack>
             ))}

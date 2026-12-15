@@ -1,4 +1,4 @@
-import { financeNameSchema, sanitizeFinanceName } from 'src/utils/finance-name';
+import { financeSettingNameSchema } from 'src/utils/finance-name';
 import type { FormikProps } from 'formik';
 
 import { GlobalIcons } from 'src/utils/icons';
@@ -39,8 +39,8 @@ const AddFeeStructureDialog: React.FC<Props> = ({ formik, className, onClose, ed
       return;
     }
 
-    if (!financeNameSchema('Fee Structure Name').isValidSync(feeStructureName)) {
-      setError('Fee Structure Name can only contain letters, numbers, and spaces');
+    if (!financeSettingNameSchema('Fee Structure Name').isValidSync(feeStructureName)) {
+      setError('Fee Structure Name can only contain letters, numbers, spaces and hyphens');
       return;
     }
 
@@ -78,7 +78,7 @@ const AddFeeStructureDialog: React.FC<Props> = ({ formik, className, onClose, ed
             label="Fee Structure Name *"
             value={feeStructureName}
             onChange={(e) => {
-              setFeeStructureName(sanitizeFinanceName(e.target.value));
+              setFeeStructureName(e.target.value);
               if (error) setError('');
             }}
             error={!!error}

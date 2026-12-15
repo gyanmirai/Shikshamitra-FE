@@ -131,12 +131,19 @@ describe('admission inquiry columns', () => {
     expect(columns.slice(-2).map((column) => column.id)).toEqual(['status', 'actions']);
     expect(columns.slice(-2).every((column) => column.stickyPosition === 'right')).toBe(true);
     expect(columns.find((column) => column.id === 'status')?.stickyOnMobile).toBe(false);
-    expect(columns.find((column) => column.id === 'actions')?.stickyOnMobile).not.toBe(false);
+    expect(columns.find((column) => column.id === 'actions')?.stickyOnMobile).toBe(false);
     expect(columns.find((column) => column.id === 'actions')).toMatchObject({
       width: 172,
-      maxWidth: 172,
+      cellSx: { minWidth: { xs: 216, sm: 172 } },
       align: 'left',
       headerAlign: 'left',
+    });
+  });
+
+  it.each([6, 7, 8])('uses the red label for Not Interested status %s', (status) => {
+    const column = buildAdmissionInquiryColumns(columnOptions).find(({ id }) => id === 'status');
+    expect(column?.render?.(status, inquiry())).toMatchObject({
+      props: { color: 'error', children: 'Not Interested' },
     });
   });
 
@@ -189,10 +196,7 @@ it('uses concise overflow action labels while retaining the selected inquiry han
   const onMove = vi.fn();
   const row = inquiry({ status: 2, applicantId: 'applicant', admissionOfferingId: 'offering' });
   const actions = getAdmissionInquiryActions(row, { ...columnOptions, onMove, onHistory: vi.fn() });
-  expect(actions.slice(2).map((action) => action.label)).toEqual([
-    'Start Application',
-    'Handling History',
-  ]);
+  expect(actions.map((action) => action.id)).toEqual(['edit', 'move', 'follow-up', 'history']);
   actions.find((action) => action.id === 'move')?.onClick?.();
   expect(onMove).toHaveBeenCalledWith(row);
 });

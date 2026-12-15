@@ -93,6 +93,9 @@ export type StudentDirectoryInput = {
   studentId?: string;
   studentIds?: string[];
   includeActiveStudentList?: boolean;
+  requireEnrollment?: boolean;
+  activeEnrollmentOnly?: boolean;
+  includePendingDetails?: boolean;
   boardId?: string;
   mediumId?: string;
   academicMediumStageId?: string;
@@ -127,6 +130,7 @@ export type StudentDirectoryItem = {
   grNo?: number | null;
   rollNo?: number | null;
   status: number | string;
+  pendingDetailsCount?: number | null;
   academicYearId?: string | null;
   isCurrentAcademicYear?: boolean | null;
   standardId?: string | null;

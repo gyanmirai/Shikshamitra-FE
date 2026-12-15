@@ -154,6 +154,7 @@ vi.mock('src/redux/student/records/student-records-api', () => ({
     mocks.directory(input, options),
 }));
 vi.mock('src/redux/student/records/student-record-documents-api', () => ({
+  useCheckRecordIdTemplateTextFitMutation: () => [() => undefined, {}],
   useLazyGetRecordIdPhotoQuery: () => [vi.fn()],
   useGetRecordIdTemplateQuery: () => ({ currentData: mocks.legacy }),
   useGetRecordIdTemplatesQuery: () => ({ currentData: mocks.templates }),
@@ -171,6 +172,16 @@ vi.mock('src/redux/student/records/student-record-documents-api', () => ({
   ],
   useIssueRecordIdsMutation: () => [(input: unknown) => ({ unwrap: () => mocks.issue(input) }), {}],
   downloadRecordPdf: vi.fn(),
+}));
+vi.mock('src/redux/student/records/student-icard-assignment-api', () => ({
+  isICardAssignmentConflict: () => false,
+  useGetICardAssignmentClassesQuery: () => ({ currentData: { items: [{
+    standardId: 'class-1', templateId: 'class-template',
+    concurrencyStamp: 'class-stamp', templateConcurrencyStamp: 'template-stamp',
+  }] } }),
+  usePreviewAssignedICardsMutation: () => [(input: unknown) => ({ unwrap: () => mocks.preview(input) }), {}],
+  useExportAssignedICardsMutation: () => [vi.fn(), {}],
+  useIssueAssignedICardsMutation: () => [vi.fn(), {}],
 }));
 
 const scope = {
@@ -298,7 +309,9 @@ it('shows only the template catalogue even for staff who can also manage Records
   render(wrap(<StudentICardTemplates />));
 
   expect(screen.getByRole('heading', { name: 'I-Card Templates' })).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Create I-Card template' })).toBeVisible();
+  const createTemplateButton = screen.getByRole('button', { name: 'Create I-Card template' });
+  expect(createTemplateButton).toBeVisible();
+  expect(createTemplateButton).toHaveTextContent(/^Template$/);
   expect(
     screen.queryByRole('tablist', { name: 'Student Records settings tasks' })
   ).not.toBeInTheDocument();
@@ -403,11 +416,19 @@ it('opens the template editor full-screen without reading students and guards un
 
   fireEvent.change(name, { target: { value: 'Unsaved design' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'close' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+  const discardDialog = await screen.findByRole('dialog', { name: 'Discard I-Card Changes?' });
+  expect(discardDialog.querySelector('.MuiSvgIcon-colorWarning')).toBeInTheDocument();
+  fireEvent.click(within(discardDialog).getByRole('button', { name: 'Keep editing' }));
   expect(name).toHaveValue('Unsaved design');
 
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'close' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'close' }));
+  fireEvent.click(
+    within(await screen.findByRole('dialog', { name: 'Discard I-Card Changes?' })).getByRole(
+      'button',
+      { name: 'Discard changes' }
+    )
+  );
   await waitFor(() => expect(dialog).not.toBeInTheDocument());
   expect(await screen.findByRole('button', { name: 'Create I-Card template' })).toBeVisible();
 });
@@ -729,29 +750,27 @@ it('keeps opaque standalone assignments read-only without querying or inventing 
   expect(mocks.preview).not.toHaveBeenCalled();
 });
 
-it('keeps directory bulk printing independent of an opaque oldest-template assignment', async () => {
+it('uses the current class assignment for Student List printing even if the old template is restricted', async () => {
   mocks.legacy = { ...template, selection: null, selectionRestricted: true };
   render(
     wrap(
       <StudentICardBuilder
         onClose={vi.fn()}
         initialStudents={[students[0]]}
+        initialAcademicScope={scope}
         academicYearId="year-1"
       />
     )
   );
-  expect(await screen.findByText('1/100 selected')).toBeVisible();
-  // This fixture has a second directory page, so its first Next is pagination.
-  fireEvent.click(
-    screen
-      .getAllByRole('button', { name: 'Next' })
-      .filter((button) => !button.hasAttribute('disabled'))
-      .at(-1)!
-  );
+  expect(await screen.findByText('1 student selected')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   await waitFor(() =>
     expect(mocks.preview).toHaveBeenCalledWith({
       studentIds: ['student-1'],
-      templateId: 'template-1',
+      academicYearId: 'year-1',
+      standardId: 'class-1',
+      concurrencyStamp: 'class-stamp',
+      templateConcurrencyStamp: 'template-stamp',
     })
   );
   expect(mocks.legacySave).not.toHaveBeenCalled();

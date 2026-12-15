@@ -15,7 +15,7 @@ import { createTheme } from 'src/theme/create-theme';
 import confirmPopup from 'src/redux/confirmPopup/confirmPopupSlice';
 import { vi, it, expect, describe, afterEach, beforeEach } from 'vitest';
 import { defaultSettings } from 'src/components/settings/config-settings';
-import { act, render, screen, within, waitFor, cleanup, fireEvent } from '@testing-library/react';
+import { render, screen, within, waitFor, cleanup, fireEvent } from '@testing-library/react';
 
 import { getAdmissionWorkflowTemplate } from '../workflow-template';
 import AdmissionWorkflowBuilder from '../admission-workflow-builder';
@@ -159,9 +159,6 @@ async function setup(openNextStage = true, initialWorkflow = workflow, types = [
     http.get('*/api/student/enrollment/admissions/workflows/workflow-next/versions', () =>
       HttpResponse.json({ data: [] })
     ),
-    http.get('*/api/student/enrollment/admissions/workflows/workflow-next/usage', () =>
-      HttpResponse.json({ data: { offeringCount: 0, applicationCount: 0 } })
-    ),
     http.get('*/api/student/enrollment/admissions/forms', () =>
       HttpResponse.json({ data: { items: [], totalCount: 0 } })
     ),
@@ -241,10 +238,7 @@ it('keeps route guidance and independent setup errors after Save Draft', async (
       message: `Stage '${entry.name}' cannot reach a terminal stage.`,
     },
   ];
-  let finishValidation!: () => void;
-  const waitForValidationRelease = new Promise<void>((resolve) => {
-    finishValidation = resolve;
-  });
+  const validate = vi.fn();
   const publish = vi.fn();
   const previewedConnection = vi.fn();
   mswServer.use(
@@ -262,8 +256,8 @@ it('keeps route guidance and independent setup errors after Save Draft', async (
         });
       }
     ),
-    http.post('*/api/student/enrollment/admissions/workflows/workflow-next/validate', async () => {
-      await waitForValidationRelease;
+    http.post('*/api/student/enrollment/admissions/workflows/workflow-next/validate', () => {
+      validate();
       return HttpResponse.json({
         data: { isValid: false, issues: [documentSetup, ...routeIssues] },
       });
@@ -275,6 +269,9 @@ it('keeps route guidance and independent setup errors after Save Draft', async (
   );
   await setup(false, { ...workflow, ...journey });
   fireEvent.click(screen.getByRole('button', { name: 'Remove Route To Document verification' }));
+  const publishButton = screen.getByRole('button', { name: 'Publish' });
+  expect(publishButton).toBeDisabled();
+  fireEvent.click(publishButton);
   const card = () => within(document.getElementById(`workflow-stage-${documents.id}`)!);
   expect(await card().findByText(connectionHint)).toBeVisible();
   expect(card().queryByText(message)).not.toBeInTheDocument();
@@ -288,43 +285,49 @@ it('keeps route guidance and independent setup errors after Save Draft', async (
   expect(
     screen.queryByText(`Stage '${entry.name}' cannot reach a terminal stage.`)
   ).not.toBeInTheDocument();
-  expect(card().getByText(documentSetup.message)).toBeVisible();
+  expect(card().getByText('At least one document is required for this stage.')).toBeVisible();
   const save = screen.getByRole('button', { name: 'Save Draft' });
+  expect(save).toBeEnabled();
   fireEvent.click(save);
   await waitFor(() => expect(save).toBeDisabled());
   expect(await card().findByText(connectionHint)).toBeVisible();
   expect(screen.getByRole('status', { name: 'Journey Validation Summary' })).toHaveTextContent(
     'Journey Needs Attention'
   );
-  const publishButton = screen.getByRole('button', { name: 'Publish' });
-  await waitFor(() => expect(publishButton).toBeEnabled());
-  fireEvent.click(publishButton);
-  expect(await within(publishButton).findByRole('progressbar')).toBeVisible();
-  expect(save).toBeDisabled();
-  expect(within(save).queryByRole('progressbar')).not.toBeInTheDocument();
-  await act(async () => finishValidation());
-  await waitFor(() => expect(publishButton).toBeEnabled());
+  expect(publishButton).toBeDisabled();
+  expect(validate).not.toHaveBeenCalled();
   expect(publish).not.toHaveBeenCalled();
-  fireEvent.click(card().getByRole('button', { name: 'Connect Route for Document verification' }));
+  const blockers = () => within(screen.getByRole('list', { name: 'Publish blockers' }));
+  fireEvent.click(blockers().getByRole('button', { name: connectionHint }));
   expect(await screen.findByRole('combobox', { name: 'Continue To *' })).toHaveTextContent(
     documents.name
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Save Path' }));
-  await waitFor(() => expect(previewedConnection).toHaveBeenLastCalledWith(true));
-  expect(await card().findByText(documentSetup.message)).toBeVisible();
+  const savePath = screen.getByRole('button', { name: 'Save path' });
+  await waitFor(() => expect(savePath).toBeEnabled());
+  fireEvent.click(savePath);
+  await waitFor(() => expect(previewedConnection).toHaveBeenLastCalledWith(true), { timeout: 6000 });
+  expect(await card().findByText('At least one document is required for this stage.')).toBeVisible();
   expect(card().queryByText(connectionHint)).not.toBeInTheDocument();
+  expect(
+    blockers().getByRole('button', { name: /Configure between 1 and 30 document requirements/ })
+  ).toBeVisible();
+  expect(publishButton).toBeDisabled();
   expect(screen.getByRole('status', { name: 'Journey Validation Summary' })).toHaveTextContent(
     'Journey Needs Attention'
   );
 });
 
-it('replaces duplicate route errors with compact guidance for a disconnected final stage', async () => {
+it('lets staff resolve a disconnected final stage and enables Publish after validation', async () => {
   const [source, decision] = workflow.stages;
   const deadEnd = `Stage '${source.name}' has no outgoing transition.`;
   const orphan = `Stage '${decision.name}' has no incoming transition.`;
   mswServer.use(
-    http.post('*/api/student/enrollment/admissions/workflows/workflow-next/validate-preview', () =>
-      HttpResponse.json({
+    http.post('*/api/student/enrollment/admissions/workflows/workflow-next/validate-preview', async ({ request }) => {
+      const graph = (await request.json()) as Pick<AdmissionWorkflow, 'transitions'>;
+      if (graph.transitions.some((route) => route.toStageId === decision.id)) {
+        return HttpResponse.json({ data: { isValid: true, issues: [] } });
+      }
+      return HttpResponse.json({
         data: {
           isValid: false,
           issues: [
@@ -342,8 +345,8 @@ it('replaces duplicate route errors with compact guidance for a disconnected fin
             },
           ],
         },
-      })
-    )
+      });
+    })
   );
 
   await setup(false);
@@ -360,6 +363,19 @@ it('replaces duplicate route errors with compact guidance for a disconnected fin
   expect(sourceCard.getByRole('button', { name: 'Choose Next Step' })).toBeVisible();
   expect(journey.queryByRole('alert')).not.toBeInTheDocument();
   expect(journey.queryByText(/\d+ Issues?/)).not.toBeInTheDocument();
+  const publish = screen.getByRole('button', { name: 'Publish' });
+  expect(publish).toBeDisabled();
+  fireEvent.click(
+    within(screen.getByRole('list', { name: 'Publish blockers' })).getByRole('button', {
+      name: `Connect ${source.name} to ${decision.name} before publishing.`,
+    })
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Save path' }));
+  expect(publish).toBeDisabled();
+  await waitFor(() => expect(publish).toBeEnabled(), { timeout: 6000 });
+  expect(screen.getByRole('status', { name: 'Journey Validation Summary' })).toHaveTextContent(
+    'Journey Connected'
+  );
 });
 
 it('shows missing document requirements when opening a connected standard draft', async () => {
@@ -384,10 +400,10 @@ it('shows missing document requirements when opening a connected standard draft'
   );
   await setup(false, { ...workflow, ...journey });
   const card = within(document.getElementById(`workflow-stage-${documents.id}`)!);
-  expect(await card.findByText('Configure between 1 and 30 document requirements.')).toBeVisible();
-  expect(
-    card.getByRole('button', { name: 'Edit Document Setup for Document verification' })
-  ).toBeEnabled();
+  expect(await card.findByText('At least one document is required for this stage.')).toBeVisible();
+  expect(card.queryByRole('alert')).not.toBeInTheDocument();
+  expect(card.queryByText('1 Issue')).not.toBeInTheDocument();
+  expect(card.getByRole('button', { name: 'Edit Document verification' })).toBeEnabled();
 });
 
 it('reconnects the standard document stage when Payment is inserted after Admission Form', async () => {
@@ -408,9 +424,9 @@ it('reconnects the standard document stage when Payment is inserted after Admiss
   fireEvent.change(await screen.findByRole('textbox', { name: 'Stage name *' }), {
     target: { value: 'Inserted payment' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Apply Changes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Apply changes' }));
   await waitFor(() =>
-    expect(screen.queryByRole('button', { name: 'Apply Changes' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Apply changes' })).not.toBeInTheDocument()
   );
   fireEvent.click(screen.getByRole('button', { name: 'Save Draft' }));
   await waitFor(() => expect(saves).toHaveLength(1));
@@ -430,9 +446,9 @@ describe('Choose next step creates and configures a connected stage', { timeout:
     fireEvent.change(screen.getByRole('textbox', { name: 'Stage name *' }), {
       target: { value: 'Additional assessment' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Apply Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply changes' }));
     await waitFor(
-      () => expect(screen.queryByRole('button', { name: 'Apply Changes' })).not.toBeInTheDocument(),
+      () => expect(screen.queryByRole('button', { name: 'Apply changes' })).not.toBeInTheDocument(),
       { timeout: 10000 }
     );
     const sequence = await screen.findByRole(
@@ -467,9 +483,9 @@ describe('Choose next step creates and configures a connected stage', { timeout:
     fireEvent.change(screen.getByRole('textbox', { name: 'Stage name *' }), {
       target: { value: 'Inserted assessment' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Apply Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply changes' }));
     await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Apply Changes' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Apply changes' })).not.toBeInTheDocument()
     );
     fireEvent.click(screen.getByRole('button', { name: 'Save Draft' }));
     await waitFor(() => expect(saves).toHaveLength(1));
@@ -504,10 +520,10 @@ describe('Choose next step creates and configures a connected stage', { timeout:
     fireEvent.change(screen.getByRole('textbox', { name: 'Stage name *' }), {
       target: { value: 'Unsaved assessment' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
     await waitFor(
-      () => expect(screen.queryByRole('button', { name: 'Apply Changes' })).not.toBeInTheDocument(),
+      () => expect(screen.queryByRole('button', { name: 'Apply changes' })).not.toBeInTheDocument(),
       { timeout: 10000 }
     );
     const sequence = await screen.findByRole(
@@ -547,9 +563,9 @@ describe('Choose next step creates and configures a connected stage', { timeout:
     fireEvent.change(screen.getByRole('textbox', { name: 'Stage name *' }), {
       target: { value: 'Chosen position assessment' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Apply Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply changes' }));
     await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Apply Changes' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Apply changes' })).not.toBeInTheDocument()
     );
     fireEvent.click(screen.getByRole('button', { name: 'Save Draft' }));
     await waitFor(() => expect(saves).toHaveLength(1));
@@ -575,9 +591,9 @@ it('guards leaving the main workflow draft after a staged edit is applied', asyn
   fireEvent.change(screen.getByRole('textbox', { name: 'Stage name *' }), {
     target: { value: 'Unsaved graph stage' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Apply Changes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Apply changes' }));
   await waitFor(() =>
-    expect(screen.queryByRole('button', { name: 'Apply Changes' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Apply changes' })).not.toBeInTheDocument()
   );
   fireEvent.click(screen.getByRole('button', { name: 'Back to workflows' }));
   fireEvent.click(screen.getByRole('button', { name: 'Back to workflows' }));

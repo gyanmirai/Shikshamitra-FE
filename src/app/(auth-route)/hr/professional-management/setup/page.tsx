@@ -1,7 +1,6 @@
 import { redirect } from 'next/navigation';
+import { hrPaths } from 'src/constants/hr-menus';
 
-const ProfessionalManagementSetupPage = () => {
-  redirect('/hr/professional-management/settings/setup');
-};
-
-export default ProfessionalManagementSetupPage;
+export default function RetiredPerformanceRoute() {
+  redirect(hrPaths.professionalManagement.root);
+}

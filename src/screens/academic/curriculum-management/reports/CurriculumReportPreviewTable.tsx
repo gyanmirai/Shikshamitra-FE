@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { Iconify } from 'src/components/iconify';
 import {
   Box,
@@ -9,6 +10,7 @@ import {
   TableHead,
   Typography,
   TableContainer,
+  TableSortLabel,
 } from '@mui/material';
 
 import type { PreviewColumn } from './CurriculumReportPreview.types';
@@ -16,8 +18,17 @@ import type { PreviewColumn } from './CurriculumReportPreview.types';
 interface CurriculumReportPreviewTableProps {
   columns: PreviewColumn[];
   isLoading: boolean;
-  rows: Record<string, string>[];
+  rows: Record<string, string | null>[];
   rowsPerPage: number;
+  label?: string;
+  isRefreshing?: boolean;
+  emptyText?: string;
+  groupHeadings?: Record<number, { label: string; depth: number }[]>;
+  sort?: {
+    columnId?: string;
+    direction: 'asc' | 'desc';
+    onSort: (columnId: string) => void;
+  };
 }
 
 export function CurriculumReportPreviewTable({
@@ -25,10 +36,15 @@ export function CurriculumReportPreviewTable({
   isLoading,
   rows,
   rowsPerPage,
+  label,
+  isRefreshing = false,
+  emptyText = 'No data found for the selected filters',
+  groupHeadings,
+  sort,
 }: CurriculumReportPreviewTableProps) {
   return (
     <TableContainer sx={{ flex: 1, overflow: 'auto' }}>
-      <Table stickyHeader size="small">
+      <Table stickyHeader size="small" aria-label={label} aria-busy={isLoading || isRefreshing}>
         <TableHead>
           <TableRow>
             {isLoading
@@ -40,6 +56,7 @@ export function CurriculumReportPreviewTable({
               : columns.map((column) => (
                   <TableCell
                     key={column.id}
+                    sortDirection={sort && sort.columnId === column.id ? sort.direction : false}
                     sx={{
                       fontWeight: 700,
                       whiteSpace: 'nowrap',
@@ -47,7 +64,20 @@ export function CurriculumReportPreviewTable({
                       fontSize: '0.78rem',
                     }}
                   >
-                    {column.label}
+                    {sort && column.sortable && column.id ? (
+                      <TableSortLabel
+                        active={sort.columnId === column.id}
+                        direction={sort.columnId === column.id ? sort.direction : 'asc'}
+                        hideSortIcon
+                        onClick={() => {
+                          if (column.id) sort.onSort(column.id);
+                        }}
+                      >
+                        {column.label}
+                      </TableSortLabel>
+                    ) : (
+                      column.label
+                    )}
                   </TableCell>
                 ))}
           </TableRow>
@@ -76,34 +106,43 @@ export function CurriculumReportPreviewTable({
                 >
                   <Iconify icon="mdi:table-off" width={48} sx={{ color: 'text.secondary' }} />
                   <Typography variant="body2" color="text.secondary">
-                    No data found for the selected filters
+                    {emptyText}
                   </Typography>
                 </Box>
               </TableCell>
             </TableRow>
           ) : (
             rows.map((row, rowIndex) => (
-              <TableRow
-                key={rowIndex}
-                hover
-                sx={{ '&:nth-of-type(even)': { bgcolor: 'action.hover' } }}
-              >
-                {columns.map((column) => (
-                  <TableCell
-                    key={column.id}
-                    align={column.align}
-                    sx={{
-                      fontSize: '0.8rem',
-                      whiteSpace: 'nowrap',
-                      maxWidth: 220,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}
-                  >
-                    {column.id ? (row[column.id] ?? '—') : '—'}
-                  </TableCell>
+              <Fragment key={rowIndex}>
+                {groupHeadings?.[rowIndex]?.map(({ label: heading, depth }) => (
+                  <TableRow key={depth}>
+                    <TableCell colSpan={columns.length} sx={{ pl: 2 + depth * 2, fontWeight: 700, bgcolor: 'action.selected' }}>
+                      {heading}
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </TableRow>
+                <TableRow
+                  hover
+                  sx={{ bgcolor: rowIndex % 2 === 1 ? 'action.hover' : undefined }}
+                >
+                  {columns.map((column) => (
+                    <TableCell
+                      key={column.id}
+                      align={column.align}
+                      sx={{
+                        fontSize: '0.8rem',
+                        whiteSpace: column.wrap ? 'pre-line' : 'nowrap',
+                        overflowWrap: column.wrap ? 'anywhere' : undefined,
+                        maxWidth: 220,
+                        overflow: column.wrap ? undefined : 'hidden',
+                        textOverflow: column.wrap ? undefined : 'ellipsis',
+                      }}
+                    >
+                      {column.id ? (row[column.id] ?? '—') : '—'}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              </Fragment>
             ))
           )}
         </TableBody>

@@ -1,3 +1,4 @@
+import type { FormEvent } from 'react';
 import type { AdmissionFormField } from 'src/redux/student/admissions/admission-forms-api';
 import type { AdmissionOfferingListItem } from 'src/redux/student/admissions/admission-offerings-api';
 
@@ -352,11 +353,13 @@ describe('New inquiry form', () => {
     const section = screen.getByRole('heading', { name: 'Admission Interest' }).closest('section');
     expect(section).toContainElement(screen.getByRole('combobox', { name: 'Form Language' }));
     expect(
-      Array.from(section?.querySelectorAll('[role="combobox"]') ?? [], (field) =>
-        (field.getAttribute('aria-labelledby') ?? '')
-          .split(' ')
-          .map((id) => document.getElementById(id)?.textContent?.replace(/\s*\*$/, ''))
-          .filter(Boolean)[0] ?? field.getAttribute('aria-label')
+      Array.from(
+        section?.querySelectorAll('[role="combobox"]') ?? [],
+        (field) =>
+          (field.getAttribute('aria-labelledby') ?? '')
+            .split(' ')
+            .map((id) => document.getElementById(id)?.textContent?.replace(/\s*\*$/, ''))
+            .filter(Boolean)[0] ?? field.getAttribute('aria-label')
       )
     ).toEqual(['Admission Period', 'Board', 'Medium', 'Class', 'Offering', 'Form Language']);
   });
@@ -483,6 +486,30 @@ describe('New inquiry form', () => {
     expect(screen.getByRole('button', { name: 'Create Inquiry' })).toBeDisabled();
   });
 
+  it('shows a warning toast and keeps the card compact when no offering is configured', () => {
+    const reason = 'No inquiry offering is configured for the selected class and admission period.';
+    const fixture = controller({
+      offerings: [],
+      sections: [],
+      canCreateInquiry: false,
+      noOfferingReason: reason,
+    });
+    fixture.formik.values.offeringId = '';
+    vi.mocked(useAdmissionInquiryDialog).mockReturnValue(
+      fixture as unknown as ReturnType<typeof useAdmissionInquiryDialog>
+    );
+    const { rerender } = render(<AdmissionInquiryFormPage />);
+    expect(screen.getByRole('combobox', { name: 'Class' })).toBeEnabled();
+    expect(screen.queryByRole('combobox', { name: 'Offering' })).not.toBeInTheDocument();
+    expect(screen.queryByText(reason)).not.toBeInTheDocument();
+    expect(shikshaMitraToast.warning).toHaveBeenCalledWith(
+      expect.objectContaining({ message: reason })
+    );
+    rerender(<AdmissionInquiryFormPage />);
+    expect(shikshaMitraToast.warning).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Create Inquiry' })).toBeDisabled();
+  });
+
   it('shows the latest unavailable reason once, without the old generic helper', () => {
     const reason = "Inquiry Form 'QA Inquiry' is archived. Restore it in Admission forms.";
     const fixture = controller({
@@ -496,7 +523,11 @@ describe('New inquiry form', () => {
       fixture as unknown as ReturnType<typeof useAdmissionInquiryDialog>
     );
     render(<AdmissionInquiryFormPage />);
-    expect(screen.getAllByText(reason)).toHaveLength(1);
+    expect(screen.queryByText(reason)).not.toBeInTheDocument();
+    expect(shikshaMitraToast.warning).toHaveBeenCalledTimes(1);
+    expect(shikshaMitraToast.warning).toHaveBeenCalledWith(
+      expect.objectContaining({ message: reason })
+    );
     expect(screen.queryByText('Selected Class has no Admission open.')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create Inquiry' })).toBeDisabled();
   });
@@ -548,7 +579,7 @@ describe('New inquiry form', () => {
     expect(screen.getByText('Age: 4y 3m · Minimum: 5y')).toBeVisible();
     await userEvent.hover(screen.getByLabelText('Date of birth Information'));
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Birth certificate date. Age at academic year start (01/04/2026)'
+      'Birth certificate date. The applicant is 4 years and 3 months old on 1 April 2026, the first day of the academic year. The minimum age for this class is 5 years. You can still save this inquiry.'
     );
     await waitFor(() =>
       expect(shikshaMitraToast.warning).toHaveBeenCalledWith({
@@ -606,6 +637,35 @@ describe('New inquiry form', () => {
       expect(screen.getAllByText('Guardian mobile is required.')).toHaveLength(1);
       expect(container.querySelector('[aria-invalid="true"]')).toHaveFocus();
     });
+  });
+
+  it('focuses the first invalid field after the capture fields are unlocked', async () => {
+    let busy = false;
+    function useBusyValidationController() {
+      const fixture = useValidationController();
+      return {
+        ...fixture,
+        busy,
+        formik: {
+          ...fixture.formik,
+          handleSubmit: (event?: FormEvent<HTMLFormElement>) => {
+            busy = true;
+            fixture.formik.handleSubmit(event);
+          },
+        },
+      };
+    }
+    vi.mocked(useAdmissionInquiryDialog).mockImplementation(useBusyValidationController);
+    const { rerender } = render(<AdmissionInquiryFormPage />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Create Inquiry' }));
+    const firstName = screen.getByRole('textbox', { name: 'Applicant first name' });
+    await waitFor(() => expect(firstName).toHaveAttribute('aria-invalid', 'true'));
+    expect(firstName).toBeDisabled();
+
+    busy = false;
+    rerender(<AdmissionInquiryFormPage />);
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /^Offering/ })).toHaveFocus());
   });
 
   it('shows a loading skeleton and then the configured form without capacity notices', () => {

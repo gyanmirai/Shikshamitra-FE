@@ -11,7 +11,9 @@ import { shikshaMitraToast } from 'src/components/toast';
 import { useAdmissionFormWizard } from './use-admission-form-wizard';
 import { getBlankAdmissionFormInitialValues } from '../form-dialog-model';
 
-vi.mock('src/components/toast', () => ({ shikshaMitraToast: { error: vi.fn() } }));
+vi.mock('src/components/toast', () => ({
+  shikshaMitraToast: { error: vi.fn(), warning: vi.fn() },
+}));
 
 describe('admission form wizard identity', () => {
   it.each([{ purpose: 0 as const, lastStep: 2 }, { purpose: 1 as const, lastStep: 3 }])('advances through all purpose $purpose stages before publishing', async ({ purpose, lastStep }) => {
@@ -58,8 +60,65 @@ describe('admission form wizard identity', () => {
     );
     expect(values.inheritance.enabled).toBe(true);
   });
+  it.each(['Save draft', 'Publish'] as const)('carries configured Inquiry validation text through %s', async (action) => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const onPublishNow = vi.fn().mockResolvedValue(undefined);
+    const values = { ...getBlankAdmissionFormInitialValues(0), name: 'Inquiry' };
+    const field = values.sections[0].fields[0];
+    const message = "Enter the student's first name";
+    field.translations = { en: { validationMessage: message } };
+    field.validationJson = JSON.stringify({ maxLength: 80, messages: { maxLength: 'Use fewer characters.' } });
+    const { result } = renderHook(() => useAdmissionFormWizard({ onSave, onPublishNow, onClose: vi.fn() }));
+    const formik = { resetForm: vi.fn() } as unknown as FormikProps<CreateUpdateAdmissionForm>;
+    await act(async () => {
+      if (action === 'Publish') await result.current.next(true, values, formik, vi.fn());
+      else await result.current.saveDraft(false, values, formik, vi.fn());
+    });
+
+    const save = action === 'Publish' ? onPublishNow : onSave;
+    expect(save).toHaveBeenCalledOnce();
+    const payload: CreateUpdateAdmissionForm = save.mock.calls[0][0];
+    expect(JSON.parse(payload.sections[0].fields[0].validationJson!)).toEqual({
+      maxLength: 80,
+      messages: { maxLength: 'Use fewer characters.' },
+      validationMessage: message,
+    });
+  });
+
+  it('removes a cleared message on a saved Inquiry draft and handles fields without validation rules', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const values = { ...getBlankAdmissionFormInitialValues(0), name: 'Inquiry' };
+    const section = values.sections[0];
+    const [first, second, third] = section.fields;
+    first.translations = { en: { validationMessage: '   ' } };
+    first.validationJson = JSON.stringify({ validationMessage: 'Old message' });
+    second.translations = { en: { validationMessage: 'Use the primary parent name.' } };
+    second.validationJson = null;
+    third.translations = undefined;
+    third.validationJson = null;
+    const editing: AdmissionForm = {
+      ...values,
+      id: 'draft',
+      code: 'INQUIRY',
+      version: 2,
+      status: 0,
+      sectionCount: values.sections.length,
+      concurrencyStamp: 'reviewed-version',
+    };
+    const { result } = renderHook(() => useAdmissionFormWizard({ editing, onSave, onPublishNow: vi.fn(), onClose: vi.fn() }));
+    const formik = { resetForm: vi.fn() } as unknown as FormikProps<CreateUpdateAdmissionForm>;
+    await act(async () => result.current.saveDraft(false, values, formik, vi.fn()));
+
+    const payload: CreateUpdateAdmissionForm = onSave.mock.calls[0][0];
+    expect(payload.code).toBe('INQUIRY');
+    expect(payload.sections[0].fields.slice(0, 3).map((field) => field.validationJson)).toEqual([
+      null,
+      JSON.stringify({ validationMessage: 'Use the primary parent name.' }),
+      null,
+    ]);
+  });
   it.each([
-    { purpose: 1 as const, template: 'boxed-grid' },
+    { purpose: 1 as const, template: 'simple' },
     { purpose: 0 as const, template: 'simple' },
   ])('saves legacy print settings for form purpose $purpose', async ({ purpose, template }) => {
     const onSave = vi.fn().mockResolvedValue(undefined);
@@ -95,15 +154,34 @@ describe('admission form wizard identity', () => {
       },
     };
     const { result } = renderHook(() =>
-      useAdmissionFormWizard({ onSave: vi.fn(), onPublishNow, onClose: vi.fn(), canContinue })
+      useAdmissionFormWizard({
+        onSave: vi.fn(),
+        onPublishNow,
+        onClose: vi.fn(),
+        canContinue,
+        getInheritanceBlockReason: () => 'Inquiry questions could not be checked. Retry the compatibility check.',
+      })
     );
     const formik = { resetForm: vi.fn() } as unknown as FormikProps<CreateUpdateAdmissionForm>;
     await act(async () => result.current.next(false, values, formik, vi.fn()));
     expect(result.current.activeStep).toBe(1);
-    await act(async () => result.current.next(false, values, formik, vi.fn()));
+    const setLoading = vi.fn();
+    await act(async () => result.current.next(false, values, formik, setLoading));
     expect(result.current.activeStep).toBe(1);
+    expect(setLoading).toHaveBeenCalledWith(false);
+    expect(shikshaMitraToast.warning).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        compact: true,
+        message: 'Inquiry questions could not be checked. Retry the compatibility check.',
+      })
+    );
     act(() => result.current.goTo(2));
     expect(result.current.activeStep).toBe(1);
+    expect(shikshaMitraToast.warning).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ compact: true })
+    );
     canContinue.mockReturnValue(true);
     await act(async () => result.current.next(false, values, formik, vi.fn()));
     expect(result.current.activeStep).toBe(2);

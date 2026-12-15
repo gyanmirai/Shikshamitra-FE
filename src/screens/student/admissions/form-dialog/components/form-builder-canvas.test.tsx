@@ -11,7 +11,7 @@ import { defaultSettings } from 'src/components/settings/config-settings';
 import { render, screen, within, cleanup, fireEvent } from '@testing-library/react';
 
 import { FormBuilderCanvas } from './form-builder-canvas';
-import { getInheritancePreviewValues } from '../form-inheritance-model';
+import { getInheritanceBuilderValues } from '../form-inheritance-model';
 import { getSystemAdmissionFormTemplate } from '../admission-form-template-catalog';
 import {
   newField,
@@ -74,8 +74,8 @@ describe('FormBuilderCanvas section deletion', () => {
 
     await user.click(screen.getByRole('button', { name: 'More Actions For Bank Details Section' }));
     await user.click(screen.getByRole('button', { name: 'Delete Bank Details Section' }));
-    expect(screen.getByText(/removes that step too/i)).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Delete section' }));
+    expect(screen.getByText(/a step is removed if it has no sections left/i)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
 
     expect(screen.getByTestId('section-codes')).not.toHaveTextContent('BANK_DETAILS');
     expect(screen.getByTestId('section-codes').textContent).not.toBe('');
@@ -90,7 +90,7 @@ describe('FormBuilderCanvas section deletion', () => {
 
     await user.click(screen.getByRole('button', { name: 'More Actions For Bank Details Section' }));
     await user.click(screen.getByRole('button', { name: 'Delete Bank Details Section' }));
-    await user.click(screen.getByRole('button', { name: 'Delete section' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
 
     expect(screen.getByTestId('section-codes').textContent).toBe('');
     expect(screen.getByText(/This draft has no Sections/i)).toBeVisible();
@@ -106,11 +106,21 @@ describe('FormBuilderCanvas section deletion', () => {
 function renderCombinedCanvas(
   layoutType: 0 | 1,
   effectiveLayout = layoutType,
-  saved?: CreateUpdateAdmissionForm
+  saved?: CreateUpdateAdmissionForm,
+  includeProtectedFields = false
 ) {
   const base = saved ?? { ...getBlankAdmissionFormInitialValues(1), inheritance: undefined };
   const baseField = { ...newField(base.sections[0].id, 0), label: 'Registration question' };
-  base.sections[0].fields = [baseField];
+  if (!base.sections[0].fields.length) base.sections[0].fields = [baseField];
+  if (includeProtectedFields) {
+    base.sections[0].fields.push({
+      ...newField(base.sections[0].id, 1),
+      code: 'DATE_OF_BIRTH',
+      label: 'Date of birth',
+      bindingType: 0,
+      bindingKey: 'Applicant.DateOfBirth',
+    });
+  }
   base.layoutType = layoutType;
   base.fieldsPerRow = 3;
   const sources = ['Student questions', 'Family questions'].map((name, index) => {
@@ -118,6 +128,9 @@ function renderCombinedCanvas(
     const field = {
       ...newField(id, index),
       label: `Inquiry question ${index + 1}`,
+      ...(includeProtectedFields && index === 1
+        ? { bindingType: 0 as const, bindingKey: 'Guardian.Email' }
+        : {}),
       inheritedFrom: {
         inquiryFormDefinitionId: 'inquiry-a',
         sourceFieldCode: `SOURCE_${index}`,
@@ -127,6 +140,7 @@ function renderCombinedCanvas(
     return {
       id,
       code: `INQ_SOURCE_${index}`,
+      sourceSectionCode: `SOURCE_${index}`,
       name,
       displayOrder: index,
       stepId: 'source-step',
@@ -140,31 +154,38 @@ function renderCombinedCanvas(
     const [selected, select] = useState(sources[0].id);
     return (
       <Formik initialValues={base} onSubmit={() => undefined}>
-        {(formik) => (
-          <>
-            <FormBuilderCanvas
-              formik={formik}
-              effectiveForm={getInheritancePreviewValues(formik.values, {
-                ...formik.values,
-                layoutType: effectiveLayout,
-                sections: [
-                  ...sources,
-                  ...formik.values.sections.map((section) => ({
-                    ...section,
-                    displayOrder: section.displayOrder + sources.length,
-                    stepDisplayOrder: 1,
-                  })),
-                ],
-              })}
-              selectedSectionId={selected}
-              selectedFieldId={null}
-              onSelect={(id) => select(id)}
-              newStepId={null}
-              onNewStepReady={() => undefined}
-            />
-            <output data-testid="base-draft">{JSON.stringify(formik.values)}</output>
-          </>
-        )}
+        {(formik) => {
+          const project = (values: CreateUpdateAdmissionForm) =>
+            getInheritanceBuilderValues(values, {
+              ...values,
+              layoutType: effectiveLayout,
+              sections: [
+                ...sources,
+                ...values.sections.map((section) => ({
+                  ...section,
+                  displayOrder: section.displayOrder + sources.length,
+                  stepDisplayOrder: values.inheritance?.useRegistrationSteps
+                    ? section.stepDisplayOrder
+                    : 1,
+                })),
+              ],
+            });
+          return (
+            <>
+              <FormBuilderCanvas
+                formik={formik}
+                effectiveForm={project(formik.values)}
+                projectForm={project}
+                selectedSectionId={selected}
+                selectedFieldId={null}
+                onSelect={(id) => select(id)}
+                newStepId={null}
+                onNewStepReady={() => undefined}
+              />
+              <output data-testid="base-draft">{JSON.stringify(formik.values)}</output>
+            </>
+          );
+        }}
       </Formik>
     );
   }
@@ -179,6 +200,113 @@ function renderCombinedCanvas(
 }
 
 describe('combined Inquiry and Registration canvas', () => {
+  it('moves a Registration field into a reused section and keeps it editable', async () => {
+    const user = userEvent.setup({ delay: null });
+    const initial = getBlankAdmissionFormInitialValues(1);
+    const section = initial.sections[0];
+    section.fields.push({
+      ...newField(section.id, section.fields.length),
+      label: 'Disability details',
+    });
+    initial.inheritance = {
+      enabled: true,
+      useRegistrationSteps: true,
+      sources: [
+        {
+          inquiryFormDefinitionId: 'inquiry-a',
+          requiredFieldIdentities: [],
+          fieldMappings: [],
+          layouts: [],
+        },
+      ],
+    };
+    renderCombinedCanvas(1, 1, initial);
+
+    await user.click(screen.getByRole('button', { name: /actions for disability details field/i }));
+    await user.click(screen.getByRole('menuitem', { name: 'Move to' }));
+    await user.click(screen.getByRole('combobox', { name: 'Destination section' }));
+    await user.click(screen.getByRole('option', { name: 'Student questions' }));
+    await user.click(screen.getByRole('button', { name: 'Move field' }));
+
+    const saved = JSON.parse(screen.getByTestId('base-draft').textContent!);
+    expect(
+      saved.sections[0].fields.find(
+        (field: { label: string }) => field.label === 'Disability details'
+      )
+    ).toMatchObject({ inquirySectionPlacements: { 'inquiry-a': 'SOURCE_0' } });
+    const reused = screen.getByRole('region', { name: 'Student questions Questions From Inquiry' });
+    expect(
+      within(reused).getByRole('button', { name: 'Edit Disability details Field' })
+    ).toBeVisible();
+    expect(screen.getAllByText('Disability details')).toHaveLength(1);
+
+    cleanup();
+    renderCombinedCanvas(1, 1, saved);
+    const reopened = screen.getByRole('region', {
+      name: 'Student questions Questions From Inquiry',
+    });
+    expect(
+      within(reopened).getByRole('button', { name: 'Edit Disability details Field' })
+    ).toBeVisible();
+    expect(
+      within(reopened).getByRole('button', { name: 'View Inquiry question 1 Field' })
+    ).toBeVisible();
+    await user.click(
+      within(reopened).getByRole('button', { name: /actions for disability details field/i })
+    );
+    await user.click(screen.getByRole('menuitem', { name: 'Move to' }));
+    await user.click(screen.getByRole('combobox', { name: 'Destination section' }));
+    await user.click(screen.getByRole('option', { name: 'Student Details' }));
+    await user.click(screen.getByRole('button', { name: 'Move field' }));
+    expect(within(reopened).queryByText('Disability details')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit Disability details Field' })).toBeVisible();
+  }, 12000);
+
+  it('moves a reused section with core fields while preserving the authored core field positions', async () => {
+    const user = userEvent.setup({ delay: null });
+    const initial = getBlankAdmissionFormInitialValues(1);
+    initial.sections.push({
+      ...initial.sections[0],
+      id: 'family',
+      code: 'FAMILY',
+      name: 'Family details',
+      stepId: 'family-step',
+      stepCode: 'FAMILY',
+      stepName: 'Family',
+      stepDisplayOrder: 1,
+      displayOrder: 1,
+      fields: [newField('family', 0)],
+    });
+    initial.inheritance = {
+      enabled: true,
+      useRegistrationSteps: true,
+      sources: [
+        {
+          inquiryFormDefinitionId: 'inquiry-a',
+          requiredFieldIdentities: [],
+          fieldMappings: [],
+          layouts: [],
+        },
+      ],
+    };
+    renderCombinedCanvas(1, 1, initial, true);
+    const original = JSON.parse(screen.getByTestId('base-draft').textContent!);
+
+    await user.click(screen.getByRole('button', { name: 'Move Family questions to another step' }));
+    await user.click(screen.getByRole('combobox', { name: 'Destination step' }));
+    await user.click(screen.getByRole('option', { name: 'Step 2 · Family' }));
+    await user.click(screen.getByRole('button', { name: 'Move section' }));
+
+    const headings = screen.getAllByRole('heading').map((heading) => heading.textContent);
+    expect(headings.indexOf('Family details')).toBeLessThan(headings.indexOf('Family questions'));
+    expect(screen.getByRole('button', { name: 'View Inquiry question 2 Field' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Student questions' })).not.toBeInTheDocument();
+    const saved = JSON.parse(screen.getByTestId('base-draft').textContent!);
+    expect(saved.sections).toEqual(original.sections);
+    expect(saved.inheritance.sources[0].sectionPlacements).toEqual([
+      { sourceSectionCode: 'SOURCE_1', targetStepCode: 'FAMILY' },
+    ]);
+  });
   it('keeps the first Registration step editable with locked Inquiry sections inside it', async () => {
     const user = userEvent.setup({ delay: null });
     const initial = {
@@ -257,7 +385,7 @@ describe('combined Inquiry and Registration canvas', () => {
     const { base } = renderCombinedCanvas(0);
     expect(screen.getByRole('heading', { name: 'Student questions' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Family questions' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Edit Inquiry question 1 Field' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'View Inquiry question 1 Field' })).toBeVisible();
     expect(
       screen.queryByRole('button', { name: 'Reorder Inquiry question 1' })
     ).not.toBeInTheDocument();

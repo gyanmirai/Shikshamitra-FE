@@ -17,10 +17,9 @@ const tableLoading = () => <ApplicationWorkspaceSkeleton layout="table" />;
 export const loadApplicationRuntimeForm = () =>
   import('./application-runtime-form').then((module) => module.ApplicationRuntimeForm);
 export const ApplicationRuntimeForm = dynamic(loadApplicationRuntimeForm, { loading: formLoading });
-export const ApplicationDecisionCard = dynamic(
-  () => import('./application-decision-card').then((module) => module.ApplicationDecisionCard),
-  { loading }
-);
+export const loadApplicationDecisionCard = () =>
+  import('./application-decision-card').then((module) => module.ApplicationDecisionCard);
+export const ApplicationDecisionCard = dynamic(loadApplicationDecisionCard, { loading });
 // The owner supplies the correction frame/Close control while this chunk loads.
 export const ApplicationFormCorrectionEditor = lazy(() =>
   import('./application-form-correction-editor').then((module) => ({

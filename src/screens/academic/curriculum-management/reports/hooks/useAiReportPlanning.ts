@@ -1,6 +1,5 @@
 'use client';
 
-import type { RootState } from 'src/redux/store';
 import type {
   AcademicAiReportModule,
   AcademicDynamicReportSpec,
@@ -10,7 +9,6 @@ import type {
 } from 'src/redux/academicAPI/AcademicReportApi';
 
 import { useState } from 'react';
-import { useSelector } from 'react-redux';
 import {
   useCreateAcademicReportAiPlanMutation,
   useCreateAcademicReportAiPreviewMutation,
@@ -18,12 +16,12 @@ import {
 
 import { getAcademicReportErrorMessage } from '../ai-report-utils';
 
-import type { AiReportStage, AiReportReview } from '../ai-report-workflow-types';
+import type { AiReportStage, AiReportReview, AiReportAcademicContext } from '../ai-report-workflow-types';
 
-export function useAiReportPlanning(module: AcademicAiReportModule = 'Curriculum') {
-  const { currentYear, currentBoard, currentMedium } = useSelector(
-    (state: RootState) => state.globalState
-  );
+export function useAiReportPlanning(
+  module: AcademicAiReportModule,
+  { currentYear, currentBoard, currentMedium }: AiReportAcademicContext
+) {
   const [stage, setStage] = useState<AiReportStage>('idle');
   const [request, setRequest] = useState<AcademicAiReportPlanRequest | null>(null);
   const [review, setReview] = useState<AiReportReview | null>(null);

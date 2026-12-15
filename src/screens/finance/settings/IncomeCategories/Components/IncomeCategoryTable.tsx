@@ -5,13 +5,15 @@ import React, { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceArchiveMessage } from 'src/screens/finance/components/FinanceArchiveMessage';
+import { FINANCE_ARCHIVE_AUDIT_NOTE } from 'src/screens/finance/components/finance-archive';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { useAccountSettingPermissions } from 'src/hooks/useAccountSettingPermissions';
-import { Box, Chip, Alert, Stack, Switch, TextField, Typography } from '@mui/material';
+import { Box, Chip, Alert, Stack, Switch, Typography } from '@mui/material';
 import AccountCategoryVersionDrawer from 'src/screens/finance/settings/components/AccountCategoryVersionDrawer';
 import { useAccountSettingHistoryPage } from 'src/screens/finance/settings/components/useAccountSettingHistoryPage';
 import {
@@ -19,19 +21,15 @@ import {
   usePatchIncomeCategoryStatusMutation,
 } from 'src/redux/finance/incomeCategory';
 
+
 import type { IIncomeCategory, IIncomeCategoryTableProps } from './type';
 
 const IncomeCategoryTable: React.FC<IIncomeCategoryTableProps> = ({
   data,
-  onAddIncomeCategory,
-  editData,
-  open,
-  setOpenDialog,
-  setEditData,
+  emptyAction,
   onDelete,
   onEdit,
   isLoading,
-  isRefreshing,
   error,
   onRetry,
   totalCount,
@@ -51,7 +49,6 @@ const IncomeCategoryTable: React.FC<IIncomeCategoryTableProps> = ({
 
   const statusConfirm = useBoolean();
   const [statusData, setStatusData] = useState<null | IIncomeCategory>(null);
-  const [deactivationReason, setDeactivationReason] = useState('');
   const [statusError, setStatusError] = useState('');
   const [historyItem, setHistoryItem] = useState<IIncomeCategory | null>(null);
   const historyPage = useAccountSettingHistoryPage(historyItem?.id);
@@ -59,7 +56,6 @@ const IncomeCategoryTable: React.FC<IIncomeCategoryTableProps> = ({
 
   const handleOpenStatusConfirm = (row: IIncomeCategory) => {
     setStatusData(row);
-    setDeactivationReason('');
     setStatusError('');
     statusConfirm.onTrue();
   };
@@ -110,7 +106,7 @@ const IncomeCategoryTable: React.FC<IIncomeCategoryTableProps> = ({
         filterType: 'enum' as const,
         enumOptions: [
           { label: 'Active', value: 1 },
-          { label: 'Inactive', value: 0 },
+          { label: 'Archived', value: 0 },
         ],
         minWidth: 140,
         sticky: true,
@@ -122,14 +118,15 @@ const IncomeCategoryTable: React.FC<IIncomeCategoryTableProps> = ({
             <Stack direction="row" spacing={1} alignItems="center">
               <Chip
                 size="small"
-                label={income.isActive ? 'Active' : 'Inactive'}
+                label={income.isActive ? 'Active' : 'Archived'}
                 color={income.isActive ? 'success' : 'default'}
                 variant="soft"
               />
               <Switch
+                title={income.isActive ? 'Archive' : 'Restore'}
                 slotProps={{
                   input: {
-                    'aria-label': `${income.isActive ? 'Deactivate' : 'Activate'} ${income.name}`,
+                    'aria-label': `${income.isActive ? 'Archive' : 'Restore'} ${income.name}`,
                   },
                 }}
                 size="small"
@@ -195,7 +192,7 @@ const IncomeCategoryTable: React.FC<IIncomeCategoryTableProps> = ({
                   onClick: () => {
                     onDelete(category);
                   },
-                  disabled: !access.canDelete || category.isSystemCategory || !canDelete,
+                  disabled: !access.canDelete || category.isSystemCategory,
                   tooltip: category.isSystemCategory
                     ? 'None is a built-in category and cannot be deleted.'
                     : !access.canDelete
@@ -220,32 +217,11 @@ const IncomeCategoryTable: React.FC<IIncomeCategoryTableProps> = ({
         tableId="income-category-data-table"
         tableTitle="Income Categories"
         searchFieldProps={{ placeholder: 'Search' }}
-        noDataText={
-          <>
-            Income Category Data Not Found{' '}
-            <Box
-              onClick={() => {
-                onAddIncomeCategory.onTrue();
-                setOpenDialog(true);
-                setEditData(null);
-              }}
-              color="primary.main"
-              fontWeight={600}
-              sx={{
-                '&:hover': {
-                  cursor: 'pointer',
-                  textDecoration: 'underline',
-                },
-              }}
-            >
-              Add Income Category
-            </Box>
-          </>
-        }
+        noDataText="No income categories yet"
+        emptyAction={emptyAction}
         columns={columns}
         data={data || []}
         isLoading={isLoading}
-        isRefreshing={isRefreshing}
         error={error}
         onRetry={onRetry}
         serverSideFilter
@@ -259,77 +235,59 @@ const IncomeCategoryTable: React.FC<IIncomeCategoryTableProps> = ({
         onServerPagination={onServerPagination}
         onServerSearch={onServerSearch}
       />
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={statusConfirm.value}
+        icon={nextStatus ? 'success' : 'warning'}
         onClose={() => {
           statusConfirm.onFalse();
           setStatusData(null);
-          setDeactivationReason('');
           setStatusError('');
         }}
-        title={nextStatus ? 'Activate Income Category' : 'Deactivate Income Category'}
+        title={nextStatus ? 'Restore Income Category?' : 'Archive Income Category?'}
         content={
           <Stack spacing={2}>
-            <Typography variant="body2">
-              {nextStatus ? 'Activate' : 'Deactivate'}{' '}
-              <Box component="span" fontWeight="bold" color="text.primary">
-                {statusData?.name}
-              </Box>
-              ?
-            </Typography>
-            {!nextStatus && (
-              <TextField
-                fullWidth
-                multiline
-                minRows={2}
-                size="small"
-                label="Deactivation reason"
-                value={deactivationReason}
-                onChange={(event) => setDeactivationReason(event.target.value)}
-              />
+            {nextStatus ? (
+              <Typography variant="body2">
+                Restore <strong>{statusData?.name}</strong>?
+              </Typography>
+            ) : (
+              <FinanceArchiveMessage name={statusData?.name} />
             )}
             {statusError && <Alert severity="error">{statusError}</Alert>}
           </Stack>
         }
         action={
           <LoadingButton
-            startIcon={<Iconify icon={nextStatus ? 'mdi:check-circle-outline' : 'mdi:cancel'} />}
+            type="button"
+            startIcon={<Iconify icon={nextStatus ? 'mdi:archive-arrow-up-outline' : 'mdi:archive-outline'} />}
             loading={isStatusLoading}
-            disabled={!nextStatus && !deactivationReason.trim()}
             variant="contained"
-            color={nextStatus ? 'primary' : 'warning'}
+            color={nextStatus ? 'inherit' : 'warning'}
             size="small"
             onClick={async () => {
-              if (!statusData) return;
+              if (!statusData || isStatusLoading) return;
               setStatusError('');
               try {
                 await patchIncomeCategoryStatus({
                   id: statusData.id,
                   body: {
                     isActive: nextStatus,
-                    deactivationReason: nextStatus ? null : deactivationReason || null,
+                    deactivationReason: nextStatus ? null : FINANCE_ARCHIVE_AUDIT_NOTE,
                     concurrencyStamp: statusData.concurrencyStamp,
                   },
                 }).unwrap();
                 shikshaMitraToast.success({
-                  message: `Income Category ${nextStatus ? 'activated' : 'deactivated'} successfully`,
+                  message: `Income Category ${nextStatus ? 'restored' : 'archived'} successfully`,
                 });
                 statusConfirm.onFalse();
                 setStatusData(null);
-                setDeactivationReason('');
                 setStatusError('');
               } catch (statusUpdateError) {
-                const problem = parseApiProblemDetail(statusUpdateError);
-                setStatusError(
-                  problem.errorCode === 'Finance:Accounts:Settings:CategoryInUse' &&
-                    problem.detail === 'One or more business rules were violated.'
-                    ? 'Deactivate or remap the active Fee Heads using this Income Category first.'
-                    : problem.detail
-                );
+                setStatusError(parseApiProblemDetail(statusUpdateError).detail);
               }
             }}
           >
-            {nextStatus ? 'Activate' : 'Deactivate'}
+            {nextStatus ? 'Restore' : 'Archive'}
           </LoadingButton>
         }
       />

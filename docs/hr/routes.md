@@ -15,6 +15,10 @@ Verify `src/constants/hr-menus.ts` before treating a page as active navigation.
 
 ## Route map
 
+School CPD opens at `/hr/professional-management/school-cpd` for the exact CPD setup, record, review or worksheet actions, subject to the server's current workspace capabilities.
+The account menu exposes `/dashboard/my-attendance`, `/dashboard/my-payslips` and `/dashboard/my-training` using their personal capability responses.
+My Leave continues through `/dashboard/my-leave`.
+
 The route map is frontend integration truth, not backend product truth:
 
 | Area                      | Routes                                                                                                  | Frontend permission                                                        |
@@ -36,7 +40,7 @@ The route map is frontend integration truth, not backend product truth:
 | Salary templates          | `/hr/payroll/setting/salary-templates`, `/hr/payroll/setting/salary-templates/new`, `/hr/payroll/setting/salary-templates/{templateId}` | `HR.PayrollManagement.Settings.SalaryTemplates.*`                          |
 | Professional tax          | `/hr/payroll/setting/professional-tax`                                                                  | `HR.PayrollManagement.Settings.ProfessionalTax.*`                          |
 | Statutory schemes         | `/hr/payroll/setting/statutory-schemes`                                                                 | `HR.PayrollManagement.Settings.StatutorySchemes.*`                         |
-| Attendance dashboard      | `/hr/attendance-dashboard`                                                                              | `HR.AttendanceAndLeave.Dashboard`                                          |
+| Attendance dashboard      | `/hr/attendance-dashboard`                                                                              | `HR.AttendanceAndLeave.Dashboard.View`                                     |
 | Device attendance         | `/hr/biometric-attendance`                                                                              | `HR.AttendanceAndLeave.BiometricAttendance`                                |
 | Attendance register       | `/hr/attendance-tracking`                                                                               | `HR.AttendanceAndLeave.AttendanceTracking`                                 |
 | Mark attendance           | `/hr/manual-attendance`                                                                                 | `HR.AttendanceAndLeave.MarkAttendance`                                     |
@@ -45,7 +49,7 @@ The route map is frontend integration truth, not backend product truth:
 | Leave policies            | `/hr/leave-policies`                                                                                    | `HR.LeaveManagement.Setting.LeavePolicy`                                   |
 | Policies & Rules overview | `/hr/policies` | Existing HR and Policies & Rules group grants. Each destination and review section also checks its owning access. |
 | Policies                  | `/hr/calendars`, `/hr/payrollPolicies`, `/hr/attendance`, `/hr/assignments`    | `HR.Policies.*`                                                            |
-| Professional management   | `/hr/professional-management/**`                                                                        | `HR.ProfessionalManagement.View` and action constants                      |
+| Teacher performance pilot | `/hr/professional-management/my-work`, `/hr/professional-management/cpd-verification`, `/hr/professional-management/pilot-setup` | Exact `HR.PerformanceManagement.Pilot.*` actions per destination |
 | Reports                   | `/hr/reports`                                                                                           | `HR.Reports`                                                               |
 | Notifications             | `/hr/hr-notification`                                                                                   | `HR.Notification`                                                          |
 
@@ -70,8 +74,11 @@ unsaved forms; never expose record IDs, raw route segments, or duplicate destina
 | Leave detail / balance / approvals | Leave Center (`/hr/leave-center`) → Current page |
 | Report templates and designer | Reports → Report templates → Create / Edit template |
 | Report generation / result | Reports → Choose template (for options) → Current page |
-| Performance setup | Performance Management → Settings → Setup & Readiness |
-| Performance root / overview | Performance Management as current-page text |
+| Teacher performance pilot | Performance Management → My Work, CPD Verification, or Pilot Setup |
+
+The former appraisal workspace routes redirect to Performance Management.
+The landing screen resolves the available destination from the current exact actions.
+Staff with only School CPD setup or record access land on School CPD.
 
 Payroll Settings and Policies & Rules each have a task landing page.
 Self-service Dashboard / My Leave breadcrumbs keep their existing non-HR behavior.

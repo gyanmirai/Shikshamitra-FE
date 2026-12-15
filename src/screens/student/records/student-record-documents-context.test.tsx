@@ -510,8 +510,7 @@ it('keeps download and reason-required Reprint/Void actions on the existing ID e
   expect(screen.getByRole('button', { name: 'Reprint ID-0001' })).toBeEnabled();
   fireEvent.click(screen.getByRole('button', { name: 'Download ID-0001' }));
   await waitFor(() => expect(mocks.download).toHaveBeenCalledWith({ kind: 'ids', id: 'card-1' }));
-  fireEvent.click(screen.getByRole('button', { name: 'More actions for ID-0001' }));
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Void ID-0001' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Void ID-0001' }));
   expect(screen.getByRole('dialog')).toBeVisible();
   expect(screen.getByRole('textbox', { name: 'Reason' })).toBeRequired();
 });
@@ -525,8 +524,7 @@ it('disables all actions for a voided card', () => {
   ['Download', 'Reprint'].forEach((action) => {
     expect(screen.getByRole('button', { name: `${action} ID-0001` })).toBeDisabled();
   });
-  fireEvent.click(screen.getByRole('button', { name: 'More actions for ID-0001' }));
-  expect(screen.getByRole('menuitem', { name: 'Void ID-0001' })).toHaveAttribute('aria-disabled', 'true');
+  expect(screen.getByRole('button', { name: 'Void ID-0001' })).toBeDisabled();
 });
 
 it.each(['issued', 'generic'] as const)('links the %s I-Card creation action to the Assignment workspace', (source) => {

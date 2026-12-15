@@ -1,7 +1,10 @@
-import React from 'react';
+import React, { useId } from 'react';
+
+import { Stack, Drawer, Tooltip, IconButton, Typography } from '@mui/material';
+
+import { GlobalIcons } from 'src/utils/icons';
+
 import { Iconify } from 'src/components/iconify';
-import { Scrollbar } from 'src/components/scrollbar';
-import { Box, Drawer, Divider, IconButton, Typography } from '@mui/material';
 
 import AcademicTreeView from './AcademicTreeView';
 
@@ -48,49 +51,63 @@ export interface AcademicFilterDrawerProps {
   fullAcademicTree?: TreeNodeData[];
 }
 
-// Drawer that covers 40% of viewport width
-// Uses Scrollbar for internal scrolling content
 const AcademicFilterDrawer: React.FC<AcademicFilterDrawerProps> = ({
   open,
   onClose,
   onApply,
   currentFilterName = '',
-  initialSelectedNodes = [],
+  initialSelectedNodes,
   academicRules,
-  fullAcademicTree = [],
-}) => (
-  <Drawer
-    anchor="right"
-    open={open}
-    onClose={onClose}
-    PaperProps={{
-      sx: {
-        width: { xs: '100%', sm: '80vw' },
-        maxWidth: 640,
-        display: 'flex',
-        flexDirection: 'column',
-      },
-    }}
-  >
-    <Box sx={{ display: 'flex', alignItems: 'center', px: 2, py: 1.5 }}>
-      <Typography variant="h6" flexGrow={1}>
-        Academic Filters
-      </Typography>
-      <IconButton onClick={onClose} aria-label="close-academic-filters" size="small">
-        <Iconify icon="carbon:close" />
-      </IconButton>
-    </Box>
-    <Divider />
-    <Scrollbar
-      sx={{
-        px: 2,
-        py: 2,
-        flexGrow: 1,
-        '& .simplebar-content': {
-          height: '100%',
+  fullAcademicTree,
+}) => {
+  const titleId = useId();
+
+  return (
+    <Drawer
+      anchor="right"
+      open={open}
+      onClose={onClose}
+      slotProps={{
+        paper: {
+          'aria-labelledby': titleId,
+          sx: {
+            width: { xs: '100%', sm: 'min(640px, 96vw)' },
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+            bgcolor: 'background.neutral',
+          },
         },
       }}
     >
+      <Stack
+        direction="row"
+        alignItems="center"
+        justifyContent="space-between"
+        spacing={1}
+        sx={{
+          px: { xs: 2, sm: 3 },
+          py: 1,
+          flexShrink: 0,
+          bgcolor: 'background.paper',
+          borderBottom: 1,
+          borderColor: 'divider',
+        }}
+      >
+        <Typography id={titleId} component="h2" variant="h6">
+          Academic Filters
+        </Typography>
+        <Tooltip title="Close Academic Filters">
+          <IconButton
+            onClick={onClose}
+            aria-label="Close Academic Filters"
+            sx={{ width: 44, height: 44, flexShrink: 0 }}
+          >
+            <Iconify icon={GlobalIcons.cancel} width={20} />
+          </IconButton>
+        </Tooltip>
+      </Stack>
+
       <AcademicTreeView
         onClose={onClose}
         onApply={(...rest) => onApply?.(...rest, currentFilterName)}
@@ -98,8 +115,8 @@ const AcademicFilterDrawer: React.FC<AcademicFilterDrawerProps> = ({
         academicRules={academicRules}
         transformedData={fullAcademicTree}
       />
-    </Scrollbar>
-  </Drawer>
-);
+    </Drawer>
+  );
+};
 
 export default AcademicFilterDrawer;

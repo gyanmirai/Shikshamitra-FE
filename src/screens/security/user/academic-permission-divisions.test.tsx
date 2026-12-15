@@ -2,7 +2,7 @@ import { it, expect, describe } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { screen, waitFor } from '@testing-library/react';
 
-import { savedPayloads } from './academic-permission.test.support';
+import { firstRevision, savedPayloads } from './academic-permission.test.support';
 import { renderDivisionPermission } from './academic-permission-divisions.test.fixture';
 
 const setup = (full = false) => ({ ...renderDivisionPermission(full), user: userEvent.setup() });
@@ -34,40 +34,14 @@ describe('academic permission division selection', () => {
     expect(checkbox('D')).not.toBeChecked();
   });
 
-  it('removes covering grants when a division is unchecked from loaded full access', async () => {
+  it('preserves a full-year assignment when the hierarchy may omit its children', async () => {
     const { user } = setup(true);
     expect(await screen.findByRole('checkbox', { name: 'Access to A' })).toBeChecked();
     await user.click(checkbox('A'));
-    expect(checkbox('A')).not.toBeChecked();
-    expect(checkbox('B')).toBeChecked();
-    expect(checkbox('CBSE')).toHaveAttribute('data-indeterminate', 'true');
-    expect(await save(user)).toEqual({
-      academicYearId: 'year-1',
-      userIds: ['user-1'],
-      clearExisting: false,
-      scopes: [
-        {
-          educationBoardId: 'board-1',
-          educationMediumId: 'medium-1',
-          educationMediumStageId: 'stage-1',
-          standardId: 'std-1',
-          divisionId: 'div-b',
-        },
-        {
-          educationBoardId: 'board-1',
-          educationMediumId: 'medium-1',
-          educationMediumStageId: 'stage-1',
-          standardId: 'std-1',
-          divisionId: 'div-c',
-        },
-        {
-          educationBoardId: 'board-1',
-          educationMediumId: 'medium-1',
-          educationMediumStageId: 'stage-1',
-          standardId: 'std-2',
-        },
-      ],
-    });
+    expect(screen.getByText(/covered by a broader assignment/)).toBeVisible();
+    expect(checkbox('A')).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+    expect(savedPayloads).toEqual([]);
   });
 
   it.each(['CBSE', 'English', 'Primary', 'Class 3'])(
@@ -106,16 +80,14 @@ describe('academic permission division selection', () => {
     expect(checkbox('A')).not.toBeChecked();
   });
 
-  it('clears all grants when every division is unchecked', async () => {
+  it('clears the full-year assignment when explicitly removed', async () => {
     const { user } = setup(true);
     await screen.findByRole('checkbox', { name: 'Access to A' });
-    await user.click(checkbox('A'));
-    await user.click(checkbox('B'));
-    await user.click(checkbox('C'));
-    await user.click(checkbox('D'));
+    await user.click(screen.getByRole('button', { name: 'Remove full-year assignment' }));
     expect(checkbox('CBSE')).not.toBeChecked();
     expect(await save(user)).toEqual({
       academicYearId: 'year-1',
+      expectedRevision: firstRevision,
       userIds: ['user-1'],
       scopes: [],
       clearExisting: true,

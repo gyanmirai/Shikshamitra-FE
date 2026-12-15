@@ -5,11 +5,12 @@ import { useState, useEffect } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
+import { shikshaMitraToast } from 'src/components/toast';
 import { parseDateOnly } from 'src/utils/date-only';
-import { Stack, TextField, Typography } from '@mui/material';
 import { LoadingButton } from 'src/components/loading-button';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { StudentFeedback } from 'src/components/student-feedback';
+import { Stack, Button, TextField, Typography } from '@mui/material';
 import {
   type AdmissionCycle,
   type AdmissionCycleAction,
@@ -20,7 +21,7 @@ import {
 
 import { ADMISSION_DATE_FORMAT } from './admission-date-formats';
 
-export type CycleGuardedAction = 'publish' | 'close' | 'reopen' | 'archive' | 'delete';
+export type CycleGuardedAction = 'publish' | 'close' | 'reopen' | 'archive';
 
 type Props = {
   action: CycleGuardedAction | null;
@@ -28,6 +29,7 @@ type Props = {
   validation?: AdmissionCycleValidation | null;
   validationError?: string | null;
   onRetryValidation?: () => void;
+  onReviseWindow?: () => void;
   busy: boolean;
   onClose: () => void;
   onConfirm: (payload: AdmissionCycleAction | ReopenAdmissionCycle) => Promise<void>;
@@ -38,7 +40,6 @@ const titles: Record<CycleGuardedAction, string> = {
   close: 'Close Admission Cycle?',
   reopen: 'Reopen Admission Cycle?',
   archive: 'Archive Admission Cycle?',
-  delete: 'Delete Draft Permanently?',
 };
 
 const actionLabels: Record<CycleGuardedAction, string> = {
@@ -46,7 +47,6 @@ const actionLabels: Record<CycleGuardedAction, string> = {
   close: 'Close Cycle',
   reopen: 'Reopen Cycle',
   archive: 'Archive',
-  delete: 'Delete',
 };
 
 const actionIcons: Record<CycleGuardedAction, string> = {
@@ -54,8 +54,14 @@ const actionIcons: Record<CycleGuardedAction, string> = {
   close: GlobalIcons.lockIcon,
   reopen: 'mdi:lock-open-outline',
   archive: GlobalIcons.archive,
-  delete: GlobalIcons.delete,
 };
+
+const titleIcons = {
+  publish: 'success',
+  close: 'warning',
+  reopen: 'success',
+  archive: 'warning',
+} as const;
 
 export function AdmissionCycleActionDialog({
   action,
@@ -63,6 +69,7 @@ export function AdmissionCycleActionDialog({
   validation,
   validationError,
   onRetryValidation,
+  onReviseWindow,
   busy,
   onClose,
   onConfirm,
@@ -77,46 +84,62 @@ export function AdmissionCycleActionDialog({
     if (cycle && action && action !== 'publish') loadImpact(cycle.id);
   }, [action, cycle, loadImpact]);
 
-  if (!action || !cycle) return null;
-
-  const needsImpact = action !== 'publish';
+  const cycleId = cycle?.id;
+  const needsImpact = Boolean(action && action !== 'publish');
   const impactError =
     needsImpact &&
-    impactQuery.originalArgs === cycle.id &&
+    impactQuery.originalArgs === cycleId &&
     (impactQuery.isError ||
       Boolean(
         impactQuery.data &&
         !impactQuery.isFetching &&
-        impactQuery.data.admissionCycleId !== cycle.id
+        impactQuery.data.admissionCycleId !== cycleId
       ));
   const impactReady =
     needsImpact &&
-    impactQuery.originalArgs === cycle.id &&
-    impactQuery.data?.admissionCycleId === cycle.id &&
+    impactQuery.originalArgs === cycleId &&
+    impactQuery.data?.admissionCycleId === cycleId &&
     !impactQuery.isFetching &&
     !impactError;
   const impactPending = needsImpact && !impactReady && !impactError;
   const impact = impactReady ? impactQuery.data : null;
+  const cannotArchive = action === 'archive' && Boolean(impact?.activeOfferingCount);
+
+  useEffect(() => {
+    if (!cannotArchive || busy) return;
+    shikshaMitraToast.error({
+      message: 'Close or deactivate active offerings before archiving this cycle.',
+      compact: true,
+      dedupeKey: `admission-cycle:archive:active-offerings:${cycleId}`,
+    });
+    onClose();
+  }, [busy, cannotArchive, cycleId, onClose]);
+
+  if (!action || !cycle || (cannotArchive && !busy)) return null;
+
   const needsReason = action === 'reopen';
   const hasBlockingValidation = action === 'publish' && Boolean(validation?.errors.length);
+  const reviseWindow =
+    action === 'publish' && validation?.errors.some((issue) => issue.code === 'WindowEnded')
+      ? onReviseWindow
+      : undefined;
+  const publishIssues = action === 'publish' && !validationError && validation
+    ? [...new Set([...validation.errors, ...validation.warnings].map((issue) =>
+        issue.code === 'WindowEnded' && reviseWindow ? 'Application window ended.' : issue.message
+      ))].join(' ')
+    : '';
   const publishPending = action === 'publish' && !validation && !validationError;
   const retryPublish = action === 'publish' && validationError ? onRetryValidation : undefined;
   const checking = publishPending || impactPending;
   const startDate = parseDateOnly(cycle.startDate);
   const endDate = parseDateOnly(cycle.endDate);
   const windowDays = startDate && endDate ? endDate.diff(startDate, 'day') + 1 : 0;
-  const cannotArchive = action === 'archive' && Boolean(impact?.activeOfferingCount);
-  const cannotDelete =
-    action === 'delete' &&
-    Boolean((impact?.linkedOfferingCount ?? 0) > 0 || (impact?.applicationCount ?? 0) > 0);
   const disabled =
     busy ||
     checking ||
     (action === 'publish' && (!validation?.isValid || Boolean(validationError))) ||
     impactError ||
     hasBlockingValidation ||
-    cannotArchive ||
-    cannotDelete ||
     (needsReason && !reason.trim()) ||
     (action === 'reopen' && (!newEndDate || dayjs(newEndDate).isBefore(dayjs(), 'day')));
 
@@ -136,6 +159,19 @@ export function AdmissionCycleActionDialog({
     });
   };
 
+  const reviseWindowButton = reviseWindow && (
+    <Button
+      variant="outlined"
+      color="inherit"
+      size="small"
+      startIcon={<Iconify icon={GlobalIcons.calendar} width={18} />}
+      disabled={busy}
+      onClick={reviseWindow}
+    >
+      Revise window
+    </Button>
+  );
+
   return (
     <ConfirmDialog
       open
@@ -144,16 +180,11 @@ export function AdmissionCycleActionDialog({
       disableEscapeKeyDown={busy}
       disableCancel={busy}
       lockOnActionLoading={!checking}
-      icon={action === 'delete' ? 'error' : action === 'reopen' ? 'success' : 'warning'}
+      icon={titleIcons[action]}
       title={titles[action]}
       content={
         <Stack spacing={1.5}>
-          {action === 'delete' ? (
-            <Typography variant="body2">
-              The Draft Admission Cycle <strong>&ldquo;{cycle.name}&rdquo;</strong> will be
-              permanently deleted.
-            </Typography>
-          ) : action === 'close' ? (
+          {action === 'close' ? (
             <Typography variant="body2">
               Closing <strong>&ldquo;{cycle.name}&rdquo;</strong> stops new applications. Existing
               applications remain available for review.
@@ -191,48 +222,26 @@ export function AdmissionCycleActionDialog({
                 <StudentFeedback
                   notificationKey="admission-cycle:publish:check-failed"
                   scopeKey={cycle.id}
+                  presentation="toast"
                   severity="error"
                 >
                   {validationError}
                 </StudentFeedback>
               )}
-              {validation?.errors.map((issue) => (
+              {publishIssues && (
                 <StudentFeedback
-                  key={issue.code}
-                  notificationKey={`admission-cycle:publish:error:${issue.code}`}
+                  notificationKey="admission-cycle:publish:issues"
                   scopeKey={cycle.id}
-                  presentation="inline"
-                  severity="error"
-                  role="alert"
+                  presentation="toast"
+                  severity={hasBlockingValidation ? 'error' : 'warning'}
+                  toastAction={reviseWindowButton}
                 >
-                  {issue.message}
+                  {publishIssues}
                 </StudentFeedback>
-              ))}
-              {validation?.warnings.map((issue) => (
-                <StudentFeedback
-                  key={issue.code}
-                  notificationKey={`admission-cycle:publish:warning:${issue.code}`}
-                  scopeKey={cycle.id}
-                  presentation="inline"
-                  severity="warning"
-                  role="status"
-                >
-                  {issue.message}
-                </StudentFeedback>
-              ))}
+              )}
             </>
           )}
 
-          {cannotArchive && (
-            <StudentFeedback notificationKey="STU-0029" presentation="persistent" severity="error">
-              Close or deactivate active offerings before archiving this cycle.
-            </StudentFeedback>
-          )}
-          {cannotDelete && (
-            <StudentFeedback notificationKey="STU-0030" presentation="persistent" severity="error">
-              Only an unused draft with no offerings or applications can be deleted.
-            </StudentFeedback>
-          )}
           {action === 'reopen' && (
             <DatePicker
               label="New Applications Close Date"
@@ -265,9 +274,8 @@ export function AdmissionCycleActionDialog({
         <LoadingButton
           variant="contained"
           size="small"
-          color={action === 'delete' ? 'error' : 'inherit'}
+          color="inherit"
           loading={busy || checking}
-          loadingPosition="start"
           disabled={retryPublish ? busy : disabled}
           startIcon={
             <Iconify icon={retryPublish ? GlobalIcons.refresh : actionIcons[action]} width={18} />

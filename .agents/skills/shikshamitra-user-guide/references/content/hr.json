@@ -1,0 +1,2301 @@
+{
+  "id": "hr",
+  "title": "HR",
+  "description": "Manage staff records, attendance, leave, payroll, training and HR reporting. Staff can also find their personal records in the account menu.",
+  "areas": [
+    {
+      "id": "dashboard",
+      "title": "Dashboard",
+      "description": "Check current HR activity and school readiness."
+    },
+    {
+      "id": "staff",
+      "title": "Staff",
+      "description": "Invite candidates, maintain staff records and prepare Staff I-Cards."
+    },
+    {
+      "id": "payroll",
+      "title": "Payroll Management",
+      "description": "Set up salaries, review monthly payroll and manage issued salary documents."
+    },
+    {
+      "id": "attendance",
+      "title": "Attendance Management",
+      "description": "Review, mark, correct and import staff attendance."
+    },
+    {
+      "id": "leave",
+      "title": "Leave Management",
+      "description": "Apply for leave, review requests and check leave balances."
+    },
+    {
+      "id": "performance",
+      "title": "Performance Management",
+      "description": "Record training, review credit and use the teacher development pilot."
+    },
+    {
+      "id": "policies",
+      "title": "Policies & Rules",
+      "description": "Set up school calendars, effective policies and staff assignments."
+    },
+    {
+      "id": "reporting",
+      "title": "Reporting",
+      "description": "Generate captured HR reports and manage report templates."
+    },
+    {
+      "id": "notification",
+      "title": "Notification",
+      "description": "Check which HR notification settings are available."
+    },
+    {
+      "id": "self-service",
+      "title": "Staff self-service",
+      "description": "Find personal attendance, leave, payslips and training in your account menu."
+    },
+    {
+      "id": "faq",
+      "title": "FAQ",
+      "description": "Resolve common access, status and setup questions."
+    }
+  ],
+  "submodules": [
+    {
+      "id": "hr-dashboard",
+      "title": "Dashboard",
+      "area": "dashboard",
+      "actions": [
+        {
+          "id": "read-hr-activity",
+          "title": "Check the HR dashboard",
+          "location": "HR › Dashboard",
+          "access": "You need HR Dashboard view access. Your scope determines which summaries appear.",
+          "steps": [
+            "Review the scope and last updated time above Workforce, Pending leave, Onboarding and Appraisals.",
+            "Change Attendance date to see that date’s breakdown and the seven-day Present trend. The other summaries continue to show current work.",
+            "Review saved payroll progress for the displayed month. Use Refresh if you need a current reading."
+          ],
+          "result": "The dashboard gives you a read-only snapshot. Take action in Staff Directory, Leave Center, Staff Onboarding or Run Payroll as appropriate.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/hr-dashboard/",
+            "docs/hr/workflows.md"
+          ],
+          "help": "If a section shows Unavailable or stale data, check its explanation. Use Refresh after a failed read. A zero count means the system returned an empty result for that scope."
+        },
+        {
+          "id": "check-school-hr-setup",
+          "title": "Check whether the school is ready to use HR",
+          "location": "HR › Dashboard",
+          "access": "Use the Check HR setup action if your account has setup access. Saving a setting requires access to its editor.",
+          "steps": [
+            "Select your academic year, then choose Check HR setup.",
+            "Start with the first unfinished step. Read the evidence for each setup check and use the available setup action to fix gaps.",
+            "Save each change before moving on. Review shifts, calendars and policies, earning components, the salary template and current PF Coverage when prompted.",
+            "Run the final readiness check and read any remaining blockers."
+          ],
+          "result": "Saved changes stay available when you return. Required checks count as complete when the school configuration passes them.",
+          "sources": [
+            "src/screens/hr/hr-dashboard/",
+            "src/screens/hr/policies/components/HRSetupReviewChecklist.tsx",
+            "docs/hr/workflows.md",
+            "src/screens/hr/setup/",
+            "e2e/fixtures/hr-setup-polish/main.tsx"
+          ],
+          "help": "Use the retry option if setup cannot load. For a missing role or editor permission, ask the school administrator. Open Run Payroll separately for month-specific readiness.",
+          "walkthrough": {
+            "image": "hr-setup-checklist.png",
+            "alt": "HR setup wizard showing the progress bar, Salary Template step, and PF Coverage marked Needs setup.",
+            "title": "Checking HR setup progress",
+            "callouts": [
+              {
+                "x": 34,
+                "y": 20,
+                "label": "The progress count shows how many setup checks are complete."
+              },
+              {
+                "x": 69,
+                "y": 34,
+                "label": "Open a step to review its prerequisites and settings."
+              },
+              {
+                "x": 80,
+                "y": 69,
+                "label": "Read the status on the incomplete setup item. Select its configuration action when you have access."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "staff-onboarding",
+      "title": "Staff Onboarding",
+      "area": "staff",
+      "actions": [
+        {
+          "id": "invite-candidate",
+          "title": "Invite a candidate to submit an application",
+          "location": "HR › Staff › Staff Onboarding",
+          "access": "HR staff with onboarding invitation access can create a link. Confirm the recipient before sending or sharing it.",
+          "steps": [
+            "Select Create invite and enter Email. Add identifying details such as the candidate’s name and Position when available.",
+            "Choose Organization / work assignment. If you choose Specific organization(s), confirm the academic year and select the intended Board–Medium–Stage entries.",
+            "Select Create link and read the delivery result. If needed, open the invitation and use Copy link to share it privately with the verified candidate."
+          ],
+          "result": "The application appears as Invitation sent. The candidate can complete the form through the invitation link.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/employee-onboarding/",
+            "docs/hr/workflows.md"
+          ],
+          "fieldGuide": {
+            "title": "Onboarding invitation fields",
+            "entries": [
+              {
+                "label": "Email",
+                "purpose": "Identifies the candidate and is the invitation recipient.",
+                "requirement": "Required",
+                "details": "Enter a valid address and verify it with the candidate."
+              },
+              {
+                "label": "Organization / work assignment",
+                "purpose": "Records where the person is expected to work.",
+                "requirement": "Required choice",
+                "details": "Choose Specific organization(s), School-wide, or Decide later. School-wide means the work is not tied to an academic organization. Review the choice during finalization."
+              },
+              {
+                "label": "Specific organization(s)",
+                "purpose": "Connects the proposed assignment to academic organizations.",
+                "requirement": "Conditional",
+                "details": "Select only when the specific-organization mode applies. Review the year and the full Board–Medium–Stage names."
+              }
+            ]
+          },
+          "help": "If the candidate’s unsubmitted link expired, use Regenerate link from the row and share the new link securely. Check the invitation status before creating a second record.",
+          "example": {
+            "title": "Invite a school-wide candidate",
+            "scenario": "The school wants a candidate to apply for a school-wide office role.",
+            "steps": [
+              "Select Create invite and use the fictional address candidate@example.com for the example.",
+              "Enter Office Assistant as Position and choose School-wide.",
+              "Choose Create link and check the message for the email outcome."
+            ],
+            "result": "The invitation is available in Staff Onboarding as Invitation sent."
+          }
+        },
+        {
+          "id": "complete-application",
+          "title": "Complete the candidate application",
+          "location": "Candidate’s private onboarding link",
+          "access": "Use the invitation sent by the school.",
+          "steps": [
+            "Open the invitation and review the role and work assignment on the form.",
+            "Complete the required personal details. If you enter a family member, include the name. For a work history entry, include the organization, designation and start date.",
+            "Upload your resume and photo. Complete any validation shown by the form, check your information and submit."
+          ],
+          "result": "The application appears as Applied for HR review.",
+          "sources": [
+            "src/screens/hr/employee-onboarding/",
+            "src/redux/hr/employeeOnboardingApi.ts",
+            "docs/hr/workflows.md",
+            "src/screens/public/employee-application/"
+          ],
+          "help": "If the application link has expired and you have yet to submit, ask HR to regenerate it. Share your documents through the school’s approved application process."
+        },
+        {
+          "id": "review-application",
+          "title": "Track and update an onboarding application",
+          "location": "HR › Staff › Staff Onboarding",
+          "access": "Viewing, changing status and finalizing an application require their respective HR permissions.",
+          "steps": [
+            "Find the candidate in Staff Onboarding and open the application.",
+            "Review application details, attachments, the current status and the work assignment.",
+            "Use the status selector to record the next available stage when the school has made its decision. Use Finalize for the separate staff-creation workflow."
+          ],
+          "result": "The application list shows the saved status. Finalized, Rejected and Withdrawn applications are terminal.",
+          "sources": [
+            "src/screens/hr/employee-onboarding/index.tsx",
+            "src/screens/hr/employee-onboarding/status.ts",
+            "docs/hr/workflows.md"
+          ],
+          "statusGuide": {
+            "title": "Application status and next steps",
+            "entries": [
+              {
+                "label": "Invitation sent",
+                "meaning": "HR created a link and the candidate has yet to submit.",
+                "next": "Wait for submission. If the unsubmitted link expired, use Regenerate link."
+              },
+              {
+                "label": "Applied",
+                "meaning": "The candidate submitted the form.",
+                "next": "Review the application and its documents."
+              },
+              {
+                "label": "Screening",
+                "meaning": "HR moved the application into screening.",
+                "next": "Complete the school’s checks and record the next decision."
+              },
+              {
+                "label": "Interviewing",
+                "meaning": "HR moved the application into interviews.",
+                "next": "Record the next status after the interview decision."
+              },
+              {
+                "label": "Offered",
+                "meaning": "HR recorded the offer stage.",
+                "next": "Confirm the school has the candidate’s response before completing onboarding."
+              },
+              {
+                "label": "Ready for onboarding",
+                "meaning": "HR marked the application ready for staff creation.",
+                "next": "Use Finalize if you have access and can verify the assignment and salary setup."
+              },
+              {
+                "label": "Finalized",
+                "meaning": "The staff record was created.",
+                "next": "Find the inactive record in Staff Directory and review activation separately."
+              },
+              {
+                "label": "Rejected",
+                "meaning": "HR closed the application as rejected.",
+                "next": "Leave the record as-is. The status selector is disabled."
+              },
+              {
+                "label": "Withdrawn",
+                "meaning": "The application was closed as withdrawn.",
+                "next": "Leave the record as-is. The status selector is disabled."
+              }
+            ]
+          }
+        },
+        {
+          "id": "finalize-staff",
+          "title": "Finalize the application into a staff record",
+          "location": "HR › Staff › Staff Onboarding › candidate › Finalize",
+          "access": "You need permission to view and finalize this application. Academic access, salary and statutory writes have separate grants.",
+          "steps": [
+            "Open a submitted application and choose Finalize.",
+            "In Review, confirm the work assignment against the current organization list. In Staff Fields, verify the required details, including Category and Family Caste, and select the approved Role for the Staff Group.",
+            "For teaching staff, review Academic Permission separately. Select only the academic organizations the new hire should access.",
+            "In Salary and Confirm, choose the template and amount, complete statutory choices and review the salary preview.",
+            "Open Final Review, correct any listed requirements, then select Finalize. Wait for confirmation before leaving the page."
+          ],
+          "result": "The application becomes Finalized and the school gets an inactive staff record with the saved onboarding details.",
+          "sources": [
+            "src/screens/hr/employee-onboarding/finalize-page.tsx",
+            "src/screens/hr/employee-onboarding/finalize-workflow.tsx",
+            "src/screens/hr/employee-onboarding/status.ts",
+            "docs/hr/workflows.md"
+          ],
+          "fieldGuide": {
+            "title": "Decisions in Finalize",
+            "entries": [
+              {
+                "label": "Organization / work assignment",
+                "purpose": "Records the staff member’s intended work.",
+                "requirement": "Required confirmation",
+                "details": "Verify the year and organization choices again if the list fails or the available choices change."
+              },
+              {
+                "label": "Role",
+                "purpose": "Sets the staff account’s available actions.",
+                "requirement": "Required",
+                "details": "Choose an approved Employee-audience role compatible with the Staff Group. Use Refresh roles after an authorized Security update."
+              },
+              {
+                "label": "Academic Permission",
+                "purpose": "Controls which academic organizations the staff account can access.",
+                "requirement": "Conditional",
+                "details": "Complete for teaching staff. Confirm access separately from the work assignment."
+              },
+              {
+                "label": "Salary preview",
+                "purpose": "Shows the current result of the entered salary and statutory choices.",
+                "requirement": "Required",
+                "details": "Generate a fresh preview after edits or refreshed setup choices."
+              }
+            ]
+          },
+          "help": "Use Retry roles for a failed role list. If no active salary template exists, an authorized manager can create a template. Keep the finalization page open, then return and use Refresh setup."
+        }
+      ]
+    },
+    {
+      "id": "staff-directory",
+      "title": "Staff Directory",
+      "area": "staff",
+      "actions": [
+        {
+          "id": "find-staff",
+          "title": "Find a staff record and review its profile",
+          "location": "HR › Staff › Staff Directory",
+          "access": "You need access to this HR screen and the staff members in your assigned scope. Write actions require their own permissions.",
+          "steps": [
+            "Use table search for a name or Staff Code. Narrow results by Organization, Group or Status as needed.",
+            "Open the staff name. Use the profile’s tabs for general information, attendance, leave, work schedule, compensation or documents where available.",
+            "Check the staff name and document type before downloading a file. Keep staff files in the school’s approved storage."
+          ],
+          "result": "You see the accessible staff profile and the details allowed by your role.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/employee/employee.tsx",
+            "src/screens/hr/employee/employee-view.tsx",
+            "src/screens/hr/employee/employee-dashboard.tsx",
+            "docs/hr/workflows.md"
+          ],
+          "help": "An empty list can reflect your scope or filters. Clear filters and check the academic year. Ask the school administrator if a specific staff member should be visible."
+        },
+        {
+          "id": "add-staff",
+          "title": "Add a staff record from Staff Directory",
+          "location": "HR › Staff › Staff Directory",
+          "access": "You need Staff Directory Add access. Payroll, statutory setup and access assignment have separate controls.",
+          "steps": [
+            "Choose Add Staff and complete the required Personal Information. Add a profile photo if one is available.",
+            "Use Save & Next to create the profile and continue through the remaining applicable sections.",
+            "Review the Staff Group and Role, and complete additional details, work schedule or payroll information permitted for your account.",
+            "Return to the directory, find the new Staff Code and check the profile before the separate activation step."
+          ],
+          "result": "The directory shows the saved staff record. School policy inheritance applies unless an authorized user records a specific assignment.",
+          "sources": [
+            "src/screens/hr/employee/employee.tsx",
+            "src/screens/hr/employee/employee-form.tsx",
+            "docs/hr/workflows.md"
+          ],
+          "fieldGuide": {
+            "title": "Direct staff entry fields",
+            "entries": [
+              {
+                "label": "Staff Group",
+                "purpose": "Classifies the staff member as teaching or non-teaching.",
+                "requirement": "Required",
+                "details": "Choose the correct group before selecting the role. A changed group can clear an incompatible role."
+              },
+              {
+                "label": "Role",
+                "purpose": "Defines access available to the staff account.",
+                "requirement": "Required",
+                "details": "Choose a role available for that Staff Group."
+              },
+              {
+                "label": "Profile photo",
+                "purpose": "Adds a photo to the profile.",
+                "requirement": "Optional",
+                "details": "The Staff Directory form accepts a photo up to 3 MB. An invited candidate’s application has separate upload requirements."
+              },
+              {
+                "label": "Work Shift",
+                "purpose": "Sets working hours when a defined shift applies.",
+                "requirement": "Conditional",
+                "details": "Choose an available active shift, or schedule a change in Work Schedule when authorized."
+              }
+            ]
+          },
+          "help": "A failed save keeps the current step and its details. Fix the indicated fields before retrying and check the directory before creating another record."
+        },
+        {
+          "id": "update-staff-status",
+          "title": "Change a staff member’s employment status",
+          "location": "HR › Staff › Staff Directory › staff row",
+          "access": "You need the staff status action for the selected record.",
+          "steps": [
+            "Open the staff row’s Change Status action. Check the current status and select the intended status.",
+            "Enter the required remarks. For Left or Retired, check the Library clearance information if it appears and coordinate returns with Library staff.",
+            "Confirm the change. Reopen the row to verify its saved status."
+          ],
+          "result": "The saved employment status is visible in the directory and can affect attendance and payroll eligibility.",
+          "sources": [
+            "src/screens/hr/employee/employee.tsx",
+            "src/screens/hr/employee/chnage-status-form.tsx",
+            "src/screens/hr/employee/employee-status-display.ts",
+            "src/screens/hr/employee/StaffLibraryClearanceNotice.tsx",
+            "docs/hr/workflows.md"
+          ],
+          "help": "If the status change is blocked, read the readiness and validation message. Ask the owning HR, payroll or Library operator to resolve any prerequisite."
+        },
+        {
+          "id": "maintain-work-schedule",
+          "title": "Schedule a staff work shift change",
+          "location": "HR › Staff › Staff Directory › Staff Profile › Work Schedule",
+          "access": "You need access to the profile and permission to manage the staff member’s schedule.",
+          "steps": [
+            "Open Work Schedule and review the current shift and any upcoming assignment.",
+            "Choose the action to schedule a change, select an active work shift and choose today or a future effective date.",
+            "Review the effective date and save. Check the current and upcoming assignments after saving."
+          ],
+          "result": "The staff member receives the scheduled shift at the effective date. Authorized staff can change or cancel a future assignment.",
+          "sources": [
+            "src/screens/hr/employee/work-schedule.tsx",
+            "docs/hr/routes.md",
+            "docs/hr/workflows.md"
+          ],
+          "help": "If the new hours require changing an assigned definition, create a new definition under Work Shifts and assign it from the appropriate date."
+        },
+        {
+          "id": "record-service-milestone",
+          "title": "Record a service book milestone",
+          "location": "HR › Staff › Staff Directory › Staff Profile › Service Book",
+          "access": "Use the Service Book actions available to authorized staff for that profile.",
+          "steps": [
+            "Open Service Book and review the chronology. Choose the action for the school’s appointment, probation, posting, terms, exit, handover or issued-document milestone.",
+            "Enter the applicable dates and details. If a signed scan is needed, upload it in Staff Documents first and select its record and version in the milestone.",
+            "For confidential material held elsewhere or a missing scan, enter an appropriate paper reference. Review and save the milestone.",
+            "If the latest entry needs a correction, use Correct and provide the reason."
+          ],
+          "result": "The milestone appears in the chronology. A correction preserves the previous entry. Keep the signed paper service book as the school’s official record.",
+          "sources": [
+            "src/screens/hr/employee/staff-service-book.tsx",
+            "src/screens/hr/employee/staff-service-milestone-dialog.tsx",
+            "docs/hr/workflows.md"
+          ],
+          "help": "Use Probation decisions from Staff Directory to review recorded due dates in your scope."
+        }
+      ]
+    },
+    {
+      "id": "staff-i-cards",
+      "title": "I-card",
+      "area": "staff",
+      "actions": [
+        {
+          "id": "prepare-staff-cards",
+          "title": "Design and export staff I-Cards",
+          "location": "HR › Staff › I-card",
+          "access": "Use the available actions for staff card templates and PDF export. Select only the staff records you are allowed to use.",
+          "steps": [
+            "Open I-card and create or edit the intended template. In Designer, review the School, Layout, Elements and Print tabs, including card dimensions and print layout.",
+            "Use Employee to select the cardholders. Return to Designer and choose a Preview person to inspect the details or edit the selected photo copy.",
+            "Open Review/Export and inspect both sides, available data and print arrangement. Correct geometry or selection errors before saving or exporting.",
+            "Export the PDF and check it before printing through your school’s approved process."
+          ],
+          "result": "The PDF contains the selected cards. Printing and handing out the cards are separate school tasks.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/i-card/",
+            "docs/hr/workflows.md"
+          ],
+          "help": "Changing organization clears selected staff. If the global academic year changes while editing, restore the original year before saving, or discard the draft and start in the correct year."
+        }
+      ]
+    },
+    {
+      "id": "staff-document-types",
+      "title": "Document Types",
+      "area": "staff",
+      "folder": "Settings",
+      "actions": [
+        {
+          "id": "set-staff-document-type",
+          "title": "Set the upload rules for a staff document type",
+          "location": "HR › Staff › Settings › Document Types",
+          "access": "You need the applicable Document Types add/edit access. Delete requires its own permission.",
+          "steps": [
+            "Open Document Types. Use the add action to create a type or open an existing type to edit.",
+            "Enter Document Name and Document Size (MB), then select Accepted Format.",
+            "Save and verify the listed name, size and formats. Use Staff Documents in the staff profile to upload actual employee files."
+          ],
+          "result": "Staff uploading that type can see the configured format and size requirements.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/setting/index.tsx",
+            "docs/hr/workflows.md"
+          ],
+          "fieldGuide": {
+            "title": "Document type settings",
+            "entries": [
+              {
+                "label": "Document Name",
+                "purpose": "Names the upload category.",
+                "requirement": "Required",
+                "details": "Use the label staff should look for in the profile."
+              },
+              {
+                "label": "Document Size (MB)",
+                "purpose": "Sets the file-size limit for the document type.",
+                "requirement": "Required",
+                "details": "Enter the number in megabytes."
+              },
+              {
+                "label": "Accepted Format",
+                "purpose": "Lists the allowed file formats.",
+                "requirement": "Required",
+                "details": "Select the formats the school accepts for this category."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "payroll-overview",
+      "title": "Overview",
+      "area": "payroll",
+      "actions": [
+        {
+          "id": "choose-payroll-workspace",
+          "title": "Review progress for a payroll month",
+          "location": "HR › Payroll Management › Overview",
+          "access": "You need Payroll Overview access. Opening other payroll screens or actions depends on your grants.",
+          "steps": [
+            "Confirm the academic year and select the payroll month.",
+            "Review the saved progress and readiness messages for the month. Use the available link to Run Payroll for calculations and review, or to the payroll documents for issued records.",
+            "Return to Overview or refresh it after work in another payroll screen."
+          ],
+          "result": "You can see the saved status and choose the next workspace for the selected month.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/payroll/dashboard/",
+            "docs/hr/workflows.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "payroll-run",
+      "title": "Run Payroll",
+      "area": "payroll",
+      "actions": [
+        {
+          "id": "calculate-and-review-payroll",
+          "title": "Generate payroll and review staff rows",
+          "location": "HR › Payroll Management › Run Payroll",
+          "access": "You need Run Payroll view access and the action permission to generate and mark rows reviewed. The selected month and academic year determine the worklist.",
+          "steps": [
+            "Choose Payroll month. Open Payroll checks and review attendance, salary setup, policy and registration blockers.",
+            "Use Generate payroll if there is no saved run. Use Recalculate payroll when inputs changed or a saved result is stale.",
+            "Review payable days, earnings, deductions, net pay and Issues for each staff member you intend to process.",
+            "Resolve blocking issues in the owning screen and recalculate. Select the eligible rows you checked and choose Mark Reviewed. Select all selects eligible rows on the current page."
+          ],
+          "result": "The register shows the saved review markers for those rows. Reviewed rows can move to the configured approval or locking procedure.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/payroll/run-payroll/",
+            "docs/hr/workflows.md"
+          ],
+          "statusGuide": {
+            "title": "Register status and next steps",
+            "entries": [
+              {
+                "label": "Needs review",
+                "meaning": "The row needs a review of its current calculation.",
+                "next": "Check the evidence and Issues. Resolve blockers and recalculate before marking the row reviewed."
+              },
+              {
+                "label": "Reviewed",
+                "meaning": "HR recorded a review for the current calculation.",
+                "next": "Use the next action the school has configured."
+              },
+              {
+                "label": "Awaiting section review",
+                "meaning": "The row is in a section review batch.",
+                "next": "Review the decision under Section review batches."
+              },
+              {
+                "label": "Pending finalization",
+                "meaning": "HR sent the row in a payroll approval batch.",
+                "next": "Ask the designated approver to review the batch. Check the batch before submitting any replacement."
+              },
+              {
+                "label": "Finalized",
+                "meaning": "Payroll is locked for the staff member.",
+                "next": "Use Monthly Payslips for the issued document and payment status."
+              },
+              {
+                "label": "Partially finalized",
+                "meaning": "The month has finalized staff and staff still pending.",
+                "next": "Work through the remaining rows and their blockers in Run Payroll."
+              }
+            ]
+          },
+          "help": "An Attendance missing issue blocks review. Record the required attendance and recalculate. If a review saved but the reload failed, use Reload rows before trying to mark the same rows again.",
+          "example": {
+            "title": "Resolve missing attendance before review",
+            "scenario": "A fictional staff member named Sample Staff has Attendance missing for the selected payroll month.",
+            "steps": [
+              "Open Payroll checks and verify the affected month and staff row.",
+              "Have an authorized attendance operator complete the missing date in Mark Attendance.",
+              "Return to the same month, use Recalculate payroll, inspect the updated row and choose Mark Reviewed when it is eligible."
+            ],
+            "result": "The register shows the updated calculation and the saved review if all blockers clear."
+          }
+        },
+        {
+          "id": "approve-or-lock-payroll",
+          "title": "Finalize reviewed payroll through the school’s workflow",
+          "location": "HR › Payroll Management › Run Payroll",
+          "access": "HR needs the action grants to submit or lock payroll. Only eligible reviewers or approvers can decide assigned batches.",
+          "steps": [
+            "Confirm the reviewed rows, the payroll month and the approval mode your school uses.",
+            "For payroll approval, use Send for approval. The designated approver opens Approval batches, reviews the exact staff and amounts, then uses the available confirmation or return action.",
+            "For section review, use Send for section review and review Section review batches. The section reviewer can mark the batch reviewed or return it with a reason.",
+            "Where HR locking applies, select eligible reviewed rows and use Lock Reviewed. Read each blocker before confirming. If you have authority to override an outstanding or returned section review, enter the required reason.",
+            "Check the finalized staff count and investigate any rows still pending. Open Monthly Payslips to confirm the issued documents for successful rows."
+          ],
+          "result": "Successful finalization locks the affected staff payroll and issues their documents. A batch with stale evidence returns for fresh HR review.",
+          "sources": [
+            "src/screens/hr/payroll/run-payroll/runPayroll.tsx",
+            "src/screens/hr/payroll/run-payroll/payroll-approval-panel.tsx",
+            "src/screens/hr/payroll/setting/payroll-approval-workflow.tsx",
+            "docs/hr/workflows.md"
+          ],
+          "statusGuide": {
+            "title": "Approval batch status and next steps",
+            "entries": [
+              {
+                "label": "Pending finalization",
+                "meaning": "The named approver can review the whole payroll batch.",
+                "next": "Check the exact staff and amounts. Confirm or return the batch using the permitted action."
+              },
+              {
+                "label": "Awaiting section review",
+                "meaning": "The assigned section still has a review decision to make.",
+                "next": "Open the batch and record the decision when authorized."
+              },
+              {
+                "label": "Returned",
+                "meaning": "The batch returned to HR after a review decision or an evidence change.",
+                "next": "Read the decision, correct or recalculate what changed, and submit eligible staff again."
+              },
+              {
+                "label": "Withdrawn",
+                "meaning": "The submitted batch was withdrawn.",
+                "next": "Check the current register and submit a new selection only when needed."
+              },
+              {
+                "label": "Finalized",
+                "meaning": "The payroll approval batch completed.",
+                "next": "Use Monthly Payslips for those staff."
+              }
+            ]
+          },
+          "help": "Review the batch after any interrupted request. When approval is paused, new submissions and finalization are unavailable. Existing pending batches can still be returned or withdrawn by authorized staff."
+        },
+        {
+          "id": "review-month-adjustments",
+          "title": "Review one-time pay changes and payroll evidence",
+          "location": "HR › Payroll Management › Run Payroll",
+          "access": "You need Run Payroll access. Adjustment writes and the school-wide Payroll activity have separate grants.",
+          "steps": [
+            "Open the selected month and select the affected staff member in the Payroll Register.",
+            "Open the staff details and review the earning, deduction and payable-day breakdown. Use the available adjustments action for this month if you have the required grant.",
+            "Check the selected staff member and month, enter the approved adjustment details, then save. Recalculate payroll and review the result when the change makes the preview stale.",
+            "Use Payroll activity, if available, to review recorded review, unreview and lock events for the period."
+          ],
+          "result": "You can verify how the one-time adjustment affects the current calculation before approval or locking.",
+          "sources": [
+            "src/screens/hr/payroll/run-payroll/",
+            "docs/hr/workflows.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "staff-salaries",
+      "title": "Staff Salaries",
+      "area": "payroll",
+      "actions": [
+        {
+          "id": "set-up-recurring-salary",
+          "title": "Set up or revise a staff member’s recurring salary",
+          "location": "HR › Payroll Management › Staff Salaries › staff row",
+          "access": "You need staff salary access and authorization to manage compensation. PF and ESIC actions have additional grants.",
+          "steps": [
+            "Find the staff member and open the salary editor. In Salary Details, review the template, the amount basis, the monthly amount and when the revision should take effect.",
+            "In Statutory Setup, check the staff member’s applicable PF and ESIC status and required details.",
+            "In Review & Save, choose Preview salary. Review estimated monthly earnings, staff deductions, employer contributions and net salary, along with any blockers.",
+            "After any change, preview again. When the current preview passes, select Save salary and check the saved revision and its effective period."
+          ],
+          "result": "The recurring salary change appears in salary history. Actual payroll still uses the month’s attendance, policies and approved adjustments.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/payroll/structure/",
+            "docs/hr/workflows.md"
+          ],
+          "fieldGuide": {
+            "title": "Recurring salary inputs",
+            "entries": [
+              {
+                "label": "Monthly salary",
+                "purpose": "Uses the quoted monthly salary as the starting amount.",
+                "requirement": "Required choice",
+                "details": "Choose the basis on the approved terms. Review the preview for the resulting earnings and net pay."
+              },
+              {
+                "label": "Monthly cost to school (CTC)",
+                "purpose": "Uses the school’s monthly cost as the starting amount.",
+                "requirement": "Required choice",
+                "details": "Choose this when the approved quote is the school’s cost."
+              },
+              {
+                "label": "Monthly amount",
+                "purpose": "Records the amount of the approved salary or CTC.",
+                "requirement": "Required",
+                "details": "Enter the monthly value, including any approved paise."
+              },
+              {
+                "label": "Effective period",
+                "purpose": "Determines when the new revision applies.",
+                "requirement": "Required",
+                "details": "Use the approved start period and review scheduled changes before saving."
+              },
+              {
+                "label": "Customization reason",
+                "purpose": "Explains an allowed departure from the selected template.",
+                "requirement": "Conditional",
+                "details": "Enter a reason when the editor requests one."
+              }
+            ]
+          },
+          "help": "Record a pay change for a single payroll month in Run Payroll. When a new template or statutory setting changes the salary inputs, generate a current preview before saving."
+        }
+      ]
+    },
+    {
+      "id": "monthly-payslips",
+      "title": "Monthly Payslips",
+      "area": "payroll",
+      "folder": "Payslips & Reports",
+      "actions": [
+        {
+          "id": "find-issued-payslip",
+          "title": "View, print or download an issued payslip",
+          "location": "HR › Payroll Management › Payslips & Reports › Monthly Payslips",
+          "access": "You need Monthly Payslips view access and scope for the selected staff member.",
+          "steps": [
+            "Select Staff member and the intended month.",
+            "Read the availability message. If payroll still needs preparation, review or finalization, check the month in Run Payroll.",
+            "When the issued version is available, inspect the PDF and the current revision. Choose Download or Print after the document is ready.",
+            "Open the document history when you need to inspect a prior revision."
+          ],
+          "result": "The printed or downloaded official PDF uses the stored document for the selected staff member, month and revision.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/payroll/salarySlip-generate/salarySlipGenerate.tsx",
+            "src/screens/hr/payroll/salarySlip-generate/payslip-availability-notice.tsx",
+            "docs/hr/workflows.md"
+          ],
+          "statusGuide": {
+            "title": "Issued document and payment status",
+            "entries": [
+              {
+                "label": "Finalized, unpaid",
+                "meaning": "Payroll was finalized and payment has yet to be recorded.",
+                "next": "Confirm actual payment using the school’s records before recording it, or start an authorized correction if payroll is wrong."
+              },
+              {
+                "label": "Paid",
+                "meaning": "The school recorded payment for the finalized payroll.",
+                "next": "Leave the payment record in place. Use the later-payroll settlement procedure for an eligible correction."
+              },
+              {
+                "label": "Replaced",
+                "meaning": "You are viewing an older retained revision.",
+                "next": "Switch to the current revision for payment, correction or sending."
+              }
+            ]
+          },
+          "help": "If the PDF fails to load, use Retry and wait for it to render before printing. Store downloaded payslips in the approved staff records location."
+        },
+        {
+          "id": "record-payment-or-send-payslip",
+          "title": "Record payment or send the current payslip",
+          "location": "HR › Payroll Management › Payslips & Reports › Monthly Payslips",
+          "access": "Use only the actions shown for your account and the current revision. Changing account email requires both Staff Edit and Identity Users update access.",
+          "steps": [
+            "Select the staff member, month and current document. Confirm the payment status, revision and recorded recipient.",
+            "For an actual payment, choose Record payment and verify the payment date and reference before submitting.",
+            "For email, use Send or Resend after verifying the recipient. If needed and authorized, open Change account email, enter the verified address and reason, then confirm.",
+            "Review delivery history after sending. If a request was interrupted, check the current status before starting a new attempt."
+          ],
+          "result": "Payment details are recorded separately from the PDF. Delivery history records the outcome of each requested attempt.",
+          "sources": [
+            "src/screens/hr/payroll/salarySlip-generate/salarySlipGenerate.tsx",
+            "src/screens/hr/payroll/salarySlip-generate/payslip-document-action-dialog.tsx",
+            "src/screens/hr/employee/employee-account-email-action.tsx",
+            "docs/hr/workflows.md"
+          ],
+          "statusGuide": {
+            "title": "Email delivery outcomes",
+            "entries": [
+              {
+                "label": "Queued",
+                "meaning": "The send request is waiting to run.",
+                "next": "Check history for the outcome before requesting another send."
+              },
+              {
+                "label": "Sending",
+                "meaning": "The application is processing the send.",
+                "next": "Wait for the attempt to finish."
+              },
+              {
+                "label": "Accepted by email provider",
+                "meaning": "The provider accepted the message for delivery.",
+                "next": "Check delivery history or ask the staff member to confirm receipt when needed."
+              },
+              {
+                "label": "Failed",
+                "meaning": "The send attempt failed.",
+                "next": "Review the recorded issue and verify the address before an authorized resend."
+              },
+              {
+                "label": "Send outcome unknown",
+                "meaning": "The system could not confirm the outcome.",
+                "next": "Check with the recipient and review history before sending another copy."
+              },
+              {
+                "label": "Document replaced",
+                "meaning": "This send attempt is associated with a revision that has been replaced.",
+                "next": "Select the current revision and verify the recorded recipient before sending."
+              }
+            ]
+          }
+        },
+        {
+          "id": "correct-issued-payroll",
+          "title": "Correct payroll after a payslip has been issued",
+          "location": "HR › Payroll Management › Payslips & Reports › Monthly Payslips",
+          "access": "You need access to the current payslip and the applicable payroll correction, review or lock permissions.",
+          "steps": [
+            "Open the current document and choose Correct payroll. Enter the reason and review the recorded attendance and times.",
+            "Make the permitted correction and use Recalculate to compare issued and proposed amounts. Review the result again after any further edit.",
+            "For unpaid payroll, use the permitted review and Reissue payslip actions when the calculation is ready.",
+            "For paid payroll, select a later unlocked settlement month and calculate its payroll. Apply the reviewed settlement where permitted, then recalculate, review and lock the target payroll."
+          ],
+          "result": "An unpaid reissue creates a new revision and retains prior evidence. A paid correction preserves the original document and applies eligible differences through the later payroll.",
+          "sources": [
+            "src/screens/hr/payroll/salarySlip-generate/payslip-correction-dialog.tsx",
+            "src/screens/hr/payroll/salarySlip-generate/payslip-settlement-controls.tsx",
+            "docs/hr/workflows.md"
+          ],
+          "help": "Use Retry if current history could not load. If a correction is pending, resolve it or cancel the correction through the available action before recording payment."
+        }
+      ]
+    },
+    {
+      "id": "employee-statements",
+      "title": "Employee Statements",
+      "area": "payroll",
+      "folder": "Payslips & Reports",
+      "actions": [
+        {
+          "id": "open-staff-statement",
+          "title": "Review a salary statement for one staff member",
+          "location": "HR › Payroll Management › Payslips & Reports › Employee Statements",
+          "access": "You need access to Monthly Payslips and HR Reports, with scope for the selected staff member.",
+          "steps": [
+            "Select the staff member and the reporting period. Check that the period covers issued payroll.",
+            "Review the issued amounts and the employee shown on the statement.",
+            "Use the available export controls for the required records and keep the output private."
+          ],
+          "result": "The statement shows issued payroll for the selected employee and period.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/payroll/salarySlip-generate/salary-documents-workspace.tsx",
+            "docs/hr/workflows.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "school-payroll-register",
+      "title": "School Payroll Register",
+      "area": "payroll",
+      "folder": "Payslips & Reports",
+      "actions": [
+        {
+          "id": "review-issued-register",
+          "title": "Review issued payroll for the school",
+          "location": "HR › Payroll Management › Payslips & Reports › School Payroll Register",
+          "access": "You need Monthly Payslips and HR Reports access. The results follow your staff scope.",
+          "steps": [
+            "Select the intended period. Use the available organization, staff and table filters to narrow the register.",
+            "Check the issued payroll records for the selected period and scope.",
+            "Export only the authorized results you need and save them in the school’s approved payroll location."
+          ],
+          "result": "The register lists issued payroll. Use Run Payroll to investigate staff still awaiting review or finalization.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/payroll/salarySlip-generate/salary-documents-workspace.tsx",
+            "docs/hr/workflows.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "salary-templates",
+      "title": "Salary Templates",
+      "area": "payroll",
+      "folder": "Settings",
+      "actions": [
+        {
+          "id": "configure-salary-template",
+          "title": "Create or update a salary template",
+          "location": "HR › Payroll Management › Settings › Salary Templates",
+          "access": "You need salary template Add or Edit access. Component and statutory setup permissions are separate.",
+          "steps": [
+            "Choose Create Template or open an editable template. In Basic Information, identify the template and choose the default Monthly salary or Monthly cost to school (CTC) basis.",
+            "Use Add Earning and Add Deduction for the applicable components. Review their calculation bases and any statutory dependency the form identifies.",
+            "Run the sample preview, review the basis and result, then use Create Template or Save Changes.",
+            "Review the saved template and its availability before selecting it for a staff salary."
+          ],
+          "result": "The template provides reusable defaults for future salary setup. Existing staff revisions remain effective until changed in Staff Salaries.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/payroll/setting/salary-templates.tsx",
+            "src/screens/hr/payroll/setting/salary-template-editor.tsx",
+            "docs/hr/workflows.md"
+          ],
+          "help": "If a component is missing, authorized staff can open its setup in a new tab and return to the draft. Reopen the picker to refresh the choices and generate a fresh preview."
+        }
+      ]
+    },
+    {
+      "id": "earning-components",
+      "title": "Earning Components",
+      "area": "payroll",
+      "folder": "Settings",
+      "actions": [
+        {
+          "id": "configure-component",
+          "title": "Define a reusable payroll component",
+          "location": "HR › Payroll Management › Settings › Earning Components",
+          "access": "You need the component’s View and Add grants to add or edit it. Deleting has a separate grant.",
+          "steps": [
+            "Use the add action for a new component or open a listed component to edit.",
+            "Enter the approved component details and review the calculation method. Review the allowed calculation base for a percentage. Earning dependencies must be valid, and Gross Salary is available where the calculation supports it.",
+            "Save. Read any impact confirmation, then check the saved component before using it in salary templates."
+          ],
+          "result": "The component becomes available as a choice for earnings when eligible.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/payroll/setting/earning-component.tsx",
+            "docs/hr/workflows.md"
+          ],
+          "help": "If the list of calculation bases fails, use Retry. Review the chosen base before saving."
+        }
+      ]
+    },
+    {
+      "id": "deduction-components",
+      "title": "Deduction Components",
+      "area": "payroll",
+      "folder": "Settings",
+      "actions": [
+        {
+          "id": "configure-component",
+          "title": "Define a reusable payroll component",
+          "location": "HR › Payroll Management › Settings › Deduction Components",
+          "access": "You need the component’s View and Add grants to add or edit it. Deleting has a separate grant.",
+          "steps": [
+            "Use the add action for a new component or open a listed component to edit.",
+            "Enter the approved component details and review the calculation method. Review the deduction’s calculation type and base. Check any impact notice before applying a change.",
+            "Save. Read any impact confirmation, then check the saved component before using it in salary templates."
+          ],
+          "result": "The component becomes available as a choice for deductions when eligible.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/payroll/setting/deduction-component.tsx",
+            "docs/hr/workflows.md"
+          ],
+          "help": "If the list of calculation bases fails, use Retry. Review the chosen base before saving."
+        }
+      ]
+    },
+    {
+      "id": "pf-rule",
+      "title": "PF Rule",
+      "area": "payroll",
+      "folder": "Settings",
+      "actions": [
+        {
+          "id": "review-pf-settings",
+          "title": "Review PF rules and school coverage",
+          "location": "HR › Payroll Management › Settings › PF Rule",
+          "access": "You need the applicable PF Rule view or write access. Use the school’s approved coverage and contribution decisions.",
+          "steps": [
+            "Review the effective date, staff and employer percentages, Contribution basis and Wage ceiling on the relevant rule.",
+            "To configure school coverage where authorized, open Configure PF Coverage, choose PF coverage effective month and School PF coverage, and enter any required establishment details.",
+            "Save and verify the effective month. Review the assigned staff salary if Run Payroll reports a missing PF wage basis."
+          ],
+          "result": "The saved rules and coverage are available to payroll for their effective periods.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/payroll/setting/pf.tsx",
+            "src/screens/hr/payroll/setting/pf-coverage-settings.tsx",
+            "docs/hr/workflows.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "professional-tax",
+      "title": "Professional tax",
+      "area": "payroll",
+      "folder": "Settings",
+      "actions": [
+        {
+          "id": "review-tax-range",
+          "title": "Review or update a Professional tax range",
+          "location": "HR › Payroll Management › Settings › Professional tax",
+          "access": "You need Professional tax access and permission to create or update ranges. Use the school’s approved local setup.",
+          "steps": [
+            "Open a listed range or choose Add Tax Range.",
+            "Review Jurisdiction, Effective from, Effective to, From salary, To salary and Tax amount. Check Active rule and the employment cessation month setting against the approved rule.",
+            "Save and confirm the displayed dates and amounts. Read any validation error before retrying."
+          ],
+          "result": "The saved rule applies according to the configured jurisdiction, effective period and salary range.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/payroll/setting/professional-tax.tsx",
+            "docs/hr/workflows.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "statutory-schemes",
+      "title": "Statutory Schemes",
+      "area": "payroll",
+      "folder": "Settings",
+      "actions": [
+        {
+          "id": "review-esic-settings",
+          "title": "Review ESIC school settings and policy versions",
+          "location": "HR › Payroll Management › Settings › Statutory Schemes",
+          "access": "You need Statutory Schemes view access. Policy creation, activation and calculation settings require the applicable grants and school-wide scope.",
+          "steps": [
+            "Open School settings to review ESIC coverage, the ESIC registration number and the effective dates that apply to your school.",
+            "Open ESIC Policies to inspect the effective policy version. Use the configured school defaults or eligible staff assignments when setting up salaries.",
+            "If you need to change the rule, use the authorized policy-version action and check its effective date. For archive, review dependent assignments and follow the displayed guidance before confirming."
+          ],
+          "result": "The payroll calculation can resolve the configured ESIC policy and staff enrollment for the selected month.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/payroll/setting/esi-statutory-settings.tsx",
+            "src/screens/hr/payroll/setting/esi-policies.tsx",
+            "src/screens/hr/payroll/setting/esi-policy-archive-dialog.tsx",
+            "docs/hr/workflows.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "payroll-approval-workflow",
+      "title": "Approval Workflow",
+      "area": "payroll",
+      "folder": "Settings",
+      "actions": [
+        {
+          "id": "set-payroll-approvers",
+          "title": "Configure payroll approval or section review",
+          "location": "HR › Payroll Management › Settings › Approval Workflow",
+          "access": "You need Run Payroll view and Manage Workflow grants with school-wide scope.",
+          "steps": [
+            "Open Approval Workflow and review the school’s current workflow and availability.",
+            "For final approval, choose the school’s designated approver using the eligible list. For section review, choose an eligible review role for each applicable school section and check the reviewer list.",
+            "Save or apply the available workflow action. Review pending batches and any pause or resume guidance before changing a workflow in use."
+          ],
+          "result": "Run Payroll uses the saved school workflow to show the appropriate review, approval and lock actions.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/payroll/setting/payroll-approval-workflow.tsx",
+            "src/screens/hr/payroll/setting/payroll-section-review-settings.tsx",
+            "docs/hr/workflows.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "payroll-document-settings",
+      "title": "Payslip & statement settings",
+      "area": "payroll",
+      "folder": "Settings",
+      "actions": [
+        {
+          "id": "update-document-identity",
+          "title": "Review school details and payslip delivery settings",
+          "location": "HR › Payroll Management › Settings › Payslip & statement settings",
+          "access": "You need Payslip view access for the settings route. Editing requires the Payslip write grant and school-wide scope.",
+          "steps": [
+            "Review the school name and address that should appear on newly issued payroll documents.",
+            "Use the available preview to check how these details appear. Confirm automatic employee email only if the school wants it for subsequent successful issuance.",
+            "Save the settings and verify the saved values before finalizing payroll."
+          ],
+          "result": "New issuance uses the saved school details. Automatic email is off unless enabled. Previously issued PDFs retain their saved versions.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/payroll/setting/payslip-statement-settings.tsx",
+            "src/screens/hr/payroll/salarySlip-generate/payslip-settings-form.tsx",
+            "docs/hr/workflows.md"
+          ],
+          "help": "If issuance reports missing school details, complete and save the required fields here before retrying the payroll action."
+        }
+      ]
+    },
+    {
+      "id": "attendance-dashboard",
+      "title": "Dashboard",
+      "area": "attendance",
+      "actions": [
+        {
+          "id": "check-daily-attendance",
+          "title": "Check attendance exceptions for a date",
+          "location": "HR › Attendance Management › Dashboard",
+          "access": "You need Attendance Dashboard view access. Staff names and register links require the appropriate scope and permissions.",
+          "steps": [
+            "Choose Attendance date and review the totals for the day.",
+            "Read Needs Review. If staff names are visible, open the relevant person or choose Open register.",
+            "Read the flagged record in Attendance Register before changing attendance or policy."
+          ],
+          "result": "You can see which recorded dates and staff need follow-up in the attendance workspace.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/attendance-dashboard/",
+            "docs/hr/workflows.md"
+          ],
+          "statusGuide": {
+            "title": "Attendance dashboard indicators",
+            "entries": [
+              {
+                "label": "Not marked",
+                "meaning": "The expected attendance has no mark for that date.",
+                "next": "Check the roster and record the verified status in Mark Attendance."
+              },
+              {
+                "label": "On leave",
+                "meaning": "The staff member has leave for the date.",
+                "next": "Review the leave request if the date or decision appears wrong."
+              },
+              {
+                "label": "Not scheduled",
+                "meaning": "The work schedule or calendar shows no work for the selected date.",
+                "next": "Leave the record as-is when the schedule is correct."
+              },
+              {
+                "label": "Needs setup",
+                "meaning": "Attendance depends on a missing setup item for the person or date.",
+                "next": "Read the flag and check the staff work schedule, calendar and policy setup."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mark-attendance",
+      "title": "Mark Attendance",
+      "area": "attendance",
+      "actions": [
+        {
+          "id": "mark-daily-staff-attendance",
+          "title": "Mark staff attendance and save the day",
+          "location": "HR › Attendance Management › Mark Attendance",
+          "access": "You need Mark Attendance access. Saving, locking or unlocking require the applicable actions, and staff scope still applies.",
+          "steps": [
+            "Select Date. If needed, choose Staff group or enter Department contains, then select Apply filters.",
+            "Choose Present, Half Day or Absent for each eligible row. Enter or correct times and remarks where the row and attendance policy allow them.",
+            "If the displayed page has the same verified status for several eligible staff, use a Mark this page action, then check each exception before saving.",
+            "Select Save. Check the result before moving dates. Use Reset to return unsaved rows to their last loaded values.",
+            "If your school locks attendance after review, use the available Lock action only after checking the saved date and records."
+          ],
+          "result": "The saved day feeds the Attendance Register and the selected staff’s payroll calculation.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/attendance/manual-attendance/",
+            "docs/hr/workflows.md"
+          ],
+          "fieldGuide": {
+            "title": "Daily attendance controls",
+            "entries": [
+              {
+                "label": "Date",
+                "purpose": "Selects the day being marked.",
+                "requirement": "Required",
+                "details": "A changed date starts a fresh load. Save or reset an open draft first."
+              },
+              {
+                "label": "Staff group and Department contains",
+                "purpose": "Narrow the staff displayed for marking.",
+                "requirement": "Optional",
+                "details": "Apply filters commits both. Clear filters removes the filters while retaining the date."
+              },
+              {
+                "label": "In-Time and Out-Time",
+                "purpose": "Record punches for applicable attendance rows.",
+                "requirement": "Conditional",
+                "details": "Follow the employee’s attendance capture mode and verify the times belong to the selected day."
+              },
+              {
+                "label": "Add remarks",
+                "purpose": "Adds supporting context to a mark.",
+                "requirement": "Optional where available",
+                "details": "Use the school’s attendance record as the evidence for any remarks."
+              }
+            ]
+          },
+          "statusGuide": {
+            "title": "Staff marking status and next steps",
+            "entries": [
+              {
+                "label": "Pending",
+                "meaning": "Attendance has yet to be saved for the row, or the operator reverted an unsaved mark.",
+                "next": "Choose the verified mark before saving. Use the register’s authorized adjustment path to correct previously saved attendance."
+              },
+              {
+                "label": "Present",
+                "meaning": "The row records full-day attendance.",
+                "next": "Check the punches when required and save."
+              },
+              {
+                "label": "Half Day",
+                "meaning": "The row records partial attendance.",
+                "next": "Check the partial-day record and times when required."
+              },
+              {
+                "label": "Absent",
+                "meaning": "The row records that the staff member was absent.",
+                "next": "Verify the roster and save. For an eligible teacher, use Arrange substitution if required."
+              }
+            ]
+          },
+          "help": "Approved leave rows are read-only here and bulk actions skip them. If the approved absence is wrong, ask the authorized leave reviewer to correct it first.",
+          "example": {
+            "title": "Mark a verified half day",
+            "scenario": "The school attendance sheet shows a fictional staff member worked a half day.",
+            "steps": [
+              "Select the date and find Sample Staff.",
+              "Choose Half Day and enter the confirmed times if the row uses punch-based capture.",
+              "Save and verify the row for the same date."
+            ],
+            "result": "The selected day has a saved Half Day mark for that staff record."
+          }
+        },
+        {
+          "id": "arrange-teacher-cover",
+          "title": "Arrange a substitute for an eligible teaching absence",
+          "location": "HR › Attendance Management › Mark Attendance › teacher row",
+          "access": "You need the attendance access and both Timetable Management View and Add grants.",
+          "steps": [
+            "Find the teaching row marked Absent or Half Day on an eligible date with published timetable periods.",
+            "Use Arrange substitution. With unsaved marks, choose Save attendance & arrange substitution and wait for the attendance save.",
+            "In the drawer, review the saved absence and affected periods. Choose an available substitute and assign the period. Repeat for other periods as needed."
+          ],
+          "result": "The drawer refreshes coverage for the affected periods. Acknowledgement follows the existing substitution workflow.",
+          "sources": [
+            "src/screens/hr/attendance/manual-attendance/",
+            "docs/hr/workflows.md"
+          ],
+          "help": "A failed attendance save keeps the drawer closed. If the action is missing, verify the row status, date, teaching group, academic year and Timetable access."
+        }
+      ]
+    },
+    {
+      "id": "attendance-register",
+      "title": "Attendance Register",
+      "area": "attendance",
+      "actions": [
+        {
+          "id": "review-register",
+          "title": "Find and export staff attendance for a period",
+          "location": "HR › Attendance Management › Attendance Register",
+          "access": "You need access to this HR screen and the staff members in your assigned scope. Write actions require their own permissions.",
+          "steps": [
+            "Use Register period or the month arrows to select the dates.",
+            "Open filters and use Divisions, Staff, Staff group, Attendance status, Payroll state, Department contains or Staff with exceptions as needed.",
+            "Open the staff row to review individual dates. Check the applied filters before using the available Excel or PDF export."
+          ],
+          "result": "The register shows staff and day rows within the selected period and authorized scope. The export uses the matching scope and selected columns.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/attendance-tracking/",
+            "docs/hr/references/attendance-register-workspace.md"
+          ],
+          "fieldGuide": {
+            "title": "Staff attendance register filters",
+            "entries": [
+              {
+                "label": "Register period",
+                "purpose": "Selects the work dates to examine.",
+                "requirement": "Required",
+                "details": "The current month uses month-to-date. Custom ranges can span up to 366 days between endpoints."
+              },
+              {
+                "label": "Divisions",
+                "purpose": "Filters by staff academic organization assignments.",
+                "requirement": "Optional",
+                "details": "With several selections the staff member can match any selected organization."
+              },
+              {
+                "label": "Payroll state",
+                "purpose": "Limits rows by payroll editability or lock state.",
+                "requirement": "Optional",
+                "details": "Use Locked to find the protected dates. Review payroll before seeking a correction."
+              },
+              {
+                "label": "Staff with exceptions",
+                "purpose": "Finds staff with flags in the filtered date range.",
+                "requirement": "Optional",
+                "details": "Use Needs attention, Absent, Half day, Missing punch or Locked as appropriate."
+              }
+            ]
+          }
+        },
+        {
+          "id": "adjust-saved-attendance",
+          "title": "Correct an editable attendance record",
+          "location": "HR › Attendance Management › Attendance Register",
+          "access": "You need Attendance Tracking Add and permission to edit the selected staff and dates.",
+          "steps": [
+            "Select the date and staff in the register. Choose Adjust on a row or Bulk Adjust Attendance for the selected editable days.",
+            "Choose Status and enter Reason and any supporting Remarks. Enter In time and Out time when the capture mode requires punches.",
+            "Submit the adjustment. Review each skipped day and its reason if the result is partial.",
+            "Retry only the confirmed remaining rows if the form offers it. If a request returns an uncertain result, close the form and refresh the register before submitting again."
+          ],
+          "result": "Confirmed changes appear in the register. Locked or out-of-scope days stay protected.",
+          "sources": [
+            "src/screens/hr/attendance-tracking/",
+            "docs/hr/references/attendance-register-workspace.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "device-integration",
+      "title": "Device Integration",
+      "area": "attendance",
+      "actions": [
+        {
+          "id": "import-attendance-file",
+          "title": "Import attendance from a spreadsheet or CSV file",
+          "location": "HR › Attendance Management › Device Integration",
+          "access": "Previewing, confirming and locking imports require their own permissions. Work within your staff scope.",
+          "steps": [
+            "Select the intended Month and choose Download Sample File to confirm the expected columns.",
+            "Prepare a CSV, XLS or XLSX for a single payroll month with the correct staff identifiers and dates. Choose Upload File.",
+            "Open Review & Confirm Import for the preview batch. Work through Errors and Warnings, and check which rows will be created or replaced.",
+            "Confirm the eligible import and check the saved result. Use the error report if the batch offers one. Lock the verified batch only when the school requires it and you have permission."
+          ],
+          "result": "Your import appears in the month’s history. The confirmed eligible rows can be reviewed in Attendance Register.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/biometricAttendance/",
+            "docs/hr/workflows.md",
+            "src/enums/attendance-import-batch-statusType.ts"
+          ],
+          "statusGuide": {
+            "title": "Import batch and lock indicators",
+            "entries": [
+              {
+                "label": "Preview",
+                "meaning": "The application has checked the file and is waiting for confirmation.",
+                "next": "Open Review & Confirm Import, resolve errors and confirm only the intended rows."
+              },
+              {
+                "label": "Confirmed",
+                "meaning": "The application saved the eligible attendance rows.",
+                "next": "Review the results in the batch or in Attendance Register before closing the work."
+              },
+              {
+                "label": "Batch Locked",
+                "meaning": "The attendance import is protected by its batch lock.",
+                "next": "Leave a verified batch in place. Ask the authorized operator to check if a correction is necessary."
+              },
+              {
+                "label": "Payroll Locked",
+                "meaning": "Payroll protects attendance for the affected period.",
+                "next": "Ask payroll to review the affected month and use the applicable correction workflow."
+              },
+              {
+                "label": "Available",
+                "meaning": "Excel / CSV Import is available for attendance files.",
+                "next": "Use the sample file to prepare and review the import."
+              },
+              {
+                "label": "Coming soon",
+                "meaning": "Biometric Device Sync or RFID / Device API Sync appears as a planned integration.",
+                "next": "Use Excel / CSV Import for current attendance uploads."
+              },
+              {
+                "label": "Requirement pending",
+                "meaning": "The vendor-specific connector is awaiting requirements.",
+                "next": "Ask the school’s device administrator about the planned integration. Use Excel / CSV Import in the meantime."
+              }
+            ]
+          },
+          "help": "Use Excel / CSV Import for a confirmed file workflow. The device connector tiles provide availability information. Check for a Preview batch after an interrupted upload before sending the file again."
+        }
+      ]
+    },
+    {
+      "id": "work-shifts",
+      "title": "Work Shifts",
+      "area": "attendance",
+      "folder": "Settings",
+      "actions": [
+        {
+          "id": "create-work-shift",
+          "title": "Create a work shift for staff assignment",
+          "location": "HR › Attendance Management › Settings › Work Shifts",
+          "access": "You need Work Shifts write access to create or edit definitions. Assigning a shift to staff is a separate action.",
+          "steps": [
+            "Open Work Shifts and choose the add action.",
+            "Enter Shift Name, Start Time and End Time. Verify Active if the definition should be selectable.",
+            "Save and confirm that the shift appears in the list. Then assign it in staff creation or Staff Profile › Work Schedule."
+          ],
+          "result": "The active shift is available for new assignments. Inactive definitions stay in history.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/attendance-setting/shift-management.tsx",
+            "src/screens/hr/employee/work-schedule.tsx",
+            "docs/hr/workflows.md"
+          ],
+          "help": "Create a new shift when assigned work hours need to change. Schedule the new definition from the required date.",
+          "fieldGuide": {
+            "title": "Work shift fields",
+            "entries": [
+              {
+                "label": "Shift Name",
+                "purpose": "Identifies the shift on staff forms and schedules.",
+                "requirement": "Required",
+                "details": "Choose a name that distinguishes it from other working patterns."
+              },
+              {
+                "label": "Start Time and End Time",
+                "purpose": "Define the daytime hours for the shift.",
+                "requirement": "Required",
+                "details": "End Time must be after Start Time."
+              },
+              {
+                "label": "Active",
+                "purpose": "Controls whether the definition is available for new assignments.",
+                "requirement": "Optional switch",
+                "details": "Keep the definition active only while it should be offered for assignment."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "leave-center",
+      "title": "Leave Center",
+      "area": "leave",
+      "actions": [
+        {
+          "id": "check-balance-and-apply",
+          "title": "Check your balance and apply for leave",
+          "location": "HR › Leave Management › Leave Center or Account menu › Leave Center",
+          "access": "Staff use a linked employee account. An HR operator can submit for other staff only when the HR form authorizes that selection.",
+          "steps": [
+            "Confirm the academic year and open My Balance. Review the relevant leave type and open Balance details for the entitlement or accrued days.",
+            "Choose Apply Leave. Select Staff if the field appears, then choose Paid Type, Start Date and End Date.",
+            "Check the Effective leave policy and any notice warnings for that date. Use Half day only when the policy and chosen dates allow it.",
+            "Enter Reason for leave and add the permitted attachment if needed. Submit, then open My Requests to check the resulting status."
+          ],
+          "result": "The request appears in the history. The school’s policy and work calendar determine eligible leave days.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/leave-request/",
+            "src/layouts/components/account-menu-content.tsx",
+            "docs/hr/workflows.md"
+          ],
+          "statusGuide": {
+            "title": "Leave request status",
+            "entries": [
+              {
+                "label": "Pending",
+                "meaning": "The request is awaiting a decision.",
+                "next": "Monitor My Requests or ask the relevant approver if the date is approaching."
+              },
+              {
+                "label": "Reviewed",
+                "meaning": "A review is recorded and the status has yet to show approval.",
+                "next": "Check the request details and wait for the final decision."
+              },
+              {
+                "label": "Approved",
+                "meaning": "The authorized approver approved the request.",
+                "next": "Check the dates in View Calendar. Ask HR if the decision needs a correction."
+              },
+              {
+                "label": "Rejected",
+                "meaning": "The approver declined the request.",
+                "next": "Read the remarks and speak with the approver before submitting a revised request."
+              },
+              {
+                "label": "Cancelled",
+                "meaning": "The request was cancelled.",
+                "next": "Leave it in history. Start a new request only for leave you still need."
+              }
+            ]
+          },
+          "fieldGuide": {
+            "title": "Leave request fields",
+            "entries": [
+              {
+                "label": "Staff",
+                "purpose": "Identifies the staff member for the request.",
+                "requirement": "Conditional",
+                "details": "Self-service uses your own profile. Choose the correct staff member where the authorized HR form offers this field."
+              },
+              {
+                "label": "Paid Type",
+                "purpose": "Selects the leave rule.",
+                "requirement": "Required",
+                "details": "Use the type offered by the effective policy for the staff member and date."
+              },
+              {
+                "label": "Start Date and End Date",
+                "purpose": "Sets the requested leave period.",
+                "requirement": "Required",
+                "details": "Check the effective policy’s minimum notice. Past dates are unavailable in the picker."
+              },
+              {
+                "label": "Half day",
+                "purpose": "Requests part of a day.",
+                "requirement": "Conditional",
+                "details": "Use when the selected rule and dates allow it."
+              },
+              {
+                "label": "Reason for leave",
+                "purpose": "Explains the request to the approver.",
+                "requirement": "Required",
+                "details": "Enter the relevant information. Limit sensitive details to what the school needs."
+              }
+            ]
+          },
+          "help": "If the policy preview fails, retry it before submitting. If My Balance shows no allocation, check the academic year and ask HR to verify your effective policy. Use the cancel action in My Requests when the application offers it.",
+          "example": {
+            "title": "Request one future workday",
+            "scenario": "A fictional employee needs one future working day off and has an eligible leave balance.",
+            "steps": [
+              "Open My Balance, review the available type and choose Apply Leave.",
+              "Use the same eligible future workday in Start Date and End Date. Review the notice guidance and enter a short reason.",
+              "Submit and check My Requests."
+            ],
+            "result": "A correctly submitted request starts in Pending while the approver reviews it."
+          }
+        },
+        {
+          "id": "approve-or-reject-leave",
+          "title": "Approve or reject a staff leave request",
+          "location": "HR › Leave Management › Leave Center › Approvals",
+          "access": "The Approvals tab requires leave review access. The server checks whether you can decide the specific request.",
+          "steps": [
+            "Open Approvals and find the staff member and dates. Open the request to verify the leave type, dates, reason and supporting details.",
+            "Choose Approve or Reject using the row action. Enter the remarks if needed for approval. Add the required remarks when rejecting.",
+            "Confirm the decision and check the saved status."
+          ],
+          "result": "The updated status appears in the leave worklist and the requester’s history. Approved leave can affect attendance and payroll.",
+          "sources": [
+            "src/screens/hr/leave-request/leave-center.tsx",
+            "src/screens/hr/leave-request/leave-approvals.tsx",
+            "docs/hr/workflows.md"
+          ],
+          "help": "If an attendance mark conflicts with approved leave, review the leave decision in Leave Center before trying to edit Mark Attendance."
+        }
+      ]
+    },
+    {
+      "id": "school-cpd",
+      "title": "School CPD",
+      "area": "performance",
+      "actions": [
+        {
+          "id": "set-training-period",
+          "title": "Set up a training reporting period and its eligible staff",
+          "location": "HR › Performance Management › School CPD",
+          "access": "You need School CPD setup access. The selected board, academic year and eligible dates determine the staff population.",
+          "steps": [
+            "In Workspace, choose Periods and staff. Open an existing period or create one using the approved board, academic year and reporting dates.",
+            "Add eligible staff by selecting individual records or finding their staff codes. Check the enrollment dates before saving.",
+            "Use Legacy records when authorized to review earlier training records that need assignment to a verified period."
+          ],
+          "result": "The reporting period and eligible staff become available for training entries. Unresolved older records remain visible to authorized setup staff.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/professional-management/school-cpd/cpd-workspace.tsx",
+            "src/screens/hr/professional-management/school-cpd/cpd-setup.tsx",
+            "docs/hr/workflows.md"
+          ]
+        },
+        {
+          "id": "record-school-training",
+          "title": "Record school-run training from a signed roster",
+          "location": "HR › Performance Management › School CPD",
+          "access": "You need School CPD record access. The school must have an applicable reporting period and eligible staff.",
+          "steps": [
+            "Set Workspace to Record training. Choose the roster Entry type and record the activity and Reporting period.",
+            "Add Eligible staff or enter Staff codes from the signed roster. Mark On signed roster where the evidence supports it and enter any individual Attendee minutes that differ.",
+            "Choose Preview roster. Check unmatched codes, possible duplicates, eligibility and evidence. Correct entries before saving.",
+            "Choose Save eligible rows. Check Training records to confirm what was saved."
+          ],
+          "result": "Eligible rows enter the training records. Review or credit depends on the evidence and permissions for each entry.",
+          "sources": [
+            "src/screens/hr/professional-management/school-cpd/cpd-workspace.tsx",
+            "src/screens/hr/professional-management/school-cpd/cpd-roster.tsx",
+            "docs/hr/workflows.md"
+          ],
+          "example": {
+            "title": "Record a school workshop",
+            "scenario": "A fictional school ran a classroom planning workshop and collected a signed roster.",
+            "steps": [
+              "Choose the reporting period and add the fictional staff codes from that roster.",
+              "Review the matched staff and confirm actual minutes for an attendee who arrived late.",
+              "Use Preview roster, correct any unmatched codes, then Save eligible rows."
+            ],
+            "result": "Training records show the eligible saved entries and their credit status."
+          }
+        },
+        {
+          "id": "review-training-records",
+          "title": "Review training credit and prepare the inspection workbook",
+          "location": "HR › Performance Management › School CPD",
+          "access": "School CPD review and report permissions are separate. The available actions follow the training record and your scope.",
+          "steps": [
+            "Choose Training records and the Reporting period. Open a training entry to review its evidence, minutes and current credit status.",
+            "Use Review training credit if eligible. Enter the decision and the required evidence, minutes or reason shown by the form.",
+            "If you prepare the inspection workbook, use Staff totals to review credited minutes and open items. Reconcile unresolved legacy records for that period before relying on the workbook.",
+            "Choose Download inspection workbook and store it in the school’s approved records location."
+          ],
+          "result": "The training decision is saved with the record. The workbook shows totals and supporting information for the selected period.",
+          "sources": [
+            "src/screens/hr/professional-management/school-cpd/cpd-workspace.tsx",
+            "src/screens/hr/professional-management/school-cpd/cpd-records.tsx",
+            "src/screens/hr/professional-management/school-cpd/cpd-progress.tsx",
+            "docs/hr/workflows.md",
+            "src/screens/hr/professional-management/school-cpd/cpd-fields.ts"
+          ],
+          "statusGuide": {
+            "title": "School CPD credit status",
+            "entries": [
+              {
+                "label": "Draft",
+                "meaning": "The entry is saved as a draft.",
+                "next": "Complete the required details before sending it for review."
+              },
+              {
+                "label": "Needs review",
+                "meaning": "The training entry is waiting for a review.",
+                "next": "Review the evidence and actual minutes if you have the independent decision action."
+              },
+              {
+                "label": "Returned for correction",
+                "meaning": "The reviewer requested updates.",
+                "next": "Read the decision reason and use Correct training claim if offered."
+              },
+              {
+                "label": "Rejected",
+                "meaning": "The claim did not receive credit.",
+                "next": "Read the decision reason. Leave it in the history."
+              },
+              {
+                "label": "Credited",
+                "meaning": "The training entry has recorded credit.",
+                "next": "Review the awarded minutes in Staff totals if needed."
+              },
+              {
+                "label": "Credit reversed",
+                "meaning": "A previous credit was reversed.",
+                "next": "Check the decision and reconcile the school’s training record if needed."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "teacher-my-work",
+      "title": "My Work",
+      "area": "performance",
+      "actions": [
+        {
+          "id": "use-teacher-pilot",
+          "title": "Open coaching goals and pilot CPD claims",
+          "location": "HR › Performance Management › My Work",
+          "access": "The school must enable the pilot and give you access to the relevant actions. Cohort and mentor assignments determine visible records.",
+          "steps": [
+            "Open My Work. In Growth and Coaching, choose the relevant record to review goals, classroom follow-up and available actions.",
+            "Use the available action for your role. Enter the requested context, evidence or response for the selected record and save.",
+            "Use CPD Claims when your school still uses the pilot claim workflow. If School CPD owns new training for your school, use the applicable School CPD or My training workflow."
+          ],
+          "result": "Your record page shows the saved coaching action or training claim and its current stage.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/professional-management/pilot/teacher-pilot-my-work.tsx",
+            "src/screens/hr/professional-management/pilot/teacher-pilot-growth.tsx",
+            "src/screens/hr/professional-management/pilot/teacher-pilot-cpd.tsx",
+            "docs/hr/routes.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cpd-verification",
+      "title": "CPD Verification",
+      "area": "performance",
+      "actions": [
+        {
+          "id": "verify-pilot-claims",
+          "title": "Review pilot CPD claims and the school worksheet",
+          "location": "HR › Performance Management › CPD Verification",
+          "access": "You need the pilot verification or worksheet action that applies to the records in your scope.",
+          "steps": [
+            "Open CPD Verification and review eligible submitted claims.",
+            "Open the record, check the activity and supporting minutes, then use the authorized decision action and provide the required reason.",
+            "Where the School worksheet is available, check the reporting period and verified claim counts before reconciling school records."
+          ],
+          "result": "The claim shows its updated decision. The worksheet summarizes the scoped verified records.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/professional-management/pilot/teacher-cpd-verification.tsx",
+            "src/screens/hr/professional-management/pilot/teacher-pilot-cpd.tsx",
+            "docs/hr/routes.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pilot-setup",
+      "title": "Pilot Setup",
+      "area": "performance",
+      "actions": [
+        {
+          "id": "configure-pilot-cohort",
+          "title": "Set up a pilot cohort and enroll a teacher",
+          "location": "HR › Performance Management › Pilot Setup",
+          "access": "You need pilot cohort management access. Worksheet actions depend on the school’s pilot configuration.",
+          "steps": [
+            "Open Pilot Setup and choose the cohort setup or edit action.",
+            "Enter Cohort name, Academic year, the coaching dates and CPD reporting dates. Enter the Approved worksheet reference where required.",
+            "Save the cohort, then choose Enroll Teacher. Find the eligible Teacher and Mentor and choose Enroll teacher.",
+            "Review enrollment status. Use Reassign Mentor when necessary and enter the required reason."
+          ],
+          "result": "The enrolled teacher and assigned mentor appear in the pilot cohort.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/professional-management/pilot/teacher-pilot-setup.tsx",
+            "docs/hr/routes.md"
+          ],
+          "help": "Reassigning a mentor removes the previous mentor’s access. Review the warning about unshared observations before proceeding."
+        }
+      ]
+    },
+    {
+      "id": "hr-policy-overview",
+      "title": "Overview",
+      "area": "policies",
+      "actions": [
+        {
+          "id": "navigate-hr-policies",
+          "title": "Find the right HR policy workspace",
+          "location": "HR › Policies & Rules › Overview",
+          "access": "You need Policies & Rules access. Each destination and editor checks its own permissions.",
+          "steps": [
+            "Select the intended academic year and open Overview.",
+            "Use Work Calendars for workdays and holidays, Attendance Policies for marking and time rules, Leave Policies for entitlements and notice, and Payroll Policies for payroll day calculation.",
+            "Open Policy Assignments to check how policies apply to staff by date. Use the destination’s review where available before changing an effective rule."
+          ],
+          "result": "You reach the workspace that owns the rule you need to inspect or change.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/policies/HRPolicyOverview.tsx",
+            "docs/hr/workflows.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "work-calendars",
+      "title": "Work Calendars",
+      "area": "policies",
+      "actions": [
+        {
+          "id": "configure-work-calendar",
+          "title": "Set working days and holidays for a calendar",
+          "location": "HR › Policies & Rules › Work Calendars",
+          "access": "You need calendar setup access for the selected academic year. Use the dates approved by the school.",
+          "steps": [
+            "Open an existing calendar or add a new one. Verify Name, Status, Effective From and any Effective To date.",
+            "In Weekly Schedule, choose Weekly Rule and confirm the generated working days and weekly offs.",
+            "In Holiday Review, check which central holidays are included. Add school-approved manual holidays where needed.",
+            "Review the pending calendar and save. Confirm that an applicable calendar is selected in the relevant attendance or payroll policy."
+          ],
+          "result": "The saved calendar can be used by policies for the effective dates. Manual holidays added in the editor save with the calendar.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/policies/components/CalendarPolicyDrawer.tsx",
+            "src/screens/hr/policies/components/ManualHolidayDialog.tsx",
+            "docs/hr/workflows.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "attendance-policies",
+      "title": "Attendance Policies",
+      "area": "policies",
+      "actions": [
+        {
+          "id": "configure-attendance-policy",
+          "title": "Review or set attendance capture rules",
+          "location": "HR › Policies & Rules › Attendance Policies",
+          "access": "You need the applicable attendance policy write access to save changes. Confirm the school-approved settings first.",
+          "steps": [
+            "Open the policy for the correct academic year or start New Attendance Policy.",
+            "Review the Work Calendar, Default policy, and Attendance capture mode. For time-based capture, check full-day and half-day thresholds and missing punch rules.",
+            "Review any manual correction or advanced rule settings the school uses. Save and use Policy Assignments to verify the staff and date that should use the rule."
+          ],
+          "result": "The saved policy can control attendance capture and related payroll evidence where it applies.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/policies/components/AttendancePolicyDrawer.tsx",
+            "docs/hr/workflows.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "leave-policies",
+      "title": "Leave Policies",
+      "area": "policies",
+      "actions": [
+        {
+          "id": "configure-leave-policy",
+          "title": "Set leave entitlements and review policy impact",
+          "location": "HR › Policies & Rules › Leave Policies",
+          "access": "You need access to Leave Policies. Creation, edit, default, archive or version restoration use the applicable write permissions.",
+          "steps": [
+            "Confirm the academic year and select a policy or open the create action.",
+            "Review current paid and unpaid types, allowance limits, half-day rules and minimum notice. Enter the values approved by the school.",
+            "For changes that affect an existing policy, read the impact review before confirming. Check currently effective staff, referenced requests, settlements and any payroll exposure.",
+            "Use Version history to compare saved versions. If your role offers Restore, review the restored draft before making it effective."
+          ],
+          "result": "The policy is available for eligible staff requests when effective. A restored version creates a new draft and keeps the original history.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/policies/components/LeavePoliciesPanel.tsx",
+            "src/screens/hr/policies/components/LeavePolicyForm.tsx",
+            "src/screens/hr/policies/components/LeavePolicyImpactDrawer.tsx",
+            "docs/hr/workflows.md"
+          ],
+          "help": "Policy impact lists references and exposure. Review year-end settlements or monthly payroll separately for amounts and postings."
+        },
+        {
+          "id": "settle-unused-leave",
+          "title": "Review year-end paid leave settlement",
+          "location": "HR › Policies & Rules › Leave Policies › Review year-end settlements",
+          "access": "School-wide HR access is required. Leave Policy Edit can preview, and Payroll Adjustments is required to finalize a clear preview.",
+          "steps": [
+            "Choose the academic year and open Review year-end settlements.",
+            "Create or refresh the preview. Review each staff member’s remaining paid days, carry-forward, encashment or forfeiture and the payroll month shown.",
+            "Resolve blockers such as pending leave, a missing payroll basis or a locked month. Refresh and read the new preview.",
+            "Finalize only once the reviewed preview is clear. Recalculate the affected unlocked payroll after posting eligible encashment."
+          ],
+          "result": "Eligible settlement outcomes are recorded. If the underlying details changed, the application requires a fresh preview before it posts.",
+          "sources": [
+            "src/screens/hr/policies/components/LeavePoliciesPanel.tsx",
+            "src/screens/hr/policies/components/LeaveYearEndSettlementsPanel.tsx",
+            "docs/hr/workflows.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "payroll-policies",
+      "title": "Payroll Policies",
+      "area": "policies",
+      "actions": [
+        {
+          "id": "review-payroll-day-basis",
+          "title": "Set the payroll day calculation basis",
+          "location": "HR › Policies & Rules › Payroll Policies",
+          "access": "You need the relevant policy permissions. Use the approved calculation method and work calendar for the academic year.",
+          "steps": [
+            "Open an existing policy or choose New Payroll Policy. Review the name, status and Work Calendar.",
+            "Choose the approved Payroll Day Calculation method and enter any required monthly values.",
+            "Check Academic Year Preview, including the month rows and exception notes. Save the policy and verify affected assignments before calculating payroll."
+          ],
+          "result": "The saved policy determines payroll day basis when it applies to the staff and month.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/policies/components/PayrollPolicyDrawer.tsx",
+            "docs/hr/workflows.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "policy-assignments",
+      "title": "Policy Assignments",
+      "area": "policies",
+      "actions": [
+        {
+          "id": "assign-effective-policies",
+          "title": "Assign policies and verify the effective result",
+          "location": "HR › Policies & Rules › Policy Assignments",
+          "access": "You need the relevant assignment action and scope for the chosen staff member or group.",
+          "steps": [
+            "Open the assignment editor. Choose Target Type and the applicable Staff or Group.",
+            "Choose the Payroll Policy, Attendance Policy and Leave Policy. Set the effective dates and any applicable priority, reason or status.",
+            "Use the available preview to check the sample staff member’s effective rules. Investigate conflicts and scope warnings before saving.",
+            "After saving, verify the assignment for the intended staff and date. Use the staff Payroll profile for the assigned policies and their source where available."
+          ],
+          "result": "The policy resolver can use the saved assignment for the selected target and period.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/policies/components/AssignmentsTab.tsx",
+            "src/screens/hr/policies/components/AssignmentPolicyDrawer.tsx",
+            "docs/hr/workflows.md"
+          ],
+          "fieldGuide": {
+            "title": "Policy assignment fields",
+            "entries": [
+              {
+                "label": "Target Type",
+                "purpose": "Determines whether the assignment is for an individual or group.",
+                "requirement": "Required",
+                "details": "Confirm exactly which staff the assignment is intended to cover."
+              },
+              {
+                "label": "Payroll Policy, Attendance Policy and Leave Policy",
+                "purpose": "Controls the rules selected by this assignment.",
+                "requirement": "Required",
+                "details": "Verify each policy belongs to the selected academic year and applies to the intended work."
+              },
+              {
+                "label": "Effective From and Effective To",
+                "purpose": "Determine when the assignment can be applied.",
+                "requirement": "Start required, end optional",
+                "details": "Check the dates and other existing assignments before saving."
+              },
+              {
+                "label": "Priority",
+                "purpose": "Helps distinguish competing assignments.",
+                "requirement": "When applicable",
+                "details": "Use the applicable priority approved by the school, then inspect the effective preview."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "hr-reports",
+      "title": "Reports",
+      "area": "reporting",
+      "actions": [
+        {
+          "id": "generate-hr-report",
+          "title": "Generate or reopen a captured HR report",
+          "location": "HR › Reporting › Reports",
+          "access": "You need HR Reports access and permission to generate the chosen template. Report history is private to the requesting user.",
+          "steps": [
+            "Choose Generate report, then select an available published template.",
+            "Choose the reporting period and applicable staff filters. Salary statement templates require one staff member.",
+            "Generate the report. Open the captured result to review its period, staff scope, rows and warnings.",
+            "Use the available Excel or PDF export. Reopen the report from Reports if you leave while generation is in progress."
+          ],
+          "result": "The report captures the results for the selected inputs and makes its supported downloads available for seven days.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/reports/workspace/ReportHistory.tsx",
+            "src/screens/hr/reports/workspace/ReportGenerate.tsx",
+            "src/screens/hr/reports/workspace/ReportParameters.tsx",
+            "src/screens/hr/reports/workspace/ReportRunResult.tsx",
+            "docs/hr/workflows.md"
+          ],
+          "statusGuide": {
+            "title": "Report progress and recovery",
+            "entries": [
+              {
+                "label": "Queued",
+                "meaning": "The report is waiting for its generation job.",
+                "next": "Wait for the report or use Cancel generation if you selected the wrong inputs."
+              },
+              {
+                "label": "Running",
+                "meaning": "Report generation is in progress.",
+                "next": "Return to the report from Reports when ready."
+              },
+              {
+                "label": "Completed",
+                "meaning": "The captured report rows are available until expiry.",
+                "next": "Review the result and check the available download controls."
+              },
+              {
+                "label": "Failed",
+                "meaning": "The report could not be generated.",
+                "next": "Read the error and choose Retry generation when appropriate."
+              },
+              {
+                "label": "Cancelled",
+                "meaning": "The report generation was cancelled.",
+                "next": "Use Retry generation to try again, or Generate again to review the inputs first."
+              },
+              {
+                "label": "Expired",
+                "meaning": "The captured result has reached its availability limit.",
+                "next": "Use Generate again and confirm the period before creating a new capture."
+              }
+            ]
+          },
+          "example": {
+            "title": "Capture one employee statement",
+            "scenario": "An authorized payroll operator needs a statement for a fictional staff record.",
+            "steps": [
+              "Choose Generate report and select a published salary statement template.",
+              "Choose the approved period and select only Sample Staff.",
+              "Generate the report and check the period and staff name before downloading."
+            ],
+            "result": "The captured result contains only the issued payroll available for Sample Staff in that period."
+          }
+        }
+      ]
+    },
+    {
+      "id": "hr-report-templates",
+      "title": "Templates",
+      "area": "reporting",
+      "actions": [
+        {
+          "id": "manage-report-template",
+          "title": "Customize, publish or archive a report template",
+          "location": "HR › Reporting › Templates",
+          "access": "Personal template design requires Build. School template management requires Manage Templates, and designer preview also requires Build.",
+          "steps": [
+            "Use Category, Library and search to find the template. Choose Customize a copy for a built-in template or open an editable template you manage.",
+            "Review the data set, columns, conditions, advanced options and preview. Save the draft and check the results using authorized scope.",
+            "Publish the revision when ready and permitted. If you archive a template, confirm the intended version and review the downstream use first."
+          ],
+          "result": "Published templates appear in the generation chooser. Archiving a template preserves previously captured results.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/reports/workspace/ReportLibrary.tsx",
+            "src/screens/hr/reports/workspace/ReportDesigner.tsx",
+            "docs/hr/workflows.md"
+          ],
+          "statusGuide": {
+            "title": "Template library status",
+            "entries": [
+              {
+                "label": "Draft",
+                "meaning": "The changes are saved as a draft.",
+                "next": "Preview, check the intended columns and publish if authorized."
+              },
+              {
+                "label": "Published",
+                "meaning": "The published revision is available to eligible report users.",
+                "next": "Use Reports to generate from that revision."
+              },
+              {
+                "label": "Unpublished changes",
+                "meaning": "The template has edits outside its current published revision.",
+                "next": "Review the draft and publish it when ready. Existing report generation still uses the published revision."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "hr-notifications",
+      "title": "Notification",
+      "area": "notification",
+      "actions": [
+        {
+          "id": "check-notification-availability",
+          "title": "Check whether HR notification settings are available",
+          "location": "HR › Notification",
+          "access": "You need HR Notification menu access.",
+          "steps": [
+            "Open Notification and choose Staff or Attendance Management.",
+            "Read the connection status shown for that tab."
+          ],
+          "result": "Both tabs currently show that notification templates are not connected. For payslip email, use Payslip & statement settings or the current document’s delivery actions if authorized.",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/app/(auth-route)/hr/hr-notification/page.tsx",
+            "src/screens/hr/hrNotification/",
+            "docs/hr/workflows.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "my-attendance",
+      "title": "My attendance",
+      "area": "self-service",
+      "actions": [
+        {
+          "id": "read-own-attendance",
+          "title": "View your own attendance calendar",
+          "location": "Account menu › My attendance",
+          "access": "The menu item appears when your linked staff account has personal attendance access.",
+          "steps": [
+            "Open the account menu and choose My attendance.",
+            "Set As of date to the current or an earlier day. Review the returned calendar and any scope or data notice.",
+            "Open the date you need in the calendar. If a saved entry looks wrong, report the date and issue to HR."
+          ],
+          "result": "The calendar shows attendance records available for your staff account.",
+          "sources": [
+            "src/layouts/components/account-menu-content.tsx",
+            "src/screens/hr/staff-self-service/my-attendance.tsx",
+            "docs/hr/routes.md"
+          ],
+          "help": "Choose Retry if attendance could not be retrieved. If the item is missing, ask HR to verify your staff account link and capability."
+        }
+      ]
+    },
+    {
+      "id": "my-leave",
+      "title": "Leave Center",
+      "area": "self-service",
+      "actions": [
+        {
+          "id": "open-own-leave",
+          "title": "Check your own leave history and calendar",
+          "location": "Account menu › Leave Center",
+          "access": "Use a signed-in account linked to a staff profile with personal leave access.",
+          "steps": [
+            "From the account menu, choose Leave Center and select the academic year.",
+            "Open My Balance for leave balances or My Requests for the status and details of applications.",
+            "Use View Calendar for the read-only Month, Week or Agenda view. Use Apply Leave for a new request."
+          ],
+          "result": "You can review your own balance and requests and open the personal application form.",
+          "sources": [
+            "src/layouts/components/account-menu-content.tsx",
+            "src/screens/hr/leave-request/leave-center.tsx",
+            "src/screens/hr/leave-request/apply-leave.tsx",
+            "docs/hr/routes.md",
+            "docs/hr/workflows.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "my-payslips",
+      "title": "My payslips",
+      "area": "self-service",
+      "actions": [
+        {
+          "id": "download-own-payslip",
+          "title": "Download your issued monthly payslip",
+          "location": "Account menu › My payslips",
+          "access": "You need a linked staff account with access to your own issued payslips.",
+          "steps": [
+            "Open the account menu and choose My payslips.",
+            "Find the issued month in the list. Move through the pages if needed.",
+            "Choose Download PDF for that month and keep the file private."
+          ],
+          "result": "The downloaded file is the current issued payslip for the selected month.",
+          "sources": [
+            "src/layouts/components/account-menu-content.tsx",
+            "src/screens/hr/staff-self-service/my-payslips.tsx",
+            "docs/hr/routes.md"
+          ],
+          "help": "Use Retry after a loading error. If the expected month is absent, ask payroll staff to confirm whether the document was issued."
+        }
+      ]
+    },
+    {
+      "id": "my-training",
+      "title": "My training",
+      "area": "self-service",
+      "actions": [
+        {
+          "id": "view-or-submit-own-training",
+          "title": "View your training or submit an outside claim",
+          "location": "Account menu › My training",
+          "access": "This option requires a staff account with personal training access. Claim submission or correction depends on the period and your available actions.",
+          "steps": [
+            "Open My training and review the listed activities, credited minutes and status.",
+            "If eligible, choose Submit outside training. Select Reporting period and enter the required activity, provider, date and evidence details.",
+            "Submit the claim and check your list. Use Correct training claim if it is offered for the record that needs an update."
+          ],
+          "result": "You can follow your own training record and any credit decision from My training.",
+          "sources": [
+            "src/layouts/components/account-menu-content.tsx",
+            "src/screens/hr/professional-management/school-cpd/cpd-workspace.tsx",
+            "src/screens/hr/professional-management/school-cpd/cpd-records.tsx",
+            "docs/hr/routes.md",
+            "docs/hr/workflows.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hr-faq",
+      "title": "Frequently asked questions",
+      "area": "faq",
+      "actions": [],
+      "faq": [
+        {
+          "id": "missing-hr-action",
+          "question": "Why can I open an HR page but some actions are missing?",
+          "answer": "HR permissions apply separately to viewing, editing, approvals, exports and locks. The selected staff scope and record status also affect which actions appear. Ask the school administrator to review the exact page or action and staff assignment.",
+          "related": [
+            "staff-directory--find-staff",
+            "payroll-run--approve-or-lock-payroll"
+          ]
+        },
+        {
+          "id": "candidate-not-active",
+          "question": "Why is the new staff member inactive after onboarding?",
+          "answer": "Finalizing an application creates an inactive staff record. Open Staff Directory and review the record, applicable policies and activation readiness before changing its status.",
+          "related": [
+            "staff-onboarding--finalize-staff",
+            "staff-directory--update-staff-status"
+          ]
+        },
+        {
+          "id": "approved-leave-locked",
+          "question": "Why can I view a leave row but cannot mark attendance for it?",
+          "answer": "Mark Attendance protects rows backed by approved leave. Resolve the leave request with the approver before trying to change attendance.",
+          "related": [
+            "leave-center--approve-or-reject-leave",
+            "mark-attendance--mark-daily-staff-attendance"
+          ]
+        },
+        {
+          "id": "missing-month-payslip",
+          "question": "Why is a month missing from My payslips?",
+          "answer": "My payslips lists issued documents. Ask payroll to confirm whether your row in the selected month has been finalized and issued.",
+          "related": [
+            "my-payslips--download-own-payslip",
+            "monthly-payslips--find-issued-payslip"
+          ]
+        },
+        {
+          "id": "payroll-stale",
+          "question": "What should I do when Run Payroll marks the result stale?",
+          "answer": "Return to the selected month, open Payroll checks and correct the underlying attendance, policy, or salary issue when directed. Use Recalculate payroll and review the new result before finalization.",
+          "related": [
+            "payroll-run--calculate-and-review-payroll"
+          ]
+        },
+        {
+          "id": "hidden-hr-routes",
+          "question": "Where are the separate Import Attendance, Events & Holidays, Holiday Impact and TDS menu items?",
+          "answer": "These entries are hidden or partial in current HR navigation. Use Device Integration for spreadsheet attendance imports, Leave Center for requests, and Work Calendars for holiday rules.",
+          "related": [
+            "device-integration--import-attendance-file",
+            "leave-center--check-balance-and-apply",
+            "work-calendars--configure-work-calendar"
+          ]
+        },
+        {
+          "id": "inactive-templates",
+          "question": "Why does HR Notification show a connection message?",
+          "answer": "The active Notification screen exposes Staff and Attendance Management tabs, and both say their templates are not connected. Payslip email has separate settings and delivery actions.",
+          "related": [
+            "hr-notifications--check-notification-availability",
+            "payroll-document-settings--update-document-identity"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+'use client';
+
+import type { RootState } from 'src/redux/store';
+
+import { useSelector } from 'react-redux';
+import { hrPilotPermissions } from 'src/constants/hr-menus';
+import { hasGrantedPermission } from 'src/utils/permissions';
+import { useGetTeacherCpdWorksheetQuery } from 'src/redux/hr/teacher-performance-pilot-api';
+import { Card, Alert, Stack, Typography, CardContent, LinearProgress } from '@mui/material';
+
+import { PilotFacts, PilotPageFrame, PilotQueryError, freshPilotQuery } from './teacher-pilot-ui';
+import { domainNames, channelNames, deliveryNames, TeacherPilotClaims } from './teacher-pilot-cpd';
+
+function Worksheet() {
+  const query = useGetTeacherCpdWorksheetQuery(undefined, freshPilotQuery);
+  if (query.isError) return <PilotQueryError error={query.error} retry={query.refetch} />;
+  if (!query.currentData) return <LinearProgress aria-label="Loading CPD worksheet" />;
+  const worksheet = query.currentData;
+  return (
+    <Card variant="outlined">
+      <CardContent>
+        <Stack spacing={2}>
+          <Typography variant="h6">School-Reviewed CPD Worksheet</Typography>
+          <PilotFacts items={[
+            { label: 'School worksheet', value: worksheet.reference },
+            { label: 'Reporting period', value: `${worksheet.startsOn} to ${worksheet.endsOn}` },
+            { label: 'Staff in your scope', value: worksheet.staffCount },
+            { label: 'Verified claims', value: worksheet.verifiedClaimCount },
+            ...worksheet.totals.map(({ channel, domain, mode, minutes }) => ({
+              label: `${channelNames[channel]} · ${domainNames[domain]} · ${deliveryNames[mode]}`,
+              value: `${minutes} minutes`,
+            })),
+          ]} />
+          {worksheet.totals.length === 0 && <Alert severity="info">No eligible credit has been verified for this period.</Alert>}
+        </Stack>
+      </CardContent>
+    </Card>
+  );
+}
+
+export default function TeacherCpdVerification() {
+  const granted = useSelector((state: RootState) => state.auth.permissions);
+  const verify = hasGrantedPermission(granted, hrPilotPermissions.cpdVerify);
+  const worksheet = hasGrantedPermission(granted, hrPilotPermissions.cpdWorksheetView);
+  return (
+    <PilotPageFrame title="CPD Verification" description="Review submissions and reconcile credits with the school worksheet.">
+      {(context) => context.cpd ? (
+        <Stack spacing={3}>
+          {verify && <TeacherPilotClaims verify paused={context.paused} />}
+          {worksheet && context.cohortName && <Worksheet />}
+        </Stack>
+      ) : <Alert severity="info">CPD verification is unavailable for this pilot.</Alert>}
+    </PilotPageFrame>
+  );
+}

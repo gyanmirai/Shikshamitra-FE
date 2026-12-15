@@ -1,13 +1,31 @@
+import dayjs from 'dayjs';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
-import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import ChargesTable from './ChargesTable';
 
 const mocks = vi.hoisted(() => ({ query: vi.fn(), table: vi.fn() }));
 
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
-vi.mock('src/redux/customQueryAndMutation', () => ({ default: mocks.query }));
-vi.mock('src/redux/finance/ChargeManagement/chargeApi', () => ({ useGetChargesQuery: vi.fn() }));
+vi.mock('src/redux/customQueryAndMutation', () => ({
+  default: (...args: any[]) => {
+    const result = mocks.query(...args);
+    return { ...result, currentData: 'currentData' in result ? result.currentData : result.data };
+  },
+}));
+vi.mock('src/redux/finance/ChargeManagement/chargeApi', () => ({
+  useGetChargesQuery: vi.fn(),
+  useGetChargeCategoryOptionsQuery: () => ({
+    currentData: [{ id: 'trip', name: 'Trips' }],
+  }),
+}));
+vi.mock('src/components/custom-date-range-picker', () => ({
+  CustomDateRangePicker: ({ onChange }: { onChange: (value: [dayjs.Dayjs, dayjs.Dayjs]) => void }) => (
+    <button type="button" onClick={() => onChange([dayjs('2026-12-10'), dayjs('2026-12-10')])}>
+      Apply due date
+    </button>
+  ),
+}));
 vi.mock('src/screens/finance/ChargesManagement/useChargePermissions', () => ({
   useChargePermissions: () => ({
     canAdd: true,
@@ -45,6 +63,7 @@ vi.mock('src/components/customizabaleTable', () => ({
     mocks.table(props);
     return (
       <div>
+        {props.data.length === 0 && props.noDataText}
         {props.data.map((row: any) => (
           <div key={row.chargeId}>
             {props.columns
@@ -72,7 +91,6 @@ vi.mock('src/components/adaptive-three-dots-actions', () => ({
 const props = {
   onView: vi.fn(),
   onEdit: vi.fn(),
-  onAddCharge: vi.fn(),
   onApprove: vi.fn(),
   onReject: vi.fn(),
   onVoid: vi.fn(),
@@ -112,6 +130,37 @@ describe('Charge lifecycle inbox', () => {
     }));
   });
 
+  it('places the page Add Charge action with the tabs and repeats it below the empty message', () => {
+    mocks.query.mockReturnValue({ data: { items: [], totalCount: 0 } });
+    const openCharge = vi.fn();
+    render(
+      <ChargesTable
+        {...props}
+        selectedTab={0}
+        primaryAction={
+          <button type="button" onClick={openCharge}>
+            Add Charge
+          </button>
+        }
+      />
+    );
+
+    const statusCard = screen.getByRole('tablist').closest<HTMLElement>('.MuiCard-root')!;
+    expect(within(statusCard).getByRole('button', { name: 'Add Charge' })).toBeVisible();
+    expect(
+      within(screen.getByRole('region', { name: 'Fee filters' })).queryByRole('button', {
+        name: 'Add Charge',
+      })
+    ).not.toBeInTheDocument();
+
+    const emptyMessage = screen.getByText('No charges found.');
+    const emptyAction = within(emptyMessage.parentElement!).getByRole('button', {
+      name: 'Add Charge',
+    });
+    fireEvent.click(emptyAction);
+    expect(openCharge).toHaveBeenCalledOnce();
+  });
+
   it('shows all four server counts and queries the selected lifecycle', async () => {
     render(<ChargesTable {...props} selectedTab={0} />);
     ['Pending 4', 'In Process 3', 'Completed 2', 'Rejected 1'].forEach((label) => {
@@ -128,6 +177,41 @@ describe('Charge lifecycle inbox', () => {
     expect(screen.getByText('Completed', { selector: 'span' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Rejected 1' }));
     await waitFor(() => expect(mocks.query.mock.lastCall?.[0].params.status).toBe(3));
+  });
+
+  it('combines charge filters with search and tabs and clears them without clearing search', () => {
+    render(<ChargesTable {...props} selectedTab={0} />);
+    const request = () => mocks.query.mock.lastCall?.[0].params;
+    const category = screen.getByRole('combobox', { name: /Charge Category/ });
+    expect(category).toHaveTextContent('All Categories');
+    act(() => {
+      mocks.table.mock.lastCall?.[0].onServerSearch('school');
+      mocks.table.mock.lastCall?.[0].onServerPagination(3, 20);
+    });
+
+    fireEvent.mouseDown(category);
+    fireEvent.click(screen.getByRole('option', { name: 'Trips' }));
+    expect(request()).toMatchObject({ search: 'school', chargeCategoryId: 'trip', page: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply due date' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Completed 2' }));
+    expect(request()).toMatchObject({
+      status: 2,
+      search: 'school',
+      chargeCategoryId: 'trip',
+      dueDateFrom: dayjs('2026-12-10').toISOString(),
+      dueDateBefore: dayjs('2026-12-11').toISOString(),
+      page: 1,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear charge filters' }));
+    expect(category).toHaveTextContent('All Categories');
+    expect(request()).toMatchObject({
+      status: 2,
+      search: 'school',
+      chargeCategoryId: undefined,
+      dueDateFrom: undefined,
+      dueDateBefore: undefined,
+    });
   });
 
   it('permits approval and rejection only for pending rows with server actions', () => {
@@ -170,7 +254,9 @@ describe('Charge lifecycle inbox', () => {
 
   it('does not turn an unavailable payment summary into zero paid and zero outstanding', () => {
     render(<ChargesTable {...props} selectedTab={1} />);
-    const column = mocks.table.mock.lastCall?.[0].columns.find((item: any) => item.id === 'paidStudentCount');
+    const column = mocks.table.mock.lastCall?.[0].columns.find(
+      (item: any) => item.id === 'paidStudentCount'
+    );
     render(column.render(undefined, {}));
     expect(screen.getByText('Payment progress unavailable')).toBeInTheDocument();
     expect(column.exportValue(undefined, {})).toBe('Payment progress unavailable');
@@ -182,12 +268,19 @@ describe('Charge lifecycle inbox', () => {
     const column = table.columns.find((item: any) => item.id === 'paidStudentCount');
     expect(column).toMatchObject({ label: 'Student Payment Status', isSort: true });
     expect(column.excludeFromExport).not.toBe(true);
-    expect(column.exportValue(undefined, table.data[0])).toBe('1 paid · 1 outstanding · 1 with waiver');
+    expect(column.exportValue(undefined, table.data[0])).toBe(
+      '1 paid · 1 outstanding · 1 with waiver'
+    );
     render(column.render(undefined, table.data[0]));
     expect(screen.getByText('1 paid · 1 outstanding')).toBeInTheDocument();
     expect(screen.getByText('1 with waiver')).toBeInTheDocument();
-    act(() => table.onServerSort('paidStudentCount', [{ column: 'paidStudentCount', direction: 'desc' }]));
-    expect(mocks.query.mock.lastCall?.[0].params).toMatchObject({ sortBy: 'paidStudentCount', sortOrder: 'desc' });
+    act(() =>
+      table.onServerSort('paidStudentCount', [{ column: 'paidStudentCount', direction: 'desc' }])
+    );
+    expect(mocks.query.mock.lastCall?.[0].params).toMatchObject({
+      sortBy: 'paidStudentCount',
+      sortOrder: 'desc',
+    });
   });
 
   it('uses one-based API pages and preserves filters and sorting while paging', () => {
@@ -258,5 +351,36 @@ describe('Charge lifecycle inbox', () => {
       excludeFromExport: true,
       stickyPosition: 'right',
     });
+  });
+
+  it('shows unknown charge status counts until the first response', () => {
+    mocks.query.mockReturnValue({ isLoading: true, isFetching: true });
+    render(<ChargesTable {...props} selectedTab={0} />);
+    expect(screen.getByRole('tab', { name: 'Pending -' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'In Process -' })).toBeInTheDocument();
+  });
+
+  it('retains charge status counts during tab loading and clears them on a year change', () => {
+    const view = render(<ChargesTable {...props} selectedTab={0} />);
+    mocks.query.mockReturnValue({ currentData: undefined, isLoading: false, isFetching: true });
+    fireEvent.click(screen.getByRole('tab', { name: 'Completed 2' }));
+    expect(screen.getByRole('tab', { name: 'Pending 4' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Completed 2' })).toBeInTheDocument();
+    expect(mocks.table.mock.lastCall?.[0].isLoading).toBe(true);
+    view.rerender(
+      <ChargesTable
+        {...props}
+        selectedTab={0}
+        academicFilters={
+          {
+            isReady: true,
+            filterPayload: { academicYearId: 'next-year' },
+            selectedBoard: 'board',
+            selectedMedium: 'medium',
+          } as any
+        }
+      />
+    );
+    expect(screen.getByRole('tab', { name: 'Pending -' })).toBeInTheDocument();
   });
 });

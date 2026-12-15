@@ -8,6 +8,17 @@ owner: frontend-team
 audience: humans-and-agents
 ---
 
+## Teacher performance pilot
+
+Run the HR menu and pilot permission tests with the frontend typecheck and `npm run docs:hr:check`.
+Run `e2e/hr/teacher-performance-pilot.guest.spec.ts` against a loopback frontend with the spec's synthetic session and API fixtures.
+The browser checks cover the retired review redirect, teacher goal proposal, Gujarati reflection guidance, open-view access revocation, a prescribed CPD contribution, and the exact cohort management entry point.
+The synthetic pilot journeys use phone, tablet and desktop viewport widths.
+For the PostgreSQL browser journey, start the [TeacherPerformancePilotBrowser project](https://github.com/gyanmirai/Shikshamitra-BE/tree/main/test/browser/teacher-performance-pilot) from the backend repository with `TEACHER_PILOT_TEST_POSTGRES` pointing at the migrated disposable loopback test database.
+Start a fresh fixture for each run and run the Chromium guest spec with `TEACHER_PILOT_REAL_API=1`.
+This connects the frontend to the real pilot APIs and current permission checker through the loopback bridge on port 4397, with synthetic browser authentication.
+Before school activation, verify mentor handover and teacher response, CPD credit and reversal, cohort reconciliation, permission revocation and pause with the backend pilot enabled for a disposable synthetic tenant.
+
 ## Configurable staff cards
 
 Run `node --require ./src/test/patch-vite-windows-net-use.cjs node_modules/vitest/vitest.mjs run src/screens/hr/i-card src/components/identity-card-designer --pool=threads --maxWorkers=1` for preset geometry, front/back saved-design round trips, explicit physical sizes, one-time legacy print-unit conversion, duplex settings, field synchronization, and dirty draft signatures. Run changed-file lint, frontend typecheck, and `npm run docs:hr:check` separately.
@@ -138,6 +149,12 @@ It also verifies the three Payslips & Reports routes, desktop and phone sidebar 
 The settings component suites cover draft preservation, optimistic concurrency, interrupted responses, request ordering and deliberate navigation discard.
 The navigation component suite verifies exact Overview selection while retaining payroll ancestry.
 The shared ProgressBar currently adds a same-URL history guard entry; browser traversal coverage accounts for that existing behavior.
+
+## Staff identification fields
+
+In Add Staff, submit incomplete identification details and verify that Aadhaar and PAN each announce their own validation error and retain the other entered fields.
+On a phone, check that PAN requests an alphanumeric keyboard and Aadhaar requests a numeric keyboard.
+Enter synthetic values, save, and verify that the wizard advances and the staff record appears in Staff Directory.
 
 ## Staff terminology and policy setup regression coverage
 
@@ -368,6 +385,9 @@ At 390, 768 and 1440 px, inspect complete readiness labels and currency values, 
 The backend [calculation audit matrix](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/testing.md#final-calculation-audit-matrix) owns monetary and transaction acceptance.
 
 ## Payslip completion acceptance
+
+Verify the Monthly Payslips issue date and document history use the school calendar date from the official PDF when the browser is in another time zone.
+Run the HR breadcrumb contract checks to verify that all three payroll document pages link back to Payroll Management with the selected month.
 
 The [payslip specification](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/references/payslip-design.md) owns the acceptance matrix and implementation ledger.
 Run payslip-selection.test.ts, use-payslip-actions.test.tsx and payslip-document-action-dialog.test.tsx.
@@ -968,6 +988,20 @@ Browser checks should verify the compact school settings and Earning Component t
 Run `hr-failure.test.ts`, `hr-recovery-middleware.test.ts`, `hr-recovery-provider.test.tsx`, `SalaryStructureBuilder.test.tsx`, `salary-editor-screen.test.tsx`, `leave-request.utils.test.ts` and `use-unsaved-navigation.test.tsx`. Run scoped ESLint, `npm run ts`, both docs validators and an isolated production build.
 
 The synthetic payroll browser fixture at `e2e/hr/payroll-overview.config.ts` covers section-role setup, eligible reviewers, handoff, return, and the HR override reason.
+
+Run the Workbench acceptance scenarios against the approved Run Payroll V2 design and the current [workflow](workflows.md#run-payroll-preview-feedback).
+
+| Scenario | Expected result |
+| --- | --- |
+| Open a saved month with delayed register reads | The register stays busy without visible loading copy. Opening rows show staff names with one spaced progress indicator until payroll details arrive. Opening the month does not start a calculation. |
+| Recalculate stale payroll | A bottom-right warning appears without adding a register row. Stale data cannot be reviewed or locked. The warning clears when a current run is ready or the period changes. |
+| Open Payroll Checks | The drawer shows selected-month checks and registration access. Closing it preserves register criteria and restores focus. |
+| Review Payroll Activity | An authorized operator can retry a failed request, page through events with actor and action details, close with Escape, and reopen on the first page for another month. An operator without audit access has no activity action. |
+| Review, hand off, and finalize | Missing attendance blocks review. Approval and section handoffs include only eligible rows, and confirmation identifies the exact batch. |
+
+The browser fixture uses synthetic API responses.
+Verify authentication, tenant scope, persisted payroll actions, and audit events against a paired local backend with disposable school data.
+
 Run this regression with the focused Run Payroll and payroll client tests.
 
 For Run Payroll recovery, run `src/screens/hr/payroll/run-payroll` and `src/screens/hr/recovery` with `hr-recovery-middleware.test.ts`, using one Vitest worker. The hook cases cover FAILED jobs, safe polling/result-query reasons, unsafe diagnostics, forbidden/unconfirmed errors, known-code setup and explicit retries. Screen cases cover consistent toast/alert reasons, denied setup access and retained adjustment name/amount/reason while the selected staff setup link opens in a new tab. Setup contract tests deny each missing ancestor/action and unresolved permissions. Browser acceptance must additionally exercise the actual new tab and return without submitting real staff data.

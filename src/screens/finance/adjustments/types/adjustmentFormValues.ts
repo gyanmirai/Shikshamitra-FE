@@ -1,7 +1,9 @@
 import * as Yup from 'yup';
+import { FeeMonth } from 'src/enums/fee-collection-type';
 
-import type { CreateFeeAdjustmentDto } from './adjustmentApi.types';
+import type { CreateFeeAdjustmentDto, FeeAdjustmentDetailDto } from './adjustmentApi.types';
 import type { IFeeHeadRefundItem } from '../../feeRefund/NewRefundForm/initialValuesAndValidation';
+import { refundAllocationLabel } from '../../feeRefund/NewRefundForm/initialValuesAndValidation';
 
 export interface IAdjustmentFullFormValues {
   boardId: string;
@@ -26,6 +28,27 @@ export const buildAdjustmentInitialValues = (
   feeHeadRefunds: initials?.feeHeadRefunds || [],
   remarks: initials?.remarks || '',
 });
+
+export function buildAdjustmentEditValues(
+  detail: FeeAdjustmentDetailDto
+): Partial<IAdjustmentFullFormValues> {
+  const heads = new Map<string, IFeeHeadRefundItem>();
+  for (const line of detail.sourceLines) {
+    const head = heads.get(line.feeHeadId) ?? { feeHeadId: line.feeHeadId, months: [] };
+    head.months.push({
+      month: refundAllocationLabel(FeeMonth[line.month] ?? `Month ${line.month}`, line.year, '', '', false),
+      dueFeeId: line.dueFeeId,
+      amount: String(line.requestedAmount),
+    });
+    heads.set(head.feeHeadId, head);
+  }
+  return {
+    studentId: detail.studentId,
+    studentName: detail.studentName,
+    remarks: detail.reason,
+    feeHeadRefunds: [...heads.values()],
+  };
+}
 
 export const buildAdjustmentValidationSchema = (hideStudentInfoForm = false) =>
   Yup.object({

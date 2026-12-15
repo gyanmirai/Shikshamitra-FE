@@ -2,21 +2,29 @@ import type { IColumn, ICustomizableTableProps } from 'src/components/customizab
 import type { AssessmentRosterItem } from 'src/redux/student/admissions/admission-assessment-roster-api';
 
 import { Label } from 'src/components/label';
-import { Iconify } from 'src/components/iconify';
+import { GlobalIcons } from 'src/utils/icons';
 import { useResponsive } from 'src/hooks/use-responsive';
 import CustomTooltip from 'src/components/custom-tooltip';
+import { Box, Link, Checkbox, Typography } from '@mui/material';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { Box, Checkbox, Typography, IconButton } from '@mui/material';
+import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 
 import { ADMISSION_PAGE_SIZES } from '../admission-page-sizes';
+import { formatAssessmentSlotName } from './assessment-slot-name';
 import { useAssessmentPermissions } from './use-assessment-permissions';
 import { getPrimaryAssessmentAction } from './assessment-workbench-model';
-import { assessmentActionLabels, latestAssessmentAttempt } from './assessment-action-model';
+import {
+  assessmentActionLabels,
+  latestAssessmentAttempt,
+  savedAssessmentAttendance,
+} from './assessment-action-model';
 import {
   assessmentStatusColor,
-  assessmentStatusLabels,
+  assessmentAttendanceColor,
   assessmentAttendanceLabels,
   getAssessmentRosterDisplay,
+  assessmentRosterStatusLabel,
+  assessmentStatusFilterLabels,
 } from './assessment-roster-status';
 
 import type { AssessmentAction } from './assessment-action-model';
@@ -29,6 +37,8 @@ type Props = Omit<ICustomizableTableProps, 'columns' | 'data' | 'tableId'> & {
   canAdvance: boolean;
   onAction: (row: AssessmentRosterItem, action: AssessmentAction | 'continue') => void;
   onDetails: (row: AssessmentRosterItem) => void;
+  onOpenSlot?: (id: string) => void;
+  startingStageId?: string | null;
 };
 export function AssessmentApplicantTable({
   items,
@@ -38,6 +48,8 @@ export function AssessmentApplicantTable({
   canAdvance,
   onAction,
   onDetails,
+  onOpenSlot,
+  startingStageId,
   ...table
 }: Props) {
   const permissions = useAssessmentPermissions();
@@ -170,12 +182,33 @@ export function AssessmentApplicantTable({
     },
     {
       id: 'sessionName',
-      label: 'Session',
+      label: 'Slot Name',
       isSort: false,
       isFilter: true,
       filterType: 'string',
       minWidth: 150,
-      render: (_, data) => displayAttempt(data as AssessmentRosterItem)?.sessionName ?? '—',
+      render: (value, data) => {
+        const name = typeof value === 'string' ? value : '';
+        const id = displayAttempt(data as AssessmentRosterItem)?.sessionId;
+        if (!id || !name || !onOpenSlot) return name || '—';
+        return (
+          <Link
+            component="button"
+            type="button"
+            variant="body2"
+            sx={{ textAlign: 'left', overflowWrap: 'anywhere' }}
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpenSlot(id);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
+            }}
+          >
+            {name}
+          </Link>
+        );
+      },
     },
     {
       id: 'attendance',
@@ -191,17 +224,7 @@ export function AssessmentApplicantTable({
         const row = data as AssessmentRosterItem;
         const value = getAssessmentRosterDisplay(row, displayAttempt(row)).attendance;
         return (
-          <Label
-            color={
-              value === 'present'
-                ? 'success'
-                : value === 'absent'
-                  ? 'error'
-                  : value === 'pending'
-                    ? 'warning'
-                    : 'default'
-            }
-          >
+          <Label color={assessmentAttendanceColor(value)}>
             {assessmentAttendanceLabels[value]}
           </Label>
         );
@@ -216,20 +239,30 @@ export function AssessmentApplicantTable({
       isSort: false,
       isFilter: true,
       filterType: 'enum',
-      enumOptions: Object.entries(assessmentStatusLabels)
+      enumOptions: Object.entries(assessmentStatusFilterLabels)
         .filter(([value]) => value !== 'unavailable')
         .map(([value, label]) => ({ value, label })),
       minWidth: 160,
       width: 160,
+      exportValue: (_, data) => {
+        const row = data as AssessmentRosterItem;
+        const { status } = getAssessmentRosterDisplay(row, displayAttempt(row));
+        return assessmentRosterStatusLabel(status, row);
+      },
       render: (_, data) => {
         const row = data as AssessmentRosterItem;
         const value = getAssessmentRosterDisplay(row, displayAttempt(row)).status;
-        return <Label color={assessmentStatusColor(value)}>{assessmentStatusLabels[value]}</Label>;
+        return (
+          <Label color={assessmentStatusColor(value)}>
+            {assessmentRosterStatusLabel(value, row)}
+          </Label>
+        );
       },
     },
     {
       id: 'actions',
-      label: 'Action',
+      label: 'Actions',
+      headerAlign: 'left',
       align: 'left',
       isSort: false,
       isFilter: false,
@@ -243,8 +276,8 @@ export function AssessmentApplicantTable({
         const row = data as AssessmentRosterItem;
         const action = getPrimaryAssessmentAction(row, permissions, canAdvance);
         const labels: Record<AssessmentAction | 'continue', string> = {
-          book: row.assessment.policy?.schedulingEnabled ? 'Book assessment' : 'Start assessment',
-          attendance: 'Record attendance',
+          book: row.assessment.policy?.schedulingEnabled ? 'Assign Slot' : 'Start assessment',
+          attendance: savedAssessmentAttendance(row.assessment) ? 'Edit attendance' : 'Record attendance',
           result: 'Record result',
           resultDraft: assessmentActionLabels.resultDraft,
           retake: 'Retake',
@@ -253,7 +286,9 @@ export function AssessmentApplicantTable({
           continue: 'Continue',
         };
         const icons: Record<AssessmentAction | 'continue' | 'details', string> = {
-          book: 'mdi:calendar-plus-outline',
+          book: row.assessment.policy?.schedulingEnabled
+            ? 'mdi:calendar-plus-outline'
+            : 'mdi:play-circle-outline',
           attendance: 'mdi:calendar-check-outline',
           result: 'mdi:clipboard-check-outline',
           resultDraft: 'mdi:content-save-outline',
@@ -261,25 +296,26 @@ export function AssessmentApplicantTable({
           cancel: 'mdi:calendar-remove-outline',
           waive: 'mdi:calendar-minus-outline',
           continue: 'mdi:arrow-right-circle-outline',
-          details: 'mdi:eye-outline',
+          details: GlobalIcons.eye,
         };
         const label = action ? labels[action] : 'View details';
         return (
-          <CustomTooltip title={label} arrow>
-            <IconButton
-              size="small"
-              color="inherit"
-              sx={{ color: 'text.secondary', width: { xs: 44, sm: 30 }, height: { xs: 44, sm: 30 } }}
-              onClick={(event) => {
-                event.stopPropagation();
-                if (action) onAction(row, action);
-                else onDetails(row);
-              }}
-              aria-label={`${label} for ${row.applicantName}`}
-            >
-              <Iconify icon={icons[action ?? 'details']} width={20} aria-hidden />
-            </IconButton>
-          </CustomTooltip>
+          <AdaptiveThreeDotsActions
+            actions={[
+              {
+                id: action ?? 'details',
+                label,
+                ariaLabel: `${label} for ${row.applicantName}`,
+                icon: icons[action ?? 'details'],
+                disabled: !!startingStageId,
+                loading: startingStageId === row.stageInstanceId,
+                onClick: () => (action ? onAction(row, action) : onDetails(row)),
+              },
+            ]}
+            sx={{
+              '& .MuiIconButton-root': { width: { xs: 44, sm: 30 }, height: { xs: 44, sm: 30 } },
+            }}
+          />
         );
       },
     },
@@ -289,7 +325,7 @@ export function AssessmentApplicantTable({
     return {
       ...row,
       id: row.stageInstanceId,
-      sessionName: attempt?.sessionName ?? '',
+      sessionName: attempt?.slotName ?? formatAssessmentSlotName(attempt?.sessionName),
       attendance: assessmentAttendanceLabels[getAssessmentRosterDisplay(row, attempt).attendance],
     };
   });
@@ -334,8 +370,8 @@ export function AssessmentApplicantTable({
       serverSideSort
       serverSideSortMode="single"
       searchFieldProps={{
-        placeholder: 'Search Students or Application Number',
-        inputProps: { 'aria-label': 'Search Assessment Applicants', maxLength: 128 },
+        placeholder: 'Student name or application number',
+        inputProps: { 'aria-label': 'Search students by name or application number', maxLength: 128 },
       }}
     />
   );

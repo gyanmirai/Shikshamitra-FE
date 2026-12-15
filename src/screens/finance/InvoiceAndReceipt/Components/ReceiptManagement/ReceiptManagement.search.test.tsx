@@ -147,6 +147,26 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe('ReceiptManagement server table queries', () => {
+  it('displays Receipt at the end of each receipt type', async () => {
+    show();
+    await screen.findByText('R-001');
+
+    const column = transport.table.columns.find(({ id }: { id: string }) => id === 'receiptKind');
+    const labels = [
+      ['Receipt (Fee)', 'Fee Receipt'],
+      ['Receipt (Charge)', 'Charge Receipt'],
+      ['Receipt (Fees and Charges)', 'Fees and Charges Receipt'],
+      ['Provisional Receipt (Fee)', 'Provisional Fee Receipt'],
+      ['Provisional Receipt (Charge)', 'Provisional Charge Receipt'],
+      ['Provisional Receipt (Fees and Charges)', 'Provisional Fees and Charges Receipt'],
+      ['', 'Fee Receipt'],
+    ];
+    for (const [receiptKindLabel, expected] of labels) {
+      const row = { ...transport.table.data[0], receiptKindLabel };
+      expect(column.render(row.receiptKind, row), receiptKindLabel).toBe(expected);
+    }
+  });
+
   it('keeps the current page visible while refreshing it', async () => {
     const store = show();
     await screen.findByText('R-001');

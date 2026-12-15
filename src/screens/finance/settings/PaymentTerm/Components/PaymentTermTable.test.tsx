@@ -167,8 +167,13 @@ describe('PaymentTermTable', () => {
       'tabindex',
       '0'
     );
+    expect(activeRow.getByText(active.name).parentElement).toContainElement(
+      activeRow.getByRole('img', { name: 'Default payment term' })
+    );
     expect(draftRow.queryByRole('img', { name: 'Default payment term' })).not.toBeInTheDocument();
-    expect(archivedRow.queryByRole('img', { name: 'Default payment term' })).not.toBeInTheDocument();
+    expect(
+      archivedRow.queryByRole('img', { name: 'Default payment term' })
+    ).not.toBeInTheDocument();
     expect(activeRow.getByText('v1')).toBeInTheDocument();
     expect(archivedRow.getByText('Archived')).toBeInTheDocument();
     expect(archivedRow.queryByText('Draft')).not.toBeInTheDocument();
@@ -215,6 +220,35 @@ describe('PaymentTermTable', () => {
     ).not.toBeInTheDocument();
     expect(within(screen.getByTestId('row-term-draft')).getByText('Archive')).toBeInTheDocument();
     expect(getPaymentTermDisplayStatus({ ...archived, status: 'Draft' })).toBe('Draft');
+  });
+
+  it('opens both impact reviews for a referenced term', () => {
+    const term = createTerm({ referencedStructureCount: 1 });
+
+    render(<PaymentTermTable {...baseProps} data={[term]} totalCount={1} />);
+
+    const row = within(screen.getByTestId('row-term-draft'));
+    const archive = row.getByRole('menuitem', { name: 'Archive' });
+    expect(archive).not.toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(archive);
+    expect(callbacks.onArchive).toHaveBeenCalledWith(term);
+    fireEvent.click(row.getByRole('menuitem', { name: 'Delete' }));
+    expect(callbacks.onDelete).toHaveBeenCalledWith(term);
+  });
+
+  it('opens the archive impact review for the active board default', () => {
+    const term = createTerm({ status: 'Active', hasDraft: false, isDefault: true });
+    const { rerender } = render(<PaymentTermTable {...baseProps} data={[term]} totalCount={1} />);
+
+    const archive = screen.getByRole('button', { name: 'Archive' });
+    expect(archive).toBeEnabled();
+    fireEvent.click(archive);
+    expect(callbacks.onArchive).toHaveBeenCalledWith(term);
+
+    const replaced = { ...term, isDefault: false };
+    rerender(<PaymentTermTable {...baseProps} data={[replaced]} totalCount={1} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    expect(callbacks.onArchive).toHaveBeenCalledWith(replaced);
   });
 
   it('permits deleting an unused Draft even when it is a revision', () => {

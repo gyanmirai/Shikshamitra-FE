@@ -7,7 +7,6 @@ const hooks = vi.hoisted(() => ({
   panel: '',
   sidePanel: null as string | null,
   draft: vi.fn(),
-  usage: vi.fn(),
   versions: vi.fn(),
   forms: vi.fn(),
 }));
@@ -47,10 +46,6 @@ vi.mock('src/redux/student/admissions/admission-forms-api', () => ({
 vi.mock('src/redux/student/admissions/admission-workflows-api', () => ({
   useGetAdmissionWorkflowQuery: () => ({ isLoading: true }),
   useGetAdmissionWorkflowStageTypesQuery: () => ({}),
-  useGetAdmissionWorkflowUsageQuery: (...args: unknown[]) => {
-    hooks.usage(...args);
-    return {};
-  },
   useGetAdmissionWorkflowVersionsQuery: (...args: unknown[]) => {
     hooks.versions(...args);
     return {};
@@ -68,13 +63,11 @@ describe('workflow builder request ownership', () => {
     render(<AdmissionWorkflowBuilder workflowId="workflow-1" />);
     expect(hooks.draft).toHaveBeenCalledWith(undefined, 'preview');
     expect(hooks.forms).toHaveBeenCalledWith({ status: 1, maxResultCount: 100 });
-    expect(hooks.usage).toHaveBeenCalledWith('workflow-1', { skip: true });
     expect(hooks.versions).toHaveBeenCalledWith('workflow-1', { skip: true });
   });
-  it.each(['usage', 'versions'])('loads optional %s only when its panel opens', (panel) => {
-    hooks.sidePanel = panel;
+  it('loads versions only when its panel opens', () => {
+    hooks.sidePanel = 'versions';
     render(<AdmissionWorkflowBuilder workflowId="workflow-1" />);
-    expect(hooks.usage).toHaveBeenCalledWith('workflow-1', { skip: panel !== 'usage' });
-    expect(hooks.versions).toHaveBeenCalledWith('workflow-1', { skip: panel !== 'versions' });
+    expect(hooks.versions).toHaveBeenCalledWith('workflow-1', { skip: false });
   });
 });

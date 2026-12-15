@@ -23,16 +23,9 @@ import CustomizableTable from 'src/components/customizabaleTable';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+import { Box, Stack, Button, TextField, Typography, DialogActions } from '@mui/material';
+import { useStudentDrawerExit } from 'src/screens/student/components/use-student-drawer-exit';
 import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
-import {
-  Box,
-  Stack,
-  Button,
-  TextField,
-  Typography,
-  DialogActions,
-  LinearProgress,
-} from '@mui/material';
 import {
   useLazyGetRollNumberBatchQuery,
   useApplyRollNumberBatchMutation,
@@ -43,6 +36,7 @@ import {
 } from 'src/redux/student/onboarding/student-roll-number-batches-api';
 
 import StudentAssignmentDrawer from './student-assignment-drawer';
+import { StudentSetupLoadingRows } from './student-setup-loading';
 import { rollSortOptions, rollGroupingOptions } from '../setting/roll-ordering-fields';
 import { getOnboardingMessage, getOnboardingErrorMessage } from './student-onboarding-messages';
 
@@ -60,6 +54,8 @@ type Props = {
 class RollBatchVerificationError extends Error {}
 function RollAssignmentSurface({
   quick,
+  open,
+  onExited,
   children,
   actions,
   title,
@@ -68,6 +64,8 @@ function RollAssignmentSurface({
   busy,
 }: {
   quick: boolean;
+  open: boolean;
+  onExited: () => void;
   children: ReactNode;
   actions: ReactNode;
   title: string;
@@ -89,7 +87,15 @@ function RollAssignmentSurface({
       {actions}
     </CustomDialog>
   ) : (
-    <StudentAssignmentDrawer title={title} wide onClose={onClose} busy={busy} actions={actions}>
+    <StudentAssignmentDrawer
+      open={open}
+      onExited={onExited}
+      title={title}
+      wide
+      onClose={onClose}
+      busy={busy}
+      actions={actions}
+    >
       {children}
     </StudentAssignmentDrawer>
   );
@@ -142,6 +148,7 @@ export default function StudentRollNumberWorkspace({
   onApplied,
 }: Props) {
   const quick = presentation === 'quick';
+  const drawerExit = useStudentDrawerExit();
   const context = useGetRollNumberBatchContextQuery(scope);
   const [preview, previewState] = usePreviewRollNumberBatchMutation();
   const [load, loadState] = useLazyGetRollNumberBatchQuery();
@@ -186,7 +193,7 @@ export default function StudentRollNumberWorkspace({
     applyState.isLoading ||
     form.isSubmitting;
   const { requestNavigation, confirmation } = useUnsavedNavigation(
-    form.dirty && (batch?.status === 'Preview' || Boolean(batch?.canDecide)),
+    !drawerExit.closing && form.dirty && (batch?.status === 'Preview' || Boolean(batch?.canDecide)),
     {
       blockNavigation: busy,
       guardContextChanges: true,
@@ -194,7 +201,9 @@ export default function StudentRollNumberWorkspace({
     }
   );
   const close = () => {
-    if (!pending.current && !busy) requestNavigation(onClose);
+    if (!pending.current && !busy) {
+      requestNavigation(quick ? onClose : () => drawerExit.closeAfterExit(onClose));
+    }
   };
   const verify = (data: RollNumberBatch) => {
     if (
@@ -253,7 +262,6 @@ export default function StudentRollNumberWorkspace({
     if (pending.current) return;
     pending.current = true;
     setError('');
-    if (quick) setInitializing(true);
     try {
       const proposed = await preview({
         ...scope,
@@ -364,13 +372,23 @@ export default function StudentRollNumberWorkspace({
   }, []);
   const label = batch?.operation === 'renumber' ? 'Renumber Division' : 'Auto Roll Numbers';
   if (quick && batch?.status === 'Applied') return null;
-  if (quick && initializing && !error) {
-    return <LinearProgress aria-label="Assigning current-page roll numbers" />;
-  }
+  if (quick && initializing && !batchId && !error) return null;
+  const batchPending = !batch && (busy || (Boolean(batchId) && initializing && !error));
+  const contextPending = context.isFetching && !context.isError && !context.currentData;
+  const readArgs = loadState.originalArgs;
+  const batchRefreshing = Boolean(
+    loadState.isFetching &&
+    readArgs &&
+    batch?.id === readArgs.id &&
+    readArgs.skipCount === page * pageSize &&
+    readArgs.maxResultCount === pageSize
+  );
   return (
     <>
       <RollAssignmentSurface
         quick={quick}
+        open={!drawerExit.closing}
+        onExited={drawerExit.onExited}
         title={quick ? 'Roll Number Policy' : batch ? label : 'Manage Roll Numbers'}
         onClose={close}
         onSubmit={(event) => {
@@ -386,6 +404,7 @@ export default function StudentRollNumberWorkspace({
               <Button
                 size="small"
                 disabled={busy}
+                loading={loadState.isFetching}
                 onClick={() => {
                   setError('');
                   read(batch.id);
@@ -399,6 +418,7 @@ export default function StudentRollNumberWorkspace({
               <Button
                 size="small"
                 disabled={busy || context.isError}
+                loading={previewState.isLoading}
                 onClick={() => generate(batch.operation)}
                 startIcon={quick ? <Iconify icon={GlobalIcons.refresh} width={18} /> : undefined}
               >
@@ -468,11 +488,12 @@ export default function StudentRollNumberWorkspace({
           </DialogActions>
         }
       >
-        <Stack spacing={1} aria-busy={busy}>
-          {(busy || context.isFetching) && <LinearProgress aria-label="Loading roll numbering" />}
-          <Typography variant="subtitle2">
-            {batch?.scopeLabel || context.currentData?.scopeLabel}
-          </Typography>
+        <Stack spacing={1} aria-busy={busy || batchPending || context.isFetching}>
+          {(batch?.scopeLabel || context.currentData?.scopeLabel) && (
+            <Typography variant="subtitle2">
+              {batch?.scopeLabel || context.currentData?.scopeLabel}
+            </Typography>
+          )}
           {context.isError && (
             <StudentFeedback
               notificationKey="STU-1038"
@@ -496,7 +517,10 @@ export default function StudentRollNumberWorkspace({
               {error}
             </StudentFeedback>
           )}
-          {!batch && busy && (
+          {batchPending && quick && (
+            <StudentSetupLoadingRows label="Loading roll number batch" count={3} />
+          )}
+          {batchPending && !quick && (
             <Box sx={{ height: 360, minHeight: 0, display: 'flex' }}>
               <CustomizableTable
                 tableId="student-roll-number-batch-loading"
@@ -512,7 +536,7 @@ export default function StudentRollNumberWorkspace({
               />
             </Box>
           )}
-          {quick && !batch && !busy && (
+          {quick && !batch && !batchPending && (
             <Button
               size="small"
               variant="outlined"
@@ -548,6 +572,9 @@ export default function StudentRollNumberWorkspace({
                   Renumber Division
                 </Button>
               </Stack>
+              {contextPending && (
+                <StudentSetupLoadingRows label="Loading roll numbering" count={3} />
+              )}
               {context.currentData?.blockedReason && (
                 <Typography variant="body2" color="text.secondary">
                   {getOnboardingMessage(
@@ -691,7 +718,8 @@ export default function StudentRollNumberWorkspace({
                     }))}
                     isSearch={false}
                     isFilter={false}
-                    isLoading={loadState.isFetching}
+                    isLoading={loadState.isFetching && !batchRefreshing}
+                    isRefreshing={batchRefreshing}
                     serverSidePagination
                     page={page}
                     rowsPerPage={pageSize}

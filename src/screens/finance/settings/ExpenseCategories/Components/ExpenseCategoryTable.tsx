@@ -6,10 +6,12 @@ import React, { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceArchiveMessage } from 'src/screens/finance/components/FinanceArchiveMessage';
+import { FINANCE_ARCHIVE_AUDIT_NOTE } from 'src/screens/finance/components/finance-archive';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { Box, Chip, Stack, Switch, TextField, Typography } from '@mui/material';
+import { Alert, Box, Chip, Stack, Switch, Typography } from '@mui/material';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { useAccountSettingPermissions } from 'src/hooks/useAccountSettingPermissions';
 import AccountCategoryVersionDrawer from 'src/screens/finance/settings/components/AccountCategoryVersionDrawer';
@@ -18,19 +20,16 @@ import {
   usePatchExpenseCategoryStatusMutation,
 } from 'src/redux/finance/expenseCategory';
 
+import { getFinanceSettingErrorMessage } from '../../components/finance-setting-error';
+
 import type { IExpenseCategory, IExpenseCategoryTableProps } from './type';
 
 const ExpenseCategoryTable: React.FC<IExpenseCategoryTableProps> = ({
   data,
-  onAddExpenseCategory,
-  editData,
-  open,
-  setOpenDialog,
-  setEditData,
+  emptyAction,
   onDelete,
   onEdit,
   isLoading,
-  isRefreshing,
   error,
   onRetry,
   totalCount,
@@ -49,14 +48,14 @@ const ExpenseCategoryTable: React.FC<IExpenseCategoryTableProps> = ({
 
   const statusConfirm = useBoolean();
   const [statusData, setStatusData] = useState<null | IExpenseCategory>(null);
-  const [deactivationReason, setDeactivationReason] = useState('');
+  const [statusError, setStatusError] = useState('');
   const [historyItem, setHistoryItem] = useState<IExpenseCategory | null>(null);
   const historyPage = useAccountSettingHistoryPage(historyItem?.id);
   const history = useGetExpenseCategoryVersionsQuery(historyPage.query, { skip: !historyItem || !access.canView });
 
   const handleOpenStatusConfirm = (row: IExpenseCategory) => {
     setStatusData(row);
-    setDeactivationReason('');
+    setStatusError('');
     statusConfirm.onTrue();
   };
 
@@ -106,7 +105,7 @@ const ExpenseCategoryTable: React.FC<IExpenseCategoryTableProps> = ({
         filterType: 'enum' as const,
         enumOptions: [
           { label: 'Active', value: 1 },
-          { label: 'Inactive', value: 0 },
+          { label: 'Archived', value: 0 },
         ],
         minWidth: 140,
         sticky: true,
@@ -118,14 +117,15 @@ const ExpenseCategoryTable: React.FC<IExpenseCategoryTableProps> = ({
             <Stack direction="row" spacing={1} alignItems="center">
               <Chip
                 size="small"
-                label={expense.isActive ? 'Active' : 'Inactive'}
+                label={expense.isActive ? 'Active' : 'Archived'}
                 color={expense.isActive ? 'success' : 'default'}
                 variant="soft"
               />
               <Switch
+                title={expense.isActive ? 'Archive' : 'Restore'}
                 slotProps={{
                   input: {
-                    'aria-label': `${expense.isActive ? 'Deactivate' : 'Activate'} ${expense.name}`,
+                    'aria-label': `${expense.isActive ? 'Archive' : 'Restore'} ${expense.name}`,
                   },
                 }}
                 size="small"
@@ -179,7 +179,7 @@ const ExpenseCategoryTable: React.FC<IExpenseCategoryTableProps> = ({
                   onClick: () => {
                     onDelete(row as IExpenseCategory);
                   },
-                  disabled: !access.canDelete || !(row as IExpenseCategory).canDelete,
+                  disabled: !access.canDelete || Boolean((row as IExpenseCategory).isSystemCategory),
                   tooltip: (row as IExpenseCategory).canDelete
                     ? undefined
                     : (row as IExpenseCategory).isSystemCategory
@@ -206,32 +206,11 @@ const ExpenseCategoryTable: React.FC<IExpenseCategoryTableProps> = ({
         tableId="expense-category-data-table"
         tableTitle="Expense Categories"
         searchFieldProps={{ placeholder: 'Search' }}
-        noDataText={
-          <>
-            Expense Category Data Not Found{' '}
-            <Box
-              onClick={() => {
-                onAddExpenseCategory.onTrue();
-                setOpenDialog(true);
-                setEditData(null);
-              }}
-              color="primary.main"
-              fontWeight={600}
-              sx={{
-                '&:hover': {
-                  cursor: 'pointer',
-                  textDecoration: 'underline',
-                },
-              }}
-            >
-              Add Expense Category
-            </Box>
-          </>
-        }
+        noDataText="No expense categories yet"
+        emptyAction={emptyAction}
         columns={columns}
         data={data || []}
         isLoading={isLoading}
-        isRefreshing={isRefreshing}
         error={error}
         onRetry={onRetry}
         serverSideFilter
@@ -245,67 +224,57 @@ const ExpenseCategoryTable: React.FC<IExpenseCategoryTableProps> = ({
         onServerPagination={onServerPagination}
         onServerSearch={onServerSearch}
       />
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={statusConfirm.value}
+        icon={nextStatus ? 'info' : 'warning'}
         onClose={() => {
           statusConfirm.onFalse();
           setStatusData(null);
-          setDeactivationReason('');
         }}
-        title={nextStatus ? 'Activate Expense Category' : 'Deactivate Expense Category'}
+        title={nextStatus ? 'Restore Expense Category?' : 'Archive Expense Category?'}
         content={
           <Stack spacing={2}>
-            <Typography variant="body2">
-              {nextStatus ? 'Activate' : 'Deactivate'}{' '}
-              <Box component="span" fontWeight="bold" color="text.primary">
-                {statusData?.name}
-              </Box>
-              ?
-            </Typography>
-            {!nextStatus && (
-              <TextField
-                fullWidth
-                multiline
-                minRows={2}
-                size="small"
-                label="Deactivation reason"
-                value={deactivationReason}
-                onChange={(event) => setDeactivationReason(event.target.value)}
-              />
+            {nextStatus ? (
+              <Typography variant="body2">
+                Restore <strong>{statusData?.name}</strong>?
+              </Typography>
+            ) : (
+              <FinanceArchiveMessage name={statusData?.name} />
             )}
+            {statusError && <Alert severity="error">{statusError}</Alert>}
           </Stack>
         }
         action={
           <LoadingButton
-            startIcon={<Iconify icon={nextStatus ? 'mdi:check-circle-outline' : 'mdi:cancel'} />}
+            type="button"
+            startIcon={<Iconify icon={nextStatus ? 'mdi:archive-arrow-up-outline' : 'mdi:archive-outline'} />}
             loading={isStatusLoading}
-            disabled={!nextStatus && !deactivationReason.trim()}
             variant="contained"
             color={nextStatus ? 'primary' : 'warning'}
             size="small"
             onClick={async () => {
-              if (!statusData) return;
+              if (!statusData || isStatusLoading) return;
+              setStatusError('');
               try {
                 await patchExpenseCategoryStatus({
                   id: statusData.id,
                   body: {
                     isActive: nextStatus,
-                    deactivationReason: nextStatus ? null : deactivationReason || null,
+                    deactivationReason: nextStatus ? null : FINANCE_ARCHIVE_AUDIT_NOTE,
                     concurrencyStamp: statusData.concurrencyStamp,
                   },
                 }).unwrap();
                 shikshaMitraToast.success({
-                  message: `Expense Category ${nextStatus ? 'activated' : 'deactivated'} successfully`,
+                  message: `Expense Category ${nextStatus ? 'restored' : 'archived'} successfully`,
                 });
                 statusConfirm.onFalse();
                 setStatusData(null);
-                setDeactivationReason('');
-              } catch {
-                // Keep dialog open on error
+              } catch (requestError) {
+                setStatusError(getFinanceSettingErrorMessage(requestError, 'Could not update this expense category. Refresh the list and retry.'));
               }
             }}
           >
-            {nextStatus ? 'Activate' : 'Deactivate'}
+            {nextStatus ? 'Restore' : 'Archive'}
           </LoadingButton>
         }
       />

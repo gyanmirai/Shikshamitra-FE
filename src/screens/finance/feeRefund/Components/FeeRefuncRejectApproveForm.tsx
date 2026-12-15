@@ -10,11 +10,15 @@ import { Grid, Alert, Button, TextField, DialogActions } from '@mui/material';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 
 import CashRefundRouting, { type CashRefundRoutingValues } from './CashRefundRouting';
+import RefundDialogStudentDetails from './RefundDialogStudentDetails';
+
+import type { RefundDialogStudent } from './RefundDialogStudentDetails';
 
 /** Extended props that also pass the entered notes/reason back on close. */
 interface IFeeRefundApprovalFormProps {
   onClose: (e: any, isSubmit: boolean, notes?: string, routing?: CashRefundRoutingValues) => void;
   mode: string;
+  student?: RefundDialogStudent | null;
   loading?: boolean;
   cashRefund?: boolean;
   academicYearId?: string;
@@ -24,6 +28,7 @@ interface IFeeRefundApprovalFormProps {
 const FeeRefundReasonApprovalForm = ({
   onClose,
   mode,
+  student,
   loading,
   cashRefund,
   academicYearId = '',
@@ -53,6 +58,11 @@ const FeeRefundReasonApprovalForm = ({
     <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
       <DialogScrollContent>
         <Grid container spacing={2} sx={{ mb: 2 }}>
+          {student && (
+            <Grid size={12}>
+              <RefundDialogStudentDetails student={student} />
+            </Grid>
+          )}
           {mode === 'Approve' && cashRefund && (
             <Grid size={12}>
               <Alert severity="info">

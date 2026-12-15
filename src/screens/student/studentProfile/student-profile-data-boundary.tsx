@@ -7,6 +7,7 @@ import { RouterLink } from 'src/routes/components';
 import { studentPaths } from 'src/constants/student-menu';
 import { useGetStudentByIdQuery } from 'src/redux/student';
 import { hasGrantedPermission } from 'src/utils/permissions';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { Grid, Stack, Button, Skeleton, Typography } from '@mui/material';
@@ -26,12 +27,15 @@ export function StudentProfileDataBoundary({
   academicYearContext,
 }: Props) {
   const currentYear = useSelector((state: RootState) => state.globalState.currentYear);
+  const academicYearReady = useSelector((state: RootState) => state.globalState.academicYearReady);
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canOnboarding = hasGrantedPermission(permissions, 'Students.Onboarding.View');
+  const waitingForAcademicYear =
+    !!studentId && !academicYearContext && !currentYear?.id && !academicYearReady;
   const query = useGetStudentByIdQuery(
     { studentId, academicYearId: academicYearContext ? academicYearContext.id : currentYear?.id },
     {
-      skip: !studentId,
+      skip: !studentId || waitingForAcademicYear,
       refetchOnMountOrArgChange: true,
       refetchOnFocus: true,
       refetchOnReconnect: true,
@@ -45,12 +49,11 @@ export function StudentProfileDataBoundary({
   const accessDenied = errorStatus === 401 || errorStatus === 403;
   const identityMatches =
     typeof student?.id === 'string' && student.id.toLowerCase() === studentId.toLowerCase();
-  if (query.isLoading || (query.isFetching && !student)) {
+  if (waitingForAcademicYear || query.isLoading || (query.isFetching && !student)) {
     return (
       <>
         {header}
-        <Stack spacing={2} sx={{ p: 2 }} role="status">
-          <Typography>Loading student profile…</Typography>
+        <Stack spacing={2} sx={{ p: 2 }} role="status" aria-label="Loading student profile">
           <Skeleton variant="rounded" height={84} />
           <Skeleton variant="rounded" height={44} />
           <Grid container spacing={1.5}>
@@ -106,7 +109,7 @@ export function StudentProfileDataBoundary({
           the full permanent profile.
         </StudentFeedback>
         <Typography variant="h6">
-          {[student.firstName, student.middleName, student.lastName].filter(Boolean).join(' ') ||
+          {formatStudentName(student.firstName, student.middleName, student.lastName) ||
             'Restricted student identity'}
         </Typography>
         <Typography variant="body2">

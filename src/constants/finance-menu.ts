@@ -320,6 +320,12 @@ export const financeSetupViewPermissions = [
   financePermissions.auditTrail,
 ];
 
+export const financeNotificationPermissions = {
+  view: 'Finance.Notification.View',
+  manage: 'Finance.Notification.Add',
+  remove: 'Finance.Notification.Delete',
+};
+
 const financeModule = {
   [financePath]: [
     {
@@ -639,7 +645,8 @@ const financeModule = {
           _action: 'finance-notification',
           shortcutKey: 'Alt+F+N',
           shortcutKeyName: 'Alt+F+N',
-          permissionName: financePermissions.notification,
+          permissionName: financeNotificationPermissions.view,
+          visibilityPermissionName: financePermissions.notification,
           icon: menuIconView('mdi:bell-outline'),
         },
       ],

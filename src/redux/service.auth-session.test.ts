@@ -4,6 +4,8 @@ import { signOut, getSession } from 'next-auth/react';
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 
 import { api } from './service';
+import { schoolCpdApi } from './hr/school-cpd-api';
+import { staffSelfServiceApi } from './hr/staff-self-service-api';
 import { getCachedAuthSession, clearCachedAuthSession } from './session-cache';
 
 vi.hoisted(() => {
@@ -86,6 +88,50 @@ afterEach(() => {
 });
 
 describe('authentication response ownership', () => {
+  it.each([
+    { name: 'issued payslip', type: 'application/pdf', download: () =>
+      store.dispatch(staffSelfServiceApi.endpoints.downloadMyIssuedPayslip.initiate({
+        owner: 'tenant-a-token:same-user', monthYear: '2026-11',
+      })) },
+    { name: 'CPD workbook', type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', download: () =>
+      store.dispatch(schoolCpdApi.endpoints.downloadSchoolCpdWorkbook.initiate({
+        owner: 'tenant-a-token:same-user', periodId: 'synthetic-period',
+      })) },
+  ])('only downloads the $name while its request still belongs to the active account', async ({ type, download }) => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const createObjectURL = vi.fn(() => 'blob:synthetic-download');
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal('URL', class extends URL {
+      static override createObjectURL = createObjectURL;
+
+      static override revokeObjectURL = revokeObjectURL;
+    });
+    const attachment = () => {
+      const response = new Response('synthetic attachment', { headers: { 'Content-Type': type } });
+      vi.spyOn(response, 'blob').mockResolvedValue(new Blob(['synthetic attachment'], { type }));
+      return response;
+    };
+    const delayed = deferred<Response>();
+    const fetch = vi.fn().mockResolvedValueOnce(attachment()).mockReturnValueOnce(delayed.promise);
+    vi.stubGlobal('fetch', fetch);
+
+    await expect(download().unwrap()).resolves.toBeUndefined();
+    expect(click).toHaveBeenCalledOnce();
+
+    const pending = download();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    expect((fetch.mock.calls[1][0] as Request).headers.get('Authorization')).toBe('Bearer tenant-a-token');
+    clearCachedAuthSession();
+    mockedGetSession.mockResolvedValue(buildSession('tenant-b-token'));
+    await getCachedAuthSession();
+    delayed.resolve(attachment());
+
+    const result = await pending;
+    expect(createObjectURL).toHaveBeenCalledOnce();
+    expect(click).toHaveBeenCalledOnce();
+    expect(result).toMatchObject({ error: { status: 'CUSTOM_ERROR' } });
+  });
+
   it('does not send an invalidated session lookup anonymously or under the replacement account', async () => {
     const oldSession = deferred<ReturnType<typeof buildSession>>();
     mockedGetSession.mockReturnValueOnce(oldSession.promise);

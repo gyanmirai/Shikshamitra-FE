@@ -23,7 +23,7 @@ export function AssessmentSessionFields({ formik, disabled }: Props) {
             fullWidth
             required
             size="small"
-            label={key === 'name' ? 'Session Name' : 'Location'}
+            label={key === 'name' ? 'Slot Name' : 'Location'}
             disabled={disabled}
             {...formik.getFieldProps(key)}
             {...feedback(key)}

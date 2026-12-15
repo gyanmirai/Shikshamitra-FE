@@ -8,6 +8,7 @@ import { useRef, useState } from 'react';
 import { useRouter } from 'src/routes/hooks/use-router';
 import { shikshaMitraToast } from 'src/components/toast';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
+import { formattingSaveError } from 'src/components/academic-setup/formatting-save-error';
 import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 import { useFieldFormattingSelection } from 'src/components/academic-setup/use-field-formatting-selection';
 import { useUpdateInstituteFieldFormattingMutation } from 'src/redux/InstituteSetup/institute-field-formatting-api';
@@ -34,8 +35,8 @@ export function useFormattingEditor(
         await update({ scope, fields: values }).unwrap();
         shikshaMitraToast.success({ message: 'Field formatting settings saved.' });
         onClose();
-      } catch {
-        setError('Could not save formatting settings. Your changes are kept. Please try again.');
+      } catch (failure) {
+        setError(formattingSaveError(failure));
       } finally {
         saving.current = false;
       }

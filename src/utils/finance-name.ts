@@ -2,6 +2,15 @@ import * as Yup from 'yup';
 
 // Unicode letters and combining marks keep names in Indian and other languages intact.
 const financeNamePattern = /^[\p{L}\p{M}\p{N}\s]+$/u;
+const financeSettingNamePattern = /^[\p{L}\p{M}\p{N}\s-]+$/u;
+
+export const financeSettingNameCharacters = 'Use letters, numbers, spaces and hyphens.';
+
+export const financeSettingNameSchema = (label: string) =>
+  Yup.string().matches(financeSettingNamePattern, {
+    message: `${label} can only contain letters, numbers, spaces and hyphens`,
+    excludeEmptyString: true,
+  });
 
 export const sanitizeFinanceName = (value: string): string =>
   value.replace(/[^\p{L}\p{M}\p{N}\s]/gu, '');

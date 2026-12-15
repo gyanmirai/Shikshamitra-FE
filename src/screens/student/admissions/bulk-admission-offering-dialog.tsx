@@ -6,6 +6,7 @@ import type { AdmissionCycle } from 'src/redux/student/admissions/admission-cycl
 
 import { Iconify } from 'src/components/iconify';
 import { formatDateOnly } from 'src/utils/date-only';
+import { FormSlider } from 'src/components/form-slider';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { FormSectionCard } from 'src/components/form-section-card';
@@ -14,6 +15,7 @@ import { CustomStepperWithFormik } from 'src/components/custom-stepper';
 import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { PaginatedSearchSelect } from 'src/components/paginated-search-select';
 import { Box, Stack, Button, Drawer, Divider, IconButton, Typography } from '@mui/material';
+import { useStudentDrawerExit } from 'src/screens/student/components/use-student-drawer-exit';
 import { useLazyGetAdmissionCyclesQuery } from 'src/redux/student/admissions/admission-cycles-api';
 import { useGetAdmissionOfferingClassIdentitiesQuery } from 'src/redux/student/admissions/admission-offerings-api';
 
@@ -56,11 +58,19 @@ export function BulkAdmissionOfferingDialog({
   onCreated,
   onCycleChange,
 }: Props) {
+  const { closing, closeAfterExit, onExited, reopen } = useStudentDrawerExit();
+  const finishClose = (action: () => void) =>
+    closeAfterExit(() => {
+      action();
+      reopen();
+    });
   const [activeStep, setActiveStep] = useState(0);
   const [classesReady, setClassesReady] = useState(true);
   const [dirty, setDirty] = useState(false);
   const formikRef = useRef<FormikProps<BulkOfferingValues> | null>(null);
-  const bulk = useBulkAdmissionOffering(cycle, open, onCreated ?? onClose);
+  const bulk = useBulkAdmissionOffering(cycle, open, (values) =>
+    finishClose(() => (onCreated ? onCreated(values) : onClose()))
+  );
   const [loadCycles, cyclesQuery] = useLazyGetAdmissionCyclesQuery();
   const [cycleOptionsRevision, setCycleOptionsRevision] = useState(0);
   const fetchCycles = useCallback(
@@ -92,8 +102,8 @@ export function BulkAdmissionOfferingDialog({
   const [initialValues] = useState(() => ({ ...bulkOfferingInitialValues, admissionCycle: cycle }));
   const selectedCount = bulk.preview?.items.length ?? 0;
 
-  const guard = useAdmissionCloseGuard(dirty, bulk.loading, open);
-  const requestClose = () => guard.requestNavigation(onClose);
+  const guard = useAdmissionCloseGuard(dirty, bulk.loading, open, { discardLabel: 'Discard' });
+  const requestClose = () => guard.requestNavigation(() => finishClose(onClose));
 
   const handleNext = async (
     _isLastStep: boolean,
@@ -123,9 +133,11 @@ export function BulkAdmissionOfferingDialog({
   return (
     <Drawer
       anchor="right"
-      open={open}
+      open={open && !closing}
       onClose={bulk.loading ? undefined : requestClose}
+      onTransitionExited={onExited}
       PaperProps={{
+        inert: closing || undefined,
         'aria-labelledby': 'bulk-admission-offering-title',
         sx: {
           width: { xs: 1, sm: 840 },
@@ -176,12 +188,14 @@ export function BulkAdmissionOfferingDialog({
           validateForwardStepClick
           showSaveButton={false}
           backButtonProps={{ sx: { ml: 'auto', '& + .MuiBox-root': { ml: 0 } } }}
-          nextButtonLabel="Preview Offerings"
+          nextButtonLabel="Preview"
+          loadingLabel={activeStep === 0 ? 'Preparing offering preview…' : 'Creating offerings…'}
           finalButtonLabel={`Create ${selectedCount} Offering${selectedCount === 1 ? '' : 's'}`}
           disableSubmit={activeStep === 1 && !bulk.canSaveInactive}
           saveAndNextButtonProps={{
             disabled: activeStep === 0 && !classesReady,
-            endIcon: activeStep === 0 ? <Iconify icon="mdi:eye-outline" width={18} /> : undefined,
+            startIcon: activeStep === 0 ? <Iconify icon="mdi:eye-outline" width={18} /> : undefined,
+            endIcon: activeStep === 0 ? null : undefined,
           }}
           renderItem={({ formik }) => {
             formikRef.current = formik;
@@ -328,7 +342,14 @@ function BulkAdmissionOfferingStep({
   return (
     <>
       {/* Preserve remote-select labels as well as Formik values when returning from Preview. */}
-      <Box hidden={activeStep !== 0}>
+      <FormSlider
+        step={0}
+        steps={STEPS}
+        active={activeStep === 0}
+        appear={false}
+        isBackClick
+        containerProps={{ sx: { p: 0, height: 'auto', overflowX: 'clip' } }}
+      >
         <Stack spacing={2}>
           <FormSectionCard
             icon="mdi:school-outline"
@@ -501,7 +522,7 @@ function BulkAdmissionOfferingStep({
                 ? 'RTE Starts with Registration. Choose a Published Workflow That Starts with a Registration Form and Has No Inquiry or Entrance Assessment Stage.'
                 : formik.values.entryMode === 1
                   ? 'Choose a Published Workflow That Starts with a Registration Form and Has No Inquiry Stage.'
-                  : 'Workflow and Inquiry Form Are Required Before Activation. Inactive Preparation Is Allowed Without Them.'
+                  : 'Choose a published workflow and inquiry form for these offerings.'
             }
             titleTypographyProps={{
               sx: { fontSize: { xs: '1rem', sm: '1.05rem' }, fontWeight: 700 },
@@ -523,17 +544,24 @@ function BulkAdmissionOfferingStep({
             )}
           </FormSectionCard>
         </Stack>
-      </Box>
+      </FormSlider>
       {activeStep === 1 && (
-        <BulkAdmissionOfferingPreview
-          preview={bulk.preview}
-          canCreate={bulk.canSaveInactive}
-          standardNameById={standardNameById}
-          onEdit={onEdit}
-          busy={bulk.loading}
-          track={formik.values.track}
-          entryMode={formik.values.entryMode}
-        />
+        <FormSlider
+          step={1}
+          steps={STEPS}
+          isBackClick={false}
+          containerProps={{ sx: { p: 0, height: 'auto', overflowX: 'clip' } }}
+        >
+          <Box>
+            <BulkAdmissionOfferingPreview
+              preview={bulk.preview}
+              canCreate={bulk.canSaveInactive}
+              standardNameById={standardNameById}
+              onEdit={onEdit}
+              busy={bulk.loading}
+            />
+          </Box>
+        </FormSlider>
       )}
     </>
   );

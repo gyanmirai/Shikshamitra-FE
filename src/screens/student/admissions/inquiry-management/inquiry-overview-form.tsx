@@ -4,18 +4,20 @@ import type { RootState } from 'src/redux/store';
 import type { AdmissionInquiry } from 'src/redux/student/admissions/admission-inquiries-api';
 
 import { useSelector } from 'react-redux';
+import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
+import { Box, Stack, Button } from '@mui/material';
 import { useFormik, type FormikProps } from 'formik';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
 import { useRef, useMemo, useState, useEffect } from 'react';
 import { LoadingButton } from 'src/components/loading-button';
+import ShakingTextField from 'src/components/shaking-text-field';
 import { FormBusyRegion } from 'src/components/form-busy-region';
 import { StudentFeedback } from 'src/components/student-feedback';
-import { skeletonReducedMotionSx } from 'src/theme/styles/skeleton';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { FormSectionCard, FormFieldSpacing } from 'src/components/form-section-card';
-import { Box, Stack, Button, MenuItem, Skeleton, TextField, Typography } from '@mui/material';
 import {
   useUpdateAdmissionInquiryMutation,
   useGetAdmissionInquiryCaptureContextQuery,
@@ -28,12 +30,13 @@ import { useAdmissionPhotoReads } from '../use-admission-photo-reads';
 import { isAdmissionRuleVisible } from '../admission-visibility-rules';
 import { useInquiryPrimaryContact } from '../use-inquiry-primary-contact';
 import { useAdmissionFormLanguage } from '../use-admission-form-language';
-import { InquiryFamilyConfirmation } from './inquiry-family-confirmation';
 import { canonicalInquiryBinding } from '../admission-inquiry-field-bindings';
 import { useAdmissionUnsavedChanges } from '../use-admission-unsaved-changes';
 import { AdmissionSectionFields } from '../components/admission-section-fields';
 import { getDependentAdmissionFieldCodes } from '../admission-field-dependencies';
+import { inquiryInterestGridSx, InquiryInterestFieldsSkeleton } from './inquiry-form-skeleton';
 import { useAdmissionAddressSync, isAdmissionCopiedAddressField } from '../admission-address-sync';
+import { ApplicationWorkspaceSkeleton } from '../application-detail/application-workspace-skeleton';
 import { localizeAdmissionSection, getAdmissionLanguageLabel } from '../form-dialog/form-languages';
 import {
   inquirySectionTooltip,
@@ -48,10 +51,15 @@ import {
   preserveCompatibleInquiryAnswers,
   getAdmissionInquiryPrimaryContact,
   getAdmissionInquiryVisibleSections,
-  buildAdmissionInquiryDuplicateInput,
 } from '../admission-inquiry-model';
 
 type InquiryEditorValues = AdmissionInquiryFormValues & { preferredLanguageCode: string };
+const interestFields = [
+  ['boardId', 'Board'],
+  ['mediumId', 'Medium'],
+  ['standardId', 'Class'],
+  ['offeringId', 'Offering'],
+] as const;
 
 export function InquiryOverviewForm({
   inquiry,
@@ -73,7 +81,6 @@ export function InquiryOverviewForm({
   const [operationBusy, setOperationBusy] = useState(false);
   const [current, setCurrent] = useState(inquiry);
   const [interestExpanded, setInterestExpanded] = useState(true);
-  const [familyOpen, setFamilyOpen] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const lastFocusedSubmit = useRef(0);
   const previousForm = useRef<{
@@ -121,8 +128,8 @@ export function InquiryOverviewForm({
       try {
         if (
           readOnly ||
-          familyOpen ||
           readingPhoto ||
+          interestLoading ||
           !selectedOffering ||
           !form ||
           loading ||
@@ -138,6 +145,7 @@ export function InquiryOverviewForm({
             id: current.id,
             body: {
               admissionOfferingId: selectedOffering.id,
+              expectedInquiryFormId: form.id,
               boardId: values.boardId,
               mediumId: values.mediumId,
               standardId: values.standardId,
@@ -211,14 +219,14 @@ export function InquiryOverviewForm({
         fields: { ...currentValues.fields, ...changes },
       }));
     },
-    readOnly || familyOpen || updateState.isLoading || readingPhoto || runtime.isFetching
+    readOnly || updateState.isLoading || readingPhoto || runtime.isFetching
   );
   const primaryContact = useInquiryPrimaryContact({
     formik,
     fields,
     contextKey: `${current.id}:${formik.values.offeringId}:${form?.id ?? ''}`,
     isEditingSavedInquiry: true,
-    busy: readOnly || familyOpen || updateState.isLoading || readingPhoto,
+    busy: readOnly || updateState.isLoading || readingPhoto,
   });
   const ageFeedback = useAdmissionInquiryAge({
     sections,
@@ -265,17 +273,10 @@ export function InquiryOverviewForm({
   const loading = !form && runtime.isFetching;
   const loadError = runtime.isError;
   const locked =
-    readOnly ||
-    familyOpen ||
-    operationBusy ||
-    formik.isSubmitting ||
-    updateState.isLoading ||
-    readingPhoto;
+    readOnly || operationBusy || formik.isSubmitting || updateState.isLoading || readingPhoto;
   const errors = formik.errors.fields as Record<string, string> | undefined;
   const touched = formik.touched.fields as Record<string, boolean> | undefined;
-  const hasInterestErrors = ['boardId', 'mediumId', 'standardId', 'offeringId'].some((key) =>
-    Boolean(formik.errors[key as keyof typeof formik.errors])
-  );
+  const hasInterestErrors = interestFields.some(([name]) => Boolean(formik.errors[name]));
   useEffect(() => {
     if (formik.submitCount && hasInterestErrors) setInterestExpanded(true);
   }, [formik.submitCount, hasInterestErrors]);
@@ -301,15 +302,13 @@ export function InquiryOverviewForm({
   useEffect(() => {
     onDraftChange?.({
       dirty: formik.dirty,
-      busy:
-        familyOpen || operationBusy || formik.isSubmitting || updateState.isLoading || readingPhoto,
+      busy: operationBusy || formik.isSubmitting || updateState.isLoading || readingPhoto,
     });
   }, [
     formik.dirty,
     formik.isSubmitting,
     operationBusy,
     onDraftChange,
-    familyOpen,
     updateState.isLoading,
     readingPhoto,
   ]);
@@ -404,6 +403,55 @@ export function InquiryOverviewForm({
     if (runtime.isError) runtime.refetch();
     if (catalogue.isError) catalogue.refetch();
   };
+  const interestOptions = {
+    boardId: academic.boards,
+    mediumId: academic.mediums,
+    standardId: standards,
+    offeringId: Array.from(
+      new Map(
+        [
+          ...matching,
+          ...(selectedOffering && selectedOffering.id === current.admissionOfferingId
+            ? [selectedOffering]
+            : []),
+        ].map((item) => [item.id, { id: item.id, name: item.name || item.code }])
+      ).values()
+    ),
+  };
+  const savedOfferingPending =
+    !offeringChanged &&
+    Boolean(current.admissionOfferingId) &&
+    !loadError &&
+    !runtime.currentData &&
+    (runtime.isFetching || runtime.isUninitialized) &&
+    !interestOptions.offeringId.some((option) => option.id === current.admissionOfferingId);
+  const interestLoading =
+    !readOnly &&
+    (savedOfferingPending ||
+      (!catalogue.currentData &&
+        !choicesError &&
+        (choicesLoading || catalogue.isUninitialized || catalogue.isLoading)));
+  const interestDisabled = {
+    boardId: choicesLoading,
+    mediumId: !formik.values.boardId,
+    standardId: choicesLoading || !formik.values.mediumId,
+    offeringId: choicesLoading || !formik.values.standardId,
+  };
+  const languageSelect = form && !loading && !loadError && supportedLanguages.length > 1 && (
+    <CustomSelect
+      size="small"
+      label="Form language"
+      value={language}
+      options={supportedLanguages.map((code) => ({
+        value: code,
+        label: getAdmissionLanguageLabel(code),
+      }))}
+      onChange={(value) => setLanguage(String(value))}
+      disabled={locked}
+      fullWidth
+      formControlProps={{ fullWidth: true, sx: readOnly ? { maxWidth: { sm: 220 } } : undefined }}
+    />
+  );
   return (
     <Box
       ref={formRef}
@@ -430,6 +478,7 @@ export function InquiryOverviewForm({
         <FormBusyRegion
           busy={operationBusy || formik.isSubmitting || updateState.isLoading || readingPhoto}
           label={readingPhoto ? 'Reading Photo…' : 'Saving Inquiry…'}
+          showLabel={readingPhoto}
         >
           <Stack spacing={2}>
             {readOnly && (
@@ -443,181 +492,53 @@ export function InquiryOverviewForm({
                 icon={GlobalIcons.admissionInterest}
                 descriptionTooltip={admissionInterestTooltip}
                 action={
-                  <InquiryFamilyConfirmation
-                    inquiry={current}
-                    readOnly={readOnly}
-                    dirty={formik.dirty}
-                    busy={
-                      updateState.isLoading ||
-                      readingPhoto ||
-                      formik.isSubmitting ||
-                      loading ||
-                      choicesLoading
-                    }
-                    duplicateInput={
-                      selectedOffering && form
-                        ? buildAdmissionInquiryDuplicateInput(
-                            formik.values,
-                            fields,
-                            selectedOffering
-                          )
-                        : undefined
-                    }
-                    onBusyChange={setFamilyOpen}
-                    onTargetRefreshed={(result) => {
-                      if (
-                        result.id !== current.id ||
-                        formik.dirty ||
-                        updateState.isLoading ||
-                        readingPhoto
-                      )
-                        return null;
-                      setCurrent(result);
-                      const refreshedValues = {
-                        ...formik.values,
-                        admissionCycleId: result.admissionCycleId,
-                        offeringId: result.admissionOfferingId ?? '',
-                        parentRelationship: result.parentRelationship ?? undefined,
-                        capturedParentRelationship: result.parentRelationship ?? undefined,
-                        guardianResponsibilityConfirmed:
-                          result.guardianResponsibilityConfirmed ?? false,
-                        fields: readAdmissionInquiryFormValues(result.formValues),
-                      };
-                      const refreshedOffering = selectedOffering;
-                      const refreshedInput =
-                        result.formDefinition &&
-                        refreshedOffering &&
-                        refreshedOffering.id === result.admissionOfferingId
-                          ? buildAdmissionInquiryDuplicateInput(
-                              refreshedValues,
-                              getAdmissionInquiryFields(result.formDefinition, refreshedValues),
-                              refreshedOffering
-                            )
-                          : undefined;
-                      return {
-                        ...refreshedInput,
-                        admissionCycleId: result.admissionCycleId,
-                        guardianPhone: refreshedInput?.guardianPhone || result.normalizedPhone,
-                        guardianEmail: refreshedInput?.guardianEmail || result.email || undefined,
-                        applicantName: refreshedInput?.applicantName || result.applicantName,
-                        applicantDateOfBirth:
-                          refreshedInput?.applicantDateOfBirth ||
-                          result.applicantDateOfBirth ||
-                          undefined,
-                      };
-                    }}
-                    onConfirmed={(result) => {
-                      if (result.id === current.id && !formik.dirty) setCurrent(result);
-                    }}
-                  />
+                  (current.hasLinkedSiblings || current.siblingFamilyConfirmed) && (
+                    <Label color="success">Siblings linked</Label>
+                  )
                 }
                 collapsible
                 expanded={interestExpanded}
                 onExpandedChange={setInterestExpanded}
               >
-                <Box
-                  sx={{
-                    display: 'grid',
-                    gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' },
-                    gap: 2,
-                  }}
-                >
-                  <TextField
-                    select
-                    required
-                    fullWidth
-                    size="small"
-                    label="Board"
-                    value={formik.values.boardId}
-                    disabled={locked || choicesLoading}
-                    onChange={(event) => changeContext('boardId', event.target.value)}
-                  >
-                    {academic.boards.map((item) => (
-                      <MenuItem key={item.id} value={item.id}>
-                        {item.name}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                  <TextField
-                    select
-                    required
-                    fullWidth
-                    size="small"
-                    label="Medium"
-                    value={formik.values.mediumId}
-                    disabled={locked || !formik.values.boardId}
-                    onChange={(event) => changeContext('mediumId', event.target.value)}
-                  >
-                    {academic.mediums.map((item) => (
-                      <MenuItem key={item.id} value={item.id}>
-                        {item.name}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                  <TextField
-                    select
-                    required
-                    fullWidth
-                    size="small"
-                    label="Class"
-                    value={formik.values.standardId}
-                    disabled={locked || !formik.values.mediumId || choicesLoading}
-                    onChange={(event) => changeContext('standardId', event.target.value)}
-                  >
-                    {standards.map((item) => (
-                      <MenuItem key={item.id} value={item.id}>
-                        {item.name}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                  <TextField
-                    select
-                    required
-                    fullWidth
-                    size="small"
-                    label="Offering"
-                    value={formik.values.offeringId}
-                    disabled={locked || choicesLoading || !formik.values.standardId}
-                    onChange={(event) => formik.setFieldValue('offeringId', event.target.value)}
-                  >
-                    {Array.from(
-                      new Map(
-                        [
-                          ...matching,
-                          ...(selectedOffering &&
-                          selectedOffering.id === current.admissionOfferingId
-                            ? [selectedOffering]
-                            : []),
-                        ].map((item) => [item.id, item])
-                      ).values()
-                    ).map((item) => (
-                      <MenuItem key={item.id} value={item.id}>
-                        {item.name || item.code}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                </Box>
+                {interestLoading ? (
+                  <InquiryInterestFieldsSkeleton label="Loading Admission Interest" />
+                ) : (
+                  <Box sx={inquiryInterestGridSx}>
+                    {interestFields.map(([name, label]) => {
+                      const error =
+                        formik.submitCount > 0 || formik.touched[name]
+                          ? formik.errors[name]
+                          : undefined;
+                      return (
+                        <ShakingTextField key={name} error={Boolean(error)}>
+                          <CustomSelect
+                            name={name}
+                            label={label}
+                            labelKey="name"
+                            valueKey="id"
+                            options={interestOptions[name]}
+                            value={formik.values[name]}
+                            disabled={locked || interestDisabled[name]}
+                            onBlur={() => formik.setFieldTouched(name, true)}
+                            onChange={(value) => {
+                              if (name === 'offeringId') formik.setFieldValue(name, String(value));
+                              else changeContext(name, String(value));
+                            }}
+                            error={Boolean(error)}
+                            helperText={error}
+                            required
+                            fullWidth
+                          />
+                        </ShakingTextField>
+                      );
+                    })}
+                    {languageSelect}
+                  </Box>
+                )}
               </FormSectionCard>
             )}
-            {(loading || choicesLoading) && (
-              <Box
-                role="status"
-                aria-label="Loading Inquiry Form"
-                aria-busy
-                sx={{
-                  ...skeletonReducedMotionSx,
-                  display: 'grid',
-                  gridTemplateColumns: {
-                    xs: 'minmax(0, 1fr)',
-                    sm: 'repeat(2, minmax(0, 1fr))',
-                  },
-                  gap: 2,
-                }}
-              >
-                {Array.from({ length: loading ? 6 : 2 }, (_, index) => (
-                  <Skeleton key={index} variant="rounded" height={48} />
-                ))}
-              </Box>
+            {offeringChanged && loading && (
+              <ApplicationWorkspaceSkeleton layout="form" label="Loading Inquiry Form" />
             )}
             {(loadError || choicesError) && (
               <StudentFeedback
@@ -653,36 +574,7 @@ export function InquiryOverviewForm({
                     'Admission Is Not Open for the Selected Class.'}
                 </StudentFeedback>
               )}
-            {form && (
-              <Stack
-                direction={{ xs: 'column', sm: 'row' }}
-                alignItems={{ xs: 'stretch', sm: 'center' }}
-                justifyContent="space-between"
-                spacing={2}
-              >
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                  sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
-                >
-                  {form.name} · version {form.version}
-                </Typography>
-                {!loading && !loadError && supportedLanguages.length > 1 && (
-                  <CustomSelect
-                    size="small"
-                    label="Form Language"
-                    value={language}
-                    options={supportedLanguages.map((code) => ({
-                      value: code,
-                      label: getAdmissionLanguageLabel(code),
-                    }))}
-                    onChange={(value) => setLanguage(String(value))}
-                    disabled={locked}
-                    formControlProps={{ sx: { width: 1, maxWidth: { sm: 220 } } }}
-                  />
-                )}
-              </Stack>
-            )}
+            {readOnly && languageSelect}
             {!formId && !loading && (
               <StudentFeedback
                 notificationKey="STU-0424"
@@ -703,7 +595,7 @@ export function InquiryOverviewForm({
                 .map((section) => (
                   <FormSectionCard
                     key={section.id}
-                    title={section.name}
+                    title={section.name === 'Student profile' ? 'Student Profile' : section.name}
                     icon={GlobalIcons.admissionStudent}
                     descriptionTooltip={inquirySectionTooltip(section.name)}
                   >
@@ -759,11 +651,6 @@ export function InquiryOverviewForm({
                 {requestError}
               </StudentFeedback>
             )}
-            {formik.submitCount > 0 && formik.errors.offeringId && (
-              <StudentFeedback notificationKey="STU-0426" presentation="inline" severity="error">
-                {formik.errors.offeringId}
-              </StudentFeedback>
-            )}
           </Stack>
         </FormBusyRegion>
       </Box>
@@ -774,6 +661,7 @@ export function InquiryOverviewForm({
           direction="row"
           spacing={1}
           justifyContent="flex-end"
+          alignItems="center"
           sx={{
             flexShrink: 0,
             p: 2,
@@ -784,7 +672,14 @@ export function InquiryOverviewForm({
           }}
         >
           {onCancel && (
-            <Button size="small" variant="outlined" disabled={locked} onClick={onCancel}>
+            <Button
+              type="button"
+              size="small"
+              variant="outlined"
+              startIcon={<Iconify icon="mdi:close" width={16} aria-hidden />}
+              disabled={locked}
+              onClick={onCancel}
+            >
               Cancel
             </Button>
           )}
@@ -792,10 +687,11 @@ export function InquiryOverviewForm({
             type="submit"
             size="small"
             variant="contained"
+            startIcon={<Iconify icon="mdi:content-save-outline" width={16} aria-hidden />}
             loading={operationBusy || formik.isSubmitting || updateState.isLoading}
             disabled={
               readingPhoto ||
-              familyOpen ||
+              interestLoading ||
               !formik.dirty ||
               !form ||
               loading ||

@@ -456,7 +456,6 @@ function OpenApplicationFinalizationDialog({
             color="inherit"
             size="small"
             loading={submitting}
-            loadingPosition="start"
             disabled={cannotSubmit}
             startIcon={<Iconify icon="mdi:check-decagram-outline" />}
             onClick={async () => {

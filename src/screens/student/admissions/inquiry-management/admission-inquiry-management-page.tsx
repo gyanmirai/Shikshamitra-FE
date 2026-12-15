@@ -5,9 +5,9 @@ import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useRouter } from 'next/navigation';
 import { useBoolean } from 'src/hooks/use-boolean';
+import { Box, Paper, Button } from '@mui/material';
 import { studentPaths } from 'src/constants/student-menu';
 import { StudentFeedback } from 'src/components/student-feedback';
-import { Box, Paper, Stack, Button, Skeleton } from '@mui/material';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { useGetAdmissionInquiryQuery } from 'src/redux/student/admissions/admission-inquiries-api';
@@ -15,6 +15,7 @@ import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-
 import { useGetAdmissionInquiryManagementQuery } from 'src/redux/student/admissions/admission-inquiry-management-api';
 
 import { getAdmissionInquiryAccess } from '../inquiry-access';
+import { InquiryFormSkeleton } from './inquiry-form-skeleton';
 import { InquiryOverviewForm } from './inquiry-overview-loader';
 import { formatAdmissionReference } from '../admission-reference';
 
@@ -48,6 +49,8 @@ export function AdmissionInquiryManagementPage({
   };
   const readOnly =
     !canManage || !query.data || query.data.isLocked || Boolean(current.isTransferred);
+  const error = detail.isError || query.isError;
+  const loading = !detailData && (detail.isLoading || detail.isFetching);
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, height: 1, minHeight: 0 }}>
       <CustomBreadcrumbs
@@ -80,13 +83,8 @@ export function AdmissionInquiryManagementPage({
           bgcolor: 'background.paper',
         }}
       >
-        {(query.isLoading || detail.isLoading) && (
-          <Stack spacing={2} sx={{ p: 2 }} aria-label="Loading Inquiry Form" aria-busy="true">
-            <Skeleton variant="rounded" height={84} />
-            <Skeleton variant="rounded" height={280} />
-          </Stack>
-        )}
-        {(query.isError || detail.isError) && (
+        {!error && (loading || (!query.data && query.isLoading)) && <InquiryFormSkeleton />}
+        {error && (
           <StudentFeedback
             notificationKey="STU-0400"
             presentation="toast"
@@ -108,7 +106,7 @@ export function AdmissionInquiryManagementPage({
             Inquiry form could not be loaded. Try again.
           </StudentFeedback>
         )}
-        {query.data && detailData && (
+        {!error && query.data && detailData && (
           <InquiryOverviewForm
             inquiry={current}
             readOnly={readOnly}

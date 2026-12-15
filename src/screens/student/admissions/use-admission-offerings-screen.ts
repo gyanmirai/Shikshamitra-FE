@@ -4,7 +4,10 @@ import type { RootState } from 'src/redux/store';
 import type { Standards } from 'src/types/school';
 import type { IParams } from 'src/components/customizabaleTable/types';
 import type { AdmissionCycle } from 'src/redux/student/admissions/admission-cycles-api';
-import type { AdmissionOfferingListInput } from 'src/redux/student/admissions/admission-offerings-api';
+import type {
+  AdmissionOfferingListItem,
+  AdmissionOfferingListInput,
+} from 'src/redux/student/admissions/admission-offerings-api';
 
 import { useSelector } from 'react-redux';
 import { useState, useEffect } from 'react';
@@ -20,7 +23,7 @@ import {
   useGetAdmissionCyclesQuery,
 } from 'src/redux/student/admissions/admission-cycles-api';
 
-import { availabilityLabels } from './admission-offering-model';
+import { offeringAvailability } from './admission-offering-model';
 import { getAdmissionHierarchyOptions } from './admission-hierarchy-options';
 import { useAdmissionOfferingActions } from './use-admission-offering-actions';
 import { useAdmissionOfferingFilters } from './use-admission-offering-filters';
@@ -37,9 +40,8 @@ import type { BulkOfferingValues } from './bulk-admission-offering-model';
 const scopeColumnLabels: Record<keyof typeof offeringScopeColumns, string> = {
   boardName: 'Board',
   mediumName: 'Medium',
-  stageName: 'School Level',
   standardName: 'Class',
-  availabilityStatus: 'Availability',
+  availabilityStatus: 'Status',
   configurationStatus: 'Configuration',
 };
 
@@ -51,7 +53,6 @@ const toListInput = (
   campusId: filters.campusId || undefined,
   boardId: filters.boardId || undefined,
   mediumId: filters.mediumId || undefined,
-  stageId: filters.stageId || undefined,
   ...academicClassFilterInput(filters.standardId),
   isActive: filters.isActive === '' ? undefined : filters.isActive === 'true',
   availabilityStatus:
@@ -72,6 +73,7 @@ export function useAdmissionOfferingsScreen() {
   const selectedCycleId = filterState.filters.admissionCycleId;
   const updateFilters = filterState.update;
   const [selectedCycleHint, setSelectedCycleHint] = useState<AdmissionCycle | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
   const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
   const cycleListQuery = useGetAdmissionCyclesQuery({ maxResultCount: 100, skipCount: 0 });
   const listedCycles = (cycleListQuery.data?.items ?? []).filter((item) => item.status !== 3);
@@ -172,21 +174,20 @@ export function useAdmissionOfferingsScreen() {
     filterState.filters.boardId,
     filterState.filters.mediumId
   );
+  const scopeLoading =
+    Boolean(cycle) &&
+    !hierarchyQuery.isError &&
+    (!hierarchyQuery.currentData ||
+      (!filterState.filters.boardId && hierarchy.boards.length > 0) ||
+      (!filterState.filters.mediumId && hierarchy.mediums.length > 0));
   const options = (items: { id: string; name: string }[]) =>
     items.map((item) => ({ value: item.id, label: item.name }));
   const columnOptions = {
     boardName: options(hierarchy.boards),
     mediumName: options(hierarchy.mediums),
-    stageName: options(hierarchy.stages),
-    standardName: options(
-      ((standardsQuery.currentData ?? []) as Standards[]).filter(
-        (item) =>
-          !filterState.filters.stageId ||
-          item.educationMediumStageId === filterState.filters.stageId
-      )
-    ),
-    availabilityStatus: Object.entries(availabilityLabels).map(([value, label]) => ({
-      value,
+    standardName: options((standardsQuery.currentData ?? []) as Standards[]),
+    availabilityStatus: offeringAvailability.map(({ label }, index) => ({
+      value: String(index),
       label,
     })),
     configurationStatus: [
@@ -257,7 +258,6 @@ export function useAdmissionOfferingsScreen() {
       mediumId: scope.mediumId,
       campusId: scope.campusId ?? '',
       standardId: scope.standardIds.join(','),
-      stageId: '',
       isActive: '',
       availabilityStatus: '',
       configurationStatus: '',
@@ -290,6 +290,7 @@ export function useAdmissionOfferingsScreen() {
     offeringsQuery.isFetching ||
     offeringsQuery.isError ||
     actions.commanding ||
+    deleteId ||
     actions.pendingAction ||
     actions.dialogMode ||
     actions.bulkOpen ||
@@ -315,11 +316,15 @@ export function useAdmissionOfferingsScreen() {
     offeringsQuery,
     rows,
     currentData,
+    scopeLoading,
     columnOptions,
     tableFilters,
     applyTableFilters,
     selectCycle,
     ...actions,
+    deleteId,
+    requestDelete: (row: AdmissionOfferingListItem) => setDeleteId(row.id),
+    closeDelete: () => setDeleteId(null),
     showCreatedOfferings,
     bulkActivation,
     bulkActivationDisabled,

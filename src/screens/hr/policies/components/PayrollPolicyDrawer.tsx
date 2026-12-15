@@ -73,6 +73,7 @@ export function PayrollPolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) 
     currentYear,
     canEditPolicy,
     canCreatePolicy,
+    canSetDefaultPolicy,
     closeDrawer,
     savePayroll,
   } = ctx;
@@ -196,15 +197,17 @@ export function PayrollPolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) 
           <DrawerSelectField
             label="Status"
             value={payrollForm.status}
-            onChange={(event) =>
-              setPayrollForm((current) => ({
-                ...current,
-                status: event.target.value as EditablePolicyStatus,
-                isDefault: event.target.value === 'active' ? current.isDefault : false,
-              }))
-            }
+            onChange={(event) => {
+              const status = event.target.value as EditablePolicyStatus;
+              setPayrollForm((current) => {
+                if (status === 'draft' && current.isDefault && !canSetDefaultPolicy) return current;
+                return { ...current, status, isDefault: status === 'active' && current.isDefault };
+              });
+            }}
           >
-            <MenuItem value="draft">Draft</MenuItem>
+            <MenuItem value="draft" disabled={payrollForm.isDefault && !canSetDefaultPolicy}>
+              Draft
+            </MenuItem>
             <MenuItem value="active">Active</MenuItem>
           </DrawerSelectField>
           <DrawerSelectField
@@ -226,7 +229,7 @@ export function PayrollPolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) 
           <DrawerSwitchField
             label="Default policy"
             checked={payrollForm.isDefault}
-            disabled={payrollForm.status !== 'active'}
+            disabled={!canSetDefaultPolicy || payrollForm.status !== 'active'}
             onChange={(checked) =>
               setPayrollForm((current) => ({ ...current, isDefault: checked }))
             }

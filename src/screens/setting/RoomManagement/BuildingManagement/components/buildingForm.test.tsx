@@ -23,6 +23,48 @@ afterEach(() => {
 });
 
 describe('building floor entry', () => {
+  it('marks a duplicate floor name inline and saves after the name is corrected', async () => {
+    const save = vi.fn();
+    mswServer.use(
+      http.post('*/api/institute-setup/buildings', async ({ request }) => {
+        save(await request.json());
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+    renderBuildingForm(store, vi.fn(), null);
+    fireEvent.change(screen.getByRole('textbox', { name: /Building name/i }), {
+      target: { value: 'Main Building' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Add floor/i }));
+    const [firstFloor, secondFloor] = screen.getAllByRole('textbox', { name: /Floor name/i });
+    const [firstLimit, secondLimit] = screen.getAllByRole('textbox', { name: /Total rooms/i });
+    fireEvent.change(firstFloor, { target: { value: 'Ground Floor' } });
+    fireEvent.change(secondFloor, { target: { value: ' ground floor ' } });
+    fireEvent.change(firstLimit, { target: { value: '5' } });
+    fireEvent.change(secondLimit, { target: { value: '5' } });
+    const submit = screen.getByRole('button', { name: 'Submit' });
+    fireEvent.click(submit);
+    expect(
+      await screen.findByText('A floor named "ground floor" already exists in this building.')
+    ).toBeVisible();
+    expect(secondFloor).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(secondFloor).toHaveFocus());
+    expect(save).not.toHaveBeenCalled();
+
+    fireEvent.change(secondFloor, { target: { value: 'First Floor' } });
+    fireEvent.click(submit);
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          floors: [
+            expect.objectContaining({ floorName: 'Ground Floor' }),
+            expect.objectContaining({ floorName: 'First Floor' }),
+          ],
+        })
+      )
+    );
+  });
+
   it('preserves entered case for building and new floor names with Default formatting', () => {
     renderBuildingForm(store, vi.fn(), null);
     const name = screen.getByRole('textbox', { name: /Building name/i });
@@ -53,6 +95,7 @@ describe('building floor entry', () => {
     );
     const onClose = vi.fn();
     renderBuildingForm(store, onClose);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Move floor 2 up' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Move floor 2 up' }));
     expect(
       screen
@@ -81,15 +124,14 @@ describe('building floor entry', () => {
     );
     const onClose = vi.fn();
     renderBuildingForm(store, onClose);
-    fireEvent.click(screen.getByRole('button', { name: 'Remove floor 1' }));
-    const confirmation = screen.queryByRole('button', { name: 'Remove floor' });
-    if (confirmation) fireEvent.click(confirmation);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Remove floor 2' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Remove floor 2' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => expect(onClose).toHaveBeenCalledWith(null, true));
-    expect(saved).toMatchObject({ totalFloors: 1, floorIdsToDelete: ['floor-a'] });
+    expect(saved).toMatchObject({ totalFloors: 1, floorIdsToDelete: ['floor-b'] });
     expect(saved?.floorsToUpdate).toEqual([
-      { id: 'floor-b', floorNo: 1, floorName: 'First', totalRoom: 8 },
+      { id: 'floor-a', floorNo: 1, floorName: 'Ground', totalRoom: 5 },
     ]);
   });
 

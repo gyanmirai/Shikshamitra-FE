@@ -7,18 +7,22 @@ import type {
 } from 'src/redux/finance/feeStructureWorkspace';
 
 export type StructurePolicyFamily = Exclude<PolicyFamily, 'concession'>;
-export const structurePolicyFamilies: StructurePolicyFamily[] = ['collection', 'refund', 'proration'];
+export const feeStructureNameMaxLength = 60;
+export const feeStructureNameLengthError = `Use at most ${feeStructureNameMaxLength} characters.`;
+export const structurePolicyFamilies: StructurePolicyFamily[] = [
+  'collection',
+  'refund',
+  'proration',
+];
 
 /** Setup completion requires a policy and its pinned version; drafts may remain incomplete. */
 export const structurePolicyError = (
   candidate: StructureCandidate,
   family: StructurePolicyFamily
 ) =>
-  family === 'proration'
-    ? ''
-    : !candidate[`${family}PolicyId`]?.trim() || !candidate[`${family}PolicyVersionId`]?.trim()
-      ? `${family === 'collection' ? 'Collection' : 'Refund'} Policy is required`
-      : '';
+  !candidate[`${family}PolicyId`]?.trim() || !candidate[`${family}PolicyVersionId`]?.trim()
+    ? `${family[0].toUpperCase()}${family.slice(1)} Policy is required`
+    : '';
 
 /** Exact server contract: do not refill explicit nulls with a previous/default attachment. */
 export const structureCandidate = (source?: Partial<StructureRecord>): StructureCandidate => ({
@@ -59,7 +63,7 @@ export const structureCandidate = (source?: Partial<StructureRecord>): Structure
 export const duplicateStructureNameError =
   'A Fee Structure with this name already exists in this class. Choose a different name.';
 export const unchangedRevisionFeeHeadsError =
-  'Change at least one fee head or payment schedule from the published structure before saving this revision.';
+  'Change a fee head or payment schedule, or select a newer version of an attached policy, before saving this revision.';
 
 export const structureError = (error: unknown): string => {
   const response = error as {
@@ -117,7 +121,10 @@ export function buildStructureChanges(
   structurePolicyFamilies.forEach((family) => {
     const id = `${family}PolicyId` as const;
     const version = `${family}PolicyVersionId` as const;
-    if ((before[id] ?? null) !== (after[id] ?? null) || (before[version] ?? null) !== (after[version] ?? null))
+    if (
+      (before[id] ?? null) !== (after[id] ?? null) ||
+      (before[version] ?? null) !== (after[version] ?? null)
+    )
       policies[family] = after[id]
         ? {
             policyId: after[id],
@@ -230,6 +237,7 @@ export const amountError = (value: number | string | null | undefined) => {
   return !Number.isFinite(amount) ||
     amount < 0 ||
     amount > 9999999999.99 ||
+    (typeof value === 'string' && !/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(value.trim())) ||
     Math.abs(amount * 100 - Math.round(amount * 100)) > 0.0001
     ? 'Enter an amount from 0 to 9,999,999,999.99 with up to 2 decimal places.'
     : '';

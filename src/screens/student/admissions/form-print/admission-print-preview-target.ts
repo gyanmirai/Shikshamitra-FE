@@ -18,6 +18,7 @@ const settingLabels: Record<string, string> = {
   spacing: 'Section spacing',
   fullWidth: 'Full-width section',
   startNewPage: 'Start section on a new page',
+  keepTogether: 'Keep section together',
   keepHeading: 'Keep heading with first row',
   repeatTableHeadings: 'Repeat table headings',
   blankRows: 'Blank table rows',
@@ -115,7 +116,12 @@ export function getAdmissionPrintPreviewTarget(
     beforeContent.showInstructions !== content.showInstructions ||
     beforeContent.instructionsPlacement !== content.instructionsPlacement ||
     beforeContent.instructionSection !== content.instructionSection ||
-    previousTranslation?.instructions !== translation?.instructions
+    beforeContent.instructionHeadingSize !== content.instructionHeadingSize ||
+    beforeContent.instructionTextSize !== content.instructionTextSize ||
+    beforeContent.instructionTextWeight !== content.instructionTextWeight ||
+    beforeContent.instructionTextColor !== content.instructionTextColor ||
+    previousTranslation?.instructions !== translation?.instructions ||
+    previousTranslation?.instructionsHtml !== translation?.instructionsHtml
   ) {
     const section = sections.find((item) => item.code.toUpperCase() === content.instructionSection);
     if (content.instructionsPlacement === 'before-declaration')
@@ -174,6 +180,7 @@ export function getAdmissionPrintPreviewTarget(
         beforeContent.signatureDate,
         previousTranslation?.parentLabel,
         previousTranslation?.officeLabel,
+        previousTranslation?.customSignatureLabels,
       ],
       [
         content.signaturePlacement,
@@ -184,10 +191,11 @@ export function getAdmissionPrintPreviewTarget(
         content.signatureDate,
         translation?.parentLabel,
         translation?.officeLabel,
+        translation?.customSignatureLabels,
       ]
     )
   )
-    return last(model.labels.signature, model.labels.signature);
+    return after.showSignature ? last(model.labels.signature, model.labels.signature) : undefined;
 
   if (changed(previous.footer, next.footer)) {
     const placement =
@@ -198,7 +206,10 @@ export function getAdmissionPrintPreviewTarget(
     return first('Header on later pages', 2);
   if (
     before.showSchoolHeader !== after.showSchoolHeader ||
-    changed({ ...previous.header, layout: undefined }, { ...next.header, layout: undefined })
+    changed(
+      { ...previous.header, layout: undefined, layoutFrame: undefined },
+      { ...next.header, layout: undefined, layoutFrame: undefined }
+    )
   )
     return first('School header');
   if (changed(previous.branding, next.branding)) {

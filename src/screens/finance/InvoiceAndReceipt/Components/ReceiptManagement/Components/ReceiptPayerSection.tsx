@@ -25,6 +25,7 @@ export function ReceiptPayerSection({ receipt }: { receipt: FeeReceiptDetail }) 
       >
         <DetailGrid>
           <DetailField label="Applicant name" value={receipt.payerName || receipt.studentName} />
+          {receipt.grNumber && <DetailField label="GR number" value={receipt.grNumber} />}
         </DetailGrid>
       </DetailSection>
     );
@@ -36,7 +37,7 @@ export function ReceiptPayerSection({ receipt }: { receipt: FeeReceiptDetail }) 
     >
       <DetailGrid>
         <DetailField label="Student name" value={receipt.payerName || receipt.studentName} />
-        <DetailField label="GR number" value={receipt.grNo} />
+        <DetailField label="GR number" value={receipt.grNumber ?? receipt.grNo} />
         <DetailField
           label="Class / division"
           value={[receipt.className, receipt.division].filter(Boolean).join(' / ')}

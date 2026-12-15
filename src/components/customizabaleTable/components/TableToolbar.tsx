@@ -22,9 +22,12 @@ import { extractTextFromReactNode } from '../utils';
 import type { IColumn, TableExportFormat } from '../types';
 
 interface TableToolbarProps {
+  refreshLabel?: string;
+  showRefreshSlot?: boolean;
   exportLabel: string;
   isSearch: boolean;
   showColumns: boolean;
+  columnsControl?: React.ReactNode;
   showExport: boolean;
   showFullScreen: boolean;
   exportBusy: boolean;
@@ -41,15 +44,19 @@ interface TableToolbarProps {
   onResetColumns: () => void;
   onExport: (format: TableExportFormat) => void;
   searchFieldProps?: TextFieldProps;
+  toolbarFilters?: React.ReactNode;
   isFullScreen: boolean;
   onToggleFullScreen: () => void;
 }
 
 export const TableToolbar = memo(
   ({
+    refreshLabel,
+    showRefreshSlot = false,
     exportLabel,
     isSearch,
     showColumns,
+    columnsControl,
     showExport,
     showFullScreen,
     exportBusy,
@@ -66,13 +73,24 @@ export const TableToolbar = memo(
     onResetColumns,
     onExport,
     searchFieldProps = {},
+    toolbarFilters,
     isFullScreen,
     onToggleFullScreen,
   }: TableToolbarProps) => {
     const [columnAnchor, setColumnAnchor] = useState<HTMLElement | null>(null);
     const [exportAnchor, setExportAnchor] = useState<HTMLElement | null>(null);
     const [columnSearch, setColumnSearch] = useState('');
-    if (!isSearch && !showColumns && !showExport && !showFullScreen) return null;
+    if (
+      !isSearch &&
+      !toolbarFilters &&
+      !showColumns &&
+      !columnsControl &&
+      !showExport &&
+      !showFullScreen &&
+      !showRefreshSlot
+    ) {
+      return null;
+    }
     return (
       <Stack
         direction="row"
@@ -108,13 +126,32 @@ export const TableToolbar = memo(
             sx={{ width: { xs: '100%', sm: 300 }, ...searchFieldProps.sx }}
           />
         )}
+        {toolbarFilters}
         <Stack direction="row" spacing={1} alignItems="center" sx={{ ml: 'auto !important' }}>
+          {showRefreshSlot && (
+            <Box data-testid="table-refresh-slot" sx={{ width: 16, height: 16, flexShrink: 0 }}>
+              {refreshLabel && (
+                <CircularProgress
+                  size={16}
+                  color="inherit"
+                  aria-label={refreshLabel}
+                  sx={{
+                    '@media (prefers-reduced-motion: reduce)': {
+                      animation: 'none',
+                      '& .MuiCircularProgress-circle': { animation: 'none' },
+                    },
+                  }}
+                />
+              )}
+            </Box>
+          )}
           {exportBusy && onCancelExport && (
             <Button size="small" color="inherit" onClick={onCancelExport}>
               Cancel export
             </Button>
           )}
-          {showColumns && (
+          {columnsControl}
+          {showColumns && !columnsControl && (
             <>
               <Button
                 size="small"
@@ -189,19 +226,15 @@ export const TableToolbar = memo(
                     size="small"
                     color="inherit"
                     variant="soft"
-                    disabled={exportDisabled || exportBusy}
-                    startIcon={
-                      exportBusy ? (
-                        <CircularProgress size={16} color="inherit" />
-                      ) : (
-                        <Iconify icon="solar:export-bold" width={18} />
-                      )
-                    }
+                    disabled={exportDisabled}
+                    loading={exportBusy}
+                    startIcon={<Iconify icon="solar:export-bold" width={18} />}
+                    aria-label={exportBusy ? 'Preparing export' : undefined}
                     aria-haspopup="menu"
                     aria-expanded={Boolean(exportAnchor)}
                     onClick={(event) => setExportAnchor(event.currentTarget)}
                   >
-                    {exportBusy ? 'Preparing export' : exportLabel}
+                    {exportLabel}
                   </Button>
                 </span>
               </Tooltip>
@@ -224,7 +257,7 @@ export const TableToolbar = memo(
                       }
                       sx={{ mr: 1 }}
                     />
-                    {format === 'excel' ? 'Excel' : 'PDF'}
+                    {format === 'excel' ? 'Excel' : format.toUpperCase()}
                   </MenuItem>
                 ))}
               </Menu>

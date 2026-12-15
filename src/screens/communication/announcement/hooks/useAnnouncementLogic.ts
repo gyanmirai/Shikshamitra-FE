@@ -20,6 +20,7 @@ import type { ISchoolWiseAnnouncement } from '../type';
 export const useAnnouncementLogic = () => {
   const dispatch = useDispatch();
   const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
+  const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
   const { confirmWithUndo } = useConfirmWithUndo();
 
   // -- State --
@@ -42,13 +43,11 @@ export const useAnnouncementLogic = () => {
 
   // -- API Queries & Mutations --
   const {
-    data: announcementData,
-    isLoading,
+    currentData: announcementData,
+    isFetching: isLoading,
+    error: announcementError,
     refetch,
-  } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetAnnouncementsQuery,
-  });
+  } = useGetAnnouncementsQuery({ academicYearId }, { skip: !academicYearId });
 
   const [deleteAnnouncement, { isLoading: isDeleteLoading }] = useQueryAndMutation({
     type: 'mutation',
@@ -158,22 +157,30 @@ export const useAnnouncementLogic = () => {
         dispatchFn(
           schoolWiseAnnouncementApi.util.updateQueryData(
             'getAnnouncements',
-            undefined,
+            { academicYearId },
             (draft: any) => {
               const index = draft.items?.findIndex((b: any) => b.id === editingAnnouncement?.id);
               setDeleteIndex(index);
               if (index !== -1) {
                 draft.items.splice(index, 1);
+                draft.data = draft.items;
               }
             }
           )
         ),
       onUndoRestore: (dispatchFn, index) => refetch(),
-      onCommit: () => deleteAnnouncement(editingAnnouncement.id),
+      onCommit: () => deleteAnnouncement({ id: editingAnnouncement.id, academicYearId }),
     });
     deleteDialog.onFalse();
     setEditingAnnouncement(null);
-  }, [confirmWithUndo, deleteAnnouncement, deleteDialog, editingAnnouncement, refetch]);
+  }, [
+    academicYearId,
+    confirmWithUndo,
+    deleteAnnouncement,
+    deleteDialog,
+    editingAnnouncement,
+    refetch,
+  ]);
 
   const handlePublishCommit = useCallback(async () => {
     if (!publishingAnnouncement) return;
@@ -184,22 +191,30 @@ export const useAnnouncementLogic = () => {
         dispatchFn(
           schoolWiseAnnouncementApi.util.updateQueryData(
             'getAnnouncements',
-            undefined,
+            { academicYearId },
             (draft: any) => {
               const index = draft.items?.findIndex((b: any) => b.id === publishingAnnouncement?.id);
               setDeleteIndex(index);
               if (index !== -1) {
                 draft.items.splice(index, 1);
+                draft.data = draft.items;
               }
             }
           )
         ),
       onUndoRestore: (dispatchFn, index) => refetch(),
-      onCommit: () => publishAnnouncement(publishingAnnouncement.id),
+      onCommit: () => publishAnnouncement({ id: publishingAnnouncement.id, academicYearId }),
     });
     publishModal.onFalse();
     setPublishingAnnouncement(null);
-  }, [confirmWithUndo, publishAnnouncement, publishModal, publishingAnnouncement, refetch]);
+  }, [
+    academicYearId,
+    confirmWithUndo,
+    publishAnnouncement,
+    publishModal,
+    publishingAnnouncement,
+    refetch,
+  ]);
 
   return {
     state: {
@@ -209,6 +224,7 @@ export const useAnnouncementLogic = () => {
       removeAnnouncement,
       publishingAnnouncement,
       announcementData,
+      announcementError,
       isLoading,
       isDeleteLoading,
       isPublishLoading,
@@ -232,6 +248,7 @@ export const useAnnouncementLogic = () => {
       handleViewBack,
       handleDeleteCommit,
       handlePublishCommit,
+      refetchAnnouncements: refetch,
       setOpen, // Expose setOpen for AnnouncementTable
     },
   };

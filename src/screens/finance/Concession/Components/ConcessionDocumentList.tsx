@@ -17,8 +17,9 @@ import {
   IconButton,
   Typography,
   FormHelperText,
-  CircularProgress,
+  Button,
 } from '@mui/material';
+import { FinanceListSkeleton } from 'src/screens/finance/components/FinanceContentSkeletons';
 
 import {
   getFileAccept,
@@ -33,6 +34,10 @@ interface IConcessionDocumentListProps {
   concessionName: string;
   submittedDocuments: IConcessionSubmittedDocument[];
   onSave: (documents: IConcessionSubmittedDocument[]) => void;
+  onUploadingChange?: (isUploading: boolean) => void;
+  submissionErrors?: Readonly<Record<string, string>>;
+  uploadErrors?: Readonly<Record<string, string>>;
+  onUploadErrorChange?: (documentId: string, message?: string) => void;
   requirements?: any[];
   canUpload?: boolean;
   canView?: boolean;
@@ -43,6 +48,10 @@ const ConcessionDocumentList: React.FC<IConcessionDocumentListProps> = ({
   concessionName,
   submittedDocuments,
   onSave,
+  onUploadingChange,
+  submissionErrors,
+  uploadErrors,
+  onUploadErrorChange,
   requirements,
   canUpload = true,
   canView = false,
@@ -61,6 +70,12 @@ const ConcessionDocumentList: React.FC<IConcessionDocumentListProps> = ({
   });
 
   const [uploadingDocId, setUploadingDocId] = useState<string | null>(null);
+  const [localUploadErrors, setLocalUploadErrors] = useState<Record<string, string>>({});
+  const currentUploadErrors = uploadErrors ?? localUploadErrors;
+  const setUploadError = (documentId: string, message = '') => {
+    if (onUploadErrorChange) onUploadErrorChange(documentId, message);
+    else setLocalUploadErrors((errors) => ({ ...errors, [documentId]: message }));
+  };
   const [localDocs, setLocalDocs] = useState<IConcessionSubmittedDocument[]>([]);
   const [previewDoc, setPreviewDoc] = useState<{ url: string; name: string } | null>(null);
 
@@ -95,6 +110,7 @@ const ConcessionDocumentList: React.FC<IConcessionDocumentListProps> = ({
   }, [submittedDocuments, documents, isLoadingDetails]);
 
   const handleRemove = (docId: string) => {
+    setUploadError(docId);
     const updatedDocs = localDocs.map((doc) =>
       doc.documentId === docId ? { ...doc, url: '', fileName: undefined, status: 0 } : doc
     );
@@ -109,24 +125,26 @@ const ConcessionDocumentList: React.FC<IConcessionDocumentListProps> = ({
     const inputElement = event.currentTarget;
     const file = event.target.files?.[0];
     if (!file) return;
-    setUploadingDocId(documentId);
+    setUploadError(documentId);
 
     const document = documents.find((item: any) => (item.id || item.documentId) === documentId);
     const validationError = validateConcessionDocumentFile(file, document);
     if (validationError) {
-      shikshaMitraToast.error({ message: validationError });
-      setUploadingDocId(null);
+      setUploadError(documentId, validationError);
       inputElement.value = '';
       return;
     }
 
+    setUploadingDocId(documentId);
+    onUploadingChange?.(true);
     try {
       const response = await uploadConcessionDocumentFile({
         concessionTypeId: concessionId,
         documentId,
         file,
       }).unwrap();
-      const uploadedUrl = response?.url || null;
+      const uploadedUrl = response?.url;
+      if (!uploadedUrl) throw new Error('Upload response did not include a file reference.');
 
       const updatedDocs = [...localDocs];
       const existingIndex = updatedDocs.findIndex((d) => d.documentId === documentId);
@@ -156,11 +174,11 @@ const ConcessionDocumentList: React.FC<IConcessionDocumentListProps> = ({
       shikshaMitraToast.success({
         message: `Document "${newDoc.documentName}" uploaded successfully.`,
       });
-    } catch (error) {
-      console.error('Upload failed:', error);
-      shikshaMitraToast.error({ message: 'Upload failed' });
+    } catch {
+      setUploadError(documentId, 'Upload failed. Choose the file again to retry.');
     } finally {
       setUploadingDocId(null);
+      onUploadingChange?.(false);
       inputElement.value = '';
     }
   };
@@ -168,9 +186,7 @@ const ConcessionDocumentList: React.FC<IConcessionDocumentListProps> = ({
   return (
     <Box aria-label={`${concessionName} supporting documents`}>
       {isLoadingDetails ? (
-        <Box display="flex" justifyContent="center" py={3}>
-          <CircularProgress size={24} />
-        </Box>
+        <FinanceListSkeleton label="Loading supporting documents" rows={2} />
       ) : (
         <Stack spacing={1}>
           {(documents || []).map((doc: any) => {
@@ -178,7 +194,8 @@ const ConcessionDocumentList: React.FC<IConcessionDocumentListProps> = ({
             const submitted = localDocs.find(
               (d: IConcessionSubmittedDocument) => d.documentId === docId
             );
-            const isMissingRequired = Boolean(doc.isRequired && !submitted?.url);
+            const uploadFailed = currentUploadErrors[docId];
+            const fileError = uploadFailed || submissionErrors?.[docId];
             const errorId = `${helperId}-${docId}-error`;
             return (
               <Card
@@ -216,10 +233,14 @@ const ConcessionDocumentList: React.FC<IConcessionDocumentListProps> = ({
                   >
                     <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
                       {doc.documentName}{' '}
-                      {doc.isRequired && (
+                      {doc.isRequired ? (
                         <Box component="span" color="error.main">
                           *
                         </Box>
+                      ) : (
+                        <Typography component="span" variant="caption" color="text.secondary">
+                          Optional
+                        </Typography>
                       )}
                     </Typography>
                     <InfoTooltipIcon
@@ -227,41 +248,12 @@ const ConcessionDocumentList: React.FC<IConcessionDocumentListProps> = ({
                       label={`${doc.documentName} requirements`}
                     />
                   </Stack>
-                  <UploadButton
-                    sx={{ gridColumn: 2, gridRow: 1, justifySelf: 'end' }}
-                    size="small"
-                    variant="outlined"
-                    accept={getFileAccept(doc)}
-                    onChange={(event) => handleFileChange(event, docId)}
-                    startIcon={
-                      isUploading && uploadingDocId === docId ? (
-                        <CircularProgress size={14} aria-label={`Uploading ${doc.documentName}`} />
-                      ) : (
-                        <Iconify icon={GlobalIcons.upload} />
-                      )
-                    }
-                    disabled={!canUpload || isUploading || Boolean(uploadingDocId)}
-                    aria-label={`${submitted?.url ? 'Replace' : 'Upload'} ${doc.documentName}`}
-                    aria-describedby={isMissingRequired ? errorId : undefined}
-                    fileInputProps={{
-                      'aria-label': `Choose ${doc.documentName} file`,
-                      'aria-required': Boolean(doc.isRequired),
-                      'aria-invalid': isMissingRequired,
-                      'aria-describedby': isMissingRequired ? errorId : undefined,
-                    }}
-                  >
-                    {uploadingDocId === docId
-                      ? 'Uploading…'
-                      : submitted?.url
-                        ? 'Replace'
-                        : 'Upload'}
-                  </UploadButton>
-                  {submitted?.url ? (
+                  {submitted?.url && (
                     <Stack
                       direction="row"
                       alignItems="center"
                       gap={1}
-                      sx={{ gridColumn: '1 / -1', minWidth: 0 }}
+                      sx={{ gridColumn: 1, gridRow: 2, minWidth: 0 }}
                     >
                       <FileThumbnail
                         file={submitted.fileName || doc.documentName}
@@ -274,41 +266,70 @@ const ConcessionDocumentList: React.FC<IConcessionDocumentListProps> = ({
                       >
                         {submitted.fileName || 'Document attached'}
                       </Typography>
-                      <Stack direction="row" gap={0.5} sx={{ flexShrink: 0 }}>
-                        {canView && (
-                          <Tooltip title={`Preview ${doc.documentName}`}>
-                            <IconButton
-                              size="small"
-                              aria-label={`Preview ${doc.documentName}`}
-                              onClick={() =>
-                                setPreviewDoc({
-                                  url: submitted.url,
-                                  name: submitted.fileName || submitted.documentName,
-                                })
-                              }
-                            >
-                              <Iconify icon={GlobalIcons.eye} width={18} />
-                            </IconButton>
-                          </Tooltip>
-                        )}
-                        {canUpload && (
-                          <Tooltip title={`Remove ${doc.documentName}`}>
-                            <span>
-                              <IconButton
-                                size="small"
-                                color="error"
-                                disabled={isUploading || Boolean(uploadingDocId)}
-                                onClick={() => handleRemove(docId)}
-                                aria-label={`Remove ${doc.documentName}`}
-                              >
-                                <Iconify icon={GlobalIcons.delete} width={18} />
-                              </IconButton>
-                            </span>
-                          </Tooltip>
-                        )}
-                      </Stack>
                     </Stack>
-                  ) : (
+                  )}
+                  <Stack
+                    direction="row"
+                    alignItems="center"
+                    gap={0.5}
+                    sx={{
+                      gridColumn: 2,
+                      gridRow: submitted?.url ? '1 / span 2' : 1,
+                      justifySelf: 'end',
+                    }}
+                  >
+                    <UploadButton
+                      size="small"
+                      variant="outlined"
+                      accept={getFileAccept(doc)}
+                      onChange={(event) => handleFileChange(event, docId)}
+                      loading={uploadingDocId === docId}
+                      startIcon={<Iconify icon={GlobalIcons.upload} />}
+                      disabled={!canUpload || isUploading || Boolean(uploadingDocId)}
+                      aria-label={`${submitted?.url ? 'Replace' : 'Upload'} ${doc.documentName}`}
+                      aria-describedby={fileError ? errorId : undefined}
+                      fileInputProps={{
+                        'aria-label': `Choose ${doc.documentName} file`,
+                        'aria-required': Boolean(doc.isRequired),
+                        'aria-invalid': Boolean(fileError),
+                        'aria-describedby': fileError ? errorId : undefined,
+                      }}
+                    >
+                      {submitted?.url ? 'Replace' : 'Upload'}
+                    </UploadButton>
+                    {submitted?.url && canView && (
+                      <Tooltip title={`Preview ${doc.documentName}`}>
+                        <IconButton
+                          size="small"
+                          aria-label={`Preview ${doc.documentName}`}
+                          onClick={() =>
+                            setPreviewDoc({
+                              url: submitted.url,
+                              name: submitted.fileName || submitted.documentName,
+                            })
+                          }
+                        >
+                          <Iconify icon={GlobalIcons.eye} width={18} />
+                        </IconButton>
+                      </Tooltip>
+                    )}
+                    {submitted?.url && canUpload && (
+                      <Tooltip title={`Remove ${doc.documentName}`}>
+                        <span>
+                          <IconButton
+                            size="small"
+                            color="error"
+                            disabled={isUploading || Boolean(uploadingDocId)}
+                            onClick={() => handleRemove(docId)}
+                            aria-label={`Remove ${doc.documentName}`}
+                          >
+                            <Iconify icon={GlobalIcons.delete} width={18} />
+                          </IconButton>
+                        </span>
+                      </Tooltip>
+                    )}
+                  </Stack>
+                  {!submitted?.url && (
                     <Typography
                       variant="caption"
                       color="text.secondary"
@@ -317,11 +338,21 @@ const ConcessionDocumentList: React.FC<IConcessionDocumentListProps> = ({
                       Not uploaded
                     </Typography>
                   )}
-                  {isMissingRequired && (
+                  {fileError && (
                     <FormHelperText error id={errorId} sx={{ mx: 0, gridColumn: '1 / -1' }}>
-                      {doc.documentName} is required.{' '}
-                      {canUpload ? 'Upload this document to continue.' : ''}
+                      {fileError}
                     </FormHelperText>
+                  )}
+                  {uploadFailed && (
+                    <Button
+                      type="button"
+                      size="small"
+                      disabled={Boolean(uploadingDocId)}
+                      sx={{ gridColumn: '1 / -1', justifySelf: 'start' }}
+                      onClick={() => setUploadError(docId)}
+                    >
+                      {submitted?.url ? 'Keep previous document' : 'Discard failed upload'}
+                    </Button>
                   )}
                 </Box>
               </Card>

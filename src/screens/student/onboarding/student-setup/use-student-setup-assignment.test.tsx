@@ -6,8 +6,8 @@ import type {
 import { it, vi, expect, describe, beforeEach } from 'vitest';
 import { act, waitFor, renderHook } from '@testing-library/react';
 
-import { mapOnboardingCaseToItem } from './student-onboarding-model';
 import { useStudentSetupAssignment } from './use-student-setup-assignment';
+import { mapOnboardingCaseToItem, withCurrentEnrollmentPlacement } from './student-onboarding-model';
 
 import type { StudentSetupAssignmentServices } from './student-setup-assignment-model';
 
@@ -17,7 +17,17 @@ const mocks = vi.hoisted(() => ({
   assignGr: vi.fn(),
   previewRoll: vi.fn(),
   assignRoll: vi.fn(),
+  correctEnrolledRoll: vi.fn(),
   setPlacement: vi.fn(),
+  toastError: vi.fn(),
+  toastSuccess: vi.fn(),
+}));
+
+vi.mock('src/components/toast', () => ({
+  shikshaMitraToast: { error: mocks.toastError, success: mocks.toastSuccess },
+}));
+vi.mock('src/redux/student/records/student-record-changes-api', () => ({
+  useCreateEnrolledRollNumberChangeMutation: () => [mocks.correctEnrolledRoll],
 }));
 
 vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
@@ -70,6 +80,16 @@ const makeCase = (overrides: Partial<StudentOnboardingCase> = {}): StudentOnboar
   ...overrides,
 });
 
+const currentEnrollment = {
+  academicYearId: 'year-1',
+  standardId: 'class-1',
+  standardName: 'Class 1',
+  divisionId: 'division-b',
+  divisionName: 'B',
+  rollNumber: 4,
+  rollNumberLocked: false,
+};
+
 const series: StudentIdentifierSeries = {
   id: 'series-1',
   concurrencyStamp: 'series-stamp',
@@ -101,7 +121,7 @@ const saveGr = (input: AssignGrInput) => {
 const mount = (currentCases = [makeCase()], overrides: Partial<Options> = {}) => {
   currentCases.forEach((current) => cases.set(current.id, current));
   const rows = currentCases.map((current) => ({
-    ...mapOnboardingCaseToItem(current),
+    ...withCurrentEnrollmentPlacement(mapOnboardingCaseToItem(current)),
     concurrencyStamp: 'loaded-stamp',
   }));
   const options: Options = {
@@ -175,6 +195,65 @@ beforeEach(() => {
 });
 
 describe('Student Setup assignment controller', () => {
+  it.each(['Applied', 'Pending'] as const)(
+    'routes an unlocked enrolled roll correction through Records and handles %s',
+    async (status) => {
+      const enrolled = makeCase({ status: 4, studentEnrollmentId: 'enrollment-1', rollNumber: 3, currentEnrollment });
+      const locked = makeCase({
+        id: 'case-2',
+        studentId: 'student-2',
+        status: 4,
+        studentEnrollmentId: 'enrollment-2',
+        rollNumber: 5,
+        currentEnrollment: { ...currentEnrollment, rollNumber: 5, rollNumberLocked: true },
+      });
+      mocks.correctEnrolledRoll.mockReturnValue({ unwrap: async () => ({ status }) });
+      const { result, rows } = mount([enrolled, locked], {
+        type: 'roll-number',
+        enrolledRollCorrectionYearId: 'year-1',
+      });
+      act(() => result.current.startManual(rows));
+      expect(result.current.editableIds).toEqual([enrolled.id]);
+      await edit(result, { [enrolled.id]: '6' }, 'Correct the saved roll number');
+      expect(result.current.needsReason).toBe(true);
+      await submit(result);
+
+      expect(mocks.correctEnrolledRoll).toHaveBeenCalledExactlyOnceWith({
+        studentId: 'student-1',
+        academicYearId: 'year-1',
+        standardId: 'class-1',
+        divisionId: 'division-b',
+        expectedRollNumber: 4,
+        rollNumber: 6,
+        reason: 'Correct the saved roll number',
+        clientKey: expect.any(String),
+      });
+      expect(mocks.assignRoll).not.toHaveBeenCalled();
+      expect(result.current.displayedRows[0].rollNo).toBe(status === 'Applied' ? 6 : 4);
+      expect(result.current.manualEditing).toBe(false);
+      expect(mocks.toastSuccess).toHaveBeenCalledWith({
+        message: status === 'Applied' ? 'Roll numbers saved.' : 'Roll changes submitted for approval.',
+      });
+    }
+  );
+
+  it('does not submit a roll change when the group was locked after Manual opened', async () => {
+    const current = makeCase({ status: 4, studentEnrollmentId: 'enrollment-1', rollNumber: 3, currentEnrollment });
+    const { result, rows } = mount([current], {
+      type: 'roll-number',
+      enrolledRollCorrectionYearId: 'year-1',
+    });
+    act(() => result.current.startManual(rows));
+    cases.set(current.id, { ...current, currentEnrollment: { ...currentEnrollment, rollNumberLocked: true } });
+    await edit(result, { [current.id]: '6' }, 'Correct the saved roll number');
+    await submit(result);
+    expect(mocks.correctEnrolledRoll).not.toHaveBeenCalled();
+    expect(mocks.assignRoll).not.toHaveBeenCalled();
+    expect(mocks.toastError).toHaveBeenCalledWith({
+      message: 'Aanya Shah · This number is locked. Ask an administrator to unlock it before editing.',
+    });
+  });
+
   it('keeps row-array identity stable across unrelated renders for selection effects', () => {
     const { result, options, rerender } = mount();
     const initialRows = result.current.displayedRows;
@@ -330,7 +409,8 @@ describe('Student Setup assignment controller', () => {
     expect(mocks.assignGr.mock.calls.map(([input]) => input.id)).toEqual(['case-1']);
     expect(mocks.getCase).toHaveBeenCalledTimes(1);
     expect(result.current.form.errors).toEqual({});
-    expect(result.current.form.values.values['case-2']).toBe('');
+    expect(result.current.displayedRows[1].grNo).toBeNull();
+    expect(result.current.manualEditing).toBe(false);
     expect(result.current.changedCount).toBe(0);
   });
 
@@ -383,9 +463,87 @@ describe('Student Setup assignment controller', () => {
     });
     expect(result.current.results[0].status).toBe('saved');
     expect(result.current.displayedRows[0].grNo).toBe('GR-0007');
+    expect(result.current.manualEditing).toBe(false);
+    expect(result.current.editableIds).toEqual([]);
     expect(result.current.changedCount).toBe(0);
     expect(result.current.form.dirty).toBe(false);
   });
+
+  it('closes Roll editors after a successful manual save', async () => {
+    const { result, rows } = mount([makeCase()], { type: 'roll-number' });
+    act(() => result.current.startManual(rows));
+    await edit(result, { 'case-1': '8' });
+    await submit(result);
+    expect(result.current.displayedRows[0].rollNo).toBe(8);
+    expect(result.current.manualEditing).toBe(false);
+    expect(result.current.editableIds).toEqual([]);
+  });
+
+  it.each([
+    [
+      'gr-number',
+      'assignGr',
+      'Students.Onboarding.IdentifierAlreadyAllocated',
+      'This GR number is already in use or reserved. Enter a different number.',
+    ],
+    [
+      'roll-number',
+      'previewRoll',
+      'Students:Onboarding:RollNumberDuplicate',
+      'This roll number is already in use or reserved. Enter a different number.',
+    ],
+    [
+      'roll-number',
+      'previewRoll',
+      'Students.Onboarding.RollNumberInvalid',
+      'Enter a roll number of 10 or higher, as required by the published rule.',
+    ],
+  ] as const)(
+    'keeps the %s draft and explains the rejected API request (%s, %s)',
+    async (type, request, code, message) => {
+      const { result, rows } = mount([makeCase()], { type });
+      mocks[request].mockReturnValueOnce({
+        unwrap: async () => {
+          throw Object.assign(new Error('Number assignment rejected'), {
+            status: 400,
+            data: {
+              errorCode: code,
+              detail: 'One or more business rules were violated.',
+              data: { MinimumRoll: 10 },
+            },
+          });
+        },
+      });
+      const value = type === 'gr-number' ? 'GR-0007' : '8';
+      act(() => result.current.startManual(rows));
+      await edit(result, { 'case-1': value });
+      await submit(result);
+      expect(mocks.toastError).toHaveBeenCalledWith({ message: `Aanya Shah · ${message}` });
+      expect(result.current.manualEditing).toBe(true);
+      expect(result.current.manualErrors['case-1']).toBe(message);
+      expect(result.current.form.values.values['case-1']).toBe(value);
+    }
+  );
+
+  it.each([
+    ['gr-number', 'GR-0007'],
+    ['roll-number', '8'],
+  ] as const)(
+    'prevents duplicate %s entries in one draft before sending mutations',
+    async (type, value) => {
+      const { result, rows } = mount(
+        [makeCase(), makeCase({ id: 'case-2', studentName: 'Kabir Shah' })],
+        { type }
+      );
+      act(() => result.current.startManual(rows));
+      await edit(result, { 'case-1': value, 'case-2': value });
+      await submit(result);
+      expect(mocks.assignGr).not.toHaveBeenCalled();
+      expect(mocks.previewRoll).not.toHaveBeenCalled();
+      expect(result.current.manualErrors['case-1']).toMatch(/already entered/i);
+      expect(result.current.manualErrors['case-2']).toMatch(/already entered/i);
+    }
+  );
 
   it('requires and preserves a correction reason before sending an existing GR change', async () => {
     const { result, rows } = mount([makeCase({ grNumber: 'GR-0001' })]);
@@ -394,6 +552,9 @@ describe('Student Setup assignment controller', () => {
     expect(result.current.needsReason).toBe(true);
     await submit(result);
     expect(result.current.form.errors.reason).toBe('Explain why this number needs to change.');
+    expect(mocks.toastError).toHaveBeenCalledWith({
+      message: 'Explain why this number needs to change.',
+    });
     expect(mocks.getCase).not.toHaveBeenCalled();
     expect(mocks.assignGr).not.toHaveBeenCalled();
     await edit(result, {}, '  Correct the reserved GR  ');
@@ -460,6 +621,8 @@ describe('Student Setup assignment controller', () => {
     });
     expect(result.current.changedCount).toBe(1);
     expect(result.current.form.dirty).toBe(true);
+    expect(result.current.editableIds).not.toContain('case-1');
+    expect(result.current.editableIds).toContain('case-2');
     failures.clear();
     await submit(result);
     expect(mocks.assignGr.mock.calls.map(([input]) => input.id)).toEqual([
@@ -534,6 +697,44 @@ describe('Student Setup assignment controller', () => {
     expect(result.current.results[0].updatedStudent?.rollNo).toBeNull();
     expect(mocks.assignRoll).not.toHaveBeenCalled();
     expect(result.current.form.dirty).toBe(false);
+  });
+
+  it('keeps the first inline division change dirty and saves only the moved student', async () => {
+    const { result, rows } = mount([makeCase(), makeCase({ id: 'case-2' })], {
+      type: 'division',
+    });
+    act(() => result.current.startManual(rows, { id: 'case-1', value: 'division-b' }));
+
+    expect(result.current.form.dirty).toBe(true);
+    expect(result.current.changedCount).toBe(1);
+    expect(mocks.setPlacement).not.toHaveBeenCalled();
+    await submit(result);
+
+    expect(mocks.setPlacement).toHaveBeenCalledExactlyOnceWith({
+      id: 'case-1',
+      concurrencyStamp: 'fresh-stamp',
+      divisionId: 'division-b',
+    });
+    expect(result.current.manualEditing).toBe(false);
+    expect(result.current.form.dirty).toBe(false);
+  });
+
+  it('bulk assigns only selected students, including an existing placement', async () => {
+    const { result, rows } = mount(
+      [makeCase(), makeCase({ id: 'case-2', divisionId: null }), makeCase({ id: 'case-3' })],
+      { type: 'division' }
+    );
+
+    await act(async () => {
+      await result.current.assignDivisionToSelected(rows.slice(0, 2), 'division-b');
+    });
+
+    expect(mocks.setPlacement.mock.calls.map(([input]) => input.id)).toEqual(['case-1', 'case-2']);
+    expect(result.current.displayedRows.map(({ divisionId }) => divisionId)).toEqual([
+      'division-b',
+      'division-b',
+      'division-a',
+    ]);
   });
 
   it('blocks duplicate Automatic runs, cancel and switching to Manual while the batch is running', async () => {

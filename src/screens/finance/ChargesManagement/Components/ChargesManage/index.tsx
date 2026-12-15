@@ -15,13 +15,13 @@ import {
   Box,
   Card,
   Stack,
-  Alert,
   Button,
   TextField,
   Typography,
   DialogActions,
 } from '@mui/material';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { shikshaMitraToast } from 'src/components/toast';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
@@ -295,6 +295,7 @@ const ChargesManagement = () => {
               permissions.canAdd ? (
                 <Button
                   startIcon={<Add />}
+                  aria-label="Add Charge"
                   variant="contained"
                   onClick={addChargeDialog.onTrue}
                   size="small"
@@ -312,9 +313,6 @@ const ChargesManagement = () => {
             onEdit={(data) => {
               editChargeDialog.onTrue();
               setSelectedChargeData(data);
-            }}
-            onAddCharge={() => {
-              addChargeDialog.onTrue();
             }}
             onApprove={(data) => {
               openApprovalReview(data, 'Approve');
@@ -350,9 +348,10 @@ const ChargesManagement = () => {
           }}
         >
           <UpdateChargeForm
-            scopeOptions={academicFilters.scopeOptions}
+            scopeOptions={academicFilters.canViewAllTenant ? null : academicFilters.scopeOptions}
             open={addChargeDialog}
             onClose={handleClose}
+            onCreated={setSelectedTab}
             defaultBoardId={academicFilters.selectedBoard}
             defaultMediumId={academicFilters.selectedMedium}
             defaultStandardId={
@@ -433,11 +432,12 @@ const ChargesManagement = () => {
       <CustomDialog
         open={onConfirmDialg.value}
         title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center">
+          <Box display="flex" flexDirection="row" gap={0.75} alignItems="center">
             <Typography variant="h5">
               {selectedMode === 'Approve' ? 'Approve Charge' : 'Reject Charge'}
             </Typography>
             <CustomTooltip
+              subtleShadow
               arrow
               placement="right"
               sx={{ textAlign: 'justify' }}
@@ -469,13 +469,13 @@ const ChargesManagement = () => {
           selectedCharge={selectedChargeData}
         />
       </CustomDialog>
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={removeChargeDialog.value}
         onClose={() => {
           setSelectedChargeData(null);
           removeChargeDialog.onFalse();
         }}
-        title="Delete"
+        title="Delete Charge?"
         content={
           <>
             Are you sure you want to delete charge{' '}
@@ -503,7 +503,7 @@ const ChargesManagement = () => {
               }
             }}
           >
-            Yes
+            Delete
           </Button>
         }
       />
@@ -516,14 +516,9 @@ const ChargesManagement = () => {
         hasForm={false}
         guardUnsavedChanges={false}
         disableClose={isVoiding}
-        aria-describedby="cancel-charge-description"
       >
         <DialogScrollContent>
           <Stack spacing={2}>
-            <Typography id="cancel-charge-description" variant="body2">
-              Cancel the approved, uncollected charges in this batch. Cancelled charges will no
-              longer be available for collection.
-            </Typography>
             <Box component="dl" sx={{ m: 0 }}>
               {[
                 [
@@ -560,10 +555,6 @@ const ChargesManagement = () => {
                 </Box>
               ))}
             </Box>
-            <Alert severity="warning">
-              Charges with a collection cannot be cancelled. Use reconciliation to reverse the
-              collection, or use the refund workflow to return a payment.
-            </Alert>
             <TextField
               autoFocus
               fullWidth
@@ -596,7 +587,6 @@ const ChargesManagement = () => {
             type="button"
             size="small"
             loading={isVoiding}
-            loadingPosition="start"
             startIcon={<Iconify icon="mdi:cancel" />}
             variant="contained"
             color="error"

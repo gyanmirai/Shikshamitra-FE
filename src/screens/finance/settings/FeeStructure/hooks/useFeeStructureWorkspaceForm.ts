@@ -1,23 +1,34 @@
-import { financeNameSchema } from 'src/utils/finance-name';
+import { financeSettingNameSchema } from 'src/utils/finance-name';
 import type { StructureRecord, StructureCandidate } from 'src/redux/finance/feeStructureWorkspace';
 
 import * as Yup from 'yup';
 import { useMemo } from 'react';
 import { useFormik } from 'formik';
 
-import { amountError, paymentTermError, structureCandidate } from '../feeStructureModel';
+import {
+  amountError,
+  paymentTermError,
+  structureCandidate,
+  feeStructureNameMaxLength,
+  feeStructureNameLengthError,
+} from '../feeStructureModel';
 
 export default function useFeeStructureWorkspaceForm(
   record: StructureRecord | undefined,
-  amountInputs: Record<string, string>
+  amountInputs: Record<string, string>,
+  viewOnly = false
 ) {
   const validationSchema = useMemo(
     () =>
       Yup.object({
-        name: financeNameSchema('Fee Structure Name')
+        name: financeSettingNameSchema('Fee Structure Name')
           .trim()
           .required('Enter a name for this Fee Structure.')
-          .max(256, 'Use at most 256 characters.'),
+          .test(
+            'structure-name-length',
+            feeStructureNameLengthError,
+            (name) => name === record?.name || (name?.length ?? 0) <= feeStructureNameMaxLength
+          ),
         feeHeads: Yup.array().of(
           Yup.object({
             amount: Yup.mixed()
@@ -46,14 +57,14 @@ export default function useFeeStructureWorkspaceForm(
           })
         ),
       }),
-    [amountInputs]
+    [amountInputs, record?.name]
   );
   const formik = useFormik<StructureCandidate>({
     initialValues: structureCandidate(record),
-    validationSchema,
+    validationSchema: viewOnly ? undefined : validationSchema,
     validateOnChange: false,
     validateOnBlur: false,
     onSubmit: () => {},
   });
-  return { formik, validationSchema };
+  return { formik, validationSchema: viewOnly ? undefined : validationSchema };
 }

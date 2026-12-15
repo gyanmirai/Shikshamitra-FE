@@ -45,7 +45,7 @@ function mapRefundItem(item: FeeRefundRequestDto, idx: number): IStudentFeeData 
     medium: item.educationMediumName ?? '',
     class: item.standardName ?? '',
     division: item.divisionName ?? '',
-    grNo: item.studentGrNo != null ? String(item.studentGrNo) : '',
+    grNo: String(item.studentGrNumber ?? item.studentGrNo ?? ''),
     rollNo: item.studentRollNo != null ? String(item.studentRollNo) : '',
     contactNo: item.studentContactNo ?? '',
     totalPaidFees: item.totalAmount,
@@ -68,7 +68,9 @@ function mapRefundItem(item: FeeRefundRequestDto, idx: number): IStudentFeeData 
     _settlementId: item.settlements?.find((x) => x.status === 1)?.id,
     _refundMethod: item.refundMethod ?? undefined,
     _expenseCategoryId: item.expenseCategoryId ?? undefined,
+    _expenseCategoryName: item.expenseCategoryName ?? undefined,
     _payingBankAccountId: item.payingBankAccountId ?? undefined,
+    _payingBankLabel: item.payingBankLabel ?? undefined,
     _defaultExpenseCategoryId: item.defaultExpenseCategoryId ?? undefined,
     _defaultPayingBankAccountId: item.defaultPayingBankAccountId ?? undefined,
   } as IStudentFeeData;
@@ -109,6 +111,7 @@ const StudentFeeRefundTable: React.FC<StudentFeeRefundTableProps> = ({
     setSelectedMedium,
     setSelectedStandardId,
     setSelectedDivisionId,
+    academicOptionsLoading,
     classesLoading,
   } = filters;
 
@@ -157,7 +160,7 @@ const StudentFeeRefundTable: React.FC<StudentFeeRefundTableProps> = ({
             selectedMedium={selectedMedium}
             onBoardChange={setSelectedBoard}
             onMediumChange={setSelectedMedium}
-            selectSx={{ maxWidth: '248px', width: '100%' }}
+            isLoading={academicOptionsLoading}
           />
           <FinanceClassDivisionFilter
             classOptions={classOptions}
@@ -168,7 +171,6 @@ const StudentFeeRefundTable: React.FC<StudentFeeRefundTableProps> = ({
             onClassChange={setSelectedStandardId}
             onDivisionChange={setSelectedDivisionId}
             classesLoading={classesLoading}
-            selectSx={{ maxWidth: '248px', width: '100%' }}
           />
         </Box>
       </Card>

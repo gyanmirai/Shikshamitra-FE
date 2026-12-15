@@ -4,6 +4,8 @@ import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import Popover from '@mui/material/Popover';
 import { useState, useCallback } from 'react';
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import { useResponsive } from 'src/hooks/use-responsive';
@@ -22,11 +24,13 @@ export function CustomDateRangePicker(props: DateRangePickerProps) {
   const {
     open: openProp,
     onClose,
+    onClear,
     title = 'Select Date Range',
     variant = 'input',
     mode: modeProp,
     calendars: calendarsProp,
     singleInput = true, // Default to single input as requested
+    calendarIconPosition,
     shortcuts,
     showShortcuts,
     // Validation
@@ -65,8 +69,7 @@ export function CustomDateRangePicker(props: DateRangePickerProps) {
     startDate,
     endDate,
     inputs,
-    onChangeStartDate,
-    onChangeEndDate,
+    onSelectRange,
     onInputChange,
     onCalendarSelect,
     onHoverDate,
@@ -83,7 +86,9 @@ export function CustomDateRangePicker(props: DateRangePickerProps) {
 
   const handleOpen = useCallback(
     (event: React.MouseEvent<HTMLElement>) => {
-      setAnchorEl(event.currentTarget);
+      setAnchorEl(
+        event.currentTarget.closest<HTMLElement>('.MuiTextField-root') ?? event.currentTarget
+      );
       onOpen();
     },
     [onOpen]
@@ -118,10 +123,7 @@ export function CustomDateRangePicker(props: DateRangePickerProps) {
         <ShortcutPanel
           shortcuts={shortcuts}
           selectedRange={[startDate, endDate]}
-          onSelectRange={(range) => {
-            onChangeStartDate(range[0]);
-            onChangeEndDate(range[1]);
-          }}
+          onSelectRange={onSelectRange}
         />
       )}
 
@@ -145,18 +147,48 @@ export function CustomDateRangePicker(props: DateRangePickerProps) {
 
         {/* Footer / Actions */}
         {!isCalendarView && (
-          <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2}>
-            <Button variant="outlined" color="inherit" onClick={onReset}>
-              Reset
+          <Stack
+            direction="row"
+            alignItems="center"
+            justifyContent="space-between"
+            gap={1}
+            flexWrap="wrap"
+          >
+            <Button
+              type="button"
+              size="small"
+              variant="outlined"
+              color="inherit"
+              startIcon={onClear ? undefined : <Iconify icon={GlobalIcons.resetIcon} />}
+              onClick={
+                onClear
+                  ? () => {
+                      handleCloseWrapped();
+                      onClear();
+                    }
+                  : onReset
+              }
+            >
+              {onClear ? 'All dates' : 'Reset'}
             </Button>
 
             <Box sx={{ flexGrow: 1 }} />
 
-            <Button variant="outlined" color="inherit" onClick={handleCloseWrapped}>
+            <Button
+              type="button"
+              size="small"
+              variant="outlined"
+              color="inherit"
+              startIcon={<Iconify icon={GlobalIcons.cancel} />}
+              onClick={handleCloseWrapped}
+            >
               Cancel
             </Button>
             <Button
+              type="button"
+              size="small"
               variant="contained"
+              startIcon={<Iconify icon={GlobalIcons.tick} />}
               onClick={onAccept}
               disabled={
                 !startDate ||
@@ -190,6 +222,7 @@ export function CustomDateRangePicker(props: DateRangePickerProps) {
         endDate={inputs[1]}
         onOpen={handleOpen}
         singleInput={singleInput}
+        calendarIconPosition={calendarIconPosition}
         label={label}
         name={name}
         startLabel={startLabel}

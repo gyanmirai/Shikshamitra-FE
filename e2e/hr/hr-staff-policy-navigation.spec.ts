@@ -77,9 +77,7 @@ test('uses staff labels in the mobile directory and HR menu', async ({ page }) =
   await expect(page.getByRole('link', { name: 'Staff Onboarding', exact: true })).toBeVisible();
 });
 
-test('keeps expanded settlement rows and the leave-policy table reachable on mobile', async ({
-  page,
-}) => {
+test('keeps settlement rows and the leave-policy table reachable on mobile', async ({ page }) => {
   const run = {
     id: 'layout-review-run',
     academicYearId: 'layout-review-year',
@@ -115,11 +113,12 @@ test('keeps expanded settlement rows and the leave-policy table reachable on mob
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/hr/leave-policies');
   await expect(page.getByRole('heading', { name: 'Leave Policies', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Show settlement details' }).click();
-  const lastVisibleStaff = page.getByText('Layout Review Staff 10', { exact: true });
+  await page.getByRole('button', { name: 'Review year-end settlements' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Year-End Settlements' });
+  const lastVisibleStaff = drawer.getByText('Layout Review Staff 10', { exact: true });
   await lastVisibleStaff.scrollIntoViewIfNeeded();
   await expect(lastVisibleStaff).toBeInViewport();
-  await expect(page.getByTestId('hr-leave-policies-workspace')).toBeInViewport();
-  await page.getByRole('button', { name: 'Hide settlement details' }).click();
+  await drawer.getByRole('button', { name: 'close' }).click();
+  await expect(drawer).toBeHidden();
   await expect(page.getByTestId('hr-leave-policies-workspace')).toBeInViewport();
 });

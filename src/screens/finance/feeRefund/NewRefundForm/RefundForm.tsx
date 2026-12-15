@@ -1,4 +1,6 @@
 import type { RootState } from 'src/redux/store';
+import type { StudentLookupItem } from 'src/redux/student';
+import type { FinanceDialogStudent } from 'src/screens/finance/components/FinanceDialogStudentDetails';
 
 import { useFormik } from 'formik';
 import { motion } from 'framer-motion';
@@ -23,13 +25,13 @@ import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 import { isFinanceAdministratorSession } from 'src/utils/finance-admin-auto-approval';
+import FinanceDialogStudentDetails from 'src/screens/finance/components/FinanceDialogStudentDetails';
 import {
   Box,
   Chip,
   Alert,
   Stack,
   Button,
-  Divider,
   Skeleton,
   Typography,
   DialogActions,
@@ -68,6 +70,7 @@ import type { IFeeHeadRefundItem } from './initialValuesAndValidation';
 interface FeeRefundFormProps {
   scopeOptions?: import('src/redux/finance/financeWorkContextApi').FinanceScopeOption[] | null;
   onCancel?: (e: any, isSubmit: boolean) => void;
+  onSaved?: (status: FeeRefundStatusType) => void;
   onBusyChange?: (busy: boolean) => void;
   loading?: boolean;
   defaultBoardId?: string;
@@ -81,6 +84,7 @@ interface FeeRefundFormProps {
 
 const FeeRefundFormComponent = ({
   onCancel,
+  onSaved,
   onBusyChange,
   loading = false,
   defaultBoardId = '',
@@ -105,11 +109,12 @@ const FeeRefundFormComponent = ({
   );
   const [adminConfirmation, setAdminConfirmation] = React.useState<{
     fingerprint: string;
-    studentName: string;
+    student: FinanceDialogStudent;
     amount: number;
     method: string;
     receiptNumber: string;
   } | null>(null);
+  const selectedStudent = React.useRef<StudentLookupItem | null>(null);
   const confirmedAdminFingerprint = React.useRef<string | null>(null);
   const [submissionPrerequisite, setSubmissionPrerequisite] = React.useState<{
     studentId: string;
@@ -401,6 +406,24 @@ const FeeRefundFormComponent = ({
         shikshaMitraToast.error({ message: 'Academic year not set. Please reload and try again.' });
         return;
       }
+      const chosen = selectedStudent.current;
+      const saved = editRefundDetail?.studentId === values.studentId ? editRefundDetail : undefined;
+      const studentDetails: FinanceDialogStudent =
+        chosen && chosen.studentId === values.studentId
+          ? {
+              studentName: values.studentName,
+              grNumber: (chosen.grNumber?.trim() || chosen.grNo) ?? undefined,
+              rollNumber: chosen.rollNo,
+              standardName: chosen.standardName,
+              divisionName: chosen.divisionName,
+            }
+          : {
+              studentName: values.studentName,
+              grNumber: saved?.studentGrNumber ?? saved?.studentGrNo ?? undefined,
+              rollNumber: saved?.studentRollNo ?? undefined,
+              standardName: saved?.standardName || saved?.className || undefined,
+              divisionName: saved?.divisionName ?? undefined,
+            };
       const allowedMethods =
         isEdit || (replacementRefundId && editRefundDetail?.concessionRequestId)
           ? editRefundDetail?.allowedPayoutMethods
@@ -456,7 +479,7 @@ const FeeRefundFormComponent = ({
             }
             setAdminConfirmation({
               fingerprint,
-              studentName: values.studentName,
+              student: studentDetails,
               amount: latest.maximumAllowedAmount,
               method: values.refundMethod,
               receiptNumber: [
@@ -483,7 +506,7 @@ const FeeRefundFormComponent = ({
             }
             setAdminConfirmation({
               fingerprint,
-              studentName: values.studentName,
+              student: studentDetails,
               amount: payload.lines.reduce((sum, line) => sum + line.amount, 0),
               method: values.refundMethod,
               receiptNumber:
@@ -503,6 +526,7 @@ const FeeRefundFormComponent = ({
           }).unwrap();
           if (updated.status === FeeRefundStatusType.Draft && submitIntent.current === 'submit') {
             const submitted = await submitFeeRefund(editRefundId).unwrap();
+            onSaved?.(submitted.status);
             if (
               isAdminCreator &&
               submitted.status !== 2 &&
@@ -522,6 +546,7 @@ const FeeRefundFormComponent = ({
               });
             }
           } else {
+            onSaved?.(updated.status);
             shikshaMitraToast.success({
               message:
                 updated.status === FeeRefundStatusType.Pending
@@ -535,6 +560,7 @@ const FeeRefundFormComponent = ({
             idempotencyKey: requestKey.current,
             replacesRefundRequestId: replacementRefundId,
           }).unwrap();
+          onSaved?.(created.status);
           if (
             isAdminCreator &&
             created.status !== 2 &&
@@ -730,6 +756,9 @@ const FeeRefundFormComponent = ({
                   >
                     <RefundGeneralInfoCard
                       formik={formik}
+                      onStudentChange={(value) => {
+                        selectedStudent.current = value;
+                      }}
                       disabled={hasSourceRefund}
                       scopeOptions={scopeOptions}
                     />
@@ -854,11 +883,6 @@ const FeeRefundFormComponent = ({
 
           {/* Right: actions */}
           <Box display="flex" alignItems="center" gap={1}>
-            <Divider
-              orientation="vertical"
-              flexItem
-              sx={{ display: { xs: 'none', sm: 'block' } }}
-            />
             <Button
               variant="outlined"
               color="inherit"
@@ -898,7 +922,6 @@ const FeeRefundFormComponent = ({
                 editLoading ||
                 editFetching
               }
-              loadingPosition="start"
               startIcon={<Iconify icon={isEdit ? GlobalIcons.edit : GlobalIcons.submit} />}
             >
               Submit
@@ -917,6 +940,7 @@ const FeeRefundFormComponent = ({
       >
         <DialogScrollContent>
           <Stack spacing={2} sx={{ textAlign: 'left' }}>
+            {adminConfirmation && <FinanceDialogStudentDetails student={adminConfirmation.student} />}
             <Box
               component="dl"
               sx={{
@@ -929,12 +953,6 @@ const FeeRefundFormComponent = ({
                 '& dd': { m: 0, minWidth: 0, overflowWrap: 'anywhere' },
               }}
             >
-              <Typography component="dt" variant="body2">
-                Student
-              </Typography>
-              <Typography component="dd" variant="body2">
-                {adminConfirmation?.studentName || 'Selected student'}
-              </Typography>
               <Typography component="dt" variant="body2">
                 Academic year
               </Typography>
@@ -964,11 +982,12 @@ const FeeRefundFormComponent = ({
                 </>
               )}
             </Box>
-            <Typography variant="body2" color="text.secondary">
-              {canCompleteCashOnSubmission && adminConfirmation?.method === 'Cash'
-                ? 'Confirming approves this request and completes the cash payout using the selected expense routing.'
-                : 'This request will be approved automatically when you confirm. The payout is recorded separately.'}
-            </Typography>
+            {(!canCompleteCashOnSubmission || adminConfirmation?.method !== 'Cash') && (
+              <Typography variant="body2" color="text.secondary">
+                This request will be approved automatically when you confirm. The payout is recorded
+                separately.
+              </Typography>
+            )}
           </Stack>
         </DialogScrollContent>
         <DialogActions>

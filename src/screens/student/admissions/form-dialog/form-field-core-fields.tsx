@@ -1,12 +1,13 @@
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Switch from '@mui/material/Switch';
+import { GlobalIcons } from 'src/utils/icons';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import CustomSelect from 'src/components/custom-select';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import ShakingTextField from 'src/components/shaking-text-field';
-import { SectionCard } from 'src/screens/hr/employee/employee-form-fields/InformationFields';
+import { FormSectionCard } from 'src/components/form-section-card';
 import { useGetAdmissionFormSystemFieldsQuery } from 'src/redux/student/admissions/admission-forms-api';
 
 import { parseFieldConfiguration } from './form-field-presets';
@@ -23,7 +24,14 @@ import {
 
 import type { FieldSettingsProps } from './types/field-settings';
 
-export function FormFieldCoreFields({ formik, sectionIndex, fieldIndex }: FieldSettingsProps) {
+export function FormFieldCoreFields({
+  formik,
+  sectionIndex,
+  fieldIndex,
+  linkedFieldReason,
+  labelDraft,
+  onLabelDraftChange,
+}: FieldSettingsProps & { labelDraft?: string; onLabelDraftChange?: (value?: string) => void }) {
   const field = formik.values.sections[sectionIndex].fields[fieldIndex];
   const locked = isLockedInquiryField(
     formik.values.purpose,
@@ -37,7 +45,7 @@ export function FormFieldCoreFields({ formik, sectionIndex, fieldIndex }: FieldS
   const isClassInterest = isClassInterestQuestion(field);
   const isAcademic = isInstituteAcademicSource(academicOptionsJson(field));
   const needsClassRepair = isClassInterest && !classInterestConfigurationValid(field);
-  const catalogue = useGetAdmissionFormSystemFieldsQuery(undefined, { skip: !isLinked });
+  const catalogue = useGetAdmissionFormSystemFieldsQuery(undefined, { skip: !isLinked || locked });
   const catalogueReady = catalogue.data !== undefined && !catalogue.isLoading && !catalogue.isError;
   const linkedField = catalogueReady
     ? catalogue.data?.find((item) => item.key.toLowerCase() === field.bindingKey?.toLowerCase())
@@ -45,27 +53,60 @@ export function FormFieldCoreFields({ formik, sectionIndex, fieldIndex }: FieldS
   const expectedType = FIELD_TYPES.find(([, type]) => type === linkedField?.fieldType)?.[0];
   const needsTypeRepair = Boolean(linkedField && linkedField.fieldType !== field.fieldType);
   const labelMeta = formik.getFieldMeta<string>(`${path}.label`);
-  const labelError = Boolean(labelMeta.touched && labelMeta.error);
+  const hasEnglish = locked && formik.values.supportedLanguages.includes('en');
+  const english = hasEnglish ? field.translations?.en : undefined;
+  const textValue = (key: 'label' | 'placeholder' | 'helpText') =>
+    english?.[key] || field[key] || '';
+  const labelValue = labelDraft ?? textValue('label');
+  const labelError = !labelValue.trim()
+    ? 'Field label is required'
+    : labelMeta.touched
+      ? labelMeta.error
+      : undefined;
+  const changeLabel = (label: string) => {
+    if (onLabelDraftChange && !label.trim()) {
+      onLabelDraftChange(label);
+      return;
+    }
+    onLabelDraftChange?.();
+    setText('label', label);
+  };
+  const setText = (key: 'label' | 'placeholder' | 'helpText', text: string) => {
+    const value = key === 'helpText' ? text || undefined : text;
+    if (english?.[key] !== undefined) {
+      return formik.setFieldValue(path, {
+        ...field,
+        [key]: value,
+        translations: { ...field.translations, en: { ...english, [key]: text } },
+      });
+    }
+    return formik.setFieldValue(`${path}.${key}`, value);
+  };
   return (
     <Stack spacing={1.5}>
-      <SectionCard
+      <FormSectionCard
         title="Basic Settings"
-        paperProps={{ sx: { mb: 0, minWidth: 0 } }}
-        gridProps={{ sx: { display: 'block' } }}
+        icon={GlobalIcons.academicFieldSettings}
+        descriptionTooltip={
+          locked
+            ? 'Edit the text applicants see. The field type and required status are fixed.'
+            : 'Set the field label, answer type, and instructions for applicants.'
+        }
+        sx={{ minWidth: 0 }}
       >
         <Stack spacing={1.5}>
-          <ShakingTextField error={labelError}>
+          <ShakingTextField error={Boolean(labelError)}>
             <TextField
               fullWidth
               required
               size="small"
               label="Field Label"
-              value={field.label}
+              value={labelValue}
               name={`${path}.label`}
               onBlur={formik.handleBlur}
-              error={labelError}
-              onChange={(event) => formik.setFieldValue(`${path}.label`, event.target.value)}
-              helperText={labelError ? labelMeta.error : ''}
+              error={Boolean(labelError)}
+              onChange={(event) => changeLabel(event.target.value)}
+              helperText={labelError}
             />
           </ShakingTextField>
           <CustomSelect
@@ -76,26 +117,37 @@ export function FormFieldCoreFields({ formik, sectionIndex, fieldIndex }: FieldS
               label,
               value,
             }))}
-            disabled={isLinked || isClassInterest || isAcademic || field.fieldType === 10}
+            disabled={
+              locked ||
+              Boolean(linkedFieldReason) ||
+              isLinked ||
+              isClassInterest ||
+              isAcademic ||
+              field.fieldType === 10
+            }
             error={
-              needsClassRepair ||
-              needsTypeRepair ||
-              Boolean(isLinked && catalogueReady && !linkedField)
+              !locked &&
+              (needsClassRepair ||
+                needsTypeRepair ||
+                Boolean(isLinked && catalogueReady && !linkedField))
             }
             helperText={
-              isClassInterest
-                ? 'Class choices come from Institute Setup.'
-                : isLinked
-                  ? catalogue.isError
-                    ? 'Could not check this student field connection. Reload the form and try again.'
-                    : !catalogueReady
-                      ? 'Checking the linked student field.'
-                      : linkedField
-                        ? `Linked to ${linkedField.displayName}. This student field uses ${expectedType}. For a different answer type, add a custom field.`
-                        : 'This student field connection is unavailable. Review this field before publishing.'
-                  : field.fieldType === 10
-                    ? 'File upload is not available yet. Replace this field before publishing.'
-                    : undefined
+              (!locked &&
+                (linkedFieldReason ||
+                  (isClassInterest
+                    ? 'Class choices come from Institute Setup.'
+                    : isLinked
+                      ? catalogue.isError
+                        ? 'Could not check this student field connection. Reload the form and try again.'
+                        : !catalogueReady
+                          ? 'Checking the linked student field.'
+                          : linkedField
+                            ? `Linked to ${linkedField.displayName}. Add a custom field for a different type.`
+                            : 'This student field connection is unavailable. Review this field before publishing.'
+                      : field.fieldType === 10
+                        ? 'File upload is not available yet. Replace this field before publishing.'
+                        : undefined))) ||
+              undefined
             }
             onChange={(value) => formik.setFieldValue(`${path}.fieldType`, Number(value))}
           />
@@ -166,21 +218,40 @@ export function FormFieldCoreFields({ formik, sectionIndex, fieldIndex }: FieldS
               }
             />
           )}
-          {!locked && (
+          {locked && (
             <TextField
               fullWidth
               size="small"
-              label="Help Text"
-              value={field.helpText ?? ''}
-              multiline
-              minRows={2}
+              label="Placeholder"
+              value={textValue('placeholder')}
+              onChange={(event) => setText('placeholder', event.target.value)}
+            />
+          )}
+          <TextField
+            fullWidth
+            size="small"
+            label="Help Text"
+            value={textValue('helpText')}
+            multiline
+            minRows={2}
+            onChange={(event) => setText('helpText', event.target.value)}
+          />
+          {hasEnglish && (
+            <TextField
+              fullWidth
+              size="small"
+              label="Required / Validation Message"
+              value={english?.validationMessage ?? ''}
               onChange={(event) =>
-                formik.setFieldValue(`${path}.helpText`, event.target.value || undefined)
+                formik.setFieldValue(`${path}.translations`, {
+                  ...field.translations,
+                  en: { ...english, validationMessage: event.target.value },
+                })
               }
             />
           )}
         </Stack>
-      </SectionCard>
+      </FormSectionCard>
       {isChoice && !locked && (
         <FieldChoiceSettings formik={formik} sectionIndex={sectionIndex} fieldIndex={fieldIndex} />
       )}
@@ -188,6 +259,7 @@ export function FormFieldCoreFields({ formik, sectionIndex, fieldIndex }: FieldS
         formik={formik}
         sectionIndex={sectionIndex}
         fieldIndex={fieldIndex}
+        localizedCoreCopy={locked}
       />
     </Stack>
   );

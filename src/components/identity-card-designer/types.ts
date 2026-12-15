@@ -90,12 +90,22 @@ export type IdentityCardPreviewProps = {
   barcodeEnabled?: boolean;
 };
 
+export type IdentityCardTextFitIssue = {
+  side: 'front' | 'back';
+  elementId: string;
+  label: string;
+  smallerFontSize: number | null;
+  message: string;
+};
+
 export type IdentityCardDesignerProps = IdentityCardPreviewProps & {
+  textFitIssues?: IdentityCardTextFitIssue[];
   photoRecords?: IdentityCardPhotoRecord[];
   photoEdits?: IdentityCardPhotoEdit[];
   onPhotoEdit?: (edit: IdentityCardPhotoEdit) => void;
   onEditorBusyChange?: (busy: boolean) => void;
   brandingContent?: ReactNode;
+  signatureContent?: ReactNode;
   canPlaceSignature?: boolean;
   configurationPanelSize?: 'regular' | 'wide';
   showConfigurationHints?: boolean;

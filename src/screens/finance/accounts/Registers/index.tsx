@@ -1,8 +1,9 @@
 'use client';
 
+import { FinanceInsights } from 'src/screens/finance/components/FinanceInsights';
 import type { RootState } from 'src/redux/store';
 import type { IColumn, IParams } from 'src/components/customizabaleTable/types';
-import type { AccountsActivityRow } from 'src/redux/finance/accountsActivityApi';
+import type { AccountsActivityRow, AccountsActivityQuery } from 'src/redux/finance/accountsActivityApi';
 
 import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
@@ -20,15 +21,22 @@ import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { financePaths, financePermissions } from 'src/constants/finance-menu';
 import { useGetAccountsActivityQuery } from 'src/redux/finance/accountsActivityApi';
+import { PaymentMethod, PaymentMethodLabels } from 'src/enums/finance-payment-method';
 import { serializeFinanceTableFilters } from 'src/screens/finance/components/financeTableQuery';
 
 import ManualEntryForm from './ManualEntryForm';
 import AccountEntryDetails from './AccountEntryDetails';
+import { useExpenseRegisterExport } from './useExpenseRegisterExport';
 import { academicMonthOptions, defaultAcademicMonth } from './academicMonths';
 import { toRegisterTableRow, registerStatusOptions } from './registerTablePresentation';
 import { bankAccountReturnTo, readBankAccountEntryContext } from '../bankAccountEntryContext';
 
 import type { AcademicPeriod } from './academicMonths';
+
+const paymentMethodOptions = [
+  { value: 'all', label: 'All payment methods' },
+  ...Object.entries(PaymentMethodLabels).map(([value, label]) => ({ value: Number(value), label })),
+];
 
 export default function AccountsRegister({ direction }: { direction: 'income' | 'expense' }) {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
@@ -50,6 +58,14 @@ export default function AccountsRegister({ direction }: { direction: 'income' | 
               : 'View paid school expenses, completed student refunds, and returned payments.'
           }
           heading={heading}
+          action={canView && (
+            <FinanceInsights
+              title={direction === 'income' ? 'Income Insights' : 'Expense Insights'}
+              description="Register activity within the selected academic year."
+              showDescriptionInBody={false}
+              guidance="Select an academic year to view register insights."
+            />
+          )}
 
           links={[
             { name: 'Finance', href: financePaths.dashboard },
@@ -95,6 +111,7 @@ function RegisterContent({
     returnTo && routeParams.get('search') ? 'all' : defaultAcademicMonth(months)
   );
   const [category, setCategory] = useState('all');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | 'all'>('all');
   const [search, setSearch] = useState(() =>
     returnTo ? (routeParams.get('search') || '').slice(0, 100) : ''
   );
@@ -129,21 +146,42 @@ function RegisterContent({
     }
     requestAnimationFrame(() => addButton.current?.focus());
   };
-  const query = useGetAccountsActivityQuery(
-    {
-      academicYearId: period.id,
-      direction,
-      month: month === 'all' ? undefined : Number(month.slice(5)),
-      year: month === 'all' ? undefined : Number(month.slice(0, 4)),
-      categoryId: category === 'all' ? undefined : category,
-      search: search || undefined,
-      filters: serializeFinanceTableFilters(columnFilters),
-      sortBy: sorts[0]?.column,
-      sortDescending: sorts[0] ? sorts[0].direction === 'desc' : true,
-      page,
-      pageSize,
-    },
-    { skip: months.length === 0, refetchOnMountOrArgChange: 60 }
+  const queryArgs: AccountsActivityQuery = {
+    academicYearId: period.id,
+    direction,
+    month: month === 'all' ? undefined : Number(month.slice(5)),
+    year: month === 'all' ? undefined : Number(month.slice(0, 4)),
+    categoryId: category === 'all' ? undefined : category,
+    paymentMethod: paymentMethod === 'all' ? undefined : paymentMethod,
+    search: search || undefined,
+    filters: serializeFinanceTableFilters(columnFilters),
+    sortBy: sorts[0]?.column,
+    sortDescending: sorts[0] ? sorts[0].direction === 'desc' : true,
+    page,
+    pageSize,
+  };
+  const query = useGetAccountsActivityQuery(queryArgs, {
+    skip: months.length === 0,
+    refetchOnMountOrArgChange: 60,
+  });
+  const sources = new Map<string, number>();
+  for (const entry of query.currentData?.items ?? []) {
+    sources.set(entry.source, (sources.get(entry.source) ?? 0) + 1);
+  }
+  const registerMetrics = [['Matching entries', query.currentData?.totalCount] as const, ...sources];
+  const categories = query.data?.categories ?? [];
+  const categoryLabel = categories.find((item) => item.id === category)?.label;
+  const exportExpenses = useExpenseRegisterExport(
+    queryArgs,
+    [
+      month === 'all'
+        ? 'All academic-year months'
+        : (months.find((item) => item.value === month)?.label ?? ''),
+      categoryLabel ? `Category: ${categoryLabel}` : '',
+      paymentMethod === 'all' ? '' : `Payment method: ${PaymentMethodLabels[paymentMethod]}`,
+      search ? `Search: ${search}` : '',
+      columnFilters.length ? `Column filters applied: ${columnFilters.length}` : '',
+    ].filter(Boolean)
   );
   const columns: IColumn[] = (
     [
@@ -243,8 +281,8 @@ function RegisterContent({
       'sourceStatus',
     ].includes(column.id),
   }));
-  const filtered = month !== 'all' || category !== 'all' || columnFilters.length > 0;
-  const categories = query.data?.categories ?? [];
+  const filtered =
+    month !== 'all' || category !== 'all' || paymentMethod !== 'all' || columnFilters.length > 0;
   const noData = (
     <Stack alignItems="center" justifyContent="center" spacing={1} sx={{ minHeight: 220 }}>
       <Box>
@@ -272,6 +310,7 @@ function RegisterContent({
           onClick={() => {
             setMonth('all');
             setCategory('all');
+            setPaymentMethod('all');
             setColumnFilters([]);
             setPage(1);
           }}
@@ -285,7 +324,7 @@ function RegisterContent({
             startIcon={<Iconify icon={GlobalIcons.addIcon} />}
             onClick={add.onTrue}
           >
-            {income ? 'Income' : 'Expense'}
+            {income ? 'Add Income' : 'Add Expense'}
           </Button>
         )
       )}
@@ -316,15 +355,28 @@ function RegisterContent({
             { name: income ? 'Incomes' : 'Expenses' },
           ]}
           action={
-            returnTo ? (
-              <Button
-                size="small"
-                startIcon={<Iconify icon={GlobalIcons.retrunIcon} />}
-                onClick={() => router.push(returnTo)}
-              >
-                Back to bank account
-              </Button>
-            ) : undefined
+            <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
+              <FinanceInsights
+                title={income ? 'Income Insights' : 'Expense Insights'}
+                description="Matching entries reflect the active filters. The source breakdown covers the current table page."
+                showDescriptionInBody={false}
+                guidance={months.length === 0 ? 'This academic year needs valid start and end dates.' : undefined}
+                loading={query.isFetching && !query.currentData}
+                error={query.isError}
+                onRetry={query.refetch}
+                counts={registerMetrics}
+                comparison={{ title: 'Sources on This Page', counts: registerMetrics.slice(1) }}
+              />
+              {returnTo && (
+                <Button
+                  size="small"
+                  startIcon={<Iconify icon={GlobalIcons.retrunIcon} />}
+                  onClick={() => router.push(returnTo)}
+                >
+                  Back to bank account
+                </Button>
+              )}
+            </Stack>
           }
         />
         {months.length === 0 && (
@@ -370,6 +422,17 @@ function RegisterContent({
               }}
             />
           </Box>
+          <Box sx={{ width: { xs: '100%', sm: 260 } }}>
+            <CustomSelect
+              label="Payment method"
+              value={paymentMethod}
+              options={paymentMethodOptions}
+              onChange={(value) => {
+                setPaymentMethod(value === 'all' ? 'all' : (Number(value) as PaymentMethod));
+                setPage(1);
+              }}
+            />
+          </Box>
           {canAdd && (
             <Box sx={{ display: 'flex', justifyContent: 'flex-end', ml: 'auto' }}>
               <Button
@@ -382,7 +445,7 @@ function RegisterContent({
                 onClick={add.onTrue}
                 sx={{ px: 4 }}
               >
-                {income ? 'Income' : 'Expense'}
+                {income ? 'Add Income' : 'Add Expense'}
               </Button>
             </Box>
           )}
@@ -407,7 +470,10 @@ function RegisterContent({
             wrapperProps={{ sx: { height: 1, minHeight: 0 } }}
             tableContainerProps={{ sx: { height: 1, minHeight: 0 } }}
             tableId={`accounts-${direction}-register`}
-            exportLabel="Export current page"
+            exportLabel="Export"
+            exportScope={income ? 'loaded' : 'all'}
+            onExport={income ? undefined : exportExpenses}
+            exportDisabled={!income && (query.isError || !query.currentData?.totalCount)}
             columns={columns}
             data={query.isError ? [] : (query.currentData?.items ?? []).map(toRegisterTableRow)}
             isLoading={query.isFetching}

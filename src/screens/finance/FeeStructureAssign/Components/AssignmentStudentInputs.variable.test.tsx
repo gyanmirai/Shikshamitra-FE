@@ -13,6 +13,7 @@ vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 vi.mock('src/components/custom-date-range-picker', () => ({ CustomDateRangePicker: () => null }));
 vi.mock('src/redux/finance/studentFeeAssignment', () => ({
   useAssignmentTransportSourcesQuery: () => ({}),
+  useAssignmentPreviewMutation: () => [vi.fn()],
 }));
 vi.mock('src/components/custom-select', () => ({
   default: ({ label, options, value }: any) => (
@@ -106,7 +107,7 @@ describe('variable student inputs', () => {
     render(<Harness changed={vi.fn()} />);
     const hostel = within(screen.getByRole('region', { name: 'Hostel' }));
     const transport = within(screen.getByRole('region', { name: 'Transport' }));
-    expect(transport.getByText('Optional', { exact: true })).toBeVisible();
+    expect(transport.queryByText('Optional', { exact: true })).not.toBeInTheDocument();
     expect(hostel.getByRole('textbox', { name: 'Monthly amount' })).toHaveAccessibleDescription(
       'Charged for each covered month.'
     );
@@ -118,8 +119,8 @@ describe('variable student inputs', () => {
     expect(transportCheckbox).toBeChecked();
     expect(transport.getByRole('textbox', { name: 'Monthly amount' })).toHaveValue('');
     const tuition = within(screen.getByRole('region', { name: 'Tuition' }));
-    expect(tuition.getByText('₹ 5,000')).toBeInTheDocument();
-    expect(tuition.getByText('Required')).toBeInTheDocument();
+    expect(tuition.getByText('₹ 5,000 / year')).toBeInTheDocument();
+    expect(tuition.getByText('*', { exact: true })).toBeVisible();
     expect(tuition.queryByRole('textbox')).not.toBeInTheDocument();
     expect(tuition.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Transport service' })).not.toBeInTheDocument();

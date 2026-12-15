@@ -17,6 +17,7 @@ import {
   Stepper,
   StepLabel,
   StepButton,
+  Typography,
   StepConnector,
   CircularProgress,
 } from '@mui/material';
@@ -41,7 +42,8 @@ interface CustomStepperProps {
   activeStep: number;
   orientation?: 'horizontal' | 'vertical';
   ariaLabel?: string;
-  stepStates?: ('completed' | 'skipped' | 'error' | 'pending' | 'active')[];
+  stepStates?: ('completed' | 'skipped' | 'error' | 'pending' | 'active' | 'cancelled')[];
+  stepStatusLabels?: string[];
   stepCaptions?: React.ReactNode[];
   onStepClick?: (index: number) => void;
   isStepClickable?: (index: number) => boolean;
@@ -58,6 +60,7 @@ const CustomStepper: React.FC<CustomStepperProps> = ({
   orientation = 'horizontal',
   ariaLabel,
   stepStates,
+  stepStatusLabels,
   stepCaptions,
   onStepClick,
   isStepClickable,
@@ -155,9 +158,22 @@ const CustomStepper: React.FC<CustomStepperProps> = ({
           const markerInset =
             state === 'completed' && !iconOnly ? 'var(--step-marker-size) / 12' : '0px';
           const markerEdge = `calc(50% + var(--step-marker-size) / 2 - ${markerInset})`;
-          const caption = stepCaptions?.[index];
+          const statusLabel = stepStatusLabels?.[index];
+          const caption = statusLabel ? (
+            <Typography
+              component="span"
+              variant="caption"
+              color="text.secondary"
+              sx={{ display: 'block' }}
+            >
+              {statusLabel}
+            </Typography>
+          ) : (
+            stepCaptions?.[index]
+          );
           const stepCaptionId =
             onStepClick && caption != null && !iconOnly ? `${captionId}-${index}` : undefined;
+          const stepDisabled = disabled || isStepClickable?.(index) === false;
           const captionContent = stepCaptionId ? (
             <Box
               component="span"
@@ -185,13 +201,14 @@ const CustomStepper: React.FC<CustomStepperProps> = ({
                     ? 'error.main'
                     : state === 'skipped'
                       ? 'warning.main'
-                      : index === activeStep || state === 'completed'
+                      : state === 'active' || state === 'completed'
                         ? 'primary.main'
-                        : 'text.disabled',
-                color: 'common.white',
+                        : 'action.disabledBackground',
+                color:
+                  state === 'pending' || state === 'cancelled' ? 'text.primary' : 'common.white',
               }}
             >
-              {index + 1}
+              {state === 'completed' ? <Iconify icon="eva:checkmark-fill" width={18} /> : index + 1}
             </Box>
           ) : undefined;
           const stepLabel = (
@@ -217,9 +234,9 @@ const CustomStepper: React.FC<CustomStepperProps> = ({
             <StepButton
               type="button"
               aria-label={getStepAriaLabel?.(label, index) ?? label}
-              aria-description={iconOnly ? state : undefined}
+              aria-description={iconOnly ? (statusLabel ?? state) : undefined}
               aria-describedby={stepCaptionId}
-              disabled={disabled || isStepClickable?.(index) === false}
+              disabled={stepDisabled}
               icon={numberIcon}
               optional={captionContent}
               aria-current={index === activeStep ? 'step' : undefined}
@@ -232,6 +249,8 @@ const CustomStepper: React.FC<CustomStepperProps> = ({
                 textAlign: alternativeLabel ? 'center' : 'left',
                 ...(iconOnly && {
                   minHeight: 44,
+                }),
+                ...((iconOnly || statusLabel) && {
                   borderRadius: 1,
                   ...(index === activeStep && { bgcolor: 'action.selected' }),
                 }),
@@ -260,6 +279,19 @@ const CustomStepper: React.FC<CustomStepperProps> = ({
                   height: 'var(--step-marker-size)',
                   width: 'var(--step-marker-size)',
                 },
+                ...(statusLabel &&
+                  state === 'active' && {
+                    '& .MuiStepIcon-root:not(.Mui-active)': { color: 'primary.main' },
+                  }),
+                ...(statusLabel &&
+                  (state === 'pending' || state === 'cancelled') && {
+                    '& .MuiStepIcon-root, & .MuiStepIcon-root.Mui-active': {
+                      color: 'action.disabledBackground',
+                    },
+                    '& .MuiStepIcon-text': {
+                      fill: (theme) => (theme.vars ?? theme).palette.text.primary,
+                    },
+                  }),
                 ...(state === 'skipped' && { '& .MuiStepIcon-root': { color: 'warning.main' } }),
                 ...(state === 'error' && { '& .MuiStepIcon-root': { color: 'error.main' } }),
                 ...(connectMarkers &&
@@ -283,8 +315,28 @@ const CustomStepper: React.FC<CustomStepperProps> = ({
               }}
             >
               {iconOnly ? (
-                <CustomTooltip title={`${label} — ${state}`} placement="right" arrow>
-                  <span>{content}</span>
+                <CustomTooltip
+                  key={stepDisabled ? 'disabled' : 'enabled'}
+                  title={
+                    statusLabel ? (
+                      <Box sx={{ px: 1.25, py: 0.75, maxWidth: 240, overflowWrap: 'anywhere' }}>
+                        <Typography variant="body2" sx={{ fontWeight: 'fontWeightSemiBold' }}>
+                          {label}
+                        </Typography>
+                        <Typography variant="caption" color="inherit">
+                          {statusLabel}
+                        </Typography>
+                      </Box>
+                    ) : (
+                      `${label} — ${state}`
+                    )
+                  }
+                  placement="right"
+                  arrow
+                  describeChild
+                  TransitionProps={{ timeout: 150 }}
+                >
+                  {onStepClick && !stepDisabled ? content : <span>{content}</span>}
                 </CustomTooltip>
               ) : (
                 content
@@ -350,6 +402,9 @@ interface CustomStepperWithFormikProps {
   backButtonProps?: ButtonProps;
   saveAndNextButtonProps?: ButtonProps;
   validateFinalStep?: boolean;
+  /** Top-level Formik fields checked when leaving this step. Save and final submit still validate all fields. */
+  stepValidationFields?: readonly string[];
+  showFinalButton?: boolean;
   validateForwardStepClick?: boolean;
   renderProgress?: (state: { busy: boolean; submitCurrentStep: () => void }) => React.ReactNode;
   progressDensity?: 'standard' | 'compact';
@@ -545,6 +600,8 @@ export const CustomStepperWithFormik: React.FC<CustomStepperWithFormikProps> = (
   backButtonProps = {},
   saveAndNextButtonProps = {},
   validateFinalStep = true,
+  stepValidationFields,
+  showFinalButton = true,
   validateForwardStepClick = false,
   renderProgress,
   progressDensity = 'standard',
@@ -581,15 +638,25 @@ export const CustomStepperWithFormik: React.FC<CustomStepperWithFormikProps> = (
   const isVertical = viewMode === 'vertical' && !isMobile;
   const compactProgress = !isVertical && progressDensity === 'compact';
   const hasExplicitCompletedSteps = Array.isArray(completedSteps);
+  const validateNavigation = async (isLastStep: boolean) => {
+    const validationErrors = await formik.validateForm();
+    if (isLastStep || !stepValidationFields) return validationErrors;
+
+    return Object.fromEntries(
+      Object.entries(validationErrors).filter(([field]) => stepValidationFields.includes(field))
+    );
+  };
+
   const submitCurrentStep = async () => {
     if (isBusy) return;
 
     setIsBackClick(false);
 
     const isLastStep = activeStep === steps.length - 1;
-    if (saveAndNextButtonProps.disabled || (isLastStep && disableSubmit)) return;
+    if (saveAndNextButtonProps.disabled || (isLastStep && (disableSubmit || !showFinalButton)))
+      return;
     if (shouldValidateCurrentStep(isLastStep, validateFinalStep)) {
-      const validationErrors = await formik.validateForm();
+      const validationErrors = await validateNavigation(isLastStep);
       const hasValidationErrors = Object.keys(validationErrors).length > 0;
 
       if (hasValidationErrors) {
@@ -653,7 +720,9 @@ export const CustomStepperWithFormik: React.FC<CustomStepperWithFormikProps> = (
       activeStep={activeStep}
       alternativeLabel={!isVertical && !compactProgress}
       orientation={isVertical ? 'vertical' : 'horizontal'}
-      connector={isVertical ? <ModernConnector /> : compactProgress ? undefined : <QontoConnector />}
+      connector={
+        isVertical ? <ModernConnector /> : compactProgress ? undefined : <QontoConnector />
+      }
       sx={
         isVertical
           ? {
@@ -788,7 +857,7 @@ export const CustomStepperWithFormik: React.FC<CustomStepperWithFormikProps> = (
                 if (!isClickable) return;
 
                 if (shouldValidateForwardStepClick(activeStep, index, validateForwardStepClick)) {
-                  const validationErrors = await formik.validateForm();
+                  const validationErrors = await validateNavigation(false);
                   if (Object.keys(validationErrors).length > 0) {
                     formik.setTouched(markTouchedFromErrors(validationErrors), true);
                     focusFirstFormikError(validationErrors);
@@ -802,7 +871,9 @@ export const CustomStepperWithFormik: React.FC<CustomStepperWithFormikProps> = (
               <CustomStepLabel
                 error={errors[index]}
                 sx={{
-                  ...(!compactProgress && { '& .MuiStepLabel-iconContainer': { display: 'block' } }),
+                  ...(!compactProgress && {
+                    '& .MuiStepLabel-iconContainer': { display: 'block' },
+                  }),
                 }}
                 // @ts-ignore
                 isdisabledlabel={`${isLabelDisabled}`}
@@ -851,9 +922,11 @@ export const CustomStepperWithFormik: React.FC<CustomStepperWithFormikProps> = (
       </Button>
       <Box display="flex" flexWrap="wrap" justifyContent="flex-end" gap={1} sx={{ ml: 'auto' }}>
         {showSaveButton && <Button {...mergedSaveButtonProps}>{saveButtonLabel}</Button>}
-        <Button {...mergedSaveAndNextButtonProps}>
-          {activeStep === steps.length - 1 ? finalButtonLabel : nextButtonLabel}
-        </Button>
+        {(showFinalButton || activeStep !== steps.length - 1) && (
+          <Button {...mergedSaveAndNextButtonProps}>
+            {activeStep === steps.length - 1 ? finalButtonLabel : nextButtonLabel}
+          </Button>
+        )}
       </Box>
     </Box>
   );

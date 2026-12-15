@@ -3,8 +3,7 @@
 import type { RootState, AppDispatch } from 'src/redux/store';
 import type { AdmissionPipelineItem } from 'src/redux/student/admissions/admission-pipeline-api';
 
-import Link from 'next/link';
-import { Box, Button } from '@mui/material';
+import { Box } from '@mui/material';
 import { useDispatch, useSelector } from 'react-redux';
 import { studentPaths } from 'src/constants/student-menu';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -48,16 +47,30 @@ export default function AdmissionInquiryPipelineScreen() {
   const { pendingKey, isPending, navigate } = usePendingNavigation(router.push);
   const params = useSearchParams();
   const applicationId = params.get('application');
-  const openAssessmentBooking = params.get('assessment') === 'book';
+  const initialView = params.get('panel') === 'history' ? 'history' : 'journey';
+  const [retainedApplication, setRetainedApplication] = useState<{
+    id: string;
+    view: typeof initialView;
+  } | null>(applicationId ? { id: applicationId, view: initialView } : null);
+  const drawerApplicationId = applicationId ?? retainedApplication?.id;
+  const drawerInitialView = applicationId ? initialView : (retainedApplication?.view ?? 'journey');
   const [printApplicationId, setPrintApplicationId] = useState<string | null>(null);
   const worklistRef = useRef<HTMLDivElement>(null);
   const previousApplication = useRef(applicationId);
   const restoreApplicationFocus = useRef<string | null>(null);
+  const applicationTrigger = useRef<HTMLElement | null>(null);
   const state = readAdmissionPipelineState(params);
   const permissions = useSelector((value: RootState) => value.auth.permissions);
   const tenantId = useSelector((value: RootState) => value.auth.sessionContext?.tenantId);
   const userId = useSelector((value: RootState) => value.auth.user?.sub);
   const canView = hasGrantedPermission(permissions, ADMISSION_APPLICATION_PERMISSIONS.view);
+  useEffect(() => {
+    if (!canView || applicationId) {
+      setRetainedApplication(
+        canView && applicationId ? { id: applicationId, view: initialView } : null
+      );
+    }
+  }, [applicationId, canView, initialView]);
   const interactionLocked = useRef(false);
   interactionLocked.current = isPending;
   const update = useCallback(
@@ -75,16 +88,16 @@ export default function AdmissionInquiryPipelineScreen() {
     academicYearId: academic.academicYearId ?? '',
     boardId: academic.boardId || undefined,
     mediumId: academic.mediumId || undefined,
+    divisionId: academic.dashboardScope ? params.get('division') || undefined : undefined,
     ...academicClassFilterInput(academic.standardId),
   };
-  const yearChanging = previousYear.current !== academic.academicYearId;
+  const yearChanging = !academic.dashboardScope && previousYear.current !== academic.academicYearId;
   const skip =
     scopeLoading ||
     yearChanging ||
     !canView ||
     !academic.academicYearId ||
-    !academic.boardId ||
-    !academic.mediumId;
+    (!academic.dashboardScope && (!academic.boardId || !academic.mediumId));
   const optionsQuery = useGetAdmissionPipelineOptionsQuery(academicInput, {
     skip,
     refetchOnMountOrArgChange: true,
@@ -138,23 +151,30 @@ export default function AdmissionInquiryPipelineScreen() {
     if (previousApplication.current && !applicationId)
       restoreApplicationFocus.current = previousApplication.current;
     previousApplication.current = applicationId;
-    if (applicationId || !restoreApplicationFocus.current || listQuery.isFetching || scopeLoading)
+    if (
+      drawerApplicationId ||
+      !restoreApplicationFocus.current ||
+      listQuery.isFetching ||
+      scopeLoading
+    )
       return undefined;
     const frame = requestAnimationFrame(() => {
       const row = Array.from(
         worklistRef.current?.querySelectorAll<HTMLElement>('[data-application-id]') ?? []
       ).find((element) => element.dataset.applicationId === restoreApplicationFocus.current);
+      const trigger = applicationTrigger.current;
       const target =
-        row?.querySelector<HTMLElement>('a') ??
+        (trigger && row?.contains(trigger) ? trigger : null) ??
+        row?.querySelector<HTMLElement>('a[href], button:not([disabled])') ??
         row ??
         worklistRef.current?.querySelector<HTMLElement>('[aria-label="Search Pipeline"]');
       target?.focus();
+      applicationTrigger.current = null;
       restoreApplicationFocus.current = null;
     });
     return () => cancelAnimationFrame(frame);
-  }, [applicationId, listQuery.isFetching, scopeLoading, data]);
+  }, [applicationId, drawerApplicationId, listQuery.isFetching, scopeLoading, data]);
   const options = optionsQuery.currentData;
-  const myCases = false;
   const updateInteractive = useCallback(
     (changes: Record<string, string | undefined>, resetPage = true) => {
       if (!interactionLocked.current) update(changes, resetPage);
@@ -169,18 +189,24 @@ export default function AdmissionInquiryPipelineScreen() {
     [changeAcademic]
   );
   const applicationUrl = useCallback(
-    (id: string, assessmentAction?: 'book') =>
-      admissionPipelineApplicationUrl(id, new URLSearchParams(params.toString()), assessmentAction),
+    (id: string, panel?: 'history') =>
+      admissionPipelineApplicationUrl(id, new URLSearchParams(params.toString()), panel),
     [params]
   );
   const openWorkspace = useCallback(
-    (id: string, assessmentAction?: 'book') => {
+    (id: string, entry?: 'history') => {
       if (canView && !interactionLocked.current) {
+        const active = document.activeElement;
+        applicationTrigger.current =
+          active instanceof HTMLElement &&
+          active.closest<HTMLElement>('[data-application-id]')?.dataset.applicationId === id
+            ? active
+            : null;
         preloadAdmissionApplication(dispatch, id);
         // The list is only a code-loading hint; the server workflow still owns routing/access.
-        if (displayData?.items.find((row) => row.id === id)?.stageType === 1)
+        if (entry !== 'history' && displayData?.items.find((row) => row.id === id)?.stageType === 1)
           loadApplicationRuntimeForm().catch(() => undefined);
-        navigate(id, applicationUrl(id, assessmentAction), { scroll: false });
+        navigate(id, applicationUrl(id, entry), { scroll: false });
       }
     },
     [canView, applicationUrl, displayData, dispatch, navigate]
@@ -195,7 +221,8 @@ export default function AdmissionInquiryPipelineScreen() {
           ? (id) => {
               if (!interactionLocked.current) setPrintApplicationId(id);
             }
-          : undefined
+          : undefined,
+        canView ? (id) => openWorkspace(id, 'history') : undefined
       ),
     [applicationUrl, openWorkspace, canView]
   );
@@ -203,14 +230,16 @@ export default function AdmissionInquiryPipelineScreen() {
     if (applicationId) return;
     if (previousYear.current !== academic.academicYearId) {
       previousYear.current = academic.academicYearId;
-      update({
-        board: undefined,
-        medium: undefined,
-        class: undefined,
-        counsellor: undefined,
-        stage: undefined,
-      });
-      return;
+      if (!academic.dashboardScope) {
+        update({
+          board: undefined,
+          medium: undefined,
+          class: undefined,
+          counsellor: undefined,
+          stage: undefined,
+        });
+        return;
+      }
     }
     if (
       data &&
@@ -222,6 +251,7 @@ export default function AdmissionInquiryPipelineScreen() {
   }, [
     applicationId,
     academic.academicYearId,
+    academic.dashboardScope,
     data,
     listQuery.isFetching,
     state.page,
@@ -231,16 +261,11 @@ export default function AdmissionInquiryPipelineScreen() {
   const openApplication = (row: AdmissionPipelineItem) => {
     openWorkspace(row.id);
   };
-  const hasFilters = Boolean(
-    state.search ||
-    state.filters.length ||
-    state.assignedCounsellorId ||
-    state.currentStageCode ||
-    state.status !== undefined ||
-    academic.boardId ||
-    academic.mediumId ||
-    academic.standardId
-  );
+  const stageLabel =
+    options?.stages.find((stage) => stage.code === state.currentStageCode)?.name ??
+    displayData?.items.find((row) => row.currentStageCode === state.currentStageCode)
+      ?.currentStageName ??
+    'Selected Step';
 
   return (
     <Box
@@ -262,25 +287,6 @@ export default function AdmissionInquiryPipelineScreen() {
           { name: 'Admissions', href: studentPaths.enrollment.root },
           { name: 'Pipeline' },
         ]}
-        slotProps={{
-          action: { alignSelf: { xs: 'flex-end', md: 'center' }, maxWidth: '100%' },
-          heading: {},
-          moreLink: {},
-          breadcrumbs: {},
-        }}
-        action={
-          canView && (
-            <Button
-              size="small"
-              component={Link}
-              href={studentPaths.enrollment.applications}
-
-              variant="outlined"
-            >
-              Open Applications
-            </Button>
-          )
-        }
       />
       {!canView ? (
         <StudentFeedback notificationKey="STU-0085" presentation="persistent" severity="warning">
@@ -295,7 +301,6 @@ export default function AdmissionInquiryPipelineScreen() {
             mediumId={academic.mediumId}
             standardId={academic.standardId}
             onChange={updateAcademic}
-
             filterAction={
               <AdmissionPipelineMoreFilters
                 key={JSON.stringify([tenantId, userId, academicInput])}
@@ -343,24 +348,16 @@ export default function AdmissionInquiryPipelineScreen() {
                   flex: 1,
                   minHeight: 0,
                   minWidth: 0,
-                  '& .MuiLinearProgress-root': {
-                    height: 2,
-                    bgcolor: 'transparent',
-                    '& .MuiLinearProgress-bar': { bgcolor: 'text.disabled' },
-                  },
                 },
               }}
               tableContainerProps={{ sx: { height: 1 } }}
               columns={columns}
               data={skip ? [] : (displayData?.items ?? [])}
               isLoading={
-                yearChanging ||
-                scopeLoading ||
-                (!skip && !listQuery.isError && !displayData)
+                yearChanging || scopeLoading || (!skip && !listQuery.isError && !displayData)
               }
-              isRefreshing={
-                Boolean(displayData) && listQuery.isFetching && !skip && !applicationId
-              }
+              refreshIndicator="none"
+              isRefreshing={Boolean(displayData) && listQuery.isFetching && !skip && !applicationId}
               errorContent={
                 listQuery.isError && !skip && !displayData?.items.length ? (
                   <AdmissionQueryError
@@ -372,11 +369,28 @@ export default function AdmissionInquiryPipelineScreen() {
                 ) : undefined
               }
               onClearCriteria={() =>
-                updateInteractive({ search: undefined, filters: undefined, status: undefined })
+                updateInteractive({
+                  search: undefined,
+                  filters: undefined,
+                  status: undefined,
+                  stage: undefined,
+                })
               }
               serverSideFilter
               filters={[
                 ...state.filters,
+                ...(state.currentStageCode
+                  ? [
+                      {
+                        column: 'currentStageCode',
+                        type: 'equals',
+                        value: state.currentStageCode,
+                        valueType: 'enum',
+                        label: 'Current Step',
+                        displayValue: stageLabel,
+                      },
+                    ]
+                  : []),
                 ...(state.status !== undefined
                   ? [
                       {
@@ -394,6 +408,9 @@ export default function AdmissionInquiryPipelineScreen() {
                 updateInteractive({
                   filters: serializeQueueColumnFilters(filters, 'pipeline', false) || undefined,
                   status: filters.find((filter) => filter.column === 'status')?.value?.toString(),
+                  stage: filters
+                    .find((filter) => filter.column === 'currentStageCode')
+                    ?.value?.toString(),
                 })
               }
               serverSidePagination
@@ -420,26 +437,9 @@ export default function AdmissionInquiryPipelineScreen() {
                 )
               }
               handleRowClick={(row) => openApplication(row as AdmissionPipelineItem)}
-              getRowAction={(row) => ({
-                label: `Continue ${row.applicationNumber}`,
-                onClick: () => openApplication(row as AdmissionPipelineItem),
-                disabled: isPending,
-                pending: pendingKey === row.id,
-              })}
               rowProps={(row) => ({
-                tabIndex: 0,
-                role: 'link',
                 'data-application-id': row.id,
-                'aria-label': `Continue ${row.applicationNumber}`,
-                onKeyDown: (event) => {
-                  if (
-                    event.target === event.currentTarget &&
-                    (event.key === 'Enter' || event.key === ' ')
-                  ) {
-                    event.preventDefault();
-                    openApplication(row as AdmissionPipelineItem);
-                  }
-                },
+                'aria-busy': pendingKey === row.id || undefined,
                 sx: {
                   cursor: 'pointer',
                   '& > .MuiTableCell-sizeSmall': { py: 0.5 },
@@ -453,13 +453,9 @@ export default function AdmissionInquiryPipelineScreen() {
               noDataText={
                 !academic.academicYearId
                   ? 'Select an Academic Year to View Pipeline'
-                  : !academic.boardId || !academic.mediumId
+                  : !academic.dashboardScope && (!academic.boardId || !academic.mediumId)
                     ? 'Select an Available Board and Medium to View Pipeline'
-                    : hasFilters
-                      ? 'No Active Admissions Match These Filters'
-                      : myCases
-                        ? 'You Have No Active Admission Cases'
-                        : 'No Active Admissions. Move an Interested Inquiry to the Next Stage to Start.'
+                    : 'No Active Admissions in the Selected Scope'
               }
             />
           </Box>
@@ -473,14 +469,20 @@ export default function AdmissionInquiryPipelineScreen() {
           onClose={() => setPrintApplicationId(null)}
         />
       )}
-      {canView && applicationId && (
+      {canView && drawerApplicationId && (
         <AdmissionApplicationDetailScreen
-          key={applicationId}
-          applicationId={applicationId}
+          key={`${drawerApplicationId}:${drawerInitialView}`}
+          applicationId={drawerApplicationId}
           presentation="drawer"
-          openAssessmentBooking={openAssessmentBooking}
-          onAssessmentBookingOpened={() => update({ assessment: undefined }, false)}
-          onClose={() => update({ application: undefined, assessment: undefined }, false)}
+          drawerOpen={Boolean(applicationId)}
+          initialView={drawerInitialView}
+          onDrawerExited={() => {
+            if (!applicationId) setRetainedApplication(null);
+          }}
+          onClose={() => {
+            setRetainedApplication(null);
+            update({ application: undefined, assessment: undefined, panel: undefined }, false);
+          }}
         />
       )}
     </Box>

@@ -7,6 +7,7 @@ export type EditorProps = Partial<EditorOptions> & {
   value?: string;
   error?: boolean;
   fullItem?: boolean;
+  basicFormatting?: boolean;
   resetValue?: boolean;
   sx?: SxProps<Theme>;
   placeholder?: string;
@@ -25,6 +26,7 @@ export type EditorToolbarProps = {
   editor: Editor | null;
   onToggleFullScreen: () => void;
   fullItem?: EditorProps['fullItem'];
+  basicFormatting?: EditorProps['basicFormatting'];
 };
 
 export type EditorToolbarItemProps = {

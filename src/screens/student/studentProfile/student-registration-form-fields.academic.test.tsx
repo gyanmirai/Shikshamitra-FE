@@ -23,6 +23,29 @@ const academicFields = () => [
 ];
 
 describe('Student Records academic dependencies', () => {
+  it('shows the captured admission photo in student details', () => {
+    const photo = customField('photo', 0, {
+      label: 'Student profile photo',
+      validationJson: '{"format":"photo"}',
+    });
+    const value = 'data:image/png;base64,aGVsbG8=';
+    const source = customSource([customSection([photo])], { photo: value });
+
+    render(
+      <StudentRegistrationFormFields
+        studentId="student-1"
+        source={source}
+        values={source.currentValues}
+      />
+    );
+
+    expect(screen.getByRole('img', { name: 'Student profile photo captured at admission' })).toHaveAttribute(
+      'src',
+      value
+    );
+    expect(screen.queryByText('Photo captured at admission')).not.toBeInTheDocument();
+  });
+
   it('clears Class and Division after changing Medium in a saved legacy form', () => {
     const values = { MEDIUM: 'english', CLASS: 'prep', DIVISION: 'lotus' };
     const source = customSource([customSection(academicFields())], values, {

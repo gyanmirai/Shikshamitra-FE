@@ -5,16 +5,15 @@ import type {
   ApplicationDocumentVerification,
 } from 'src/redux/student/admissions/admission-document-types';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
-import { visuallyHidden } from '@mui/utils';
 import { Iconify } from 'src/components/iconify';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { skeletonReducedMotionSx } from 'src/theme/styles/skeleton';
-import { Box, Card, Stack, Button, Skeleton, Typography } from '@mui/material';
-import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
+import { Box, Card, Alert, Stack, Button, Skeleton, Typography } from '@mui/material';
 import { useGetApplicationDocumentsQuery } from 'src/redux/student/admissions/admission-document-verification-api';
 
 import { AdmissionQueryError } from '../admission-query-error';
@@ -24,8 +23,16 @@ import { getDocumentReviewActions } from './document-review-model';
 import { useDocumentPermissions } from './use-document-permissions';
 import { DocumentChecklistContent } from './document-checklist-content';
 import { DocumentRequirementTable } from './document-requirement-table';
+import { DocumentPhysicalReceiptDialog } from './document-physical-receipt-dialog';
+import { AdmissionFormToolbarIcon } from '../form-print/admission-form-toolbar-icon';
 import { useApplicationStageReadiness } from '../application-detail/application-stage-readiness';
 import { ParentRegistrationPanel } from '../application-detail/parent-registration/parent-registration-panel';
+import { AdmissionFamilyNotificationAction } from '../application-detail/admission-family-notification-action';
+import {
+  getDocumentStageBlockers,
+  documentOnboardingReminder,
+  hasDeferredRequiredDocuments,
+} from './document-stage-guidance';
 
 import type { DocumentAction } from './document-action-model';
 import type { ApplicationStageReadinessHandler } from '../application-detail/application-stage-readiness';
@@ -39,6 +46,8 @@ export function ApplicationDocumentsPanel({
   historical = false,
   disabled = false,
   layout = 'cards',
+  showStageTitle = true,
+  headerActions,
   showCompletionAction = true,
   onReadinessChange,
 }: {
@@ -50,28 +59,33 @@ export function ApplicationDocumentsPanel({
   historical?: boolean;
   disabled?: boolean;
   layout?: 'cards' | 'table';
+  showStageTitle?: boolean;
+  headerActions?: HTMLElement | null;
   showCompletionAction?: boolean;
   onReadinessChange?: ApplicationStageReadinessHandler;
 }) {
   const permissions = useDocumentPermissions();
+  const reminderId = useId();
   const [parentMutationBusy, setParentMutationBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const grants = useSelector((state: RootState) => state.auth.permissions);
+  const canViewApplication = hasGrantedPermission(grants, 'Students.Admissions.Applications.View');
   const canManageParentRegistration =
-    hasGrantedPermission(grants, 'Students.Admissions.Applications.View') &&
-    hasGrantedPermission(grants, 'Students.Admissions.Applications.Edit');
+    canViewApplication && hasGrantedPermission(grants, 'Students.Admissions.Applications.Edit');
   const query = useGetApplicationDocumentsQuery(
     { applicationId, stageInstanceId: stage.id },
     { skip: !permissions.view }
   );
   const [selected, setSelected] = useState<{
-    action: DocumentAction | 'view';
+    action: DocumentAction | 'view' | 'physicalReceipt';
     requirement: AdmissionDocumentRequirement;
     summary: ApplicationDocumentVerification;
     readOnly?: boolean;
   } | null>(null);
   const summary = query.currentData;
   const initialLoading = !summary && (query.isLoading || query.isFetching);
+  const refreshInHeader = headerActions !== undefined;
+  const showLocalRefresh = !refreshInHeader && permissions.view;
   const refreshChecklist = async () => {
     if (refreshing || query.isFetching || advancing) return;
     setRefreshing(true);
@@ -90,15 +104,22 @@ export function ApplicationDocumentsPanel({
         (requirement) =>
           requirement.canUpload ||
           requirement.canRecordOriginal ||
+          requirement.canRecordPhysicalReceipt ||
           requirement.canReview ||
           requirement.canWaive
       )
     );
+  const stageBlockers =
+    summary && !readOnly && !summary.canComplete ? getDocumentStageBlockers(summary) : [];
+  const documentsDeferred = Boolean(
+    summary && !readOnly && !query.isError && hasDeferredRequiredDocuments(summary)
+  );
   useApplicationStageReadiness(onReadinessChange, {
     stageId: stage.id,
     canComplete: Boolean(!historical && permissions.view && summary?.canComplete && !query.isError),
     busy: disabled || query.isFetching || advancing || Boolean(selected) || parentMutationBusy,
     concurrencyStamp: summary?.concurrencyStamp,
+    documentsDeferred,
   });
   return (
     <Card
@@ -116,57 +137,48 @@ export function ApplicationDocumentsPanel({
         }),
       }}
     >
+      {refreshInHeader &&
+        headerActions &&
+        permissions.view &&
+        createPortal(
+          <AdmissionFormToolbarIcon
+            label="Refresh documents"
+            icon={GlobalIcons.refresh}
+            disabled={query.isFetching || advancing}
+            loading={refreshing}
+            onClick={refreshChecklist}
+          />,
+          headerActions
+        )}
       <Stack
         spacing={2}
         sx={layout === 'table' ? { flex: 1, minWidth: 0, minHeight: 0 } : undefined}
       >
-        <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
-          <Stack direction="row" alignItems="center" sx={{ minWidth: 0 }}>
-            <Typography variant="h6" sx={{ overflowWrap: 'anywhere' }}>
-              {stage.name}
-            </Typography>
-            <InfoTooltipIcon
-              label="Document verification help"
-              title={
-                <Stack spacing={1}>
-                  <Typography variant="body2">
-                    {layout === 'table'
-                      ? 'Upload documents from the table, then open a preview to approve or reject. Rejection requires a reason. History and Download are in More.'
-                      : 'Collect and review the required documents. Rejection requires a reason. Open document history to review previous versions and decisions.'}
-                  </Typography>
-                  {summary?.policy?.requireIndependentReview && (
-                    <Typography variant="body2">
-                      A different authorized reviewer must check collected evidence.
-                    </Typography>
-                  )}
-                  {summary?.blockers.map((blocker) => (
-                    <Typography key={blocker} variant="body2">
-                      {blocker}
-                    </Typography>
-                  ))}
-                  {summary?.canComplete && summary.blockers.length > 0 && (
-                    <Typography variant="body2">
-                      Your workflow allows continuation. Complete pending documents in Student
-                      Onboarding before activation.
-                    </Typography>
-                  )}
-                </Stack>
-              }
-            />
+        {(showStageTitle || showLocalRefresh) && (
+          <Stack
+            direction="row"
+            justifyContent={showStageTitle ? 'space-between' : 'flex-end'}
+            alignItems="center"
+            gap={1}
+          >
+            {showStageTitle && (
+              <Typography variant="h6" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                {stage.name}
+              </Typography>
+            )}
+            {showLocalRefresh && (
+              <Button
+                size="small"
+                disabled={query.isFetching || advancing}
+                loading={refreshing}
+                startIcon={<Iconify icon={GlobalIcons.refresh} />}
+                onClick={refreshChecklist}
+              >
+                Refresh
+              </Button>
+            )}
           </Stack>
-          {permissions.view && (
-            <Button
-              size="small"
-              disabled={query.isFetching || advancing}
-              loading={refreshing}
-              loadingPosition="start"
-              startIcon={<Iconify icon={GlobalIcons.refresh} />}
-              onClick={refreshChecklist}
-            >
-              Refresh
-            </Button>
-          )}
-        </Stack>
+        )}
         {!permissions.view ? (
           <StudentFeedback notificationKey="STU-0303" presentation="inline" severity="info">
             Document access is required to view this checklist. Contact an admissions administrator.
@@ -174,7 +186,21 @@ export function ApplicationDocumentsPanel({
         ) : initialLoading ? (
           layout === 'table' ? (
             <>
-              <Box role="status" aria-label="Loading Document Checklist" sx={visuallyHidden}>
+              <Box
+                role="status"
+                aria-label="Loading Document Checklist"
+                sx={{
+                  position: 'absolute',
+                  width: '1px',
+                  height: '1px',
+                  m: '-1px',
+                  p: 0,
+                  border: 0,
+                  overflow: 'hidden',
+                  clip: 'rect(0 0 0 0)',
+                  whiteSpace: 'nowrap',
+                }}
+              >
                 Loading document checklist…
               </Box>
               <DocumentRequirementTable
@@ -210,22 +236,52 @@ export function ApplicationDocumentsPanel({
                 onBusyChange={setParentMutationBusy}
               />
             )}
+            {canViewApplication && !readOnly && summary.concurrencyStamp && (
+              <AdmissionFamilyNotificationAction
+                key={applicationId}
+                applicationId={applicationId}
+                concurrencyStamp={summary.concurrencyStamp}
+                kind="document-reminder"
+                disabled={
+                  disabled || query.isFetching || advancing || parentMutationBusy || Boolean(selected)
+                }
+              />
+            )}
+            {stageBlockers.length > 0 && (
+              <Alert severity="warning" variant="outlined">
+                {stageBlockers.map((blocker) => (
+                  <Typography key={blocker} variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                    {blocker}
+                  </Typography>
+                ))}
+              </Alert>
+            )}
             <DocumentChecklistContent
               layout={layout}
+              showStageGuidance={false}
               summary={summary}
               permissions={permissions}
               disabled={disabled || query.isFetching || advancing || parentMutationBusy}
               readOnly={readOnly}
               onAction={(action, requirement) => setSelected({ action, requirement, summary })}
+              onRecordPhysicalReceipt={(requirement) =>
+                setSelected({ action: 'physicalReceipt', requirement, summary })
+              }
               onView={(requirement) =>
                 setSelected({ action: 'view', requirement, summary, readOnly })
               }
             />
             {showCompletionAction && !historical && summary.isActive && canAdvance && (
-              <Stack direction="row">
+              <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap">
+                {documentsDeferred && (
+                  <Typography id={reminderId} variant="body2" color="text.secondary">
+                    {documentOnboardingReminder}
+                  </Typography>
+                )}
                 <Button
                   size="small"
                   variant="contained"
+                  aria-describedby={documentsDeferred ? reminderId : undefined}
                   disabled={
                     !summary.canComplete ||
                     query.isFetching ||
@@ -235,7 +291,7 @@ export function ApplicationDocumentsPanel({
                   }
                   onClick={() => onComplete?.()}
                 >
-                  {advancing ? 'Continuing…' : 'Continue Admission'}
+                  {advancing ? 'Continuing…' : 'Continue'}
                 </Button>
               </Stack>
             )}
@@ -250,6 +306,23 @@ export function ApplicationDocumentsPanel({
               readOnly={historical || selected.readOnly === true}
               disabled={disabled || query.isFetching || advancing}
               permissions={permissions}
+              onClose={() => setSelected(null)}
+            />
+          ) : selected.action === 'physicalReceipt' ? (
+            <DocumentPhysicalReceiptDialog
+              documentName={selected.requirement.name}
+              target={{
+                applicationId,
+                stageInstanceId: stage.id,
+                code: selected.requirement.code,
+                concurrencyStamp: summary?.concurrencyStamp ?? selected.summary.concurrencyStamp,
+              }}
+              canSubmit={Boolean(
+                permissions.original && !readOnly && !disabled && !query.isFetching &&
+                !query.isError && !advancing && !parentMutationBusy &&
+                summary?.requirements.find((row) => row.code === selected.requirement.code)
+                  ?.canRecordPhysicalReceipt
+              )}
               onClose={() => setSelected(null)}
             />
           ) : (

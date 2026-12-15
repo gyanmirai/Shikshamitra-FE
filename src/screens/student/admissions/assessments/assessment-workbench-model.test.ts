@@ -27,6 +27,7 @@ const row: AssessmentRosterItem = {
 const all = {
   view: true,
   manageSessions: true,
+  deleteSlots: true,
   book: true,
   attendance: true,
   results: true,

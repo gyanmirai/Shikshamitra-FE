@@ -67,6 +67,7 @@ export const bankAccountValidationSchema = Yup.object().shape({
   upiId: Yup.string()
     .trim()
     .transform((value) => (value === '' ? null : value))
+    .max(50, 'UPI ID must be at most 50 characters')
     .matches(/^[\w.-]+@[\w.-]+$/, 'Invalid UPI ID. Example: prerna123@paytm')
     .nullable(),
   effectiveFromIncomplete: Yup.boolean(),

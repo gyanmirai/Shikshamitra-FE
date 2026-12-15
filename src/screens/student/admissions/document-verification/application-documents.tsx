@@ -12,6 +12,7 @@ export function ApplicationDocuments({
   stages,
   currentStage,
   selectedStageId,
+  headerActions,
   ...props
 }: {
   applicationId: string;
@@ -21,7 +22,9 @@ export function ApplicationDocuments({
   advancing: boolean;
   onComplete: () => void;
   layout?: 'cards' | 'table';
+  showStageTitle?: boolean;
   selectedStageId?: string;
+  headerActions?: HTMLElement | null;
   showCompletionAction?: boolean;
   onReadinessChange?: ApplicationStageReadinessHandler;
 }) {
@@ -40,6 +43,7 @@ export function ApplicationDocuments({
         {...props}
         stage={selected}
         historical={historical}
+        headerActions={headerActions}
         canAdvance={props.canAdvance && selected.id === currentStage?.id && !historical}
       />
     );

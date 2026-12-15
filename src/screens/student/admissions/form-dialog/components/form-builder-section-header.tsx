@@ -10,6 +10,7 @@ import ButtonBase from '@mui/material/ButtonBase';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 import { useBoolean } from 'src/hooks/use-boolean';
+import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { usePopover, CustomPopover } from 'src/components/custom-popover';
 
@@ -38,8 +39,10 @@ type Props = {
   onNameChange: (value: string) => void;
   onNameBlur: () => void;
   onDelete: () => void;
+  onMove?: () => void;
   readOnly?: boolean;
   deleteDisabled?: boolean;
+  deleteBlockedReason?: string;
 };
 
 export function FormBuilderSectionHeader({
@@ -58,8 +61,10 @@ export function FormBuilderSectionHeader({
   onNameChange,
   onNameBlur,
   onDelete,
+  onMove,
   readOnly = false,
   deleteDisabled = false,
+  deleteBlockedReason,
 }: Props) {
   const name = section.name || `Section ${sectionIndex + 1}`;
   const confirmDelete = useBoolean();
@@ -151,6 +156,18 @@ export function FormBuilderSectionHeader({
           <Iconify icon={expanded ? 'mdi:chevron-up' : 'mdi:chevron-down'} width={20} />
         </IconButton>
       </CustomTooltip>
+      {readOnly && onMove && (
+        <CustomTooltip title="Move to step">
+          <IconButton
+            size="small"
+            aria-label={`Move ${name} to another step`}
+            onClick={onMove}
+            sx={{ width: 44, height: 44, flexShrink: 0 }}
+          >
+            <Iconify icon="mdi:transfer" width={18} />
+          </IconButton>
+        </CustomTooltip>
+      )}
       {readOnly ? null : settingsOpen ? (
         <CustomTooltip title="Finish Editing Heading">
           <IconButton
@@ -209,22 +226,45 @@ export function FormBuilderSectionHeader({
               <Iconify icon={GlobalIcons.edit} width={16} />
             </IconButton>
           </CustomTooltip>
+          {onMove && (
+            <CustomTooltip title="Move section">
+              <IconButton
+                size="small"
+                aria-label={`Move ${name} Section`}
+                sx={sectionActionButtonSx}
+                onClick={() => {
+                  actions.onClose();
+                  onMove();
+                }}
+              >
+                <Iconify icon="mdi:transfer" width={16} />
+              </IconButton>
+            </CustomTooltip>
+          )}
           <CustomTooltip
-            title={deleteDisabled ? 'This Section Contains Protected Core Fields.' : 'Delete'}
+            title={
+              deleteBlockedReason ||
+              (deleteDisabled ? 'This Section Contains Protected Core Fields.' : 'Delete')
+            }
           >
             <span>
               <IconButton
                 size="small"
                 aria-label={`Delete ${name} Section`}
-                color="error"
-                disabled={deleteDisabled}
+                color={deleteBlockedReason ? 'default' : 'error'}
+                disabled={deleteDisabled && !deleteBlockedReason}
                 sx={sectionActionButtonSx}
                 onClick={() => {
                   actions.onClose();
-                  confirmDelete.onTrue();
+                  if (deleteBlockedReason)
+                    shikshaMitraToast.warning({ message: deleteBlockedReason });
+                  else confirmDelete.onTrue();
                 }}
               >
-                <Iconify icon={GlobalIcons.delete} width={16} />
+                <Iconify
+                  icon={deleteBlockedReason ? 'mdi:lock-outline' : GlobalIcons.delete}
+                  width={16}
+                />
               </IconButton>
             </span>
           </CustomTooltip>
@@ -234,7 +274,7 @@ export function FormBuilderSectionHeader({
         name={name}
         unit="section"
         onDelete={() => {
-          if (!deleteDisabled) onDelete();
+          if (!deleteDisabled && !deleteBlockedReason) onDelete();
         }}
         open={confirmDelete.value}
         onClose={confirmDelete.onFalse}

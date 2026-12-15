@@ -4,6 +4,7 @@ import type { RootState } from 'src/redux/store';
 import type { AcademicAiReportModule } from 'src/redux/academicAPI/AcademicReportApi';
 
 import * as Yup from 'yup';
+import { useRef } from 'react';
 import { useFormik } from 'formik';
 import { useSelector } from 'react-redux';
 import { Box, Alert, Stack, Drawer, Divider } from '@mui/material';
@@ -21,6 +22,8 @@ import { AiReportDrawerActions } from './AiReportDrawerActions';
 import { isAiReportBusyStage } from './ai-report-activity-config';
 import { useAiCurriculumReport } from './hooks/useAiCurriculumReport';
 
+import type { AiReportAcademicContext } from './ai-report-workflow-types';
+
 const promptSchema = Yup.object({
   prompt: Yup.string()
     .trim()
@@ -34,6 +37,7 @@ interface Props {
   onClose: () => void;
   module?: AcademicAiReportModule;
   protectUnsavedChanges?: boolean;
+  academicContext?: AiReportAcademicContext;
 }
 
 const MODULE_COPY: Record<AcademicAiReportModule, { description: string; placeholder: string }> = {
@@ -70,11 +74,14 @@ export default function ShikshaMitraAiReportDrawer({
   onClose,
   module = 'Curriculum',
   protectUnsavedChanges = false,
+  academicContext,
 }: Props) {
-  const { currentYear, currentBoard, currentMedium } = useSelector(
-    (state: RootState) => state.globalState
-  );
-  const workflow = useAiCurriculumReport(module);
+  const studentReport = module === 'Student Records' || module === 'Student Attendance';
+  const resetPending = useRef(false);
+  const headerContext = useSelector((state: RootState) => state.globalState);
+  const context = academicContext ?? headerContext;
+  const { currentYear, currentBoard, currentMedium } = context;
+  const workflow = useAiCurriculumReport(module, context);
   const copy = MODULE_COPY[module];
   const hasAcademicContext = Boolean(currentYear?.id && currentBoard?.id && currentMedium?.id);
   const isWorking = isAiReportBusyStage(workflow.stage);
@@ -88,10 +95,19 @@ export default function ShikshaMitraAiReportDrawer({
     onSubmit: async ({ prompt }) => workflow.planReport(prompt.trim()),
   });
 
-  const handleClose = () => {
-    if (disableClose) return;
+  const resetReport = () => {
     formik.resetForm();
     workflow.reset();
+  };
+  const resetClosedReport = () => {
+    if (!resetPending.current) return;
+    resetPending.current = false;
+    resetReport();
+  };
+  const handleClose = () => {
+    if (disableClose) return;
+    if (studentReport) resetPending.current = true;
+    else resetReport();
     onClose();
   };
   const { requestNavigation, confirmation } = useUnsavedNavigation(
@@ -113,8 +129,11 @@ export default function ShikshaMitraAiReportDrawer({
       anchor="right"
       open={open}
       onClose={requestClose}
+      onTransitionEnter={studentReport ? resetClosedReport : undefined}
+      onTransitionExited={studentReport ? resetClosedReport : undefined}
       PaperProps={{
         'aria-labelledby': 'shikshamitra-ai-drawer-title',
+        inert: (studentReport && !open) || undefined,
         sx: {
           width: { xs: '100%', sm: 560, md: 600 },
           maxWidth: '100%',

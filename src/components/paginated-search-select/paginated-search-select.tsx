@@ -66,6 +66,8 @@ export function PaginatedSearchSelect<
   error,
   isLoading,
   loadingLabel = 'Loading options',
+  clearSearchOnOpen = false,
+  searchOnValueReset = true,
   getOptionLabel,
   getOptionKey,
   renderOption,
@@ -88,6 +90,7 @@ export function PaginatedSearchSelect<
 
   const loading = internalLoading || isLoading;
   const [open, setOpen] = React.useState(false);
+  const fieldHelp = helperText || (searchError && <span role="alert">{searchError}</span>);
 
   const getOptionText = React.useCallback(
     (option: T | string) => {
@@ -140,8 +143,17 @@ export function PaginatedSearchSelect<
   return (
     <Autocomplete
       open={open}
-      onOpen={() => setOpen(true)}
-      onClose={() => setOpen(false)}
+      onOpen={() => {
+        if (clearSearchOnOpen) handleInputChange('');
+        else if (searchError) retry();
+        setOpen(true);
+      }}
+      onClose={() => {
+        setOpen(false);
+        if (clearSearchOnOpen && props.value && !Array.isArray(props.value)) {
+          handleInputChange(getOptionText(props.value as T), searchOnValueReset ? undefined : '');
+        }
+      }}
       openOnFocus
       options={options || []}
       loading={loading}
@@ -168,7 +180,7 @@ export function PaginatedSearchSelect<
       }}
       onInputChange={(_, newInputValue, reason) => {
         if (reason === 'input' || reason === 'reset') {
-          handleInputChange(newInputValue);
+          handleInputChange(newInputValue, reason === 'reset' && !searchOnValueReset ? '' : undefined);
         }
         if (reason === 'clear') {
           handleInputChange('');
@@ -215,7 +227,7 @@ export function PaginatedSearchSelect<
               [
                 inputAriaDescribedBy,
                 params.inputProps['aria-describedby'],
-                searchError || helperText ? `${params.id}-helper-text` : undefined,
+                fieldHelp ? `${params.id}-helper-text` : undefined,
               ]
                 .filter(Boolean)
                 .join(' ') || undefined,
@@ -224,30 +236,8 @@ export function PaginatedSearchSelect<
           name={name}
           required={required}
           placeholder={placeholder}
-          error={error || Boolean(searchError)}
-          helperText={
-            searchError ? (
-              <Box
-                component="span"
-                role="alert"
-                sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
-              >
-                <span>{searchError}</span>
-                {!open && (
-                  <Button
-                    size="small"
-                    disabled={loading}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={retry}
-                  >
-                    Retry results
-                  </Button>
-                )}
-              </Box>
-            ) : (
-              helperText
-            )
-          }
+          error={error}
+          helperText={fieldHelp}
           InputProps={{
             ...params.InputProps,
             endAdornment: (

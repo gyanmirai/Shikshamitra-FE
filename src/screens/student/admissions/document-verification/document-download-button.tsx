@@ -1,10 +1,8 @@
-import { useRef, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
-import { shikshaMitraToast } from 'src/components/toast';
+import { Button, IconButton } from '@mui/material';
 import CustomTooltip from 'src/components/custom-tooltip';
-import { Button, MenuItem, IconButton } from '@mui/material';
-import { parseApiProblemDetail } from 'src/utils/api-problem-details';
-import { useDownloadAdmissionDocumentMutation } from 'src/redux/student/admissions/admission-document-download-api';
+
+import { useDocumentDownload } from './use-document-download';
 
 export function DocumentDownloadButton({
   evidenceId,
@@ -12,50 +10,19 @@ export function DocumentDownloadButton({
   studentId,
   compact = false,
   label = 'Download document',
-  menu = false,
   disabled = false,
-  onComplete,
 }: {
   evidenceId: string;
   fileName: string;
   studentId?: string;
   compact?: boolean;
   label?: string;
-  menu?: boolean;
   disabled?: boolean;
-  onComplete?: () => void;
 }) {
-  const [download] = useDownloadAdmissionDocumentMutation();
-  const [downloading, setDownloading] = useState(false);
-  const pending = useRef(false);
+  const { downloading, run: download } = useDocumentDownload();
   const run = async () => {
-    if (pending.current || disabled) return;
-    pending.current = true;
-    setDownloading(true);
-    try {
-      await download({ evidenceId, fileName, studentId }).unwrap();
-    } catch (failure) {
-      const { detail } = parseApiProblemDetail(failure);
-      shikshaMitraToast.error({
-        message:
-          detail === 'Something went wrong'
-            ? 'Unable to download the document. Please try again.'
-            : detail,
-      });
-    } finally {
-      pending.current = false;
-      setDownloading(false);
-      onComplete?.();
-    }
+    if (!disabled) await download({ evidenceId, fileName, studentId });
   };
-  if (menu) {
-    return (
-      <MenuItem disabled={disabled || downloading} onClick={run}>
-        <Iconify icon="mdi:download" width={16} sx={{ mr: 1 }} />
-        {downloading ? 'Downloading…' : 'Download'}
-      </MenuItem>
-    );
-  }
   if (compact) {
     return (
       <CustomTooltip title={downloading ? 'Downloading…' : label} placement="right" arrow>

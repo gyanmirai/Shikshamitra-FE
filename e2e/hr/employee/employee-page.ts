@@ -174,16 +174,6 @@ export async function fillTextByLabel(scope: Page | Locator, label: string, valu
   await field.fill(value);
 }
 
-export async function fillOtpByLabel(page: Page, label: string, value: string) {
-  const field = page
-    .locator('label')
-    .filter({ hasText: label })
-    .locator('..')
-    .locator('input')
-    .first();
-  await field.fill(value);
-}
-
 export async function pickFirstAutocompleteOption(page: Page, label: string) {
   const field = await firstVisibleFieldByLabel(page, label);
   await field.click();
@@ -281,8 +271,8 @@ export async function fillRequiredPersonalInformation(
   await fillTextByLabel(form, 'Primary Contact', employee.primaryMobile);
   await fillTextByLabel(form, 'Secondary Contact', employee.secondaryMobile);
   await fillTextByLabel(form, 'Email', employee.email);
-  await fillOtpByLabel(page, 'Aadhaar No.', employee.adharNo);
-  await fillOtpByLabel(page, 'PAN No.', employee.panNo);
+  await form.getByRole('textbox', { name: 'Aadhaar No. *', exact: true }).fill(employee.adharNo);
+  await form.getByRole('textbox', { name: 'PAN No. *', exact: true }).fill(employee.panNo);
   await fillDate(page, 'Date of Joining', employee.doj);
   await pickOption(page, 'Staff Group');
   await pickFirstAutocompleteOption(page, 'Role');

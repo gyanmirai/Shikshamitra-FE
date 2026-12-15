@@ -23,7 +23,6 @@ type Props = {
   formik: FormikProps<AssessmentActionValues>;
   admissionOfferingId: string;
   workflowStageDefinitionId: string;
-  draftValidation?: boolean;
 };
 
 export function AssessmentActionFields({
@@ -32,7 +31,6 @@ export function AssessmentActionFields({
   formik,
   admissionOfferingId,
   workflowStageDefinitionId,
-  draftValidation = false,
 }: Props) {
   const { values, touched, errors, isSubmitting } = formik;
   const profile = assessmentResultProfile(assessment, latestAssessmentAttempt(assessment));
@@ -72,10 +70,11 @@ export function AssessmentActionFields({
         ) : profile ? (
           <AssessmentSubjectScoreFields
             profile={profile}
+            showSummary={false}
             values={values.subjectScores ?? {}}
             errors={
               errors.subjectScores || formik.submitCount > 0
-                ? validateAssessmentSubjectValues(profile, values.subjectScores, draftValidation)
+                ? validateAssessmentSubjectValues(profile, values.subjectScores)
                 : {}
             }
             disabled={isSubmitting}
@@ -91,17 +90,14 @@ export function AssessmentActionFields({
               size="small"
               prefix=""
               decimalScale={2}
-              label={`Marks Out Of ${assessment.policy.totalMarks}`}
+              label={`Marks / ${assessment.policy.totalMarks}`}
               value={values.marks}
               name="marks"
               disabled={isSubmitting}
               onBlur={formik.handleBlur}
               onValueChange={({ floatValue }) => formik.setFieldValue('marks', floatValue ?? '')}
               error={Boolean(touched.marks && errors.marks)}
-              helperText={
-                (touched.marks && errors.marks) ||
-                `Passing marks: ${assessment.policy.passingMarks}.`
-              }
+              helperText={touched.marks ? errors.marks : undefined}
             />
           </ShakingTextField>
         ) : (

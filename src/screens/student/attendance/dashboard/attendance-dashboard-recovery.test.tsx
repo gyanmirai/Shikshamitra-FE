@@ -11,9 +11,17 @@ import { expectStudentErrorToast } from 'src/test/student-toast-test-fixture';
 import StudentAttendanceDashboardScreen from './index';
 import { renderAttendanceErrorRecovery } from '../attendance-toast-test-fixture';
 
-const summary = vi.hoisted(() => ({ retry: vi.fn(), historyArgs: vi.fn(), failure: true }));
+const summary = vi.hoisted(() => ({
+  retry: vi.fn(),
+  historyArgs: vi.fn(),
+  failure: true,
+  fetching: false,
+  awaitingCurrentMonth: false,
+}));
 beforeEach(() => {
   summary.failure = true;
+  summary.fetching = false;
+  summary.awaitingCurrentMonth = false;
   summary.historyArgs.mockClear();
 });
 vi.mock('react-redux', () => ({
@@ -21,8 +29,8 @@ vi.mock('react-redux', () => ({
     select({ globalState: { currentYear: { id: 'year' } } }),
 }));
 vi.mock('src/redux/student', () => ({
-  useGetStudentAttendanceDashboardSummaryQuery: () => ({
-    data: summary.failure
+  useGetStudentAttendanceDashboardSummaryQuery: () => {
+    const data = summary.failure
       ? undefined
       : {
           recordedDays: 1,
@@ -30,12 +38,16 @@ vi.mock('src/redux/student', () => ({
           classes: [
             { standardId: 'class', name: '1', divisions: [{ divisionId: 'division', name: 'A' }] },
           ],
-        },
-    isLoading: false,
-    isFetching: false,
-    isError: summary.failure,
-    refetch: summary.retry,
-  }),
+        };
+    return {
+      data,
+      currentData: summary.awaitingCurrentMonth ? undefined : data,
+      isLoading: false,
+      isFetching: summary.fetching,
+      isError: summary.failure,
+      refetch: summary.retry,
+    };
+  },
   useGetStudentsByDivisionQuery: () => ({
     data: { items: [{ studentId: 'student', studentName: 'Riya' }] },
     isLoading: false,
@@ -118,4 +130,31 @@ it('displays numeric history dates while retaining ISO history query boundaries 
       endDate: '2026-11-30',
     })
   );
+});
+
+it('keeps current-month classes during a refresh and shows skeletons for a different month', () => {
+  summary.failure = false;
+  summary.fetching = true;
+  render(
+    <ThemeProvider theme={createTheme(defaultSettings)}>
+      <StudentAttendanceDashboardScreen />
+    </ThemeProvider>
+  );
+
+  expect(screen.getByRole('region', { name: 'Attendance summary' })).toHaveAttribute(
+    'aria-busy',
+    'true'
+  );
+  expect(screen.getByRole('button', { name: 'View class 1, division A' })).toBeVisible();
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+
+  summary.awaitingCurrentMonth = true;
+  fireEvent.change(screen.getByLabelText('Select Month'), { target: { value: '2026-10-06' } });
+
+  expect(screen.getByLabelText('Select Month')).toHaveValue('Oct');
+  expect(screen.getByRole('status', { name: 'Loading attendance classes' })).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: 'View class 1, division A' })
+  ).not.toBeInTheDocument();
+  expect(screen.queryByText('No attendance summary found.')).not.toBeInTheDocument();
 });

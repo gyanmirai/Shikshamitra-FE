@@ -1,12 +1,20 @@
-import COLORS from 'src/theme/core/colors.json';
 import { pdf, Font, Page, Text, View, Image, Document } from '@react-pdf/renderer';
 import { splitPdfScriptRuns } from 'src/components/customizabaleTable/indic-pdf-export';
+import { resolveAdmissionPrintAdvancedSettings } from 'src/redux/student/admissions/admission-form-print-settings';
 
+import { AdmissionPrintPageBorder } from './form-print-page-border';
 import { AdmissionPaperTemplate } from './form-print-paper-templates';
+import { AdmissionStandardPrintHeader } from './form-print-standard-header';
+import { estimateStandardPrintFieldHeight } from './form-print-text-layout';
 import { AdmissionAdvancedPaperTemplate } from './form-print-advanced-template';
-import { estimatePrintTextLines, estimateStandardPrintFieldHeight } from './form-print-text-layout';
+import { PrintSectionStart, ContinuedPrintSection } from './form-print-continued-section';
+import {
+  getLegacyAdmissionPrintColors,
+  usesAdvancedAdmissionPrintLayout,
+} from './form-print-appearance';
 import {
   PRINT_PAPER_POINTS,
+  getStandardPrintHeader,
   AdmissionPrintLayoutError,
   getAdmissionPrintLayoutError,
   formatAdmissionPrintPhotoSize,
@@ -88,17 +96,19 @@ export async function createAdmissionFormPdfBlob(
   fontBasePath = '/fonts'
 ): Promise<Blob> {
   registerFonts(fontBasePath);
-  const layoutError = getAdmissionPrintLayoutError(model, branding);
-  if (layoutError) throw new AdmissionPrintLayoutError(layoutError);
-  if (model.settings.advanced)
+  if (usesAdvancedAdmissionPrintLayout(model.settings.advanced, model.settings.paperSize)) {
+    const layoutError = getAdmissionPrintLayoutError(model, branding);
+    if (layoutError) throw new AdmissionPrintLayoutError(layoutError);
     return pdf(
       <AdmissionAdvancedPaperTemplate
         model={model}
         branding={branding}
         baseFamily={BASE_FAMILY}
         devanagariFamily={DEVANAGARI_FAMILY}
+        standardTextRuns={textRuns}
       />
     ).toBlob();
+  }
   if (
     model.settings.template === 'boxed-grid' ||
     model.settings.template === 'structured-classic'
@@ -115,34 +125,15 @@ export async function createAdmissionFormPdfBlob(
     ).toBlob();
   }
   const spacious = model.settings.layout === 'spacious';
+  const colors = getLegacyAdmissionPrintColors(model.settings.advanced?.style);
   const margin = spacious ? 36 : 28;
   const fieldPadding = spacious ? 9 : 6;
   const fontSize = spacious ? 10 : 9;
   const labelSize = spacious ? 9 : 8;
   const [pageWidth, pageHeight] = PRINT_PAPER_POINTS.A4;
   const footerReserve = 43;
-  const schoolHeader = model.settings.showSchoolHeader;
-  const addressLines = schoolHeader
-    ? (branding.addressLines ?? []).filter((line) => line.trim())
-    : [];
-  const brandingWidth = pageWidth - margin * 2 - (schoolHeader && branding.logoUrl ? 54 : 0);
-  const titleSize = schoolHeader && branding.schoolName ? 10 : 14;
-  const brandingHeight = Math.max(
-    schoolHeader && branding.logoUrl ? 44 : 0,
-    (schoolHeader && branding.schoolName
-      ? estimatePrintTextLines(branding.schoolName, brandingWidth, 8.4) * 18
-      : 0) +
-      addressLines.reduce(
-        (height, line) => height + estimatePrintTextLines(line, brandingWidth, 4.8) * 11,
-        0
-      ) +
-      estimatePrintTextLines(model.title, brandingWidth, titleSize * 0.6) * (titleSize + 3) +
-      2
-  );
-  const headerHeight = Math.max(
-    schoolHeader && branding.bannerUrl ? 113 : schoolHeader ? 78 : 42,
-    brandingHeight + (schoolHeader && branding.bannerUrl ? 57 : 0) + 18
-  );
+  const header = getStandardPrintHeader(model, branding, pageWidth);
+  const headerHeight = header.margin + header.height - margin;
   const photoWidth = 70;
   const photoHeight = 84;
   const bodyCapacity = pageHeight - margin - headerHeight - footerReserve;
@@ -162,7 +153,7 @@ export async function createAdmissionFormPdfBlob(
             height: photoHeight,
             maxWidth: '100%',
             borderWidth: 0.6,
-            borderColor: COLORS.grey[500],
+            borderColor: colors.border,
             padding: 4,
             justifyContent: 'center',
             alignItems: 'center',
@@ -194,7 +185,7 @@ export async function createAdmissionFormPdfBlob(
         <View
           style={{
             borderBottomWidth: 0.5,
-            borderBottomColor: COLORS.grey[500],
+            borderBottomColor: colors.border,
             paddingBottom: 4,
             minHeight:
               model.mode === 'blank' && field.kind === 'multiline'
@@ -219,7 +210,7 @@ export async function createAdmissionFormPdfBlob(
                       width: 8,
                       height: 8,
                       borderWidth: 0.6,
-                      borderColor: COLORS.grey[600],
+                      borderColor: colors.detailBorder,
                       marginRight: 4,
                       marginTop: 2,
                     }}
@@ -237,7 +228,7 @@ export async function createAdmissionFormPdfBlob(
                       width: 8,
                       height: 8,
                       borderWidth: 0.6,
-                      borderColor: COLORS.grey[600],
+                      borderColor: colors.detailBorder,
                       marginRight: 4,
                       marginTop: 2,
                     }}
@@ -254,7 +245,7 @@ export async function createAdmissionFormPdfBlob(
         </View>
       )}
       {model.mode === 'blank' && field.conditional && (
-        <Text style={{ fontSize: 7, marginTop: 2, color: COLORS.grey[600] }}>
+        <Text style={{ fontSize: 7, marginTop: 2, color: colors.mutedText }}>
           {textRuns(model.labels.conditional)}
         </Text>
       )}
@@ -273,69 +264,31 @@ export async function createAdmissionFormPdfBlob(
           paddingHorizontal: margin,
           fontFamily: BASE_FAMILY,
           fontSize,
-          color: COLORS.grey[800],
+          color: colors.text,
         }}
       >
-        <View
-          fixed
-          style={{
-            position: 'absolute',
-            top: margin,
-            left: margin,
-            right: margin,
-            height: headerHeight - 10,
-            borderBottomWidth: 0.7,
-            borderBottomColor: COLORS.grey[500],
-            paddingBottom: 8,
-          }}
-        >
-          {schoolHeader && branding.bannerUrl ? (
-            <Image
-              src={branding.bannerUrl}
-              style={{ height: 52, width: '100%', objectFit: 'contain', marginBottom: 5 }}
-            />
-          ) : null}
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            {schoolHeader && branding.logoUrl ? (
-              <Image
-                src={branding.logoUrl}
-                style={{ width: 44, height: 44, objectFit: 'contain', marginRight: 10 }}
-              />
-            ) : null}
-            <View style={{ flex: 1 }}>
-              {schoolHeader && branding.schoolName ? (
-                <Text style={{ fontSize: 14, fontWeight: 700 }}>
-                  {textRuns(branding.schoolName)}
-                </Text>
-              ) : null}
-              {schoolHeader
-                ? addressLines.map((line, index) => (
-                    <Text key={index} style={{ fontSize: 8 }}>
-                      {textRuns(line)}
-                    </Text>
-                  ))
-                : null}
-              <Text
-                style={{
-                  fontWeight: 700,
-                  fontSize: schoolHeader && branding.schoolName ? 10 : 14,
-                  marginTop: 2,
-                }}
-              >
-                {textRuns(model.title)}
-              </Text>
-            </View>
-          </View>
-        </View>
+        <AdmissionPrintPageBorder
+          border={resolveAdmissionPrintAdvancedSettings(model.settings.advanced).border}
+          color={colors.border}
+          margin={margin}
+        />
+        <AdmissionStandardPrintHeader
+          model={model}
+          header={header}
+          baseFamily={BASE_FAMILY}
+          textRuns={textRuns}
+        />
         {model.steps.flatMap((step) =>
           step.sections.flatMap((section, sectionIndex) => {
+            const tracker = { started: false };
             const rows = section.entries.flatMap((entry) =>
               fieldRows(
                 entry.fields.filter((field) => model.settings.showPhoto || field.kind !== 'photo'),
                 section.columns
               ).map((row, rowIndex) => ({ row, rowIndex, entry }))
             );
-            return rows.map(({ row, rowIndex, entry }, index) => {
+            if (!rows.length) return [];
+            const sectionRows = rows.map(({ row, rowIndex, entry }, index) => {
               const firstRow = index === 0;
               const rowWidth = (pageWidth - margin * 2) / row.length - fieldPadding * 2;
               const canFlow = row.some(
@@ -354,6 +307,7 @@ export async function createAdmissionFormPdfBlob(
                   wrap={canFlow}
                   style={{ marginBottom: index === rows.length - 1 ? (spacious ? 12 : 8) : 0 }}
                 >
+                  {firstRow && <PrintSectionStart tracker={tracker} />}
                   {firstRow &&
                     sectionIndex === 0 &&
                     (model.steps.length > 1 || step.sections.length > 1) && (
@@ -375,10 +329,10 @@ export async function createAdmissionFormPdfBlob(
                       style={{
                         fontSize: 10,
                         fontWeight: 700,
-                        backgroundColor: COLORS.grey[100],
+                        backgroundColor: colors.sectionFill,
                         padding: 6,
                         borderBottomWidth: 0.5,
-                        borderBottomColor: COLORS.grey[300],
+                        borderBottomColor: colors.lightBorder,
                       }}
                     >
                       {textRuns(section.title)}
@@ -398,6 +352,18 @@ export async function createAdmissionFormPdfBlob(
                 </View>
               );
             });
+            return [
+              <ContinuedPrintSection
+                key={section.key}
+                title={section.title}
+                language={model.language}
+                fontFamily={model.language === 'hi' ? DEVANAGARI_FAMILY : BASE_FAMILY}
+                fontSize={fontSize}
+                tracker={tracker}
+              >
+                {sectionRows}
+              </ContinuedPrintSection>,
+            ];
           })
         )}
         {model.settings.showSignature ? (
@@ -415,7 +381,7 @@ export async function createAdmissionFormPdfBlob(
                   style={{
                     width: '43%',
                     borderTopWidth: 0.6,
-                    borderTopColor: COLORS.grey[600],
+                    borderTopColor: colors.detailBorder,
                     paddingTop: 5,
                   }}
                 >

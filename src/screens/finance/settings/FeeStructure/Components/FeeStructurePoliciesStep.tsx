@@ -4,6 +4,7 @@ import type {
 } from 'src/redux/finance/feeStructureWorkspace';
 
 import { useState } from 'react';
+import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import CustomTooltip from 'src/components/custom-tooltip';
@@ -41,17 +42,17 @@ interface Props {
   candidate: StructureCandidate;
   settings: StructureSettings;
   impacts: StructurePolicyImpact[];
-  catalogs: Record<
-    Exclude<StructurePolicyFamily, 'proration'>,
-    StructurePolicyCatalog
-  > & {
+  catalogs: Record<Exclude<StructurePolicyFamily, 'proration'>, StructurePolicyCatalog> & {
     proration?: StructurePolicyCatalog;
   };
   writable: boolean;
+  viewOnly?: boolean;
   locked: boolean;
+  refundRequired?: boolean;
   busy: boolean;
   onChange: (family: StructurePolicyFamily, version: string) => void;
   onView: (family: StructurePolicyFamily) => void;
+  onCreate?: (family: StructurePolicyFamily) => void;
 }
 
 export default function FeeStructurePoliciesStep({
@@ -60,16 +61,24 @@ export default function FeeStructurePoliciesStep({
   impacts,
   catalogs,
   writable,
+  viewOnly = false,
   locked,
+  refundRequired = true,
   busy,
   onChange,
   onView,
+  onCreate,
 }: Props) {
   const [choosing, setChoosing] = useState<StructurePolicyFamily>();
   const selectedFamily = impacts.find((impact) => impact.key === choosing);
-  const catalogFor = (family: StructurePolicyFamily) => catalogs[family] ?? {
-    items: [], loading: false, error: false, retry: () => {},
-  };
+  const catalogFor = (family: StructurePolicyFamily) =>
+    catalogs[family] ?? {
+      items: [],
+      ready: false,
+      loading: false,
+      error: false,
+      retry: () => {},
+    };
   return (
     <>
       <Stack spacing={2} sx={{ width: 1, maxWidth: 'md', mx: 'auto', py: 1, minWidth: 0 }}>
@@ -84,27 +93,37 @@ export default function FeeStructurePoliciesStep({
               {impacts.map((impact) => {
                 const { key } = impact;
                 const version = candidate[`${key}PolicyVersionId`];
-                const prorationUnavailable = key === 'proration' &&
-                  (settings.permissions.proration === undefined || settings.permissions.prorationRead === undefined);
-                const requiredError = locked ? '' : structurePolicyError(candidate, key);
+                const prorationUnavailable =
+                  key === 'proration' &&
+                  (settings.permissions.proration === undefined ||
+                    settings.permissions.prorationRead === undefined);
+                const required = key !== 'refund' || refundRequired;
+                const requiredError =
+                  locked || viewOnly || (!required && !version && !candidate.refundPolicyId)
+                    ? ''
+                    : structurePolicyError(candidate, key);
                 const requiredErrorId = `structure-${key}-policy-required`;
                 const allowed =
                   writable && !!settings.permissions[key] && !!settings.permissions[`${key}Read`];
-                const policy = locked
-                  ? undefined
-                  : settings.policies.find(
-                      (item) => item.family === key && item.versionId === version
-                    );
+                const policyMetadata = settings.policies.find(
+                  (item) =>
+                    item.family === key &&
+                    item.id === candidate[`${key}PolicyId`] &&
+                    item.versionId === version
+                );
+                const policy = locked ? undefined : policyMetadata;
                 const mismatched = !!impact.incompatible;
-                const matchedHeads =
-                  impact.rows?.filter((row) =>
-                    key === 'collection'
-                      ? row.treatment === 'Late fee applies'
-                      : row.treatment !== 'Excluded'
-                  ).length ?? 0;
-                const versionNumber =
-                  policy?.versionNumber ??
-                  / · v(\d+)(?: · Default)?$/.exec(impact.policyLabel)?.[1];
+                const catalog = catalogFor(key);
+                const canCreate =
+                  !!onCreate &&
+                  allowed &&
+                  !version &&
+                  catalog.ready &&
+                  !catalog.loading &&
+                  !catalog.error &&
+                  !settings.policies.some((item) => item.family === key);
+                const policyName =
+                  policy?.name || impact.policyLabel.replace(/ · v\d+(?: · Default)?$/, '');
                 return (
                   <Box
                     component="section"
@@ -119,19 +138,21 @@ export default function FeeStructurePoliciesStep({
                     <FormSectionHeader
                       descriptionTooltip={impact.description}
                       descriptionTooltipLabel={`${impact.label} information`}
-                      icon={version ? GlobalIcons.approvedIcon : GlobalIcons.documentIcon}
+                      icon={
+                        version && !mismatched ? GlobalIcons.approvedIcon : GlobalIcons.documentIcon
+                      }
                       title={
                         <Stack
                           component="span"
                           direction="row"
-                          alignItems="center"
+                          alignItems="baseline"
                           spacing={0.5}
                           useFlexGap
                           flexWrap="wrap"
                         >
                           <span>{impact.label}</span>
                           <Typography component="span" variant="caption" color="text.secondary">
-                            {key === 'proration' ? 'Optional' : 'Required'}
+                            {required ? 'Required' : 'Optional'}
                           </Typography>
                         </Stack>
                       }
@@ -143,7 +164,20 @@ export default function FeeStructurePoliciesStep({
 
                       action={
                         <Stack direction="row" spacing={0.5}>
-                          {!locked && (
+                          {canCreate && (
+                            <Button
+                              type="button"
+                              size="small"
+                              variant="outlined"
+                              disabled={busy}
+                              startIcon={<Iconify icon={GlobalIcons.addIcon} />}
+                              aria-label={`Create ${impact.label}`}
+                              onClick={() => onCreate?.(key)}
+                            >
+                              Create Policy
+                            </Button>
+                          )}
+                          {!canCreate && !locked && !viewOnly && (
                             <CustomTooltip
                               title={
                                 allowed
@@ -192,39 +226,36 @@ export default function FeeStructurePoliciesStep({
                       }
                     />
                     <Stack spacing={0.5} sx={{ pl: { xs: 0, sm: 5.5 }, mt: 0.5 }}>
-                      <Typography
-                        variant="body2"
-                        sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}
+                      <Stack
+                        direction="row"
+                        spacing={0.5}
+                        alignItems="center"
+                        useFlexGap
+                        flexWrap="wrap"
                       >
-                        {version
-                          ? policy?.name || impact.policyLabel
-                          : key === 'proration'
-                            ? 'Use academic-year default'
-                            : `Choose a ${key} policy before review.`}
-                      </Typography>
-                      {requiredError && (
+                        <Typography
+                          id={canCreate ? requiredErrorId : undefined}
+                          variant="body2"
+                          sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}
+                        >
+                          {version
+                            ? policyName
+                            : !required
+                              ? 'No refund policy attached'
+                              : canCreate
+                                ? `No active ${key} policy is available for this academic year.`
+                                : locked || viewOnly
+                                  ? 'No policy attached'
+                                  : `Choose a ${key} policy before review.`}
+                        </Typography>
+                        {version && policyMetadata?.isDefault === true && (
+                          <Label color="primary">Default</Label>
+                        )}
+                      </Stack>
+                      {requiredError && !canCreate && (
                         <FormHelperText id={requiredErrorId} error sx={{ m: 0 }}>
                           {requiredError}
                         </FormHelperText>
-                      )}
-                      {version && (
-                        <Typography variant="caption" color="text.secondary">
-                          {versionNumber ? `Version ${versionNumber}` : 'Attached version'}
-                          {policy?.isDefault ? ' · Default' : ''}
-                        </Typography>
-                      )}
-                      {version && !mismatched && key !== 'proration' && (
-                        <Typography variant="caption" color="text.secondary">
-                          {impact.rows
-                            ? !impact.rows.length
-                              ? 'No fee heads have been added to this structure.'
-                              : key === 'collection'
-                                ? `${matchedHeads} of ${impact.rows.length} fee head${impact.rows.length === 1 ? '' : 's'} ${matchedHeads === 1 ? 'has' : 'have'} late fees`
-                                : `${matchedHeads} of ${impact.rows.length} fee head${impact.rows.length === 1 ? '' : 's'} ${matchedHeads === 1 ? 'matches' : 'match'} refund rules`
-                            : catalogFor(key).loading
-                              ? 'Loading coverage…'
-                              : 'Coverage details unavailable'}
-                        </Typography>
                       )}
                       {mismatched && (
                         <Alert severity="error" id={requiredErrorId}>
@@ -235,12 +266,14 @@ export default function FeeStructurePoliciesStep({
                         <Typography variant="body2" color="text.secondary">
                           The running Finance API does not support fee structure proration yet.
                         </Typography>
-                      ) : !settings.permissions[`${key}Read`] && (
-                        <Typography variant="body2" color="text.secondary">
-                          You do not have permission to browse this policy family.
-                        </Typography>
+                      ) : (
+                        !settings.permissions[`${key}Read`] && (
+                          <Typography variant="body2" color="text.secondary">
+                            You do not have permission to browse this policy family.
+                          </Typography>
+                        )
                       )}
-                      {catalogFor(key).error && (
+                      {catalog.error && (
                         <Alert
                           severity="error"
                           action={
@@ -248,7 +281,7 @@ export default function FeeStructurePoliciesStep({
                               type="button"
                               size="small"
                               disabled={busy || !settings.permissions[`${key}Read`]}
-                              onClick={catalogFor(key).retry}
+                              onClick={catalog.retry}
                               startIcon={<Iconify icon={GlobalIcons.refresh} />}
                             >
                               Retry

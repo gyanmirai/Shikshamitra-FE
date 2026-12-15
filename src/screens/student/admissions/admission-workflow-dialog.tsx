@@ -24,6 +24,7 @@ import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { CustomStepperWithFormik } from 'src/components/custom-stepper';
 import { useRef, useMemo, useState, useEffect, useImperativeHandle } from 'react';
+import { useStudentDrawerExit } from 'src/screens/student/components/use-student-drawer-exit';
 import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 import {
   Box,
@@ -83,7 +84,7 @@ type Props = {
   closeRequestRef?: Ref<() => void>;
   resetFormRef?: Ref<() => void>;
   onFormStateChange?: (state: WorkflowDetailsFormState) => void;
-  onSave: (value: WorkflowDetails) => Promise<void>;
+  onSave: (value: WorkflowDetails) => Promise<void | (() => void)>;
 };
 
 const schema = Yup.object({
@@ -552,7 +553,7 @@ function CreateWorkflowDialog({
                             helperText={formik.touched.description && formik.errors.description}
                           />
                         </ShakingTextField>
-                        {showRegistrationForm ? (
+                        {showRegistrationForm && (
                           <ShakingTextField
                             error={Boolean(
                               formik.touched.registrationFormDefinitionId &&
@@ -578,12 +579,6 @@ function CreateWorkflowDialog({
                               }
                             />
                           </ShakingTextField>
-                        ) : (
-                          <Typography variant="body2" color="text.secondary">
-                            In Step 2: Build Journey, add a stage with Stage Type set to Form, then
-                            select a published registration form. This adds the registration form to
-                            your admission journey.
-                          </Typography>
                         )}
                       </Stack>
                     </FormSectionCard>
@@ -673,16 +668,20 @@ function WorkflowCloneDrawer({
   const previewOpen = useBoolean(false);
   const descriptionOpen = useBoolean(false);
   const isMobile = useResponsive('down', 'sm');
+  const { closing, closeAfterExit, onExited, reopen } = useStudentDrawerExit();
   const formik = useFormik<WorkflowDetails>({
     enableReinitialize: true,
     initialValues: { ...initialValues, description: initialValues.description ?? '' },
     validationSchema: schema,
     onSubmit: async (values, helpers) => {
       try {
-        await onSave(normalizeWorkflowDetails(values));
+        const continueAfterClose = await onSave(normalizeWorkflowDetails(values));
         if (closeOnSave) {
-          helpers.resetForm();
-          onClose();
+          closeAfterExit(() => {
+            helpers.resetForm();
+            onClose();
+            continueAfterClose?.();
+          });
         }
       } catch (error) {
         showWorkflowNameError(error, helpers);
@@ -690,15 +689,21 @@ function WorkflowCloneDrawer({
     },
   });
 
+  useEffect(() => {
+    if (!open) reopen();
+  }, [open, reopen]);
+
   const close = () => {
     discard.onFalse();
-    previewOpen.onFalse();
-    descriptionOpen.onFalse();
-    formik.resetForm();
-    onClose();
+    closeAfterExit(() => {
+      previewOpen.onFalse();
+      descriptionOpen.onFalse();
+      formik.resetForm();
+      onClose();
+    });
   };
   const requestClose = () => {
-    if (saving) return;
+    if (saving || formik.isSubmitting || closing) return;
     if (formik.dirty) discard.onTrue();
     else close();
   };
@@ -968,9 +973,11 @@ function WorkflowCloneDrawer({
       ) : (
         <Drawer
           anchor="right"
-          open={open}
+          open={open && !closing}
           onClose={requestClose}
+          onTransitionExited={onExited}
           PaperProps={{
+            inert: closing,
             sx: {
               width: { xs: 1, sm: showStarterJourney ? 680 : 560 },
               maxWidth: 1,

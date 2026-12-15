@@ -5,7 +5,7 @@ import type {
 } from 'src/redux/student/admissions/admission-workflows-api';
 
 export type WorkflowSidePanel =
-  'preview' | 'simulation' | 'versions' | 'usage' | 'governance' | null;
+  'preview' | 'simulation' | 'versions' | 'governance' | null;
 
 export type WorkflowBuilderDraft = {
   stages: AdmissionWorkflowStage[];
@@ -22,7 +22,7 @@ export const WORKFLOW_STATUS_LABELS = [
   'Submitted',
   'Approved',
   'Scheduled',
-  'Superseded',
+  'Previous version',
 ] as const;
 export const WORKFLOW_STATUS_COLORS = [
   'default',
@@ -32,5 +32,5 @@ export const WORKFLOW_STATUS_COLORS = [
   'warning',
   'primary',
   'secondary',
-  'default',
+  'info',
 ] as const;

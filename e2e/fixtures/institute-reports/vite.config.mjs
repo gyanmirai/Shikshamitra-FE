@@ -11,7 +11,7 @@ export default defineConfig({
   resolve: { alias: [
     { find: 'next/navigation', replacement: path.join(repo, 'e2e/fixtures/school-identity/navigation.tsx') },
     { find: 'next/link', replacement: path.join(repo, 'e2e/fixtures/school-identity/navigation.tsx') },
-    { find: 'next-auth/react', replacement: path.join(repo, 'e2e/fixtures/school-documents/auth.ts') },
+    { find: 'next-auth/react', replacement: path.join(root, 'auth.ts') },
     { find: 'src', replacement: path.join(repo, 'src') },
   ] },
   define: { 'process.env': JSON.stringify({ NEXT_PUBLIC_API_URL: '', BUILD_STATIC_EXPORT: 'false' }) },

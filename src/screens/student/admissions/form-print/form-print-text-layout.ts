@@ -1,5 +1,23 @@
 import type { AdmissionPrintField } from './form-print-model';
 
+/** Keep combining marks with their characters when placing answers into print boxes. */
+export function printBoxCharacters(value: string): string[] {
+  const {Segmenter} = (Intl as unknown as {
+      Segmenter?: new (
+        locale?: string,
+        options?: { granularity: 'grapheme' }
+      ) => {
+        segment: (input: string) => Iterable<{ segment: string }>;
+      };
+    });
+  return Segmenter
+    ? Array.from(
+        new Segmenter(undefined, { granularity: 'grapheme' }).segment(value),
+        (item) => item.segment
+      )
+    : Array.from(value);
+}
+
 /** Conservative line reservation for fixed paper headers; keeps configured branding complete. */
 export function estimatePrintTextLines(value: string, width: number, characterWidth: number) {
   return value

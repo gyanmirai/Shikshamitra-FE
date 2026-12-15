@@ -23,11 +23,14 @@ export function ApplicationManagedStages({
   onDeferFeeCollection,
   compact = false,
   selectedStage,
+  documentHeaderActions,
+  assessmentHeaderActions,
+  paymentHeaderActions,
+  paymentStageActions,
+  showStageTitle = true,
   showCompletionAction = true,
   onReadinessChange,
   onOpenAssessments,
-  openAssessmentBooking,
-  onAssessmentBookingOpened,
   ...actions
 }: {
   application: AdmissionApplication;
@@ -39,11 +42,14 @@ export function ApplicationManagedStages({
   onDeferFeeCollection?: (reason: string) => Promise<boolean>;
   compact?: boolean;
   selectedStage?: AdmissionApplicationStage;
+  documentHeaderActions?: HTMLElement | null;
+  assessmentHeaderActions?: HTMLElement | null;
+  paymentHeaderActions?: HTMLElement | null;
+  paymentStageActions?: HTMLElement | null;
+  showStageTitle?: boolean;
   showCompletionAction?: boolean;
   onReadinessChange?: ApplicationStageReadinessHandler;
   onOpenAssessments?: (url: string) => void;
-  openAssessmentBooking?: boolean;
-  onAssessmentBookingOpened?: () => void;
 }) {
   const stageProps = {
     applicationId: application.id,
@@ -81,7 +87,8 @@ export function ApplicationManagedStages({
     <Stack
       spacing={1}
       sx={
-        stage?.stageType === 4 || (compact && stage?.documentVerificationEnabled)
+        stage?.stageType === 4 ||
+        (compact && (stage?.documentVerificationEnabled || (stage?.assessmentEnabled && !historical)))
           ? { flex: 1, minWidth: 0, minHeight: 0 }
           : undefined
       }
@@ -106,8 +113,12 @@ export function ApplicationManagedStages({
           advancing={actions.advancing}
           onComplete={actions.onComplete}
           onFeeSelectionStateChange={onFeeSelectionStateChange}
+          currentStageName={selectedIsCurrent ? undefined : stageProps.currentStage?.name}
           onDeferCollection={onDeferFeeCollection}
           compact={compact}
+          showStageTitle={showStageTitle}
+          headerActions={paymentHeaderActions}
+          stageHeadingActions={paymentStageActions}
           readOnly={historical}
           showCompletionAction={showCompletionAction}
           onReadinessChange={onReadinessChange}
@@ -129,17 +140,19 @@ export function ApplicationManagedStages({
         canAdvance={canAdvance}
         admissionOfferingId={application.admissionOfferingId}
         compact={compact}
+        showStageTitle={showStageTitle}
         selectedStageId={selectedStage?.id}
         showCompletionAction={showCompletionAction}
         onReadinessChange={onReadinessChange}
         onOpenAssessments={onOpenAssessments}
-        openAssessmentBooking={selectedIsCurrent && openAssessmentBooking}
-        onAssessmentBookingOpened={onAssessmentBookingOpened}
+        refreshHeaderActions={assessmentHeaderActions}
       />
       <ApplicationDocuments
         {...stageProps}
         canAdvance={canAdvance}
         layout={compact ? 'table' : 'cards'}
+        headerActions={documentHeaderActions}
+        showStageTitle={showStageTitle}
         selectedStageId={selectedStage?.id}
         showCompletionAction={showCompletionAction}
         onReadinessChange={onReadinessChange}

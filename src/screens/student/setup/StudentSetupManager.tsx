@@ -1,14 +1,19 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import LinearProgress from '@mui/material/LinearProgress';
+import { Paper } from '@mui/material';
 
+import { StudentSetupLoadingRows } from '../onboarding/student-setup/student-setup-loading';
 import { PersistedOnboardingSettingsProvider } from '../onboarding/persisted-onboarding-settings-provider';
 
 import type { StudentSetupSettingKey } from './student-setup-catalog';
 
 function LoadingSetting() {
-  return <LinearProgress aria-label="Loading Student setting" />;
+  return (
+    <Paper variant="outlined" sx={{ px: 2 }}>
+      <StudentSetupLoadingRows label="Loading Student setting" count={6} />
+    </Paper>
+  );
 }
 
 const managers = {

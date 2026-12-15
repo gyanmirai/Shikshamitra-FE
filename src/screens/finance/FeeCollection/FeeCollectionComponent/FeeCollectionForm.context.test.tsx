@@ -420,7 +420,7 @@ describe('embedded Finance collection context', () => {
     );
     fireEvent.change(screen.getByLabelText('Amount to collect *'), { target: { value: '600' } });
     fireEvent.blur(screen.getByLabelText('Amount to collect *'));
-    expect(await screen.findByText('Amount cannot exceed ₹500')).toBeInTheDocument();
+    expect(await screen.findByText('Amount cannot exceed ₹ 500')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Clear All' }));
     await waitFor(() => expect(screen.getByLabelText('Amount to collect *')).toHaveValue(''));
     expect(screen.getByRole('button', { name: 'Collect Payment' })).toBeDisabled();
@@ -470,10 +470,12 @@ describe('embedded Finance collection context', () => {
     expect(checkout).not.toContainElement(footer);
     expect(footer).toContainElement(screen.getByRole('button', { name: 'Collect Payment' }));
     expect(footer).toContainElement(screen.getByRole('button', { name: 'Cancel' }));
-    expect(footer).toContainElement(screen.getByText('Collecting now'));
+    expect(screen.queryByText('Collecting now')).not.toBeInTheDocument();
     const details = screen.getByRole('region', { name: 'Payment details' });
     expect(details).not.toContainElement(screen.getByRole('heading', { name: 'Payment summary' }));
-    expect(details).not.toContainElement(screen.getByText('Collecting now'));
+    expect(details).not.toHaveTextContent(
+      /Enter an amount to preview|Select fees or charges from the ledger/i
+    );
     expect(details).not.toContainElement(screen.getByRole('button', { name: 'Collect Payment' }));
     expect(details).not.toContainElement(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveClass('MuiButton-outlined');
@@ -874,6 +876,28 @@ describe('embedded Finance collection context', () => {
     await beginCollection();
     await waitFor(() => expect(downloadReceiptPdf).toHaveBeenCalledWith('receipt-one', 'fee'));
     expect(mocks.defaultDownload).not.toHaveBeenCalled();
+  });
+
+  it('closes Pipeline checkout with one success toast and skips receipt previews', async () => {
+    const onCancel = vi.fn();
+    const context = adapter({ canViewReceipts: true });
+    render(
+      <FeeCollectComponentForm
+        academicYear={academicYear}
+        collectionAdapter={context}
+        closeOnSuccess
+        onCancel={onCancel}
+      />
+    );
+
+    await beginCollection();
+
+    await waitFor(() => expect(onCancel).toHaveBeenCalledExactlyOnceWith(null, true));
+    expect(shikshaMitraToast.success).toHaveBeenCalledExactlyOnceWith({
+      message: expect.stringMatching(/^Payment collected and fees settled/),
+    });
+    expect(context.refetch).toHaveBeenCalledOnce();
+    expect(context.downloadReceiptPdf).not.toHaveBeenCalled();
   });
 
   it.each([

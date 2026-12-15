@@ -1,14 +1,18 @@
 import { useRef, useState, useEffect, useCallback } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
 import { concessionBenefitBlockerMessage } from 'src/utils/concession-benefit-blocker';
-import { useLazyGetConcessionApprovalContextQuery } from 'src/redux/finance/ConcessionManagement/concessionManagementApi';
+import {
+  usePreviewConcessionApprovalMutation,
+  useLazyGetConcessionApprovalContextQuery,
+} from 'src/redux/finance/ConcessionManagement/concessionManagementApi';
 
 import { concessionErrorMessage } from '../Concession/Components/concessionValueValidation';
 
-/** Check current server eligibility before opening either approval surface. */
+/** Prepare the current server-calculated approval before asking for confirmation. */
 export function useConcessionApprovalPreflight() {
   const [loadContext] = useLazyGetConcessionApprovalContextQuery();
-  const [checkingRequestId, setCheckingRequestId] = useState<string | null>(null);
+  const [previewApproval] = usePreviewConcessionApprovalMutation();
+  const [isCheckingApproval, setIsCheckingApproval] = useState(false);
   const inFlight = useRef(false);
   const mounted = useRef(true);
 
@@ -19,42 +23,48 @@ export function useConcessionApprovalPreflight() {
     };
   }, []);
 
-  const checkApprovalEligibility = useCallback(
+  const prepareApproval = useCallback(
     async (requestId: string) => {
-      if (!requestId || inFlight.current || !mounted.current) return false;
+      if (!requestId || inFlight.current || !mounted.current) return null;
       inFlight.current = true;
-      setCheckingRequestId(requestId);
+      setIsCheckingApproval(true);
       try {
         // Bypass a previously eligible cached result after another request was approved.
         const context = await loadContext(requestId, false).unwrap();
-        if (!mounted.current) return false;
+        if (!mounted.current) return null;
         const blockerMessage = concessionBenefitBlockerMessage(context.benefitBlocker);
         if (blockerMessage) {
           shikshaMitraToast.error({ message: blockerMessage });
-          return false;
+          return null;
         }
-        return true;
+        const preview = await previewApproval({
+          concessionRequestId: requestId,
+          body: {
+            requestConcurrencyStamp: context.requestConcurrencyStamp,
+            previewFingerprint: context.previewFingerprint,
+          },
+        }).unwrap();
+        return mounted.current ? preview : null;
       } catch (error) {
         if (mounted.current) {
           shikshaMitraToast.error({
             message: concessionErrorMessage(
               error,
-              'Could not check approval eligibility. Try again.'
+              'Could not prepare the concession approval. Try again.'
             ),
           });
         }
-        return false;
+        return null;
       } finally {
         inFlight.current = false;
-        if (mounted.current) setCheckingRequestId(null);
+        if (mounted.current) setIsCheckingApproval(false);
       }
     },
-    [loadContext]
+    [loadContext, previewApproval]
   );
 
   return {
-    checkApprovalEligibility,
-    checkingRequestId,
-    isCheckingApproval: checkingRequestId !== null,
+    prepareApproval,
+    isCheckingApproval,
   };
 }

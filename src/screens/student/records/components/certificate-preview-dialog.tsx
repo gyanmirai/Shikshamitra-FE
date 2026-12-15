@@ -5,7 +5,7 @@ import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import { Box, Stack, Button, Typography, DialogActions, LinearProgress } from '@mui/material';
+import { Stack, Button, Skeleton, Typography, DialogActions } from '@mui/material';
 
 import CertificateDocumentPreview from './certificate-document-preview';
 
@@ -50,12 +50,9 @@ export default function CertificatePreviewDialog({
       <DialogScrollContent>
         <Stack spacing={2}>
           {busy && (
-            <Box role="status">
-              <LinearProgress />
-              <Typography variant="body2" sx={{ mt: 1 }}>
-                {progress || 'Preparing certificates…'}
-              </Typography>
-            </Box>
+            <Typography role="status" variant="body2">
+              {progress || 'Preparing certificates…'}
+            </Typography>
           )}
           {error && (
             <StudentFeedback notificationKey="STU-0793" presentation="persistent" severity="error">
@@ -78,7 +75,18 @@ export default function CertificatePreviewDialog({
               disabled={busy}
             />
           )}
-          {certificate && <CertificateDocumentPreview certificate={certificate} />}
+          {(certificate || busy) && (
+            <Stack role="group" aria-label="Certificate preview" aria-busy={busy}>
+              {certificate ? (
+                <CertificateDocumentPreview certificate={certificate} />
+              ) : (
+                <Skeleton
+                  variant="rounded"
+                  sx={{ width: 1, maxWidth: 794, mx: 'auto', aspectRatio: '210 / 297', height: 'auto' }}
+                />
+              )}
+            </Stack>
+          )}
         </Stack>
       </DialogScrollContent>
       <DialogActions sx={{ p: 2, boxShadow: 'var(--shadows-10)' }}>

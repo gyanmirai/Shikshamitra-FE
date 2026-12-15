@@ -24,6 +24,8 @@ export default function FeeCollectionOutcomePanel({
 }: FeeCollectionOutcomePanelProps) {
   const summary = collectResponse.auditSummary;
   const lines = summary?.allocationLines ?? [];
+  const pendingVerification = collectResponse.status === FeeCollectionStatusType.InReconciliation;
+  const separateReceipts = Boolean(collectResponse.feeReceiptNumber && collectResponse.chargeReceiptNumber);
   const auditTrailHref = collectResponse.correlationId
     ? `/finance/audit-trail?studentId=${
         collectResponse.studentId
@@ -44,8 +46,22 @@ export default function FeeCollectionOutcomePanel({
           label="Total received"
           value={formatNumber(summary?.totalAmount ?? collectResponse.receivedAmount, 'INR')}
         />
-        {collectResponse.receiptNumber && (
-          <DetailField label="Collection reference" value={collectResponse.receiptNumber} />
+        {collectResponse.feeReceiptNumber && (
+          <DetailField
+            label={separateReceipts
+              ? (pendingVerification ? 'Provisional fee receipt' : 'Fee receipt')
+              : (pendingVerification ? 'Provisional receipt' : 'Receipt number')}
+            value={collectResponse.feeReceiptNumber}
+          />
+        )}
+        {collectResponse.chargeReceiptNumber && (
+          <DetailField
+            label={pendingVerification ? 'Provisional charge receipt' : 'Charge receipt'}
+            value={collectResponse.chargeReceiptNumber}
+          />
+        )}
+        {collectResponse.collectionReference && (
+          <DetailField label="Collection reference" value={collectResponse.collectionReference} />
         )}
       </DetailGrid>
       <Typography variant="body2" color="text.secondary">

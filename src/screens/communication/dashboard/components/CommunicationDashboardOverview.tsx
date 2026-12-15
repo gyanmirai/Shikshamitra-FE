@@ -1,6 +1,8 @@
+import type { RootState } from 'src/redux/store';
+
 import React, { useMemo, useState, useEffect } from 'react';
 import CustomizableView from 'src/components/customizable-view';
-import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { useSelector } from 'react-redux';
 import { useGetCommunicationDashboardQuery } from 'src/redux/communication/communicationApi';
 import { SummaryCard } from 'src/screens/finance/dashboard/Components/FinanceDashboardOverview';
 
@@ -72,10 +74,11 @@ const buildCards = (dashboard?: any): ICardItem[] => [
 ];
 
 const CommunicationDashboardOverview = () => {
-  const { data: dashboard } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetCommunicationDashboardQuery,
-  });
+  const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
+  const { currentData: dashboard } = useGetCommunicationDashboardQuery(
+    academicYearId ? { academicYearId } : undefined,
+    { skip: !academicYearId }
+  );
   const dashboardCards = useMemo(() => buildCards(dashboard), [dashboard]);
   const [cards, setCards] = useState<ICardItem[]>(dashboardCards);
 

@@ -23,14 +23,14 @@ Division home rooms belong to that year's division record; changing one year doe
 
 ## Institute form field formatting
 
-`src/redux/InstituteSetup/institute-field-formatting-api.ts` injects per-form settings and read-only Unicode previews into the shared authenticated API. The `InstituteFieldFormatting` cache tag is keyed by form scope, so saving one form refreshes only its active previews. `src/components/institute-field-formatting/` owns the shared popover, field catalogue, permission-aware control and `useInstituteFieldPreview` helper.
+`src/redux/InstituteSetup/institute-field-formatting-api.ts` injects per-form settings and read-only Unicode previews into the shared authenticated API. A successful save invalidates the settings tag for that scope and the tags for affected records. `src/components/institute-field-formatting/` owns the shared popover, field catalogue, permission-aware control and `useInstituteFieldPreview` helper.
 
 The six scopes are Buildings, Room Types, Rooms, Shift Management, School Identity and School Documents. Fields retain raw input; validation errors take precedence over preview helper text. Existing-record edits skip previews, except new floors, new room features and changed School Identity signature details. The [backend API guide](../../../Shikshamitra-BE/docs/modules/institute-setup/api.md#institute-form-field-formatting) owns field keys, authorization, persistence and normalization rules.
 
 ## Academic field formatting
 
 `src/redux/InstituteSetup/academic-field-formatting-api.ts` uses the shared authenticated API for school formatting settings.
-Successful saves invalidate the formatting-settings tag so active create-form previews refresh.
+Successful saves invalidate the formatting-settings and academic hierarchy tags. Active create-form previews, hierarchy lists, and pickers refresh.
 Opening the popover loads a fresh settings snapshot before mounting its Formik draft; failed writes keep that draft available for retry.
 Create forms keep their raw input and show `useAcademicNamePreview` output without transforming the outgoing name twice.
 Edit forms retain the saved input and skip the formatting-settings query.
@@ -58,7 +58,11 @@ The screen reuses `CommonReport` and Curriculum's visual preview-table, clarific
 
 `src/redux/InstituteSetup/schoolDocumentsApi.ts` injects list/detail, multipart create/update, delete and binary-download endpoints into the shared authenticated API. Writes invalidate `SchoolDocuments`; detail entries have zero unused-cache retention. Edit submissions keep the version stamp captured when the form opened. Multipart payloads carry metadata, retained attachment IDs and new binary files, never tenant IDs or blob paths.
 
-Saved previews use `DocumentPreviewDialog` with `directUrl` against the owning authenticated file endpoint, including its checked API origin. Local-file previews own and release their object URLs. Downloads use RTK Query and release their temporary URLs. The [backend API guide](../../../Shikshamitra-BE/docs/modules/institute-setup/api.md#school-documents) owns endpoints, upload limits and authorization.
+Saved previews use `DocumentPreviewDialog` with `directUrl` against the owning authenticated file endpoint, including its checked API origin.
+Local-file previews own and release their object URLs.
+Downloads use RTK Query and release their temporary URLs.
+An in-progress download is cancelled when the document dialog closes, the active school or account changes, or the current View grant is lost.
+The [backend API guide](../../../Shikshamitra-BE/docs/modules/institute-setup/api.md#school-documents) owns endpoints, upload limits and authorization.
 
 The shared preview loads the installed PDF.js renderer lazily, with bounded canvas dimensions, page navigation, fit/zoom and selectable extracted page text. It works without a browser PDF plugin. Protected preview requests reject foreign origins and discard responses when the authentication session changes.
 
@@ -76,7 +80,7 @@ Building options include each floor's configured `totalRoom` and server `roomCou
 `useRoomTable.ts` sends search, building/floor filters, column filters, sorting and page criteria to the server; the shared table uses the returned total rather than filtering a downloaded batch.
 Room forms send JSON metadata in `input` and an optional binary `image`; saved photos use authenticated Blob responses at `/institute-setup/rooms/{id}/image/file` and release object URLs.
 Metadata retains ordered `columnRows` and the layout totals; the editor closes only after `.unwrap()` succeeds.
-Reusable features use GET/POST calls under `/institute-setup/rooms/features`.
+Reusable features use GET/POST calls and ID-based PUT/DELETE calls under `/institute-setup/rooms/features`. Renaming or deleting a feature updates the open room draft immediately. Renaming also refreshes cached room lists and details.
 Catalogue, list, detail and image tags are separate; building and room-type changes refresh dependent room reads, while room writes also refresh floor counts.
 Optimistic deletion patches matching parameterized lists and their totals, and concurrent Undo operations retain independent timers.
 Server contracts, validation limits and migration requirements are owned by the [backend API guide](../../../Shikshamitra-BE/docs/modules/institute-setup/api.md#rooms-management-endpoint-families).
@@ -92,8 +96,12 @@ Stable setup reads reuse cached responses on warm navigation, while mutation inv
 
 The reports client reads compact paged `/history` rows and polls only pending IDs through `/statuses`.
 History search, sorting and column filters run on the server. Search drafts remain visible when sorting before the search debounce completes; changing criteria resets pagination to the first page.
-The client supplies its browser timezone for displayed-date searches. History-list exports fetch matching compact rows in bounded pages only when explicitly requested, using the selected criteria/columns and cancelling on a session or school change.
+The client supplies its browser timezone for displayed-date searches.
+History-list exports request up to 500 matching compact rows at a time with `exportBatch=true` and advance by the number of rows received.
+The export uses the selected criteria and columns and cancels on a session or school change.
 Preview and regeneration fetch a job's full request on demand.
+Single-file download and saved-job actions verify the initiating session and current source grants before using an asynchronous result.
+Leaving Reports cancels pending saved-job actions and file requests.
 Manual and AI exports invalidate cached history pages so returning to the first page shows newly queued work.
 Polling pauses while the document is unfocused.
 

@@ -6,10 +6,13 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 import CashBulkDepositDialog, { bulkDepositSchema } from './CashBulkDepositDialog';
 
-const mock = vi.hoisted(() => ({ send: vi.fn(), unwrap: vi.fn(), refetch: vi.fn(), banks: true }));
+const mock = vi.hoisted(() => ({ send: vi.fn(), unwrap: vi.fn(), refetch: vi.fn(), banks: true, defaultBank: false }));
 vi.mock('src/redux/finance/cashManagementApi', () => ({
   useGetCashOptionsQuery: () => ({
-    currentData: { bankAccounts: mock.banks ? [{ id: 'bank', label: 'School bank' }] : [] },
+    currentData: { bankAccounts: mock.banks ? [
+      { id: 'bank', label: 'School bank', isDefault: mock.defaultBank },
+      ...(mock.defaultBank ? [{ id: 'other', label: 'Other school bank' }] : []),
+    ] : [] },
     isFetching: false,
     isError: false,
     refetch: mock.refetch,
@@ -47,7 +50,7 @@ vi.mock('src/components/confirm-dialog', () => ({
     ) : null,
 }));
 vi.mock('src/components/custom-select', () => ({
-  default: ({ label, name, value, onChange, disabled, helperText }: any) => (
+  default: ({ label, name, value, onChange, disabled, helperText, options }: any) => (
     <>
       <select
         aria-label={label}
@@ -57,7 +60,11 @@ vi.mock('src/components/custom-select', () => ({
         onChange={(event) => onChange(event.target.value)}
       >
         <option value="">Select</option>
-        <option value="bank">School bank</option>
+        {options.map(({ id, label: optionLabel }: { id: string; label: string }) => (
+          <option key={id} value={id}>
+            {optionLabel}
+          </option>
+        ))}
       </select>
       <span>{helperText}</span>
     </>
@@ -80,6 +87,7 @@ vi.mock('src/components/custom-upload', () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   mock.banks = true;
+  mock.defaultBank = false;
   mock.unwrap.mockReset().mockResolvedValue({ amount: 5329, sourceCount: 2 });
   mock.send.mockImplementation(() => ({ unwrap: mock.unwrap }));
   mock.refetch.mockReturnValue({ unwrap: () => Promise.resolve({}) });
@@ -121,10 +129,45 @@ it('prefills the bank account from activity without changing the year-wide depos
       expect.objectContaining({
         bankAccountId: 'bank',
         expectedAmount: 5329,
+        amount: 5329,
         academicYearId: 'year',
       })
     )
   );
+});
+it('preselects the eligible default and submits a different bank when staff choose one', async () => {
+  mock.defaultBank = true;
+  setup();
+  const bank = screen.getByRole('combobox', { name: 'Receiving school bank account' });
+  await waitFor(() => expect(bank).toHaveValue('bank'));
+  fireEvent.change(bank, { target: { value: 'other' } });
+  expect(bank).toHaveValue('other');
+  fireEvent.click(screen.getByRole('button', { name: 'Deposit cash' }));
+  await waitFor(() =>
+    expect(mock.send).toHaveBeenCalledWith(expect.objectContaining({ bankAccountId: 'other' }))
+  );
+});
+
+it('sends a partial amount and the separate available balance for stale detection', async () => {
+  setup(true, 'bank');
+  const input = screen.getByRole('textbox', { name: 'Deposit amount' });
+  expect(input).toHaveDisplayValue(/5,329/);
+  fireEvent.change(input, { target: { value: '180.25' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Deposit cash' }));
+  await waitFor(() =>
+    expect(mock.send).toHaveBeenCalledWith(
+      expect.objectContaining({ expectedAmount: 5329, amount: 180.25 })
+    )
+  );
+});
+it('validates a deposit greater than available cash before sending', async () => {
+  setup(true, 'bank');
+  fireEvent.change(screen.getByRole('textbox', { name: 'Deposit amount' }), {
+    target: { value: '8000' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Deposit cash' }));
+  expect(await screen.findByText('Deposit amount cannot exceed available cash.')).toBeVisible();
+  expect(mock.send).not.toHaveBeenCalled();
 });
 function bank() {
   fireEvent.change(screen.getByRole('combobox', { name: 'Receiving school bank account' }), {
@@ -234,7 +277,7 @@ it('disables submission without deposit authority or bank setup', () => {
   expect(screen.getByRole('button', { name: 'Deposit cash' })).toBeDisabled();
 });
 it('validates optional file MIME and size boundaries and notes length', async () => {
-  const valid = { bankAccountId: 'bank', notes: '', file: null };
+  const valid = { amount: '5329', bankAccountId: 'bank', notes: '', file: null };
   await expect(bulkDepositSchema.validate(valid)).resolves.toBeDefined();
   await expect(
     bulkDepositSchema.validate({

@@ -414,7 +414,10 @@ export const ProfessionalTaxForm = ({
                     {...formik.getFieldProps('effectiveFrom')}
                     InputLabelProps={{ shrink: true }}
                     error={Boolean(formik.touched.effectiveFrom && formik.errors.effectiveFrom)}
-                    helperText={formik.touched.effectiveFrom && formik.errors.effectiveFrom}
+                    helperText={
+                      (formik.touched.effectiveFrom && formik.errors.effectiveFrom) ||
+                      'Applies when active on the first day of the payroll month.'
+                    }
                   />
                 </ShakingTextField>
               </Grid>

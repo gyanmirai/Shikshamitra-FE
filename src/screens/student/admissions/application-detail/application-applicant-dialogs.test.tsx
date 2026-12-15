@@ -121,7 +121,12 @@ const fixture: AdmissionApplicant360 = {
   applications: [],
   activities: [],
   notes: [
-    { id: 'note-1', text: 'Family prefers morning visit', creationTime: '2026-10-09T08:00:00Z' },
+    {
+      id: 'note-1',
+      applicantId: 'applicant-1',
+      text: 'Family prefers morning visit',
+      creationTime: '2026-10-09T08:00:00Z',
+    },
   ],
 };
 beforeEach(() => {

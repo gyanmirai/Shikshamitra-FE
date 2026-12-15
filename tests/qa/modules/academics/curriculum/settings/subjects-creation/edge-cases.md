@@ -382,14 +382,14 @@ Do not turn a missing policy into a fabricated expected error message.
 **Steps**
 
 1. Open D04 details and wait for the failure.
-2. Inspect metrics, safety message, dependency links, and lifecycle controls.
+2. Inspect the usage metrics and dependency links.
 3. Unblock and reopen the same subject.
 
 **Expected results**
 
-- Loading/error is not displayed as verified zero usage or safe deletion.
+- Loading/error is not displayed as verified zero usage.
 - No stale dependency data from another subject appears.
-- Successful recovery shows D04's actual dependencies; any false unused/safe label is a failure.
+- Successful recovery shows D04's actual dependencies.
 
 **Cleanup:** Restore fixture baseline, remove browser overrides, and reconcile all affected IDs before continuing; never blindly repeat a mutation after a timeout.
 

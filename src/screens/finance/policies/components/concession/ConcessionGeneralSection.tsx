@@ -1,6 +1,5 @@
 'use client';
 
-import { sanitizeFinanceName } from 'src/utils/finance-name';
 /**
  * ConcessionGeneralSection — Card 1
  * Policy Name, Description, Status (Draft / Active), Active Impact Warning, Change Reason
@@ -23,13 +22,11 @@ const STATUS_OPTIONS = [
     value: 'Draft',
     label: 'Draft',
     color: 'warning' as const,
-    caption: 'Save for review before making it active.',
   },
   {
     value: 'Active',
     label: 'Active',
     color: 'success' as const,
-    caption: 'Available for concession requests.',
   },
 ];
 
@@ -72,7 +69,7 @@ export default function ConcessionGeneralSection({
               onChange={
                 onNameChange ||
                 ((event) =>
-                  formik.setFieldValue('policyName', sanitizeFinanceName(event.target.value)))
+                  formik.setFieldValue('policyName', event.target.value))
               }
               onBlur={formik.handleBlur}
               error={formik.touched.policyName && Boolean(formik.errors.policyName)}
@@ -87,7 +84,6 @@ export default function ConcessionGeneralSection({
         <Grid size={{ xs: 12, sm: 5 }}>
           <ShakingTextField error={Boolean(formik.touched.status && formik.errors.status)}>
             <CustomSelect
-              optionDescriptionKey="caption"
               fullWidth
               size="small"
               label="Status *"

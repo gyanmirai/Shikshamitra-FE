@@ -50,6 +50,7 @@ export interface StructureCandidate {
   concessionApplicableFeeHeadIds: string[];
 }
 export interface StructureRecord extends StructureCandidate {
+  draftAssignmentCount?: number;
   policyLabels?: Partial<Record<PolicyFamily, string>>;
   publicationReview?: StructurePreview;
   id: string;
@@ -340,6 +341,17 @@ export const feeStructureWorkspaceApi = financeModuleApi.injectEndpoints({
       }),
       invalidatesTags: classTags,
     }),
+    setClassDefault: builder.mutation<
+      void,
+      { standardId: string; structureId: string; expectedStructureId: string | null }
+    >({
+      query: ({ standardId, ...body }) => ({
+        url: `/fee-structures/class/${standardId}/default`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: (result, error, { standardId }) => classTags(result, error, { standardId }),
+    }),
     reviseStructure: builder.mutation<
       StructureRecord,
       { structureId: string; standardId: string; concurrencyStamp: string; requestId?: string }
@@ -364,5 +376,6 @@ export const {
   usePreviewStructureMutation,
   useSaveStructureDraftMutation,
   usePublishStructureMutation,
+  useSetClassDefaultMutation,
   useReviseStructureMutation,
 } = feeStructureWorkspaceApi;

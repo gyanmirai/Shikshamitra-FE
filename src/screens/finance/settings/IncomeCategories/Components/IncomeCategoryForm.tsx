@@ -1,7 +1,7 @@
 'use client';
 
-import { sanitizeFinanceName } from 'src/utils/finance-name';
 import type { RootState } from 'src/redux/store';
+import type { UpdateExistingTransactionCategoryUses } from 'src/redux/finance/transactionCategoryVersions';
 
 import { useFormik } from 'formik';
 import { LoadingButton } from '@mui/lab';
@@ -10,13 +10,16 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import React, { useMemo, useState } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
+import { sanitizeFinanceName } from 'src/utils/finance-name';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { DialogScrollContent } from 'src/components/customDialog';
 import { FormSectionCard } from 'src/components/form-section-card';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
+import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { Grid, Alert, Button, TextField, DialogActions } from '@mui/material';
+import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 import { getAccountSettingSaveError } from 'src/screens/finance/settings/components/account-setting-save-error';
+import { TransactionCategoryVersionDialog } from 'src/screens/finance/settings/components/TransactionCategoryVersionDialog';
 import {
   useGetIncomeCategoriesQuery,
   usePutIncomeCategoryMutation,
@@ -24,27 +27,30 @@ import {
 } from 'src/redux/finance/incomeCategory';
 
 import { getIncomeCategoryInitialValues } from './IncomeCategoryInitialValues';
-import { incomeCategoryValidationSchema } from './IncomeCategoryValidationSchema';
+import { incomeCategoryValidationSchema, normalizeIncomeCategoryName } from './IncomeCategoryValidationSchema';
 
 import type { IIncomeCategoryFormProps } from './type';
 
 const IncomeCategoryForm: React.FC<IIncomeCategoryFormProps> = ({ open, onClose, editData }) => {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
+  const academicYearId = currentYear?.id;
+  const needsAcademicYear = !editData?.id && !academicYearId;
   const [saveError, setSaveError] = useState('');
+  const [pendingValues, setPendingValues] = useState<ReturnType<typeof getIncomeCategoryInitialValues> | null>(null);
 
   const { data: incomeCategoryData } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetIncomeCategoriesQuery,
-    params: { academicYearId: currentYear?.id, page: 1, pageSize: 100 },
+    params: { academicYearId, page: 1, pageSize: 100 },
     options: {
-      skip: !currentYear?.id || !open?.value,
+      skip: !academicYearId || !open?.value,
     },
   });
 
   const existingNames = useMemo(
     () =>
       new Set<string>(
-        (incomeCategoryData?.items ?? []).map((t: any) => t.name.trim().toLowerCase())
+        (incomeCategoryData?.items ?? []).map((t: any) => normalizeIncomeCategoryName(t.name).toLowerCase())
       ),
     [incomeCategoryData]
   );
@@ -67,16 +73,27 @@ const IncomeCategoryForm: React.FC<IIncomeCategoryFormProps> = ({ open, onClose,
     initialValues: getIncomeCategoryInitialValues(editData),
     enableReinitialize: true,
     validationSchema: incomeCategoryValidationSchema(existingNames, editData),
-    onSubmit: async (values) => performSubmission(values),
+    onSubmit: async (values) => {
+      if (editData?.id) {
+        setSaveError('');
+        setPendingValues(values);
+      } else {
+        await performSubmission(values);
+      }
+    },
   });
 
   // Perform the actual form submission
-  const performSubmission = async (values: any) => {
+  const performSubmission = async (
+    values: ReturnType<typeof getIncomeCategoryInitialValues>,
+    uses?: UpdateExistingTransactionCategoryUses,
+    refresh?: () => void
+  ) => {
     setSaveError('');
     try {
       // Transform form data to API format
       const payload = {
-        name: values.name.trim(),
+        name: normalizeIncomeCategoryName(values.name),
         description: values.description || '',
         tags: editData?.tags || [],
         concurrencyStamp: editData ? values.concurrencyStamp : null,
@@ -86,25 +103,32 @@ const IncomeCategoryForm: React.FC<IIncomeCategoryFormProps> = ({ open, onClose,
         // Update existing income category
         await updateIncomeCategory({
           incomeCategoryId: editData.id,
-          body: payload,
+          body: { ...payload, ...uses },
         }).unwrap();
 
         shikshaMitraToast.success({
-          message: `${values.name} Income Category updated successfully`,
+          message: `New version of ${values.name} created`,
         });
       } else {
+        if (!academicYearId) return;
         // Create new income category
         await addIncomeCategory({
-          academicYearId: currentYear?.id,
+          academicYearId,
           body: payload,
         }).unwrap();
 
         shikshaMitraToast.success({
-          message: `${values.name} Income Category added successfully`,
+          message: `Income category “${payload.name}” added.`,
         });
       }
       onClose(null, true);
     } catch (error) {
+      if (parseApiProblemDetail(error).errorCode === 'Finance:Accounts:Settings:CategoryVersionImpactChanged') {
+        refresh?.();
+        shikshaMitraToast.error({ message: 'The eligible transactions changed. Review the updated usage and confirm again.' });
+        return;
+      }
+      setPendingValues(null);
       const problem = getAccountSettingSaveError(error, 'category');
       if (problem.field) {
         formik.setFieldTouched(problem.field, true, false);
@@ -118,6 +142,11 @@ const IncomeCategoryForm: React.FC<IIncomeCategoryFormProps> = ({ open, onClose,
   return (
     <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
       <DialogScrollContent>
+        {needsAcademicYear && (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            Select an academic year before adding this income category.
+          </Alert>
+        )}
         {saveError && (
           <Alert severity="error" sx={{ mb: 2 }}>
             {saveError}
@@ -191,12 +220,22 @@ const IncomeCategoryForm: React.FC<IIncomeCategoryFormProps> = ({ open, onClose,
           variant="contained"
           size="small"
           loading={isAddLoading || isUpdateLoading}
-          disabled={isAddLoading || isUpdateLoading}
+          disabled={isAddLoading || isUpdateLoading || needsAcademicYear}
           onClick={(e: any) => formik.handleSubmit(e)}
         >
           {editData ? 'Update' : 'Submit'}
         </LoadingButton>
       </DialogActions>
+      {editData?.id && pendingValues && (
+        <TransactionCategoryVersionDialog
+          id={editData.id}
+          kind="income"
+          name={editData.name}
+          saving={isUpdateLoading}
+          onCancel={() => setPendingValues(null)}
+          onSave={(uses, refresh) => performSubmission(pendingValues, uses, refresh)}
+        />
+      )}
     </BackPopUpChecked>
   );
 };

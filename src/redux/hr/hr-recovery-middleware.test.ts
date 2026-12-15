@@ -79,6 +79,23 @@ describe('HR mutation recovery observer', () => {
     dispatch(action('rejected', 'two'));
     expect(receive).not.toHaveBeenCalled();
   });
+  it.each([
+    { status: 409, code: 'HR:Leave:020218', global: false },
+    { status: 403, code: 'HR:Leave:020206', global: false },
+    { status: 503, global: false },
+    { status: 401, global: true },
+    { status: 403, global: true },
+  ])('keeps attendance import response $status ($code) in the appropriate recovery surface', ({ status, code, global }) => {
+    const pending = action('pending');
+    pending.meta.arg.endpointName = 'confirmAttendance';
+    dispatch(pending);
+    dispatch({
+      ...pending,
+      type: 'api/executeMutation/rejected',
+      payload: { status, data: { error: { code } } },
+    });
+    expect(receive).toHaveBeenCalledTimes(global ? 1 : 0);
+  });
   it('ignores aborted requests and background query failures', () => {
     dispatch(action('pending'));
     dispatch(action('rejected', 'one', { aborted: true }));

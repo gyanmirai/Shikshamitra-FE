@@ -12,13 +12,14 @@ import { DesignerWorkspace } from './designer-workspace';
 import { useStudioView } from './editor/use-studio-view';
 import { useStudioPhoto } from './editor/use-studio-photo';
 import { canvasShortcuts } from './editor/canvas-shortcuts';
+import { TextFitFeedback } from './editor/text-fit-feedback';
 import { StudioCommandBar } from './editor/studio-command-bar';
 
 import type { IdentityCardElement, IdentityCardDesignerProps } from './types';
 
 export function IdentityCardDesigner(props: IdentityCardDesignerProps) {
-  const { layout, onLayoutChange, backSideEnabled, disabled, brandingContent, values, photoUrl } =
-    props;
+  const { layout, onLayoutChange, backSideEnabled, disabled, brandingContent, values, photoUrl,
+    textFitIssues = [] } = props;
   const view = useStudioView(backSideEnabled, brandingContent);
   const {
     side, tab, setTab, guides, setGuides, snap, tool, setTool, zoom, layers, configuration,
@@ -40,6 +41,9 @@ export function IdentityCardDesigner(props: IdentityCardDesignerProps) {
   );
   const elements = layout[side]?.elements ?? [];
   const selected = studio.selectedElements[0];
+  const sideIssues = textFitIssues.filter((issue) => issue.side === side);
+  const textIssue = sideIssues.find((issue) => issue.elementId === selected?.id) ??
+    sideIssues[0] ?? textFitIssues[0];
   useEffect(() => {
     if (selected?.id) setTab('elements');
   }, [selected?.id, setTab]);
@@ -48,6 +52,11 @@ export function IdentityCardDesigner(props: IdentityCardDesignerProps) {
       ...layout,
       [side]: { elements: elements.map((e) => (e.id === next.id ? next : e)) },
     });
+  }
+  function showIssueSide() {
+    if (!textIssue) return;
+    view.setSide(textIssue.side);
+    setTab('elements');
   }
   function add(type: IdentityCardElement['type'], ellipse = false, imageData?: string) {
     if (disabled) return;
@@ -105,6 +114,15 @@ export function IdentityCardDesigner(props: IdentityCardDesignerProps) {
         >
           {imageError || photo.error}
         </Alert>
+      )}
+      {textIssue && (
+        <TextFitFeedback
+          issue={textIssue}
+          side={side}
+          element={elements.find((element) => element.id === textIssue.elementId)}
+          disabled={disabled}
+          {...{ onShowSide: showIssueSide, onShrink: updateElement }}
+        />
       )}
       <DesignerWorkspace
         {...{

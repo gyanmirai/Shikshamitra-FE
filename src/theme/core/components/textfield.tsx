@@ -15,7 +15,7 @@ const MuiInputBase: Components<Theme>['MuiInputBase'] = {
   styleOverrides: {
     root: ({ theme }) => ({
       [`&.${inputBaseClasses.disabled}`]: {
-        '& svg': { color: theme.vars.palette.text.primary },
+        '& svg:not([data-info-icon])': { color: theme.vars.palette.text.primary },
       },
       '& .MuiInputBase-root.Mui-disabled': {
         cursor: 'no-drop',

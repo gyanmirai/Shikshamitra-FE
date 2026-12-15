@@ -1,5 +1,3 @@
-import type { AdmissionCycle } from 'src/redux/student/admissions/admission-cycles-api';
-
 import { addIcon } from '@iconify/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
@@ -11,24 +9,6 @@ import { defaultSettings } from 'src/components/settings/config-settings';
 import { AdmissionOfferingMoreFilters } from './admission-offering-more-filters';
 
 import type { AdmissionOfferingFilters } from './use-admission-offering-filters';
-
-vi.mock('src/redux/academicOrganizationOptions/academicOrganizationOptionsApi', () => ({
-  useGetAcademicOrganizationOptionsQuery: () => ({
-    data: { items: [] },
-    isFetching: false,
-    isError: false,
-    refetch: vi.fn(),
-  }),
-}));
-
-vi.mock('src/redux/class/classApi', () => ({
-  useGetClassByMediumQuery: () => ({
-    data: [],
-    isFetching: false,
-    isError: false,
-    refetch: vi.fn(),
-  }),
-}));
 
 vi.mock('src/redux/student/admissions/admission-campuses-api', () => ({
   useGetAdmissionCampusQuery: () => ({ currentData: null }),
@@ -48,7 +28,6 @@ const values: AdmissionOfferingFilters = {
   campusId: '',
   boardId: '',
   mediumId: '',
-  stageId: '',
   standardId: '',
   isActive: '',
   availabilityStatus: '',
@@ -61,13 +40,9 @@ const values: AdmissionOfferingFilters = {
 
 const renderFilters = (filters = values) => {
   const onChange = vi.fn();
-  const cycles = [
-    { id: 'cycle-1', name: 'Admissions 2026–27' },
-    { id: 'cycle-2', name: 'Admissions 2027–28' },
-  ] as AdmissionCycle[];
   render(
     <ThemeProvider theme={createTheme(defaultSettings)}>
-      <AdmissionOfferingMoreFilters cycle={cycles[0]} values={filters} onChange={onChange} />
+      <AdmissionOfferingMoreFilters values={filters} onChange={onChange} />
     </ThemeProvider>
   );
   return onChange;
@@ -178,7 +153,6 @@ describe('AdmissionOfferingMoreFilters', () => {
     expect(onChange).toHaveBeenCalledWith({
       campusId: '',
       availabilityStatus: '',
-      stageId: '',
       isActive: 'true',
       configurationStatus: '',
     });
@@ -186,7 +160,7 @@ describe('AdmissionOfferingMoreFilters', () => {
 
   it('clears only the advanced values', async () => {
     const user = userEvent.setup();
-    const onChange = renderFilters({ ...values, isActive: 'true' });
+    const onChange = renderFilters({ ...values, isActive: 'true', standardId: 'class-5' });
 
     await user.click(screen.getByRole('button', { name: 'Filters (1)' }));
     await user.click(screen.getByRole('button', { name: 'Clear' }));
@@ -194,7 +168,6 @@ describe('AdmissionOfferingMoreFilters', () => {
     expect(onChange).toHaveBeenCalledWith({
       campusId: '',
       availabilityStatus: '',
-      stageId: '',
       isActive: '',
       configurationStatus: '',
     });
@@ -207,24 +180,23 @@ describe('AdmissionOfferingMoreFilters', () => {
       campusId: 'campus-1',
       boardId: 'board-1',
       mediumId: 'medium-1',
-      stageId: 'stage-1',
       standardId: 'class-5',
     });
 
-    await user.click(screen.getByRole('button', { name: 'Filters (2)' }));
+    await user.click(screen.getByRole('button', { name: 'Filters (1)' }));
     expect(screen.queryByRole('combobox', { name: 'Admission Cycle' })).not.toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Availability' })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: 'Status' })).toBeVisible();
     expect(screen.getByRole('combobox', { name: 'Campus' })).toBeVisible();
     expect(screen.queryByRole('combobox', { name: 'Board' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'School Level' })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('combobox', { name: 'Availability' }));
+    await user.click(screen.getByRole('combobox', { name: 'Status' }));
     await user.click(screen.getByRole('option', { name: 'Open' }));
     await user.click(screen.getByRole('button', { name: 'Apply Filters' }));
 
     expect(onChange).toHaveBeenCalledWith({
       campusId: 'campus-1',
       availabilityStatus: '2',
-      stageId: 'stage-1',
       isActive: '',
       configurationStatus: '',
     });

@@ -1,19 +1,18 @@
-import type { FormikProps } from 'formik';
-import type { CreateUpdateAdmissionForm } from 'src/redux/student/admissions/admission-forms-api';
-
-import { Grid, Stack } from '@mui/material';
+import Stack from '@mui/material/Stack';
+import { GlobalIcons } from 'src/utils/icons';
 import CustomSelect from 'src/components/custom-select';
-import { SectionCard } from 'src/screens/hr/employee/employee-form-fields/InformationFields';
+import { FormSectionCard } from 'src/components/form-section-card';
 
 import { parseFieldConfiguration, writeFieldConfiguration } from './form-field-presets';
 
-type Props = {
-  formik: FormikProps<CreateUpdateAdmissionForm>;
-  sectionIndex: number;
-  fieldIndex: number;
-};
+import type { FieldSettingsProps } from './types/field-settings';
 
-export function FormFieldLocationSettings({ formik, sectionIndex, fieldIndex }: Props) {
+export function FormFieldLocationSettings({
+  formik,
+  sectionIndex,
+  fieldIndex,
+  linkedFieldReason,
+}: FieldSettingsProps) {
   const field = formik.values.sections[sectionIndex].fields[fieldIndex];
   const path = `sections[${sectionIndex}].fields[${fieldIndex}].validationJson`;
   const configuration = parseFieldConfiguration(field.validationJson);
@@ -37,66 +36,69 @@ export function FormFieldLocationSettings({ formik, sectionIndex, fieldIndex }: 
   if (configuration.format !== 'state' && configuration.format !== 'city') return null;
 
   return (
-    <SectionCard
+    <FormSectionCard
       title="Location Dependency"
-      paperProps={{ sx: { mb: 0, minWidth: 0 } }}
-      gridProps={{ spacing: 1.5 }}
+      icon={GlobalIcons.assignedRoute}
+      descriptionTooltip="Choose which fields filter the available locations."
+      sx={{ minWidth: 0 }}
     >
-      <Grid size={12}>
-        <Stack spacing={1.5}>
+      <Stack spacing={1.5}>
+        <CustomSelect
+          required
+          disabled={Boolean(linkedFieldReason)}
+          size="small"
+          label="Country Field"
+          value={configuration.countryField ?? ''}
+          options={[
+            ...countryFields.map((item) => ({ value: item.code, label: item.label })),
+            ...(countryFieldMissing
+              ? [{ value: configuration.countryField!, label: 'Unavailable Country Field' }]
+              : []),
+          ]}
+          onChange={(value) =>
+            update({
+              countryField: String(value),
+              ...(configuration.format === 'state'
+                ? {}
+                : { stateField: configuration.stateField }),
+            })
+          }
+          error={countryFieldMissing && !linkedFieldReason}
+          helperText={
+            linkedFieldReason ||
+            (countryFieldMissing
+              ? 'Select an available country field.'
+              : countryFields.length
+                ? undefined
+                : 'Add a Country common field first.')
+          }
+        />
+        {configuration.format === 'city' && (
           <CustomSelect
             required
+            disabled={Boolean(linkedFieldReason)}
             size="small"
-            label="Country Field"
-            value={configuration.countryField ?? ''}
+            label="State Field"
+            value={configuration.stateField ?? ''}
             options={[
-              ...countryFields.map((item) => ({ value: item.code, label: item.label })),
-              ...(countryFieldMissing
-                ? [{ value: configuration.countryField!, label: 'Unavailable Country Field' }]
+              ...stateFields.map((item) => ({ value: item.code, label: item.label })),
+              ...(stateFieldMissing
+                ? [{ value: configuration.stateField!, label: 'Unavailable State Field' }]
                 : []),
             ]}
-            onChange={(value) =>
-              update({
-                countryField: String(value),
-                ...(configuration.format === 'state'
-                  ? {}
-                  : { stateField: configuration.stateField }),
-              })
-            }
-            error={countryFieldMissing}
+            onChange={(value) => update({ stateField: String(value) })}
+            error={stateFieldMissing && !linkedFieldReason}
             helperText={
-              countryFieldMissing
-                ? 'Select an available country field.'
-                : countryFields.length
+              linkedFieldReason ||
+              (stateFieldMissing
+                ? 'Select an available state field.'
+                : stateFields.length
                   ? undefined
-                  : 'Add a Country common field first.'
+                  : 'Add a State common field first.')
             }
           />
-          {configuration.format === 'city' && (
-            <CustomSelect
-              required
-              size="small"
-              label="State Field"
-              value={configuration.stateField ?? ''}
-              options={[
-                ...stateFields.map((item) => ({ value: item.code, label: item.label })),
-                ...(stateFieldMissing
-                  ? [{ value: configuration.stateField!, label: 'Unavailable State Field' }]
-                  : []),
-              ]}
-              onChange={(value) => update({ stateField: String(value) })}
-              error={stateFieldMissing}
-              helperText={
-                stateFieldMissing
-                  ? 'Select an available state field.'
-                  : stateFields.length
-                    ? undefined
-                    : 'Add a State common field first.'
-              }
-            />
-          )}
-        </Stack>
-      </Grid>
-    </SectionCard>
+        )}
+      </Stack>
+    </FormSectionCard>
   );
 }

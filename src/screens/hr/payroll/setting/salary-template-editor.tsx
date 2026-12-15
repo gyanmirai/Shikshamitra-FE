@@ -50,6 +50,7 @@ import SalaryTemplateComponentPicker from './salary-template-component-picker';
 import { createTemplateRule, normalizeRuleOrder } from './salary-template-editor-utils';
 import {
   editorSchema,
+  hasPfDeduction,
   initialEditorValues,
   configurationIssues,
   configurationFeedback,
@@ -359,6 +360,7 @@ function SalaryTemplateWorkflow({
   const operationKeyRef = useRef('');
   const savingRef = useRef(false);
   const calculatingRef = useRef(false);
+  const pfApplicable = hasPfDeduction(formik.values.rules);
   const previewInput: PreviewSalaryTemplateRequest = {
     templateId: templateId || null,
     expectedActiveVersionId: template?.activeVersion ? template.editableVersion.id : null,
@@ -367,8 +369,8 @@ function SalaryTemplateWorkflow({
     salaryBasis: formik.values.defaultSalaryBasis,
     monthlyAmount: sampleAmount,
     effectiveMonth: effectiveMonth ? `${effectiveMonth}-01T00:00:00.000Z` : '',
-    pfApplicable: formik.values.defaultPfApplicable,
-    pfRuleId: formik.values.defaultPfRuleId || null,
+    pfApplicable,
+    pfRuleId: pfApplicable ? formik.values.defaultPfRuleId || null : null,
     esiManagementMode: formik.values.defaultEsiManagementMode,
     esiPolicyId: formik.values.defaultEsiPolicyId || null,
     esiExternalReason: formik.values.defaultEsiExternalReason.trim() || null,
@@ -431,18 +433,7 @@ function SalaryTemplateWorkflow({
     setPreview(null);
     await onRefreshCatalog();
   }, [onRefreshCatalog]);
-  const pfFormulaPresent = formik.values.rules.some(
-    (rule) => rule.formulaType === 'EMPLOYEE_PROVIDENT_FUND'
-  );
   const issues = configurationIssues(formik.values);
-
-  useEffect(() => {
-    if (!formik.values.defaultPfApplicable && !pfFormulaPresent) {
-      formik.setFieldValue('defaultPfRuleId', '', false);
-    }
-    // Formik is intentionally omitted to avoid resetting touched state when rules change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pfFormulaPresent]);
 
   useEffect(() => onDirtyChange?.(formik.dirty), [formik.dirty, onDirtyChange]);
 
@@ -470,8 +461,8 @@ function SalaryTemplateWorkflow({
       name: formik.values.name.trim(),
       description: formik.values.description.trim() || null,
       defaultSalaryBasis: formik.values.defaultSalaryBasis,
-      defaultPfApplicable: formik.values.defaultPfApplicable,
-      defaultPfRuleId: formik.values.defaultPfRuleId || null,
+      defaultPfApplicable: previewInput.pfApplicable,
+      defaultPfRuleId: previewInput.pfRuleId,
       defaultEsiManagementMode: formik.values.defaultEsiManagementMode,
       defaultEsiPolicyId: formik.values.defaultEsiPolicyId || null,
       defaultEsiExternalReason: formik.values.defaultEsiExternalReason.trim() || null,
@@ -491,7 +482,6 @@ function SalaryTemplateWorkflow({
           name: result.name,
           description: result.description || '',
           defaultSalaryBasis: result.editableVersion.defaultSalaryBasis,
-          defaultPfApplicable: result.editableVersion.defaultPfApplicable,
           defaultPfRuleId: result.editableVersion.defaultPfRuleId || '',
           defaultEsiManagementMode:
             result.editableVersion.defaultEsiManagementMode || 'IN_PLATFORM',
@@ -601,6 +591,7 @@ function SalaryTemplateWorkflow({
         setPreviewFields([]);
         setPreview({ signature, result });
         setHasPreviewed(true);
+        setPendingFocus('salary-preview-results');
       }
     } catch (error) {
       if (sequence === requestSequence.current && signature === latestSignature.current) {
@@ -648,7 +639,8 @@ function SalaryTemplateWorkflow({
       const content = contentRef.current;
       if (target && content) {
         const offset = target.getBoundingClientRect().top - content.getBoundingClientRect().top;
-        content.scrollTo({ top: content.scrollTop + offset - content.clientHeight / 2 });
+        const inset = pendingFocus === 'salary-preview-results' ? 16 : content.clientHeight / 2;
+        content.scrollTo({ top: content.scrollTop + offset - inset });
       }
       setPendingFocus(null);
     });

@@ -1,9 +1,9 @@
 import { useFormik } from 'formik';
 import { it, vi, expect, describe } from 'vitest';
-import { render, screen, within, fireEvent } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { defaultSettings } from 'src/components/settings/config-settings';
+import { render, screen, within, fireEvent } from '@testing-library/react';
 
 import ValueEntryStep from './ValueEntryStep';
 import ConcessionImpactSummary from '../ConcessionImpactSummary';
@@ -80,6 +80,16 @@ function Editor({
 
 describe('concession values and review', () => {
   it.each([false, true])(
+    'shows the calculated reduction only for percentage entry (fixed: %s)',
+    (fixed) => {
+      render(<Editor fixed={fixed} />);
+      const table = screen.getByRole('table', { name: 'Installment concessions table' });
+      const reduction = within(table).queryByRole('columnheader', { name: 'Reduction' });
+      if (fixed) expect(reduction).not.toBeInTheDocument();
+      else expect(reduction).toBeVisible();
+    }
+  );
+  it.each([false, true])(
     'keeps sticky installment headers above floating input labels (fixed amount: %s)',
     (fixed) => {
       render(<Editor fixed={fixed} />);
@@ -154,7 +164,7 @@ describe('concession values and review', () => {
       screen.getByRole('textbox', { name: 'Half-Yearly 2 School tuition concession percentage' })
     ).toHaveAccessibleDescription(/total concession percentage exceeds the 50% request limit/);
   });
-  it('shows fractional money as invalid without rounding its reduction to a rupee', () => {
+  it('shows fractional money as invalid and excludes it from the allowance', () => {
     render(<Editor fixed />);
     const input = screen.getByRole('textbox', {
       name: 'Half-Yearly 1 School tuition concession amount',
@@ -162,8 +172,7 @@ describe('concession values and review', () => {
     fireEvent.change(input, { target: { value: '0.1' } });
     expect(input).toHaveValue('₹ 0.1');
     expect(input).toHaveAccessibleDescription(/whole rupee/);
-    const row = input.closest('tr') as HTMLElement;
-    expect(within(row).getByText('—')).toBeVisible();
+    expect(input).toHaveAttribute('aria-invalid', 'true');
     const allowance = screen.getByRole('status', { name: 'Concession request allowance' });
     expect(allowance).toHaveTextContent(/Entered: —/);
     expect(allowance).toHaveTextContent(/Remaining: —/);
@@ -214,15 +223,14 @@ describe('concession values and review', () => {
     fireEvent.change(first, { target: { value: '1000' } });
     expect(allowance).toHaveTextContent(/Entered: ₹\s*1,000/);
     expect(allowance).toHaveTextContent(/Remaining: ₹\s*0/);
-    expect(allowance).toHaveTextContent(/Maximum concession reached/);
+    expect(allowance).not.toHaveTextContent(/Maximum concession reached/);
     fireEvent.change(second, { target: { value: '1' } });
     expect(screen.getByLabelText('Raw entries')).not.toHaveTextContent('"due-2":"1"');
     fireEvent.change(first, { target: { value: '900' } });
     expect(allowance).toHaveTextContent(/Remaining: ₹\s*100/);
-    expect(allowance).not.toHaveTextContent(/Maximum concession reached/);
     fireEvent.change(second, { target: { value: '100' } });
     expect(screen.getByLabelText('Raw entries')).toHaveTextContent('"due-2":"100"');
-    expect(allowance).toHaveTextContent(/Maximum concession reached/);
+    expect(allowance).toHaveTextContent(/Remaining: ₹\s*0/);
   });
   it('updates the policy allowance immediately for the reported ₹11,111 cap', () => {
     render(<Editor fixed compact maximumFixedAmount={11111} eligibleAmount={15000} />);
@@ -242,12 +250,10 @@ describe('concession values and review', () => {
     fireEvent.change(second, { target: { value: '1000' } });
     expect(allowance).toHaveTextContent(/Entered: ₹\s*11,111/);
     expect(allowance).toHaveTextContent(/Remaining: ₹\s*0/);
-    expect(allowance).toHaveTextContent(/Maximum concession reached/);
     fireEvent.change(first, { target: { value: '10112' } });
     expect(screen.getByLabelText('Raw entries')).toHaveTextContent('"due-1":"10111"');
     fireEvent.change(second, { target: { value: '' } });
     expect(allowance).toHaveTextContent(/Remaining: ₹\s*1,000/);
-    expect(allowance).not.toHaveTextContent(/Maximum concession reached/);
   });
   it('omits an uncapped fixed allowance and shows the percentage request allowance', () => {
     const { unmount } = render(<Editor fixed maximumFixedAmount={null} />);
@@ -276,10 +282,9 @@ describe('concession values and review', () => {
       /Entered: ₹\s*800/
     );
   });
-  it('marks restored over-limit entries invalid instead of announcing that the cap is reached', () => {
+  it('marks restored over-limit entries invalid', () => {
     render(<Editor fixed initialEntries={{ 'due-1': '1100' }} />);
     const allowance = screen.getByRole('status', { name: 'Concession request allowance' });
-    expect(allowance).not.toHaveTextContent(/Maximum concession reached/);
     expect(allowance).toHaveTextContent(/Remaining: —/);
     expect(
       screen.getByRole('textbox', {
@@ -292,7 +297,6 @@ describe('concession values and review', () => {
     const allowance = screen.getByRole('status', { name: 'Concession request allowance' });
     expect(allowance).toHaveTextContent(/Maximum concession allowed: ₹\s*0/);
     expect(allowance).toHaveTextContent(/Remaining: ₹\s*0/);
-    expect(allowance).toHaveTextContent(/Maximum concession reached/);
     fireEvent.change(
       screen.getByRole('textbox', {
         name: 'Half-Yearly 1 School tuition concession amount',
@@ -302,14 +306,15 @@ describe('concession values and review', () => {
     expect(screen.getByLabelText('Raw entries')).not.toHaveTextContent('"due-1":"1"');
   });
   it('shows each installment year once and groups the calculated reduction beside its input', () => {
-    render(<Editor fixed />);
+    render(<Editor />);
     expect(screen.getByText('Half-Yearly 1 2026')).toBeVisible();
     const first = screen.getByRole('textbox', {
-      name: 'Half-Yearly 1 School tuition concession amount',
+      name: 'Half-Yearly 1 School tuition concession percentage',
     });
     const row = first.closest('tr');
     expect(row).toBeTruthy();
-    expect(within(row as HTMLElement).getByText(/−₹\s*0/)).toBeInTheDocument();
+    fireEvent.change(first, { target: { value: '10' } });
+    expect(within(row as HTMLElement).getByText(/−₹\s*250/)).toBeInTheDocument();
     expect(screen.queryByText('Calculated')).not.toBeInTheDocument();
   });
   it('keeps policy values read-only and uses the server result', () => {
@@ -335,9 +340,9 @@ describe('concession values and review', () => {
   it('retains all summary metrics during recalculation and shows server totals when ready', () => {
     const { rerender } = render(<ConcessionImpactSummary selectedFeeHeadCount={1} loading />);
     expect(screen.getByRole('status')).toHaveTextContent('Calculating fee impact');
-    expect(screen.getByText('Before concession')).toBeInTheDocument();
+    expect(screen.getByText('Selected fees')).toBeInTheDocument();
     expect(screen.getByText('Concession')).toBeInTheDocument();
-    expect(screen.getByText('After concession')).toBeInTheDocument();
+    expect(screen.getByText('Amount due')).toBeInTheDocument();
     expect(screen.getAllByText('—')).toHaveLength(3);
     rerender(<ConcessionImpactSummary selectedFeeHeadCount={1} preview={preview} />);
     expect(screen.getByText(/400/)).toBeInTheDocument();

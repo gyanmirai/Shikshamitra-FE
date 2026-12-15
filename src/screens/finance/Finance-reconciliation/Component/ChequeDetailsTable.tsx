@@ -371,11 +371,12 @@ const ChequeDetailsForm = ({
         open={isDialog.value}
         handleClose={isDialog.onFalse}
         title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center">
+          <Box display="flex" flexDirection="row" gap={0.75} alignItems="center">
             <Typography variant="h5">
               {isClearCheck ? 'Reject Cheque Entry' : 'Approve Cheque Entry'}
             </Typography>
             <CustomTooltip
+              subtleShadow
               arrow
               placement="right"
               sx={{ textAlign: 'justify' }}

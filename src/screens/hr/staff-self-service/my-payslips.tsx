@@ -1,0 +1,73 @@
+'use client';
+
+import dayjs from 'dayjs';
+import { useState } from 'react';
+import {
+  Alert, Stack, Button, Typography, LinearProgress, TablePagination,
+} from '@mui/material';
+import {
+  useGetMyIssuedPayslipsQuery, useDownloadMyIssuedPayslipMutation,
+} from 'src/redux/hr/staff-self-service-api';
+
+import { useStaffSessionOwner } from './use-staff-session-owner';
+
+const pageSize = 12;
+
+export default function MyPayslips() {
+  const owner = useStaffSessionOwner();
+  const [page, setPage] = useState(0);
+  const { currentData, isFetching, isError, refetch } = useGetMyIssuedPayslipsQuery(
+    { owner: owner ?? '', skipCount: page * pageSize, maxResultCount: pageSize },
+    { skip: !owner, refetchOnMountOrArgChange: true }
+  );
+  const [download, { isLoading: downloading, isError: downloadError }] =
+    useDownloadMyIssuedPayslipMutation();
+
+  return (
+    <Stack gap={2} sx={{ p: { xs: 2, md: 3 }, maxWidth: 840 }}>
+      <Typography variant="h4" component="h1">My payslips</Typography>
+      {isFetching && <LinearProgress aria-label="Loading payslips" />}
+      {isError && (
+        <Alert severity="error" action={<Button onClick={() => refetch()}>Retry</Button>}>
+          Your issued payslips could not be retrieved.
+        </Alert>
+      )}
+      {downloadError && <Alert severity="error">The payslip could not be downloaded. Try again.</Alert>}
+      {!isFetching && !isError && currentData?.totalCount === 0 && (
+        <Alert severity="info">You have no issued payslips.</Alert>
+      )}
+      {currentData?.items.map((item) => {
+        const month = dayjs(`${item.monthYear}-01`).format('MMMM YYYY');
+        return (
+          <Stack
+            key={item.monthYear}
+            direction="row"
+            gap={2}
+            alignItems="center"
+            justifyContent="space-between"
+            sx={{ p: 1.5, borderBottom: 1, borderColor: 'divider' }}
+          >
+            <Typography>{month}</Typography>
+            <Button
+              disabled={downloading || !owner}
+              aria-label={`Download ${month} payslip`}
+              onClick={() => owner && download({ owner, monthYear: item.monthYear })}
+            >
+              Download PDF
+            </Button>
+          </Stack>
+        );
+      })}
+      {!!currentData?.totalCount && currentData.totalCount > pageSize && (
+        <TablePagination
+          component="div"
+          page={page}
+          count={currentData.totalCount}
+          onPageChange={(_event, next) => setPage(next)}
+          rowsPerPage={pageSize}
+          rowsPerPageOptions={[]}
+        />
+      )}
+    </Stack>
+  );
+}

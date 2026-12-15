@@ -112,6 +112,29 @@ const ledgerProps = (): FeeLedgerListProps => ({
 });
 
 describe('collection ledger schedule display', () => {
+  it.each(['by-month', 'by-fee-head'] as const)(
+    'replaces the pending header amount with the allocated amount and selected count in %s',
+    (activeTab) => {
+      const props = ledgerProps();
+      const month = props.data.monthWise[0];
+      const [first] = month.items;
+      month.items.push({ ...first, dueFeeId: 'due-two', lateFeeAmount: 0 });
+      const view = (selected: boolean) => (
+        <CollectionLedgerTable
+          {...props}
+          layout="ledger"
+          activeTab={activeTab}
+          selectedItems={selected ? [{ ...first, period: '2026-06', dueAmount: 500 }] : []}
+          getAllocatedAmount={() => 200}
+        />
+      );
+      const { rerender } = render(view(false), { wrapper: LedgerTestProviders });
+      expect(screen.getByRole('button', { name: /₹ 1,050/ })).not.toHaveTextContent('2 fees');
+      rerender(view(true));
+      expect(screen.getByRole('button', { name: /₹ 200 \(1\/2 selected\)/ })).toBeVisible();
+    }
+  );
+
   it('shows a cancelled installment as unselected history', () => {
     const props = ledgerProps();
     props.chargesData = [];
@@ -562,7 +585,7 @@ describe('collection ledger waiver capabilities', () => {
     expect(group.id).toMatch(/^[a-zA-Z0-9_-]+$/);
     expect(document.querySelector(`#${group.id}`)).toBe(group);
   });
-  it('provides keyboard-accessible header and section help with the standard Close action', async () => {
+  it('provides keyboard access to fee details help, section toggles, and Close', async () => {
     const user = userEvent.setup();
     render(
       <LedgerTestProviders>
@@ -588,9 +611,25 @@ describe('collection ledger waiver capabilities', () => {
       )
     ).toBeVisible();
     await user.tab();
+    const feeToggle = screen.getByRole('button', { name: 'Collapse Fee Details' });
+    expect(feeToggle).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(feeToggle).toHaveAccessibleName('Expand Fee Details');
+    expect(feeToggle).toHaveAttribute('aria-expanded', 'false');
+    await user.keyboard('{Enter}');
+    expect(feeToggle).toHaveAttribute('aria-expanded', 'true');
+    await user.tab();
     expect(screen.getByRole('button', { name: 'Amount Breakdown information' })).toHaveFocus();
     expect(await screen.findByText(/All amounts are in INR\./)).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await user.tab();
+    const amountToggle = screen.getByRole('button', { name: 'Collapse Amount Breakdown' });
+    expect(amountToggle).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(amountToggle).toHaveAccessibleName('Expand Amount Breakdown');
+    expect(amountToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(feeToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'close' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(view).toHaveFocus();
   }, 20_000);
@@ -605,7 +644,8 @@ describe('collection ledger waiver capabilities', () => {
       refundAmount: 20,
       refundDescription: 'Approved refund',
       scheduledTotal: 600,
-      adjustmentCreditAmount: 125,
+      adjustmentCreditAmount: 125.75,
+      status: FeeCollectionStatusType.Overdue,
       prorationExplanation: 'Prorated from the joining date.',
       prorationPolicyName: 'Joining date policy',
       prorationPolicyVersionNumber: 2,
@@ -622,12 +662,15 @@ describe('collection ledger waiver capabilities', () => {
     );
     expect(context.getByText('June 2026')).toBeVisible();
     expect(context.getByText('Half-Yearly 1')).toBeVisible();
-    expect(context.getByText('Pending')).toBeVisible();
+    expect(context.getByText('Overdue')).toBeVisible();
+    expect(context.getByText('Settlement status')).toBeVisible();
+    expect(context.getByText('Partial Pending')).toBeVisible();
     const amounts = within(
       screen.getByRole('heading', { name: 'Amount Breakdown' }).closest('section')!
     );
     expect(amounts.getByText('Outstanding amount')).toBeVisible();
-    expect(amounts.getByText('Adjustment credit')).toBeVisible();
+    expect(amounts.getByText('Adjusted amount')).toBeVisible();
+    expect(amounts.getByText('₹ 125.75')).toBeVisible();
     expect(amounts.getByText(/550/)).toBeVisible();
     [
       'Total',
@@ -646,7 +689,7 @@ describe('collection ledger waiver capabilities', () => {
     expect(amounts.getByText(/Approved refund/)).toBeVisible();
     expect(amounts.getByText('Late fee under the assigned collection policy.')).toBeVisible();
     expect(amounts.getByText('Joining date policy, v2')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'close' }));
     expect(screen.queryByRole('heading', { name: 'Amount Breakdown' })).not.toBeInTheDocument();
     expect(props.onSelectionChange).not.toHaveBeenCalled();
     expect(props.onChargesChange).not.toHaveBeenCalled();
@@ -742,6 +785,22 @@ describe('collection ledger waiver capabilities', () => {
     expect(screen.getByText('Charge waived')).toBeVisible();
     expect(screen.queryByText('Refund')).not.toBeInTheDocument();
     expect(screen.queryByText('Proration')).not.toBeInTheDocument();
+
+    const dialog = within(screen.getByRole('dialog', { name: 'Lab charge' }));
+    const chargeToggle = dialog.getByRole('button', { name: 'Collapse Charge Details' });
+    const amountToggle = dialog.getByRole('button', { name: 'Collapse Amount Breakdown' });
+    fireEvent.click(chargeToggle);
+    expect(chargeToggle).toHaveAccessibleName('Expand Charge Details');
+    expect(chargeToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(amountToggle).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(amountToggle);
+    expect(amountToggle).toHaveAccessibleName('Expand Amount Breakdown');
+    expect(amountToggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(chargeToggle);
+    expect(chargeToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(amountToggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(amountToggle);
+    expect(amountToggle).toHaveAttribute('aria-expanded', 'true');
   }, 20_000);
 
   it.each([

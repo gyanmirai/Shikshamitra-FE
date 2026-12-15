@@ -7,7 +7,6 @@ import dayjs from 'dayjs';
 import { setNestedObjectValues } from 'formik';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
-import React, { useState, useEffect } from 'react';
 import { useBoolean } from 'src/hooks/use-boolean';
 import PhoneInput from 'src/components/phone-input';
 import { UploadAvatar } from 'src/components/upload';
@@ -15,6 +14,7 @@ import { ReligionTypeArray } from 'src/enums/religion';
 import { alpha, useTheme } from '@mui/material/styles';
 import { fileToBase64 } from 'src/utils/file-to-base64';
 import { motion, AnimatePresence } from 'framer-motion';
+import React, { useId, useState, useEffect } from 'react';
 import { HrBloodGroupArray } from 'src/enums/blood-group';
 import CustomTooltip from 'src/components/custom-tooltip';
 import ShakingTextField from 'src/components/shaking-text-field';
@@ -110,9 +110,11 @@ const OtpSep = () => (
 
 const OtpInputField: React.FC<{
   label: string;
+  name: string;
   value: string;
   maxLength: number;
   pattern?: string;
+  inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode'];
   groupBy?: number;
   onChange: (val: string) => void;
   onBlur?: () => void;
@@ -122,9 +124,11 @@ const OtpInputField: React.FC<{
   pasteTransformer?: (pasted: string) => string;
 }> = ({
   label,
+  name,
   value,
   maxLength,
   pattern,
+  inputMode = 'numeric',
   groupBy,
   onChange,
   onBlur,
@@ -132,46 +136,57 @@ const OtpInputField: React.FC<{
   helperText,
   disabled = false,
   pasteTransformer,
-}) => (
-  <Box sx={{ position: 'relative' }}>
-    <FormLabel
-      error={error}
-      sx={{
-        fontSize: '0.75rem',
-        display: 'block',
-        mb: 0.5,
-        color: error ? 'error.main' : 'text.secondary',
-      }}
-    >
-      {label}
-    </FormLabel>
-    <OTPInput
-      maxLength={maxLength}
-      value={value}
-      onChange={onChange}
-      onBlur={onBlur}
-      pattern={pattern}
-      disabled={disabled}
-      pasteTransformer={pasteTransformer}
-      containerClassName=""
-      render={({ slots }) => (
-        <Box display="flex" gap={1} alignItems="center" flexWrap="nowrap">
-          {slots.map((slot, i) => (
-            <React.Fragment key={i}>
-              <OtpSlot {...slot} error={error} disabled={disabled} />
-              {groupBy && i < maxLength - 1 && (i + 1) % groupBy === 0 && <OtpSep />}
-            </React.Fragment>
-          ))}
-        </Box>
+}) => {
+  const inputId = useId();
+  const helperId = `${inputId}-helper`;
+
+  return (
+    <Box data-form-field-control sx={{ position: 'relative' }}>
+      <FormLabel
+        htmlFor={inputId}
+        error={error}
+        sx={{
+          fontSize: '0.75rem',
+          display: 'block',
+          mb: 0.5,
+          color: error ? 'error.main' : 'text.secondary',
+        }}
+      >
+        {label}
+      </FormLabel>
+      <OTPInput
+        id={inputId}
+        name={name}
+        aria-invalid={error || undefined}
+        aria-describedby={helperText ? helperId : undefined}
+        maxLength={maxLength}
+        value={value}
+        onChange={onChange}
+        onBlur={onBlur}
+        pattern={pattern}
+        inputMode={inputMode}
+        disabled={disabled}
+        pasteTransformer={pasteTransformer}
+        containerClassName=""
+        render={({ slots }) => (
+          <Box display="flex" gap={1} alignItems="center" flexWrap="nowrap">
+            {slots.map((slot, i) => (
+              <React.Fragment key={i}>
+                <OtpSlot {...slot} error={error} disabled={disabled} />
+                {groupBy && i < maxLength - 1 && (i + 1) % groupBy === 0 && <OtpSep />}
+              </React.Fragment>
+            ))}
+          </Box>
+        )}
+      />
+      {helperText && (
+        <FormHelperText id={helperId} error={error} sx={{ mx: '14px', mt: '3px' }}>
+          {helperText}
+        </FormHelperText>
       )}
-    />
-    {helperText && (
-      <FormHelperText error={error} sx={{ mx: '14px', mt: '3px' }}>
-        {helperText}
-      </FormHelperText>
-    )}
-  </Box>
-);
+    </Box>
+  );
+};
 
 export const SectionCard = ({
   title,
@@ -815,6 +830,7 @@ const InformationAllFields = ({ formik, isMainForm, editData = null }: any) => {
           <ShakingTextField error={formik.touched.adharNo && Boolean(formik.errors.adharNo)}>
             <OtpInputField
               label="Aadhaar No. *"
+              name="adharNo"
               maxLength={12}
               pattern={REGEXP_ONLY_DIGITS}
               groupBy={4}
@@ -834,9 +850,11 @@ const InformationAllFields = ({ formik, isMainForm, editData = null }: any) => {
         <Grid size={{ xs: 12, md: 5.5 }}>
           <ShakingTextField error={formik.touched.panNo && Boolean(formik.errors.panNo)}>
             <OtpInputField
-              label="PAN No.*"
+              label="PAN No. *"
+              name="panNo"
               maxLength={10}
               pattern={REGEXP_ONLY_DIGITS_AND_CHARS}
+              inputMode="text"
               groupBy={5}
               value={String(formik.values.panNo ?? '').toUpperCase()}
               onChange={(val) => {

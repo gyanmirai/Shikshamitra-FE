@@ -8,7 +8,6 @@ import type {
 } from 'src/redux/student/admissions/admission-intake-profiles-api';
 
 import dayjs from 'dayjs';
-import { GlobalIcons } from 'src/utils/icons';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
@@ -29,6 +28,9 @@ const hooks = vi.hoisted(() => ({
   },
   create: vi.fn(),
   rename: vi.fn(),
+  getCopyToken: vi.fn(),
+  resetCopyToken: vi.fn(),
+  regenerate: vi.fn(),
   expiryPickerProps: vi.fn(),
   infoToast: vi.fn(),
   successToast: vi.fn(),
@@ -80,6 +82,11 @@ vi.mock('src/redux/student/admissions/admission-intake-profiles-api', () => ({
   },
   useCreateAdmissionPublicInquiryLinkMutation: () => [hooks.create, { isLoading: false }],
   useRenameAdmissionPublicInquiryLinkMutation: () => [hooks.rename, { isLoading: false }],
+  useGetAdmissionPublicInquiryLinkCopyTokenMutation: () => [
+    hooks.getCopyToken,
+    { reset: hooks.resetCopyToken },
+  ],
+  useRegenerateAdmissionPublicInquiryLinkMutation: () => [hooks.regenerate, { isLoading: false }],
   useRevokeAdmissionPublicInquiryLinkMutation: () => [
     hooks.revoke,
     { isLoading: hooks.revokeLoading },
@@ -238,6 +245,7 @@ describe('create public inquiry link', () => {
     hooks.create.mockReturnValue({
       unwrap: () => Promise.resolve({ ...activeLink, name: 'School fair', token: 'fixture-token' }),
     });
+    hooks.getCopyToken.mockReturnValue({ unwrap: async () => ({ token: 'fixture-token' }) });
   });
 
   it('offers every eligible form while excluding an unlinked published form', async () => {
@@ -500,7 +508,7 @@ describe('create public inquiry link', () => {
         expiresAtUtc: null,
       })
     );
-    expect(hooks.close).toHaveBeenCalledOnce();
+    await waitFor(() => expect(hooks.close).toHaveBeenCalledOnce());
   });
 
   it('keeps the newly created address in its row action before the refreshed list arrives', async () => {
@@ -536,14 +544,18 @@ describe('create public inquiry link', () => {
     expect(copy).toBeEnabled();
     expect(
       screen.getByRole('button', { name: 'Copy Inquiry Link For Existing link' })
-    ).toBeDisabled();
-    expect(screen.queryByText(/Copy this link now/)).not.toBeInTheDocument();
+    ).toBeEnabled();
+    const details = screen.getByRole('dialog', { name: 'Inquiry Link Details' });
+    expect(within(details).getByRole('textbox', { name: 'Inquiry Link' })).toHaveAttribute(
+      'readonly'
+    );
+    await user.click(within(details).getByRole('button', { name: /close/i }));
     expect(screen.queryByRole('textbox', { name: 'Inquiry Link' })).not.toBeInTheDocument();
     await user.click(copy);
     expect(clipboard).toHaveBeenCalledWith(
       `${window.location.origin}/admission-inquiry/fixture-token`
     );
-    expect(hooks.successToast).toHaveBeenCalledWith({ message: 'Inquiry link copied.' });
+    expect(hooks.successToast).toHaveBeenCalledWith({ message: 'Link copied' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     hooks.links = [{ ...activeLink, name: 'School fair' }];
@@ -554,9 +566,11 @@ describe('create public inquiry link', () => {
     expect(screen.getByRole('button', { name: 'Copy Inquiry Link For School fair' })).toBeEnabled();
     unmount();
     renderList();
-    expect(
-      screen.getByRole('button', { name: 'Copy Inquiry Link For School fair' })
-    ).toBeDisabled();
+    const reloadedCopy = screen.getByRole('button', { name: 'Copy Inquiry Link For School fair' });
+    expect(reloadedCopy).toBeEnabled();
+    await user.click(reloadedCopy);
+    expect(hooks.getCopyToken).toHaveBeenNthCalledWith(2, activeLink.id);
+    expect(clipboard).toHaveBeenCalledTimes(2);
   });
 
   it('keeps a newly created row copyable when the initial list request failed', async () => {
@@ -586,29 +600,76 @@ describe('create public inquiry link', () => {
     expect(copy).toBeEnabled();
   });
 
-  it('keeps row copy retryable after a clipboard failure', async () => {
-    hooks.setups.data = [activeSetup];
+  it('shows a selectable address after row copy fails and can retry or dismiss', async () => {
+    hooks.links = [activeLink];
     const user = userEvent.setup();
     const clipboard = vi
       .spyOn(navigator.clipboard, 'writeText')
       .mockRejectedValueOnce(new Error('denied'));
-    const { rerender } = renderDrawer();
+    renderList();
+
+    await user.click(screen.getByRole('button', { name: 'Copy Inquiry Link For School website' }));
+    const details = await screen.findByRole('dialog', { name: 'Inquiry Link Details' });
+    const address = within(details).getByRole('textbox', { name: 'Inquiry Link' });
+    expect(address).toHaveValue(`${window.location.origin  }/admission-inquiry/fixture-token`);
+    expect(address).toHaveAttribute('readonly');
+    expect(within(details).getByText(/select the address and copy it manually/i)).toBeVisible();
+    expect(hooks.errorToast).not.toHaveBeenCalled();
+
+    await user.click(within(details).getByRole('button', { name: 'Copy Link' }));
+    expect(clipboard).toHaveBeenCalledTimes(2);
+    expect(hooks.getCopyToken).toHaveBeenCalledOnce();
+    expect(hooks.successToast).toHaveBeenCalledWith({ message: 'Link copied' });
+    await user.click(within(details).getByRole('button', { name: /close/i }));
+    expect(screen.queryByRole('dialog', { name: 'Inquiry Link Details' })).not.toBeInTheDocument();
+  });
+
+  it('tries legacy copy before opening manual link details', async () => {
+    hooks.links = [activeLink];
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(new Error('denied'));
+    const previous = Object.getOwnPropertyDescriptor(document, 'execCommand');
+    const legacyCopy = vi.fn(() => true);
+    Object.defineProperty(document, 'execCommand', { configurable: true, value: legacyCopy });
+    try {
+      renderList();
+      await user.click(
+        screen.getByRole('button', { name: 'Copy Inquiry Link For School website' })
+      );
+      expect(legacyCopy).toHaveBeenCalledWith('copy');
+      expect(hooks.successToast).toHaveBeenCalledWith({ message: 'Link copied' });
+      expect(
+        screen.queryByRole('dialog', { name: 'Inquiry Link Details' })
+      ).not.toBeInTheDocument();
+    } finally {
+      if (previous) Object.defineProperty(document, 'execCommand', previous);
+      else Reflect.deleteProperty(document, 'execCommand');
+    }
+  });
+
+  it('shows the newly created address and a downloadable QR image for the QR Code source', async () => {
+    const user = userEvent.setup();
+    hooks.create.mockReturnValue({
+      unwrap: async () => ({
+        ...activeLink,
+        source: 10,
+        name: 'School fair',
+        token: 'fresh-token',
+      }),
+    });
+    renderDrawer();
     await fillLink(user);
     await user.click(screen.getByRole('button', { name: 'Create Link' }));
-    await waitFor(() => expect(hooks.close).toHaveBeenCalledOnce());
-    rerender(
-      <AdmissionPublicInquiryLinks canEdit createOpen={false} onCreateClose={hooks.close} />
-    );
 
-    const copy = await screen.findByRole('button', { name: 'Copy Inquiry Link For School fair' });
-    await user.click(copy);
-    expect(hooks.errorToast).toHaveBeenCalledWith({
-      message: 'Unable to copy the link. Allow clipboard access and try again.',
-    });
-    expect(copy).toBeEnabled();
-    await user.click(copy);
-    expect(clipboard).toHaveBeenCalledTimes(2);
-    expect(hooks.successToast).toHaveBeenCalledWith({ message: 'Inquiry link copied.' });
+    const details = await screen.findByRole('dialog', { name: 'Inquiry Link Details' });
+    expect(within(details).getByRole('textbox', { name: 'Inquiry Link' })).toHaveValue(
+      `${window.location.origin  }/admission-inquiry/fresh-token`
+    );
+    expect(hooks.getCopyToken).not.toHaveBeenCalled();
+    expect(await within(details).findByRole('link', { name: 'Download QR Code' })).toHaveAttribute(
+      'download',
+      'inquiry-link-qr.svg'
+    );
   });
 
   it.each([
@@ -718,7 +779,7 @@ describe('create public inquiry link', () => {
           })
         )
       );
-      expect(hooks.close).toHaveBeenCalledOnce();
+      await waitFor(() => expect(hooks.close).toHaveBeenCalledOnce());
       expect(hooks.setupQuery).not.toHaveBeenCalled();
       expect(
         screen.queryByRole('combobox', { name: /Admission Intake Setup/ })
@@ -737,13 +798,23 @@ const activeLink: AdmissionPublicInquiryLink = {
   sourceDetail: 'School campaign',
   expiresAtUtc: null,
   isActive: true,
+  canCopy: true,
   concurrencyStamp: 'stamp-1',
 };
-const renderList = (canEdit = true) =>
+vi.mock('./admission-settings-delete-dialog', () => ({
+  AdmissionSettingsDeleteDialog: ({ target }: { target: { kind: string; id: string } }) => (
+    <div role="dialog">
+      {target.kind}/{target.id}
+    </div>
+  ),
+}));
+
+const renderList = (canEdit = true, canDelete = false) =>
   render(
     <ThemeProvider theme={createTheme(defaultSettings)}>
       <AdmissionPublicInquiryLinks
         canEdit={canEdit}
+        canDelete={canDelete}
         createOpen={false}
         onCreateClose={hooks.close}
       />
@@ -774,6 +845,7 @@ describe('public inquiry link details and actions', () => {
     hooks.linksError = false;
     hooks.linksFetching = false;
     hooks.revokeLoading = false;
+    hooks.getCopyToken.mockReturnValue({ unwrap: async () => ({ token: 'fixture-token' }) });
     hooks.forms.data.items = [
       { id: 'form-1', name: 'Inquiry form', version: 1, status: 1, purpose: 0 },
     ];
@@ -786,6 +858,39 @@ describe('public inquiry link details and actions', () => {
     hooks.options.isLoading = false;
     hooks.options.isFetching = false;
     hooks.options.isError = false;
+  });
+
+  it('uses resolved link labels without loading separate lookup lists', () => {
+    hooks.links = [
+      {
+        ...activeLink,
+        admissionCycleName: 'Resolved admission period',
+        inquiryFormName: 'Historical inquiry form',
+      },
+    ];
+    renderList();
+
+    expect(screen.getByRole('cell', { name: 'Resolved admission period' })).toBeVisible();
+    expect(screen.getByRole('cell', { name: 'Historical inquiry form' })).toBeVisible();
+    expect(hooks.cycleChoices).toHaveBeenLastCalledWith(expect.anything(), { skip: true });
+    expect(hooks.formChoices).toHaveBeenLastCalledWith(expect.anything(), { skip: true });
+  });
+
+  it('shows that legacy link labels are loading until the lookup resolves', () => {
+    hooks.forms.data.items = [];
+    hooks.forms.isLoading = true;
+    const { rerender } = renderList();
+
+    expect(screen.getByRole('cell', { name: 'Loading inquiry form…' })).toBeVisible();
+
+    hooks.forms.isLoading = false;
+    hooks.forms.data.items = [
+      { id: 'form-1', name: 'Inquiry form', version: 1, status: 1, purpose: 0 },
+    ];
+    rerender(
+      <AdmissionPublicInquiryLinks canEdit createOpen={false} onCreateClose={hooks.close} />
+    );
+    expect(screen.getByRole('cell', { name: 'Inquiry form' })).toBeVisible();
   });
 
   it('enables each data header filter on the complete returned list', () => {
@@ -856,7 +961,7 @@ describe('public inquiry link details and actions', () => {
     const user = userEvent.setup();
     renderList();
     await user.click(screen.getByRole('cell', { name: activeLink.name }));
-    const dialog = screen.getByRole('dialog', { name: `Inquiry Link: ${activeLink.name}` });
+    const dialog = screen.getByRole('dialog', { name: 'Inquiry Link Details' });
     expect(dialog.querySelectorAll('section.MuiCard-root')).toHaveLength(2);
     expect(within(dialog).getByRole('heading', { name: 'Link Details' })).toBeVisible();
     expect(within(dialog).getByRole('heading', { name: 'Routing' })).toBeVisible();
@@ -865,16 +970,12 @@ describe('public inquiry link details and actions', () => {
     expect(within(dialog).getByText('Regular admission')).toBeVisible();
     expect(within(dialog).getByText('Inquiry form', { selector: 'dd' })).toBeVisible();
     expect(within(dialog).getByText('Active')).toBeVisible();
-    expect(
-      within(dialog)
-        .getByRole('button', { name: 'Close' })
-        .querySelector(`[data-icon="${GlobalIcons.cancel}"]`)
-    ).not.toBeNull();
+    expect(within(dialog).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
     const info = within(dialog).getByRole('button', { name: 'Link Details information' });
     expect(info).toHaveClass('MuiIconButton-colorInfo');
     await user.hover(info);
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Review this link’s source');
-    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Close dialog' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -900,10 +1001,9 @@ describe('public inquiry link details and actions', () => {
       });
     renderList();
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: `More Actions For ${activeLink.name}` }));
-    expect(screen.queryByRole('menuitem', { name: 'Set Inquiry Form' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Revoke Link' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('menuitem', { name: 'Rename Link' }));
+    expect(screen.queryByRole('button', { name: 'Set Inquiry Form' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Revoke Link' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Rename Link' }));
     const dialog = within(screen.getByRole('dialog', { name: 'Rename Inquiry Link' }));
     const name = dialog.getByRole('textbox', { name: 'Link Name' });
     expect(name).toHaveValue(activeLink.name);
@@ -938,38 +1038,115 @@ describe('public inquiry link details and actions', () => {
   it.each(['Enter', ' '])('retains keyboard details access using %s', (key) => {
     renderList();
     fireEvent.keyDown(screen.getByRole('row', { name: /School website/ }), { key });
-    expect(screen.getByRole('dialog', { name: `Inquiry Link: ${activeLink.name}` })).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Inquiry Link Details' })).toBeVisible();
   });
 
-  it('shows Copy and More Actions with only Rename Link and Revoke Link in the menu', async () => {
-    const user = userEvent.setup();
+  it('shows Copy, Rename, and Revoke directly when they are the only allowed actions', () => {
     renderList();
     const row = screen.getByRole('row', { name: /School website/ });
-    expect(within(row).getAllByRole('button')).toHaveLength(2);
+    expect(within(row).getAllByRole('button')).toHaveLength(3);
     expect(
       within(row).getByRole('button', { name: `Copy Inquiry Link For ${activeLink.name}` })
     ).toBeVisible();
-    await user.click(
-      within(row).getByRole('button', { name: `More Actions For ${activeLink.name}` })
-    );
-    const menu = within(screen.getByRole('menu', { name: `More Actions For ${activeLink.name}` }));
-    expect(menu.getAllByRole('menuitem')).toHaveLength(2);
-    expect(menu.getByRole('menuitem', { name: 'Rename Link' })).toBeVisible();
-    expect(menu.getByRole('menuitem', { name: 'Revoke Link' })).toBeVisible();
-    expect(menu.queryByRole('menuitem', { name: 'Set Inquiry Form' })).not.toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'Rename Link' })).toBeVisible();
+    expect(within(row).getByRole('button', { name: 'Revoke Link' })).toBeVisible();
+    expect(
+      within(row).queryByRole('button', { name: `More Actions For ${activeLink.name}` })
+    ).not.toBeInTheDocument();
     expect(hooks.revoke).not.toHaveBeenCalled();
   });
 
-  it('disables Revoke Link while revocation is in progress', async () => {
+  it('lets staff with only Delete permission open review without exposing Revoke or Rename', async () => {
+    const user = userEvent.setup();
+    renderList(false, true);
+    expect(screen.queryByRole('button', { name: 'Rename Link' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Revoke Link' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: `Delete ${activeLink.name}` }));
+    expect(screen.getByRole('dialog')).toHaveTextContent(`public-link/${activeLink.id}`);
+  });
+
+  it('copies a saved URL from link details and clears the token response', async () => {
+    const user = userEvent.setup();
+    const clipboard = vi.spyOn(navigator.clipboard, 'writeText');
+    renderList();
+    await user.click(screen.getByRole('cell', { name: activeLink.name }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.click(dialog.getByRole('button', { name: 'Copy Link' }));
+    expect(hooks.getCopyToken).toHaveBeenCalledWith(activeLink.id);
+    expect(clipboard).toHaveBeenCalledWith(
+      `${window.location.origin}/admission-inquiry/fixture-token`
+    );
+    expect(hooks.successToast).toHaveBeenCalledWith({ message: 'Link copied' });
+    expect(hooks.resetCopyToken).toHaveBeenCalledOnce();
+  });
+
+  it('warns before regenerating a legacy link and sends the current concurrency stamp', async () => {
+    hooks.links = [{ ...activeLink, canCopy: false }];
+    hooks.regenerate.mockReturnValue({
+      unwrap: async () => {
+        const updatedLink = { ...activeLink, concurrencyStamp: 'stamp-2' };
+        hooks.links = [updatedLink];
+        return updatedLink;
+      },
+    });
+    const user = userEvent.setup();
+    renderList();
+    await user.click(screen.getByRole('cell', { name: activeLink.name }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Regenerate Link' })
+    );
+    let confirm = within(screen.getByRole('dialog', { name: 'Regenerate Inquiry Link?' }));
+    expect(confirm.getByText(/old address from working/)).toBeVisible();
+    await user.click(confirm.getByRole('button', { name: 'Cancel' }));
+    expect(hooks.regenerate).not.toHaveBeenCalled();
+    const details = within(screen.getByRole('dialog', { name: 'Inquiry Link Details' }));
+    await user.click(details.getByRole('button', { name: 'Regenerate Link' }));
+    confirm = within(screen.getByRole('dialog', { name: 'Regenerate Inquiry Link?' }));
+    await user.click(confirm.getByRole('button', { name: 'Regenerate Link' }));
+    expect(hooks.regenerate).toHaveBeenCalledExactlyOnceWith({
+      id: activeLink.id,
+      concurrencyStamp: activeLink.concurrencyStamp,
+    });
+    expect(await screen.findByRole('button', { name: 'Copy Link' })).toBeEnabled();
+  });
+
+  it('offers confirmation if a saved token can no longer be read', async () => {
+    hooks.getCopyToken.mockReturnValueOnce({
+      unwrap: async () => {
+        throw Object.assign(new Error('Token unavailable'), {
+          status: 400,
+          data: { error: { code: 'Admissions.PublicInquiry.CopyTokenUnavailable' } },
+        });
+      },
+    });
+    const user = userEvent.setup();
+    renderList();
+    await user.click(
+      screen.getByRole('button', { name: `Copy Inquiry Link For ${activeLink.name}` })
+    );
+    const confirm = within(screen.getByRole('dialog', { name: 'Regenerate Inquiry Link?' }));
+    expect(confirm.getByText(/old address from working/)).toBeVisible();
+    expect(hooks.regenerate).not.toHaveBeenCalled();
+  });
+
+  it('does not allow copying an expired link', async () => {
+    hooks.links = [{ ...activeLink, expiresAtUtc: '2000-01-01T00:00:00Z' }];
+    const user = userEvent.setup();
+    renderList();
+    expect(
+      screen.getByRole('button', { name: `Copy Inquiry Link For ${activeLink.name}` })
+    ).toBeDisabled();
+    await user.click(screen.getByRole('cell', { name: activeLink.name }));
+    expect(
+      within(screen.getByRole('dialog')).queryByRole('button', { name: 'Copy Link' })
+    ).not.toBeInTheDocument();
+    expect(hooks.getCopyToken).not.toHaveBeenCalled();
+  });
+
+  it('disables Revoke Link while revocation is in progress', () => {
     hooks.revokeLoading = true;
     renderList();
-    await userEvent.click(
-      screen.getByRole('button', { name: `More Actions For ${activeLink.name}` })
-    );
-    expect(screen.getByRole('menuitem', { name: 'Revoke Link' })).toHaveAttribute(
-      'aria-disabled',
-      'true'
-    );
+    expect(screen.getByRole('button', { name: 'Revoke Link' })).toBeDisabled();
   });
 
   it('keeps revoked links viewable while hiding unavailable actions', async () => {
@@ -990,7 +1167,7 @@ describe('public inquiry link details and actions', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('uses a row-labelled mobile menu with concise actions', async () => {
+  it('keeps the first three actions direct on mobile and puts only Delete in the menu', async () => {
     const originalMatchMedia = window.matchMedia;
     window.matchMedia = vi.fn().mockImplementation((query: string) => ({
       matches: query.includes('max-width'),
@@ -1004,15 +1181,17 @@ describe('public inquiry link details and actions', () => {
     }));
     try {
       const user = userEvent.setup();
-      renderList();
+      renderList(true, true);
       expect(
         screen.getByRole('button', { name: `Copy Inquiry Link For ${activeLink.name}` })
       ).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Rename Link' })).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Revoke Link' })).toBeVisible();
       await user.click(screen.getByRole('button', { name: `More Actions For ${activeLink.name}` }));
       const menu = screen.getByRole('menu', { name: `More Actions For ${activeLink.name}` });
-      expect(within(menu).getByRole('menuitem', { name: 'Rename Link' })).toBeVisible();
-      expect(within(menu).getByRole('menuitem', { name: 'Revoke Link' })).toBeVisible();
-      expect(within(menu).queryByRole('menuitem', { name: 'Set Inquiry Form' })).not.toBeInTheDocument();
+      expect(within(menu).getAllByRole('menuitem')).toEqual([
+        within(menu).getByRole('menuitem', { name: `Delete ${activeLink.name}` }),
+      ]);
       expect(screen.queryByRole('dialog', { name: 'Set Inquiry Form' })).not.toBeInTheDocument();
     } finally {
       window.matchMedia = originalMatchMedia;

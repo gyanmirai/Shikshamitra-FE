@@ -26,7 +26,7 @@ it('allows leaving session setup while the initial options are loading', async (
   expect(screen.getByRole('button', { name: 'Close Session Setup' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
   await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-  expect(options.onClose).toHaveBeenCalledOnce();
+  await waitFor(() => expect(options.onClose).toHaveBeenCalledOnce());
 });
 
 vi.mock('src/components/toast', () => ({
@@ -37,7 +37,7 @@ vi.mock('./assessment-session-setup-fields', () => ({
   AssessmentSessionSetupFields: ({ formik, disabled }: any) => (
     <>
       <label htmlFor="session-test-name">
-        Session name
+        Slot Name
         <input id="session-test-name" {...formik.getFieldProps('name')} disabled={disabled} />
       </label>
       <button
@@ -151,13 +151,14 @@ it('submits one session with zero bookings even when preview proposes applicants
     { skipCount: 0, maxResultCount: 1 }
   );
   expect(options.onSubmit).toHaveBeenCalledWith(options.onPreview.mock.calls[0][0], 'fresh', []);
-  expect(options.onClose).toHaveBeenCalledOnce();
+  await waitFor(() => expect(options.onClose).toHaveBeenCalledOnce());
   expect(screen.queryByText('Applicant')).not.toBeInTheDocument();
 });
 it('does not preview or create invalid session details', async () => {
   const options = props();
   render(<AssessmentSessionSetupDrawer {...options} />);
   await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Slot Name' })).toHaveFocus());
   expect(options.onPreview).not.toHaveBeenCalled();
   expect(options.onSubmit).not.toHaveBeenCalled();
   expect(options.onClose).not.toHaveBeenCalled();
@@ -173,13 +174,13 @@ it.each([500, 408, 'FETCH_ERROR'])(
     render(<AssessmentSessionSetupDrawer {...options} />);
     await fillAndSubmit();
     expect(await screen.findByText('Response was not received')).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Session name' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'Slot Name' })).toBeDisabled();
     expect(options.onClose).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => expect(options.onSubmit).toHaveBeenCalledTimes(2));
     expect(options.onPreview).toHaveBeenCalledOnce();
     expect(options.onSubmit.mock.calls[1]).toEqual(options.onSubmit.mock.calls[0]);
-    expect(options.onClose).toHaveBeenCalledOnce();
+    await waitFor(() => expect(options.onClose).toHaveBeenCalledOnce());
   }
 );
 it('allows correcting rejected input and gets a fresh fingerprint after a definitive conflict', async () => {
@@ -194,7 +195,7 @@ it('allows correcting rejected input and gets a fresh fingerprint after a defini
   render(<AssessmentSessionSetupDrawer {...options} />);
   await fillAndSubmit();
   await screen.findByText('Room availability changed');
-  const name = screen.getByRole('textbox', { name: 'Session name' });
+  const name = screen.getByRole('textbox', { name: 'Slot Name' });
   expect(name).toBeEnabled();
   await userEvent.clear(name);
   await userEvent.type(name, 'Revised exam');
@@ -213,8 +214,8 @@ it('retains the form on preview failure and checks availability again on Submit'
   render(<AssessmentSessionSetupDrawer {...options} />);
   await fillAndSubmit();
   await screen.findByText('Institute room is occupied');
-  expect(screen.getByRole('textbox', { name: 'Session name' })).toHaveValue('Entrance exam');
-  expect(screen.getByRole('textbox', { name: 'Session name' })).toBeEnabled();
+  expect(screen.getByRole('textbox', { name: 'Slot Name' })).toHaveValue('Entrance exam');
+  expect(screen.getByRole('textbox', { name: 'Slot Name' })).toBeEnabled();
   expect(options.onSubmit).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
   await waitFor(() => expect(options.onSubmit).toHaveBeenCalledOnce());
@@ -234,7 +235,7 @@ it('saves existing arrangements and version without previewing or booking studen
   );
   expect(options.onPreview).not.toHaveBeenCalled();
   expect(options.onSubmit).not.toHaveBeenCalled();
-  expect(options.onClose).toHaveBeenCalledOnce();
+  await waitFor(() => expect(options.onClose).toHaveBeenCalledOnce());
 });
 it('preserves the draft while resources and live permissions block Submit', async () => {
   const options = props();
@@ -243,8 +244,8 @@ it('preserves the draft while resources and live permissions block Submit', asyn
   view.rerender(<AssessmentSessionSetupDrawer {...options} resourcesError="Rooms unavailable" />);
   expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
   view.rerender(<AssessmentSessionSetupDrawer {...options} readOnly />);
-  expect(screen.getByRole('textbox', { name: 'Session name' })).toHaveValue('Entrance exam');
-  expect(screen.getByRole('textbox', { name: 'Session name' })).toBeDisabled();
+  expect(screen.getByRole('textbox', { name: 'Slot Name' })).toHaveValue('Entrance exam');
+  expect(screen.getByRole('textbox', { name: 'Slot Name' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
   expect(options.onPreview).not.toHaveBeenCalled();
   expect(options.onSubmit).not.toHaveBeenCalled();
@@ -256,7 +257,7 @@ it('requires discard confirmation before closing an edited session', async () =>
   await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   expect(options.onClose).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
-  expect(options.onClose).toHaveBeenCalledOnce();
+  await waitFor(() => expect(options.onClose).toHaveBeenCalledOnce());
 });
 it('does not confirm when permission is revoked while availability is loading', async () => {
   const options = props();
@@ -276,5 +277,5 @@ it('does not confirm when permission is revoked while availability is loading', 
   });
   expect(options.onSubmit).not.toHaveBeenCalled();
   expect(options.onClose).not.toHaveBeenCalled();
-  expect(screen.getByRole('textbox', { name: 'Session name' })).toHaveValue('Entrance exam');
+  expect(screen.getByRole('textbox', { name: 'Slot Name' })).toHaveValue('Entrance exam');
 });

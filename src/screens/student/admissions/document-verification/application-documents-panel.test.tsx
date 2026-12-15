@@ -16,6 +16,31 @@ vi.hoisted(() => {
   process.env.NEXT_PUBLIC_API_URL = 'http://localhost:5000';
 });
 vi.mock('src/routes/hooks', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
+it('offers preparation for a server-eligible reminder in the active document checklist', async () => {
+  mswServer.use(
+    http.get(documentStagePath, () => HttpResponse.json(documentSummary)),
+    http.get(
+      '*/api/student/enrollment/admissions/applications/application-1/family-notifications',
+      () =>
+        HttpResponse.json({
+          data: {
+            canPrepareDecision: false,
+            canPrepareDocumentReminder: true,
+            documentReminderRecipient: 'Robin Parent',
+          },
+        })
+    )
+  );
+  renderDocumentUi(
+    <ApplicationDocumentsPanel applicationId="application-1" stage={documentStage} layout="table" />,
+    ['View', 'Students.Admissions.Applications.View']
+  );
+
+  expect(await screen.findByRole('button', { name: 'Prepare Document Reminder' })).toBeEnabled();
+  expect(screen.getByRole('table', { name: 'Document Requirements table' })).toBeVisible();
+});
+
 describe('applicant document checklist interactions', { timeout: 15000 }, () => {
   it('shows skeletons inside the checklist columns on the first request', async () => {
     let finish!: () => void;
@@ -38,18 +63,55 @@ describe('applicant document checklist interactions', { timeout: 15000 }, () => 
       expect(table.getAllByRole('columnheader').map((header) => header.textContent?.trim())).toEqual([
         'Document Name',
         'Format',
+        'Physical Copy',
         'Status',
         'Actions',
       ]);
       const [, firstBodyRow] = table.getAllByRole('row');
-      expect(within(firstBodyRow).getAllByRole('cell')).toHaveLength(4);
-      expect(firstBodyRow.querySelectorAll('.MuiSkeleton-root')).toHaveLength(4);
+      expect(within(firstBodyRow).getAllByRole('cell')).toHaveLength(5);
+      expect(firstBodyRow.querySelectorAll('.MuiSkeleton-root')).toHaveLength(5);
       expect(table.queryByText('No Applicable Document Requirements.')).not.toBeInTheDocument();
     } finally {
       finish();
     }
     expect(await screen.findByRole('row', { name: /Birth certificate/ })).toBeVisible();
     expect(screen.queryByRole('status', { name: 'Loading Document Checklist' })).not.toBeInTheDocument();
+  });
+
+  it.each([1, 2])('refreshes documents from the applicant header in stage status %s', async (status) => {
+    let reads = 0;
+    mswServer.use(
+      http.get(documentStagePath, () => {
+        reads += 1;
+        return HttpResponse.json(documentSummary);
+      })
+    );
+    const header = document.body.appendChild(document.createElement('div'));
+    try {
+      renderDocumentUi(
+        <ApplicationDocumentsPanel
+          applicationId="application-1"
+          stage={{ ...documentStage, status }}
+          historical={status === 2}
+          layout="table"
+          showStageTitle={false}
+          headerActions={header}
+        />
+      );
+
+      const row = await screen.findByRole('row', { name: /Birth certificate/ });
+      const refresh = within(header).getByRole('button', { name: 'Refresh documents' });
+      expect(screen.queryByRole('button', { name: 'Refresh' })).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Document verification help')).not.toBeInTheDocument();
+      await userEvent.click(refresh);
+      await waitFor(() => expect(reads).toBe(2));
+      await waitFor(() =>
+        expect(within(header).getByRole('button', { name: 'Refresh documents' })).toBeEnabled()
+      );
+      expect(screen.getByRole('row', { name: /Birth certificate/ })).toBe(row);
+    } finally {
+      header.remove();
+    }
   });
 
   it.each([false, true])('scopes manual refresh feedback to its button (request failed: %s)', async (fails) => {
@@ -90,7 +152,7 @@ describe('applicant document checklist interactions', { timeout: 15000 }, () => 
     else expect(screen.getByRole('row', { name: /Birth certificate/ })).toBe(row);
   });
 
-  it.each(['Upload Document', 'Upload Replacement'])(
+  it.each(['Upload document', 'Upload replacement'])(
     'keeps loading on the %s submit and retains the row on the resulting checklist refresh',
     async (label) => {
       let finishUpload!: () => void;
@@ -101,7 +163,7 @@ describe('applicant document checklist interactions', { timeout: 15000 }, () => 
       const pendingRefresh = new Promise<void>((resolve) => {
         finishRefresh = resolve;
       });
-      const summary = label === 'Upload Replacement'
+      const summary = label === 'Upload replacement'
         ? { ...documentSummary, requirements: [{ ...documentSummary.requirements[0], evidence: [documentEvidence] }] }
         : documentSummary;
       let reads = 0;
@@ -184,14 +246,13 @@ describe('applicant document checklist interactions', { timeout: 15000 }, () => 
         />
       );
       await screen.findByText('Accepted');
-      const button = screen.getByRole('button', { name: 'Continue Admission' });
+      const button = screen.getByRole('button', { name: 'Continue' });
       if (ready) {
         expect(button).toBeEnabled();
         await userEvent.click(button);
         expect(onComplete).toHaveBeenCalledOnce();
       } else {
         expect(button).toBeDisabled();
-        await userEvent.hover(screen.getByRole('button', { name: 'Document verification help' }));
         expect(await screen.findByText(blocker)).toBeVisible();
         expect(onComplete).not.toHaveBeenCalled();
       }
@@ -328,7 +389,7 @@ describe('applicant document checklist interactions', { timeout: 15000 }, () => 
       />
     );
     expect(await screen.findByText('Birth certificate is required.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Continue Admission' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Upload Document' }));
     const dialog = within(screen.getByRole('dialog'));
     fireEvent.change(dialog.getByRole('group', { name: 'Document' }).querySelector('input')!, {
@@ -339,9 +400,9 @@ describe('applicant document checklist interactions', { timeout: 15000 }, () => 
     expect(uploadName).toBe('birth.pdf');
     expect(uploadStamp).toBe('application-stamp');
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Continue Admission' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Continue Admission' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(complete).toHaveBeenCalledOnce();
   });
 

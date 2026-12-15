@@ -19,6 +19,7 @@ vi.mock('src/redux/userScope/userScopeApi', () => ({
   useGetUserScopeHierarchyQuery: () => state.scope,
 }));
 vi.mock('src/redux/board/boardApi', () => ({
+  useGetAcademicHierarchyQuery: () => ({}),
   useGetBoardsQuery: () => ({
     currentData: {
       items: [

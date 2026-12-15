@@ -8,7 +8,7 @@ import * as Yup from 'yup';
 import { normalizeAssessmentDateTime } from './assessment-date-time';
 
 export const assessmentSessionSchema = Yup.object({
-  name: Yup.string().trim().required('Session name is required').max(128),
+  name: Yup.string().trim().required('Slot name is required').max(128),
   location: Yup.string().trim().required('Location is required').max(256),
   startsAt: Yup.string()
     .required('Start date and time are required')

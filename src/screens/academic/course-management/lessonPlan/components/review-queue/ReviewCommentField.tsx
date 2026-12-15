@@ -8,15 +8,17 @@ export const REVIEW_COMMENT_MAX_LENGTH = 1024;
 type Props = {
   value: string;
   errorMessage?: string;
+  required?: boolean;
   onChange: (value: string) => void;
   onBlur: () => void;
 };
 
-export function ReviewCommentField({ value, errorMessage, onChange, onBlur }: Props) {
+export function ReviewCommentField({ value, errorMessage, required, onChange, onBlur }: Props) {
   return (
     <ShakingTextField error={Boolean(errorMessage)}>
       <TextField
-        label="Review Remarks / Comments"
+        label="Review remarks"
+        required={required}
         multiline
         rows={3}
         fullWidth

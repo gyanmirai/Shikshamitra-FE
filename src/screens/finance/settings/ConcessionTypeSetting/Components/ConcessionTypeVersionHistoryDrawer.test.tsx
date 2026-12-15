@@ -22,7 +22,6 @@ const props = {
   concessionTypeId: 'type-1',
   concessionTypeName: 'Sibling Discount',
   onClose: vi.fn(),
-  onBackToDetails: vi.fn(),
 };
 const items = [
   {
@@ -75,8 +74,7 @@ describe('Concession Type version history', () => {
     fireEvent.click(screen.getByRole('button', { name: 'View version 1' }));
     expect(screen.getByText('Initial concession type record.')).toBeVisible();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Back to details' }));
-    expect(props.onBackToDetails).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('button', { name: 'Back to details' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Close Concession Type Version History' }));
     expect(props.onClose).toHaveBeenCalledOnce();
   });

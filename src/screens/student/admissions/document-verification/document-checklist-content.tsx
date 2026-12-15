@@ -20,7 +20,9 @@ export function DocumentChecklistContent({
   readOnly,
   onAction,
   onView,
+  onRecordPhysicalReceipt,
   layout = 'cards',
+  showStageGuidance = true,
 }: {
   summary: ApplicationDocumentVerification;
   permissions: ReturnType<typeof useDocumentPermissions>;
@@ -28,7 +30,9 @@ export function DocumentChecklistContent({
   readOnly: boolean;
   onAction: (action: DocumentAction, requirement: AdmissionDocumentRequirement) => void;
   onView?: (requirement: AdmissionDocumentRequirement) => void;
+  onRecordPhysicalReceipt?: (requirement: AdmissionDocumentRequirement) => void;
   layout?: 'cards' | 'table';
+  showStageGuidance?: boolean;
 }) {
   const [showNotApplicable, setShowNotApplicable] = useState(false);
   const notApplicable = summary.requirements.filter((item) => item.status === 'notRequired');
@@ -53,7 +57,7 @@ export function DocumentChecklistContent({
           />
         </Stack>
       )}
-      {layout !== 'table' && !readOnly && summary.blockers.length > 0 && (
+      {showStageGuidance && !readOnly && summary.blockers.length > 0 && (
         <StudentFeedback notificationKey="STU-0312" presentation="inline" severity="info">
           <Stack spacing={0.5}>
             {summary.blockers.map((blocker) => (
@@ -61,21 +65,10 @@ export function DocumentChecklistContent({
                 {blocker}
               </Typography>
             ))}
-            {summary.canComplete && (
-              <Typography variant="body2">
-                Your workflow allows continuation. Complete these pending documents in Student
-                Onboarding before activation.
-              </Typography>
-            )}
           </Stack>
         </StudentFeedback>
       )}
-      {layout !== 'table' && !readOnly && summary.canComplete && summary.blockers.length === 0 && (
-        <StudentFeedback notificationKey="STU-0313" presentation="inline" severity="success">
-          Document requirements are complete. Continue to the next workflow step.
-        </StudentFeedback>
-      )}
-      {layout !== 'table' && summary.policy?.requireIndependentReview && (
+      {showStageGuidance && layout !== 'table' && summary.policy?.requireIndependentReview && (
         <Typography variant="body2" color="text.secondary">
           A different authorized reviewer must check evidence collected by staff.
         </Typography>
@@ -95,6 +88,7 @@ export function DocumentChecklistContent({
           readOnly={readOnly}
           onAction={onAction}
           onView={onView}
+          onRecordPhysicalReceipt={onRecordPhysicalReceipt}
         />
       ) : (
         visible.map((requirement) => (

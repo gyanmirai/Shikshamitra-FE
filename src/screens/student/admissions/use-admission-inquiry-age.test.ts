@@ -57,7 +57,7 @@ describe('Inquiry age feedback', () => {
     );
     expect(decorated).toEqual(
       expect.objectContaining({
-        helpTextDetails: expect.stringContaining('01/04/2026'),
+        helpTextDetails: expect.stringContaining('1 April 2026, the first day of the academic year'),
       })
     );
   });
@@ -84,7 +84,7 @@ describe('Inquiry age feedback', () => {
       useAdmissionInquiryAge({ sections, values: { BIRTH: '2022-01-01' }, context })
     );
     expect(result.current.withAgeHelp(field).helpTextDetails).toContain(
-      'As recorded. Age at academic year start'
+      'As recorded. The applicant is 4 years and 3 months old'
     );
     act(() => {
       vi.advanceTimersByTime(500);

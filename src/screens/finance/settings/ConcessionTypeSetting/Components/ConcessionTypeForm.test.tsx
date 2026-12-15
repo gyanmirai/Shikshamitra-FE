@@ -34,15 +34,17 @@ vi.mock('src/components/back-popup-check/BackPopUpCheck', () => ({
   BackPopUpChecked: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 vi.mock('src/components/customDialog', () => ({
+  default: ({ children, title }: { children: ReactNode; title: string }) => (
+    <div role="dialog" aria-label={title}>
+      {children}
+    </div>
+  ),
   DialogScrollContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock('src/components/shaking-text-field', () => ({
   default: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
-vi.mock('src/screens/finance/settings/components/DownstreamUsageWarning', () => ({
-  DownstreamUsageWarning: () => null,
-}));
 
 const onClose = vi.fn();
 const props = {
@@ -61,6 +63,49 @@ beforeEach(() => {
 });
 
 describe('Concession Type update loading', () => {
+  it.each([false, true])(
+    'submits the selected version choice (update existing: %s)',
+    async (updateExistingUses) => {
+      detailQuery.currentData = {
+        data: {
+          ...props.editData,
+          isUsedInDownstream: true,
+          eligibleDraftRequestCount: 0,
+          eligibleHistoricalRequestCount: 1,
+          concurrencyStamp: 'current',
+        },
+      };
+      detailQuery.isLoading = false;
+      detailQuery.isFetching = false;
+      render(
+        <ConcessionTypeForm {...props} editData={{ ...props.editData, isUsedInDownstream: true }} />
+      );
+      fireEvent.change(screen.getByLabelText('Description'), {
+        target: { value: 'Revised description' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      const future = await screen.findByRole('button', { name: 'Create version for future use' });
+      const existing = screen.getByRole('button', {
+        name: 'Create version and update existing uses',
+      });
+      expect(existing).toBeEnabled();
+      expect(mutations.save).not.toHaveBeenCalled();
+      if (updateExistingUses) {
+        fireEvent.change(screen.getByRole('textbox', { name: /reason for updating/i }), {
+          target: { value: 'Correct the draft label' },
+        });
+      }
+      fireEvent.click(updateExistingUses ? existing : future);
+      await waitFor(() =>
+        expect(mutations.save).toHaveBeenCalledWith(
+          expect.objectContaining({
+            body: expect.objectContaining({ updateExistingUses }),
+          })
+        )
+      );
+    }
+  );
+
   it('filters type and document names while retaining description punctuation', async () => {
     render(<ConcessionTypeForm {...props} editData={null} />);
     const name = screen.getByRole('textbox', { name: 'Concession Type Name *' });

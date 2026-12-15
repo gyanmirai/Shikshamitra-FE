@@ -79,10 +79,9 @@ export function DocumentActionDialog({
             type="submit"
             size="small"
             variant="contained"
-            color={action === 'reject' ? 'error' : 'inherit'}
+            color="inherit"
             disabled={!canSubmit || formik.isSubmitting}
             loading={formik.isSubmitting}
-            loadingPosition="start"
             startIcon={
               <Iconify icon={action === 'reject' ? GlobalIcons.cancel : GlobalIcons.submit} />
             }

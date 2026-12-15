@@ -3,10 +3,10 @@ import { it, expect, describe } from 'vitest';
 import { getDirectRegistrationSchema } from './admission-direct-registration-dialog';
 
 describe('direct registration core policy', () => {
-  it('keeps historical email optional', async () => {
+  it('requires email for a new registration on a historical offering', async () => {
     await expect(
       getDirectRegistrationSchema().validateAt('guardianEmail', { guardianEmail: '' })
-    ).resolves.toBe('');
+    ).rejects.toThrow(/email is required/i);
   });
   it.each([
     ['applicantFirstName', 'First name is required.'],

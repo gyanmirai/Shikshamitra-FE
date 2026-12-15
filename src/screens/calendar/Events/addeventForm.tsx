@@ -49,7 +49,9 @@ import {
 import RecurringScheduleForm from './components/RecurringScheduleForm';
 import { getEventInitialValues } from './components/getEventInitialValues';
 import { eventAnnouncementValidationSchema } from './components/getValidationEventSchema';
-import { buildEventPayload, isMeetingEventTypeName } from './components/buildEventPayload';
+import { buildEventPayload, resolveMeetingEventType } from './components/buildEventPayload';
+
+import type { EventTypeOption } from './type';
 
 import type { IAddEventProps } from './type';
 
@@ -76,6 +78,7 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
   } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetEventTypeOptionsQuery,
+    params: { activeOnly: true },
   });
   const [createEvent, { isLoading: addEventTypeLoading }] = useQueryAndMutation({
     type: 'mutation',
@@ -108,9 +111,16 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
       resetState();
     }
   };
+  const typeOptions: EventTypeOption[] = eventTypeData?.items ?? [];
+  const defaultType = isEdit ? undefined : typeOptions.find((option) => option.isDefault);
+  const savedType = isEdit ? eventData?.eventType : undefined;
+  const selectableTypes =
+    savedType?.id && !typeOptions.some((option) => option.id === savedType.id)
+      ? [...typeOptions, savedType]
+      : typeOptions;
   const formikInitialValues = useMemo(
-    () => getEventInitialValues(eventData, currentYear),
-    [eventData, currentYear]
+    () => getEventInitialValues(eventData, currentYear, defaultType),
+    [eventData, currentYear, defaultType]
   );
   const formik = useFormik({
     initialValues: formikInitialValues,
@@ -160,7 +170,7 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
     },
   });
 
-  const isMeetingType = isMeetingEventTypeName(formik.values.typeName);
+  const isMeetingType = formik.values.isMeeting;
 
   return (
     <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
@@ -210,14 +220,19 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
                     <CustomSelect
                       label="Event Type *"
                       isLoading={isEventTypeDataLoading || isEventTypeDataFetching}
-                      options={eventTypeData?.items}
+                      options={selectableTypes}
                       value={formik.values.type}
                       onChange={(val) => {
-                        formik.setFieldValue('type', val);
-                        const selectedType = eventTypeData?.items.find(
-                          (item: any) => item.id === val
-                        );
-                        formik.setFieldValue('typeName', selectedType?.name || '');
+                        const selectedType = selectableTypes.find((option) => option.id === val);
+                        void formik.setValues({
+                          ...formik.values,
+                          type: String(val),
+                          typeName: selectedType?.name ?? '',
+                          isMeeting: resolveMeetingEventType(
+                            selectedType?.name,
+                            selectedType?.isMeeting
+                          ),
+                        });
                       }}
                       formControlProps={
                         {

@@ -28,14 +28,10 @@ export function BulkAdmissionConfigurationFields({
   const startsWithInquiry = values.entryMode !== 1;
   const feedback = (field: keyof BulkOfferingValues) => {
     const localError = touched[field] && errors[field];
-    const issue = fieldIssues[field];
+    const issue = fieldIssues[field]?.blocking ? fieldIssues[field] : undefined;
     return {
       error: Boolean(localError || issue?.blocking),
-      helperText: localError
-        ? String(localError)
-        : issue
-          ? `${issue.blocking ? '' : 'Before activation: '}${issue.message}`
-          : undefined,
+      helperText: localError ? String(localError) : issue?.message,
     };
   };
   const workflowFeedback = feedback('workflowDefinitionId');
@@ -47,7 +43,7 @@ export function BulkAdmissionConfigurationFields({
           <AdmissionDefinitionSelect
             label="Published Workflow"
             name="workflowDefinitionId"
-            required={values.isActive}
+            required
             valueId={values.workflowDefinitionId || null}
             fetchOptions={fetchWorkflows}
             onChange={(id) => change({ workflowDefinitionId: id ?? '' })}
@@ -70,7 +66,7 @@ export function BulkAdmissionConfigurationFields({
             <AdmissionDefinitionSelect
               label="Inquiry Form"
               name="inquiryFormDefinitionId"
-              required={values.isActive}
+              required
               valueId={values.inquiryFormDefinitionId || null}
               fetchOptions={fetchInquiryForms}
               onChange={(id) => change({ inquiryFormDefinitionId: id ?? '' })}

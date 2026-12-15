@@ -119,6 +119,16 @@ it('keeps the bulk action disabled when the entire field is locked', () => {
   expect(change).not.toHaveBeenCalled();
 });
 
+it('keeps selected values visible without a removal action when the field is disabled', () => {
+  render(
+    <CustomSelect label="Fields" multiple disabled value={['name']} onChange={vi.fn()} options={options} />
+  );
+
+  const field = screen.getByRole('combobox', { name: 'Fields' });
+  expect(within(field).getByText('Name')).toBeVisible();
+  expect(within(field).queryByRole('button', { name: 'Name' })).not.toBeInTheDocument();
+});
+
 it('preserves existing menus unless bulk selection is enabled in multiple mode', () => {
   const { rerender } = render(
     <CustomSelect label="Fields" multiple value={[]} onChange={vi.fn()} options={options} />

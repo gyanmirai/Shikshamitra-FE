@@ -56,7 +56,8 @@ export function getSettingSubjectTableActions(
 
     actions.push({
       id: 'delete',
-      label: `Delete ${subject.name}`,
+      label: 'Delete',
+      ariaLabel: `Delete ${subject.name}`,
       icon: GlobalIcons.delete,
       color: 'error.main',
       disabled,

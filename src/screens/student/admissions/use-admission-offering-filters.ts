@@ -6,13 +6,16 @@ import { useStudentSetupEmbedding } from 'src/screens/student/setup/embedding';
 import { readAcademicFilterIds } from 'src/utils/student-academic-filter-query';
 
 import { ADMISSION_OFFERING_PAGE_SIZES } from './admission-offering-model';
+import {
+  offeringColumnFilters,
+  serializeOfferingColumnFilters,
+} from './admission-offering-column-filters';
 
 export type AdmissionOfferingFilters = {
   admissionCycleId: string;
   campusId: string;
   boardId: string;
   mediumId: string;
-  stageId: string;
   standardId: string;
   isActive: string;
   availabilityStatus: string;
@@ -40,13 +43,14 @@ export function useAdmissionOfferingFilters() {
     campusId: searchParams.get('campus') ?? '',
     boardId: readAcademicFilterIds(searchParams.get('board'))[0] ?? '',
     mediumId: readAcademicFilterIds(searchParams.get('medium'))[0] ?? '',
-    stageId: embedded ? '' : (searchParams.get('stage') ?? ''),
     standardId: searchParams.get('standard') ?? '',
     isActive: searchParams.get('active') ?? '',
     availabilityStatus: searchParams.get('availability') ?? '',
     configurationStatus: searchParams.get('configuration') ?? '',
     search: searchParams.get('search') ?? '',
-    columnFilters: searchParams.get('filters') ?? '',
+    columnFilters: serializeOfferingColumnFilters(
+      offeringColumnFilters(searchParams.get('filters') ?? '')
+    ),
     sorting: searchParams.get('sort') ?? '',
     page: Math.max(Number(searchParams.get('page') ?? 1) - 1, 0),
     rowsPerPage: ADMISSION_OFFERING_PAGE_SIZES.includes(requestedPageSize) ? requestedPageSize : 10,
@@ -63,7 +67,6 @@ export function useAdmissionOfferingFilters() {
       campus: next.campusId,
       board: next.boardId,
       medium: next.mediumId,
-      stage: next.stageId,
       standard: next.standardId,
       active: next.isActive,
       availability: next.availabilityStatus,
@@ -88,7 +91,6 @@ export function useAdmissionOfferingFilters() {
       campusId: '',
       boardId: filters.boardId,
       mediumId: filters.mediumId,
-      stageId: '',
       standardId: '',
       isActive: '',
       availabilityStatus: '',

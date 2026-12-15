@@ -16,7 +16,7 @@ export default function SeatingPlanEmptyState({ isFiltered, onClearFilter }: Pro
       variant="outlined"
       startIcon={<Iconify icon="mdi:filter-remove-outline" />}
       onClick={onClearFilter}
-      sx={{ mt: 2, minHeight: 44 }}
+      sx={{ mt: 2 }}
     >
       Clear status filter
     </Button>
@@ -27,7 +27,7 @@ export default function SeatingPlanEmptyState({ isFiltered, onClearFilter }: Pro
       size="small"
       variant="contained"
       startIcon={<Iconify icon="mdi:calendar-edit-outline" />}
-      sx={{ mt: 2, minHeight: 44 }}
+      sx={{ mt: 2 }}
     >
       Open examination schedule
     </Button>

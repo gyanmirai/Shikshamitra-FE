@@ -1,11 +1,8 @@
 'use client';
 
-import PolicyFormSkeleton from './PolicyFormSkeleton';
-
 import type { RootState } from 'src/redux/store';
 
 import { useSelector } from 'react-redux';
-import { varAlpha } from 'src/theme/styles';
 import { Label } from 'src/components/label';
 import { alpha } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';
@@ -14,8 +11,10 @@ import { Scrollbar } from 'src/components/scrollbar';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { financePermissions } from 'src/constants/finance-menu';
-import { Box, Alert, Stack, Drawer, Button, Typography, CircularProgress } from '@mui/material';
+import { Box, Alert, Stack, Drawer, Button } from '@mui/material';
 
+import { PolicyVersionReview } from './PolicyVersionReview';
+import PolicyFormSkeleton from './PolicyFormSkeleton';
 import FinancePolicyDrawerHeader from './FinancePolicyDrawerHeader';
 import ProrationFooterActions from './proration/ProrationFooterActions';
 import { useProrationPolicyForm } from '../hooks/useProrationPolicyForm';
@@ -33,6 +32,7 @@ interface ProrationPolicyDrawerProps {
   onClose: () => void;
   editData?: IFinancePolicyRow | null;
   academicYearId?: string;
+  nested?: boolean;
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -49,8 +49,10 @@ function ProrationPolicyDrawerSession({
   onClose,
   editData,
   academicYearId = '',
+  nested = false,
 }: ProrationPolicyDrawerProps) {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
+  const isEditing = Boolean(editData?.id);
 
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canActivate = hasGrantedPermission(
@@ -62,19 +64,23 @@ function ProrationPolicyDrawerSession({
     formik,
     prerequisites = [],
     refreshPrerequisites,
+    feeHeads,
     isSaving,
     isLoading,
     isFeeHeadsError,
     activeEdit,
-    otherDefaultPolicyName,
+    automaticallyDefault,
     unsavedChangesDialog,
     handleCloseAttempt,
     handleCustomSubmit,
+    versionReview,
+    cancelVersionReview,
   } = useProrationPolicyForm({ open, onClose, editData, academicYearId });
 
   const isPrerequisiteBlocked = prerequisites.length > 0;
   const formRef = useRef<HTMLFormElement>(null);
-  const busy = isSaving || isLoading || formik.isSubmitting;
+  const isSubmitting = isSaving || formik.isSubmitting;
+  const busy = isSubmitting || isLoading;
   useProrationValidationFocus(formik, formRef);
 
   const handleSubmit = useCallback(
@@ -86,7 +92,7 @@ function ProrationPolicyDrawerSession({
   );
 
   const close = () => {
-    if (!busy) handleCloseAttempt();
+    if (!isSubmitting) handleCloseAttempt();
   };
 
   if (!open) return null;
@@ -95,6 +101,7 @@ function ProrationPolicyDrawerSession({
     <Drawer
       anchor="right"
       open={open}
+      sx={nested ? { zIndex: 'modal' } : undefined}
       onClose={close}
       slotProps={{
         backdrop: {
@@ -120,7 +127,7 @@ function ProrationPolicyDrawerSession({
       <Box
         component="form"
         ref={formRef}
-        aria-label={editData ? 'Edit Proration Policy' : 'Create Proration Policy'}
+        aria-label={isEditing ? 'Edit Proration Policy' : 'Create Proration Policy'}
         aria-busy={busy}
         noValidate
         onSubmit={handleSubmit}
@@ -134,12 +141,12 @@ function ProrationPolicyDrawerSession({
       >
         <FinancePolicyDrawerHeader
           description={`Configure admission and early withdrawal rules per fee head · ${editData?.academicYearName || currentYear?.name || 'Current academic year'}. Existing recorded dues and receipts keep their amounts.`}
-          title={editData ? 'Edit Proration Policy' : 'Create Proration Policy'}
+          title={isEditing ? 'Edit Proration Policy' : 'Create Proration Policy'}
           titleId="proration-policy-title"
 
           descriptionDisplay="tooltip"
           onClose={close}
-          disabled={busy}
+          disabled={isSubmitting}
           badges={
             <>
               <Label color={formik.values.status === 'Active' ? 'success' : 'warning'}>
@@ -157,14 +164,13 @@ function ProrationPolicyDrawerSession({
             flex: 1,
             minHeight: 0,
             overflow: 'hidden',
-            position: 'relative',
             bgcolor: 'background.neutral',
           }}
         >
           <Box
             component="fieldset"
             disabled={busy}
-            inert={isSaving || formik.isSubmitting}
+            inert={isSubmitting}
             sx={{ display: 'flex', flex: 1, minWidth: 0, minHeight: 0, border: 0, p: 0, m: 0 }}
           >
             {/* Scrollable Form */}
@@ -178,7 +184,7 @@ function ProrationPolicyDrawerSession({
                   flex: isPrerequisiteBlocked ? 1 : undefined,
                 }}
               >
-                {isLoading && !isSaving && !formik.isSubmitting ? (
+                {isLoading && !isSubmitting ? (
                   <PolicyFormSkeleton
                     policy="proration"
                     activeEdit={activeEdit}
@@ -204,50 +210,39 @@ function ProrationPolicyDrawerSession({
                       formik={formik}
                       activeEdit={activeEdit}
                       canActivate={canActivate}
-                      otherDefaultPolicyName={otherDefaultPolicyName}
+                      automaticallyDefault={automaticallyDefault}
                     />
 
                     {/* Card 2 — Fee Head Configuration */}
                     {(!isFeeHeadsError || formik.values.feeHeadRules.length > 0) && (
-                      <ProrationFeeHeadsSection formik={formik} />
+                      <ProrationFeeHeadsSection
+                        formik={formik}
+                        feeHeads={feeHeads}
+                        disabled={busy}
+                      />
                     )}
                   </>
                 )}
               </Stack>
             </Scrollbar>
           </Box>
-          {(isSaving || formik.isSubmitting) && (
-            <Stack
-              role="status"
-              aria-live="polite"
-              alignItems="center"
-              justifyContent="center"
-              spacing={1.5}
-              sx={{
-                position: 'absolute',
-                inset: 0,
-                zIndex: 1,
-                bgcolor: (theme) => varAlpha(theme.vars.palette.background.paperChannel, 0.72),
-              }}
-            >
-              <CircularProgress size={28} />
-              <Typography variant="body2">Saving policy…</Typography>
-            </Stack>
-          )}
         </Box>
 
         {/* ── Sticky Footer ────────────────────────────────────────────────── */}
         <ProrationFooterActions
-          isSaving={busy}
-          disabled={isFeeHeadsError || isPrerequisiteBlocked}
+          isSaving={isSubmitting}
+          disabled={isLoading || isFeeHeadsError || isPrerequisiteBlocked}
           onCancel={close}
-          isEditing={Boolean(editData?.id)}
+          isEditing={isEditing}
         />
 
         {/* ── Unsaved Changes Dialog ──────────────────────────────────────── */}
+        {versionReview && (
+          <PolicyVersionReview request={versionReview} onCancel={cancelVersionReview} />
+        )}
         <ConfirmDialog
           open={unsavedChangesDialog.value}
-          icon="warning"
+          icon={null}
           onClose={unsavedChangesDialog.onFalse}
           title="Discard Unsaved Changes?"
           content="Your changes to this proration policy will be lost."

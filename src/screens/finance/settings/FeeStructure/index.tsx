@@ -33,6 +33,19 @@ export default function FeeStructure() {
     type: 'mutation',
     currentQueryAndMutation: useGenerateFeeStructureMutation,
   });
+  const canCreate = hasGrantedPermission(
+    permissions,
+    financePermissions.fees.settings.feeStructureActions.create
+  );
+  const prepareWorkspaces = async () => {
+    if (!currentYear?.id || isLoading) return;
+    try {
+      await generate({ academicYearId: currentYear.id }).unwrap();
+      shikshaMitraToast.success({ message: 'Board and medium workspaces are ready.' });
+    } catch {
+      /* Shared mutation hook displays the server error. */
+    }
+  };
   const close = () => {
     setSelected(null);
     setIsViewOnly(false);
@@ -63,25 +76,14 @@ export default function FeeStructure() {
           { name: 'Fee Structure' },
         ]}
         action={
-          !selected &&
-          hasGrantedPermission(
-            permissions,
-            financePermissions.fees.settings.feeStructureActions.create
-          ) && (
+          !selected && canCreate && (
             <LoadingButton
               size="small"
               variant="contained"
               loading={isLoading}
               disabled={!currentYear?.id}
               startIcon={<Iconify icon={GlobalIcons.refresh} />}
-              onClick={async () => {
-                try {
-                  await generate({ academicYearId: currentYear.id }).unwrap();
-                  shikshaMitraToast.success({ message: 'Board and medium workspaces are ready.' });
-                } catch {
-                  /* Shared mutation hook displays the server error. */
-                }
-              }}
+              onClick={prepareWorkspaces}
             >
               Refresh academic workspaces
             </LoadingButton>
@@ -95,6 +97,20 @@ export default function FeeStructure() {
           setEditData={setSelected}
           onEdit={openEdit}
           onView={openView}
+          emptyAction={
+            canCreate && currentYear?.id ? (
+              <LoadingButton
+                type="button"
+                size="small"
+                variant="contained"
+                loading={isLoading}
+                startIcon={<Iconify icon={GlobalIcons.addIcon} />}
+                onClick={prepareWorkspaces}
+              >
+                Fee Structure
+              </LoadingButton>
+            ) : undefined
+          }
         />
       )}
       {selected && (

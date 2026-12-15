@@ -3,14 +3,14 @@
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import CancelButton from 'src/components/cancel-button';
 import CustomTooltip from 'src/components/custom-tooltip';
+import { Box, Button, DialogActions } from '@mui/material';
 import { LoadingButton } from 'src/components/loading-button';
-import { FormBusyRegion } from 'src/components/form-busy-region';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import { Box, Stack, Alert, Button, Skeleton, Typography, DialogActions } from '@mui/material';
 import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 
-import { AdmissionInquiryFamilyReview } from '../admission-inquiry-family-review';
+import { InquiryFamilyConfirmationBody } from './inquiry-family-confirmation-body';
 import { inquiryFamilyConfirmationVisible } from './inquiry-family-confirmation-model';
 import {
   useInquiryFamilyConfirmation,
@@ -68,16 +68,20 @@ function InquiryFamilyConfirmationContent(props: InquiryFamilyConfirmationProps)
         <CustomDialog
           open
           title={fromList ? 'Check Parent Details' : 'Confirm Siblings'}
+          titleStatus={
+            fromList && state.linked ? <Label color="success">Siblings linked</Label> : undefined
+          }
           maxWidth="xs"
           titleInfo={
             fromList
-              ? 'Review the parent and children in this family.'
+              ? 'Review saved parent contacts and the inquiries in the family.'
               : 'Review the family before linking.'
           }
           titleInfoPlacement="right"
           handleClose={state.requestClose}
           guardUnsavedChanges={false}
           disableClose={state.saving}
+          hasForm={canAddSibling}
           hasUnsavedChanges={state.hasUnsavedSelection}
           formProps={{
             noValidate: true,
@@ -89,75 +93,32 @@ function InquiryFamilyConfirmationContent(props: InquiryFamilyConfirmationProps)
           }}
         >
           <DialogScrollContent>
-            <FormBusyRegion busy={state.saving} label="Confirming Sibling Family…">
-              <Stack spacing={2}>
-                {state.loading ? (
-                  <Stack spacing={2} role="status" aria-label="Loading Family Matches">
-                    <Skeleton variant="rounded" height={56} />
-                    <Skeleton variant="rounded" height={56} />
-                  </Stack>
-                ) : state.candidates.length ? (
-                  <AdmissionInquiryFamilyReview
-                    families={state.families}
-                    selectedFamily={state.selectedFamily}
-                    guardianPhone={state.reviewInput?.guardianPhone ?? ''}
-                    guardianEmail={state.reviewInput?.guardianEmail ?? undefined}
-                    disabled={fromList ? state.saving || state.needsTargetRefresh : locked}
-                    error={
-                      formik.touched.family || formik.submitCount ? formik.errors.family : undefined
-                    }
-                    onSelect={(familyId) => formik.setFieldValue('family', familyId)}
-                    currentChild={fromList ? state.target : undefined}
-                    linked={fromList && state.linked}
-                  />
-                ) : (
-                  !state.requestError && (
-                    <Typography variant="body2" color="text.secondary">
-                      {fromList
-                        ? 'No other children are available to review for this inquiry.'
-                        : 'No available family matches were found. Edit the parent contact details or reload matches.'}
-                    </Typography>
-                  )
-                )}
-                {state.staleTarget && (
-                  <Alert severity="warning">
-                    This inquiry changed. Reload matches and select the family again.
-                  </Alert>
-                )}
-                {!state.loading && state.entryReason && (
-                  <Alert severity="warning">{state.entryReason}</Alert>
-                )}
-                {state.requestError && state.requestError !== state.entryReason && (
-                  <Alert severity="error">{state.requestError}</Alert>
-                )}
-                {!state.loading &&
-                  (state.requestError || state.staleTarget || !state.candidates.length) && (
-                    <Button
-                      type="button"
-                      size="small"
-                      variant="text"
-                      startIcon={<Iconify icon={GlobalIcons.refresh} width={18} />}
-                      disabled={state.saving || (!fromList && Boolean(state.entryReason))}
-                      onClick={state.reload}
-                      sx={{ alignSelf: 'flex-start' }}
-                    >
-                      Reload Matches
-                    </Button>
-                  )}
-              </Stack>
-            </FormBusyRegion>
+            <InquiryFamilyConfirmationBody
+              state={state}
+              fromList={fromList}
+              readOnly={!canAddSibling}
+              locked={locked}
+            />
           </DialogScrollContent>
           <DialogActions disableSpacing sx={{ flexWrap: 'wrap', gap: 1 }}>
-            <Button
-              type="button"
-              size="small"
-              variant="outlined"
-              startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}
-              disabled={state.saving}
-              onClick={state.requestClose}
-            >
-              {canAddSibling ? 'Cancel' : 'Close'}
-            </Button>
+            {canAddSibling || state.saving ? (
+              <Button
+                type="button"
+                size="small"
+                variant="outlined"
+                startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}
+                disabled={state.saving}
+                onClick={state.requestClose}
+              >
+                {canAddSibling ? 'Cancel' : 'Close'}
+              </Button>
+            ) : (
+              <CancelButton
+                buttonText="Close"
+                startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}
+                onClick={state.requestClose}
+              />
+            )}
             {canAddSibling && (
               <LoadingButton
                 type="submit"
@@ -168,7 +129,7 @@ function InquiryFamilyConfirmationContent(props: InquiryFamilyConfirmationProps)
                 loading={state.saving}
                 disabled={locked || !state.selectedFamily?.children.length}
               >
-                {fromList ? 'Add as Sibling' : 'Confirm siblings'}
+                {fromList ? 'Add as sibling' : 'Confirm siblings'}
               </LoadingButton>
             )}
           </DialogActions>

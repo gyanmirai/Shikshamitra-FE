@@ -50,7 +50,6 @@ const SubjectCreation = () => {
     archiveDialog,
     isDeleteLoading,
     isArchiveLoading,
-    isRestoreLoading,
     currentMedium,
     selectedSubject,
     setSelectedSubject,
@@ -68,19 +67,17 @@ const SubjectCreation = () => {
     { skip: !(currentMedium as any)?.id || !selectedSubject?.id || !usageDrawer.value }
   );
 
-  const handleRestoreSubject = async (subject: ISubject): Promise<boolean> => {
+  const handleRestoreSubject = async (subject: ISubject) => {
     try {
       await restoreSubject({
         academicMediumId: (currentMedium as any).id,
         id: subject.id,
       }).unwrap();
       shikshaMitraToast.success({ message: 'Subject restored successfully.' });
-      return true;
     } catch (error: any) {
       shikshaMitraToast.error({
         message: error?.data?.message || 'Failed to restore subject.',
       });
-      return false;
     }
   };
 
@@ -133,13 +130,6 @@ const SubjectCreation = () => {
         selectedSubject={selectedSubject}
         usageData={usageData}
         isLoading={isUsageFetching}
-        canArchive={canAdd}
-        isRestoring={isRestoreLoading}
-        onArchive={(subject) => {
-          setSelectedSubject(subject);
-          archiveDialog.onTrue();
-        }}
-        onRestore={handleRestoreSubject}
       />
 
       <SubjectDecisionDialogs archiveOpen={archiveDialog.value} deleteOpen={deleteSubjectDialog.value}

@@ -1,3 +1,5 @@
+import { Skeleton } from '@mui/material';
+import { GlobalIcons } from 'src/utils/icons';
 import { DetailGrid, DetailField, DetailSection } from 'src/screens/finance/components/detail-view';
 
 type StudentInformation = {
@@ -14,8 +16,10 @@ type StudentInformation = {
 
 export default function StudentInformationAccordion({
   student,
+  loading = false,
 }: {
   student: StudentInformation | null;
+  loading?: boolean;
 }) {
   const boardMedium =
     student?.boardName || student?.educationMediumName
@@ -32,21 +36,16 @@ export default function StudentInformationAccordion({
   return (
     <DetailSection
       title="Student Information"
-      icon="mdi:account-school-outline"
+      icon={GlobalIcons.assigned}
       helpText="Student identity and academic placement, including the assigned board and education medium."
-      sx={{
-        mb: 0.75,
-        p: 1.5,
-        '& .MuiIconButton-root': {
-          width: 28,
-          height: 28,
-          '@media (pointer: coarse)': { width: 44, height: 44 },
-        },
-      }}
     >
       <DetailGrid desktopColumns={6}>
         {fields.map((field) => (
-          <DetailField key={field.label} {...field} />
+          <DetailField
+            key={field.label}
+            label={field.label}
+            value={loading ? <Skeleton variant="text" width="65%" aria-hidden /> : field.value}
+          />
         ))}
       </DetailGrid>
     </DetailSection>

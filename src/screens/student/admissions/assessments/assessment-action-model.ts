@@ -43,6 +43,18 @@ export function latestAssessmentAttempt(assessment: ApplicationAssessment) {
     );
 }
 
+export function hasPendingRequiredAttendance(assessment: ApplicationAssessment) {
+  return (
+    assessment.policy?.attendanceRequired === true &&
+    latestAssessmentAttempt(assessment)?.attendance === 'pending'
+  );
+}
+
+export function savedAssessmentAttendance(assessment: ApplicationAssessment) {
+  const attendance = latestAssessmentAttempt(assessment)?.attendance;
+  return attendance === 'present' || attendance === 'absent' ? attendance : undefined;
+}
+
 export function canWaiveAssessment(assessment: ApplicationAssessment) {
   return (
     assessment.canWaive &&

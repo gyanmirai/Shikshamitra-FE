@@ -1,4 +1,5 @@
 import Button from '@mui/material/Button';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import IconButton from '@mui/material/IconButton';
 import { useBoolean } from 'src/hooks/use-boolean';
@@ -37,20 +38,22 @@ export function FormBuilderDeleteUnit({ name, unit, onDelete, open, onClose, hid
             This removes <strong>{name}</strong> and all its{' '}
             {unit === 'step' ? 'sections and fields' : 'fields'} from this draft.
             {unit === 'section' &&
-              ' In a step form, removing the last section of a step removes that step too.'}
+              ' A step is removed if it has no sections left.'}
           </>
         }
         action={
           <Button
+            type="button"
             size="small"
             variant="contained"
             color="error"
+            startIcon={<Iconify icon={GlobalIcons.delete} width={18} />}
             onClick={() => {
               close();
               onDelete();
             }}
           >
-            Delete {unit}
+            Delete
           </Button>
         }
       />

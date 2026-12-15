@@ -89,6 +89,8 @@ export default defineConfig({
           if (path === '/fixture/state') {
             if (req.method === 'POST') {
               started = 0;
+              months.clear();
+              months.set('run-1', '2026-09');
               approvalSettings = defaultSettings();
               sectionBatch = null;
               locked = false;

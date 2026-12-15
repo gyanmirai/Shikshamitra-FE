@@ -47,6 +47,7 @@ import { getAdmissionInquiryAccess } from '../inquiry-access';
 import { ADMISSION_DATE_FORMAT } from '../admission-date-formats';
 import { useAdmissionDraftGuard } from '../use-admission-draft-guard';
 import {
+  inquiryStatusColor,
   inquiryStatusLabel,
   INQUIRY_STATUS_OPTIONS,
   normalizeInquiryStatus,
@@ -63,21 +64,30 @@ import {
 export function InquiryFollowUpDialog({
   inquiry,
   onClose,
+  onStatusChanged,
 }: {
   inquiry: AdmissionInquiry | null;
   onClose: () => void;
+  onStatusChanged?: (inquiryId: string, status: InquiryFollowUpValues['status']) => void;
 }) {
   return inquiry ? (
-    <InquiryFollowUpContent key={inquiry.id} inquiry={inquiry} onClose={onClose} />
+    <InquiryFollowUpContent
+      key={inquiry.id}
+      inquiry={inquiry}
+      onClose={onClose}
+      onStatusChanged={onStatusChanged}
+    />
   ) : null;
 }
 
 function InquiryFollowUpContent({
   inquiry,
   onClose,
+  onStatusChanged,
 }: {
   inquiry: AdmissionInquiry;
   onClose: () => void;
+  onStatusChanged?: (inquiryId: string, status: InquiryFollowUpValues['status']) => void;
 }) {
   const [templateAnchor, setTemplateAnchor] = useState<HTMLButtonElement | null>(null);
   const [openedAt] = useState(() => Date.now());
@@ -146,7 +156,7 @@ function InquiryFollowUpContent({
       savingRef.current = true;
       setRequestError('');
       try {
-        await record({
+        const updated = await record({
           inquiryId: current.id,
           concurrencyStamp: state.concurrencyStamp,
           inquiryConcurrencyStamp: current.concurrencyStamp,
@@ -155,6 +165,10 @@ function InquiryFollowUpContent({
           reminderAt: inquiryReminderAt(values),
         }).unwrap();
         helpers.resetForm();
+        const savedStatus = updated.status ?? values.status;
+        if (normalizeInquiryStatus(current.status) !== savedStatus) {
+          onStatusChanged?.(current.id, savedStatus);
+        }
         shikshaMitraToast.success({ message: 'Follow-up saved.' });
         onClose();
       } catch (error) {
@@ -234,6 +248,7 @@ function InquiryFollowUpContent({
         open
         title="Follow-Up"
         titleInfo="Review contact history and record a note, reminder and follow-up status for this inquiry."
+        titleInfoPlacement="right"
         maxWidth="sm"
         hasForm={false}
         handleClose={close}
@@ -245,6 +260,7 @@ function InquiryFollowUpContent({
           <FormBusyRegion
             busy={busy}
             label={saving ? 'Saving Follow-Up' : 'Loading Follow-Up'}
+            showLabel={false}
             fillContent
             flattenFieldset
           >
@@ -503,6 +519,7 @@ function FollowUpNoteCard({ note }: { note: InquiryFollowUpNote }) {
     .map((part) => part[0])
     .join('')
     .toUpperCase();
+  const statusColor = note.status === null ? 'default' : inquiryStatusColor(note.status);
   return (
     <Stack
       component="article"
@@ -531,20 +548,13 @@ function FollowUpNoteCard({ note }: { note: InquiryFollowUpNote }) {
           mt: 1.5,
           flexShrink: 0,
           borderRadius: '50%',
-          bgcolor:
-            note.status === 2
-              ? 'success.main'
-              : note.status === 0
-                ? 'warning.main'
-                : 'text.disabled',
+          bgcolor: statusColor === 'default' ? 'text.disabled' : `${statusColor}.main`,
         }}
       />
       <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 1.5, flex: 1, minWidth: 0, width: 1 }}>
         <Stack spacing={1.25}>
           <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
-            <Label
-              color={note.status === 2 ? 'success' : note.status === 0 ? 'warning' : 'default'}
-            >
+            <Label color={statusColor}>
               {note.status === null ? 'Note' : inquiryStatusLabel(note.status)}
             </Label>
           </Stack>

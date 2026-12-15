@@ -31,6 +31,7 @@ const FeeStructureTable: React.FC<IFeeStructureTableProps> = ({
   onEdit,
   onToggle,
   onView,
+  emptyAction,
 }) => {
   const theme = useTheme();
   const [page, setPage] = useState(0);
@@ -176,6 +177,7 @@ const FeeStructureTable: React.FC<IFeeStructureTableProps> = ({
         page={page}
         rowsPerPage={pageSize}
         totalCount={feeStructureData?.totalCount ?? 0}
+        searchTerm={search}
         maxServerRowsPerPage={100}
         onServerPagination={(nextPage, size) => {
           setPage(nextPage - 1);
@@ -186,7 +188,8 @@ const FeeStructureTable: React.FC<IFeeStructureTableProps> = ({
           setPage(0);
         }}
         isLoading={isLoading || isFetching}
-        noDataText="No Fee Structure data found"
+        noDataText="No fee structure workspaces found."
+        emptyAction={isError ? undefined : emptyAction}
         columns={columns}
         data={tableData}
         searchFieldProps={{ placeholder: 'Search' }}

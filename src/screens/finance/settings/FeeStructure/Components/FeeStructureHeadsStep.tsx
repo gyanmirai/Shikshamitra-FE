@@ -1,4 +1,3 @@
-import { sanitizeFinanceName } from 'src/utils/finance-name';
 import type { FormikProps } from 'formik';
 import type { IColumn } from 'src/components/customizabaleTable/types';
 import type { FinancePrerequisite } from 'src/screens/finance/components/FinancePrerequisiteState';
@@ -14,17 +13,18 @@ import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useResponsive } from 'src/hooks/use-responsive';
 import { useId, useRef, useState, useEffect } from 'react';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import ShakingTextField from 'src/components/shaking-text-field';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { FormSectionCard } from 'src/components/form-section-card';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
+import { DetailField } from 'src/screens/finance/components/detail-view';
 import FinancePrerequisiteState from 'src/screens/finance/components/FinancePrerequisiteState';
 import { Box, Stack, Alert, Button, TextField, Typography, FormHelperText } from '@mui/material';
 
 import { structureMoney } from '../feeStructurePresentation';
 import FeeStructureHeadDialog from './FeeStructureHeadDialog';
-import { amountError, paymentTermError } from '../feeStructureModel';
+import { amountError, paymentTermError, feeStructureNameMaxLength } from '../feeStructureModel';
 
 interface Props {
   scope: { feeStructureMetadataId: string; standardId: string };
@@ -36,6 +36,7 @@ interface Props {
   formik: FormikProps<StructureCandidate>;
   settings: StructureSettings;
   tableId: string;
+  viewOnly?: boolean;
   writable: boolean;
   busy: boolean;
   locked: boolean;
@@ -69,6 +70,7 @@ export default function FeeStructureHeadsStep({
   formik,
   settings,
   tableId,
+  viewOnly = false,
   writable,
   busy,
   locked,
@@ -125,7 +127,11 @@ export default function FeeStructureHeadsStep({
       .reduce((sum, line) => sum + Math.round((line.amount ?? 0) * 100), 0) / 100;
   const nameInvalid = Boolean((touched.name || submitted || showNameError) && nameError);
   const addHeadDisabled =
-    busy || headsLoading || headsError || !settings.permissions.headsRead || prerequisites.length > 0;
+    busy ||
+    headsLoading ||
+    headsError ||
+    !settings.permissions.headsRead ||
+    prerequisites.length > 0;
   const feeHeadsErrorId = `${validationId}-fee-heads-error`;
   return (
     <Stack ref={formRef} spacing={2} sx={fillHeight ? { flex: 1, minHeight: 0 } : undefined}>
@@ -134,31 +140,47 @@ export default function FeeStructureHeadsStep({
         icon={GlobalIcons.notebook}
         titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
         sx={{ flexShrink: 0 }}
-        descriptionTooltip="Name this class's fee structure. The name identifies it when assigning fees to students."
+        descriptionTooltip={
+          viewOnly
+            ? 'Shows the saved name used to identify this structure when assigning fees to students.'
+            : "Name this class's fee structure. The name identifies it when assigning fees to students."
+        }
       >
-        <Box sx={{ width: 1, maxWidth: 560 }}>
-          <ShakingTextField error={nameInvalid}>
-            <TextField
-              name="name"
-              label="Structure name"
-              required
-              size="small"
-              fullWidth
-              disabled={!writable}
-              value={candidate.name}
-              onChange={(event) =>
-                onChange({
-                  ...candidate,
-                  name: capitalizeFirstLetter(sanitizeFinanceName(event.target.value)),
-                })
-              }
-              onBlur={() => onTouch('name')}
-              inputProps={{ maxLength: 256 }}
-              error={nameInvalid}
-              helperText={nameInvalid ? nameError : undefined}
-            />
-          </ShakingTextField>
-        </Box>
+        {viewOnly ? (
+          <DetailField label="Structure name" value={candidate.name} />
+        ) : (
+          <Box sx={{ width: 1, maxWidth: 560 }}>
+            <ShakingTextField error={nameInvalid}>
+              <TextField
+                name="name"
+                label="Structure name"
+                required
+                size="small"
+                fullWidth
+                disabled={!writable}
+                value={candidate.name}
+                onChange={(event) =>
+                  onChange({
+                    ...candidate,
+                    name: capitalizeFirstLetter(event.target.value),
+                  })
+                }
+                onBlur={() => onTouch('name')}
+                inputProps={{ maxLength: feeStructureNameMaxLength }}
+                error={nameInvalid}
+                helperText={
+                  nameInvalid
+                    ? nameError
+                    : !writable
+                      ? undefined
+                      : candidate.name.length > feeStructureNameMaxLength
+                        ? `Use at most ${feeStructureNameMaxLength} characters when renaming.`
+                        : `${candidate.name.length} / ${feeStructureNameMaxLength} characters`
+                }
+              />
+            </ShakingTextField>
+          </Box>
+        )}
       </FormSectionCard>
       <FormSectionCard
         descriptionTooltip="Annual amounts cover the attached payment term. The total includes optional heads; variable amounts are set during student assignment. This configuration total is not a student's amount due."
@@ -191,15 +213,14 @@ export default function FeeStructureHeadsStep({
         }
       >
         {feeHeadsError && (
-          <FormHelperText
+          <Alert
             id={feeHeadsErrorId}
-            error
+            severity="error"
             tabIndex={addHeadDisabled ? -1 : undefined}
             data-invalid={addHeadDisabled}
-            sx={{ m: 0 }}
           >
             {feeHeadsError}
-          </FormHelperText>
+          </Alert>
         )}
         {(!settings.permissions.headsRead || headsError) && (
           <Alert
@@ -261,9 +282,7 @@ export default function FeeStructureHeadsStep({
                   : undefined
               }
               noDataText={
-                writable
-                  ? 'No fee heads added.'
-                  : 'No fee heads are configured for this structure.'
+                writable ? 'No fee heads added.' : 'No fee heads are configured for this structure.'
               }
               columns={[
                 {
@@ -397,10 +416,9 @@ export default function FeeStructureHeadsStep({
                           ? row.paymentTermName || 'Attached payment frequency'
                           : 'Not selected'}
                       </Typography>
-                      {row.paymentTermVersionId && (
+                      {row.scheduleMode === 'Customized' && (
                         <Typography variant="caption" color="text.secondary">
-                          v{row.paymentTermVersionNumber ?? '?'}
-                          {row.scheduleMode === 'Customized' ? ' · Customized installments' : ''}
+                          Customized installments
                         </Typography>
                       )}
                       {row.termError && (
@@ -423,7 +441,7 @@ export default function FeeStructureHeadsStep({
                         width: 128,
                         minWidth: 128,
                         maxWidth: 128,
-                        align: 'center',
+                        align: 'left',
                         sticky: true,
                         stickyPosition: 'right',
                         isFilter: false,
@@ -434,7 +452,7 @@ export default function FeeStructureHeadsStep({
                             directActionLimit={2}
                             collapseOnOverflow={false}
                             moreLabel={`More actions for ${row.feeHeadName}`}
-                            sx={{ justifyContent: 'center' }}
+                            sx={{ justifyContent: 'flex-start', gap: 0.5 }}
                             actions={[
                               ...(writable
                                 ? [
@@ -514,7 +532,7 @@ export default function FeeStructureHeadsStep({
           }}
         />
       )}
-      <ConfirmDialog
+      <FinanceImpactDialog
         disableCancel={busy}
         open={!!removingLine}
         onClose={() => setRemovingLine(undefined)}
@@ -534,7 +552,7 @@ export default function FeeStructureHeadsStep({
               }
             }}
           >
-            Delete Fee Head
+            Delete
           </Button>
         }
       />

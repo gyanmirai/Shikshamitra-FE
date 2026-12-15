@@ -9,11 +9,18 @@ import type { AdjustmentApplySummary } from '../types/adjustmentApply.types';
 export default function AdjustmentSummaryCards({
   summary,
   adjustment,
+  isInstallmentReduction = false,
 }: {
   summary: AdjustmentApplySummary;
   adjustment?: AdjustmentRequest;
+  isInstallmentReduction?: boolean;
 }) {
-  const fields = [
+  const remarks = adjustment?.remarks || adjustment?.reason;
+  const fields = isInstallmentReduction ? [
+    { label: 'Pending before adjustment', value: summary.totalPendingFees },
+    { label: 'Adjustment amount', value: summary.totalAppliedAmount },
+    { label: 'Pending after adjustment', value: summary.totalPendingFees - summary.totalAppliedAmount },
+  ] : [
     { label: 'Adjustment balance', value: summary.approvedAdjustmentAmount },
     { label: 'Pending fees', value: summary.totalPendingFees },
     { label: 'Applicable adjustment', value: summary.totalAppliedAmount },
@@ -24,9 +31,11 @@ export default function AdjustmentSummaryCards({
       sx={{ containerType: 'inline-size', minWidth: 0 }}
       title="Adjustment Information"
       icon={GlobalIcons.notebook}
-      descriptionTooltip="The available request balance, current outstanding fees and the effect of the allocation being reviewed. Remaining adjustment may be applied in a later batch."
+      descriptionTooltip={isInstallmentReduction
+        ? 'The combined pending balance and adjustment for the selected installments.'
+        : 'The available request balance, current outstanding fees and the effect of the allocation being reviewed. Remaining adjustment may be applied in a later batch.'}
     >
-      <DetailGrid desktopColumns={4}>
+      <DetailGrid desktopColumns={isInstallmentReduction && !remarks ? 3 : 4}>
         {fields.map((field) => (
           <DetailField
             key={field.label}
@@ -34,11 +43,11 @@ export default function AdjustmentSummaryCards({
             value={formatNumber(field.value, 'INR', { fractionDigits: 2 })}
           />
         ))}
-        {(adjustment?.remarks || adjustment?.reason) && (
+        {remarks && (
           <DetailField
             label="Remarks"
-            value={adjustment.remarks || adjustment.reason}
-            fullWidth
+            value={remarks}
+            fullWidth={!isInstallmentReduction}
           />
         )}
       </DetailGrid>

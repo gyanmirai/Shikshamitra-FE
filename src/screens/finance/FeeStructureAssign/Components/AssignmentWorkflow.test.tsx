@@ -157,6 +157,8 @@ vi.mock('src/redux/finance/studentFeeAssignment', () => ({
   useAssignmentOptionalServiceRestartContextQuery: mocks.restartContext,
   useAssignmentOptionalServiceRestartPreviewMutation: () => [mocks.previewRestart, {}],
   useAssignmentOptionalServiceRestartMutation: () => [mocks.restart, {}],
+  usePreviewVariableFeeChangeMutation: () => [vi.fn(), {}],
+  useCommitVariableFeeChangeMutation: () => [vi.fn(), {}],
   assignmentError: () => 'Preview again',
   assignmentErrorCode: (error: any) => error?.data?.error?.code ?? '',
   useAssignmentCandidatesQuery: () => ({
@@ -187,6 +189,7 @@ vi.mock('src/redux/finance/studentFeeAssignment', () => ({
           },
         ],
       },
+      ...((mocks.candidateState.additional as any[]) ?? []),
     ],
   }),
   useAssignmentDetailsQuery: () => mocks.details(),
@@ -209,7 +212,8 @@ function mount(
   canOverride = false,
   editAssignedPolicies = false,
   canStop = false,
-  canAssign = true
+  canAssign = true,
+  canOverrideDates = false
 ) {
   const store = configureStore({
     reducer: (
@@ -219,11 +223,16 @@ function mount(
         },
         auth: {
           permissions: [
-            'View',
-            ...(canAssign ? ['Add'] : []),
-            ...(canOverride ? ['OverridePolicies'] : []),
-            ...(canStop ? ['StopOptionalService'] : []),
-          ].map((name) => ({ name: `Finance.Fees.StructureAssign.${name}`, isGranted: true })),
+            ...[
+              'View',
+              ...(canAssign ? ['Add'] : []),
+              ...(canOverride ? ['OverridePolicies'] : []),
+              ...(canStop ? ['StopOptionalService'] : []),
+            ].map((name) => ({ name: `Finance.Fees.StructureAssign.${name}`, isGranted: true })),
+            ...(canOverrideDates
+              ? [{ name: 'Finance.Policies.ProrationPolicy.OverrideChargePeriod', isGranted: true }]
+              : []),
+          ],
         },
         confirmPopup: { isChanges: false },
       }
@@ -287,6 +296,32 @@ it('opens the existing assignment when server context corrects a stale unassigne
   expect(mocks.commit).not.toHaveBeenCalled();
 });
 
+it('keeps the edit drawer actions visible while the context and saved assignment load', () => {
+  mocks.contextState = { isFetching: true };
+  const view = mount(
+    [{ studentId: 'one', studentName: 'Aarav', isFeeStructureAssigned: true }],
+    true,
+    true
+  );
+
+  expect(screen.getByRole('status', { name: 'Loading fee assignment' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Preview' })).toBeDisabled();
+
+  mocks.contextState = { data: [{ studentId: 'one', status: 'Assigned' }] };
+  mocks.details.mockReturnValue({ isFetching: true });
+  view.refresh();
+
+  expect(screen.getByRole('status', { name: 'Loading fee assignment' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Preview' })).toBeDisabled();
+
+  mocks.details.mockReturnValue({ data: { assignment: unpaidContext().assignedAssignment } });
+  view.refresh();
+
+  expect(screen.queryByRole('status', { name: 'Loading fee assignment' })).not.toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Assigned policy fields' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Preview' })).toBeEnabled();
+});
+
 it.each([
   {
     feeName: 'Transport',
@@ -345,6 +380,7 @@ it.each([
     ];
     mocks.details.mockReturnValue({
       data: {
+        structureEditBlocker: 'Payment has been recorded. Only policies can be edited.',
         assignment: {
           ...result(),
           heads,
@@ -385,12 +421,11 @@ it.each([
       true,
       true
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(await screen.findByRole('checkbox', { name: 'Activity' })).not.toBeChecked();
-    expect(screen.getByText('Monthly cutoff', { exact: true })).toBeVisible();
-    expect(
-      screen.getByText('₹ 10,000 × 46.875% → ₹ 4,688 (rounded up to a whole rupee)')
-    ).toBeVisible();
+    const tuition = within(screen.getByRole('region', { name: 'Tuition' }));
+    expect(tuition.getByText('Assigned amount').nextElementSibling).toHaveTextContent('₹ 4,688');
+    expect(tuition.queryByText('Monthly cutoff')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Payment has been recorded/)).not.toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Transport' })).toBeChecked();
     expect(screen.getByText('₹ 500')).toBeVisible();
     expect(screen.getByText('₹ 750')).toBeVisible();
@@ -402,7 +437,8 @@ it.each([
     ).not.toBeInTheDocument();
     const action = screen.getByRole('button', { name: `Cancel service for ${feeName}` });
     if (recorded) {
-      expect(screen.getByText('Cancellation recorded')).toBeVisible();
+      expect(screen.queryByText('Cancellation recorded')).not.toBeInTheDocument();
+      expect(screen.getByText('Cancellation effective date')).toBeVisible();
       expect(action).toBeDisabled();
       expect(screen.getByRole('button', { name: 'Enable service for Transport' })).toBeEnabled();
       fireEvent.click(action);
@@ -413,6 +449,9 @@ it.each([
     }
 
     fireEvent.click(action);
+    expect(
+      screen.getByRole('button', { name: `Cancel ${feeName} Service information` })
+    ).toBeVisible();
     const date = await screen.findByLabelText('Cancellation effective date');
     fireEvent.change(date, { target: { value: '2026-11-30' } });
     fireEvent.change(screen.getByRole('textbox', { name: /Reason for stopping service/ }), {
@@ -529,7 +568,6 @@ it('reviews a stopped service schedule before saving and requires a fresh previe
     true,
     true
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Enable service for Transport' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Preview monthly breakdown' }));
   expect(await screen.findByText('December 2026')).toBeVisible();
@@ -633,7 +671,6 @@ it.each([
       canStop,
       canAssign
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(await screen.findByText(restarted ? 'Scheduled' : 'Service stopped')).toBeVisible();
     expect(
       screen.queryByRole('button', { name: 'Enable service for Transport' })
@@ -643,7 +680,38 @@ it.each([
   }
 );
 
+it('prefills the class default and previews the replacement when staff change it', async () => {
+  const fees = {
+    revisionNumber: 1,
+    heads: [{ feeHeadId: 'tuition', feeHeadName: 'Tuition', isOptional: false }],
+    policies: [
+      { family: 'collection', policyId: 'collection', versionId: 'collection-v1', name: 'Collection', version: 1 },
+      { family: 'refund', policyId: 'refund', versionId: 'refund-v1', name: 'Refund', version: 1 },
+    ],
+  };
+  mocks.candidateState.data = [
+    { ...fees, id: 'default', name: 'Class fees', isClassDefault: true },
+    { ...fees, id: 'other', name: 'Other fees' },
+  ];
+  mount();
+
+  const structure = await screen.findByRole('combobox', { name: 'Fee structure' });
+  await waitFor(() => expect(structure).toHaveValue('default'));
+  expect(structure).toBeEnabled();
+  fireEvent.change(structure, { target: { value: 'other' } });
+  expect(structure).toHaveValue('other');
+  fireEvent.click(await screen.findByRole('button', { name: 'Preview' }));
+  await waitFor(() =>
+    expect(mocks.preview).toHaveBeenCalledWith(
+      expect.objectContaining({ standardFeeStructureId: 'other' })
+    )
+  );
+});
+
 it('prefills the admission selection without asking staff to choose the structure again', async () => {
+  mocks.candidateState.additional = [
+    { id: 'class-default', name: 'Class default fees', isClassDefault: true, heads: [], policies: [] },
+  ];
   mocks.contextState = {
     data: [
       {
@@ -668,7 +736,7 @@ it('prefills the admission selection without asking staff to choose the structur
   const proration = await screen.findByRole('heading', { name: 'Fee Proration' });
   expect(proration).toBeVisible();
   expect(screen.getByText('Student Applications')).toBeVisible();
-  expect(screen.getByText('Monthly school fees · v3')).toBeVisible();
+  expect(screen.getByText('Monthly school fees')).toBeVisible();
   fireEvent.click(await screen.findByRole('button', { name: 'Preview' }));
   await waitFor(() =>
     expect(mocks.preview).toHaveBeenCalledWith(
@@ -914,9 +982,9 @@ describe('assignment review and commit boundaries', () => {
     mount();
     await chooseStructure();
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
-    await screen.findByText('This preview has expired. Preview again before assigning fees.');
+    await screen.findByText('This preview has expired. Preview again before saving.');
     expect(screen.getByRole('button', { name: 'Assign fees' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Review and refresh' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to form' }));
     expect(await screen.findByRole('button', { name: 'Preview' })).toBeEnabled();
     expect(mocks.commit).not.toHaveBeenCalled();
   });
@@ -989,50 +1057,79 @@ describe('assignment review and commit boundaries', () => {
     await screen.findByText('Committed amount 12000');
   });
 
-  it('retrieves the saved result with the same token after a lost response and expiry', async () => {
-    const reviewedAt = Date.now();
+  it('shows a skeleton in the preview dialog until the server returns the totals', async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
     mocks.preview.mockImplementation(() => ({
-      unwrap: async () => ({
-        ...result(),
-        previewExpiresAt: new Date(reviewedAt + 20 * 60_000).toISOString(),
-      }),
+      unwrap: async () => {
+        await pending;
+        return result();
+      },
     }));
-    mocks.commit
-      .mockImplementationOnce(() => ({
-        unwrap: async () => {
-          throw new Error('Confirmation response was not received');
-        },
-      }))
-      .mockImplementationOnce(() => ({
-        unwrap: async () => ({
-          assignmentId: 'saved',
-          outcome: 'AlreadyAssigned',
-          assignment: result(),
-        }),
-      }));
     mount();
     await chooseStructure();
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Assign fees' }));
-    await screen.findByText(
-      'Assignment status could not be confirmed. Retry this review to safely retrieve any saved assignments.'
-    );
-    expect(screen.queryByText('Committed amount 12000')).not.toBeInTheDocument();
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(reviewedAt + 21 * 60_000);
-    try {
-      fireEvent.click(screen.getByRole('button', { name: 'Assign fees' }));
-      await screen.findByText('Committed amount 12000');
-      expect(mocks.commit.mock.calls[1][0]).toEqual(mocks.commit.mock.calls[0][0]);
-      expect(screen.getByText('Already assigned')).toBeVisible();
-      expect(
-        screen.queryByText(/Assignment status could not be confirmed/)
-      ).not.toBeInTheDocument();
-    } finally {
-      clock.mockRestore();
-    }
+
+    const dialog = await screen.findByRole('dialog', { name: 'Assignment Preview' });
+    expect(
+      within(dialog).getByRole('status', { name: 'Loading assignment preview' })
+    ).toBeVisible();
+    expect(within(dialog).queryByRole('button', { name: 'Assign fees' })).not.toBeInTheDocument();
+
+    finish();
+    expect(await within(dialog).findByText('Preview amount 12000')).toBeVisible();
+    expect(within(dialog).getByRole('button', { name: 'Assign fees' })).toBeEnabled();
   });
 
-  it('keeps structure, policies, fees and preview together in the new assignment form', async () => {
+  it.each(['preview', 'drawer'])(
+    'retrieves the saved result from the %s with the same token after a lost response and expiry',
+    async (saveFrom) => {
+      const reviewedAt = Date.now();
+      mocks.preview.mockImplementation(() => ({
+        unwrap: async () => ({
+          ...result(),
+          previewExpiresAt: new Date(reviewedAt + 20 * 60_000).toISOString(),
+        }),
+      }));
+      mocks.commit
+        .mockImplementationOnce(() => ({
+          unwrap: async () => {
+            throw new Error('Confirmation response was not received');
+          },
+        }))
+        .mockImplementationOnce(() => ({
+          unwrap: async () => ({
+            assignmentId: 'saved',
+            outcome: 'AlreadyAssigned',
+            assignment: result(),
+          }),
+        }));
+      mount();
+      await chooseStructure();
+      if (saveFrom === 'preview') fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Assign fees' }));
+      await screen.findByText(
+        'Assignment status could not be confirmed. Retry this review to safely retrieve any saved assignments.'
+      );
+      expect(screen.queryByText('Committed amount 12000')).not.toBeInTheDocument();
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(reviewedAt + 21 * 60_000);
+      try {
+        fireEvent.click(screen.getByRole('button', { name: 'Retry confirmation' }));
+        await screen.findByText('Committed amount 12000');
+        expect(mocks.commit.mock.calls[1][0]).toEqual(mocks.commit.mock.calls[0][0]);
+        expect(screen.getByText('Already assigned')).toBeVisible();
+        expect(
+          screen.queryByText(/Assignment status could not be confirmed/)
+        ).not.toBeInTheDocument();
+      } finally {
+        clock.mockRestore();
+      }
+    }
+  );
+
+  it('keeps setup in one form and opens the preview on demand', async () => {
     mount();
     expect(screen.queryByRole('button', { name: /^Step [0-9]:/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Assign fees' })).toBeDisabled();
@@ -1044,8 +1141,38 @@ describe('assignment review and commit boundaries', () => {
     expect(screen.getByRole('button', { name: 'Include transport for one' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
     expect(await screen.findByText('Preview amount 12000')).toBeVisible();
+    const review = screen.getByRole('dialog', { name: 'Assignment Preview' });
+    expect(within(review).getByRole('button', { name: 'Assign fees' })).toBeEnabled();
+    fireEvent.click(within(review).getByRole('button', { name: 'Back to form' }));
     expect(screen.getByRole('button', { name: 'Include transport for one' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Assign fees' })).toBeEnabled();
+  });
+  it('assigns directly from the form using the server preview token', async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    mocks.commit.mockImplementation(() => ({
+      unwrap: async () => {
+        await pending;
+        return { assignmentId: 'saved', outcome: 'Assigned', assignment: result() };
+      },
+    }));
+    mount();
+    await chooseStructure();
+    fireEvent.click(screen.getByRole('button', { name: 'Assign fees' }));
+    try {
+      await waitFor(() => expect(mocks.commit).toHaveBeenCalledOnce());
+      expect(screen.getByRole('status', { name: 'Saving…' })).toBeVisible();
+      expect(screen.queryByRole('dialog', { name: 'Assignment Preview' })).not.toBeInTheDocument();
+      expect(mocks.preview).toHaveBeenCalledOnce();
+      expect(mocks.commit).toHaveBeenCalledWith(
+        expect.objectContaining({ previewToken: 'token-one' })
+      );
+    } finally {
+      finish();
+    }
+    expect(await screen.findByText('Committed amount 12000')).toBeVisible();
+    expect(screen.queryByRole('dialog', { name: 'Assignment Results' })).not.toBeInTheDocument();
   });
   it('validates policies on the same screen before preview without an override reason', async () => {
     mount(undefined, true);
@@ -1140,7 +1267,7 @@ describe('assignment review and commit boundaries', () => {
     });
     mount([{ studentId: 'one', studentName: 'Aarav', isFeeStructureAssigned: true }], true, true);
     expect(screen.getByRole('combobox', { name: 'Collection policy' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /^Step [0-9]:/ })).toHaveLength(3);
+    expect(screen.queryByRole('button', { name: /^Step [0-9]:/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save policies' })).not.toBeInTheDocument();
     expect(mocks.update).not.toHaveBeenCalled();
     const fields = screen.getByRole('region', { name: 'Assigned policy fields' });
@@ -1195,16 +1322,15 @@ describe('assignment review and commit boundaries', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Collection policy' }), {
       target: { value: 'collection-version' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
     await screen.findByText('Enter a policy change reason.');
     expect(mocks.update).not.toHaveBeenCalled();
     fireEvent.change(screen.getByRole('textbox', { name: /Policy change reason/ }), {
       target: { value: 'Approved grace policy' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    await screen.findByRole('heading', { name: 'Required Fee Heads' });
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Save policies' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Assignment Preview' }))
+      .getByRole('button', { name: 'Save policies' }));
     await waitFor(() =>
       expect(mocks.update).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -1263,13 +1389,11 @@ describe('assignment review and commit boundaries', () => {
     fireEvent.change(screen.getByRole('textbox', { name: /Policy change reason/ }), {
       target: { value: 'Approved grace policy' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    await screen.findByRole('heading', { name: 'Required Fee Heads' });
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Save policies' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Assignment Preview' }))
+      .getByRole('button', { name: 'Save policies' }));
     await screen.findByText(/Reopen the assignment/);
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to form' }));
     expect(screen.getByRole('combobox', { name: 'Collection policy' })).toHaveValue(
       'collection-version'
     );
@@ -1297,7 +1421,7 @@ describe('assignment review and commit boundaries', () => {
   it('shows defaults and locks policy selectors without override access', async () => {
     mount();
     await chooseStructure();
-    expect(screen.getByText('School collection · v2')).toBeInTheDocument();
+    expect(screen.getByText('School collection')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit policies' })).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Collection policy' })).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Proration policy' })).not.toBeInTheDocument();
@@ -1421,6 +1545,7 @@ describe('assignment review and commit boundaries', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
     await screen.findByText('Preview amount 12000');
     expect(screen.getByRole('button', { name: 'Assign fees' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to form' }));
     fireEvent.click(screen.getByRole('button', { name: 'Include transport for one' }));
     expect(screen.getByRole('button', { name: 'Assign fees' })).toBeDisabled();
     expect(screen.queryByText('Preview amount 12000')).not.toBeInTheDocument();
@@ -1438,9 +1563,12 @@ describe('assignment review and commit boundaries', () => {
     await chooseStructure();
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
     await waitFor(() => expect(mocks.preview).toHaveBeenCalledTimes(1));
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Preview' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Include transport for one' })).toBeDisabled();
+    const dialog = screen.getByRole('dialog', { name: 'Assignment Preview' });
+    expect(within(dialog).getByRole('button', { name: 'close' })).toBeDisabled();
+    expect(within(dialog).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    expect(screen.getByText('Cancel', { selector: 'button' })).toBeDisabled();
+    expect(screen.getByText('Preview', { selector: 'button' })).toBeDisabled();
+    expect(screen.getByText('Include transport for one', { selector: 'button' })).toBeDisabled();
     resolve(result());
     await screen.findByText('Preview amount 12000');
     expect(mocks.preview).toHaveBeenCalledTimes(1);
@@ -1450,6 +1578,7 @@ describe('assignment review and commit boundaries', () => {
     await chooseStructure();
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
     await screen.findByText('Preview amount 12000');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to form' }));
     fireEvent.click(screen.getByRole('button', { name: 'Include transport for one' }));
     mocks.preview.mockImplementation(() => ({
       unwrap: async () => ({ ...result('one', 12500), previewToken: 'changed-token' }),
@@ -1478,6 +1607,7 @@ describe('assignment review and commit boundaries', () => {
     await chooseStructure();
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
     await screen.findByText('Preview amount 12000');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to form' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'Collection policy' }), {
       target: { value: 'collection-version' },
     });
@@ -1633,23 +1763,47 @@ it('prefills unpaid assignment edits and submits the saved identity and concurre
   const context = unpaidContext();
   mocks.contextState = { data: [context] };
   mocks.details.mockReturnValue({
-    data: { assignment: context.assignedAssignment, concurrencyStamp: 'stamp-one' },
+    data: {
+      assignment: {
+        ...context.assignedAssignment,
+        heads: context.assignedAssignment.heads.map((head) => ({
+          ...head,
+          isVariable: true,
+          canChangeVariableFee: true,
+        })),
+      },
+      concurrencyStamp: 'stamp-one',
+    },
   });
-  mount([{ studentId: 'one', studentName: 'Aarav', isFeeStructureAssigned: true }], false, true);
+  mount(
+    [{ studentId: 'one', studentName: 'Aarav', isFeeStructureAssigned: true }],
+    false,
+    true,
+    false,
+    true,
+    true
+  );
   expect(await screen.findByRole('region', { name: 'Assigned policy fields' })).toBeVisible();
   expect(screen.queryByRole('textbox', { name: /Fee structure change reason/ })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   expect(await screen.findByText('Required Fee Heads')).toBeVisible();
+  expect(screen.queryByRole('button', { name: /^Step [0-9]:/ })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Preview assignments' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Edit fees' }));
+  expect(screen.queryByRole('button', { name: 'Edit fees' })).not.toBeInTheDocument();
+  const editAssignment = screen.getByRole('button', { name: 'Edit assignment' });
+  expect(editAssignment).toHaveClass('MuiButton-contained');
+  expect(editAssignment.querySelector('.MuiButton-startIcon')).toBeInTheDocument();
+  fireEvent.click(editAssignment);
   await waitFor(() =>
     expect(screen.getByRole('combobox', { name: 'Fee structure' })).toHaveValue('structure')
   );
   fireEvent.change(screen.getByRole('textbox', { name: /Fee structure change reason/ }), {
     target: { value: reason },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Preview assignments' }));
+  expect(screen.queryByRole('dialog', { name: 'Assignment Preview' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+  const review = await screen.findByRole('dialog', { name: 'Assignment Preview' });
+  expect(within(review).getByText('Preview amount 12000')).toBeVisible();
+  expect(mocks.commit).not.toHaveBeenCalled();
   await waitFor(() =>
     expect(mocks.preview).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1736,16 +1890,15 @@ it('keeps unchanged saved policy overrides when editing unpaid fees without anot
     data: { assignment: context.assignedAssignment, concurrencyStamp: 'stamp-one' },
   });
   mount([{ studentId: 'one', studentName: 'Aarav', isFeeStructureAssigned: true }], false, true);
-  fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Edit fees' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit assignment' }));
   await waitFor(() =>
     expect(screen.getByRole('combobox', { name: 'Fee structure' })).toHaveValue('structure')
   );
   fireEvent.change(screen.getByRole('textbox', { name: /Fee structure change reason/ }), {
     target: { value: 'Change optional fees only' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-  expect(await screen.findByRole('button', { name: 'Preview assignments' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+  expect(await screen.findByRole('dialog', { name: 'Assignment Preview' })).toBeVisible();
 });
 
 it('opens policy editing for an inactive unpaid enrollment', async () => {
@@ -1780,8 +1933,7 @@ it('falls back to policy editing when a refreshed unpaid context becomes paid', 
     true,
     true
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Edit fees' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit assignment' }));
   await screen.findByRole('combobox', { name: 'Fee structure' });
   mocks.contextState = {
     data: [
@@ -1791,8 +1943,63 @@ it('falls back to policy editing when a refreshed unpaid context becomes paid', 
   view.refresh();
   expect(await screen.findByText('Student Policies')).toBeVisible();
   expect(screen.queryByRole('combobox', { name: 'Fee structure' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   expect(await screen.findByText('Required Fee Heads')).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Edit fees' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Edit assignment' })).not.toBeInTheDocument();
   expect(mocks.commit).not.toHaveBeenCalled();
+});
+
+it('opens the dated variable fee editor when payment locks full-assignment correction', async () => {
+  const context = unpaidContext();
+  const assignment = {
+    ...context.assignedAssignment,
+    academicYearId: 'year',
+    heads: context.assignedAssignment.heads.map((head) => ({
+      ...head,
+      isVariable: true,
+      canChangeVariableFee: true,
+    })),
+  };
+  mocks.contextState = {
+    data: [{ ...context, canEditStructure: false, assignedAssignment: assignment }],
+  };
+  mocks.details.mockReturnValue({
+    data: { assignment, concurrencyStamp: 'paid-stamp', canEditStructure: false },
+  });
+  mount(
+    [{ studentId: 'one', studentName: 'Aarav', isFeeStructureAssigned: true }],
+    false,
+    true,
+    false,
+    true,
+    true
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit assignment' }));
+  const editor = await screen.findByRole('region', { name: 'Edit variable fee' });
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(within(editor).getByRole('combobox', { name: 'Variable fee' })).toHaveValue('tuition');
+  expect(within(editor).getByRole('textbox', { name: 'New monthly amount' })).toBeVisible();
+  expect(within(editor).getByText(/Earlier installments keep their amounts/)).toBeVisible();
+  expect(mocks.commit).not.toHaveBeenCalled();
+});
+
+it('explains why Edit assignment is unavailable when the user cannot change service dates', async () => {
+  const context = unpaidContext();
+  const assignment = {
+    ...context.assignedAssignment,
+    heads: context.assignedAssignment.heads.map((head) => ({
+      ...head,
+      isVariable: true,
+      canChangeVariableFee: true,
+    })),
+  };
+  mocks.contextState = { data: [{ ...context, canEditStructure: false }] };
+  mocks.details.mockReturnValue({ data: { assignment, canEditStructure: false } });
+  mount([{ studentId: 'one', studentName: 'Aarav', isFeeStructureAssigned: true }], true, true);
+  const editAssignment = await screen.findByRole('button', { name: 'Edit assignment' });
+  expect(editAssignment).toBeDisabled();
+  expect(screen.queryByText(/permission to edit service dates/)).not.toBeInTheDocument();
+  const tooltipTrigger = editAssignment.parentElement!;
+  expect(tooltipTrigger).toHaveAttribute('tabindex', '0');
+  fireEvent.mouseOver(tooltipTrigger);
+  expect(await screen.findByRole('tooltip')).toHaveTextContent(/permission to edit service dates/);
 });

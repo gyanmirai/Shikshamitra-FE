@@ -1,6 +1,38 @@
-import { academicType, employeeType } from 'src/redux/tagTypes';
+import { academicType, employeeType, workShiftType } from 'src/redux/tagTypes';
 
 import { employeeApi } from './employeeApi';
+
+export type AttendanceUploadPreview = {
+  previewToken: string | null;
+  canConfirm: boolean;
+  payrollMonth?: string | null;
+  summary: {
+    totalRows: number;
+    validRows: number;
+    invalidRows: number;
+    createCount: number;
+    replaceCount: number;
+  };
+  rows: {
+    rowNumber: number;
+    action: 'create' | 'replace' | 'invalid';
+    attendanceDate: string;
+    employeeCode: string;
+    employeeName?: string | null;
+    timeIn?: string | null;
+    timeOut?: string | null;
+    status?: string | null;
+    remarks?: string | null;
+    errors: string[];
+    warnings: string[];
+  }[];
+};
+
+type AttendanceUploadResult = {
+  processedRows: number;
+  createdCount: number;
+  replacedCount: number;
+};
 
 export type PagedResult<T> = {
   items: T[];
@@ -92,6 +124,21 @@ export const buildAttendanceRegisterParams = (params: GetAttendanceRegisterParam
   });
 };
 
+export const markAttendanceReadTags = [
+  employeeType.attendance,
+  employeeType.employee,
+  employeeType.attendanceRule,
+  workShiftType.workShift,
+];
+
+export const attendanceRegisterReadTags = [
+  employeeType.attendance,
+  employeeType.employee,
+  employeeType.attendanceRule,
+  employeeType.runPayroll,
+  employeeType.salarySlip,
+];
+
 export const attendancePayrollInvalidationTags = [
   employeeType.attendance,
   employeeType.runPayroll,
@@ -177,14 +224,14 @@ export const attendanceApi = employeeApi.injectEndpoints({
       }),
       invalidatesTags: attendancePayrollInvalidationTags,
     }),
-    previewAttendance: builder.mutation({
+    previewAttendance: builder.mutation<AttendanceUploadPreview, FormData>({
       query: (body) => ({
         url: '/attendance-import/preview',
         method: 'POST',
         body,
       }),
     }),
-    confirmAttendance: builder.mutation({
+    confirmAttendance: builder.mutation<AttendanceUploadResult, { previewToken: string }>({
       query: (body) => ({
         url: '/attendance-import/confirm',
         method: 'POST',
@@ -233,7 +280,7 @@ export const attendanceApi = employeeApi.injectEndpoints({
         method: 'GET',
         params: buildGetDayAttendanceQueryParams(params),
       }),
-      providesTags: [employeeType.attendance],
+      providesTags: markAttendanceReadTags,
     }),
 
     getAttendanceRegister: builder.query({
@@ -248,9 +295,10 @@ export const attendanceApi = employeeApi.injectEndpoints({
       query: (params: GetGroupedAttendanceRegisterParams) => ({
         url: '/hr/attendance/register/grouped',
         method: 'GET',
+        timeout: 30_000,
         params: buildAttendanceRegisterParams(params),
       }),
-      providesTags: [employeeType.attendance],
+      providesTags: attendanceRegisterReadTags,
     }),
     adjustAttendanceRegister: builder.mutation({
       query: (body) => ({

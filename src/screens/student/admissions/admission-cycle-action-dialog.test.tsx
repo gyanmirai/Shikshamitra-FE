@@ -8,7 +8,11 @@ import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 
 import { AdmissionCycleActionDialog } from './admission-cycle-action-dialog';
 
-const notices = vi.hoisted(() => ({ error: vi.fn(() => 'cycle-error'), dismiss: vi.fn() }));
+const notices = vi.hoisted(() => ({
+  error: vi.fn<typeof import('src/components/toast').shikshaMitraToast.error>(() => 'cycle-error'),
+  warning: vi.fn(() => 'cycle-warning'),
+  dismiss: vi.fn(),
+}));
 vi.mock('src/components/toast', () => ({ shikshaMitraToast: notices }));
 
 afterEach(async () => {
@@ -59,23 +63,11 @@ const cycle: AdmissionCycle = {
   concurrencyStamp: 'stamp-1',
 };
 
-const renderDelete = (onConfirm = vi.fn(), onClose = vi.fn()) =>
-  render(
-    <AdmissionCycleActionDialog
-      action="delete"
-      cycle={cycle}
-      busy={false}
-      onClose={onClose}
-      onConfirm={onConfirm}
-    />
-  );
-
 it.each([
-  ['publish', 'Publish', 'Warning', 'mdi:publish'],
+  ['publish', 'Publish', 'Success', 'mdi:publish'],
   ['close', 'Close Cycle', 'Warning', 'mdi:lock-outline'],
   ['reopen', 'Reopen Cycle', 'Success', 'mdi:lock-open-outline'],
   ['archive', 'Archive', 'Warning', 'mdi:archive'],
-  ['delete', 'Delete', 'Error', 'solar:trash-bin-trash-bold'],
 ] as const)('uses the standard title and action icon for %s', (action, name, severity, icon) => {
   impactHook.state.isFetching = false;
   impactHook.state.data = {
@@ -183,7 +175,7 @@ describe('admission cycle publish confirmation', () => {
     });
   });
 
-  it('keeps invalid publication blocked and its error visible', () => {
+  it('keeps invalid publication blocked and shows the error only in a toast', () => {
     render(
       <AdmissionCycleActionDialog
         action="publish"
@@ -200,8 +192,45 @@ describe('admission cycle publish confirmation', () => {
     );
 
     expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
-    expect(screen.getByText('Correct the application window.')).toBeVisible();
-    expect(notices.error).not.toHaveBeenCalled();
+    expect(screen.queryByText('Correct the application window.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Revise window' })).not.toBeInTheDocument();
+    expect(notices.error).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      message: 'Correct the application window.',
+    }));
+  });
+
+  it('offers to revise an ended window only in the toast and keeps Publish disabled', async () => {
+    const onReviseWindow = vi.fn();
+    const onConfirm = vi.fn();
+    render(
+      <AdmissionCycleActionDialog
+        action="publish"
+        cycle={cycle}
+        validation={{
+          isValid: false,
+          errors: [{ code: 'WindowEnded', message: 'Extend the window before publishing.' }],
+          warnings: [],
+        }}
+        busy={false}
+        onReviseWindow={onReviseWindow}
+        onClose={vi.fn()}
+        onConfirm={onConfirm}
+      />
+    );
+
+    expect(screen.queryByText('Application window ended.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Revise window' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+    expect(notices.error).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      message: 'Application window ended.',
+    }));
+    const { alertProps } = notices.error.mock.calls[0][0] as {
+      alertProps: (toastId: string) => { action: React.ReactElement };
+    };
+    const toast = render(alertProps('cycle-error').action);
+    await userEvent.click(within(toast.container).getByRole('button', { name: 'Revise window' }));
+    expect(onReviseWindow).toHaveBeenCalledOnce();
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 
   it('reports a failed readiness request and makes retry reachable in the dialog footer', async () => {
@@ -223,6 +252,8 @@ describe('admission cycle publish confirmation', () => {
     expect(notices.error).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'Could not check publication readiness.' })
     );
+    expect(notices.error).toHaveBeenCalledOnce();
+    expect(screen.queryByText('Could not check publication readiness.')).not.toBeInTheDocument();
     const retry = screen.getByRole('button', { name: 'Retry check' });
     expect(retry).toBeEnabled();
     expect(within(retry).queryByRole('progressbar')).not.toBeInTheDocument();
@@ -232,7 +263,7 @@ describe('admission cycle publish confirmation', () => {
     expect(onRetryValidation).toHaveBeenCalledOnce();
   });
 
-  it('keeps publication warnings visible without blocking an otherwise valid publication', () => {
+  it('shows publication warnings in a toast without blocking publication', () => {
     render(
       <AdmissionCycleActionDialog
         action="publish"
@@ -248,9 +279,12 @@ describe('admission cycle publish confirmation', () => {
       />
     );
 
-    expect(screen.getByText('The application window closes tomorrow.')).toBeVisible();
+    expect(screen.queryByText('The application window closes tomorrow.')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Publish' })).toBeEnabled();
     expect(notices.error).not.toHaveBeenCalled();
+    expect(notices.warning).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      message: 'The application window closes tomorrow.',
+    }));
   });
 
   it('locks Publish and Cancel while publishing', () => {
@@ -267,86 +301,6 @@ describe('admission cycle publish confirmation', () => {
 
     expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
-  });
-});
-
-describe('admission cycle delete confirmation', () => {
-  beforeEach(() => {
-    impactHook.trigger.mockReset();
-    impactHook.state.originalArgs = cycle.id;
-    impactHook.state.isFetching = true;
-    impactHook.state.isError = false;
-    impactHook.state.data = undefined;
-  });
-
-  it('shows loading and the cycle name without its internal code', () => {
-    renderDelete();
-
-    const deleteButton = screen.getByRole('button', { name: 'Delete' });
-    expect(deleteButton).toBeDisabled();
-    expect(within(deleteButton).getByRole('progressbar')).toBeVisible();
-    expect(screen.queryByText(/Checking Linked Offerings/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
-    expect(screen.getByText(/RTE/)).toBeInTheDocument();
-    expect(screen.queryByText(/CYCLE_INTERNAL_123/)).not.toBeInTheDocument();
-    expect(impactHook.trigger).toHaveBeenCalledWith(cycle.id);
-  });
-
-  it('keeps Delete disabled on a failed impact check and allows closing after an error toast', async () => {
-    impactHook.state.isFetching = false;
-    impactHook.state.isError = true;
-    const onClose = vi.fn();
-    const onConfirm = vi.fn();
-    renderDelete(onConfirm, onClose);
-
-    expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
-    expect(notices.error).toHaveBeenCalledWith(
-      expect.objectContaining({
-        message: 'Could not check linked records. Close this dialog and try again.',
-      })
-    );
-    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(onClose).toHaveBeenCalledOnce();
-    expect(onConfirm).not.toHaveBeenCalled();
-    expect(impactHook.trigger).toHaveBeenCalledWith(cycle.id);
-  });
-
-  it('does not use a response belonging to a different cycle', () => {
-    impactHook.state.isFetching = false;
-    impactHook.state.data = {
-      admissionCycleId: 'another-cycle',
-      linkedOfferingCount: 0,
-      activeOfferingCount: 0,
-      applicationCount: 0,
-    };
-    renderDelete();
-
-    expect(notices.error).toHaveBeenCalledWith(
-      expect.objectContaining({
-        message: 'Could not check linked records. Close this dialog and try again.',
-      })
-    );
-    expect(screen.queryByText(/Could not check linked records/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
-  });
-
-  it('enables Delete only after a matching impact response confirms no linked records', async () => {
-    impactHook.state.isFetching = false;
-    impactHook.state.data = {
-      admissionCycleId: cycle.id,
-      linkedOfferingCount: 0,
-      activeOfferingCount: 0,
-      applicationCount: 0,
-    };
-    const onConfirm = vi.fn().mockResolvedValue(undefined);
-    renderDelete(onConfirm);
-
-    expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled();
-    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    expect(onConfirm).toHaveBeenCalledWith(
-      expect.objectContaining({ concurrencyStamp: cycle.concurrencyStamp })
-    );
   });
 });
 
@@ -459,31 +413,28 @@ describe('admission cycle archive and reopen confirmations', () => {
     };
   });
 
-  it('shows archive context and blocker without internal IDs or impact counts', () => {
+  it('closes the blocked archive confirmation and shows one compact error toast', () => {
+    const onClose = vi.fn();
+    const onConfirm = vi.fn();
     render(
       <AdmissionCycleActionDialog
         action="archive"
         cycle={cycle}
         busy={false}
-        onClose={vi.fn()}
-        onConfirm={vi.fn()}
+        onClose={onClose}
+        onConfirm={onConfirm}
       />
     );
 
-    expect(
-      screen.getByText(
-        (_, element) =>
-          element?.tagName === 'P' && element.textContent === 'Archive the admission cycle “RTE”?'
-      )
-    ).toBeVisible();
-    expect(screen.queryByText(/CYCLE_INTERNAL_123/)).not.toBeInTheDocument();
-    expect(screen.queryByText('Offerings')).not.toBeInTheDocument();
-    expect(screen.queryByText('Active')).not.toBeInTheDocument();
-    expect(screen.queryByText('Applications')).not.toBeInTheDocument();
-    expect(
-      screen.getByText('Close or deactivate active offerings before archiving this cycle.')
-    ).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Archive' })).toBeDisabled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(notices.error).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        message: 'Close or deactivate active offerings before archiving this cycle.',
+        compact: true,
+      })
+    );
   });
 
   it('uses a simple archive confirmation without asking staff for a reason', async () => {

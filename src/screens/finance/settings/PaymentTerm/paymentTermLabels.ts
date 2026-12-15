@@ -1,5 +1,8 @@
 import type { DemandGenerationRule, HolidayShiftingMethod } from './type';
 
+export const BOARD_DEFAULT_REPLACEMENT_MESSAGE =
+  'Set another active payment term as default for this board first.';
+
 const DEMAND_GENERATION_RULE_LABELS: Record<DemandGenerationRule, string> = {
   OnInstallmentStartDate: 'On Installment Start Date',
   XDaysBeforeDue: 'X Days Before Due',

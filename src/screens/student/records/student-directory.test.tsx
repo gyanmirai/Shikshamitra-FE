@@ -1,3 +1,5 @@
+import type { AlertProps } from '@mui/material/Alert';
+
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { vi, it, expect, describe, beforeEach } from 'vitest';
@@ -24,6 +26,13 @@ const mocks = vi.hoisted(() => ({
   options: {} as any,
   documentRequest: null as any,
   exportDirectory: vi.fn(),
+  errorToast: vi.fn(
+    (_options: { message: React.ReactNode; alertProps: (id: string) => AlertProps }) => 'toast-id'
+  ),
+  dismissToast: vi.fn(),
+}));
+vi.mock('src/components/toast', () => ({
+  shikshaMitraToast: { error: mocks.errorToast, dismiss: mocks.dismissToast, warning: vi.fn() },
 }));
 vi.mock('./use-student-directory-export', () => ({
   useStudentDirectoryExport: () => mocks.exportDirectory,
@@ -35,6 +44,9 @@ vi.mock('./student-directory-documents', () => ({
   },
 }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => <span /> }));
+vi.mock('src/redux/student/records/student-record-photo-api', () => ({
+  useGetStudentRecordPhotoQuery: () => ({}),
+}));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mocks.push }),
   usePathname: () => '/student/records/directory',
@@ -79,9 +91,10 @@ vi.mock('src/components/custom-select', () => ({
     labelKey = 'label',
     valueKey = 'value',
     disabled,
+    endAdornment,
   }: any) => (
-    <label htmlFor={label}>
-      {label}
+    <div>
+      <label htmlFor={label}>{label}</label>
       <select
         id={label}
         aria-label={label}
@@ -95,7 +108,8 @@ vi.mock('src/components/custom-select', () => ({
           </option>
         ))}
       </select>
-    </label>
+      {endAdornment}
+    </div>
   ),
 }));
 vi.mock('./legacy-record-entry', () => ({
@@ -206,6 +220,74 @@ beforeEach(() => {
 });
 
 describe('Student List workspace', () => {
+  it('drops old request context when opening a student and retains list filters', () => {
+    mocks.params = new URLSearchParams(
+      'board=board-1&search=Riya&correctEmail=father&reviewRequest=other-student-request'
+    );
+    render(<StudentDirectory />);
+
+    const profile = screen.getByRole('link', { name: 'Riya Shah' });
+    const query = new URL(profile.getAttribute('href')!, 'http://localhost').searchParams;
+    expect(Object.fromEntries(query)).toMatchObject({
+      board: 'board-1',
+      search: 'Riya',
+      student: 'student-1',
+    });
+    expect(query.has('correctEmail')).toBe(false);
+    expect(query.has('reviewRequest')).toBe(false);
+  });
+
+  it('keeps duplicate reviews out of the list for staff with Records Changes access', () => {
+    mocks.params = new URLSearchParams('board=board-1&search=Riya&page=2');
+    mocks.permissions = [{ name: 'Students.Records.Changes.View', isGranted: true }];
+    render(<StudentDirectory />);
+
+    expect(screen.queryByRole('link', { name: 'Duplicate reviews' })).not.toBeInTheDocument();
+    expect(mocks.input).toMatchObject({ includePendingDetails: true });
+  });
+
+  it('hides duplicate reviews when Records Changes View is missing', () => {
+    render(<StudentDirectory />);
+
+    expect(screen.queryByRole('link', { name: 'Duplicate reviews' })).not.toBeInTheDocument();
+  });
+
+  it('preserves the class strength cohort and broad scope through paging', () => {
+    mocks.params = new URLSearchParams('dashboard=class-strength&year=year-2&board=board-1');
+    render(<StudentDirectory />);
+    expect(mocks.input).toMatchObject({
+      academicYearId: 'year-2',
+      population: 'Active',
+      activeEnrollmentOnly: true,
+      boardId: 'board-1',
+      mediumId: undefined,
+    });
+    expect(mocks.queryOptions).toEqual({ skip: false });
+    expect(screen.getByLabelText('Medium')).toHaveValue('all');
+    mocks.table.onServerPagination(2, 25);
+    expect(pushedParams()).toMatchObject({
+      dashboard: 'class-strength',
+      year: 'year-2',
+      board: 'board-1',
+      page: '1',
+    });
+    expect(pushedParams()).not.toHaveProperty('medium');
+  });
+
+  it('keeps the dashboard KPI directory population and all permitted boards', () => {
+    mocks.params = new URLSearchParams('dashboard=directory&year=year-1&population=Active');
+    render(<StudentDirectory />);
+    expect(mocks.input).toMatchObject({
+      academicYearId: 'year-1',
+      population: 'Active',
+      activeEnrollmentOnly: undefined,
+      boardId: undefined,
+      mediumId: undefined,
+    });
+    expect(mocks.queryOptions).toEqual({ skip: false });
+    expect(screen.getByLabelText('Board')).toHaveValue('all');
+  });
+
   it('restores the dashboard year and preserves it while paging the exact scoped population', () => {
     mocks.params = new URLSearchParams(
       'dashboard=directory&year=year-2&board=board-1&class=class-1&division=division-1'
@@ -387,6 +469,10 @@ describe('Student List workspace', () => {
     expect(screen.queryByRole('link', { name: 'Riya Shah' })).not.toBeInTheDocument();
     expect(screen.queryByText(/No active students/)).not.toBeInTheDocument();
     expect(mocks.table.data).toEqual([]);
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    const notice = mocks.errorToast.mock.lastCall![0];
+    expect(notice.message).toBe('Could not load student records.');
+    render(<>{notice.alertProps('toast-id').action}</>);
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(mocks.query.refetch).toHaveBeenCalledOnce();
   });
@@ -488,6 +574,46 @@ describe('Student List workspace', () => {
     });
   });
 
+  it('applies and restores Details Pending through the existing server Status filter', () => {
+    mocks.permissions = ['View', 'Add'].map((action) => ({
+      name: `Students.Records.Changes.${action}`,
+      isGranted: true,
+    }));
+    mocks.params = new URLSearchParams({ board: 'board-1', search: 'Shah', page: '2' });
+    const view = render(<StudentDirectory />);
+    const status = mocks.table.columns.find((column: any) => column.id === 'status');
+    expect(status.enumOptions).toContainEqual({
+      label: 'Details Pending',
+      value: 'detailsPending',
+    });
+
+    mocks.table.onServerFilter([
+      { column: 'status', type: 'equals', value: 'detailsPending', valueType: 'enum' },
+    ]);
+    const next = pushedParams();
+    expect(next).toMatchObject({ board: 'board-1', search: 'Shah', page: '0' });
+    mocks.params = new URLSearchParams(next);
+    view.unmount();
+    render(<StudentDirectory />);
+    expect(mocks.input.columnFilters).toEqual([
+      { column: 'status', operator: 'equals', value: 'detailsPending' },
+    ]);
+    expect(mocks.table.filters).toEqual([
+      expect.objectContaining({ column: 'status', displayValue: 'Details Pending' }),
+    ]);
+  });
+
+  it('does not offer Details Pending when staff cannot complete the details', () => {
+    mocks.permissions = [{ name: 'Students.Records.Changes.View', isGranted: true }];
+    render(<StudentDirectory />);
+    const status = mocks.table.columns.find((column: any) => column.id === 'status');
+    expect(status.enumOptions.map((option: { label: string }) => option.label)).toEqual([
+      'Active',
+      'Inactive',
+      'Left',
+    ]);
+  });
+
   it('offers Active recovery from an empty Former view without clearing table sort', () => {
     mocks.params = new URLSearchParams('population=Former&sort=name%20desc');
     mocks.query.currentData = { totalCount: 0, items: [] };
@@ -507,8 +633,32 @@ describe('Student List workspace', () => {
     render(<StudentDirectory />);
     expect(screen.getByLabelText('Board')).toBeDisabled();
     expect(screen.getByRole('link', { name: 'Riya Shah' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Retry filters' })).not.toBeInTheDocument();
+    const notice = mocks.errorToast.mock.lastCall![0];
+    expect(notice.message).toBe('Could not load academic filters.');
+    render(<>{notice.alertProps('toast-id').action}</>);
     fireEvent.click(screen.getByRole('button', { name: 'Retry filters' }));
     expect(mocks.options.refetch).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a cold filter failure distinct from an empty or unconfigured list', () => {
+    mocks.options.currentData = undefined;
+    mocks.options.isError = true;
+    const { rerender } = render(<StudentDirectory />);
+    expect(mocks.queryOptions.skip).toBe(true);
+    expect(
+      screen.queryByText('Choose an available board and medium to view students.')
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/No active students/)).not.toBeInTheDocument();
+
+    mocks.options.isError = false;
+    mocks.options.isFetching = true;
+    rerender(
+      <ThemeProvider theme={createTheme(defaultSettings)}>
+        <StudentDirectory />
+      </ThemeProvider>
+    );
+    expect(screen.getByText('Loading student rows')).toBeVisible();
   });
 
   it('uses single academic selectors with an explicit All classes option and dependent Division', () => {
@@ -521,10 +671,11 @@ describe('Student List workspace', () => {
     expect(screen.getByLabelText('Division')).not.toHaveAttribute('multiple');
     expect(screen.getByRole('option', { name: 'All Classes' })).toBeVisible();
     expect(screen.getByLabelText('Division')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Division filter help' })).toBeEnabled();
     expect(mocks.input).toMatchObject({ boardId: 'board-1', mediumId: 'medium-1' });
   });
 
-  it('shows only the selected class divisions with plain labels and an All Divisions choice', () => {
+  it('shows only the selected class divisions with plain labels', () => {
     mocks.options.currentData.standards.push({
       id: 'class-2',
       name: 'Class 2',
@@ -535,11 +686,13 @@ describe('Student List workspace', () => {
     render(<StudentDirectory />);
     const division = screen.getByLabelText('Division');
     expect(division).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Division filter help' })).not.toBeInTheDocument();
     expect(
       within(division)
         .getAllByRole('option')
         .map((option) => option.textContent)
-    ).toEqual(['All Divisions', 'A']);
+    ).toEqual(['A']);
+    expect(mocks.input.divisionId).toBeUndefined();
   });
 
   it('clears class, division and page when choosing All Classes while preserving other filters', () => {
@@ -551,7 +704,7 @@ describe('Student List workspace', () => {
     expect(pushedParams()).toEqual({ page: '0', search: 'Riya', population: 'Former' });
   });
 
-  it('clears the division when class changes and clears only division for All Divisions', () => {
+  it('clears the division when class changes or when the division filter is cleared', () => {
     mocks.params = new URLSearchParams('class=class-1&division=division-1&page=2');
     mocks.options.currentData.standards.push({
       id: 'class-2',
@@ -561,7 +714,7 @@ describe('Student List workspace', () => {
     render(<StudentDirectory />);
     fireEvent.change(screen.getByLabelText('Class'), { target: { value: 'class-2' } });
     expect(pushedParams()).toEqual({ class: 'class-2', page: '0' });
-    fireEvent.change(screen.getByLabelText('Division'), { target: { value: 'all' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear division filter' }));
     expect(pushedParams()).toEqual({ class: 'class-1', page: '0' });
   });
 
@@ -614,11 +767,10 @@ describe('Student List workspace', () => {
         standardIds: ['class-1'],
         divisionIds: ['division-1'],
       },
-      lockAcademicScope: true,
     });
   });
 
-  it('hides the selection column and clears bulk selection when returning to All Divisions', () => {
+  it('hides the selection column and clears bulk selection when the division filter is cleared', () => {
     mocks.permissions = [
       'Students.Records.Certificates.View',
       'Students.Records.Certificates.Add',

@@ -80,14 +80,11 @@ export const bulkOfferingSchema = Yup.object({
     .of(Yup.string().required())
     .min(1, 'Select at least one class')
     .required(),
-  workflowDefinitionId: Yup.string().when('isActive', {
-    is: true,
-    then: (schema) => schema.required('Workflow is required for activation'),
-  }),
+  workflowDefinitionId: Yup.string().required('Select a published workflow.'),
   inquiryIntakeProfileId: Yup.string(),
-  inquiryFormDefinitionId: Yup.string().when(['isActive', 'entryMode'], {
-    is: (isActive: boolean, entryMode: AdmissionEntryMode) => isActive && entryMode !== 1,
-    then: (schema) => schema.required('Inquiry form is required for activation'),
+  inquiryFormDefinitionId: Yup.string().when('entryMode', {
+    is: (entryMode: AdmissionEntryMode) => entryMode !== 1,
+    then: (schema) => schema.required('Select a published inquiry form.'),
   }),
   counsellorAssignmentProfileId: Yup.string(),
   isActive: Yup.boolean().required(),

@@ -8,23 +8,13 @@ import { normalizeAssessmentDateTime } from './assessment-date-time';
 import { ADMISSION_DATE_TIME_FORMAT } from '../admission-date-formats';
 import { AssessmentSubjectScoreHistory } from './assessment-subject-score-history';
 
-export function AssessmentAttemptHistory({
-  attempts,
-  compact = false,
-}: {
-  attempts: AssessmentAttempt[];
-  compact?: boolean;
-}) {
+export function AssessmentAttemptHistory({ attempts }: { attempts: AssessmentAttempt[] }) {
   return (
     <Stack spacing={1}>
       {attempts.map((attempt) => (
         <Box
           key={attempt.id}
-          sx={
-            compact
-              ? { py: 0.5, minWidth: 0, overflowWrap: 'anywhere' }
-              : { border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5 }
-          }
+          sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5 }}
         >
           <Stack direction="row" spacing={1} alignItems="center" sx={{ flexWrap: 'wrap' }}>
             <Typography variant="subtitle2">Attempt {attempt.attemptNumber}</Typography>
@@ -46,7 +36,7 @@ export function AssessmentAttemptHistory({
           </Stack>
           <Typography variant="body2" color="text.secondary">
             {attempt.sessionName ||
-              (attempt.sessionId ? 'Scheduled session' : 'Without scheduled session')}{' '}
+              (attempt.sessionId ? 'Scheduled slot' : 'Without scheduled slot')}{' '}
             · Attendance: {attempt.attendance}
             {attempt.marks != null ? ` · Marks: ${attempt.marks}` : ''}
             {` · Created ${dayjs(attempt.createdAt).format(ADMISSION_DATE_TIME_FORMAT)}`}

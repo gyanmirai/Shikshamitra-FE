@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import type { StudentDirectoryItem } from 'src/redux/student/records/student-records-types';
+import type { IdentityCardTextFitIssue } from 'src/components/identity-card-designer/types';
 import type { IdCardTemplate } from 'src/redux/student/records/student-record-documents-api';
 
+import { useState } from 'react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { it, vi, expect, beforeEach } from 'vitest';
@@ -27,10 +29,13 @@ const render = (ui: ReactNode) => testingRender(ui, {
 
 const mocks = vi.hoisted(() => ({
   save: vi.fn(),
+  checkTextFit: vi.fn<(request: Partial<IdCardTemplate>) => IdentityCardTextFitIssue[]>(),
   toast: vi.fn(),
   preview: vi.fn(),
   export: vi.fn(),
   issue: vi.fn(),
+  directory: vi.fn(),
+  assignments: vi.fn(),
   download: vi.fn(),
   photo: vi.fn(),
   options: {
@@ -103,18 +108,39 @@ vi.mock('src/components/custom-select', () => ({
     </select>
   ),
 }));
-vi.mock('src/components/customizabaleTable', () => ({ default: () => <div /> }));
+vi.mock('src/components/customizabaleTable', () => ({
+  default: ({ data }: { data: StudentDirectoryItem[] }) => (
+    <ul aria-label="Student rows">
+      {data.map((student) => <li key={student.studentId}>{student.firstName}</li>)}
+    </ul>
+  ),
+}));
 vi.mock('src/redux/student/records/student-records-api', () => ({
   useGetStudentRecordsDirectoryOptionsQuery: () => ({
     currentData: mocks.options,
     isFetching: false,
   }),
-  useGetStudentRecordsDirectoryQuery: () => ({
-    currentData: { items: [], totalCount: 0 },
-    isFetching: false,
-  }),
+  useGetStudentRecordsDirectoryQuery: (input: unknown, options: unknown) => mocks.directory(input, options),
+}));
+vi.mock('src/redux/student/records/student-icard-assignment-api', () => ({
+  isICardAssignmentConflict: (error: { status?: number }) => error?.status === 409,
+  useGetICardAssignmentClassesQuery: (input: unknown, options: unknown) => mocks.assignments(input, options),
+  usePreviewAssignedICardsMutation: () => [(input: unknown) => ({ unwrap: () => mocks.preview(input) }), {}],
+  useExportAssignedICardsMutation: () => [(input: unknown) => ({ unwrap: () => mocks.export(input) }), {}],
+  useIssueAssignedICardsMutation: () => [(input: unknown) => ({ unwrap: () => mocks.issue(input) }), {}],
 }));
 vi.mock('src/redux/student/records/student-record-documents-api', () => ({
+  useCheckRecordIdTemplateTextFitMutation: function useCheck() {
+    const [result, setResult] = useState<{
+      originalArgs?: Partial<IdCardTemplate>;
+      data?: IdentityCardTextFitIssue[];
+    }>({});
+    const [trigger] = useState(() => (request: Partial<IdCardTemplate>) => {
+      setResult({ originalArgs: request, data: mocks.checkTextFit(request) ?? [] });
+      return { abort: vi.fn() };
+    });
+    return [trigger, result];
+  },
   useLazyGetRecordIdPhotoQuery: () => [(id: string) => ({ unwrap: () => mocks.photo(id) })],
   useGetRecordIdTemplateQuery: () => ({
     currentData: mocks.template,
@@ -141,6 +167,17 @@ vi.mock('src/redux/student/records/student-record-documents-api', () => ({
 beforeEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
+  mocks.directory.mockImplementation((_input, options) => ({
+    currentData: options?.skip ? undefined : { items: selectedStudents, totalCount: selectedStudents.length },
+    isFetching: false,
+  }));
+  mocks.assignments.mockReturnValue({
+    currentData: { items: [{
+      standardId: 'class-1', templateId: 'class-template', templateName: 'Class template',
+      concurrencyStamp: 'rule-stamp', templateConcurrencyStamp: 'template-stamp',
+    }] },
+    refetch: vi.fn(),
+  });
 });
 
 const selectedStudents: StudentDirectoryItem[] = ['Asha', 'Neha'].map((firstName, index) => ({
@@ -165,6 +202,10 @@ const academicScope = {
   standardIds: ['class-1'],
   divisionIds: ['division-1'],
 };
+const assignmentScope = {
+  academicYearId: 'year-1', standardId: 'class-1',
+  concurrencyStamp: 'rule-stamp', templateConcurrencyStamp: 'template-stamp',
+};
 const renderDirectory = (props = {}) =>
   render(
     <ThemeProvider theme={createTheme(defaultSettings)}>
@@ -172,6 +213,7 @@ const renderDirectory = (props = {}) =>
         onClose={vi.fn()}
         initialStudents={selectedStudents}
         academicYearId="year-1"
+        initialAcademicScope={academicScope}
         {...props}
       />
     </ThemeProvider>
@@ -202,6 +244,7 @@ const preparePreviews = () =>
       studentSnapshot: { StudentName: `${student.firstName} Patel`, AcademicYear: '2026-2027' },
       hasPhoto: false,
       cardNumber: 'Preview',
+      templateSnapshot: mocks.template,
     }))
   );
 
@@ -309,6 +352,45 @@ it('puts the template name and orientation before the base templates', () => {
   );
 });
 
+it('highlights overflowing school text, blocks Save and applies the measured font size', async () => {
+  const message = "Text in 'School name' does not fit on the front. Enlarge the element or reduce its font size.";
+  const initial = { ...createStudentICardTemplate(), name: 'Text fit check', schoolName: 'Example School' };
+  const saved = vi.fn();
+  mocks.save.mockReturnValue({ unwrap: async () => initial });
+  mocks.checkTextFit.mockImplementation((request) => {
+    const school = JSON.parse(request.layoutJson!).front.elements.find(
+      (element: { id: string }) => element.id === 'school-name'
+    );
+    return request.schoolName?.startsWith('A very long') && school.style.fontSize > 10
+      ? [{ side: 'front', elementId: 'school-name', label: 'School name', smallerFontSize: 10, message }]
+      : [];
+  });
+  render(
+    <ThemeProvider theme={createTheme(defaultSettings)}>
+      <StudentICardTemplateEditor initialTemplate={initial} canEdit onClose={vi.fn()}
+        onSaved={saved} onBusyChange={vi.fn()} onDirtyChange={vi.fn()} />
+    </ThemeProvider>
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  fireEvent.change(screen.getByRole('textbox', { name: /School name/ }), {
+    target: { value: 'A very long example school name for this card' },
+  });
+  expect(await screen.findByRole('alert')).toHaveTextContent(message);
+  expect(screen.getByRole('button', { name: 'Edit School name' })).toHaveAccessibleDescription(message);
+
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(mocks.save).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Shrink to fit' }));
+  await waitFor(() => expect(mocks.checkTextFit).toHaveBeenCalledTimes(2));
+  expect(screen.queryByRole('alert')).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(saved).toHaveBeenCalled());
+  const submitted = JSON.parse(mocks.save.mock.calls[0][0].layoutJson);
+  expect(submitted.front.elements.find((element: { id: string }) => element.id === 'school-name').style.fontSize).toBe(10);
+});
+
 it('displays saved physical dimensions and follows presets and orientation in the template preview', () => {
   const configured = createStudentICardTemplate();
   const layout = JSON.parse(configured.layoutJson!);
@@ -332,6 +414,36 @@ it('displays saved physical dimensions and follows presets and orientation in th
   fireEvent.click(screen.getByRole('button', { name: /Vertical Badge/ }));
   expect(preview.getByText('54 × 85.6 mm')).toBeVisible();
   expect(preview.getByText('Portrait')).toBeVisible();
+});
+
+it('summarizes the fields and enabled sides of the current template', () => {
+  const template = createStudentICardTemplate();
+  const layout = JSON.parse(template.layoutJson!);
+  renderTemplateEditor({
+    ...template,
+    fields: ['StudentName'],
+    showPhoto: false,
+    showQrCode: false,
+    layoutJson: JSON.stringify({
+      ...layout,
+      front: {
+        elements: layout.front.elements.map((element: { fieldKey?: string }) => ({
+          ...element,
+          visible: element.fieldKey === 'StudentName',
+        })),
+      },
+      back: { elements: [] },
+    }),
+  });
+
+  const fields = within(screen.getByRole('region', { name: 'Included Fields' }));
+  const preview = within(screen.getByRole('region', { name: 'Template Preview' }));
+  expect(fields.getByText('Student Name')).toBeVisible();
+  expect(preview.getByText('Front and back')).toBeVisible();
+
+  fireEvent.click(screen.getByRole('button', { name: /Formal Student/ }));
+  expect(fields.getByText('Student Name')).toBeVisible();
+  expect(preview.getByText('Front only')).toBeVisible();
 });
 
 it('shows both sides of each preset and previews orientation while a blank name blocks Next and Save', () => {
@@ -380,7 +492,7 @@ it('retains the selected cohort and shows the named element when PDF text does n
   mocks.export.mockRejectedValue({ status: 400,
     data: { error: { code: 'ShikshaMitra:IdentityCard:InvalidConfiguration', data: { detail } } } });
   renderDirectory();
-  await screen.findByText('2/100 selected');
+  await screen.findByText('2 students selected');
   nextStep();
   await screen.findByRole('heading', { name: 'Review Cards' });
   nextStep();
@@ -391,8 +503,17 @@ it('retains the selected cohort and shows the named element when PDF text does n
   expect(mocks.issue).not.toHaveBeenCalled();
 });
 
+it('shows only the student selected in Student List', async () => {
+  renderDirectory({ initialStudents: [selectedStudents[0]], initialAcademicScope: academicScope });
+
+  const rows = await screen.findByRole('list', { name: 'Student rows' });
+  expect(within(rows).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['Asha']);
+  expect(screen.queryByRole('button', { name: 'Select page' })).not.toBeInTheDocument();
+  expect(mocks.directory.mock.calls.filter(([, options]) => !options.skip)).toHaveLength(0);
+});
+
 it('pins every academic field to the captured Student List scope for bulk printing', async () => {
-  renderDirectory({ initialAcademicScope: academicScope, lockAcademicScope: true });
+  renderDirectory();
   expect(await screen.findByRole('textbox', { name: 'Board' })).toHaveValue('CBSE');
   ['Board', 'Medium', 'Class', 'Division'].forEach((label) => {
     expect(screen.getByRole('textbox', { name: label })).toHaveAttribute('readonly');
@@ -400,7 +521,7 @@ it('pins every academic field to the captured Student List scope for bulk printi
   expect(screen.getByRole('textbox', { name: 'Medium' })).toHaveValue('English');
   expect(screen.getByRole('textbox', { name: 'Class' })).toHaveValue('Class 1');
   expect(screen.getByRole('textbox', { name: 'Division' })).toHaveValue('A');
-  expect(screen.getByRole('button', { name: 'Choose Students information' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Selected Students information' })).toBeVisible();
   expect(
     screen.queryByText(
       'Select one or more boards, mediums, classes, and divisions. The choices narrow from left to right.'
@@ -411,7 +532,7 @@ it('pins every academic field to the captured Student List scope for bulk printi
 it('reviews one complete selected card with a student chooser and bounded pager', async () => {
   preparePreviews();
   renderDirectory();
-  await screen.findByText('2/100 selected');
+  await screen.findByText('2 students selected');
   nextStep();
   expect(await screen.findByRole('heading', { name: 'Review Cards' })).toBeVisible();
   expect(screen.getAllByRole('img', { name: /I-Card preview for/ })).toHaveLength(1);
@@ -431,7 +552,7 @@ it('exports the selected cohort with A4 capacity without issuing cards or saving
   preparePreviews();
   mocks.export.mockResolvedValue(new Blob(['pdf'], { type: 'application/pdf' }));
   renderDirectory();
-  await screen.findByText('2/100 selected');
+  await screen.findByText('2 students selected');
   nextStep();
   await screen.findByRole('heading', { name: 'Review Cards' });
   nextStep();
@@ -448,9 +569,9 @@ it('exports the selected cohort with A4 capacity without issuing cards or saving
   fireEvent.click(screen.getByRole('button', { name: 'Export bulk PDF' }));
   await waitFor(() => expect(mocks.download).toHaveBeenCalled());
   expect(mocks.export).toHaveBeenCalledWith({
+    ...assignmentScope,
     studentIds: ['student-1', 'student-2'],
     cardsPerPage: 1,
-    templateId: undefined,
   });
   expect(mocks.issue).not.toHaveBeenCalled();
   expect(mocks.save).not.toHaveBeenCalled();
@@ -462,7 +583,7 @@ it('keeps a cardholder photo out of templates and sends it only for the selected
   mocks.export.mockResolvedValue(new Blob(['pdf'], { type: 'application/pdf' }));
   const onDirtyChange = vi.fn();
   renderDirectory({ initialStudents: [{ ...selectedStudents[0], hasPhoto: true }], onDirtyChange });
-  await screen.findByText('1/100 selected');
+  await screen.findByText('1 student selected');
   nextStep();
   fireEvent.click(await screen.findByRole('button', { name: 'Apply test photo' }));
   await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
@@ -491,7 +612,7 @@ it('uses the refreshed server template snapshot when another admin changes the p
     }))
   );
   renderDirectory();
-  await screen.findByText('2/100 selected');
+  await screen.findByText('2 students selected');
   nextStep();
   expect(await screen.findByText('Updated School')).toBeVisible();
   expect(screen.queryByText('School')).not.toBeInTheDocument();
@@ -501,7 +622,7 @@ it('uses the refreshed server template snapshot when another admin changes the p
 });
 
 it('keeps a captured academic scope when the opener changes its props', async () => {
-  const view = renderDirectory({ initialAcademicScope: academicScope, lockAcademicScope: true });
+  const view = renderDirectory();
   await screen.findByRole('textbox', { name: 'Board' });
   view.rerender(
     <ThemeProvider theme={createTheme(defaultSettings)}>
@@ -510,19 +631,37 @@ it('keeps a captured academic scope when the opener changes its props', async ()
         initialStudents={selectedStudents}
         academicYearId="year-1"
         initialAcademicScope={{ ...academicScope, boardIds: [] }}
-        lockAcademicScope
       />
     </ThemeProvider>
   );
   expect(screen.getByRole('textbox', { name: 'Board' })).toHaveValue('CBSE');
-  expect(screen.getByText('2/100 selected')).toBeVisible();
+  expect(screen.getByText('2 students selected')).toBeVisible();
 });
 
-it('retains editable academic controls for a row print opened without the bulk lock', async () => {
-  renderDirectory({ initialAcademicScope: academicScope });
-  const board = await screen.findByRole('combobox', { name: 'Board' });
-  expect(board).not.toBeDisabled();
-  expect(board).toHaveValue('board-1');
+it('does not fall back to the default template when the class has no assignment', async () => {
+  mocks.assignments.mockReturnValue({ currentData: { items: [{ standardId: 'class-1' }] } });
+  renderDirectory({ initialStudents: [selectedStudents[0]] });
+  expect(await screen.findByText('Assign a template to this class in I-Card Assignment to continue.')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+  expect(mocks.preview).not.toHaveBeenCalled();
+});
+
+it('issues only the reviewed student with the assignment stamps after confirmation', async () => {
+  preparePreviews();
+  mocks.issue.mockResolvedValue([]);
+  renderDirectory({ initialStudents: [selectedStudents[0]] });
+  nextStep();
+  await screen.findByRole('img', { name: 'I-Card preview for Asha Patel' });
+  expect(screen.queryByRole('img', { name: 'I-Card preview for Neha Patel' })).not.toBeInTheDocument();
+  nextStep();
+  fireEvent.click(await screen.findByRole('button', { name: 'Issue cards' }));
+  expect(mocks.issue).not.toHaveBeenCalled();
+  const confirmation = await screen.findByRole('dialog', { name: 'Issue I-Cards?' });
+  expect(within(confirmation).getByText('Issue numbered I-Cards for 1 student?')).toBeVisible();
+  fireEvent.click(within(confirmation).getByRole('button', { name: 'Issue cards' }));
+  await waitFor(() => expect(mocks.issue).toHaveBeenCalledWith({
+    ...assignmentScope, studentIds: ['student-1'], idempotencyKey: expect.any(String),
+  }));
 });
 
 it('scales the full card proportionally when its container is narrower than the card', async () => {
@@ -570,10 +709,10 @@ it('opens directory students at the selection step without saving or issuing on 
   mocks.save.mockClear();
   render(
     <ThemeProvider theme={createTheme(defaultSettings)}>
-      <StudentICardBuilder onClose={vi.fn()} initialStudents={[student]} academicYearId="year-1" />
+      <StudentICardBuilder onClose={vi.fn()} initialStudents={[student]} initialAcademicScope={academicScope} academicYearId="year-1" />
     </ThemeProvider>
   );
-  expect(await screen.findByText('1/100 selected')).toBeVisible();
+  expect(await screen.findByText('1 student selected')).toBeVisible();
   expect(screen.queryByRole('textbox', { name: /Template name/ })).not.toBeInTheDocument();
   expect(mocks.save).not.toHaveBeenCalled();
   mocks.preview.mockResolvedValue([]);
@@ -583,7 +722,7 @@ it('opens directory students at the selection step without saving or issuing on 
   expect(next).toHaveLength(1);
   fireEvent.click(next[0]);
   await waitFor(() =>
-    expect(mocks.preview).toHaveBeenCalledWith({ studentIds: ['student-1'], templateId: undefined })
+    expect(mocks.preview).toHaveBeenCalledWith({ ...assignmentScope, studentIds: ['student-1'] })
   );
   expect(mocks.save).not.toHaveBeenCalled();
 });

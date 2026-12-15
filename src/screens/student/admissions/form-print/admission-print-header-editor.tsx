@@ -13,7 +13,7 @@ import { Box, Stack, Switch, ButtonBase, FormControlLabel } from '@mui/material'
 import { resolveAdmissionPrintAdvancedSettings } from 'src/redux/student/admissions/admission-form-print-settings';
 
 import { movePrintAsset, resizePrintAsset } from './print-branding-geometry';
-import { getAdmissionPrintHeaderElements } from './form-print-header-layout';
+import { getAdmissionPrintHeaderElements, editAdmissionPrintHeaderPosition } from './form-print-header-layout';
 
 import type {
   AdmissionPrintSettings,
@@ -174,16 +174,7 @@ export function AdmissionPrintHeaderEditor({
     ) {
       return;
     }
-    onChange({
-      ...settings,
-      advanced: {
-        ...settings.advanced,
-        header: {
-          ...settings.advanced?.header,
-          layout: { ...settings.advanced?.header?.layout, [element]: next },
-        },
-      },
-    });
+    onChange(editAdmissionPrintHeaderPosition(model, branding, page, element, next));
   };
 
   const start = (

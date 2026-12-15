@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import type { RootState } from 'src/redux/store';
 import type {
   AdmissionApplication,
@@ -9,14 +10,12 @@ import type {
 
 import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
-import { GlobalIcons } from 'src/utils/icons';
-import { fDate } from 'src/utils/format-time';
 import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useRef, useState, useEffect } from 'react';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { StudentFeedback } from 'src/components/student-feedback';
-import { FormSectionCard } from 'src/components/form-section-card';
 import {
   Box,
   Stack,
@@ -30,9 +29,11 @@ import {
 import { useAdmissionApproval } from './use-admission-approval';
 import { ApplicationDecisionDialog } from './application-decision-dialog';
 import { ApplicationDecisionStatus } from './application-decision-status';
+import { ApplicationAdmissionOverview } from './application-admission-summary';
 import { canPerformAdmissionDecision } from './use-admission-application-decisions';
 import { ApplicationFormCorrectionDrawer } from './application-form-correction-drawer';
 import { ApplicationFinalizationReadiness } from './application-finalization-readiness';
+import { ApplicationStageHeader, ApplicationStageStatus } from './application-stage-header';
 import { ApplicationApplicantIdentityDialog } from './application-applicant-identity-dialog';
 import {
   ApplicationFinalizedActions,
@@ -42,27 +43,29 @@ import {
 export type ApplicationAdmissionReviewProps = {
   application: AdmissionApplication;
   workflow?: AdmissionApplicationWorkflow;
+  stageStatus?: number;
   disabled?: boolean;
   navigationDisabled?: boolean;
   footerElement?: HTMLElement | null;
-  onCancel?: () => void;
   onBusyChange?: (busy: boolean) => void;
   onDirtyChange?: (dirty: boolean) => void;
   onFinalizationOpenChange?: (open: boolean) => void;
   onFinalized?: (result: AdmissionFinalizationResult) => boolean | void;
+  familyEmailAction?: ReactNode;
 };
 
 export function ApplicationAdmissionReview({
   application,
   workflow,
+  stageStatus,
   disabled = false,
   navigationDisabled = disabled,
   footerElement,
-  onCancel,
   onBusyChange,
   onDirtyChange,
   onFinalizationOpenChange,
   onFinalized,
+  familyEmailAction,
 }: ApplicationAdmissionReviewProps) {
   const [submitting, setSubmitting] = useState(false);
   const [opening, setOpening] = useState<AdmissionFinalizationResult | null>(null);
@@ -76,6 +79,9 @@ export function ApplicationAdmissionReview({
   const [action, setAction] = useState<'waitlist' | 'reject' | null>(null);
   const preview = decisions.previewQuery.data;
   const reviewable = [1, 4, 5, 6].includes(application.status);
+  const principalDecision = workflow?.principalFinalizationRequired === true;
+  const canDecide =
+    decisions.canManage && (!principalDecision || workflow?.canFinalizeAsPrincipal === true);
   const loading = decisions.previewQuery.isLoading || decisions.previewQuery.isFetching;
   const hasError = decisions.previewQuery.isError;
   const busy = submitting || decisions.busy || Boolean(opening);
@@ -97,7 +103,7 @@ export function ApplicationAdmissionReview({
     !preview?.items.length ||
     preview.items.some((item) => !item.passed && item.key !== 'duplicate_resolution');
   const canSubmit =
-    decisions.canManage &&
+    canDecide &&
     [1, 4, 5, 6].includes(application.status) &&
     Boolean(application.concurrencyStamp) &&
     !blocked &&
@@ -157,26 +163,10 @@ export function ApplicationAdmissionReview({
       Open Student Setup
     </Button>
   ) : finalized ? (
-    <ApplicationFinalizedActions
-      application={application}
-      disabled={navigationDisabled}
-      onBack={onCancel}
-    />
+    <ApplicationFinalizedActions application={application} disabled={navigationDisabled} />
   ) : (
     <>
-      {onCancel && (
-        <Button
-          size="small"
-          variant="outlined"
-          color="inherit"
-          disabled={busy}
-          onClick={onCancel}
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-        >
-          Cancel
-        </Button>
-      )}
-      {decisions.canManage && (
+      {canDecide && (
         <>
           <Button
             size="small"
@@ -210,7 +200,7 @@ export function ApplicationAdmissionReview({
             startIcon={<Iconify icon="mdi:check-decagram-outline" />}
             onClick={submit}
           >
-            Approve &amp; Finalize
+            {principalDecision ? 'Finalize Admission' : 'Approve'}
           </Button>
         </>
       )}
@@ -277,7 +267,6 @@ export function ApplicationAdmissionReview({
           historyError={decisions.historyQuery.isError}
           onRetryHistory={() => decisions.historyQuery.refetch()}
           hideActions
-          navigationDisabled={navigationDisabled}
         />
         {renderFooter}
       </>
@@ -285,14 +274,16 @@ export function ApplicationAdmissionReview({
 
   return (
     <Stack spacing={2} sx={{ minWidth: 0, flex: 1 }}>
-      <Typography variant="h6" component="h2">
-        Admission Decision
-      </Typography>
-      {!loading && !hasError && !decisions.error && !blocked && selectedIdentity && (
-        <Label role="status" sx={{ alignSelf: 'flex-start' }}>
-          Status: Ready for Review
-        </Label>
-      )}
+      <ApplicationStageHeader
+        title="Admission Decision"
+        status={
+          !loading && !hasError && !decisions.error && !blocked && selectedIdentity ? (
+            <Label role="status">Status: Ready for Review</Label>
+          ) : stageStatus !== undefined ? (
+            <ApplicationStageStatus status={stageStatus} />
+          ) : undefined
+        }
+      />
       {decisions.error && (
         <StudentFeedback
           notificationKey="STU-0195"
@@ -325,6 +316,11 @@ export function ApplicationAdmissionReview({
           Decision actions are not available for your role.
         </StudentFeedback>
       )}
+      {principalDecision && reviewable && !canDecide && (
+        <Typography role="status" variant="body2" color="text.secondary">
+          Finalization is available to the Principal.
+        </Typography>
+      )}
       {decisions.canManage && reviewable && (
         <ApplicationFinalizationReadiness
           compact
@@ -347,10 +343,11 @@ export function ApplicationAdmissionReview({
         />
       )}
       {!reviewable && <ApplicationDecisionStatus application={application} compact />}
-      <FormSectionCard
-        title="Admission Summary"
-        icon={GlobalIcons.admissionDetails}
-        descriptionTooltip="Review the saved applicant and primary contact before finalizing admission."
+      {familyEmailAction}
+      <ApplicationAdmissionOverview
+        application={application}
+        joiningDate={preview?.joiningDate}
+        contact={preview?.primaryContact}
         action={
           decisions.canManage && [1, 4, 5, 6].includes(application.status) ? (
             <Button
@@ -366,55 +363,6 @@ export function ApplicationAdmissionReview({
           ) : undefined
         }
       >
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 14rem), 1fr))',
-            columnGap: 3,
-            rowGap: 2,
-            maxWidth: '34rem',
-          }}
-        >
-          {[
-            {
-              label: 'Student and class',
-              fields: [
-                ['Student', application.applicantName],
-                ['Class', application.standardName],
-                ...(preview?.joiningDate ? [['Joining date', fDate(preview.joiningDate)]] : []),
-              ],
-            },
-            ...(preview?.primaryContact
-              ? [
-                  {
-                    label: 'Primary contact details',
-                    fields: [
-                      ['Primary contact', preview.primaryContact.name],
-                      ['Mobile', preview.primaryContact.mobile],
-                      ['Email', preview.primaryContact.email],
-                    ],
-                  },
-                ]
-              : []),
-          ].map(({ label, fields }) => (
-            <Stack key={label} component="dl" aria-label={label} spacing={0.75} sx={{ m: 0 }}>
-              {fields.map(([field, value]) => (
-                <Box key={field} sx={{ minWidth: 0 }}>
-                  <Typography component="dt" variant="caption" color="text.secondary">
-                    {field}
-                  </Typography>
-                  <Typography
-                    component="dd"
-                    variant="body2"
-                    sx={{ m: 0, overflowWrap: 'anywhere' }}
-                  >
-                    {value || '—'}
-                  </Typography>
-                </Box>
-              ))}
-            </Stack>
-          ))}
-        </Box>
         {existing && Boolean(preview?.capturedStudentFields?.length) && (
           <>
             <FormControlLabel
@@ -452,16 +400,7 @@ export function ApplicationAdmissionReview({
             )}
           </>
         )}
-      </FormSectionCard>
-      <FormSectionCard
-        title="Next in Student Onboarding"
-        icon="mdi:account-school-outline"
-        descriptionTooltip="Admission finalization opens Student Setup. Placement and identification numbers are completed there."
-      >
-        <Typography variant="body2" color="text.secondary">
-          Division, GR number and roll number are completed in Student Setup.
-        </Typography>
-      </FormSectionCard>
+      </ApplicationAdmissionOverview>
       {renderFooter}
       <ApplicationDecisionDialog
         key={action ?? 'closed'}

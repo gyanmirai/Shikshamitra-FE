@@ -3,18 +3,20 @@
 import type { RootState } from 'src/redux/store';
 
 import React, { useState } from 'react';
-import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
 import { Add } from '@mui/icons-material';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import CustomDialog from 'src/components/customDialog';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
+import { LoadingButton } from 'src/components/loading-button';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import { Box, Alert, Button, TextField } from '@mui/material';
 import { academicPermissions } from 'src/constants/academic-menu';
+import { Box, Stack, Button, TextField, Typography } from '@mui/material';
 import { AcademicSetupManagerHeader as CustomBreadcrumbs } from 'src/screens/academic/setup/embedding';
+import { AcademicArchiveDialog } from 'src/screens/academic/components/AcademicArchiveDialog';
 import { useGetElectiveGroupUsageQuery } from 'src/redux/academicAPI/CurriculumManagementApi/Setting/Elective-GroupApi';
 
 import ElectiveSubjectTable from './components/electiveSubjectTable';
@@ -167,11 +169,6 @@ const ElectiveSubjectSetting = () => {
         selectedGroup={selected}
         usageData={usageData}
         isLoading={isUsageFetching}
-        canArchive={canAdd}
-        onArchive={(data) => {
-          setSelected(data);
-          archiveDialog.onTrue();
-        }}
       />
 
       <CustomDialog
@@ -193,19 +190,20 @@ const ElectiveSubjectSetting = () => {
         />
       </CustomDialog>
 
-      <ConfirmDialog
+      <AcademicArchiveDialog
         open={archiveDialog.value}
         onClose={() => {
           setSelected(null);
           archiveDialog.onFalse();
         }}
         title="Archive Elective Group"
+        titleInfo="After archiving, this group is unavailable for new class allocations and remains visible in existing records."
+        loading={isArchiveLoading}
         content={
-          <Box>
-            <Alert severity="warning" sx={{ mb: 2 }}>
-              Archived groups will not be available for new class allocations but will remain
-              visible in old academic records.
-            </Alert>
+          <Stack spacing={2}>
+            <Typography variant="body2">
+              Archive <strong>{selected?.name}</strong>?
+            </Typography>
             <TextField
               fullWidth
               multiline
@@ -214,34 +212,24 @@ const ElectiveSubjectSetting = () => {
               value={archiveReason}
               onChange={(event) => setArchiveReason(event.target.value)}
             />
-          </Box>
+          </Stack>
         }
-        action={
-          <LoadingButton
-            loading={isArchiveLoading}
-            variant="contained"
-            color="warning"
-            size="small"
-            onClick={async () => {
-              try {
-                await archiveElectiveGroup({
-                  academicMediumId: (currentMedium as any)?.id,
-                  id: selected?.id,
-                  body: { reason: archiveReason },
-                }).unwrap();
-                shikshaMitraToast.success({ message: 'Elective group archived successfully.' });
-                archiveDialog.onFalse();
-                setSelected(null);
-              } catch (error: any) {
-                shikshaMitraToast.error({
-                  message: error?.data?.message || 'Failed to archive elective group.',
-                });
-              }
-            }}
-          >
-            Archive
-          </LoadingButton>
-        }
+        onConfirm={async () => {
+          try {
+            await archiveElectiveGroup({
+              academicMediumId: (currentMedium as any)?.id,
+              id: selected?.id,
+              body: { reason: archiveReason },
+            }).unwrap();
+            shikshaMitraToast.success({ message: 'Elective group archived successfully.' });
+            archiveDialog.onFalse();
+            setSelected(null);
+          } catch (error: any) {
+            shikshaMitraToast.error({
+              message: error?.data?.message || 'Failed to archive elective group.',
+            });
+          }
+        }}
       />
 
       <ConfirmDialog
@@ -250,7 +238,7 @@ const ElectiveSubjectSetting = () => {
           setSelected(null);
           deleteDialog.onFalse();
         }}
-        title="Delete"
+        title="Delete Elective Group"
         content={
           <>
             {selected?.canDelete ? (
@@ -268,6 +256,8 @@ const ElectiveSubjectSetting = () => {
         action={
           <LoadingButton
             loading={isDeleteLoading}
+            type="button"
+            startIcon={<Iconify icon={GlobalIcons.delete} width={16} />}
             variant="contained"
             color="error"
             size="small"
@@ -290,7 +280,7 @@ const ElectiveSubjectSetting = () => {
               setSelected(null);
             }}
           >
-            Yes
+            Delete
           </LoadingButton>
         }
       />

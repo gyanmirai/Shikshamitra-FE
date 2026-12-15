@@ -27,8 +27,11 @@ const ThreeDotsActions = ({
   viewLabel = 'View',
   viewHref,
   editLabel = 'Edit',
+  editTooltip = editLabel,
   deleteLabel = 'Delete',
+  deleteTooltip = deleteLabel,
   moreLabel = 'More actions',
+  moreTooltip = moreLabel,
   disableDeleteIcon = false,
   deleteDisabledReason,
   disableEditIcon = false,
@@ -62,7 +65,7 @@ const ThreeDotsActions = ({
         </Tooltip>
       )}
       {showEditIcon && (
-        <Tooltip title={editLabel}>
+        <Tooltip title={editTooltip}>
           <span>
             <IconButton
               aria-label={editLabel}
@@ -92,7 +95,7 @@ const ThreeDotsActions = ({
             disableDeleteIcon
               ? (deleteDisabledReason ??
                 'This item cannot be deleted because it is already used in other parts of the system. Please remove all references first.')
-              : deleteLabel
+              : deleteTooltip
           }
           placement="top"
         >
@@ -117,8 +120,12 @@ const ThreeDotsActions = ({
         </CustomTooltip>
       )}
       {directActions.map((action) => (
-        <Tooltip key={action.id} title={action.tooltip ?? action.label}>
-          <span>
+        <Tooltip key={action.id} title={action.tooltip ?? action.label} describeChild>
+          <span
+            {...(action.disabled && action.tooltip
+              ? { role: 'group', tabIndex: 0, 'aria-label': action.ariaLabel ?? action.label }
+              : {})}
+          >
             <IconButton
               {...(action.href && !action.disabled && !action.loading
                 ? { component: RouterLink, href: action.href }
@@ -132,7 +139,7 @@ const ThreeDotsActions = ({
               disabled={action.disabled || action.loading}
               loading={action.loading}
               aria-busy={action.loading || undefined}
-              sx={COMPACT_ACTION_BUTTON_SX}
+              sx={{ ...COMPACT_ACTION_BUTTON_SX, '& *': { pointerEvents: 'none' } }}
             >
               <Iconify
                 icon={action.icon}
@@ -148,7 +155,7 @@ const ThreeDotsActions = ({
         </Tooltip>
       ))}
       {showThreeDots && (
-        <Tooltip title={moreLabel}>
+        <Tooltip title={moreTooltip} describeChild>
           <IconButton
             aria-label={moreLabel}
             aria-haspopup="menu"

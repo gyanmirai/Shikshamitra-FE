@@ -1,4 +1,5 @@
 import * as Yup from 'yup';
+import { fData } from 'src/utils/format-number';
 
 import { documentCategories } from './types';
 
@@ -7,6 +8,8 @@ import type { SchoolDocument, DocumentFormValues } from './types';
 export const MAX_DOCUMENT_FILES = 5;
 export const MAX_DOCUMENT_FILE_BYTES = 5 * 1024 * 1024;
 export const documentFileHelp = 'PDF, JPG, JPEG or PNG. Up to 5 files, 5 MB each.';
+export const formatDocumentFileSize = (bytes: number) =>
+  fData(bytes, { minimumUnit: bytes >= 512 ? 'KB' : 'B', maximumFractionDigits: 1 });
 
 export function initialDocumentValues(document?: SchoolDocument): DocumentFormValues {
   return {
@@ -56,8 +59,14 @@ export const documentSchema = Yup.object({
     }),
 });
 
+export function schoolDocumentErrorStatus(error: unknown): unknown {
+  if (!error || typeof error !== 'object' || !('status' in error)) return undefined;
+  if (error.status === 'PARSING_ERROR' && 'originalStatus' in error) return error.originalStatus;
+  return error.status;
+}
+
 export function schoolDocumentError(error: unknown): string {
-  const status = error && typeof error === 'object' && 'status' in error ? error.status : undefined;
+  const status = schoolDocumentErrorStatus(error);
   if (status === 409)
     return 'This document changed while you were editing. Close and reopen it to load the latest version.';
   if (status === 403)

@@ -6,7 +6,7 @@ import dayjs from 'dayjs';
 import { useState, useContext } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import CancelButton from 'src/components/cancel-button';
+import { Scrollbar } from 'src/components/scrollbar';
 import { formatNumber } from 'src/utils/formate_number';
 import { Label, labelClasses } from 'src/components/label';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -19,7 +19,6 @@ import {
   Checkbox,
   Accordion,
   Typography,
-  DialogActions,
   AccordionSummary,
   AccordionDetails,
 } from '@mui/material';
@@ -367,6 +366,7 @@ export default function CollectionLedgerTable({
     },
   ];
   const detail = rows.find((row) => row.id === detailId);
+  const lateFeeCharge = detail?.charge?.sourceType === 'LateFee' ? detail.charge : undefined;
   const daysOverdue = getDaysOverdue(detail);
   const closeDetail = () => setDetailId(null);
   const waiverApplied = (remainingAmount = 0, row = detail) => {
@@ -395,7 +395,14 @@ export default function CollectionLedgerTable({
       spacing={1}
       sx={{ flex: 1, minHeight: 0, minWidth: 0 }}
     >
-      <Stack spacing={1.5} sx={{ flex: 1, minHeight: 0, overflowY: 'auto', pb: 1 }}>
+      <Scrollbar
+        sx={{
+          flex: 1,
+          minHeight: 0,
+          '& > .simplebar-wrapper > .simplebar-mask > .simplebar-offset > .simplebar-content-wrapper > .simplebar-content':
+            { display: 'flex', flexDirection: 'column', gap: 1.5, pb: 1 },
+        }}
+      >
         {groups.map((group, index) => {
           const groupedByFeeHead =
             activeTab === 'by-fee-head' && layout !== 'period' && group.id !== 'additional-charges';
@@ -514,6 +521,7 @@ export default function CollectionLedgerTable({
                     direction={{ xs: 'column', sm: 'row' }}
                     alignItems={{ sm: 'center' }}
                     spacing={1}
+                    useFlexGap
                     sx={{ width: 1, minWidth: 0, pr: 1 }}
                   >
                     <Typography
@@ -534,7 +542,7 @@ export default function CollectionLedgerTable({
                     {groupedByFeeHead && oneTimeFeeHeadIds?.has(group.id) && (
                       <Label sx={{ alignSelf: { xs: 'flex-start', sm: 'center' } }}>One time</Label>
                     )}
-                    {selected.length ? (
+                    {selected.length > 0 ? (
                       <Label
                         color="success"
                         sx={{
@@ -544,18 +552,19 @@ export default function CollectionLedgerTable({
                           whiteSpace: 'normal',
                           flexShrink: 0,
                           py: 0.5,
-                          alignSelf: { xs: 'flex-start', sm: 'center' },
+                          alignSelf: { xs: 'flex-end', sm: 'center' },
+                          ml: { sm: 'auto' },
                         }}
                       >
-                        {formatNumber(selectedTotal, 'INR')} ({selected.length} selected)
+                        {formatNumber(selectedTotal, 'INR')} ({selected.length}/{group.items.length}{' '}
+                        selected)
                       </Label>
                     ) : (
                       <Typography
                         variant="body2"
                         color="text.secondary"
-                        sx={{ ml: { sm: 'auto !important' } }}
+                        sx={{ alignSelf: { xs: 'flex-end', sm: 'center' }, ml: { sm: 'auto' } }}
                       >
-                        {group.items.length} {group.items.length === 1 ? 'fee' : 'fees'} ·{' '}
                         {formatNumber(outstanding, 'INR')}
                       </Typography>
                     )}
@@ -628,7 +637,7 @@ export default function CollectionLedgerTable({
           Showing {rows.length} {rows.length === 1 ? 'fee' : 'fees'} in {groups.length}{' '}
           {groups.length === 1 ? 'group' : 'groups'}
         </Typography>
-      </Stack>
+      </Scrollbar>
       <CustomDialog
         titleInfo="Review the selected fee or charge, its due period, status, and recorded amounts."
         open={Boolean(detail)}
@@ -643,8 +652,9 @@ export default function CollectionLedgerTable({
           <DialogScrollContent>
             <Stack spacing={2}>
               <DetailSection
+                collapsible
                 helpText={
-                  detail.charge?.sourceType === 'LateFee'
+                  lateFeeCharge
                     ? 'The due date used by the late-fee rule and the exact calendar intervals counted by the calculation. Gaps from grace periods or policy exceptions are not counted.'
                     : 'The due period, installment, and current payment status of this entry.'
                 }
@@ -659,21 +669,21 @@ export default function CollectionLedgerTable({
                 }
               >
                 <DetailGrid>
-                  {detail.charge?.sourceType === 'LateFee' ? (
+                  {lateFeeCharge ? (
                     <>
                       <DetailField
                         label="Due date"
                         value={
-                          detail.charge.dueDate
-                            ? formatDateOnly(detail.charge.dueDate, 'D MMMM YYYY')
+                          lateFeeCharge.dueDate
+                            ? formatDateOnly(lateFeeCharge.dueDate, 'D MMMM YYYY')
                             : undefined
                         }
                       />
                       <DetailField label="Installment" value={detail.installmentLabel} />
                       <DetailField
                         label="Late fee applied from/to"
-                        value={lateFeeAppliedPeriod(detail.charge)}
-                        secondary={lateFeeAppliedDays(detail.charge)}
+                        value={lateFeeAppliedPeriod(lateFeeCharge)}
+                        secondary={lateFeeAppliedDays(lateFeeCharge)}
                         fullWidth
                       />
                     </>
@@ -687,6 +697,15 @@ export default function CollectionLedgerTable({
                           value={formatDateOnly(detail.dueDate, 'D MMMM YYYY')}
                         />
                       )}
+                      {!detail.charge &&
+                        detail.status === FeeCollectionStatusType.Overdue &&
+                        detail.due > 0 &&
+                        (detail.adjustmentCreditAmount ?? 0) > 0 && (
+                          <DetailField
+                            label="Settlement status"
+                            value={feeInstallmentStatusLabel(FeeCollectionStatusType.Partial)}
+                          />
+                        )}
                     </>
                   )}
                   {daysOverdue != null && (
@@ -695,7 +714,8 @@ export default function CollectionLedgerTable({
                 </DetailGrid>
               </DetailSection>
               <DetailSection
-                helpText="Recorded fee or charge amounts, payments, outstanding balance, and applicable concessions, waivers, refunds, or proration. All amounts are in INR."
+                collapsible
+                helpText="Recorded fee or charge amounts, payments, adjustments, outstanding balance, and applicable concessions, waivers, refunds, or proration. All amounts are in INR."
                 title="Amount Breakdown"
                 icon={GlobalIcons.receiptIcon}
                 sx={{ fontVariantNumeric: 'tabular-nums' }}
@@ -708,8 +728,8 @@ export default function CollectionLedgerTable({
                   <DetailField label="Total" value={formatNumber(detail.total, 'INR')} />
                   <DetailField label="Paid" value={formatNumber(detail.paid, 'INR')} />
                   <DetailField
-                    label="Adjustment credit"
-                    value={formatNumber(detail.adjustmentCreditAmount ?? 0, 'INR')}
+                    label="Adjusted amount"
+                    value={formatNumber(detail.adjustmentCreditAmount ?? 0, 'INR', { fractionDigits: 2 })}
                   />
                   <DetailField
                     label="Outstanding principal"
@@ -843,13 +863,6 @@ export default function CollectionLedgerTable({
             </Stack>
           </DialogScrollContent>
         )}
-        <DialogActions>
-          <CancelButton
-            buttonText="Close"
-            startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}
-            onClick={closeDetail}
-          />
-        </DialogActions>
       </CustomDialog>
     </Stack>
   );

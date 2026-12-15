@@ -5,10 +5,17 @@ import { Label } from 'src/components/label';
 import { Stack, Typography, LinearProgress } from '@mui/material';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 
-import { statusColor } from '../syllabusPlanningData';
 import { ChapterDescriptionCell } from './ChapterDescriptionCell';
+import { statusColor, publishStatusOptions } from '../syllabusPlanningData';
 
 import type { IChapter } from '../type';
+
+const statusCellSizing = { minWidth: { xs: 112, sm: 130 }, px: { xs: 1, sm: 2 } };
+const actionCellSizing = {
+  width: { xs: 56, sm: 150 },
+  minWidth: { xs: 56, sm: 150 },
+  px: { xs: 1, sm: 2 },
+};
 
 export function getChapterTableColumns(
   getRowActions: (chapter: IChapter) => AdaptiveThreeDotsAction[]
@@ -19,6 +26,7 @@ export function getChapterTableColumns(
       label: 'Chapter Name',
       align: 'left',
       sticky: true,
+      stickyOnMobile: false,
       minWidth: 220,
       filterType: 'string',
       render: (value, row) => (
@@ -107,6 +115,7 @@ export function getChapterTableColumns(
       minWidth: 160,
       sticky: true,
       stickyPosition: 'right',
+      stickyOnMobile: false,
       filterType: 'number',
       render: (value, row) => (
         <Stack spacing={1} sx={{ minWidth: 140 }}>
@@ -123,6 +132,23 @@ export function getChapterTableColumns(
       ),
     },
     {
+      id: 'publishStatus',
+      label: 'Chapter Status',
+      align: 'left',
+      minWidth: 130,
+      sticky: true,
+      stickyPosition: 'right',
+      headerSx: statusCellSizing,
+      cellSx: statusCellSizing,
+      filterType: 'enum',
+      enumOptions: publishStatusOptions.map((status) => ({ label: status, value: status })),
+      render: (value) => (
+        <Label color={statusColor(value)} variant="soft">
+          {value}
+        </Label>
+      ),
+    },
+    {
       id: 'actions',
       label: 'Actions',
       minWidth: 150,
@@ -132,9 +158,12 @@ export function getChapterTableColumns(
       align: 'center',
       sticky: true,
       stickyPosition: 'right',
+      headerSx: actionCellSizing,
+      cellSx: actionCellSizing,
       render: (_, row) => (
         <AdaptiveThreeDotsActions
           directActionLimit={2}
+          mobileDirectActionLimit={0}
           actions={getRowActions(row as IChapter)}
           placement="right-top"
           moreLabel="More chapter actions"

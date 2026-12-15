@@ -1,12 +1,14 @@
 /* eslint-disable import/no-extraneous-dependencies, no-restricted-syntax, no-continue */
-import path from 'node:path';
+import dayjs from 'dayjs';
 import ts from 'typescript';
+import path from 'node:path';
 import { runInNewContext } from 'node:vm';
-import { readdirSync, readFileSync } from 'node:fs';
 import { it, vi, expect, describe } from 'vitest';
-
-import { hrPaths } from 'src/constants/hr-menus';
+import { readdirSync, readFileSync } from 'node:fs';
 import { hrReportPaths } from 'src/constants/hr-report-paths';
+import { hrPaths, payrollDocumentPages } from 'src/constants/hr-menus';
+
+import { salaryStructureHref } from './payroll/structure/salary-editor-navigation';
 
 type Crumb = { name: string; href?: string; onClick?: () => void };
 const root = process.cwd();
@@ -61,6 +63,7 @@ function trails(file: string, context: Record<string, unknown> = {}): Crumb[][] 
       hrReportPaths,
       ancestors: [],
       heading: 'HR Dashboard',
+      own: false,
       pageTitle: 'Leave Center',
       isSelfMode: false,
       isSelfContext: false,
@@ -68,15 +71,20 @@ function trails(file: string, context: Record<string, unknown> = {}): Crumb[][] 
       readOnly: false,
       formEmployee: null,
       form: { onFalse: () => {} },
-      selectedTemplate: null,
+      template: null,
+      navigation: { requestNavigation: (navigate: () => void) => navigate() },
       requestedEditId: '',
       candidateName: 'Review Candidate',
+      busy: false,
+      returnHref: `${hrPaths.employee.onboarding}?page=2`,
       onBack: () => {},
       goBack: () => {},
       handleClose: () => {},
       detailCloseHandler: { current: () => {} },
       employeeId: 'staff-123',
-      salaryStructureHref: (id: string) => `${hrPaths.payroll.structure}?employeeId=${id}`,
+      salaryStructureHref,
+      month: dayjs('2026-10-01'),
+      selectedMonthKey: '2026-10',
       currentTabLabel: 'Work Calendars',
       currentWorkspace: { value: 'reviews', label: 'Reviews' },
       view: 'history',
@@ -135,10 +143,20 @@ describe('HR breadcrumb route contract', () => {
 
   it('matches the verified Run Payroll hierarchy and overview destination', () => {
     expect(trails(`${screenRoot}payroll/run-payroll/runPayroll.tsx`)[0]).toEqual([
-      { name: 'Payroll Management', href: '/hr/payroll' },
+      { name: 'Payroll Management', href: '/hr/payroll?month=2026-10' },
       { name: 'Run Payroll' },
     ]);
   });
+
+  it.each(Object.values(payrollDocumentPages).map(({ title }) => title))(
+    'retains the selected payroll month in the %s breadcrumb',
+    (title) => {
+      expect(trails(`${screenRoot}payroll/payslip-generation/index.tsx`, { title })[0]).toEqual([
+        { name: 'Payroll Management', href: '/hr/payroll?month=2026-10' },
+        { name: title },
+      ]);
+    }
+  );
 
   it.each([
     ['new', true, false, 'Create'],
@@ -164,13 +182,13 @@ describe('HR breadcrumb route contract', () => {
     const links = trails(`${screenRoot}payroll/structure/salary-editor-screen.tsx`)[0];
     expect(links).toEqual([
       { name: 'Payroll Management', href: '/hr/payroll' },
-      { name: 'Payroll Structure', href: '/hr/payroll/structure?employeeId=staff-123' },
-      { name: 'Edit Salary' },
+      { name: 'Staff Salaries', href: '/hr/payroll/structure?employeeId=staff-123' },
+      { name: 'Set Up Salary' },
     ]);
   });
 
   it('shows the I-card list as its current location without a sibling Directory ancestor', () => {
-    expect(trails(`${screenRoot}i-card/index.tsx`)[1]).toEqual([{ name: 'Staff I-Card' }]);
+    expect(trails(`${screenRoot}i-card/index.tsx`)).toEqual([[{ name: 'Staff I-Card' }]]);
   });
 
   it('keeps Document Types independent of its sibling Staff Directory', () => {
@@ -182,46 +200,68 @@ describe('HR breadcrumb route contract', () => {
     [{ id: 'template-123', name: 'Review Template' }, 'Update Staff I-Card'],
   ])(
     'describes I-card create/update state and reuses the existing return callback',
-    (selectedTemplate, current) => {
-      const close = vi.fn();
-      const links = trails(`${screenRoot}i-card/index.tsx`, {
-        selectedTemplate,
-        form: { onFalse: close },
+    (template, current) => {
+      const handleClose = vi.fn();
+      const requestNavigation = vi.fn();
+      const links = trails(`${screenRoot}i-card/employee-card-builder.tsx`, {
+        template,
+        handleClose,
+        navigation: { requestNavigation },
       })[0];
-      expect(links).toEqual([{ name: 'Staff I-Card', onClick: close }, { name: current }]);
+      expect(links).toEqual([
+        { name: 'Staff I-Card', onClick: expect.any(Function) },
+        { name: current },
+      ]);
       expect(links[0].href).toBeUndefined();
       links[0].onClick?.();
-      expect(close).toHaveBeenCalledOnce();
+      expect(requestNavigation).toHaveBeenCalledExactlyOnceWith(handleClose);
     }
   );
 
-  it.each(['professional-management/page.tsx', 'professional-management/overview/page.tsx'])(
-    'treats %s as the current Performance workspace without a self-link',
-    (page) => {
-      expect(readFileSync(path.join(root, appRoot, page), 'utf8')).toContain(
-        'workspace="overview"'
-      );
-      const links = trails(`${screenRoot}professional-management/index.tsx`, {
-        currentWorkspace: { value: 'overview', label: 'Overview' },
+  it('uses the permission-based landing page as the Performance ancestor', () => {
+    const page = readFileSync(path.join(root, appRoot, 'professional-management/page.tsx'), 'utf8');
+    expect(page).toContain(
+      "from 'src/screens/hr/professional-management/pilot/teacher-pilot-landing'"
+    );
+    expect(page).toContain('export default TeacherPilotLanding');
+  });
+
+  it.each([
+    'overview',
+    'reviews',
+    'cycles',
+    'outcomes',
+    'reports',
+    'settings',
+    'settings/setup',
+    'setup',
+  ])('redirects retired Performance route %s to the active landing page', (route) => {
+    const page = path.join(root, appRoot, 'professional-management', route, 'page.tsx');
+    expect(readFileSync(page, 'utf8')).toContain('redirect(hrPaths.professionalManagement.root)');
+  });
+
+  it.each(['My Work', 'CPD Verification', 'Pilot Setup'])(
+    'keeps Performance Management as the ancestor for %s',
+    (title) => {
+      const links = trails(`${screenRoot}professional-management/pilot/teacher-pilot-ui.tsx`, {
+        title,
       })[0];
-      expect(links).toEqual([{ name: 'Performance Management' }]);
+      expect(links).toEqual([
+        { name: 'Performance Management', href: hrPaths.professionalManagement.root },
+        { name: title },
+      ]);
     }
   );
 
   it.each([
-    ['reviews', 'Reviews'],
-    ['cycles-templates', 'Cycles & Templates'],
-    ['outcomes', 'Outcomes'],
-    ['reports', 'Reports'],
-    ['settings', 'Settings'],
-  ])('keeps a real Performance Management ancestor for %s', (value, label) => {
-    const links = trails(`${screenRoot}professional-management/index.tsx`, {
-      currentWorkspace: { value, label },
-    })[0];
-    expect(links).toEqual([
-      { name: 'Performance Management', href: '/hr/professional-management' },
-      { name: label },
-    ]);
+    [false, 'School CPD', { name: 'Performance Management', href: hrPaths.professionalManagement.root }],
+    [true, 'My training', { name: 'Dashboard', href: '/dashboard' }],
+  ])('follows the owning route hierarchy for %s / %s', (own, heading, ancestor) => {
+    const links = trails(
+      `${screenRoot}professional-management/school-cpd/cpd-workspace.tsx`,
+      { own, heading }
+    )[0];
+    expect(links).toEqual([ancestor, { name: heading }]);
   });
 
   it.each([
@@ -253,21 +293,6 @@ describe('HR breadcrumb route contract', () => {
       { name: 'Payroll Management', href: '/hr/payroll' },
       { name: 'Statutory Schemes', href: '/hr/payroll/setting/statutory-schemes' },
       { name: 'ESIC Policies' },
-    ]);
-  });
-
-  it('links performance setup to its real settings ancestor', () => {
-    const links = trails(`${screenRoot}professional-management/index.tsx`, {
-      currentWorkspace: {
-        value: 'setup-readiness',
-        label: 'Setup & Readiness',
-        parentLabel: 'Settings',
-      },
-    })[0];
-    expect(links).toEqual([
-      { name: 'Performance Management', href: '/hr/professional-management' },
-      { name: 'Settings', href: '/hr/professional-management/settings' },
-      { name: 'Setup & Readiness' },
     ]);
   });
 

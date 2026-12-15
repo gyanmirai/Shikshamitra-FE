@@ -7,18 +7,17 @@ import type {
   CreateUpdateAdmissionForm,
 } from 'src/redux/student/admissions/admission-forms-api';
 
+import { Button } from '@mui/material';
 import { useSelector } from 'react-redux';
 import { useRouter } from 'next/navigation';
 import { useBoolean } from 'src/hooks/use-boolean';
-import { useRef, useState, useCallback } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
+import { useRef, useState, useCallback, createElement } from 'react';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { usePendingNavigation } from 'src/hooks/use-pending-navigation';
 import {
   useLazyGetAdmissionFormQuery,
-  useCloneAdmissionFormMutation,
   useCreateAdmissionFormMutation,
-  useDeleteAdmissionFormMutation,
   useUpdateAdmissionFormMutation,
   usePublishAdmissionFormMutation,
   useValidateAdmissionFormMutation,
@@ -26,14 +25,16 @@ import {
 } from 'src/redux/student/admissions/admission-forms-api';
 
 import { getAdmissionFormAccess } from '../form-access';
+import { readExistingDraftId } from '../read-existing-draft-id';
 import { getAdmissionFormPreviewUrl } from '../form-preview/form-preview-navigation';
-import { SavedAdmissionFormValidationError } from '../form-dialog/form-publish-validation';
 import { getInquiryFormConfigurationIssues } from '../admission-inquiry-field-bindings';
+import { SavedAdmissionFormValidationError } from '../form-dialog/form-publish-validation';
 import {
   getUnchangedVersionMessage,
   UnchangedAdmissionFormError,
+  getInvalidFormDefinitionIssues,
   getUnchangedVersionPublishError,
-  formatAdmissionFormValidationError,
+  admissionFormActionErrorMessage,
   formatAdmissionFormValidationErrors,
 } from './form-validation-errors';
 
@@ -50,20 +51,15 @@ export function useFormListActions() {
   const { canManage, canPublish, canDelete } = getAdmissionFormAccess(permissions);
   const [create, createState] = useCreateAdmissionFormMutation();
   const [update, updateState] = useUpdateAdmissionFormMutation();
-  const [clone, cloneState] = useCloneAdmissionFormMutation();
-  const [validate, validateState] = useValidateAdmissionFormMutation();
-  const [publish, publishState] = usePublishAdmissionFormMutation();
+  const [validate] = useValidateAdmissionFormMutation();
+  const [publish] = usePublishAdmissionFormMutation();
   const [createVersion] = useCreateAdmissionFormVersionMutation();
   const [loadLatestForm] = useLazyGetAdmissionFormQuery();
   const versionLock = useRef(false);
   const [creatingVersionId, setCreatingVersionId] = useState<string | null>(null);
-  const [deleteForm, deleteState] = useDeleteAdmissionFormMutation();
-  const [pendingDelete, setPendingDelete] = useState<AdmissionForm | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [checkingDelete, setCheckingDelete] = useState(false);
   const [pendingPublish, setPendingPublish] = useState<AdmissionForm | null>(null);
-  const [publishIssues, setPublishIssues] = useState<string[] | null>(null);
-  const [pendingClone, setPendingClone] = useState<AdmissionForm | null>(null);
+  const publishLock = useRef(false);
+  const [publishing, setPublishing] = useState(false);
   const [historyForm, setHistoryForm] = useState<AdmissionForm | null>(null);
   const checkUnchangedVersion = useCallback(
     async (id: string) => getUnchangedVersionMessage((await validate(id).unwrap()).errors),
@@ -76,7 +72,7 @@ export function useFormListActions() {
       return true;
     } catch (error) {
       shikshaMitraToast.error({
-        message: parseApiProblemDetail(error).detail || 'Unable to complete the form action.',
+        message: admissionFormActionErrorMessage(error, 'Unable to complete the form action. Please try again.'),
       });
       return false;
     }
@@ -114,6 +110,34 @@ export function useFormListActions() {
       if (editRequest.current === currentRequest) setEditingError(true);
     }
   };
+  const showPublishBlock = (form: AdmissionForm, message: string) => {
+    const currentEditorRequest = editRequest.current;
+    setPendingPublish(null);
+    shikshaMitraToast.error({
+      message,
+      alertProps: (toastId) => ({
+        action: createElement(
+          Button,
+          {
+            size: 'small',
+            color: 'inherit',
+            onClick: () => {
+              shikshaMitraToast.dismiss(toastId);
+              if (editRequest.current === currentEditorRequest) edit(form.id, form.purpose);
+            },
+          },
+          'Edit draft'
+        ),
+      }),
+    });
+  };
+  const showPublishValidation = (form: AdmissionForm, errors: string[]) => {
+    showPublishBlock(
+      form,
+      formatAdmissionFormValidationErrors(errors) ||
+        'This form could not be published. Open the draft to review it.'
+    );
+  };
   const save = async (values: CreateUpdateAdmissionForm) => {
     // Let the form dialog handle failures so it keeps the user's draft available for retry.
     await (editingId ? update({ id: editingId, body: values }).unwrap() : create(values).unwrap());
@@ -136,6 +160,10 @@ export function useFormListActions() {
         if (message) throw new UnchangedAdmissionFormError(message);
         throw new SavedAdmissionFormValidationError(readiness.errors, values);
       }
+      if (draft.version > 1) {
+        setPendingPublish(draft);
+        return;
+      }
       await publish({ id: draft.id, concurrencyStamp: draft.concurrencyStamp }).unwrap();
       shikshaMitraToast.success({ message: 'Form published' });
     } catch (error) {
@@ -145,22 +173,34 @@ export function useFormListActions() {
       const unchangedVersion = getUnchangedVersionPublishError(error);
       if (unchangedVersion) throw unchangedVersion;
       if (error instanceof SavedAdmissionFormValidationError) throw error;
-      const problem = error as { data?: { errorCode?: string; data?: { Errors?: string } } };
-      const publishErrors = problem?.data?.data?.Errors;
-      if (problem?.data?.errorCode === 'Admissions.FormInvalidDefinition' && typeof publishErrors === 'string') {
-        throw new SavedAdmissionFormValidationError(publishErrors.split(';').map((issue) => issue.trim()).filter(Boolean), values);
-      }
-      throw new Error(`Draft saved, but not published. ${parseApiProblemDetail(error).detail}`);
+      const publishErrors = getInvalidFormDefinitionIssues(error);
+      if (publishErrors?.length) throw new SavedAdmissionFormValidationError(publishErrors, values);
+      throw new Error(`Draft saved, but not published. ${admissionFormActionErrorMessage(error, 'Review the form and try again.')}`);
     }
   };
-  const requestVersion = async (id: string) => {
+  const requestVersion = async (id: string, openDraft = false) => {
     if (versionLock.current) return false;
     versionLock.current = true;
     setCreatingVersionId(id);
     try {
-      await createVersion(id).unwrap();
+      const draft = await createVersion(id).unwrap();
+      if (openDraft && draft?.id) {
+        editRequest.current += 1;
+        setEditingId(draft.id);
+        setEditingForm(draft);
+        setEditingError(false);
+        setInitialPurpose(draft.purpose ?? 1);
+        dialog.onTrue();
+      }
       shikshaMitraToast.success({ message: 'New form version created' });
       return true;
+    } catch (error) {
+      const draftId = readExistingDraftId(error);
+      if (openDraft && draftId && parseApiProblemDetail(error).errorCode === 'Admissions.FormDraftAlreadyExists') {
+        await edit(draftId);
+        return true;
+      }
+      throw error;
     } finally {
       versionLock.current = false;
       setCreatingVersionId(null);
@@ -191,71 +231,49 @@ export function useFormListActions() {
     pendingNavigationId: navigation.pendingKey,
     preview: (id: string, returnTo?: string) =>
       navigation.navigate(id, getAdmissionFormPreviewUrl(id, returnTo)),
-    requestClone: (form: AdmissionForm) => setPendingClone(form),
-    pendingClone,
-    clearPendingClone: () => setPendingClone(null),
-    confirmClone: (body: { name: string; code: string; description?: string | null }) =>
-      pendingClone
-        ? run(() => clone({ id: pendingClone.id, body }).unwrap(), 'Form cloned as a draft').then(
-            (ok) => {
-              if (ok) setPendingClone(null);
-              return ok;
-            }
-          )
-        : Promise.resolve(false),
-    cloning: cloneState.isLoading,
     validate: (id: string) =>
       run(async () => {
         const result = await validate(id).unwrap();
         if (!result.isValid) throw new Error(formatAdmissionFormValidationErrors(result.errors));
       }, 'Form is ready to publish'),
-    requestPublish: async (form: AdmissionForm) => {
-      setPendingPublish(form);
-      setPublishIssues(null);
-      try {
-        const result = await validate(form.id).unwrap();
-        setPublishIssues(result.errors.map((error) => formatAdmissionFormValidationError(error)));
-      } catch (error) {
-        setPendingPublish(null);
-        shikshaMitraToast.error({
-          message:
-            parseApiProblemDetail(error).detail || 'Unable to check whether this form is ready.',
-        });
-      }
+    requestPublish: (form: AdmissionForm) => {
+      if (!publishLock.current) setPendingPublish(form);
     },
     pendingPublish,
-    publishIssues,
-    validatingPublish: validateState.isLoading && Boolean(pendingPublish),
     clearPendingPublish: () => {
-      setPendingPublish(null);
-      setPublishIssues(null);
-    },
-    editPendingPublish: () => {
-      if (!pendingPublish) return;
-      const { id, purpose } = pendingPublish;
-      setPendingPublish(null);
-      setPublishIssues(null);
-      edit(id, purpose);
+      if (!publishLock.current) setPendingPublish(null);
     },
     confirmPublish: async () => {
-      if (!pendingPublish || publishIssues?.length !== 0) return false;
+      if (!pendingPublish || publishLock.current) return false;
+      publishLock.current = true;
+      setPublishing(true);
       try {
+        const result = await validate(pendingPublish.id).unwrap();
+        if (!result.isValid || result.errors.length) {
+          showPublishValidation(pendingPublish, result.errors);
+          return false;
+        }
+        if (pendingPublish.version > 1) return false;
         await publish({
           id: pendingPublish.id,
           concurrencyStamp: pendingPublish.concurrencyStamp ?? '',
         }).unwrap();
         setPendingPublish(null);
-        setPublishIssues(null);
         shikshaMitraToast.success({ message: 'Form published' });
         return true;
       } catch (error) {
         const unchangedVersion = getUnchangedVersionPublishError(error);
-        if (unchangedVersion) setPublishIssues([unchangedVersion.message]);
-        else shikshaMitraToast.error({ message: parseApiProblemDetail(error).detail });
+        const definitionIssues = getInvalidFormDefinitionIssues(error);
+        if (unchangedVersion) showPublishBlock(pendingPublish, unchangedVersion.message);
+        else if (definitionIssues) showPublishValidation(pendingPublish, definitionIssues);
+        else shikshaMitraToast.error({ message: admissionFormActionErrorMessage(error, 'Unable to publish this form. Please try again.') });
         return false;
+      } finally {
+        publishLock.current = false;
+        setPublishing(false);
       }
     },
-    publishing: publishState.isLoading,
+    publishing,
     historyForm,
     showHistory: (form: AdmissionForm) => setHistoryForm(form),
     closeHistory: () => setHistoryForm(null),
@@ -263,57 +281,13 @@ export function useFormListActions() {
     creatingVersionId,
     createVersion: async (id: string) => {
       try {
-        return await requestVersion(id);
+        return await requestVersion(id, true);
       } catch (error) {
         shikshaMitraToast.error({
-          message: parseApiProblemDetail(error).detail || 'Unable to create the form draft.',
+          message: admissionFormActionErrorMessage(error, 'Unable to create the form draft. Please try again.'),
         });
         return false;
       }
     },
-    requestDelete: (form: AdmissionForm) => {
-      setDeleteError(null);
-      setPendingDelete(form);
-    },
-    pendingDelete,
-    deleteError,
-    clearPendingDelete: () => {
-      if (checkingDelete || deleteState.isLoading) return;
-      setPendingDelete(null);
-      setDeleteError(null);
-    },
-    confirmDelete: async () => {
-      if (!pendingDelete || checkingDelete || deleteState.isLoading) return false;
-      setDeleteError(null);
-      setCheckingDelete(true);
-      try {
-        // The list row can be stale; confirm against a fresh version before deleting.
-        const latestRequest = loadLatestForm(pendingDelete.id, false);
-        const current = await latestRequest.unwrap().finally(() => latestRequest.unsubscribe());
-        if (current.status !== 0) {
-          throw new Error('Only a draft admission form can be deleted. Refresh the list.');
-        }
-        if (!current.concurrencyStamp) {
-          throw new Error(
-            'Unable to verify the latest form version. Refresh the list and try again.'
-          );
-        }
-        await deleteForm({
-          id: pendingDelete.id,
-          concurrencyStamp: current.concurrencyStamp,
-        }).unwrap();
-        shikshaMitraToast.success({ message: 'Admission form draft deleted successfully' });
-        setPendingDelete(null);
-        return true;
-      } catch (error) {
-        const message = parseApiProblemDetail(error).detail;
-        setDeleteError(message);
-        shikshaMitraToast.error({ message });
-        return false;
-      } finally {
-        setCheckingDelete(false);
-      }
-    },
-    deleting: checkingDelete || deleteState.isLoading,
   };
 }

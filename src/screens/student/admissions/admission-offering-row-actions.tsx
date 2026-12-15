@@ -20,6 +20,13 @@ type Props = AdmissionOfferingActionProps & { row: AdmissionOfferingListItem };
 export function AdmissionOfferingRowActions({ row, ...actions }: Props) {
   const activationAllowed = row.canActivate || row.configurationStatus === 1;
   const rowActions: AdaptiveThreeDotsAction[] = [];
+  if (!row.isActive && actions.canActivate && activationAllowed)
+    rowActions.push({
+      id: 'activate',
+      label: `Activate`,
+      icon: GlobalIcons.publish,
+      onClick: () => actions.onToggleActive(row),
+    });
   if (actions.canEdit)
     rowActions.push({
       id: 'edit',
@@ -30,10 +37,10 @@ export function AdmissionOfferingRowActions({ row, ...actions }: Props) {
   if (actions.canDelete)
     rowActions.push({
       id: 'delete',
-      label: `Delete`,
+      label: 'Delete',
+      ariaLabel: `Delete ${row.name || row.code}`,
       icon: 'solar:trash-bin-trash-bold',
-      color: row.canDelete ? 'error.main' : 'text.disabled',
-      disabled: !row.canDelete,
+      color: 'error.main',
       onClick: () => actions.onDelete(row),
     });
   if (row.isActive && actions.canDeactivate)
@@ -41,13 +48,6 @@ export function AdmissionOfferingRowActions({ row, ...actions }: Props) {
       id: 'deactivate',
       label: `Deactivate`,
       icon: GlobalIcons.lockIcon,
-      onClick: () => actions.onToggleActive(row),
-    });
-  if (!row.isActive && actions.canActivate && activationAllowed)
-    rowActions.push({
-      id: 'activate',
-      label: `Activate`,
-      icon: GlobalIcons.publish,
       onClick: () => actions.onToggleActive(row),
     });
   if (!row.isActive && actions.canActivate && !activationAllowed && actions.canEdit)
@@ -69,8 +69,9 @@ export function AdmissionOfferingRowActions({ row, ...actions }: Props) {
   return (
     <AdaptiveThreeDotsActions
       placement="right-top"
-      moreLabel="More Actions"
-      directActionLimit={2}
+      moreLabel={`More actions for ${row.code}`}
+      moreTooltip="More actions"
+      directActionLimit={3}
       collapseOnOverflow={false}
       sx={{
         gap: 0,

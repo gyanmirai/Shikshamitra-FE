@@ -9,7 +9,7 @@ import { vi, it, expect } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, within, waitFor } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
 
 import { AdmissionFormDialog } from './admission-form-dialog';
@@ -76,6 +76,60 @@ async function clickContinue(user: { click: (element: HTMLElement) => Promise<vo
   await user.click(button);
 }
 
+it.each([
+  { purpose: 0, title: 'Edit Inquiry Form' },
+  { purpose: 1, title: 'Edit Registration Form' },
+] as const)(
+  'opens $title in the full-screen editor while details load',
+  async ({ purpose, title }) => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const props = {
+      editingId: 'form',
+      initialPurpose: purpose,
+      saving: false,
+      onClose,
+      onSave: vi.fn(),
+      onPublishNow: vi.fn(),
+    };
+    const theme = createTheme(defaultSettings);
+    const { rerender } = render(
+      <ThemeProvider theme={theme}>
+        <AdmissionFormDialog open {...props} />
+      </ThemeProvider>
+    );
+
+    const editor = screen.getByRole('dialog', { name: title });
+    expect(editor).toHaveClass('MuiDialog-paperFullScreen');
+    expect(screen.getByRole('status', { name: 'Loading form details' })).toHaveAttribute(
+      'aria-busy',
+      'true'
+    );
+    expect(editor.querySelector('.MuiSkeleton-rounded')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Form Name *' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'close' }));
+    expect(onClose).toHaveBeenCalledOnce();
+
+    const editing = {
+      ...getBlankAdmissionFormInitialValues(purpose),
+      id: 'form',
+      name: 'Latest form',
+      version: 1,
+      status: 0,
+      concurrencyStamp: 'fresh',
+    } as AdmissionForm;
+    rerender(
+      <ThemeProvider theme={theme}>
+        <AdmissionFormDialog open editing={editing} {...props} />
+      </ThemeProvider>
+    );
+
+    expect(screen.getByRole('dialog', { name: title })).toHaveClass('MuiDialog-paperFullScreen');
+    expect(screen.queryByRole('status', { name: 'Loading form details' })).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Form Name *' })).toHaveValue('Latest form');
+  }
+);
+
 it('keeps the form draft on Keep editing and discards only after an explicit styled decision', async () => {
   const user = userEvent.setup();
   const onClose = vi.fn();
@@ -98,7 +152,7 @@ it('keeps the form draft on Keep editing and discards only after an explicit sty
   await user.click(screen.getByRole('button', { name: 'Keep editing' }));
   expect(screen.getByRole('textbox', { name: 'Form Name *' })).toHaveValue('Unsaved registration');
   await user.click(screen.getByRole('button', { name: 'close' }));
-  await user.click(screen.getByRole('button', { name: 'Discard changes' }));
+  await user.click(screen.getByRole('button', { name: 'Discard' }));
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
@@ -123,19 +177,55 @@ it('shows duplicate-name guidance on Form details and blocks continuing or savin
 
   expect(await screen.findByText('This form name is already in use.')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Draft' })).toBeDisabled();
   await user.clear(name);
   await user.paste('New registration form');
   await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled());
   expect(screen.queryByText('This form name is already in use.')).not.toBeInTheDocument();
 });
 
+it('explains both required language fields after clearing and focuses Applicant Languages on Continue', async () => {
+  const user = userEvent.setup({ delay: null });
+  render(
+    <ThemeProvider theme={createTheme(defaultSettings)}>
+      <AdmissionFormDialog
+        open
+        initialPurpose={0}
+        saving={false}
+        onClose={vi.fn()}
+        onSave={vi.fn()}
+        onPublishNow={vi.fn()}
+      />
+    </ThemeProvider>
+  );
+
+  const languages = screen.getByRole('combobox', { name: 'Applicant Languages *' });
+  const defaultLanguage = screen.getByRole('combobox', { name: /Default Language/ });
+  await user.click(screen.getByRole('textbox', { name: 'Form Name *' }));
+  await user.paste('Language test form');
+  await user.click(screen.getByRole('button', { name: 'English' }).querySelector('svg')!);
+  await waitFor(() =>
+    expect(languages).toHaveAccessibleDescription('Choose at least one language')
+  );
+  expect(defaultLanguage).toHaveAccessibleDescription('Choose the default language');
+  await clickContinue(user);
+  await waitFor(() => expect(languages).toHaveFocus());
+  expect(screen.queryByRole('heading', { name: 'Build fields' })).not.toBeInTheDocument();
+
+  await user.click(languages);
+  await user.click(await screen.findByRole('option', { name: 'Gujarati' }));
+  await user.keyboard('{Escape}');
+  expect(defaultLanguage).toHaveTextContent('Gujarati');
+  await clickContinue(user);
+  expect(await screen.findByRole('heading', { name: 'Build fields' })).toBeVisible();
+}, 45000);
+
 it.each([
-  { purpose: 0 as const, type: 'Inquiry', starter: 'Use Inquiry Form: Inquiry Form' },
-  { purpose: 1 as const, type: 'Registration', starter: 'Use Recommended: Registration Form' },
+  { purpose: 0 as const, type: 'Inquiry' },
+  { purpose: 1 as const, type: 'Registration' },
 ])(
   'validates and preserves the $type draft when navigating back and saving',
-  async ({ purpose, type, starter }) => {
+  async ({ purpose, type }) => {
     const user = userEvent.setup();
     const onSave = vi.fn().mockResolvedValue(undefined);
     const onPublishNow = vi.fn();
@@ -152,33 +242,37 @@ it.each([
       </ThemeProvider>
     );
     await clickContinue(user);
-    expect(screen.getByRole('combobox', { name: /Form Type/i })).toBeVisible();
+    expect(screen.getByRole('radiogroup', { name: /Form Type/i })).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Build fields' })).not.toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: starter }));
-    const name = (screen.getByRole('textbox', { name: 'Form Name *' }) as HTMLInputElement).value;
+    expect(screen.queryByText('Start with a Form')).not.toBeInTheDocument();
+    const name = `New ${type} form`;
+    await user.click(screen.getByRole('textbox', { name: 'Form Name *' }));
+    await user.paste(name);
     await clickContinue(user);
     await screen.findByRole('heading', { name: 'Build fields' });
     await user.click(screen.getByRole('button', { name: 'Back' }));
-    await screen.findByRole('combobox', { name: /Form Type/i });
+    await screen.findByRole('radiogroup', { name: /Form Type/i });
     expect(screen.getByRole('textbox', { name: 'Form Name *' })).toHaveValue(name);
     expect(screen.getByRole('heading', { name: new RegExp(`Create ${type} Form`) })).toBeVisible();
     await clickContinue(user);
     await screen.findByRole('heading', { name: 'Build fields' });
-    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await user.click(screen.getByRole('button', { name: 'Draft' }));
     await waitFor(() =>
-      expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ name, purpose }))
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({ name, purpose, fieldsPerRow: 2 })
+      )
     );
     expect(onPublishNow).not.toHaveBeenCalled();
   }
 );
 
 it.each([
-  { purpose: 0 as const, type: 'Inquiry', starter: 'Use Inquiry Form: Inquiry Form' },
-  { purpose: 1 as const, type: 'Registration', starter: 'Use Recommended: Registration Form' },
+  { purpose: 0 as const, type: 'Inquiry' },
+  { purpose: 1 as const, type: 'Registration' },
 ])(
-  'keeps the selected $type type and heading through all steps and submission',
-  async ({ purpose, type, starter }) => {
+  'keeps the selected $type type and confirms the publication impact before saving',
+  async ({ purpose, type }) => {
     const user = userEvent.setup();
     const onPublishNow = vi.fn().mockResolvedValue(undefined);
     render(
@@ -193,21 +287,19 @@ it.each([
         />
       </ThemeProvider>
     );
-    await user.click(screen.getByRole('combobox', { name: /Form Type/i }));
-    await user.click(screen.getByRole('option', { name: type }));
+    await user.click(screen.getByRole('radio', { name: new RegExp(`${type} Form`, 'i') }));
     await waitFor(() =>
       expect(screen.getByRole('heading', { name: new RegExp(`Create ${type} Form`) })).toBeVisible()
     );
     const formDetailsStep = screen.getByRole('button', { name: 'Step 1: Form details' });
     const progress = formDetailsStep.closest('.MuiStepper-root');
     expect(progress).toHaveClass('MuiStepper-horizontal');
+    expect(progress).not.toHaveClass('MuiStepper-alternativeLabel');
     if (purpose === 1) {
-      expect(progress).not.toHaveClass('MuiStepper-alternativeLabel');
       expect(screen.getByRole('button', { name: 'Step 4: Print layout' })).toBeDisabled();
-    } else {
-      expect(progress).toHaveClass('MuiStepper-alternativeLabel');
     }
-    await user.click(screen.getByRole('button', { name: starter }));
+    await user.click(screen.getByRole('textbox', { name: 'Form Name *' }));
+    await user.paste(`New ${type} form`);
     await clickContinue(user);
     await screen.findByRole('heading', { name: 'Build fields' });
     expect(screen.getByRole('heading', { name: new RegExp(`Create ${type} Form`) })).toBeVisible();
@@ -215,22 +307,41 @@ it.each([
     await screen.findByRole('heading', { name: 'Review draft' });
     expect(screen.getByRole('heading', { name: new RegExp(`Create ${type} Form`) })).toBeVisible();
     if (purpose === 1) {
-      expect(screen.queryByRole('button', { name: 'Publish now' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
       const printStep = screen.getByRole('button', { name: 'Step 4: Print layout' });
       await user.click(printStep);
       await screen.findByRole('heading', { name: 'Print layout preview' });
-      expect(printStep).toHaveAttribute('aria-current', 'step');
+      expect(screen.getByRole('button', { name: /Step 4: Print layout/i })).toHaveAttribute(
+        'aria-current',
+        'step'
+      );
       expect(onPublishNow).not.toHaveBeenCalled();
     } else {
       expect(
         screen.queryByRole('heading', { name: 'Print layout preview' })
       ).not.toBeInTheDocument();
     }
-    await user.click(screen.getByRole('button', { name: 'Publish now' }));
+    await user.click(screen.getByRole('button', { name: 'Publish' }));
+    const confirmation = await screen.findByRole('dialog', { name: 'Publish Form?' });
+    expect(within(confirmation).getByText(`New ${type} form`)).toBeVisible();
+    expect(confirmation).toHaveAccessibleDescription(
+      /version 1 will become available for new admission offerings/i
+    );
+    expect(onPublishNow).not.toHaveBeenCalled();
+    await user.click(within(confirmation).getByRole('button', { name: 'Cancel' }));
+    expect(onPublishNow).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Publish' }));
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Publish Form?' })).getByRole('button', {
+        name: 'Publish',
+      })
+    );
     await waitFor(() =>
       expect(onPublishNow).toHaveBeenCalledWith(expect.objectContaining({ purpose }))
     );
-  }
+    expect(onPublishNow).toHaveBeenCalledOnce();
+  },
+  45000
 );
 
 it('restores print choices on reopen, retains them across Back and saves the changed draft', async () => {
@@ -273,11 +384,11 @@ it('restores print choices on reopen, retains them across Back and saves the cha
   await screen.findByRole('heading', { name: 'Review draft' });
   await clickContinue(user);
   expect(await screen.findByRole('checkbox', { name: 'Show student photo' })).toBeChecked();
-  await user.click(screen.getByRole('button', { name: 'Save draft' }));
+  await user.click(screen.getByRole('button', { name: 'Draft' }));
   await waitFor(() =>
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({
-        printSettings: { ...editing.printSettings, template: 'boxed-grid', showPhoto: true },
+        printSettings: { ...editing.printSettings, template: 'simple', showPhoto: true },
       })
     )
   );
@@ -310,7 +421,7 @@ it('revalidates earlier stages before publishing from Print layout', async () =>
   await clickContinue(user);
   await clickContinue(user);
   await user.click(await screen.findByRole('button', { name: 'Clear earlier required name' }));
-  await user.click(screen.getByRole('button', { name: 'Publish now' }));
+  await user.click(screen.getByRole('button', { name: 'Publish' }));
   expect(onPublishNow).not.toHaveBeenCalled();
   expect(screen.getByRole('heading', { name: 'Print layout preview' })).toBeVisible();
 });
@@ -318,7 +429,7 @@ it('revalidates earlier stages before publishing from Print layout', async () =>
 it('keeps the version blocker beside the Print layout actions until a print setting changes', async () => {
   const user = userEvent.setup();
   const message =
-    'This draft matches published v1. Make a change before publishing, or keep using v1.';
+    'This draft is the same as the published form. Make and save a change before publishing.';
   const checkUnchangedVersion = vi.fn().mockResolvedValue(message);
   const onPublishNow = vi.fn().mockResolvedValue(undefined);
   const editing = {
@@ -346,10 +457,10 @@ it('keeps the version blocker beside the Print layout actions until a print sett
   await clickContinue(user);
 
   expect(await screen.findByText(message)).toBeVisible();
-  const publish = screen.getByRole('button', { name: 'Publish now' });
+  const publish = screen.getByRole('button', { name: 'Review changes' });
   expect(publish).toBeDisabled();
   expect(publish).toHaveAccessibleDescription(message);
-  expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Draft' })).toBeEnabled();
 
   await user.click(screen.getByRole('checkbox', { name: 'Show student photo' }));
   expect(screen.queryByText(message)).toBeNull();

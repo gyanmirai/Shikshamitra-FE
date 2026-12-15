@@ -17,12 +17,14 @@ export function AssessmentResultEntry({
   disabled,
   formId,
   inlineSave = false,
+  showProfileName,
 }: {
   assessment: ManagedApplicationAssessment;
   quick: ReturnType<typeof useAssessmentQuickActions>;
   disabled: boolean;
   formId: string;
   inlineSave?: boolean;
+  showProfileName?: boolean;
 }) {
   const { formik } = quick;
   if (assessment.policy.scoringMode === 'subjects' && !quick.profile)
@@ -46,6 +48,7 @@ export function AssessmentResultEntry({
         <Stack spacing={1.5}>
           <AssessmentSubjectScoreFields
             profile={quick.profile}
+            showProfileName={showProfileName}
             values={formik.values.subjectScores ?? {}}
             errors={
               formik.errors.subjectScores || formik.submitCount > 0
@@ -59,18 +62,8 @@ export function AssessmentResultEntry({
             disabled={disabled || quick.busy || !quick.canRecordResult}
             onChange={quick.changeSubject}
           />
-          <Stack direction="row" spacing={1} justifyContent="flex-end" flexWrap="wrap" useFlexGap>
-            <LoadingButton
-              type="button"
-              size="small"
-              variant="outlined"
-              loading={quick.busy && !formik.isSubmitting}
-              disabled={disabled || quick.busy || !quick.canSaveDraft}
-              onClick={quick.saveDraft}
-            >
-              Save Draft
-            </LoadingButton>
-            {inlineSave && (
+          <Stack direction="row" justifyContent="flex-end">
+            {inlineSave ? (
               <LoadingButton
                 type="submit"
                 size="small"
@@ -79,6 +72,17 @@ export function AssessmentResultEntry({
                 disabled={disabled || quick.busy || !quick.canRecordResult}
               >
                 Submit Result
+              </LoadingButton>
+            ) : (
+              <LoadingButton
+                type="button"
+                size="small"
+                variant="outlined"
+                loading={quick.busy && !formik.isSubmitting}
+                disabled={disabled || quick.busy || !quick.canSaveDraft}
+                onClick={quick.saveDraft}
+              >
+                Save Draft
               </LoadingButton>
             )}
           </Stack>
@@ -95,9 +99,9 @@ export function AssessmentResultEntry({
       sx={{ minWidth: 0 }}
     >
       <Stack
-        direction={{ xs: inlineSave ? 'column' : 'row', sm: 'row' }}
+        direction={inlineSave ? 'column' : 'row'}
         spacing={1}
-        alignItems={inlineSave ? 'center' : 'flex-start'}
+        alignItems={inlineSave ? 'stretch' : 'flex-start'}
       >
         <Box sx={{ flex: 1, minWidth: 0, width: 1 }}>
           {assessment.policy.scoringEnabled ? (
@@ -153,7 +157,7 @@ export function AssessmentResultEntry({
             loading={formik.isSubmitting}
             aria-label={`Save Result for Attempt ${quick.attempt?.attemptNumber}`}
             disabled={disabled || !quick.canRecordResult}
-            sx={{ flexShrink: 0, alignSelf: { xs: 'flex-start', sm: 'center' } }}
+            sx={{ flexShrink: 0, alignSelf: 'flex-end' }}
           >
             Save Result
           </LoadingButton>

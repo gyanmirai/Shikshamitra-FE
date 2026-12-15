@@ -11,7 +11,7 @@ const flattenItems = (items: any[]): any[] =>
 describe('HR production menu', () => {
   it('exposes HR MVP routes with production permissions', async () => {
     process.env.BUILD_STATIC_EXPORT = process.env.BUILD_STATIC_EXPORT ?? 'false';
-    const { default: hrModule, hrPaths, hrPermissions } = await import('./hr-menus');
+    const { default: hrModule, hrPaths, hrPermissions, hrPilotPermissions, teacherPilotPermissions, teacherPilotWorkPermissions, teacherPilotCpdPermissions } = await import('./hr-menus');
     expect(hrPermissions.policyActions).toBe(hrPolicyActionPermissions);
     expect(hrPaths.policyActions).toBe(hrPolicyActionPermissions);
     expect(hrPermissions.policies.leavePolicies).toBe(hrLeavePolicyPermissions.root);
@@ -48,63 +48,26 @@ describe('HR production menu', () => {
       path: '/hr/i-card',
       permissionName: hrPermissions.employee.iCard,
     });
-    expect(items.find((item) => item.title === 'Performance Management')).toMatchObject({
-      path: '/hr/professional-management/overview',
-      permissionName: 'HR.ProfessionalManagement.View',
-    });
     const performanceManagement = items.find((item) => item.title === 'Performance Management');
-    expect(performanceManagement?.children?.map((item: any) => item.title)).toEqual([
-      'Overview',
-      'Reviews',
-      'Cycles & Templates',
-      'Outcomes',
-      'Reports',
-      'Settings',
+    expect(performanceManagement).toMatchObject({
+      path: hrPaths.professionalManagement.root,
+      permissionName: teacherPilotPermissions,
+    });
+    expect(performanceManagement.children.map((item: any) => item.title)).toEqual([
+      'My Work', 'CPD Verification', 'Pilot Setup',
     ]);
-    expect(performanceManagement?.children).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          title: 'Overview',
-          path: hrPaths.professionalManagement.overview,
-          permissionName: hrPermissions.performanceManagement.view,
-        }),
-        expect.objectContaining({
-          title: 'Reviews',
-          path: hrPaths.professionalManagement.reviews,
-          permissionName: hrPermissions.performanceManagement.reviewEmployees,
-        }),
-        expect.objectContaining({
-          title: 'Cycles & Templates',
-          path: hrPaths.professionalManagement.cycles,
-          permissionName: hrPermissions.performanceManagement.manageCycles,
-        }),
-        expect.objectContaining({
-          title: 'Outcomes',
-          path: hrPaths.professionalManagement.outcomes,
-          permissionName: hrPermissions.performanceManagement.outcomes,
-        }),
-        expect.objectContaining({
-          title: 'Reports',
-          path: hrPaths.professionalManagement.reports,
-          permissionName: hrPermissions.performanceManagement.reports,
-        }),
-        expect.objectContaining({
-          title: 'Settings',
-          path: hrPaths.professionalManagement.settings.root,
-          permissionName: hrPermissions.professionalManagement,
-        }),
-      ])
-    );
-    const performanceSettings = performanceManagement?.children?.find(
-      (item: any) => item.title === 'Settings'
-    );
-    expect(performanceSettings?.children).toEqual([
-      expect.objectContaining({
-        title: 'Setup & Readiness',
-        path: hrPaths.professionalManagement.settings.setup,
-        permissionName: hrPermissions.performanceManagement.setting.setup,
-      }),
-    ]);
+    expect(performanceManagement.children[0]).toMatchObject({
+      path: hrPaths.professionalManagement.myWork,
+      permissionName: teacherPilotWorkPermissions,
+    });
+    expect(performanceManagement.children[1]).toMatchObject({
+      path: hrPaths.professionalManagement.cpdVerification,
+      permissionName: teacherPilotCpdPermissions,
+    });
+    expect(performanceManagement.children[2]).toMatchObject({
+      path: hrPaths.professionalManagement.pilotSetup,
+      permissionName: hrPilotPermissions.manageCohort,
+    });
     expect(items.find((item) => item.title === 'Run Payroll')).toMatchObject({
       path: hrPaths.payroll.runPayroll,
       permissionName: 'HR.PayrollManagement.RunPayroll',

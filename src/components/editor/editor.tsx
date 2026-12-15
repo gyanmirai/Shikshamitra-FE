@@ -34,6 +34,7 @@ export const Editor = forwardRef<HTMLDivElement, EditorProps>(
       resetValue,
       editable = true,
       fullItem = false,
+      basicFormatting = false,
       isToolbarShow = true,
       value: content = '',
       placeholder = 'Write something awesome...',
@@ -76,22 +77,31 @@ export const Editor = forwardRef<HTMLDivElement, EditorProps>(
           orderedList: {
             HTMLAttributes: { class: editorClasses.content.orderedList },
           },
+          ...(basicFormatting && {
+            blockquote: false as const,
+            code: false as const,
+            heading: false as const,
+            horizontalRule: false as const,
+            link: false as const,
+            strike: false as const,
+          }),
         }),
         PlaceholderExtension.configure({
           placeholder,
           emptyEditorClass: editorClasses.content.placeholder,
         }),
-        ImageExtension.configure({ HTMLAttributes: { class: editorClasses.content.image } }),
-        TextAlignExtension.configure({ types: ['heading', 'paragraph'] }),
-        LinkExtension.configure({
-          autolink: true,
-          // openOnClick: false,
-        }),
-        CodeBlockLowlightExtension.extend({
-          addNodeView() {
-            return ReactNodeViewRenderer(CodeHighlightBlock);
-          },
-        }).configure({ lowlight }),
+        ...(basicFormatting
+          ? []
+          : [
+              ImageExtension.configure({ HTMLAttributes: { class: editorClasses.content.image } }),
+              TextAlignExtension.configure({ types: ['heading', 'paragraph'] }),
+              LinkExtension.configure({ autolink: true }),
+              CodeBlockLowlightExtension.extend({
+                addNodeView() {
+                  return ReactNodeViewRenderer(CodeHighlightBlock);
+                },
+              }).configure({ lowlight }),
+            ]),
       ],
       onUpdate({ editor: _editor }) {
         const html = _editor.getHTML();
@@ -271,6 +281,7 @@ export const Editor = forwardRef<HTMLDivElement, EditorProps>(
               <Toolbar
                 editor={editor}
                 fullItem={fullItem}
+                basicFormatting={basicFormatting}
                 fullScreen={fullScreen}
                 onToggleFullScreen={handleToggleFullScreen}
               />

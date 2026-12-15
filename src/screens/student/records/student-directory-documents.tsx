@@ -5,15 +5,12 @@ import type { StudentDirectoryItem } from 'src/redux/student/records/student-rec
 
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
-import { useRouter } from 'next/navigation';
-import { studentPaths } from 'src/constants/student-menu';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { Button, Typography, DialogActions } from '@mui/material';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 
-import StudentICardBuilder from './student-icard-builder';
+import StudentICardPrintDrawer from './student-icard-print-drawer';
 import CertificateGenerationDrawer from './components/certificate-generation-drawer';
-import StudentAssignmentDrawer from '../onboarding/student-setup/student-assignment-drawer';
 
 import type { StudentICardAcademicScope } from './student-icard-builder';
 
@@ -22,7 +19,6 @@ export type DirectoryDocumentRequest = {
   students: StudentDirectoryItem[];
   academicYearId: string;
   academicScope?: StudentICardAcademicScope;
-  lockAcademicScope?: boolean;
 };
 
 export default function StudentDirectoryDocuments({
@@ -51,9 +47,8 @@ function DirectoryDocuments({
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const currentYear = useSelector((state: RootState) => state.globalState.currentYear?.id);
   const [openedYear] = useState(currentYear);
-  const [busy, setBusy] = useState(false);
   const feature = request.kind === 'id-card' ? 'StudentICard' : 'Certificates';
-  const canIssue =
+  const canUseDocuments =
     hasGrantedPermission(permissions, `Students.Records.${feature}.View`) &&
     hasGrantedPermission(permissions, `Students.Records.${feature}.Add`);
   const validStudents =
@@ -68,8 +63,10 @@ function DirectoryDocuments({
     new Set(request.students.map((student) => student.studentId)).size === request.students.length;
   const initialYearMismatch = !request.academicYearId || openedYear !== request.academicYearId;
   const contextInvalid = currentYear !== request.academicYearId;
-  const restriction = !canIssue
-    ? 'You do not have permission to issue these documents.'
+  const restriction = !canUseDocuments
+    ? request.kind === 'id-card'
+      ? 'You do not have permission to print I-Cards.'
+      : 'You do not have permission to issue these documents.'
     : !validStudents
       ? 'Select between 1 and 100 students with available identity details.'
       : initialYearMismatch
@@ -99,49 +96,19 @@ function DirectoryDocuments({
     );
   if (request.kind === 'id-card')
     return (
-      <StudentAssignmentDrawer
-        title="Print I-Cards"
-        titleInfo="Select students, review their cards, then download a print PDF or issue numbered cards into student history."
-        contentLayout="workspace"
-        wide
-        busy={busy}
-        onClose={() => {
-          if (!busy) onClose();
-        }}
-        actions={null}
-      >
-        <StudentICardBuilder
-          initialStudents={request.students}
-          initialAcademicScope={request.academicScope}
-          lockAcademicScope={request.lockAcademicScope}
-          academicYearId={request.academicYearId}
-          contextInvalid={contextInvalid}
-          onBusyChange={setBusy}
-          onClose={onClose}
-        />
-      </StudentAssignmentDrawer>
+      <StudentICardPrintDrawer
+        students={request.students}
+        academicYearId={request.academicYearId}
+        academicScope={request.academicScope}
+        contextInvalid={contextInvalid}
+        onClose={onClose}
+      />
     );
-  return <DirectoryCertificateFlow request={request} onClose={onClose} />;
-}
-
-function DirectoryCertificateFlow({
-  request,
-  onClose,
-}: {
-  request: DirectoryDocumentRequest;
-  onClose: () => void;
-}) {
-  const router = useRouter();
   return (
     <CertificateGenerationDrawer
       students={request.students}
       academicYearId={request.academicYearId}
       onClose={onClose}
-      onViewHistory={(studentId) => {
-        onClose();
-        const params = new URLSearchParams({ student: studentId, year: request.academicYearId });
-        router.push(`${studentPaths.records.certificates}?${params.toString()}`);
-      }}
     />
   );
 }

@@ -1,7 +1,10 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React from 'react';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import { Scrollbar } from 'src/components/scrollbar';
+import CustomTooltip from 'src/components/custom-tooltip';
 import {
   Box,
   Chip,
@@ -11,6 +14,7 @@ import {
   Button,
   Divider,
   ListItem,
+  IconButton,
   Typography,
   ListItemText,
   ListItemButton,
@@ -42,7 +46,7 @@ export const SelectedStudentsPanel: React.FC<SelectedStudentsPanelProps> = ({
   onClearAll,
   isSticky = true,
 }) => {
-  const totalCount = useMemo(() => selectedStudents.length, [selectedStudents]);
+  const totalCount = selectedStudents.length;
 
   return (
     <Paper
@@ -66,30 +70,37 @@ export const SelectedStudentsPanel: React.FC<SelectedStudentsPanelProps> = ({
       <Stack direction="row" alignItems="center" justifyContent="space-between" mb={1.5}>
         <Box display="flex" alignItems="center" gap={1}>
           <Iconify icon="solar:users-group-rounded-bold-duotone" sx={{ color: 'primary.main' }} />
-          <Box>
-            <Typography variant="subtitle2" fontWeight={700}>
-              Selected Students
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              {totalCount} student{totalCount !== 1 ? 's' : ''} chosen
-            </Typography>
-          </Box>
-        </Box>
-        {totalCount > 0 && (
+          <Typography variant="subtitle2" fontWeight={700}>
+            Selected Students
+          </Typography>
           <Chip
             label={totalCount}
+            aria-label={`${totalCount} selected ${totalCount === 1 ? 'student' : 'students'}`}
+            role="status"
             color="primary"
-            variant="filled"
             size="small"
             sx={{ fontWeight: 600 }}
           />
+        </Box>
+        {totalCount > 0 && onClearAll && (
+          <Button
+            type="button"
+            variant="text"
+            color="error"
+            size="small"
+            onClick={onClearAll}
+            startIcon={<Iconify icon={GlobalIcons.delete} width={18} />}
+            sx={{ flexShrink: 0 }}
+          >
+            Clear all
+          </Button>
         )}
       </Stack>
 
       <Divider sx={{ mb: 1.5 }} />
 
       {/* Students List */}
-      <Box sx={{ flex: 1, overflow: 'auto', minHeight: 0 }}>
+      <Scrollbar ariaLabel="Selected students" sx={{ flex: 1, minHeight: 0 }}>
         {selectedStudents.length === 0 ? (
           <Box sx={{ py: 4, textAlign: 'center' }}>
             <Iconify
@@ -122,14 +133,18 @@ export const SelectedStudentsPanel: React.FC<SelectedStudentsPanelProps> = ({
                 disablePadding
                 secondaryAction={
                   onRemove && (
-                    <Button
-                      size="small"
-                      color="error"
-                      onClick={() => onRemove(student.id)}
-                      sx={{ ml: 1 }}
-                    >
-                      <Iconify icon="solar:trash-bin-2-line-duotone" sx={{ fontSize: 16 }} />
-                    </Button>
+                    <CustomTooltip title={`Remove ${student.label}`}>
+                      <IconButton
+                        type="button"
+                        size="small"
+                        color="error"
+                        aria-label={`Remove ${student.label}`}
+                        onClick={() => onRemove(student.id)}
+                        sx={{ ml: 1 }}
+                      >
+                        <Iconify icon={GlobalIcons.delete} width={20} />
+                      </IconButton>
+                    </CustomTooltip>
                   )
                 }
               >
@@ -144,7 +159,7 @@ export const SelectedStudentsPanel: React.FC<SelectedStudentsPanelProps> = ({
                     },
                   }}
                 >
-                  <Iconify icon="solar:user-circle-bold-duotone" sx={{ mr: 1, fontSize: 20 }} />
+                  <Iconify icon="solar:user-circle-bold-duotone" width={36} sx={{ mr: 1.5 }} />
                   <ListItemText
                     primary={
                       <Typography variant="body2" fontWeight={500}>
@@ -165,24 +180,8 @@ export const SelectedStudentsPanel: React.FC<SelectedStudentsPanelProps> = ({
             ))}
           </List>
         )}
-      </Box>
+      </Scrollbar>
 
-      {/* Footer Actions */}
-      {selectedStudents.length > 0 && onClearAll && (
-        <>
-          <Divider sx={{ my: 1 }} />
-          <Button
-            variant="text"
-            color="error"
-            size="small"
-            fullWidth
-            onClick={onClearAll}
-            startIcon={<Iconify icon="solar:trash-bin-2-line-duotone" />}
-          >
-            Clear All
-          </Button>
-        </>
-      )}
     </Paper>
   );
 };

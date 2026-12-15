@@ -51,6 +51,9 @@ describe('Category version history drawer', () => {
         new RegExp(`${recordType} Version History`, 'i')
       );
       expect(screen.queryByText('Read Only')).not.toBeInTheDocument();
+      expect(screen.queryByText('No reason recorded')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Versions information' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Version changes information' })).toBeVisible();
       expect(screen.queryByText(/recorded versions$/)).not.toBeInTheDocument();
       expect(screen.queryByRole('navigation', { name: 'Version history pages' })).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'View version 3' })).toHaveAttribute(

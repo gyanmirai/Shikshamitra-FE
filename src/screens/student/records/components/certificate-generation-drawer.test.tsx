@@ -1,7 +1,8 @@
 import type { StudentDirectoryItem } from 'src/redux/student/records/student-records-types';
 
+import { useEffect } from 'react';
 import { it, vi, expect, beforeEach } from 'vitest';
-import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import CertificateGenerationDrawer from './certificate-generation-drawer';
 
@@ -12,13 +13,21 @@ const mocks = vi.hoisted(() => ({
   download: vi.fn(),
   save: vi.fn(),
   close: vi.fn(),
-  history: vi.fn(),
   transitions: vi.fn(),
+  templates: [] as { revisionId: string; name: string; isDefault: boolean }[],
+}));
+vi.mock('src/redux/student/records/student-certificate-design-api', () => ({
+  useGetCertificateDesignOptionsQuery: () => ({ currentData: mocks.templates }),
+}));
+vi.mock('./certificate-pdf-preview', () => ({
+  default: ({ title, showPageText = true }: { title: string; showPageText?: boolean }) => (
+    <div aria-label={title}>{showPageText && <span>Page Text</span>}</div>
+  ),
 }));
 vi.mock('react-redux', () => ({
   useSelector: (select: any) =>
     select({
-      globalState: { currentYear: { id: mocks.year } },
+      globalState: { currentYear: { id: mocks.year, name: '2026-2027' } },
       auth: {
         permissions: ['Certificates.View', 'Certificates.Add', 'Transitions.View'].map(
           (action) => ({
@@ -39,6 +48,9 @@ vi.mock('src/hooks/use-unsaved-navigation', () => ({
   }),
 }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => <span /> }));
+vi.mock('../../components/student-photo-avatar', () => ({
+  default: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
+}));
 vi.mock('@mui/x-date-pickers/DatePicker', () => ({
   DatePicker: ({ label, value, disabled, onChange }: any) => (
     <input
@@ -69,16 +81,31 @@ vi.mock('src/components/shaking-text-field', () => ({
   default: ({ children }: any) => <div>{children}</div>,
 }));
 vi.mock('../../onboarding/student-setup/student-assignment-drawer', () => ({
-  default: ({ title, children, actions, onClose, busy, context }: any) => (
-    <section role="dialog" aria-label={title}>
-      <button type="button" onClick={onClose} disabled={busy}>
-        Close drawer
-      </button>
-      {context}
-      {children}
-      {actions}
-    </section>
-  ),
+  default: function MockAssignmentDrawer({
+    title,
+    children,
+    actions,
+    onClose,
+    busy,
+    context,
+    open,
+    onExited,
+  }: any) {
+    useEffect(() => {
+      if (!open) onExited();
+    }, [open, onExited]);
+    if (!open) return null;
+    return (
+      <section role="dialog" aria-label={title}>
+        <button type="button" onClick={onClose} disabled={busy}>
+          Close drawer
+        </button>
+        {context}
+        {children}
+        {actions}
+      </section>
+    );
+  },
 }));
 vi.mock('src/components/toast', () => ({
   shikshaMitraToast: { success: vi.fn(), error: vi.fn() },
@@ -117,6 +144,9 @@ const students: StudentDirectoryItem[] = [
     studentId: 'ravi',
     firstName: 'Ravi',
     lastName: 'Shah',
+    grNumber: 'GR-001',
+    standardName: 'Class 2',
+    divisionName: 'A',
     maskedFields: [],
     status: 6,
     entrySource: 'CompletedOnboarding',
@@ -128,6 +158,9 @@ const students: StudentDirectoryItem[] = [
     studentId: 'asha',
     firstName: 'Asha',
     lastName: 'Patel',
+    grNo: 102,
+    standardName: 'Class 3',
+    divisionName: 'B',
     maskedFields: [],
     status: 6,
     entrySource: 'CompletedOnboarding',
@@ -147,6 +180,7 @@ const response = (id: string) => ({
 });
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.templates = [];
   mocks.year = 'year-1';
   mocks.transitions.mockReturnValue([]);
   mocks.preview.mockImplementation(async ({ studentId }) => ({
@@ -158,24 +192,45 @@ beforeEach(() => {
 });
 const renderDrawer = (chosen = [students[0]]) =>
   render(
-    <CertificateGenerationDrawer
-      students={chosen}
-      academicYearId="year-1"
-      onClose={mocks.close}
-      onViewHistory={mocks.history}
-    />
+    <CertificateGenerationDrawer students={chosen} academicYearId="year-1" onClose={mocks.close} />
   );
 
 it('opens for the selected student with type choices, without academic/student re-selection or issuing on open', () => {
   renderDrawer();
   expect(screen.getByRole('dialog', { name: 'Generate Certificate' })).toBeInTheDocument();
   expect(screen.getByText('Ravi Shah')).toBeInTheDocument();
+  const studentCard = within(
+    within(screen.getByRole('region', { name: 'Certificate controls' })).getByRole('region', {
+      name: 'Selected certificate student',
+    })
+  );
+  expect(studentCard.getByRole('heading', { name: 'Ravi Shah' })).toBeInTheDocument();
+  expect(studentCard.getByText('GR-001 · Class 2 / A')).toBeInTheDocument();
+  expect(studentCard.getByText('Student active')).toBeInTheDocument();
+  expect(screen.queryByText(/academic year · 2026-2027/i)).not.toBeInTheDocument();
   expect(screen.getByRole('radiogroup', { name: 'Certificate Type' })).toBeInTheDocument();
   expect(screen.getAllByRole('radio')).toHaveLength(4);
   expect(screen.getByText('Choose a certificate type to preview it.')).toBeInTheDocument();
   expect(screen.queryByLabelText('Certificate preview for Ravi Shah')).not.toBeInTheDocument();
   expect(screen.queryByRole('combobox', { name: 'Class' })).not.toBeInTheDocument();
   expect(mocks.preview).not.toHaveBeenCalled();
+  expect(mocks.issue).not.toHaveBeenCalled();
+});
+
+it('keeps the batch student selector with the identity and updates both the card and preview', async () => {
+  renderDrawer([students[0], { ...students[1], status: 8 }]);
+  fireEvent.click(screen.getByRole('radio', { name: /Bonafide/ }));
+  const controls = within(screen.getByRole('region', { name: 'Certificate controls' }));
+  expect(controls.getByText('2 students selected')).toBeInTheDocument();
+  fireEvent.mouseDown(controls.getByRole('combobox', { name: 'Student preview' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Asha Patel' }));
+  const studentCard = within(
+    controls.getByRole('region', { name: 'Selected certificate student' })
+  );
+  expect(studentCard.getByRole('heading', { name: 'Asha Patel' })).toBeInTheDocument();
+  expect(studentCard.getByText('102 · Class 3 / B')).toBeInTheDocument();
+  expect(studentCard.getByText('Left')).toBeInTheDocument();
+  expect(await screen.findByLabelText('Certificate preview for Asha Patel')).toBeInTheDocument();
   expect(mocks.issue).not.toHaveBeenCalled();
 });
 
@@ -225,7 +280,65 @@ it('uses the same school branding choice for the preview, issuance and retry', a
   expect(mocks.issue).toHaveBeenLastCalledWith(attemptedRequest);
   expect(mocks.download).toHaveBeenCalledWith({ kind: 'certificates', id: 'certificate-ravi' });
 });
-it('previews inline, issues only after confirmation and downloads without closing the generated result', async () => {
+
+it('uses the published default revision for the PDF preview, preflight and issuance', async () => {
+  mocks.templates = [{ revisionId: 'published-2', name: 'Standard Bonafide', isDefault: true }];
+  mocks.preview.mockImplementation(async ({ studentId, includePdfPreview }) => ({
+    ...response(studentId),
+    certificateId: null,
+    previewPdfBase64: includePdfPreview ? 'JVBERg==' : undefined,
+    previewFingerprint: 'revision-and-assets',
+  }));
+  renderDrawer();
+  fireEvent.click(screen.getByRole('radio', { name: /Bonafide/ }));
+  expect(await screen.findByLabelText('Certificate preview for Ravi Shah')).toBeInTheDocument();
+  expect(screen.queryByText('Page Text')).not.toBeInTheDocument();
+  expect(mocks.preview).toHaveBeenCalledWith(
+    expect.objectContaining({ templateRevisionId: 'published-2', includePdfPreview: true })
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Generate & download' }));
+  await waitFor(() => expect(mocks.issue).toHaveBeenCalled());
+  expect(mocks.preview).toHaveBeenLastCalledWith(
+    expect.objectContaining({ templateRevisionId: 'published-2' })
+  );
+  expect(mocks.preview.mock.lastCall?.[0]).not.toHaveProperty('includePdfPreview');
+  expect(mocks.issue.mock.lastCall?.[0]).toMatchObject({
+    templateRevisionId: 'published-2',
+    expectedPreviewFingerprint: 'revision-and-assets',
+  });
+});
+
+it('refreshes the PDF preview and avoids issuing when the preview fingerprint has changed', async () => {
+  mocks.templates = [{ revisionId: 'published-2', name: 'Standard Bonafide', isDefault: true }];
+  let previewFingerprint = 'prior-school-identity';
+  mocks.preview.mockImplementation(async ({ studentId, includePdfPreview }) => ({
+    ...response(studentId),
+    certificateId: null,
+    previewPdfBase64: includePdfPreview ? 'JVBERg==' : undefined,
+    previewFingerprint,
+  }));
+  renderDrawer();
+  fireEvent.click(screen.getByRole('radio', { name: /Bonafide/ }));
+  await screen.findByLabelText('Certificate preview for Ravi Shah');
+  previewFingerprint = 'current-school-identity';
+  fireEvent.click(screen.getByRole('button', { name: 'Generate & download' }));
+  expect(await screen.findByText(/Review the refreshed certificate preview/)).toBeInTheDocument();
+  expect(mocks.issue).not.toHaveBeenCalled();
+  await screen.findByLabelText('Certificate preview for Ravi Shah');
+  fireEvent.click(screen.getByRole('button', { name: 'Generate & download' }));
+  await waitFor(() => expect(mocks.issue).toHaveBeenCalled());
+  expect(mocks.issue.mock.lastCall?.[0]).toMatchObject({
+    expectedPreviewFingerprint: 'current-school-identity',
+  });
+});
+it('keeps the preview until the download starts and then returns directly to the table', async () => {
+  let finishDownload: (blob: Blob) => void = () => {};
+  mocks.download.mockImplementationOnce(
+    () =>
+      new Promise<Blob>((resolve) => {
+        finishDownload = resolve;
+      })
+  );
   renderDrawer();
   fireEvent.click(screen.getByRole('radio', { name: /Bonafide/ }));
   await waitFor(() =>
@@ -233,12 +346,19 @@ it('previews inline, issues only after confirmation and downloads without closin
   );
   expect(mocks.issue).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Generate & download' }));
-  await waitFor(() => expect(screen.getByText('BON-ravi')).toBeInTheDocument());
+  await waitFor(() => expect(mocks.download).toHaveBeenCalledTimes(1));
+  expect(screen.getByLabelText('Certificate preview for Ravi Shah')).toBeInTheDocument();
+  expect(screen.queryByRole('dialog', { name: 'Certificates Ready' })).not.toBeInTheDocument();
+  expect(mocks.close).not.toHaveBeenCalled();
+  await act(async () => finishDownload(new Blob(['pdf'])));
+  await waitFor(() => expect(mocks.close).toHaveBeenCalledTimes(1));
   expect(mocks.issue.mock.calls[0][0].studentId).toBe('ravi');
   expect(mocks.issue.mock.calls[0][0].expectedAcademicYearId).toBe('year-1');
   expect(mocks.preview.mock.calls[0][0].expectedAcademicYearId).toBe('year-1');
   expect(mocks.save).toHaveBeenCalled();
-  expect(mocks.close).not.toHaveBeenCalled();
+  expect(mocks.save.mock.invocationCallOrder[0]).toBeLessThan(
+    mocks.close.mock.invocationCallOrder[0]
+  );
 });
 it('retries an unchanged failed preview while preserving the entered purpose', async () => {
   mocks.preview.mockRejectedValueOnce(new Error('temporary preview failure'));
@@ -262,7 +382,7 @@ it('retries an unchanged failed preview while preserving the entered purpose', a
   );
   expect(mocks.issue).not.toHaveBeenCalled();
 });
-it('retries partial issuance with the original student keys and does not issue again when downloading an existing result', async () => {
+it('retries partial issuance with the original student keys and closes after all downloads', async () => {
   mocks.issue
     .mockImplementationOnce(async () => response('ravi'))
     .mockRejectedValueOnce(new Error('temporary'));
@@ -277,24 +397,30 @@ it('retries partial issuance with the original student keys and does not issue a
   );
   const firstKey = mocks.issue.mock.calls[1][0].idempotencyKey;
   fireEvent.click(screen.getByRole('button', { name: 'Retry remaining certificates' }));
-  await waitFor(() => expect(screen.getByText('BON-asha')).toBeInTheDocument());
+  await waitFor(() => expect(mocks.close).toHaveBeenCalledTimes(1));
+  expect(mocks.save).toHaveBeenCalledTimes(2);
   expect(mocks.issue.mock.calls.filter(([input]) => input.studentId === 'ravi')).toHaveLength(1);
   expect(mocks.issue.mock.calls[2][0].idempotencyKey).toBe(firstKey);
 });
-it('retains an issued certificate after a PDF failure and retries download without generating it again', async () => {
+it('retries only failed PDFs in the same drawer without issuing again or repeating downloads', async () => {
   mocks.download.mockRejectedValueOnce(new Error('PDF unavailable'));
-  renderDrawer();
+  renderDrawer(students);
   fireEvent.click(screen.getByRole('radio', { name: /Bonafide/ }));
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Generate & download' })).toBeEnabled()
   );
   fireEvent.click(screen.getByRole('button', { name: 'Generate & download' }));
-  await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Download BON-ravi' })).toBeInTheDocument()
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Download BON-ravi' }));
-  await waitFor(() => expect(mocks.save).toHaveBeenCalled());
-  expect(mocks.issue).toHaveBeenCalledTimes(1);
+  const retry = await screen.findByRole('button', { name: 'Retry download' });
+  expect(screen.getByRole('dialog', { name: 'Generate Bonafide Certificate' })).toBeVisible();
+  expect(mocks.close).not.toHaveBeenCalled();
+  fireEvent.click(retry);
+  await waitFor(() => expect(mocks.close).toHaveBeenCalledTimes(1));
+  expect(mocks.issue).toHaveBeenCalledTimes(2);
+  expect(mocks.download.mock.calls.map(([input]) => input.id)).toEqual([
+    'certificate-ravi',
+    'certificate-asha',
+    'certificate-ravi',
+  ]);
 });
 it('blocks issuance when the global academic year changes', async () => {
   const view = renderDrawer();
@@ -387,9 +513,7 @@ it('keeps shared fields and clears type-specific fields when changing the certif
     target: { value: 'School records' },
   });
   fireEvent.click(screen.getByRole('radio', { name: /First Trial/ }));
-  expect(screen.getByRole('textbox', { name: 'First trial particulars' })).toHaveValue(
-    ''
-  );
+  expect(screen.getByRole('textbox', { name: 'First trial particulars' })).toHaveValue('');
   expect(screen.getByRole('textbox', { name: 'Purpose / reason' })).toHaveValue('School records');
 });
 
@@ -420,11 +544,11 @@ it('freezes an unconfirmed issuance request and retries its original key after a
   expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
   const key = mocks.issue.mock.calls[0][0].idempotencyKey;
   fireEvent.click(screen.getByRole('button', { name: 'Retry remaining certificates' }));
-  await waitFor(() => expect(screen.getByText('BON-ravi')).toBeInTheDocument());
+  await waitFor(() => expect(mocks.close).toHaveBeenCalledTimes(1));
   expect(mocks.issue.mock.calls[1][0].idempotencyKey).toBe(key);
 });
 
-it('preserves entered fields while expanding and restoring the paper preview', async () => {
+it('zooms the inline preview while leaving the certificate fields in place', async () => {
   renderDrawer();
   fireEvent.click(screen.getByRole('radio', { name: /Bonafide/ }));
   fireEvent.change(screen.getByRole('textbox', { name: 'Purpose / reason' }), {
@@ -433,9 +557,13 @@ it('preserves entered fields while expanding and restoring the paper preview', a
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Generate & download' })).toBeEnabled()
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Full preview' }));
-  expect(screen.queryByRole('textbox', { name: 'Purpose / reason' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Show details' }));
+  expect(screen.queryByRole('button', { name: 'Full preview' })).not.toBeInTheDocument();
+  expect(screen.queryByText('A4 · Portrait')).not.toBeInTheDocument();
+  const zoom = screen.getByRole('button', { name: 'Reset zoom' });
+  fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+  expect(zoom).toHaveTextContent('125%');
+  fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
+  expect(zoom).toHaveTextContent('100%');
   expect(screen.getByRole('textbox', { name: 'Purpose / reason' })).toHaveValue(
     'Scholarship request'
   );

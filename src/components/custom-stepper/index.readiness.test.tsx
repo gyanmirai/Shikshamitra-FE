@@ -80,3 +80,39 @@ it('notifies the owner when save validation fails without calling the save handl
   await waitFor(() => expect(onSaveValidationError).toHaveBeenCalledOnce());
   expect(onSave).not.toHaveBeenCalled();
 });
+
+it('validates student fields on Next and still checks the whole form on Save draft', async () => {
+  const onSave = vi.fn();
+  const onSaveValidationError = vi.fn();
+  const changes = {
+    activeStep: 0,
+    initialValues: { student: 'Asha', policy: '' },
+    validationSchema: Yup.object({
+      student: Yup.string().required(),
+      policy: Yup.string().required(),
+    }),
+    stepValidationFields: ['student'],
+    showSaveButton: true,
+    onSave,
+    onSaveValidationError,
+  };
+  const mounted = render(content(changes));
+  fireEvent.click(screen.getByRole('button', { name: 'Save & Next' }));
+  await waitFor(() =>
+    expect(props.handleNext).toHaveBeenCalledExactlyOnceWith(
+      false,
+      { student: 'Asha', policy: '' },
+      expect.anything(),
+      expect.any(Function)
+    )
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(onSaveValidationError).toHaveBeenCalledOnce());
+  expect(onSave).not.toHaveBeenCalled();
+
+  props.handleNext.mockClear();
+  mounted.rerender(content({ ...changes, activeStep: 1 }));
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  expect(await screen.findByRole('button', { name: 'Submit' })).toBeEnabled();
+  await waitFor(() => expect(props.handleNext).not.toHaveBeenCalled());
+});

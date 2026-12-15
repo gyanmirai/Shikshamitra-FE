@@ -70,12 +70,13 @@ const RemarksFormSkeleton = () => (
 
 const mapDtoToStudentFeeData = (dto: FeeRefundRequestDto): IStudentFeeData => ({
   id: 0,
-  name: dto.studentName ?? '',
+  name: dto.studentName || dto.payerName || '',
+  _payerKind: dto.employeeId ? 'Staff' : dto.studentId ? 'Student' : 'Applicant',
   board: dto.boardName ?? '',
   medium: dto.educationMediumName ?? '',
   class: dto.standardName ?? '',
   division: dto.divisionName ?? '',
-  grNo: dto.studentGrNo != null ? String(dto.studentGrNo) : '',
+  grNo: String(dto.studentGrNumber ?? dto.studentGrNo ?? ''),
   rollNo: dto.studentRollNo != null ? String(dto.studentRollNo) : '',
   contactNo: dto.studentContactNo ?? '',
   totalPaidFees: dto.totalPaidAmount ?? 0,
@@ -447,15 +448,6 @@ const RefundRemarksForm: React.FC<IRefundFormProps> = ({
               : 'View refund receipt'}
           </Button>
         )}
-        <Button
-          variant="outlined"
-          color="inherit"
-          onClick={closeView}
-          size="small"
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-        >
-          Close
-        </Button>
         {canReject &&
           availableActions.includes('reject') &&
           (status === FeeRefundStatusType.Pending ||
@@ -489,6 +481,7 @@ const RefundRemarksForm: React.FC<IRefundFormProps> = ({
           <RefundReceiptDialog
             refundId={refundId}
             provisional={status === FeeRefundStatusType.Processing}
+            student={displayStudent}
             onClose={receiptPreview.onFalse}
           />
         </React.Suspense>

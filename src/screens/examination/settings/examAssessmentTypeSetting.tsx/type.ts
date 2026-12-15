@@ -11,6 +11,7 @@ export interface IExamType {
 }
 
 export interface IExamTypeFormProps {
+  onStateChange?: (state: { dirty: boolean; busy: boolean }) => void;
   onClose: (e: any, isSubmit: boolean) => void;
   onSubmit: (values: any) => void;
   data?: any | null;

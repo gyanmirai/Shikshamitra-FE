@@ -7,6 +7,10 @@ export type AttendanceRange = AttendanceScope & {
   skipCount?: number;
   maxResultCount?: number;
 };
+export type AttendanceRegisterRequest = AttendanceRange & {
+  belowTargetOnly: boolean;
+  assignedClassesOnly?: boolean;
+};
 export type AttendanceMetrics = {
   studentId: string;
   enrollmentId: string;
@@ -26,6 +30,7 @@ export type AttendanceDaily = {
   status: number;
   late: boolean;
   halfDay: boolean;
+  hasApprovedLeave?: boolean;
   remarks?: string;
   expected: boolean;
   exclusionReason?: string;

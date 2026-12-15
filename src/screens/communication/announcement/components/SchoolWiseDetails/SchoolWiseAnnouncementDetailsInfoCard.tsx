@@ -11,6 +11,8 @@ import {
 } from 'src/enums/communication_announcement_status_type';
 import { InfoItem } from 'src/screens/academic/homework-assignment-management/homeworkCreation/component/viewHomeworkDetails';
 
+import { formatAnnouncementDateTime } from '../../announcementDateTime';
+
 import type { ISchoolWiseAnnouncement } from '../../type';
 
 export default function SchoolWiseAnnouncementDetailsInfoCard({
@@ -40,7 +42,7 @@ export default function SchoolWiseAnnouncementDetailsInfoCard({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          bgcolor: (theme) => varAlpha(theme.palette.primary.mainChannel, 0.02),
+          bgcolor: (theme) => alpha(theme.palette.primary.main, 0.02),
         }}
       >
         <Typography variant="h6" sx={{ fontWeight: 600 }}>
@@ -52,7 +54,7 @@ export default function SchoolWiseAnnouncementDetailsInfoCard({
             variant="soft"
             sx={{
               color: announcement.importance_level.color,
-              bgcolor: (theme) => varAlpha(theme.palette.error.mainChannel, 0.08), // Using error bg as base or custom?
+              bgcolor: (theme) => alpha(theme.palette.error.main, 0.08),
               ...((announcement.importance_level.color && {
                 color: announcement.importance_level.color,
                 backgroundColor: alpha(announcement.importance_level.color, 0.16),
@@ -79,12 +81,8 @@ export default function SchoolWiseAnnouncementDetailsInfoCard({
           {/* Announcement Declared On */}
           <Grid size={{ xs: 12, md: 4 }}>
             <InfoItem
-              label="Declared On"
-              value={
-                announcement.startDate
-                  ? dayjs(announcement.startDate).format('DD/MM/YYYY - hh:mm A')
-                  : '—'
-              }
+              label="Publish date and time"
+              value={formatAnnouncementDateTime(announcement.startDate)}
               icon={<AccessTime />}
             />
           </Grid>
@@ -92,12 +90,8 @@ export default function SchoolWiseAnnouncementDetailsInfoCard({
           {/* Announcement Closed On */}
           <Grid size={{ xs: 12, md: 4 }}>
             <InfoItem
-              label="Closed On"
-              value={
-                announcement.endDate
-                  ? dayjs(announcement.endDate).format('DD/MM/YYYY - hh:mm A')
-                  : '—'
-              }
+              label="Due date and time"
+              value={formatAnnouncementDateTime(announcement.endDate)}
               icon={<AccessTime />}
             />
           </Grid>
@@ -130,7 +124,11 @@ export default function SchoolWiseAnnouncementDetailsInfoCard({
           <Grid size={{ xs: 12, md: 4 }}>
             <InfoItem
               label="Audience"
-              value={announcement.audience?.map((a) => a.value).join(', ') || '—'}
+              value={
+                (announcement.audienceMode === 'AutoGroup'
+                  ? announcement.autoGroup?.roles.join(', ')
+                  : announcement.audience?.map((item) => item.label).join(', ')) || '—'
+              }
               icon={<Groups />}
             />
           </Grid>

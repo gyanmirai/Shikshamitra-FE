@@ -90,3 +90,37 @@ it('refreshes Applicant360 after an application decision and journey advancement
   );
   query.unsubscribe();
 });
+
+it('keeps Payment completed from the Advance response when the workflow refresh fails', async () => {
+  const payment = { currentStageInstanceId: 'payment', stages: [{ id: 'payment', status: 1 }] };
+  const decision = {
+    currentStageInstanceId: 'decision',
+    stages: [
+      { id: 'payment', status: 2 },
+      { id: 'decision', status: 1 },
+    ],
+  };
+  const path = '*/api/student/enrollment/admissions/applications/application/workflow';
+  mswServer.use(
+    http.get(path, () => HttpResponse.json({ data: payment })),
+    http.post(`${path}/advance`, () => HttpResponse.json({ data: decision }))
+  );
+  const workflow = admissionApplicationsApi.endpoints.getAdmissionApplicationWorkflow;
+  const query = store.dispatch(workflow.initiate('application'));
+  expect(await query.unwrap()).toEqual(payment);
+
+  mswServer.use(http.get(path, () => new HttpResponse(null, { status: 503 })));
+  await store
+    .dispatch(
+      admissionApplicationsApi.endpoints.advanceAdmissionApplicationWorkflow.initiate({
+        id: 'application',
+        expectedCurrentStageInstanceId: 'payment',
+        idempotencyKey: 'advance-payment',
+      })
+    )
+    .unwrap();
+  const selectWorkflow = workflow.select('application');
+  await waitFor(() => expect(selectWorkflow(store.getState()).isError).toBe(true));
+  expect(selectWorkflow(store.getState()).data).toEqual(decision);
+  query.unsubscribe();
+});

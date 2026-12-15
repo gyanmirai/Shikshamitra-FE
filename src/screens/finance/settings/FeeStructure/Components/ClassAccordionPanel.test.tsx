@@ -1,13 +1,24 @@
 import React from 'react';
+import { Provider } from 'react-redux';
+import { createPortal } from 'react-dom';
 import { it, vi, expect, afterEach } from 'vitest';
+import { configureStore } from '@reduxjs/toolkit';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { defaultSettings } from 'src/components/settings/config-settings';
-import { render, screen, within, cleanup, fireEvent } from '@testing-library/react';
+import { act, render, screen, within, cleanup, fireEvent } from '@testing-library/react';
+import confirmPopupReducer from 'src/redux/confirmPopup/confirmPopupSlice';
 
 import ClassAccordionPanel from './ClassAccordionPanel';
 
-const state = vi.hoisted(() => ({ records: [] as any[], loading: false, revision: null as any }));
+const state = vi.hoisted(() => ({
+  records: [] as any[],
+  loading: false,
+  detail: undefined as { id: string; name: string; feeHeads: unknown[] } | undefined,
+  revision: null as any,
+  showActions: false,
+  setDefault: vi.fn(),
+}));
 vi.mock('../hooks/useClassWiseFeeStructureHooks', () => ({
   useFetchStandardFeeStructures: () => ({
     data: state.records,
@@ -18,7 +29,8 @@ vi.mock('../hooks/useClassWiseFeeStructureHooks', () => ({
   }),
 }));
 vi.mock('src/redux/finance/feeStructureWorkspace', () => ({
-  useGetStructureDetailQuery: () => ({}),
+  useGetStructureDetailQuery: () => ({ currentData: state.detail }),
+  useSetClassDefaultMutation: () => [state.setDefault, { isLoading: false }],
 }));
 vi.mock('src/hooks/use-responsive', () => ({ useResponsive: () => true }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => <svg aria-hidden="true" /> }));
@@ -26,17 +38,34 @@ vi.mock('./CopyFeeStructureDialog', () => ({ default: () => null }));
 vi.mock('./FeeStructureWorkspaceCard', () => ({
   default: function Editor({
     initialData,
+    isActive,
+    onLoadingChange,
     onDirtyChange,
     onBusyChange,
     onNameChange,
     onSaved,
     onRevisionReady,
+    actionsContainer,
+    onDeleted,
+    classDefaultAction,
   }: any) {
     const [name, setName] = React.useState(initialData.name || '');
     const fieldId = React.useId();
     const [step, setStep] = React.useState(0);
+    React.useLayoutEffect(() => {
+      if (isActive) onLoadingChange?.(false);
+    }, [isActive, onLoadingChange]);
     return (
       <div>
+        {classDefaultAction}
+        {state.showActions &&
+          actionsContainer &&
+          createPortal(
+            <button type="button" onClick={onDeleted} aria-label={`Delete ${initialData.name}`}>
+              Delete
+            </button>,
+            actionsContainer
+          )}
         {initialData.status === 0 && (
           <button type="button" onClick={() => onRevisionReady?.(state.revision)}>
             Open revision response
@@ -85,23 +114,122 @@ vi.mock('./FeeStructureWorkspaceCard', () => ({
 
 afterEach(() => {
   state.loading = false;
+  state.detail = undefined;
+  state.showActions = false;
+  state.setDefault.mockReset();
   cleanup();
 });
 const ui = (canAdd = true) => (
-  <ThemeProvider theme={createTheme(defaultSettings)}>
-    <ClassAccordionPanel classId="class" feeStructureMetaDataId="metadata" canAdd={canAdd} />
-  </ThemeProvider>
+  <Provider store={configureStore({ reducer: { confirmPopup: confirmPopupReducer } })}>
+    <ThemeProvider theme={createTheme(defaultSettings)}>
+      <ClassAccordionPanel classId="class" feeStructureMetaDataId="metadata" canAdd={canAdd} />
+    </ThemeProvider>
+  </Provider>
 );
-function setup(canAdd = true) {
+function setup(canAdd = true, additionalRecords = 0) {
   state.records = [
     { id: 'general', name: 'General fees', status: 1, feeHeads: [], concurrencyStamp: 'a1' },
     { id: 'activity', name: 'Activity fees', status: 0, feeHeads: [], concurrencyStamp: 'b1' },
+    ...Array.from({ length: additionalRecords }, (_, index) => ({
+      id: `extra-${index}`, name: `Extra structure ${index}`, status: 1, feeHeads: [],
+    })),
   ];
   return render(ui(canAdd));
 }
 
+it('offers the class default action only for published structures in the editable workspace', async () => {
+  state.setDefault.mockReturnValue({ unwrap: () => Promise.resolve() });
+  setup();
+  expect(screen.queryByRole('button', { name: 'Set as class default' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Activity fees' }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Set as class default' }));
+  });
+  expect(state.setDefault).toHaveBeenCalledWith({
+    standardId: 'class',
+    structureId: 'activity',
+    expectedStructureId: null,
+  });
+});
+
+it('shows a star before the published status and only allows replacing the default', () => {
+  state.records = [
+    { id: 'default', name: 'General fees', status: 0, isClassDefault: true, feeHeads: [] },
+    { id: 'other', name: 'Activity fees', status: 0, feeHeads: [] },
+  ];
+  render(ui());
+
+  const defaultRow = screen.getByRole('button', { name: 'General fees' });
+  const status = within(defaultRow).getByText('Published');
+  const star = defaultRow.querySelector('svg');
+  expect(status).toBeVisible();
+  expect(star).toBeVisible();
+  expect(status.previousElementSibling?.contains(star)).toBe(true);
+  expect(defaultRow).toHaveAccessibleDescription('Class default fee structure Published');
+  expect(within(defaultRow).queryByText('Default')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Clear class default' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Set as class default' })).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Activity fees' }));
+  expect(screen.getByRole('button', { name: 'Set as class default' })).toBeEnabled();
+});
+
+it('selects a structure by its status and sequence badge', () => {
+  setup();
+  fireEvent.click(screen.getByText('Published'));
+  expect(screen.getByRole('button', { name: 'Activity fees' })).toHaveAttribute(
+    'aria-current',
+    'true'
+  );
+  fireEvent.click(within(screen.getByRole('button', { name: 'General fees' })).getByText('1'));
+  expect(screen.getByRole('button', { name: 'General fees' })).toHaveAttribute(
+    'aria-current',
+    'true'
+  );
+});
+
+it('guards status selection when dirty and prevents it while busy', () => {
+  setup();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Draft name' }), {
+    target: { value: 'Unsaved fees' },
+  });
+  fireEvent.click(screen.getByText('Published'));
+  expect(screen.getByRole('dialog', { name: 'Discard Unsaved Changes?' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Begin Save' }));
+  fireEvent.click(screen.getByText('Published'));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByRole('textbox', { name: 'Draft name' })).toHaveValue('Unsaved fees');
+});
+
+it('keeps independent row deletion separate from selecting another structure', () => {
+  state.showActions = true;
+  setup();
+  fireEvent.click(screen.getByRole('button', { name: 'Activity fees' }));
+  fireEvent.click(screen.getByRole('button', { name: 'General fees' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Draft name' }), {
+    target: { value: 'Unsaved fees' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Delete Activity fees' }));
+  expect(screen.queryByRole('button', { name: 'Activity fees' })).toBeNull();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByRole('textbox', { name: 'Draft name' })).toHaveValue('Unsaved fees');
+});
+
+it('selects structures with Enter and Space through the row button', () => {
+  setup();
+  const activity = screen.getByRole('button', { name: 'Activity fees' });
+  activity.focus();
+  fireEvent.keyDown(activity, { key: 'Enter' });
+  expect(activity).toHaveAttribute('aria-current', 'true');
+  const general = screen.getByRole('button', { name: 'General fees' });
+  general.focus();
+  fireEvent.keyUp(general, { key: ' ' });
+  expect(general).toHaveAttribute('aria-current', 'true');
+});
+
 it('opens the returned revision before a list refresh and keeps one editor after refetch', () => {
-  const view = setup();
+  const view = setup(true, 4);
   state.revision = {
     ...state.records[1],
     id: 'revision',
@@ -117,7 +245,7 @@ it('opens the returned revision before a list refresh and keeps one editor after
   fireEvent.click(screen.getByRole('button', { name: 'Open revision response' }));
   const navigation = within(screen.getByRole('list', { name: 'Fee structures' }));
   expect(screen.getByRole('textbox', { name: 'Search structures' })).toHaveValue('');
-  expect(navigation.getAllByRole('button')).toHaveLength(3);
+  expect(navigation.getAllByRole('button')).toHaveLength(7);
   expect(navigation.getAllByRole('button', { name: 'Activity fees' })).toHaveLength(2);
   fireEvent.change(screen.getByRole('textbox', { name: 'Draft name' }), {
     target: { value: 'Revised fees in progress' },
@@ -127,7 +255,7 @@ it('opens the returned revision before a list refresh and keeps one editor after
   expect(screen.getByRole('textbox', { name: 'Draft name' })).toHaveValue(
     'Revised fees in progress'
   );
-  expect(navigation.getAllByRole('button')).toHaveLength(3);
+  expect(navigation.getAllByRole('button')).toHaveLength(7);
   fireEvent.click(screen.getByRole('button', { name: 'Save & Next' }));
   fireEvent.click(navigation.getByRole('button', { name: 'Activity fees' }));
   expect(screen.getByRole('textbox', { name: 'Draft name' })).toHaveValue('Activity fees');
@@ -135,7 +263,7 @@ it('opens the returned revision before a list refresh and keeps one editor after
   expect(screen.getByRole('textbox', { name: 'Draft name' })).toHaveValue(
     'Revised fees in progress'
   );
-  expect(navigation.getAllByRole('button')).toHaveLength(3);
+  expect(navigation.getAllByRole('button')).toHaveLength(7);
 });
 
 it('opens an existing revision without replacing its visited editor or saved input', () => {
@@ -254,6 +382,27 @@ it('shows the sidebar skeleton while the first class request is pending', () => 
     within(screen.getByRole('complementary')).getByLabelText('Loading fee structures')
   ).toBeVisible();
   expect(screen.queryByText('No fee structures')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Copy Structure' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Structure' })).toBeDisabled();
+});
+
+it('opens a draft from the empty class workspace', () => {
+  state.records = [];
+  render(ui());
+
+  fireEvent.click(screen.getByRole('button', { name: 'Fee Structure' }));
+
+  expect(screen.getByRole('textbox', { name: 'Draft name' })).toBeVisible();
+});
+
+it('keeps creation disabled until the selected structure data is present', () => {
+  state.records = [{ id: 'summary', name: 'Saved fees', status: 1 }];
+  const view = render(ui());
+  const add = screen.getByRole('button', { name: 'Structure' });
+  expect(add).toBeDisabled();
+  state.detail = { id: 'summary', name: 'Saved fees', feeHeads: [] };
+  view.rerender(ui());
+  expect(add).toBeEnabled();
 });
 
 it('asks before switching a dirty structure and keeps all input when continuing to edit', () => {
@@ -263,7 +412,10 @@ it('asks before switching a dirty structure and keeps all input when continuing 
   });
   fireEvent.click(screen.getByRole('button', { name: 'Activity fees' }));
   const confirmation = screen.getByRole('dialog', { name: 'Discard Unsaved Changes?' });
-  expect(within(confirmation).getByText(/Unsaved fees/)).toBeVisible();
+  expect(confirmation).toHaveAccessibleDescription(
+    'If you continue, your unsaved changes to “Unsaved fees” will be lost.'
+  );
+  expect(within(confirmation).getByTestId('ErrorIcon')).toHaveClass('MuiSvgIcon-colorError');
   fireEvent.click(within(confirmation).getByRole('button', { name: 'Keep editing' }));
   expect(screen.getByRole('textbox', { name: 'Draft name' })).toHaveValue('Unsaved fees');
   expect(screen.getByRole('button', { name: 'Unsaved fees' })).toHaveAttribute(
@@ -307,7 +459,7 @@ it('does not prompt for clean, saved or currently selected structures', () => {
 
 it('removes an unsaved new structure only after confirming discard', () => {
   setup();
-  fireEvent.click(screen.getByRole('button', { name: 'Add Structure' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Structure' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'Draft name' }), {
     target: { value: 'Never saved' },
   });
@@ -317,12 +469,12 @@ it('removes an unsaved new structure only after confirming discard', () => {
   expect(screen.getByRole('textbox', { name: 'Draft name' })).toHaveValue('General fees');
 });
 
-it('also guards Add Structure so a dirty editor cannot be bypassed', () => {
+it('also guards structure creation so a dirty editor cannot be bypassed', () => {
   setup();
   fireEvent.change(screen.getByRole('textbox', { name: 'Draft name' }), {
     target: { value: 'Unsaved fees' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Add Structure' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Structure' }));
   expect(screen.getByRole('dialog', { name: 'Discard Unsaved Changes?' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
   expect(screen.getByRole('textbox', { name: 'Draft name' })).toHaveValue('');
@@ -354,13 +506,19 @@ it('dismisses only the switch confirmation on Escape and preserves edits', () =>
 });
 
 it('shows status for an unopened structure and numbers the filtered list', () => {
-  setup();
-  expect(screen.getByText('Published')).toBeVisible();
-  expect(screen.getByText('Draft')).toBeVisible();
+  setup(true, 4);
+  expect(within(screen.getByRole('button', { name: 'Activity fees' })).getByText('Published')).toBeVisible();
+  expect(within(screen.getByRole('button', { name: 'General fees' })).getByText('Draft')).toBeVisible();
   fireEvent.change(screen.getByRole('textbox', { name: 'Search structures' }), {
     target: { value: 'Activity' },
   });
   expect(within(screen.getByRole('list', { name: 'Fee structures' })).getByText('1')).toBeVisible();
+});
+
+it('hides the list filter and count when five structures are visible', () => {
+  setup(true, 3);
+  expect(screen.queryByRole('textbox', { name: 'Search structures' })).toBeNull();
+  expect(screen.getByRole('heading', { name: /^Structures$/ })).toBeVisible();
 });
 
 it('keeps edits and updates the list name when cancelling a structure switch', () => {
@@ -411,7 +569,7 @@ it('preserves changed structure navigation and save state without an extra dot',
 });
 
 it('filters structures without losing edits and clears the filter when adding a new structure', () => {
-  setup();
+  setup(true, 4);
   fireEvent.change(screen.getByRole('textbox', { name: 'Draft name' }), {
     target: { value: 'Updated general fees' },
   });
@@ -426,7 +584,7 @@ it('filters structures without losing edits and clears the filter when adding a 
   expect(screen.getByRole('textbox', { name: 'Draft name' })).toHaveValue('Updated general fees');
   fireEvent.change(search, { target: { value: 'no matching structure' } });
   expect(screen.getByText('No structures match your search.')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Add Structure' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Structure' }));
   fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
   expect(search).toHaveValue('');
   const newStructure = navigation.getByRole('button', { name: /New fee structure/ });
@@ -439,7 +597,7 @@ it('filters structures without losing edits and clears the filter when adding a 
 
 it('selects a new local draft and preserves its saved name after visiting another structure', () => {
   setup();
-  fireEvent.click(screen.getByRole('button', { name: 'Add Structure' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Structure' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'Draft name' }), {
     target: { value: 'Bus fees' },
   });
@@ -456,17 +614,17 @@ it('locks structure navigation and creation while a save is running', () => {
     'aria-disabled',
     'true'
   );
-  expect(screen.getByRole('button', { name: 'Add Structure' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Structure' })).toBeDisabled();
 });
 
 it('does not offer structure creation without its permission', () => {
   setup(false);
-  expect(screen.queryByRole('button', { name: 'Add Structure' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Structure' })).toBeNull();
 });
 
 it('keeps a new editor mounted and selected after saving and list refetch', () => {
   const view = setup();
-  fireEvent.click(screen.getByRole('button', { name: 'Add Structure' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Structure' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'Draft name' }), {
     target: { value: 'New fees' },
   });

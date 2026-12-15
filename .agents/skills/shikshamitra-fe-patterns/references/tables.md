@@ -118,15 +118,8 @@ consistently in every module.
 
 ### Action-count rule
 
-- Show at most two actions directly as compact icon buttons in the Actions
-  column.
-- If a row has more than two actions, show the remaining actions in the
-  three-dots overflow menu beside those two buttons.
-- This threshold applies consistently to every table; individual modules must
-  not invent a different threshold.
-- Keep the most common actions direct; place the remaining actions in the
-  three-dots menu in a logical and predictable order.
-- The overflow menu must not duplicate the two direct actions.
+- Follow the [shared action-count rule](../../shikshamitra-ui-consistency/references/adaptive-three-dots-actions.md#action-count-rule). Order permitted actions by the feature's workflow, show the first three directly, and place the fourth and later actions in the three-dot menu on desktop and mobile.
+- Delete follows its position in the ordered list. Show the three-dot trigger only when there is an overflow action.
 
 ### Action presentation
 
@@ -258,8 +251,7 @@ row available while they horizontally scroll through other columns.
 - The sticky order from left to right must be: table content, Status, Actions.
 - If a table has no status concept, Actions may be the only sticky right-side
   column.
-- The existing two-direct-action limit still applies inside the sticky Actions
-  column.
+- The same three-direct-action rule applies inside the sticky Actions column. Keep enough room for mobile touch targets.
 - Sticky actions must retain their row alignment and must never appear to
   belong to the adjacent data column.
 
@@ -390,8 +382,7 @@ Before approving a table region, verify:
 - The table fills its available width without unnecessary action-column space.
 - Every visible column has a documented user benefit and useful data.
 - Column labels, formats, badges, and statuses follow shared terminology.
-- Row actions show at most two direct actions.
-- Additional row actions use a three-dots overflow menu.
+- The first three permitted row actions are direct and the fourth and later actions use the three-dot menu on desktop and mobile.
 - Overflow menus are anchored, readable, keyboard accessible, and not clipped.
 - Active tabs and filters stay synchronized with rows, counts, pagination, and
   empty states.

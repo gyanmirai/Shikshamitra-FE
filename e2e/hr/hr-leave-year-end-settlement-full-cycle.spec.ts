@@ -674,6 +674,7 @@ test.describe('leave year-end settlement full cycle', () => {
           `/leave-management/year-end-settlements/${preview.id}/finalize`,
           {
             method: 'POST',
+            body: JSON.stringify({ reviewToken: preview.reviewToken }),
             timeout: 120_000,
           }
         ),

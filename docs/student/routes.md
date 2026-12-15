@@ -20,6 +20,10 @@ The guide uses the existing Academic Year, Board and Medium selector so its conf
 
 TL;DR: use this page to map the implemented Admissions and Onboarding routes to their screens and visible Student menu entries.
 
+## Student dashboard
+
+`/student/dashboard` uses `src/screens/student/dashboard/index.tsx`. The server-confirmed Admin workspace uses the same route and dashboard View permission. Its links carry the selected year and academic hierarchy into the existing Inquiry, Pipeline, Setup, Attendance, Record Changes, Birthday and Directory routes. See the [Admin workflow](workflows.md#admin-operations-workspace) for the exact destinations.
+
 ## House Management
 
 Student Records → House Management is registered after Student List in `src/constants/student-menu.ts`. Its operational route is `/student/records/houses`, sourced from `studentPaths.records.houseManagement`. Student Records → Settings → Create House opens the medium-wide catalogue at `/student/records/settings/create-house`, also available from the Student Setup guide. Both routes require `Students.Records.HouseManagement.View`. Configuration and operational mutations use the existing `Add` or `Delete` grants and server-side academic scope checks. The existing Student and Student Records visibility flags apply.
@@ -33,6 +37,16 @@ The shared screen is `src/screens/student/house-management/index.tsx`. House Man
 `src/screens/login/confirm-portal-email-screen.tsx` reuses AuthLayout/AuthCard and does not mutate on mount or display token values.
 The page is excluded from indexing and uses no-referrer metadata.
 The owner must click Confirm email change before the API validates the protected request.
+
+## Student notifications
+
+The **Student → Notification** workspace at `/student/attendance/notification` covers Attendance, Admissions, and Onboarding. The **Rules**, **Templates**, and **Delivery History** views share the route. The workspace requires `Students.Notification.AttendanceManagement.View`. The server checks access to the source record for delivery history.
+
+| Web inbox action | Destination |
+| ---------------- | ----------- |
+| Review Registration | `/student/admissions/applications/<application-id>` opens the exact application in the admissions workspace. |
+| Open Student Setup | `/student/onboarding/setup?case=<case-id>` opens the exact case. |
+| Review Login Delivery | `/student/onboarding/setup?case=<case-id>&view=credentials` opens the exact case with App Login expanded. |
 
 ## Attendance settings route
 
@@ -52,12 +66,14 @@ The settings page contains only student leave types. Former `task`, `view`, and 
 | Workflow definition builder                  | `/student/admissions/settings/workflows/[id]`       | `src/screens/student/admissions/admission-workflow-builder.tsx`            | granular Workflow View, Edit, Validate, and Publish permissions            |
 | Form preview                                 | `/student/admissions/settings/forms/[id]/preview`   | `src/screens/student/admissions/admission-form-preview.tsx`                | inherited from Forms                                                       |
 | Admissions → Settings → Public Inquiry Links | `/student/admissions/settings/public-inquiry-links` | `src/screens/student/admissions/admission-public-inquiry-links-screen.tsx` | `Students.Admissions.Offerings.View`                                       |
+| Admissions → Settings → Assessment Slots | `/student/admissions/settings/assessment-slots` | `src/screens/student/admissions/assessments/assessment-slots-screen.tsx` | `Students.Admissions.Assessments.View`, with Assessments Add for changes |
 | Admissions → Settings → Admission Offering   | `/student/admissions/settings/offerings`            | `src/screens/student/admissions/admission-offerings.tsx`                   | `View`; additive commands use `Add`, destructive commands use `Delete`     |
 | Admissions → Inquiries                       | `/student/admissions/inquiries`                     | `src/screens/student/admissions/admission-inquiries.tsx`                   | `Students.Admissions.Inquiries`                                            |
 | Admissions → Pipeline                        | `/student/admissions/pipeline`                      | `src/screens/student/admissions/admission-inquiry-pipeline.tsx`            | `Students.Admissions.Applications.View`                                    |
 | Legacy applicant bookmark                    | `/student/admissions/applicants/[id]`               | `src/screens/student/admissions/admission-applicant-360.tsx`               | `Students.Admissions.Applicants.View`; application access remains separate |
 | Admissions → Assessments                     | `/student/admissions/assessments`                   | `src/screens/student/admissions/admission-assessments.tsx`                 | `Students.Admissions.Assessments.View`                                     |
 | Admissions → Applications                    | `/student/admissions/applications`                  | `src/screens/student/admissions/admission-applications.tsx`                | `Students.Admissions.Applications`                                         |
+| Admissions → Reports                         | `/student/admissions/reports`                       | `src/screens/student/admissions/reports/index.tsx`                        | `Students.Admissions.Reports.View`. Queueing requires Reports Add.          |
 | Admissions → Applicant 360                   | `/student/admissions/pipeline/applications/[id]`    | `src/screens/student/admissions/admission-application-detail.tsx`          | `Students.Admissions.Applications.View`                                    |
 | Admissions → Decision Applicant 360          | `/student/admissions/applications/[id]`             | `src/screens/student/admissions/admission-application-detail.tsx`          | `Students.Admissions.Applications.View`                                    |
 
@@ -100,6 +116,7 @@ Student Records links to the following workspaces. Record actions and Student Se
 | Settings → I-Card Templates | `/student/records/settings/i-card-templates` | `src/screens/student/records/student-icard-templates.tsx` | `Students.Records.StudentICard.View` |
 | Settings → Create House | `/student/records/settings/create-house` | `src/screens/student/house-management/index.tsx` in catalogue mode | `Students.Records.HouseManagement.View` |
 | Certificates     | `/student/certificates`   | `src/screens/student/records/student-certificate-workspace.tsx`, through the document screen | `Students.Records.Certificates.View`    |
+| Certificate Settings | `/student/records/settings/certificate-settings` | `src/screens/student/records/certificate-settings/` | `Students.Records.CertificateTemplates.View` |
 | Reports          | `/student/reports`        | `src/screens/student/reports/index.tsx`                                                      | `Students.Records.Reports.View`         |
 
 App Access opens within Student Profile Overview. Onboarding links to `/student/profile?student={id}&view=overview#student-app-access-{relationship}` for the selected Student, Father or Mother. The profile route uses Student List View and the card uses App Access View.
@@ -110,7 +127,7 @@ I-Card and Certificates use the persisted document APIs rather than the sample r
 
 I-Card Assignment shows the selected class roster on the page. Board, Medium, Class, Division, roster search and paging are URL-backed. The issued-card history remains available at `/student/student-i-card?view=issued` and through the retained `/student/records/documents` I-Card view. Its filters use current Student placement in the global academic year. **View templates** goes to the catalogue in Student Records Settings. **Create I-Card** in history opens I-Card Assignment.
 
-Certificates opens as a student search with no implicit selection. Explicit `student` and `year` query parameters restore a scoped selected student; `type` filters that student's all-type history. Student List row/bulk actions and the selected-student page action share `components/certificate-generation-drawer.tsx`, retaining the source students/year without another academic-selection form. A global-year change clears the usable context.
+Certificates opens the roster with the first available class and its first available division unless the URL specifies a selection or a cleared filter. Export includes all matching pages and the visible data columns. Explicit `student` and `year` query parameters restore a scoped selected student; `type` filters that student's all-type history. Student List row/bulk actions and the selected-student page action share `components/certificate-generation-drawer.tsx`, retaining the source students/year without another academic-selection form. A global-year change clears the usable context.
 **I-Card Templates** lists reusable designs with permission-gated View, Edit and Delete actions. Create and Edit open the Template and Designer steps for layout, fields and branding. Saving a design preserves existing assignments. Student selection and card commands belong to their operational workflows.
 
 ### Student List and profile navigation
@@ -126,14 +143,16 @@ The heading is Student List and its description uses the shared information tool
 | ----------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
 | Student List            | `population`, `board`, `medium`, `class`, `division`, `search`, `sort`, `page`, `pageSize` | Server query and table controls restore their list context               |
 | Student Profile         | `student=<id>`                                                                             | Protected identity read precedes Overview-first profile rendering        |
-| Primary profile views   | `view=overview`, `details`, `documents`, `history`                                         | Real tab links retain the Student and list context                       |
+| Primary profile views   | `view=overview`, `details`, `documents`, `attendance`, `academic`, `finance`, `history`   | Real tab links retain the Student and list context                       |
 | Legacy admission view   | `view=admission`                                                                           | Resolves to Details; there is no separate Admission & Onboarding tab     |
 | Legacy detail bookmarks | `view=details&section=<section>`, `tab=general` and existing structured-section values     | Resolve to the retained Registration form in Details                     |
-| School exit             | Contextual drawer on `/student/profile`; pending exit review from `/student/records/transitions` | Uses exact Transitions View/Add and server stage capabilities; the retained status-correction URL remains available independently |
+| School exit             | Contextual drawer on `/student/profile`; pending exit review from `/student/records/transitions` | Uses exact Transitions View/Add and server stage capabilities             |
 
 Student-name and View actions are native profile links, so modifier-click and opening another tab work.
-Back to Student List removes only profile-specific `student`, `view`, `section` and `tab` state.
+Back to Student List clears profile tabs, editing state, and request links while keeping the list filters.
 Other existing service views remain accessible through the profile's Related menu.
+Division changes are available from **Onboarding → Student Setup → Division** for eligible students. Record requests and decisions can be opened from the student's **History** tab. **Details Pending** opens the student's **Details** with `pendingDetails=1` and retains the list filters.
+The former `/student/records/changes` page returns 404. Student Profile actions use the existing Records requests and permissions.
 The list's authorized historical-entry action and Finance-owned fee-structure assignment remain available with their existing guards.
 
 ## Menu ownership
@@ -141,18 +160,18 @@ The list's authorized historical-entry action and Finance-owned fee-structure as
 The Assessment workspace is available at `/student/admissions/assessments`, owned by `src/screens/student/admissions/admission-assessments.tsx` and guarded by `Students.Admissions.Assessments.View`.
 It appears directly under Admissions as Assessments.
 The corresponding App Router entry is `src/app/(auth-route)/student/admissions/assessments/page.tsx`.
-Session and applicant assessment actions use granular assessment permissions; backend authorization and offering scope remain authoritative.
+It opens the student roster directly. Slot templates are owned by Assessment Slots under Admissions Settings. Dated slot and applicant assessment actions use existing assessment permissions and Offering scope.
 
 The former `/student/admissions/reviews` App Router entry and Application Reviews permission-editor exposure are removed. Review working panels do not mount in Application detail. Backend permission identifiers remain unchanged; retired admission operations reject unsupported types.
 
 The Admissions menu and route constants are defined in `src/constants/student-menu.ts`.
-The Admissions menu exposes Inquiries, Pipeline, Assessments, Applications, and Settings. Settings follows the school setup order: Admission Periods, Admission Form, Admission Stage, Admission Offering, and Public Inquiry Links. There are no numbered labels, and the Admissions root redirects to Inquiries.
+The Admissions menu exposes Inquiries, Pipeline, Assessments, Applications, Reports, and Settings. Settings follows the school setup order: Admission Periods, Admission Form, Admission Stage, Admission Offering, Public Inquiry Links, and Assessment Slots. There are no numbered labels, and the Admissions root redirects to Inquiries.
 Pipeline keeps its existing name and Applications View access.
 It lists active inquiry-linked cases and started special registrations before Admission Decision with server paging and scoped stage/status filters.
 Board, Medium and Class remain visible; the adjacent Filters button opens Cases, Counsellor, Current step and Status without changing the route or server-filter contract.
 Page-scoped selection and Assign / change counsellor additionally require exact `Students.Admissions.Applications.Add` access; no bulk stage, status, fee or finalization action is added.
 Applications requests decision-workspace cases and archived Withdrawn cases and uses the same View authority; its list and detail routes are guarded.
-Continue opens the shared Applicant 360 in a wide right drawer at `/student/admissions/pipeline?...&application=<id>` before Decision and in the Applications workspace after Decision. The underlying Pipeline worklist stays mounted with its scoped search, filters, sort and page.
+The shared Applicant 360 opens in a wide right drawer over Pipeline at `/student/admissions/pipeline?...&application=<id>` or over Applications at `/student/admissions/applications?...&application=<id>`. Both worklists stay mounted with their scoped search, filters, sort and page.
 The server's `hasReachedDecision` flag drives canonical navigation; Withdrawn cases also route to Applications history without changing decision-entry evidence. After either handoff, Pipeline-only return filters are removed and Back returns to Applications.
 Assessment return context and same-phase list filters remain intact, and canonical navigation waits for settled queries, matching stage data and no busy/unsaved editor.
 Application reference and applicant-name links share that URL-backed drawer destination, including modifier-click/new-tab behavior. Pipeline-origin `/pipeline/applications/[id]` bookmarks forward to the drawer while preserving compatible list filters. Assessment-origin standalone returns remain intact. Other legacy `/applications/[id]` and `/applicants/[id]` bookmarks recover into the authoritative phase without losing safe compatible list context. Multiple applicant applications still require explicit selection; no-application cases recover through Inquiries. `editIdentity=1` retains the existing identity editor.
@@ -179,6 +198,8 @@ Managed document verification is embedded in the Applicant 360 page; it has no s
 Retained admission evidence appears in the existing `/student/profile` **Documents** tab through `src/screens/student/studentProfile/document.tsx`. Viewing requires `Students.Records.StudentList.View` and `Students.Admissions.Documents.View`; downloading also requires `Students.Admissions.Documents.Download`. Student-scoped backend authorization remains mandatory.
 
 The existing `/student/profile?student={id}` entry resolves the protected record profile through `student-profile-data-boundary.tsx` before rendering `student-profile-view.tsx`. Loading, failure with Retry, and invalid identity responses are handled before tabs mount. This adds no navigation route; the Documents tab uses the canonical Student GUID returned by the profile read.
+
+Open Academic under the same profile route with `view=academic`. The nested `academicSection` value selects `timetable`, `subject-performance`, `learning-tasks`, or `exams`. Subject Performance links to a subject-filtered Examination panel in the same enrollment context. Switching students or leaving Academic clears its tab and drilldown parameters.
 
 Do not describe an Admissions page as visible navigation unless its route and permission are present in `src/constants/student-menu.ts`.
 The Applicant 360 and application detail pages are deep-linked detail surfaces and should be reached from the corresponding Applicant or Application list.

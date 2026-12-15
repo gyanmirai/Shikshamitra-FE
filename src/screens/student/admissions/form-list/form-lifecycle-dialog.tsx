@@ -12,7 +12,6 @@ type Props = {
   loading: boolean;
   busy: boolean;
   canConfirm: boolean;
-  error?: string | null;
   onClose: () => void;
   onConfirm: () => void;
   requiresReload?: boolean;
@@ -25,7 +24,6 @@ export function FormLifecycleDialog({
   loading,
   busy,
   canConfirm,
-  error,
   onClose,
   onConfirm,
   requiresReload,
@@ -84,11 +82,6 @@ export function FormLifecycleDialog({
               requirements are met.
             </Typography>
           )}
-          {error && (
-            <Typography variant="body2" color="error" role="alert">
-              {error}
-            </Typography>
-          )}
           {requiresReload && (
             <Button
               type="button"
@@ -107,11 +100,10 @@ export function FormLifecycleDialog({
         <Button
           type="button"
           variant="contained"
-          color={restoring ? 'primary' : 'inherit'}
+          color="inherit"
           size="small"
           disabled={!canConfirm || busy || loading}
           loading={loading || busy}
-          loadingPosition="start"
           startIcon={<Iconify icon={restoring ? 'mdi:restore' : 'mdi:archive-outline'} />}
           onClick={onConfirm}
         >

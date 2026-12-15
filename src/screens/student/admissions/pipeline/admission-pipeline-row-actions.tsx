@@ -13,54 +13,58 @@ import { pipelineActionLabel } from './admission-pipeline-row-content';
 
 type Props = {
   row: AdmissionPipelineItem;
-  applicationUrl: (id: string, assessmentAction?: 'book') => string;
-  onOpen?: (id: string, assessmentAction?: 'book') => void;
+  applicationUrl: (id: string) => string;
+  onOpen?: (id: string) => void;
   onPrint?: (id: string) => void;
+  onOpenHistory?: (id: string) => void;
 };
 
-export function AdmissionPipelineRowActions({ row, applicationUrl, onOpen, onPrint }: Props) {
+export function followPipelineLink(event: MouseEvent<HTMLElement>, open?: () => void) {
+  event.stopPropagation();
+  if (
+    !open ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    event.altKey ||
+    event.button !== 0
+  )
+    return;
+  event.preventDefault();
+  open();
+}
+
+export function AdmissionPipelineRowActions({
+  row,
+  applicationUrl,
+  onOpen,
+  onPrint,
+  onOpenHistory,
+}: Props) {
   const label = pipelineActionLabel(row);
-  const bookAssessment = row.stageType === 2 && row.assessmentAction === 'book';
   const reference = formatAdmissionReference(row.applicationNumber);
   const icon =
     row.stageType === 0
       ? 'mdi:account-search-outline'
       : row.stageType === 1
         ? 'mdi:clipboard-check-outline'
-        : bookAssessment
-          ? 'mdi:calendar-plus-outline'
-          : row.stageType === 2 && row.assessmentAction === 'view'
-            ? 'mdi:calendar-check-outline'
-            : row.stageType === 4
-              ? 'mdi:wallet-outline'
-              : row.stageType === 5
-                ? 'mdi:file-document-check-outline'
-                : row.stageType === 12
-                  ? 'mdi:calendar-clock-outline'
-                  : row.stageType === 7
-                    ? 'mdi:school-outline'
-                    : 'mdi:arrow-right-circle-outline';
-  const open = (event: MouseEvent<HTMLElement>) => {
-    event.stopPropagation();
-    if (
-      onOpen &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.shiftKey &&
-      !event.altKey &&
-      event.button === 0
-    ) {
-      event.preventDefault();
-      if (bookAssessment) onOpen(row.id, 'book');
-      else onOpen(row.id);
-    }
-  };
+        : row.stageType === 2 && row.assessmentAction
+          ? GlobalIcons.eye
+          : row.stageType === 4
+            ? 'mdi:wallet-outline'
+            : row.stageType === 5
+              ? 'mdi:file-document-check-outline'
+              : row.stageType === 12
+                ? 'mdi:calendar-clock-outline'
+                : row.stageType === 7
+                  ? 'mdi:school-outline'
+                  : 'mdi:arrow-right-circle-outline';
   return (
     <Box
       sx={{
         display: 'inline-flex',
         alignItems: 'center',
-        gap: { xs: 0, sm: 0.5 },
+        gap: 1,
         '& .MuiIconButton-root': {
           width: { xs: 44, sm: 30 },
           height: { xs: 44, sm: 30 },
@@ -72,26 +76,40 @@ export function AdmissionPipelineRowActions({ row, applicationUrl, onOpen, onPri
         <IconButton
           size="small"
           component={Link}
-          href={applicationUrl(row.id, bookAssessment ? 'book' : undefined)}
+          href={applicationUrl(row.id)}
           aria-label={`${label} ${reference}`}
-          onClick={open}
+          onClick={(event) => followPipelineLink(event, onOpen && (() => onOpen(row.id)))}
           sx={{ color: 'text.secondary' }}
         >
-          <Iconify icon={icon} width={20} aria-hidden />
+          <Iconify icon={icon} width={16} aria-hidden />
         </IconButton>
       </CustomTooltip>
-      {onPrint && (
+      {(onOpenHistory || onPrint) && (
         <AdaptiveThreeDotsActions
-          directActionLimit={0}
-          mobileDirectActionLimit={0}
-          moreLabel={`More actions for ${reference}`}
+          directActionLimit={3}
           actions={[
-            {
-              id: 'print-form',
-              label: 'Print form',
-              icon: GlobalIcons.printer,
-              onClick: () => onPrint(row.id),
-            },
+            ...(onOpenHistory
+              ? [
+                  {
+                    id: 'application-history',
+                    label: 'Application History',
+                    ariaLabel: `Application History for ${reference}`,
+                    icon: 'mdi:history',
+                    onClick: () => onOpenHistory(row.id),
+                  },
+                ]
+              : []),
+            ...(onPrint
+              ? [
+                  {
+                    id: 'print-form',
+                    label: 'Print form',
+                    ariaLabel: `Print form for ${reference}`,
+                    icon: GlobalIcons.printer,
+                    onClick: () => onPrint(row.id),
+                  },
+                ]
+              : []),
           ]}
         />
       )}

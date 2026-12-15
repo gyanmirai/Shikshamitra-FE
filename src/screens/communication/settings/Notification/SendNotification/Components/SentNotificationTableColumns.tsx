@@ -48,12 +48,12 @@ export const useSentNotificationTableColumns = ({ onView }: UseSentNotificationT
       },
       {
         id: 'importanceLevel',
-        label: 'Importance Level',
+        label: 'Priority',
         align: 'left',
         minWidth: 160,
-        render: (value) => (
+        render: (value, row) => (
           <Typography variant="caption" fontSize="13px">
-            {value}
+            {row.priorityName || value}
           </Typography>
         ),
       },

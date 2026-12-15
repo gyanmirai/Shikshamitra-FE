@@ -110,10 +110,15 @@ it('shows a server match by class even when the offering name does not contain t
   expect(await screen.findByRole('option', { name: /RTE Admission 2026/ })).toBeVisible();
 });
 
-it('explains the cycle prerequisite and does not request offerings before a cycle is selected', async () => {
+it('keeps the offering disabled until a cycle is selected without routine helper text', async () => {
   render(<AdmissionDirectRegistrationDialog open academicYearId="year-1" onClose={vi.fn()} />);
   expect(screen.getByRole('combobox', { name: /Admission offering/ })).toBeDisabled();
-  expect(screen.getByText('Select an admission cycle first to load offerings.')).toBeVisible();
+  expect(
+    screen.queryByText('Select an admission cycle first to load offerings.')
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByText('Published, open cycles for the selected academic year.')
+  ).not.toBeInTheDocument();
   expect(mocks.loadOfferings).not.toHaveBeenCalled();
   expect(screen.getByRole('button', { name: 'Start registration' })).toBeDisabled();
 });

@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 
+const previewClockTime = new Date('2026-10-31T06:00:00Z');
+
 // Real editor, recovery middleware and treatment dialog; all APIs are local synthetic fixtures.
 [
   { width: 1440, height: 900 },
@@ -11,7 +13,7 @@ import { test, expect } from '@playwright/test';
     request,
   }) => {
     await page.setViewportSize(viewport);
-    await page.clock.install({ time: new Date('2026-10-31T06:00:00Z') });
+    await page.clock.install({ time: previewClockTime });
     await request.post('/fixture/reset');
     await request.post('/fixture/seed', {
       data: {
@@ -28,7 +30,9 @@ import { test, expect } from '@playwright/test';
         ],
       },
     });
-    await request.post('/fixture/control', { data: { classificationBlock: true } });
+    await request.post('/fixture/control', {
+      data: { classificationBlock: true, previewClockTime: previewClockTime.getTime() },
+    });
     await page.goto('/hr/payroll/setting/salary-templates/new?scenario=salary-template&recovery=1');
     await page.getByRole('textbox', { name: 'Template name' }).fill('Retained two-earning salary');
     const add = async (name: string, amount: string) => {
@@ -43,12 +47,14 @@ import { test, expect } from '@playwright/test';
     await page.getByRole('combobox', { name: 'Payroll purpose for Basic', exact: true }).click();
     await page.getByRole('option', { name: 'Basic', exact: true }).click();
     await add('HRA', '4000');
-    await page.getByRole('combobox', { name: /^Default salary basis/ }).click();
-    await page.getByRole('option', { name: 'Monthly salary', exact: true }).click();
+    await page
+      .getByRole('radiogroup', { name: 'Default salary basis', exact: true })
+      .getByRole('radio', { name: /^Monthly salary/ })
+      .click();
     await page.getByRole('textbox', { name: 'Monthly salary', exact: true }).fill('10000');
     await page.getByRole('combobox', { name: /^ESIC policy/ }).click();
     await page.getByRole('option', { name: 'Synthetic ESIC', exact: true }).click();
-    await page.getByRole('button', { name: 'Preview salary', exact: true }).click();
+    await page.getByRole('button', { name: 'Preview before creating', exact: true }).click();
     await expect(page.locator('#salary-preview-error')).toContainText(
       'ESIC treatment needed: Basic and HRA (Oct 2026).'
     );
@@ -125,10 +131,12 @@ import { test, expect } from '@playwright/test';
     request,
   }) => {
     await page.setViewportSize(viewport);
-    await page.clock.install({ time: new Date('2026-10-31T06:00:00Z') });
+    await page.clock.install({ time: previewClockTime });
     await request.post('/fixture/reset');
     await request.post('/fixture/seed', { data: { earnings: 1 } });
-    await request.post('/fixture/control', { data: { classificationBlock: true } });
+    await request.post('/fixture/control', {
+      data: { classificationBlock: true, previewClockTime: previewClockTime.getTime() },
+    });
     await page.goto('/hr/payroll/setting/salary-templates/new?scenario=salary-template&recovery=1');
     await page.getByRole('textbox', { name: 'Template name' }).fill('Retained synthetic salary');
     await page.getByRole('button', { name: 'Add Earning', exact: true }).click();
@@ -141,12 +149,14 @@ import { test, expect } from '@playwright/test';
       .click();
     await page.getByRole('option', { name: 'Basic', exact: true }).click();
     await page.getByRole('textbox', { name: 'Earning 1 amount', exact: true }).fill('10000');
-    await page.getByRole('combobox', { name: /^Default salary basis/ }).click();
-    await page.getByRole('option', { name: 'Monthly salary', exact: true }).click();
+    await page
+      .getByRole('radiogroup', { name: 'Default salary basis', exact: true })
+      .getByRole('radio', { name: /^Monthly salary/ })
+      .click();
     await page.getByRole('textbox', { name: 'Monthly salary', exact: true }).fill('10000');
     await page.getByRole('combobox', { name: /^ESIC policy/ }).click();
     await page.getByRole('option', { name: 'Synthetic ESIC', exact: true }).click();
-    await page.getByRole('button', { name: 'Preview salary', exact: true }).click();
+    await page.getByRole('button', { name: 'Preview before creating', exact: true }).click();
     await expect(page.locator('#salary-preview-error')).toContainText(
       'ESIC treatment needed: Earning 1 (Oct 2026).'
     );

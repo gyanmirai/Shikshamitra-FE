@@ -1,6 +1,10 @@
 import { useCallback } from 'react';
 
 export const usage = {
+  editableDraftMappingCount: 0,
+  publishedStructureCount: 1,
+  eligiblePublishedStructureCount: 1,
+  publishedVersionId: 'v1',
   paymentTermId: 'monthly',
   feeHeadCount: 2,
   feeStructureCount: 2,

@@ -39,9 +39,18 @@ vi.mock('src/routes/components', () => ({
 }));
 vi.mock('src/components/customizabaleTable', () => ({
   default: ({ columns, data }: { columns: IColumn[]; data: StudentDirectoryItem[] }) => (
-    <section aria-label="Student actions">
-      {columns.find((column) => column.id === 'actions')?.render?.(undefined, data[0])}
-    </section>
+    <>
+      <section aria-label="Student statuses">
+        {data.map((row) => (
+          <div key={row.studentId}>
+            {columns.find((column) => column.id === 'status')?.render?.(row.status, row)}
+          </div>
+        ))}
+      </section>
+      <section aria-label="Student actions">
+        {columns.find((column) => column.id === 'actions')?.render?.(undefined, data[0])}
+      </section>
+    </>
   ),
 }));
 
@@ -63,8 +72,10 @@ beforeEach(() => {
     columnFilters: [],
     update: vi.fn(),
     population: 'Active',
+    canFilterPendingDetails: true,
     academicYearReady: true,
-    profileHref: (id) => `/student/profile?student=${id}`,
+    profileHref: (id, pending) =>
+      `/student/profile?student=${id}${pending ? '&view=details&pendingDetails=1' : ''}`,
     rowActions: () => [
       {
         id: 'edit-details',
@@ -80,9 +91,9 @@ beforeEach(() => {
       },
       {
         id: 'change-status',
-        label: 'Change Status',
-        icon: 'mdi:account-edit-outline',
-        href: '/student/records/changes?student=student-1&section=status',
+        label: 'School Exit',
+        icon: 'mdi:account-arrow-right-outline',
+        onClick: vi.fn(),
       },
     ],
     onClearFilters: vi.fn(),
@@ -110,7 +121,23 @@ function render() {
   );
 }
 
-it('shows two direct actions and retains certificate, print and status actions in overflow', async () => {
+it('shows a Details Pending link beside Active only when editable details are missing', () => {
+  props.query.currentData!.items = [
+    { ...student, pendingDetailsCount: 2 },
+    { ...student, studentId: 'student-2', firstName: 'Amar', pendingDetailsCount: 0 },
+    { ...student, studentId: 'student-3', status: 7, pendingDetailsCount: 1 },
+  ];
+  render();
+  const statuses = screen.getByRole('region', { name: 'Student statuses' });
+  expect(within(statuses).getAllByText('Active')).toHaveLength(2);
+  expect(within(statuses).getByText('Inactive')).toBeVisible();
+  expect(within(statuses).getAllByRole('link')).toHaveLength(1);
+  expect(
+    within(statuses).getByRole('link', { name: 'Details Pending for Riya Shah' })
+  ).toHaveAttribute('href', '/student/profile?student=student-1&view=details&pendingDetails=1');
+});
+
+it('shows three direct actions and retains print and status actions in overflow', async () => {
   render();
   const group = screen.getByRole('region', { name: 'Student actions' });
   expect(
@@ -120,6 +147,7 @@ it('shows two direct actions and retains certificate, print and status actions i
   ).toEqual([
     'Edit Details for Riya Shah',
     'Attendance History for Riya Shah',
+    'Generate Certificate for Riya Shah',
     'More actions for Riya Shah',
   ]);
   expect(screen.getByRole('link', { name: 'Edit Details for Riya Shah' })).toHaveAttribute(
@@ -130,23 +158,21 @@ it('shows two direct actions and retains certificate, print and status actions i
     'href',
     '/student/profile?student=student-1&view=attendance'
   );
-  fireEvent.click(screen.getByRole('button', { name: 'More actions for Riya Shah' }));
+  const more = screen.getByRole('button', { name: 'More actions for Riya Shah' });
+  fireEvent.click(more);
   const menu = screen.getByRole('menu', { name: 'More actions for Riya Shah' });
   expect(
     within(menu)
       .getAllByRole('menuitem')
       .map((action) => action.textContent)
-  ).toEqual(['Generate Certificate', 'Print I-Card', 'Change Status']);
-  expect(within(menu).getByTestId('menu-action-certificate')).toHaveAccessibleName(
+  ).toEqual(['Print I-Card', 'School Exit']);
+  expect(screen.getByTestId('table-action-certificate')).toHaveAccessibleName(
     'Generate Certificate for Riya Shah'
   );
-  expect(within(menu).getByRole('menuitem', { name: 'Change Status' })).toHaveAttribute(
-    'href',
-    '/student/records/changes?student=student-1&section=status'
-  );
-  fireEvent.click(
-    within(menu).getByRole('menuitem', { name: 'Generate Certificate for Riya Shah' })
-  );
+  expect(within(menu).getByRole('menuitem', { name: 'School Exit' })).not.toHaveAttribute('href');
+  fireEvent.keyDown(menu, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: 'Generate Certificate for Riya Shah' }));
   expect(props.onDocumentAction).toHaveBeenNthCalledWith(1, 'certificate', [
     expect.objectContaining(student),
   ]);
@@ -172,50 +198,50 @@ it.each([
     edit: true,
     attendance: false,
     certificate: false,
-    direct: ['edit-details', 'print-id'],
-    overflow: ['change-status'],
+    direct: ['edit-details', 'print-id', 'change-status'],
+    overflow: [],
   },
   {
     edit: false,
     attendance: true,
     certificate: false,
-    direct: ['attendance-history', 'print-id'],
-    overflow: ['change-status'],
+    direct: ['attendance-history', 'print-id', 'change-status'],
+    overflow: [],
   },
   {
     edit: false,
     attendance: false,
     certificate: true,
-    direct: ['certificate', 'print-id'],
-    overflow: ['change-status'],
+    direct: ['certificate', 'print-id', 'change-status'],
+    overflow: [],
   },
   {
     edit: true,
     attendance: true,
     certificate: false,
-    direct: ['edit-details', 'attendance-history'],
-    overflow: ['print-id', 'change-status'],
+    direct: ['edit-details', 'attendance-history', 'print-id'],
+    overflow: ['change-status'],
   },
   {
     edit: true,
     attendance: false,
     certificate: true,
-    direct: ['edit-details', 'certificate'],
-    overflow: ['print-id', 'change-status'],
+    direct: ['edit-details', 'certificate', 'print-id'],
+    overflow: ['change-status'],
   },
   {
     edit: false,
     attendance: true,
     certificate: true,
-    direct: ['attendance-history', 'certificate'],
-    overflow: ['print-id', 'change-status'],
+    direct: ['attendance-history', 'certificate', 'print-id'],
+    overflow: ['change-status'],
   },
   {
     edit: true,
     attendance: true,
     certificate: true,
-    direct: ['edit-details', 'attendance-history'],
-    overflow: ['certificate', 'print-id', 'change-status'],
+    direct: ['edit-details', 'attendance-history', 'certificate'],
+    overflow: ['print-id', 'change-status'],
   },
 ])(
   'preserves action order with edit=$edit, attendance=$attendance, certificate=$certificate',
@@ -245,10 +271,7 @@ it.each([
       ).toEqual(overflow.map((id) => `menu-action-${id}`));
     } else {
       expect(screen.queryByTestId('table-action-more')).not.toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Change Status' })).toHaveAttribute(
-        'href',
-        '/student/records/changes?student=student-1&section=status'
-      );
+      expect(screen.getByRole('button', { name: 'School Exit' })).toBeEnabled();
     }
     ['edit-details', 'attendance-history', 'certificate', 'print-id', 'change-status'].forEach(
       (id) => {
@@ -286,16 +309,16 @@ it('omits all actions when no action is permitted', () => {
   expect(screen.getByRole('region', { name: 'Student actions' })).toBeEmptyDOMElement();
 });
 
-it('keeps the non-I-card certificate overflow action disabled during bulk selection', () => {
+it('keeps the direct certificate action disabled during bulk selection', () => {
   props.canPrintIds = false;
   props.selection.selected = [student];
   render();
   expect(screen.getByTestId('table-action-edit-details')).toBeDisabled();
   expect(screen.getByTestId('table-action-attendance-history')).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'More actions for Riya Shah' }));
-  expect(screen.getByTestId('menu-action-certificate')).toHaveAttribute('aria-disabled', 'true');
+  expect(screen.getByTestId('table-action-certificate')).toBeDisabled();
   expect(screen.getByTestId('menu-action-change-status')).toHaveAttribute('aria-disabled', 'true');
-  fireEvent.click(screen.getByTestId('menu-action-certificate'));
+  fireEvent.click(screen.getByTestId('table-action-certificate'));
   expect(props.onDocumentAction).not.toHaveBeenCalled();
 });
 
@@ -305,9 +328,9 @@ it('keeps direct and overflow actions disabled during bulk selection', () => {
   expect(screen.getByTestId('table-action-edit-details')).toBeDisabled();
   expect(screen.getByTestId('table-action-edit-details')).not.toHaveAttribute('href');
   expect(screen.getByTestId('table-action-attendance-history')).toBeDisabled();
-  expect(screen.queryByTestId('table-action-certificate')).not.toBeInTheDocument();
+  expect(screen.getByTestId('table-action-certificate')).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'More actions for Riya Shah' }));
-  ['certificate', 'print-id', 'change-status'].forEach((id) => {
+  ['print-id', 'change-status'].forEach((id) => {
     const action = screen.getByTestId(`menu-action-${id}`);
     expect(action).toHaveAttribute('aria-disabled', 'true');
     expect(action).not.toHaveAttribute('href');

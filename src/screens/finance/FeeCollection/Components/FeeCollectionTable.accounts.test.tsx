@@ -113,15 +113,18 @@ describe('Finance applicant summary actions', () => {
     expect(screen.getByTestId('account-two')).toBeVisible();
 
     fireEvent.click(
-      within(screen.getByTestId('real-student')).getByRole('button', {
+      within(screen.getByTestId('linked-account')).getByRole('button', {
         name: 'Collect fee for QA Linked Student',
       })
     );
     expect(collect).toHaveBeenCalledOnce();
     expect(collect.mock.calls[0][0].id).toBe('real-student');
     expect(collect.mock.calls[0][0].financeFeeAccountId).toBe('linked-account');
-    fireEvent.click(screen.getByTestId('real-student'));
+    fireEvent.click(screen.getByTestId('linked-account'));
     expect(view).toHaveBeenCalledOnce();
-    expect(view.mock.calls[0][0].id).toBe('real-student');
+    expect(view).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'linked-account',
+      studentId: 'real-student',
+    }));
   });
 });

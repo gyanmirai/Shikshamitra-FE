@@ -97,7 +97,6 @@ export function DocumentActionFields({
                     .join(',')}
                   maxFileSizeMb={maxFileSizeMb}
                   disabled={formik.isSubmitting}
-                  loading={formik.isSubmitting}
                   parentsProps={{ role: 'group', 'aria-labelledby': fileId }}
                   dragProps={{
                     'aria-describedby': fileHelpId,
@@ -115,11 +114,6 @@ export function DocumentActionFields({
         <StudentFeedback notificationKey="STU-0308" presentation="inline" severity="info">
           Confirm that you personally checked the physical original. This records your attestation
           and sends the evidence for review.
-        </StudentFeedback>
-      )}
-      {action === 'reject' && (
-        <StudentFeedback notificationKey="STU-0310" presentation="inline" severity="warning">
-          Explain what needs correcting so admissions staff can provide a replacement.
         </StudentFeedback>
       )}
       {action === 'waive' && (

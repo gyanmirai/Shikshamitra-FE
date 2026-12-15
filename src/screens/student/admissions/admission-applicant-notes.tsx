@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 
 import { useState, useEffect } from 'react';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { fDateTime } from 'src/utils/format-time';
 import { shikshaMitraToast } from 'src/components/toast';
@@ -33,7 +34,12 @@ type Props = {
   onDirtyChange?: (dirty: boolean) => void;
   showEditor?: boolean;
   onEditStart?: () => void;
-  renderHistory?: (onEdit: (note: ApplicantNote) => void) => ReactNode;
+  onEditorClose?: () => void;
+  renderSections?: (sections: {
+    editor: ReactNode;
+    editing: boolean;
+    onEdit: (note: ApplicantNote) => void;
+  }) => ReactNode;
 };
 
 export default function AdmissionApplicantNotes({
@@ -47,7 +53,8 @@ export default function AdmissionApplicantNotes({
   onDirtyChange,
   showEditor = true,
   onEditStart,
-  renderHistory,
+  onEditorClose,
+  renderSections,
 }: Props) {
   const [text, setText] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -77,6 +84,7 @@ export default function AdmissionApplicantNotes({
       else await createNote({ applicantId, text: text.trim() }).unwrap();
       setText('');
       setEditingId(null);
+      onEditorClose?.();
       shikshaMitraToast.success({ message: editingId ? 'Note updated' : 'Note added' });
     } catch (error) {
       shikshaMitraToast.error({
@@ -84,7 +92,62 @@ export default function AdmissionApplicantNotes({
       });
     }
   };
-  const content = (
+  const editor = !readOnly && showEditor && (
+    <Stack spacing={1.5}>
+      <TextField
+        size="small"
+        multiline
+        minRows={2}
+        maxRows={6}
+        autoFocus={Boolean(onEditorClose)}
+        label={renderSections ? 'Note' : editingId ? 'Edit Note' : 'Add Note'}
+        placeholder="Add family context or an agreed next step."
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        fullWidth
+        disabled={busy}
+        slotProps={{
+          htmlInput: { maxLength: 2000 },
+          formHelperText: { sx: { mx: 0, textAlign: renderSections ? 'right' : undefined } },
+        }}
+        helperText={`${text.length} / 2,000 characters`}
+      />
+      <Stack direction="row" spacing={1} justifyContent={renderSections ? 'flex-end' : undefined}>
+        {(editingId || onEditorClose) && (
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<Iconify icon={GlobalIcons.cancel} />}
+            onClick={() => {
+              setEditingId(null);
+              setText('');
+              onEditorClose?.();
+            }}
+            disabled={busy}
+            sx={compact ? undefined : { minHeight: 44 }}
+          >
+            Cancel
+          </Button>
+        )}
+        <LoadingButton
+          size="small"
+          loading={isSaving}
+          variant="contained"
+          onClick={save}
+          disabled={busy || !text.trim()}
+          startIcon={
+            <Iconify icon={editingId ? 'mdi:content-save-outline' : 'mdi:note-plus-outline'} />
+          }
+          sx={compact ? undefined : { minHeight: 44 }}
+        >
+          {editingId ? 'Update Note' : 'Add Note'}
+        </LoadingButton>
+      </Stack>
+    </Stack>
+  );
+  const content = renderSections ? (
+    renderSections({ editor, editing: Boolean(editingId), onEdit: editNote })
+  ) : (
     <Stack spacing={2}>
       {!embedded && (
         <Box>
@@ -94,56 +157,8 @@ export default function AdmissionApplicantNotes({
           </Typography>
         </Box>
       )}
-      {!readOnly && showEditor && (
-        <TextField
-          size="small"
-          multiline
-          minRows={2}
-          maxRows={6}
-          label={editingId ? 'Edit Note' : 'Add Note'}
-          placeholder="Add Useful Family Context, Preferences, or an Agreed Follow-Up…"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          fullWidth
-          disabled={busy}
-          inputProps={{ maxLength: 2000 }}
-          helperText={`${text.length}/2000 characters`}
-        />
-      )}
-      {!readOnly && showEditor && (
-        <Stack direction="row" spacing={1} justifyContent={renderHistory ? 'flex-end' : undefined}>
-          <LoadingButton
-            size="small"
-            loading={isSaving}
-            variant="contained"
-            onClick={save}
-            disabled={busy || !text.trim()}
-            startIcon={
-              <Iconify icon={editingId ? 'mdi:content-save-outline' : 'mdi:note-plus-outline'} />
-            }
-            sx={compact ? undefined : { minHeight: 44 }}
-          >
-            {editingId ? 'Update Note' : 'Add Note'}
-          </LoadingButton>
-          {editingId && (
-            <Button
-              size="small"
-              variant="outlined"
-              onClick={() => {
-                setEditingId(null);
-                setText('');
-              }}
-              disabled={busy}
-              sx={compact ? undefined : { minHeight: 44 }}
-            >
-              Cancel
-            </Button>
-          )}
-        </Stack>
-      )}
-      {renderHistory ? (
-        renderHistory(editNote)
-      ) : notes.length ? (
+      {editor}
+      {notes.length ? (
         <Stack spacing={1.5}>
           {notes.map((note) => (
             <Paper key={note.id} variant="outlined" sx={{ p: 1.5 }}>
@@ -159,7 +174,9 @@ export default function AdmissionApplicantNotes({
               >
                 <Typography variant="caption" color="text.secondary">
                   {fDateTime(note.creationTime, ADMISSION_DATE_TIME_FORMAT) || 'Time Not Recorded'}
-                  {note.lastEditedAt ? ` · edited ${fDateTime(note.lastEditedAt, ADMISSION_DATE_TIME_FORMAT)}` : ''}
+                  {note.lastEditedAt
+                    ? ` · edited ${fDateTime(note.lastEditedAt, ADMISSION_DATE_TIME_FORMAT)}`
+                    : ''}
                 </Typography>
                 {!readOnly && (
                   <Button

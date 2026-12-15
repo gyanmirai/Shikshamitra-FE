@@ -1,5 +1,6 @@
 'use client';
 
+import type { Ref, ComponentProps } from 'react';
 import type {
   AdmissionApplication,
   AdmissionApplicationForm,
@@ -11,12 +12,12 @@ import { Box, Button } from '@mui/material';
 import { useRouter } from 'next/navigation';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { useRef, useState, useEffect } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { FormBusyRegion } from 'src/components/form-busy-region';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
+import { useRef, useState, useEffect, useImperativeHandle } from 'react';
 import { useCorrectAdmissionApplicationFormMutation } from 'src/redux/student/admissions/admission-applications-api';
 
 import { ApplicationRuntimeForm } from './application-runtime-form';
@@ -36,14 +37,24 @@ import {
 } from './application-form-correction-model';
 
 export function ApplicationFormCorrectionEditor({
-  application,
-  form,
+  application: latestApplication,
+  form: latestForm,
   allowed,
   canRetry = true,
   blockedReason,
   onClose,
   onSaved,
   onRefresh,
+  frameCloseRef,
+  onFrameBusyChange,
+  inline = false,
+  fixedActionFooter = false,
+  refreshing = false,
+  resumeStepKey,
+  renderToolbarActions,
+  sectionActions,
+  reopen,
+  onDraftStateChange,
 }: {
   application: AdmissionApplication;
   form: AdmissionApplicationForm;
@@ -53,7 +64,23 @@ export function ApplicationFormCorrectionEditor({
   onClose: () => void;
   onSaved: () => void;
   onRefresh: () => void;
+  frameCloseRef?: Ref<() => void>;
+  onFrameBusyChange?: (busy: boolean) => void;
+  inline?: boolean;
+  fixedActionFooter?: boolean;
+  refreshing?: boolean;
+  resumeStepKey?: string;
+  renderToolbarActions?: ComponentProps<typeof ApplicationRuntimeForm>['renderToolbarActions'];
+  sectionActions?: ComponentProps<typeof ApplicationRuntimeForm>['sectionActions'];
+  reopen?: { loading: boolean; run: () => void };
+  onDraftStateChange?: (state: { dirty: boolean; busy: boolean; unconfirmed: boolean }) => void;
 }) {
+  // The revision owned by the inline workspace resets this snapshot explicitly.
+  // A background refetch must not update the concurrency stamp of an unsaved edit.
+  const [snapshot] = useState(() => ({ application: latestApplication, form: latestForm }));
+  const { application, form } = inline
+    ? snapshot
+    : { application: latestApplication, form: latestForm };
   const [initialValues] = useState(() =>
     Object.fromEntries(
       form.values.map((item) => [item.fieldCode, readAdmissionFormValue(item.valueJson)])
@@ -96,14 +123,14 @@ export function ApplicationFormCorrectionEditor({
   latestValues.current = formik.values;
   const acceptsChanges = useRef(false);
   acceptsChanges.current = allowed && !conflict && !unconfirmed;
-  const locked = saving || readingPhoto || validating;
+  const locked = saving || readingPhoto || validating || refreshing;
   const cannotSave = locked || conflict || (unconfirmed ? !canRetry : !allowed);
   const dirty = formik.dirty || Boolean(unconfirmed);
   const router = useRouter();
   const guard = useUnsavedNavigation(dirty, {
-    push: router.push,
+    push: inline ? undefined : router.push,
     blockNavigation: locked,
-    guardContextChanges: true,
+    guardContextChanges: !inline,
     onNavigationApproved: () => {
       if (unconfirmed) onRefresh();
     },
@@ -138,6 +165,17 @@ export function ApplicationFormCorrectionEditor({
     if (locked || savingRef.current) return;
     guard.requestNavigation(onClose);
   };
+  useImperativeHandle(frameCloseRef, () => close);
+  useEffect(() => onFrameBusyChange?.(locked), [locked, onFrameBusyChange]);
+  useEffect(
+    () =>
+      onDraftStateChange?.({
+        dirty,
+        busy: locked || reasonOpen,
+        unconfirmed: Boolean(unconfirmed),
+      }),
+    [dirty, locked, onDraftStateChange, reasonOpen, unconfirmed]
+  );
   const validate = (sectionId?: string) => {
     const next = getCorrectionValidationErrors(form.definition, latestValues.current, sectionId);
     focusRequested.current = Object.values(next).some(Boolean);
@@ -202,107 +240,122 @@ export function ApplicationFormCorrectionEditor({
     shikshaMitraToast.success({
       message: 'Application corrected. Review finalization checks again.',
     });
+    setReasonOpen(false);
     onSaved();
   };
   const formError = conflict
     ? `${error} Close this editor and reopen the latest application before making another correction.`
     : error;
+  const editor = (
+    <Box ref={fieldsRef} sx={{ display: 'contents' }}>
+      <FormBusyRegion
+        busy={saving || validating}
+        fillContent
+        flattenFieldset={fixedActionFooter}
+        showOverlay={validating}
+        label={validating ? 'Checking form…' : 'Saving…'}
+      >
+        <ApplicationRuntimeForm
+          application={application}
+          form={form}
+          values={formik.values}
+          errors={[
+            formError,
+            !allowed && !unconfirmed
+              ? blockedReason ||
+                'This form can no longer be corrected. Close and refresh the application.'
+              : '',
+          ].filter(Boolean)}
+          fieldErrors={fieldErrors}
+          correctionMode
+          inlineCorrection={inline}
+          fixedActionFooter={fixedActionFooter}
+          resumeStepKey={resumeStepKey}
+          renderToolbarActions={renderToolbarActions}
+          sectionActions={dirty ? undefined : sectionActions}
+          onRefresh={inline ? onRefresh : undefined}
+          submitLabel="Save changes"
+          compact
+          readOnly={!allowed || conflict || Boolean(unconfirmed)}
+          saving={saving}
+          submitting={false}
+          canSubmitForm={!cannotSave && (!inline || dirty)}
+          showSaveDraft={false}
+          managedFormStage={false}
+          canReopen={Boolean(reopen) && !dirty}
+          reopening={Boolean(reopen?.loading)}
+          onReopen={reopen?.run ?? (() => undefined)}
+          onSave={async () => false}
+          onPhotoReadingChange={setReadingPhoto}
+          onValidateStep={validate}
+          onValidationBusyChange={setValidating}
+          onSubmit={requestSave}
+          onChange={(code, value) => {
+            // Async field callbacks may hold props from before the save began.
+            // A completed photo read can supply its answer while the reader locks other controls.
+            if (savingRef.current || !acceptsChanges.current) return;
+            const nextValues = getEffectiveCorrectionValues(form.definition, initialValues, {
+              ...latestValues.current,
+              [code]: value,
+            });
+            latestValues.current = nextValues;
+            formik.setValues(nextValues, false);
+            setFieldErrors((previous) => ({ ...previous, [code]: '' }));
+          }}
+          onBlur={(code) => {
+            const errors = getCorrectionValidationErrors(form.definition, latestValues.current);
+            setFieldErrors((previous) => ({
+              ...Object.fromEntries(
+                Object.entries(previous).filter(
+                  ([key]) => key !== code && !key.startsWith(`${code}[`)
+                )
+              ),
+              ...Object.fromEntries(
+                Object.entries(errors).filter(([key]) => key === code || key.startsWith(`${code}[`))
+              ),
+            }));
+          }}
+          footerActions={
+            <>
+              {(!inline || dirty) && (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  color="inherit"
+                  disabled={locked}
+                  onClick={close}
+                  startIcon={<Iconify icon={GlobalIcons.cancel} />}
+                >
+                  Cancel
+                </Button>
+              )}
+              {unconfirmed && (
+                <Button
+                  size="small"
+                  variant="contained"
+                  color="inherit"
+                  disabled={cannotSave}
+                  onClick={() => setReasonOpen(true)}
+                  startIcon={<Iconify icon={GlobalIcons.submit} />}
+                >
+                  Retry Save
+                </Button>
+              )}
+            </>
+          }
+        />
+      </FormBusyRegion>
+    </Box>
+  );
   return (
     <>
-      <ApplicationFormCorrectionFrame busy={locked} onClose={close}>
-        <Box ref={fieldsRef} sx={{ display: 'contents' }}>
-          <FormBusyRegion
-            busy={saving || validating}
-            fillContent
-            showOverlay={validating}
-            label={validating ? 'Checking form…' : 'Saving…'}
-          >
-            <ApplicationRuntimeForm
-              application={application}
-              form={form}
-              values={formik.values}
-              errors={[
-                formError,
-                !allowed && !unconfirmed
-                  ? blockedReason ||
-                    'This form can no longer be corrected. Close and refresh the application.'
-                  : '',
-              ].filter(Boolean)}
-              fieldErrors={fieldErrors}
-              correctionMode
-              submitLabel="Save changes"
-              compact
-              readOnly={!allowed || conflict || Boolean(unconfirmed)}
-              saving={saving}
-              submitting={false}
-              canSubmitForm={!cannotSave}
-              showSaveDraft={false}
-              managedFormStage={false}
-              canReopen={false}
-              reopening={false}
-              onReopen={() => undefined}
-              onSave={async () => false}
-              onPhotoReadingChange={setReadingPhoto}
-              onValidateStep={validate}
-              onValidationBusyChange={setValidating}
-              onSubmit={requestSave}
-              onChange={(code, value) => {
-                // Async field callbacks may hold props from before the save began.
-                // A completed photo read can supply its answer while the reader locks other controls.
-                if (savingRef.current || !acceptsChanges.current) return;
-                const nextValues = getEffectiveCorrectionValues(form.definition, initialValues, {
-                  ...latestValues.current,
-                  [code]: value,
-                });
-                latestValues.current = nextValues;
-                formik.setValues(nextValues, false);
-                setFieldErrors((previous) => ({ ...previous, [code]: '' }));
-              }}
-              onBlur={(code) => {
-                const errors = getCorrectionValidationErrors(form.definition, latestValues.current);
-                setFieldErrors((previous) => ({
-                  ...Object.fromEntries(
-                    Object.entries(previous).filter(
-                      ([key]) => key !== code && !key.startsWith(`${code}[`)
-                    )
-                  ),
-                  ...Object.fromEntries(
-                    Object.entries(errors).filter(
-                      ([key]) => key === code || key.startsWith(`${code}[`)
-                    )
-                  ),
-                }));
-              }}
-              footerActions={
-                <>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    color="inherit"
-                    disabled={locked}
-                    onClick={close}
-                    startIcon={<Iconify icon={GlobalIcons.cancel} />}
-                  >
-                    Cancel
-                  </Button>
-                  {unconfirmed && (
-                    <Button
-                      size="small"
-                      variant="contained"
-                      color="inherit"
-                      disabled={cannotSave}
-                      onClick={() => setReasonOpen(true)}
-                      startIcon={<Iconify icon={GlobalIcons.submit} />}
-                    >
-                      Retry Save
-                    </Button>
-                  )}
-                </>
-              }
-            />
-          </FormBusyRegion>
-        </Box>
-      </ApplicationFormCorrectionFrame>
+      {inline || frameCloseRef ? (
+        editor
+      ) : (
+        <ApplicationFormCorrectionFrame busy={locked} onClose={close}>
+          {editor}
+        </ApplicationFormCorrectionFrame>
+      )}
       <ApplicationFormCorrectionReasonDialog
         open={reasonOpen}
         busy={saving}

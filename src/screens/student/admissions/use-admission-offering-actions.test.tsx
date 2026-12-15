@@ -18,7 +18,10 @@ const mocks = vi.hoisted(() => ({
   success: vi.fn(),
   granted: [] as { name: string; isGranted: boolean }[],
 }));
-vi.mock('react-redux', () => ({ useSelector: () => mocks.granted }));
+vi.mock('react-redux', () => ({
+  useSelector: () => mocks.granted,
+  useDispatch: () => (query: unknown) => query,
+}));
 vi.mock('src/components/toast', () => ({
   shikshaMitraToast: {
     warning: vi.fn(),
@@ -29,13 +32,16 @@ vi.mock('src/components/toast', () => ({
   },
 }));
 vi.mock('src/redux/student/admissions/admission-offerings-api', () => ({
-  useLazyGetAdmissionOfferingQuery: () => [mocks.load, { isFetching: false }],
+  admissionOfferingsApi: {
+    endpoints: {
+      getAdmissionOffering: { initiate: (id: string) => mocks.load(id) },
+    },
+  },
   useUpdateAdmissionOfferingMutation: () => [mocks.update, { isLoading: false }],
   useCreateAdmissionOfferingMutation: () => [mocks.other, { isLoading: false }],
   useCloneAdmissionOfferingMutation: () => [mocks.other, { isLoading: false }],
   useActivateAdmissionOfferingMutation: () => [mocks.other, { isLoading: false }],
   useDeactivateAdmissionOfferingMutation: () => [mocks.other, { isLoading: false }],
-  useDeleteAdmissionOfferingMutation: () => [mocks.other, { isLoading: false }],
 }));
 const cycle = { id: 'cycle-1' } as AdmissionCycle;
 const row = { id: 'offering-1' } as AdmissionOfferingListItem;

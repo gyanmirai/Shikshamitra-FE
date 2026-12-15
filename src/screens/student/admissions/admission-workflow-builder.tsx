@@ -21,7 +21,6 @@ import {
 } from 'src/redux/student/admissions/admission-forms-api';
 import {
   useGetAdmissionWorkflowQuery,
-  useGetAdmissionWorkflowUsageQuery,
   useGetAdmissionWorkflowVersionsQuery,
   useGetAdmissionWorkflowStageTypesQuery,
 } from 'src/redux/student/admissions/admission-workflows-api';
@@ -29,6 +28,7 @@ import {
 import { findMatchingWorkflowTemplate } from './workflow-template';
 import { useAdmissionDraftGuard } from './use-admission-draft-guard';
 import { AdmissionWorkflowDialog } from './admission-workflow-dialog';
+import { AdmissionPublicationReview } from './admission-publication-review';
 import { useAdmissionDefinitionOptions } from './use-admission-definition-options';
 import { getWorkflowFinalStageError } from './workflow-builder/workflow-final-stage';
 import { WorkflowSidePanel } from './workflow-builder/components/workflow-side-panel';
@@ -58,6 +58,8 @@ export default function AdmissionWorkflowBuilder({ workflowId }: Props) {
     studentPaths.enrollment.settings.workflows;
   const standardTemplateDialog = useBoolean();
   const detailsDialog = useBoolean();
+  const publicationReview = useBoolean();
+  const preparingReview = useRef(false);
   const detailsResetRef = useRef<(() => void) | null>(null);
   const [detailsFormState, setDetailsFormState] = useState<WorkflowDetailsFormState>({
     dirty: false,
@@ -74,22 +76,14 @@ export default function AdmissionWorkflowBuilder({ workflowId }: Props) {
   const canEdit = workflowAccess.canManage;
   const canPublish = workflowAccess.canManage;
   const canCreateVersion = workflowAccess.canManage;
-  const canViewUsage = workflowAccess.canView;
   const workflowQuery = useGetAdmissionWorkflowQuery(workflowId);
   const stageTypesQuery = useGetAdmissionWorkflowStageTypesQuery();
   const publishedFormsQuery = useGetAdmissionFormsQuery({ status: 1, maxResultCount: 100 });
   const workflow = workflowQuery.data;
   const draft = useWorkflowBuilderDraft(
     workflow,
-    searchParams.get('panel') === 'usage'
-      ? 'usage'
-      : searchParams.get('panel') === 'preview'
-        ? 'preview'
-        : null
+    searchParams.get('panel') === 'preview' ? 'preview' : null
   );
-  const usageQuery = useGetAdmissionWorkflowUsageQuery(workflowId, {
-    skip: !canViewUsage || draft.sidePanel !== 'usage',
-  });
   const versionsQuery = useGetAdmissionWorkflowVersionsQuery(workflowId, {
     skip: draft.sidePanel !== 'versions',
   });
@@ -170,8 +164,20 @@ export default function AdmissionWorkflowBuilder({ workflowId }: Props) {
   }
   const canPublishCurrent = canPublish && isAdmissionWorkflowPublishable(workflow.status);
   const finalStageError = getWorkflowFinalStageError(draft.stages, draft.transitions);
-  const requestPublish = async () => {
-    if (!canPublishCurrent) return;
+  const requestPublish = async (journeyReady: boolean) => {
+    if (!canPublishCurrent || !journeyReady || finalStageError) return;
+    if (workflow.version > 1) {
+      if (preparingReview.current || publicationReview.value) return;
+      preparingReview.current = true;
+      commands.cancelDraftPreview();
+      try {
+        const result = await commands.validateSavedWorkflow(false);
+        if (result?.isValid) publicationReview.onTrue();
+      } finally {
+        preparingReview.current = false;
+      }
+      return;
+    }
     const published = await commands.publish();
     if (published) router.push(returnTo);
   };
@@ -246,7 +252,7 @@ export default function AdmissionWorkflowBuilder({ workflowId }: Props) {
             canRedo={draft.canRedo}
             onUndo={draft.undo}
             onRedo={draft.redo}
-            footerActions={
+            footerActions={(journeyReady) => (
               <WorkflowLifecycleActions
                 dirty={draft.dirty}
                 readOnly={readOnly}
@@ -255,16 +261,27 @@ export default function AdmissionWorkflowBuilder({ workflowId }: Props) {
                 validating={commands.validateState.isLoading}
                 publishing={commands.publishState.isLoading}
                 finalStageError={finalStageError}
+                journeyReady={journeyReady}
+                reviewVersion={workflow.version > 1}
                 onSave={commands.saveDraft}
-                onPublish={requestPublish}
+                onPublish={() => requestPublish(journeyReady)}
               />
-            }
+            )}
             stages={draft.stages}
             transitions={draft.transitions}
             readOnly={readOnly || lifecycleBusy}
             loadingStageTypes={stageTypesQuery.isLoading}
             issuesByStage={draft.issuesByStage}
             hasBlockingIssues={draft.validation?.isValid === false}
+            pendingValidation={
+              canPreview && !draft.validation && !commands.validatePreviewState?.isError
+            }
+            workflowIssues={draft.validation?.issues.filter(
+              (issue) =>
+                issue.severity === 0 &&
+                !draft.stages.some((stage) => stage.id === issue.stageId) &&
+                !draft.transitions.some((route) => route.id === issue.transitionId)
+            )}
             onAddStage={() => {
               if (!draft.addStage(stageTypesQuery.data ?? [])) return;
               setPendingRouteSourceId(
@@ -376,7 +393,7 @@ export default function AdmissionWorkflowBuilder({ workflowId }: Props) {
         onDeleteStage={draft.deleteStage}
       />
       <WorkflowSidePanel
-        panel={draft.sidePanel}
+        panel={readOnly && draft.sidePanel === 'preview' ? null : draft.sidePanel}
         workflow={workflow}
         stages={draft.stages}
         transitions={draft.transitions}
@@ -385,13 +402,19 @@ export default function AdmissionWorkflowBuilder({ workflowId }: Props) {
         versionsLoading={versionsQuery.isFetching}
         versionsError={versionsQuery.isError}
         onRetryVersions={() => versionsQuery.refetch()}
-        usage={usageQuery.currentData}
-        usageLoading={usageQuery.isLoading}
-        usageError={usageQuery.isError}
         canCreateVersion={canCreateVersion}
         governanceLoading={false}
         onClose={() => draft.setSidePanel(null)}
       />
+      {publicationReview.value && canPublishCurrent && (
+        <AdmissionPublicationReview
+          kind="workflows"
+          draftId={workflow.id}
+          name={workflow.name}
+          onClose={publicationReview.onFalse}
+          onApplied={() => router.push(returnTo)}
+        />
+      )}
       {leaveGuard.confirmation}
     </Box>
   );

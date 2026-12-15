@@ -4,7 +4,8 @@ import type { RootState } from 'src/redux/store';
 import type { Division, Standards, Organization } from 'src/types/school';
 
 import dayjs from 'dayjs';
-import { toast } from 'sonner';
+import { formatStudentName } from 'src/utils/format-student-name';
+import { shikshaMitraToast } from 'src/components/toast';
 import { useFormik } from 'formik';
 import { cloneDeep } from 'lodash';
 import { useSelector } from 'react-redux';
@@ -401,7 +402,7 @@ const StudentRecordsReportForm = ({
       } else if (submitType === 'export') {
         try {
           const res = await createExport({ ...requestPayload, format: 'pdf' }).unwrap();
-          toast.success(`Export job queued successfully! Status: ${res.status || 'Queued'}`);
+          shikshaMitraToast.success({ message: `Export job queued successfully! Status: ${res.status || 'Queued'}` });
           if (onSuccess) {
             onSuccess();
           }
@@ -462,7 +463,7 @@ const StudentRecordsReportForm = ({
       id: student.studentId,
       name:
         student.studentName ||
-        [student.firstName, student.middleName, student.lastName].filter(Boolean).join(' '),
+        formatStudentName(student.firstName, student.middleName, student.lastName),
     })) || [];
 
   useEffect(() => {

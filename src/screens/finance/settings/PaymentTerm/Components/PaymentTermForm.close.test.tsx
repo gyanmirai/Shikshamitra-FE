@@ -125,7 +125,7 @@ describe.each(['create', 'edit'] as const)('Payment Term %s close behavior', (mo
       closeBy(method);
       expect(await screen.findByText('Discard unsaved changes?')).toBeInTheDocument();
       expect(onClose).not.toHaveBeenCalled();
-      fireEvent.click(screen.getByRole('button', { name: 'Stay' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
       expect(onClose).not.toHaveBeenCalled();
       expect(formState.resetForm).not.toHaveBeenCalled();
       await waitFor(() =>

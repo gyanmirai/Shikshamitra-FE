@@ -1,12 +1,16 @@
 import type { ComponentProps } from 'react';
 
 import { Tabs } from '@mui/material';
+import { GlobalIcons } from 'src/utils/icons';
 import { shikshaMitraToast } from 'src/components/toast';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
 import { act, render, screen, within, waitFor, fireEvent } from '@testing-library/react';
+import { useStudentDrawerExit } from 'src/screens/student/components/use-student-drawer-exit';
 
 import StudentSetupDrawer from './student-setup-drawer';
 import { studentOnboardingTestData } from './student-onboarding-test-fixtures';
+
+import type { StudentOnboardingFeesState } from './student-onboarding-fees';
 
 const mocks = vi.hoisted(() => ({
   activationPreview: {
@@ -38,10 +42,14 @@ const mocks = vi.hoisted(() => ({
   refetchCapturedFields: vi.fn(),
   feesRendered: vi.fn(),
   detailsCaseId: undefined as string | undefined,
+  detailsEnrollmentId: undefined as string | undefined,
 }));
 
 vi.mock('src/components/iconify', () => ({
   Iconify: ({ icon }: { icon: string }) => <span data-icon={icon} />,
+}));
+vi.mock('src/redux/student/records/student-record-photo-api', () => ({
+  useGetStudentRecordPhotoQuery: () => ({}),
 }));
 vi.mock('src/components/toast', () => ({
   shikshaMitraToast: {
@@ -70,7 +78,15 @@ vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
   useGetStudentOnboardingCaseQuery: () => ({
     currentData:
       mocks.detailsCaseId && mocks.capturedFieldsAvailable
-        ? { id: mocks.detailsCaseId, events: [], capturedStudentFields: mocks.capturedFields }
+        ? {
+            id: mocks.detailsCaseId,
+            academicYearId: 'year-1',
+            academicYearName: '2026–27',
+            studentId: 'student-1',
+            studentEnrollmentId: mocks.detailsEnrollmentId,
+            events: [],
+            capturedStudentFields: mocks.capturedFields,
+          }
         : mocks.caseEvents
           ? { id: 'case-1', applicantId: 'applicant-1', events: mocks.caseEvents }
           : undefined,
@@ -90,10 +106,38 @@ vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
   useReviewStudentOnboardingRequirementsMutation: () => [vi.fn(), { isLoading: false }],
 }));
 vi.mock('./student-onboarding-workflow-documents', () => ({ default: () => null }));
+vi.mock('./onboarding-finance-assignment', () => ({
+  default: ({ variant }: { variant: string }) => <div>Finance assignment {variant}</div>,
+}));
 vi.mock('./student-onboarding-fees', () => ({
-  default: () => {
+  default: ({
+    formId,
+    onStateChange,
+  }: {
+    formId?: string;
+    onStateChange?: (state: StudentOnboardingFeesState) => void;
+  }) => {
     mocks.feesRendered();
-    return null;
+    return (
+      <form id={formId} aria-label="Fee structure editor">
+        <button
+          type="button"
+          onClick={() =>
+            onStateChange?.({ dirty: true, busy: false, loading: false, canSave: true })
+          }
+        >
+          Change fee selection
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            onStateChange?.({ dirty: true, busy: true, loading: false, canSave: false })
+          }
+        >
+          Start fee save
+        </button>
+      </form>
+    );
   },
 }));
 vi.mock('./student-onboarding-portal-accounts', () => ({
@@ -144,6 +188,144 @@ beforeEach(async () => {
 });
 
 describe('Student Setup drawer readiness UI', () => {
+  it('uses the Finance assignment section for an enrolled Fees task', () => {
+    mocks.detailsCaseId = student.id;
+    mocks.detailsEnrollmentId = 'enrollment-1';
+    try {
+      render(<StudentSetupDrawer open canManage presentation="task" taskView="fees"
+        academicYearId="year-1" student={{ ...student, status: 'completed', source: 'onboarding-case' }} onClose={vi.fn()} />);
+      expect(screen.getByText('Finance assignment section')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Confirm fee structure' })).not.toBeInTheDocument();
+      expect(screen.queryByText('Completed')).not.toBeInTheDocument();
+    } finally {
+      mocks.detailsEnrollmentId = undefined;
+    }
+  });
+
+  it('opens the dedicated Fees editor with a concise header and a guarded footer', async () => {
+    const onClose = vi.fn();
+    mocks.detailsCaseId = student.id;
+    function FeesDrawer() {
+      const exit = useStudentDrawerExit();
+      return (
+        <StudentSetupDrawer
+          open={!exit.closing}
+          exiting={exit.closing}
+          onExited={exit.onExited}
+          canManage
+          presentation="task"
+          taskView="fees"
+          academicYearId="year-1"
+          student={{ ...student, source: 'onboarding-case' }}
+          onClose={() => exit.closeAfterExit(onClose)}
+        />
+      );
+    }
+    render(<FeesDrawer />);
+
+    const drawer = screen.getByRole('dialog', { name: 'Fees' });
+    expect(within(drawer).queryByText(student.studentName)).not.toBeInTheDocument();
+    expect(within(drawer).queryByText('2026–27')).not.toBeInTheDocument();
+    expect(within(drawer).queryByRole('tablist')).toBeNull();
+    const confirm = within(drawer).getByRole('button', { name: 'Confirm fee structure' });
+    expect(confirm).toBeDisabled();
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Change fee selection' }));
+    expect(confirm).toBeEnabled();
+    expect(confirm).toHaveAttribute(
+      'form',
+      within(drawer).getByRole('form', { name: 'Fee structure editor' }).id
+    );
+
+    fireEvent.keyDown(within(drawer).getByRole('heading', { name: 'Fees' }), { key: 'Escape' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(confirm).toBeEnabled();
+
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Close Fees' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(drawer).toHaveAttribute('inert');
+    expect(within(drawer).getByText('Change fee selection')).toBeInTheDocument();
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  });
+
+  it('locks the dedicated Fees editor close controls while saving', () => {
+    const onClose = vi.fn();
+    mocks.detailsCaseId = student.id;
+    render(
+      <StudentSetupDrawer
+        open
+        canManage
+        presentation="task"
+        taskView="fees"
+        academicYearId="year-1"
+        student={{ ...student, source: 'onboarding-case' }}
+        onClose={onClose}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start fee save' }));
+    expect(screen.getByRole('button', { name: 'Close Fees' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Confirm fee structure' })).toBeDisabled();
+    fireEvent.keyDown(screen.getByRole('heading', { name: 'Fees' }), { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('opens the dedicated App Login editor without onboarding workflow actions', () => {
+    const onClose = vi.fn();
+    mocks.detailsCaseId = student.id;
+    render(
+      <StudentSetupDrawer
+        open
+        canManage
+        presentation="task"
+        taskView="credentials"
+        academicYearId="year-1"
+        student={{ ...student, source: 'onboarding-case' }}
+        onClose={onClose}
+      />
+    );
+
+    const drawer = screen.getByRole('dialog', { name: 'App Login' });
+    expect(within(drawer).queryByText(student.studentName)).not.toBeInTheDocument();
+    expect(within(drawer).queryByText('2026–27')).not.toBeInTheDocument();
+    expect(within(drawer).queryByRole('tablist')).toBeNull();
+    expect(within(drawer).queryByRole('button', { name: 'Activate Student' })).toBeNull();
+    expect(
+      within(drawer).getByRole('button', { name: 'Simulate credential request' })
+    ).toBeVisible();
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Close App Login' }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['fees', 'year-2', 'Switch to 2026–27 to continue'],
+    ['credentials', 'year-2', 'Switch to 2026–27 to continue'],
+    ['fees', undefined, 'Select an academic year to open this task'],
+  ] as const)(
+    'keeps the %s editor unavailable for academic selection %s',
+    (taskView, academicYearId, guidance) => {
+      mocks.detailsCaseId = student.id;
+      render(
+        <StudentSetupDrawer
+          open
+          canManage
+          presentation="task"
+          taskView={taskView}
+          academicYearId={academicYearId}
+          student={{ ...student, source: 'onboarding-case' }}
+          onClose={vi.fn()}
+        />
+      );
+
+      expect(screen.getByRole('alert')).toHaveTextContent(guidance);
+      expect(screen.queryByRole('form', { name: 'Fee structure editor' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Simulate credential request' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Confirm fee structure' })).toBeNull();
+    }
+  );
+
   it('explains in Fees help that fee assignment and payment do not block activation', async () => {
     render(
       <StudentSetupDrawer
@@ -248,7 +430,8 @@ describe('Student Setup drawer readiness UI', () => {
       screen.queryByRole('button', { name: 'Simulate credential request' })
     ).not.toBeInTheDocument();
     expect(mocks.feesRendered).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(within(drawer).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Close Student Setup' }));
     expect(onClose).toHaveBeenCalledOnce();
   });
 
@@ -263,7 +446,7 @@ describe('Student Setup drawer readiness UI', () => {
     };
     const { rerender } = render(<StudentSetupDrawer {...props} />);
     expect(screen.getByLabelText('Loading additional admission details')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Close' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Close Student Setup' })).toBeEnabled();
     mocks.capturedFieldsLoading = false;
     mocks.capturedFieldsError = true;
     rerender(<StudentSetupDrawer {...props} />);
@@ -277,7 +460,7 @@ describe('Student Setup drawer readiness UI', () => {
     ).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
     expect(mocks.refetchCapturedFields).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Close' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Close Student Setup' })).toBeEnabled();
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   });
 
@@ -350,6 +533,7 @@ describe('Student Setup drawer readiness UI', () => {
     expect(screen.queryByRole('button', { name: 'Activate Student' })).not.toBeInTheDocument();
   });
   it('shows the focused onboarding sections and keeps unlinked record actions disabled', () => {
+    const studentName = 'Ananya Riddhishree Lakshmipriyadarshini Venkatanarayanan Shah';
     const onAssignDivision = vi.fn();
     const onAssignGrNumber = vi.fn();
     const onAssignRollNumber = vi.fn();
@@ -357,7 +541,7 @@ describe('Student Setup drawer readiness UI', () => {
       <StudentSetupDrawer
         open
         canManage
-        student={student}
+        student={{ ...student, studentName }}
         onClose={vi.fn()}
         onAssignDivision={onAssignDivision}
         onAssignGrNumber={onAssignGrNumber}
@@ -365,7 +549,12 @@ describe('Student Setup drawer readiness UI', () => {
       />
     );
 
-    expect(screen.getByRole('heading', { name: student.studentName })).toBeInTheDocument();
+    const title = screen.getByRole('heading', { name: studentName, level: 2 });
+    expect(title).toHaveClass('MuiTypography-h6');
+    expect(title).toHaveStyle({ overflowWrap: 'anywhere' });
+    expect(title).not.toHaveClass('MuiTypography-noWrap');
+    const close = screen.getByRole('button', { name: 'Close Student Setup' });
+    expect(close.querySelector(`[data-icon="${GlobalIcons.cancel}"]`)).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Tasks' })).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Details & Checks' })).toHaveAttribute(
       'aria-selected',
@@ -696,7 +885,7 @@ describe('Student Setup drawer readiness UI', () => {
       expect(screen.queryByText('An outdated blocker')).not.toBeInTheDocument();
       if (state === 'loading')
         expect(
-          screen.getByRole('progressbar', { name: 'Checking activation readiness' })
+          screen.getByRole('status', { name: 'Checking activation readiness' })
         ).toBeInTheDocument();
       else {
         await waitFor(() =>
@@ -759,6 +948,27 @@ describe('Student Setup drawer readiness UI', () => {
     expect(within(dialog).getByRole('button', { name: 'Activating...' })).toBeDisabled();
     fireEvent.keyDown(dialog, { key: 'Escape', code: 'Escape' });
     expect(screen.getByRole('dialog', { name: 'Activate Student' })).toBeInTheDocument();
+  });
+
+  it('keeps the primary action label visible alongside its loading spinner', () => {
+    const liveStudent = {
+      ...student,
+      source: 'onboarding-case' as const,
+      backendStatus: 2 as const,
+    };
+    const props = {
+      open: true,
+      canManage: true,
+      student: liveStudent,
+      onClose: vi.fn(),
+      onPrimaryAction: vi.fn(),
+    };
+    const { rerender } = render(<StudentSetupDrawer {...props} />);
+    rerender(<StudentSetupDrawer {...props} primaryActionLoading />);
+
+    const primaryAction = screen.getByRole('button', { name: 'Activate Student' });
+    expect(primaryAction).toBeVisible();
+    expect(within(primaryAction).getByRole('progressbar')).toBeVisible();
   });
 
   it('links a failed communication requirement to the existing student record', () => {
@@ -979,6 +1189,13 @@ it('loads full event history even when the paged worklist has no events', () => 
       occurredAt: '2026-10-22T09:00:00Z',
       actorName: 'Asha Sharma',
     },
+    {
+      id: 'event-2',
+      eventType: 'ActivationFailed',
+      description: 'A prerequisite changed before activation',
+      occurredAt: '2026-10-22T10:00:00Z',
+      actorName: 'Another staff member',
+    },
   ];
   render(
     <StudentSetupDrawer
@@ -988,8 +1205,16 @@ it('loads full event history even when the paged worklist has no events', () => 
     />
   );
   fireEvent.click(screen.getByRole('tab', { name: 'History' }));
-  expect(screen.getByText(/Handled by: Asha Sharma/)).toBeInTheDocument();
-  expect(screen.getByText(/^22\/10\/2026 \d{1,2}:\d{2} (am|pm)$/)).toBeInTheDocument();
+  expect(screen.getByText('Handled by: Asha Sharma')).toBeVisible();
+  expect(screen.getByText('Prepared without an owner')).toBeVisible();
+  const newest = screen.getByText('Activation failed');
+  const oldest = screen.getByText('Readiness refreshed');
+  expect(newest.compareDocumentPosition(oldest)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(oldest.closest('li')?.querySelector('time')).toHaveAttribute(
+    'datetime',
+    '2026-10-22T09:00:00Z'
+  );
+  expect(screen.getByText('A prerequisite changed before activation')).toBeVisible();
   expect(screen.getByRole('heading', { name: 'Activity & Audit' })).toBeInTheDocument();
 });
 
@@ -1010,7 +1235,15 @@ it('shows a pending history read instead of treating the paged worklist as empty
 });
 
 it('uses the standard history-error toast and withholds stale events after a failed case read', async () => {
-  mocks.caseEvents = null;
+  mocks.caseEvents = [
+    {
+      id: 'stale-event',
+      eventType: 'ReadinessRefreshed',
+      description: 'Stale case detail',
+      occurredAt: '2026-10-22T09:00:00Z',
+      actorName: 'Previous Staff Member',
+    },
+  ];
   mocks.capturedFieldsLoading = false;
   mocks.capturedFieldsError = true;
   mocks.refetchCapturedFields.mockClear();
@@ -1030,7 +1263,8 @@ it('uses the standard history-error toast and withholds stale events after a fai
   expect(screen.queryByText('Handling history could not be loaded.')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   expect(screen.queryByText('No onboarding activity recorded yet.')).not.toBeInTheDocument();
-  expect(screen.queryByText(/Handled by:/)).not.toBeInTheDocument();
+  expect(screen.queryByText('Stale case detail')).not.toBeInTheDocument();
+  expect(screen.queryByRole('list', { name: 'Onboarding activity and audit' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Close' })).toBeEnabled();
   expect(mocks.refetchCapturedFields).not.toHaveBeenCalled();
 });

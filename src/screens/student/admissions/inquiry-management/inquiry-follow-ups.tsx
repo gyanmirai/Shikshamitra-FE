@@ -231,6 +231,7 @@ export function FollowUpCard({
   busy,
   actions,
   compact = false,
+  showFinishActionsFirst = false,
   onBusyChange,
   onDirtyChange,
 }: {
@@ -239,10 +240,12 @@ export function FollowUpCard({
   busy: boolean;
   actions: InquiryFollowUpActions;
   compact?: boolean;
+  showFinishActionsFirst?: boolean;
   onBusyChange?: (id: string, busy: boolean) => void;
   onDirtyChange?: (id: string, dirty: boolean) => void;
 }) {
   const [note, setNote] = useState('');
+  const [finishAction, setFinishAction] = useState<'complete' | 'cancel' | null>(null);
   const [finishing, setFinishing] = useState<'complete' | 'cancel' | null>(null);
   const submitting = useRef(false);
   useEffect(() => {
@@ -260,6 +263,7 @@ export function FollowUpCard({
     try {
       await (cancelled ? actions.cancel : actions.complete)(item, note.trim());
       setNote('');
+      setFinishAction(null);
       shikshaMitraToast.success({
         message: cancelled ? 'Follow-up cancelled' : 'Follow-up completed',
       });
@@ -287,9 +291,13 @@ export function FollowUpCard({
           >
             {item.purpose}
           </Typography>
-          <Label color={item.status === 0 ? 'warning' : item.status === 1 ? 'success' : 'default'}>
-            {['Scheduled', 'Completed', 'Cancelled'][item.status]}
-          </Label>
+          {(!showFinishActionsFirst || item.status !== 0) && (
+            <Label
+              color={item.status === 0 ? 'warning' : item.status === 1 ? 'success' : 'default'}
+            >
+              {['Scheduled', 'Completed', 'Cancelled'][item.status]}
+            </Label>
+          )}
         </Stack>
         <Typography variant="caption" color="text.secondary">
           {fDateTime(item.scheduledAt, ADMISSION_DATE_TIME_FORMAT)}
@@ -299,7 +307,68 @@ export function FollowUpCard({
             {item.completionNote}
           </Typography>
         )}
-        {item.status === 0 && !readOnly && (
+        {item.status === 0 && !readOnly && showFinishActionsFirst && (
+          <>
+            {finishAction && (
+              <TextField
+                autoFocus
+                size="small"
+                required
+                label={finishAction === 'complete' ? 'Completion note' : 'Cancellation note'}
+                value={note}
+                disabled={busy}
+                onChange={(event) => setNote(event.target.value)}
+                slotProps={{ htmlInput: { maxLength: 1024 } }}
+              />
+            )}
+            <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" justifyContent="flex-end">
+              {finishAction ? (
+                <>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    disabled={busy}
+                    onClick={() => {
+                      setNote('');
+                      setFinishAction(null);
+                    }}
+                  >
+                    Back
+                  </Button>
+                  <LoadingButton
+                    size="small"
+                    variant="contained"
+                    loading={finishing === finishAction}
+                    disabled={busy || !note.trim()}
+                    onClick={() => finish(finishAction === 'cancel')}
+                  >
+                    {finishAction === 'complete' ? 'Complete Follow-Up' : 'Cancel Follow-Up'}
+                  </LoadingButton>
+                </>
+              ) : (
+                <>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    disabled={busy}
+                    onClick={() => setFinishAction('complete')}
+                  >
+                    Complete
+                  </Button>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    disabled={busy}
+                    onClick={() => setFinishAction('cancel')}
+                  >
+                    Cancel Follow-Up
+                  </Button>
+                </>
+              )}
+            </Stack>
+          </>
+        )}
+        {item.status === 0 && !readOnly && !showFinishActionsFirst && (
           <>
             <TextField
               size="small"

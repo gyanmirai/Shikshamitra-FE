@@ -63,6 +63,7 @@ describe('document review commands', { timeout: 15000 }, () => {
     const dialog = await openReview();
     expect(dialog.queryByRole('textbox', { name: 'Notes' })).not.toBeInTheDocument();
     expect(dialog.queryByRole('textbox', { name: /Reason/i })).not.toBeInTheDocument();
+    expect(dialog.getAllByRole('button', { name: /^close$/i })).toHaveLength(1);
     await userEvent.click(dialog.getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(submitted).toEqual({
@@ -95,14 +96,18 @@ describe('document review commands', { timeout: 15000 }, () => {
     const preview = await openReview();
     await userEvent.click(preview.getByRole('button', { name: 'Reject' }));
     const dialog = within(screen.getByRole('dialog', { name: 'Reject Document' }));
-    await userEvent.click(dialog.getByRole('button', { name: 'Reject Document' }));
+    expect(dialog.getByText('Birth certificate')).toBeVisible();
+    expect(dialog.queryByText(/Explain what needs correcting/)).not.toBeInTheDocument();
+    const reject = dialog.getByRole('button', { name: 'Reject' });
+    expect(reject).toHaveClass('MuiButton-containedInherit');
+    await userEvent.click(reject);
     expect(await dialog.findByText('Give a reason for this decision')).toBeVisible();
     expect(submitted).toBeUndefined();
     await userEvent.type(
       dialog.getByRole('textbox', { name: 'Rejection Reason' }),
       ' Replace blurred scan '
     );
-    await userEvent.click(dialog.getByRole('button', { name: 'Reject Document' }));
+    await userEvent.click(reject);
     expect(
       await dialog.findByText('The evidence changed. Reopen this document before reviewing it.')
     ).toBeVisible();
@@ -110,7 +115,7 @@ describe('document review commands', { timeout: 15000 }, () => {
     expect(dialog.getByRole('textbox', { name: 'Rejection Reason' })).toHaveValue(
       ' Replace blurred scan '
     );
-    expect(within(dialog.getByRole('button', { name: 'Reject Document' })).queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(within(reject).queryByRole('progressbar')).not.toBeInTheDocument();
     expect(submitted).toEqual({
       decision: 'rejected',
       concurrencyStamp: 'application-stamp',
@@ -143,7 +148,6 @@ describe('document review commands', { timeout: 15000 }, () => {
       expect(dialog.queryByRole('textbox', { name: 'Notes' })).not.toBeInTheDocument();
       expect(dialog.getByRole('button', { name: 'close' })).toBeDisabled();
       expect(dialog.getByRole('button', { name: 'Reject' })).toBeDisabled();
-      expect(dialog.getByRole('button', { name: 'close' })).toBeDisabled();
       expect(dialog.queryByRole('button', { name: /History/ })).not.toBeInTheDocument();
       await userEvent.keyboard('{Escape}');
       fireEvent.click(approve);
@@ -192,7 +196,7 @@ describe('document review commands', { timeout: 15000 }, () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Refresh', hidden: true })).toBeEnabled()
     );
-    await userEvent.click(dialog.getByRole('button', { name: 'Reject Document' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Reject' }));
     expect(
       await dialog.findByText('Refresh the changed evidence before reviewing it.')
     ).toBeVisible();
@@ -244,7 +248,7 @@ describe('document review commands', { timeout: 15000 }, () => {
       />
     );
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Upload Document for Birth certificate' })
+      await screen.findByRole('button', { name: 'Upload document for Birth certificate' })
     );
     const dialog = within(screen.getByRole('dialog'));
     const file = new File(['%PDF'], 'birth.pdf', { type: 'application/pdf' });

@@ -6,6 +6,7 @@ import './styles.css';
 import type { RootState } from 'src/redux/store';
 
 import NProgress from 'nprogress';
+import { isStudentRoute } from 'src/routes/utils';
 import { useRef, Suspense, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
@@ -14,6 +15,8 @@ import { useRouter, usePathname, useSearchParams } from 'src/routes/hooks';
 // ----------------------------------------------------------------------
 
 type PushStateInput = [data: any, unused: string, url?: string | URL | null | undefined];
+
+const financeRoot = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/finance`;
 
 export function ProgressBar() {
   // const [currentPoint, setCurrentPoint] = useState(0);
@@ -29,7 +32,17 @@ export function ProgressBar() {
     const registeredAnchors = new Map<HTMLAnchorElement, EventListener>();
 
     const handleAnchorClick = (event: MouseEvent) => {
-      const targetUrl = (event.currentTarget as HTMLAnchorElement).href;
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
+
+      const { href: targetUrl, origin, pathname } = event.currentTarget as HTMLAnchorElement;
 
       const currentUrl = window.location.href;
 
@@ -42,7 +55,11 @@ export function ProgressBar() {
         event.stopPropagation();
       } else {
         dispatch(setIsChanges(false));
-        if (targetUrl !== currentUrl) {
+        const usesRouteSkeleton =
+          origin === window.location.origin &&
+          (pathname === financeRoot || pathname.startsWith(`${financeRoot}/`) ||
+            isStudentRoute(pathname));
+        if (targetUrl !== currentUrl && !usesRouteSkeleton) {
           NProgress.start();
         }
       }

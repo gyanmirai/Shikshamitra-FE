@@ -1,7 +1,7 @@
 import type { FormikProps } from 'formik';
 import type { UseBooleanReturn } from 'src/hooks/use-boolean';
-import type { FeeMonth, FeeCollectionStatusType } from 'src/enums/fee-collection-type';
 import type { AppliedChargeWaiver } from 'src/redux/feeCollection/feeCollection';
+import type { FeeMonth, FeeCollectionStatusType } from 'src/enums/fee-collection-type';
 
 export interface IFeeData {
   id: string | number;
@@ -19,6 +19,7 @@ export interface IFeeData {
 }
 
 export interface IFeeTableProps {
+  balance?: 'overdue' | 'outstanding';
   onAddFee: UseBooleanReturn;
   onDelete: (row: IFeeData) => void;
   onCollectFee: (row: IFeeData) => void;

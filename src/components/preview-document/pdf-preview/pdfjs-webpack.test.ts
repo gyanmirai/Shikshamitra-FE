@@ -1,15 +1,20 @@
 // @vitest-environment node
-import path from 'node:path';
 import os from 'node:os';
 import vm from 'node:vm';
-import { createRequire } from 'node:module';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import path from 'node:path';
 import { it, expect } from 'vitest';
+import { createRequire } from 'node:module';
+import { rm, mkdtemp, readFile } from 'node:fs/promises';
 
 it('initializes the PDF library and worker in Next development Webpack eval modules', async () => {
   const require = createRequire(import.meta.url);
   const { webpack } = require('next/dist/compiled/webpack/webpack');
   const output = await mkdtemp(path.join(os.tmpdir(), 'shikshamitra-pdf-webpack-'));
+  if (
+    path.dirname(output) !== path.resolve(os.tmpdir()) ||
+    !path.basename(output).startsWith('shikshamitra-pdf-webpack-')
+  )
+    throw new Error('Unexpected PDF test output directory.');
   try {
     const compiler = webpack({
       mode: 'development',
@@ -29,33 +34,32 @@ it('initializes the PDF library and worker in Next development Webpack eval modu
         });
       });
     });
-    for (const [name, exported] of [
+    const entries = [
       ['library', 'getDocument'],
       ['worker', 'WorkerMessageHandler'],
-    ]) {
+    ] as const;
+    const scripts = await Promise.all(entries.map(async ([name, exported]) => {
+      const filename = path.join(output, `${name}.cjs`);
+      return { filename, exported, script: await readFile(filename, 'utf8') };
+    }));
+    scripts.forEach(({ filename, exported, script }) => {
       const module = { exports: {} as Record<string, unknown> };
-      const script = await readFile(path.join(output, `${name}.cjs`), 'utf8');
-      expect(() =>
-        vm.runInNewContext(script, {
-          module,
-          exports: module.exports,
-          require,
-          process,
-          console,
-          __dirname: output,
-          __filename: path.join(output, `${name}.cjs`),
-          DOMMatrix: class {},
-          URL,
-        })
-      ).not.toThrow();
+      vm.runInNewContext(script, {
+        module,
+        exports: module.exports,
+        require,
+        process,
+        console,
+        __dirname: output,
+        __filename: filename,
+        DOMMatrix: class {},
+        TextDecoder,
+        TextEncoder,
+        URL,
+      });
       expect(module.exports[exported]).toBeTypeOf('function');
-    }
+    });
   } finally {
-    if (
-      path.dirname(output) !== path.resolve(os.tmpdir()) ||
-      !path.basename(output).startsWith('shikshamitra-pdf-webpack-')
-    )
-      throw new Error('Unexpected PDF test output directory.');
     await rm(output, { recursive: true, force: true });
   }
 }, 120000);

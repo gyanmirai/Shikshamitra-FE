@@ -14,6 +14,23 @@ type Props = {
   onChange?: (stageId: string) => void;
 };
 
+function stagePresentation(stage: AdmissionApplicationStage, currentStageId?: string | null) {
+  switch (stage.status) {
+    case 2:
+      return { state: 'completed', label: 'Completed' } as const;
+    case 3:
+      return { state: 'skipped', label: 'Skipped' } as const;
+    case 4:
+      return { state: 'error', label: 'Failed' } as const;
+    case 5:
+      return { state: 'cancelled', label: 'Cancelled' } as const;
+    default:
+      return stage.id === currentStageId || stage.status === 1
+        ? ({ state: 'active', label: 'In progress' } as const)
+        : ({ state: 'pending', label: 'Not started' } as const);
+  }
+}
+
 export function ApplicationStageJourney({
   stages,
   currentStageId,
@@ -23,6 +40,7 @@ export function ApplicationStageJourney({
   onChange,
 }: Props) {
   const orderedStages = [...stages].sort((left, right) => left.displayOrder - right.displayOrder);
+  const presentation = orderedStages.map((stage) => stagePresentation(stage, currentStageId));
 
   if (!orderedStages.length) {
     return (
@@ -44,13 +62,8 @@ export function ApplicationStageJourney({
           ? stage.id === selectedStageId
           : stage.id === currentStageId || stage.status === 1
       )}
-      stepStates={orderedStages.map((stage) => {
-        if (stage.status === 2) return 'completed';
-        if (stage.status === 3) return 'skipped';
-        if (stage.status === 4 || stage.status === 5) return 'error';
-        if (stage.id === currentStageId || stage.status === 1) return 'active';
-        return 'pending';
-      })}
+      stepStates={presentation.map(({ state }) => state)}
+      stepStatusLabels={presentation.map(({ label }) => label)}
       disabled={busy}
       onStepClick={onChange ? (index) => onChange(orderedStages[index].id) : undefined}
     />

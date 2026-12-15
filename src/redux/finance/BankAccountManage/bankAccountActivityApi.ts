@@ -1,4 +1,5 @@
 import type { IBankAccount } from 'src/screens/finance/settings/BankAccManagement/Components/type';
+import type { CashDepositReceipt } from '../cashDepositTypes';
 
 import { incomeType, expenseType, financeModuleType, reconciliationType } from 'src/redux/tagTypes';
 
@@ -53,6 +54,7 @@ export type BankActivityDetail = BankActivityRow & {
   notes?: string | null;
   allocations: { category: string; amount: number }[];
   credits: { amount: number; date: string; reference: string }[];
+  depositReceipts?: CashDepositReceipt[];
   canDownloadEvidence: boolean;
   supportingDocumentName?: string | null;
 };

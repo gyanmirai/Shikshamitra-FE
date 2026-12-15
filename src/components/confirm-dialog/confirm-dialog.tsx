@@ -15,6 +15,7 @@ import { Box, IconButton, Typography, DialogTitle } from '@mui/material';
 
 import { Iconify } from '../iconify';
 import { FormBusyRegion } from '../form-busy-region';
+import { InfoTooltipIcon } from '../custom-tooltip/info-tooltip-icon';
 
 import type { ConfirmDialogProps } from './types';
 
@@ -28,6 +29,7 @@ const iconMap: Record<ConfirmIconType, JSX.Element> = {
 };
 export function ConfirmDialog({
   title,
+  titleInfo,
   content,
   action,
   secondaryAction,
@@ -41,11 +43,14 @@ export function ConfirmDialog({
   showCloseButton = false,
   bodyBusy,
   busyLabel = 'Working…',
+  compactBody = false,
   ...other
 }: ConfirmDialogProps) {
   const theme = useTheme();
   const titleId = React.useId();
   const contentId = React.useId();
+  const hasHeaderActions = showCloseButton || Boolean(titleInfo);
+  const showFooterCancel = !showCloseButton || cancelText.trim().toLowerCase() !== 'close';
   const isBusy =
     bodyBusy ||
     disableCancel ||
@@ -73,20 +78,30 @@ export function ConfirmDialog({
       }}
     >
       <DialogTitle
-        component={showCloseButton ? 'div' : 'h2'}
-        id={showCloseButton ? `${titleId}-header` : titleId}
+        component={hasHeaderActions ? 'div' : 'h2'}
+        id={hasHeaderActions ? `${titleId}-header` : titleId}
         sx={{ p: 2 }}
       >
         <Box display="flex" alignItems="center" gap={1}>
           {typeof icon === 'string' ? iconMap[icon as ConfirmIconType] : icon}
           <Typography
-            component={showCloseButton ? 'h2' : 'h6'}
-            id={showCloseButton ? titleId : undefined}
+            component={hasHeaderActions ? 'h2' : 'h6'}
+            id={hasHeaderActions ? titleId : undefined}
             variant="h6"
-            sx={showCloseButton ? { flex: 1, minWidth: 0, overflowWrap: 'anywhere' } : undefined}
+            sx={{
+              ...(hasHeaderActions && { minWidth: 0, overflowWrap: 'anywhere' }),
+              ...(showCloseButton && !titleInfo && { flex: 1 }),
+            }}
           >
             {title}
           </Typography>
+          {titleInfo && (
+            <InfoTooltipIcon
+              title={titleInfo}
+              label={typeof title === 'string' ? `${title} information` : 'Dialog information'}
+              compact
+            />
+          )}
           {showCloseButton && (
             <IconButton
               type="button"
@@ -94,7 +109,7 @@ export function ConfirmDialog({
               aria-label="Close"
               onClick={onClose}
               disabled={isBusy}
-              sx={{ flexShrink: 0 }}
+              sx={{ flexShrink: 0, marginInlineStart: 'auto' }}
             >
               <Iconify icon={GlobalIcons.cancel} width={20} />
             </IconButton>
@@ -106,7 +121,7 @@ export function ConfirmDialog({
           {' '}
           {bodyBusy !== undefined ? (
             <FormBusyRegion busy={Boolean(isBusy)} label={busyLabel}>
-              <Box sx={{ minHeight: 64 }}>{content}</Box>
+              <Box sx={{ minHeight: compactBody && !isBusy ? 0 : 64 }}>{content}</Box>
             </FormBusyRegion>
           ) : (
             <Box component="fieldset" disabled={isBusy} sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}>
@@ -117,28 +132,31 @@ export function ConfirmDialog({
       )}
       {/* <Divider /> */}
 
-      <DialogActions>
-        {secondaryAction ?? (
-          <Button
-            type="button"
-            autoFocus
-            variant="outlined"
-            startIcon={<Iconify icon={GlobalIcons.cancel} />}
-            color="inherit"
-            onClick={onClose}
-            disabled={isBusy}
-            size="small"
-          >
-            {cancelText}
-          </Button>
-        )}
-        {isValidElement(action)
-          ? cloneElement(action as React.ReactElement<any>, {
-              size: 'small',
-              ...(bodyBusy ? { disabled: true, loading: false } : {}),
-            })
-          : action}
-      </DialogActions>
+      {(showFooterCancel || Boolean(secondaryAction) || Boolean(action)) && (
+        <DialogActions>
+          {secondaryAction ??
+            (showFooterCancel && (
+              <Button
+                type="button"
+                autoFocus
+                variant="outlined"
+                startIcon={<Iconify icon={GlobalIcons.cancel} />}
+                color="inherit"
+                onClick={onClose}
+                disabled={isBusy}
+                size="small"
+              >
+                {cancelText}
+              </Button>
+            ))}
+          {isValidElement(action)
+            ? cloneElement(action as React.ReactElement<any>, {
+                size: 'small',
+                ...(bodyBusy ? { disabled: true, loading: false } : {}),
+              })
+            : action}
+        </DialogActions>
+      )}
     </Dialog>
   );
 }

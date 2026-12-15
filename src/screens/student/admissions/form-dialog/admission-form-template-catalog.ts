@@ -7,10 +7,14 @@ import type {
 
 import { lockNewInquiryStarter } from './inquiry-default-fields';
 import { templateStudentBinding } from './template-student-fields';
-import { getAdmissionFormPrintSettings } from './form-dialog-model';
 import { getRegistrationFormTemplate } from './registration-form-template';
 import { ensureAdmissionCustomFieldIdentities } from './form-field-identity';
 import { configureStudentField, connectStudentAddressFields } from './student-field-configuration';
+import {
+  getAdmissionFormPrintSettings,
+  getNewAdmissionFormPrintSettings,
+  getBlankAdmissionFormInitialValues,
+} from './form-dialog-model';
 
 export type AdmissionFormTemplateCategory =
   | 'Admissions'
@@ -47,6 +51,7 @@ export type AdmissionFormTemplateSummary = {
 
 type FieldInput = {
   code: string;
+  templateParentAttestation?: boolean;
   label: string;
   fieldType?: AdmissionFormField['fieldType'];
   required?: boolean;
@@ -101,6 +106,8 @@ function createField(
     fieldType: linked?.fieldType ?? input.fieldType ?? 0,
     bindingType,
     bindingKey: bindingKey ?? input.code,
+    templateParentAttestation:
+      bindingType === 1 ? (input.templateParentAttestation ?? false) : undefined,
     required: input.required ?? false,
     readOnly: false,
     displayOrder,
@@ -241,11 +248,17 @@ const guardianFields = (): FieldInput[] => [
 const declarationFields = (): FieldInput[] => [
   {
     code: 'DECLARATION_ACCEPTED',
+    templateParentAttestation: true,
     label: 'I confirm that the information provided is correct',
     fieldType: 9,
     required: true,
   },
-  { code: 'DECLARATION_NAME', label: 'Name of parent or guardian', required: true },
+  {
+    code: 'DECLARATION_NAME',
+    label: 'Name of parent or guardian',
+    required: true,
+    templateParentAttestation: true,
+  },
 ];
 
 const DEFINITIONS: TemplateDefinition[] = [
@@ -536,11 +549,17 @@ const DEFINITIONS: TemplateDefinition[] = [
             fields: [
               {
                 code: 'EMERGENCY_TREATMENT_CONSENT',
+                templateParentAttestation: true,
                 label: 'I authorize emergency medical care when required',
                 fieldType: 9,
                 required: true,
               },
-              { code: 'CONSENT_GUARDIAN_NAME', label: 'Parent or guardian name', required: true },
+              {
+                code: 'CONSENT_GUARDIAN_NAME',
+                label: 'Parent or guardian name',
+                required: true,
+                templateParentAttestation: true,
+              },
             ],
           },
         ]
@@ -823,6 +842,7 @@ const DEFINITIONS: TemplateDefinition[] = [
             fields: [
               {
                 code: 'PHOTO_CONSENT',
+                templateParentAttestation: true,
                 label: 'School photography and media consent',
                 fieldType: 6,
                 optionsJson: yesNo,
@@ -830,6 +850,7 @@ const DEFINITIONS: TemplateDefinition[] = [
               },
               {
                 code: 'TRIP_CONSENT',
+                templateParentAttestation: true,
                 label: 'Local educational visits consent',
                 fieldType: 6,
                 optionsJson: yesNo,
@@ -837,6 +858,7 @@ const DEFINITIONS: TemplateDefinition[] = [
               },
               {
                 code: 'EMERGENCY_CARE_CONSENT',
+                templateParentAttestation: true,
                 label: 'Emergency care consent',
                 fieldType: 6,
                 optionsJson: yesNo,
@@ -844,6 +866,7 @@ const DEFINITIONS: TemplateDefinition[] = [
               },
               {
                 code: 'DIGITAL_PLATFORM_CONSENT',
+                templateParentAttestation: true,
                 label: 'School digital platforms consent',
                 fieldType: 6,
                 optionsJson: yesNo,
@@ -851,6 +874,7 @@ const DEFINITIONS: TemplateDefinition[] = [
               },
               {
                 code: 'COMMUNICATION_CONSENT',
+                templateParentAttestation: true,
                 label: 'School communications consent',
                 fieldType: 6,
                 optionsJson: yesNo,
@@ -976,8 +1000,101 @@ export function getSystemAdmissionFormTemplate(id: SystemAdmissionFormTemplateId
   const form = ensureAdmissionCustomFieldIdentities(definition.create());
   return lockNewInquiryStarter({
     ...form,
-    printSettings: { ...getAdmissionFormPrintSettings(form.printSettings), template: 'boxed-grid' },
+    printSettings: form.printSettings ?? getNewAdmissionFormPrintSettings(form.purpose),
   });
+}
+
+export function getNewAdmissionFormInitialValues(
+  purpose: CreateUpdateAdmissionForm['purpose'] = 0
+) {
+  const template = getSystemAdmissionFormTemplate(
+    purpose === 1 ? 'admission-application' : 'admission-inquiry'
+  );
+  const initial = { ...template, name: '', code: '', description: '' };
+  if (purpose === 0) {
+    const coreFields = getBlankAdmissionFormInitialValues(0).sections.flatMap(
+      (section) => section.fields
+    );
+    return {
+      ...initial,
+      layoutType: 0 as const,
+      sections: template.sections.map((section, index) => ({
+        ...section,
+        name: index === 0 ? 'Student details' : 'Parent details',
+        fields: coreFields
+          .filter(
+            (field) => (field.bindingKey?.startsWith('Applicant.') ?? false) === (index === 0)
+          )
+          .map((field, displayOrder) => ({ ...field, sectionId: section.id, displayOrder })),
+      })),
+    };
+  }
+
+  const emergencyContactFields: FieldInput[] = [
+    { code: 'EMERGENCY_NAME', label: 'Emergency contact name' },
+    { code: 'EMERGENCY_RELATION', label: 'Emergency contact relationship' },
+    { code: 'EMERGENCY_PHONE', label: 'Emergency contact number', fieldType: 4 },
+  ];
+  return {
+    ...initial,
+    printSettings: {
+      ...getNewAdmissionFormPrintSettings(1),
+      advanced: {
+        ...initial.printSettings?.advanced,
+        content: {
+          ...initial.printSettings?.advanced?.content,
+          showInstructions: true,
+          showDeclaration: true,
+          translations: {
+            en: {
+              instructions: 'Complete all required fields marked *.',
+              declaration: 'I confirm that the information provided is accurate.',
+            },
+            gu: {
+              instructions: '* થી ચિહ્નિત બધા ફરજિયાત ક્ષેત્રો ભરો.',
+              declaration: 'હું ખાતરી આપું છું કે આપેલી માહિતી સાચી છે.',
+            },
+            hi: {
+              instructions: '* से चिह्नित सभी अनिवार्य फ़ील्ड भरें।',
+              declaration: 'मैं पुष्टि करता/करती हूँ कि दी गई जानकारी सही है।',
+            },
+          },
+        },
+      },
+    },
+    sections: template.sections
+      .filter((section) => section.code !== 'DECLARATION')
+      .map((section) => {
+        let { fields } = section;
+        if (section.code === 'STUDENT_DETAILS') {
+          fields = [
+            ...fields,
+            createField(section.id, fields.length, {
+              code: 'STUDENT_PHOTO',
+              label: 'Student profile photo',
+              bindingKey: 'Applicant.ProfilePhoto',
+            }),
+          ];
+        }
+        if (section.code === 'HOME_ADDRESS')
+          fields = fields.map((field) => ({ ...field, required: false }));
+        if (section.code === 'ACADEMIC_BACKGROUND')
+          fields = fields.filter((field) => field.code !== 'CLASS_APPLYING_FOR');
+        if (section.code === 'PARENT_GUARDIAN') {
+          fields = fields.filter((field) => field.bindingKey !== 'Guardian.Relationship');
+          fields = [
+            ...fields,
+            ...emergencyContactFields.map((field, index) =>
+              createField(section.id, fields.length + index, field)
+            ),
+          ];
+        }
+        return {
+          ...section,
+          fields: fields.map((field, displayOrder) => ({ ...field, displayOrder })),
+        };
+      }),
+  };
 }
 
 export function cloneSchoolFormAsStarter(source: AdmissionForm): CreateUpdateAdmissionForm {
@@ -1010,7 +1127,7 @@ export function cloneSchoolFormAsStarter(source: AdmissionForm): CreateUpdateAdm
       name: `${source.name} copy`,
       code: copyCode,
       description: source.description,
-      printSettings: getAdmissionFormPrintSettings(source.printSettings, purpose),
+      printSettings: getAdmissionFormPrintSettings(source.printSettings),
       layoutType: source.layoutType,
       purpose,
       fieldsPerRow: source.fieldsPerRow ?? 1,

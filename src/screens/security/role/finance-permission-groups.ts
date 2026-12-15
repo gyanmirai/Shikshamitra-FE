@@ -25,7 +25,7 @@ const FINANCE_GROUPS: Record<string, Record<FinancePermissionAction, string[]>> 
     Add: ['Add', 'Edit', 'Submit', 'UploadDocument', 'Approve', 'Reject'],
     Delete: ['Delete', 'Cancel', 'Reverse'],
   },
-  'Finance.Fees.Adjustment': CRUD,
+  'Finance.Fees.Adjustment': { ...CRUD, Add: ['Add', 'Approve', 'Reject'] },
   'Finance.Fees.StructureAssign': {
     ...CRUD,
     Add: ['Add', 'OverrideAmount', 'OverridePolicies', 'StopOptionalService'],

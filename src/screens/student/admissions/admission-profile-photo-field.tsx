@@ -9,6 +9,7 @@ type Props = {
   value: string;
   disabled: boolean;
   error?: string;
+  enableNativeCameraCapture?: boolean;
   onChange: (value: string) => void;
   onBlur?: () => void;
   onBusyChange?: (busy: boolean) => void;
@@ -19,6 +20,7 @@ export function AdmissionProfilePhotoField({
   value,
   disabled,
   error,
+  enableNativeCameraCapture,
   onChange,
   onBlur,
   onBusyChange,
@@ -34,6 +36,7 @@ export function AdmissionProfilePhotoField({
   return (
     <StudentPhotoInput
       label={field.label}
+      enableNativeCameraCapture={enableNativeCameraCapture}
       required={field.required}
       helpText={field.helpText}
       value={savedError ? null : value || null}

@@ -19,30 +19,10 @@ describe('AdmissionOfferingActionImpact', () => {
   it('explains that deactivation stops new intake without removing existing applications', () => {
     render(<AdmissionOfferingActionImpact action="deactivate" offering={offering} />);
 
-    expect(screen.getByText('New Inquiries and Applications Will Stop Immediately')).toBeVisible();
-    expect(screen.getByText(/12 applications already linked/)).toBeVisible();
-  });
-
-  it.each([0, 12])('keeps deletion text simple with %i linked applications', (applicationCount) => {
-    render(
-      <AdmissionOfferingActionImpact
-        action="delete"
-        offering={{ ...offering, name: 'General intake', applicationCount }}
-      />
+    expect(screen.getByText(/Are you sure you want to deactivate this offering\?/)).toHaveTextContent(
+      'New inquiries and applications will stop, but existing applications will remain available.'
     );
-
-    expect(screen.getByText(/Permanently Delete “General intake”/)).toBeVisible();
-    expect(screen.getByText(/This action cannot be undone/)).toBeVisible();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(
-      screen.queryByText(/Current usage|Grade 5|Main Campus|CBSE|server will reject/)
-    ).not.toBeInTheDocument();
-  });
-
-  it('uses the offering code when no name is available', () => {
-    render(<AdmissionOfferingActionImpact action="delete" offering={offering} />);
-
-    expect(screen.getByText(/Permanently Delete “ADM-GRADE-5”/)).toBeVisible();
+    expect(screen.queryByText(/ADM-GRADE-5|Grade 5|Current Usage/)).not.toBeInTheDocument();
   });
 
   it('highlights the activation target and explains the application consequence', () => {

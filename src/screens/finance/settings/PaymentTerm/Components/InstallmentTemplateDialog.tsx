@@ -2,7 +2,6 @@
 
 import FinanceFormSkeleton, {
   FinanceSkeletonRows,
-  FinanceSkeletonSection,
 } from 'src/screens/finance/components/FinanceFormSkeleton';
 
 import { useRef, useState, useEffect } from 'react';
@@ -17,7 +16,6 @@ import { toDateOnly, parseDateOnly, formatDateOnly } from 'src/utils/date-only';
 import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import { FormBusyRegion } from 'src/components/form-busy-region';
 import { FormSectionCard } from 'src/components/form-section-card';
 import ShakingTextField from 'src/components/shaking-text-field';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -83,12 +81,19 @@ function InstallmentTemplateDialogSession({
   const [geometry, setGeometry] = useState<PaymentTermTemplatePreviewResponse | null>(null);
   const [specificDates, setSpecificDates] = useState<string[]>([]);
   const [preview, setPreview] = useState<PaymentTermTemplatePreviewResponse | null>(null);
-  const [error, setError] = useState('');
+  const [previewFeedback, setPreviewFeedback] = useState<{
+    message: string;
+    empty?: boolean;
+  } | null>(null);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [geometryError, setGeometryError] = useState('');
   const [loadingGeometry, setLoadingGeometry] = useState(false);
   const [geometryRetry, setGeometryRetry] = useState(0);
   const [discardOpen, setDiscardOpen] = useState(false);
-  const [previewTemplate, previewState] = usePreviewPaymentTermTemplateMutation();
+  const [previewTemplate] = usePreviewPaymentTermTemplateMutation();
   const revision = useRef(0);
+  const activePreview = useRef(false);
+  const needsGeometry = invoiceRule === 'XDaysBeforeDue' || invoiceRule === 'SpecificDate';
   const customCountInvalid =
     templateKind === 'Custom' &&
     (!customCount ||
@@ -121,27 +126,30 @@ function InstallmentTemplateDialogSession({
   const invalidate = () => {
     revision.current += 1;
     setPreview(null);
-    setError('');
+    setPreviewFeedback(null);
   };
 
   useEffect(() => {
     if (open) {
       revision.current += 1;
       setPreview(null);
+      setPreviewFeedback(null);
       setInvoiceRule(demandGenerationRule);
       setInvoiceDays(String(demandOffsetDays ?? ''));
     }
   }, [open, demandGenerationRule, demandOffsetDays]);
 
-  // Fetch period geometry from the authoritative generator before evaluating invoice rules.
+  // Only offset and specific-date rules need the server's date boundaries before previewing.
   useEffect(() => {
     let active = true;
     revision.current += 1;
     setGeometry(null);
     setPreview(null);
-    setError('');
+    setGeometryError('');
+    setPreviewFeedback(null);
     setLoadingGeometry(false);
-    if (!open || !boardId || customCountInvalid || dueDaysInvalid) return undefined;
+    if (!open || !boardId || !needsGeometry || customCountInvalid || dueDaysInvalid)
+      return undefined;
     setLoadingGeometry(true);
     previewTemplate({
       boardId,
@@ -155,11 +163,15 @@ function InstallmentTemplateDialogSession({
       .unwrap()
       .then((result) => {
         if (!active) return;
+        if (!result?.installments?.length) {
+          setGeometryError('No installment periods are available for this configuration.');
+          return;
+        }
         setGeometry(result);
         setSpecificDates(result.installments.map((item) => toDateOnly(item.coverageStartDate)!));
       })
       .catch((requestError) => {
-        if (active) setError(parseApiProblemDetail(requestError).detail);
+        if (active) setGeometryError(parseApiProblemDetail(requestError).detail);
       })
       .finally(() => {
         if (active) setLoadingGeometry(false);
@@ -177,6 +189,7 @@ function InstallmentTemplateDialogSession({
     dueDays,
     customCountInvalid,
     dueDaysInvalid,
+    needsGeometry,
     previewTemplate,
     geometryRetry,
   ]);
@@ -211,9 +224,9 @@ function InstallmentTemplateDialogSession({
     }) ?? [];
   const invalidInvoice =
     Boolean(offsetError) || (invoiceRule === 'SpecificDate' && specificErrors.some(Boolean));
-  const busy = loadingGeometry || previewState.isLoading;
+  const busy = loadingGeometry || isGenerating;
   const requestClose = () => {
-    if (busy || discardOpen) return;
+    if (isGenerating || discardOpen) return;
     if (dirty) setDiscardOpen(true);
     else onClose();
   };
@@ -225,13 +238,20 @@ function InstallmentTemplateDialogSession({
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
   const canGenerate = Boolean(
-    boardId && geometry && !customCountInvalid && !dueDaysInvalid && !invalidInvoice && !busy
+    boardId &&
+    (!needsGeometry || geometry) &&
+    !customCountInvalid &&
+    !dueDaysInvalid &&
+    !invalidInvoice &&
+    !busy
   );
 
   const handlePreview = async () => {
-    if (!canGenerate) return;
+    if (!canGenerate || activePreview.current) return;
     const requestRevision = revision.current;
-    setError('');
+    activePreview.current = true;
+    setIsGenerating(true);
+    setPreviewFeedback(null);
     try {
       const result = await previewTemplate({
         boardId,
@@ -244,11 +264,23 @@ function InstallmentTemplateDialogSession({
         demandOffsetDays: invoiceRule === 'XDaysBeforeDue' ? Number(invoiceDays) : null,
         specificDemandDates: invoiceRule === 'SpecificDate' ? specificDates : undefined,
       }).unwrap();
-      if (revision.current === requestRevision) setPreview(result);
+      if (revision.current !== requestRevision) return;
+      if (result?.installments?.length) {
+        setPreview(result);
+      } else {
+        setPreviewFeedback({
+          message:
+            'No installments were generated. Check the configuration or generate the preview again.',
+          empty: true,
+        });
+      }
     } catch (requestError) {
       if (revision.current !== requestRevision) return;
       setPreview(null);
-      setError(parseApiProblemDetail(requestError).detail);
+      setPreviewFeedback({ message: parseApiProblemDetail(requestError).detail });
+    } finally {
+      activePreview.current = false;
+      setIsGenerating(false);
     }
   };
   const handleApply = () => {
@@ -279,12 +311,12 @@ function InstallmentTemplateDialogSession({
   return (
     <CustomDialog
       titleInfo="Configure payment due dates and invoice dates, then preview the schedule before applying it."
+      titleInfoPlacement="right"
       open={open}
       handleClose={requestClose}
       title="Generate Installment Schedule"
-
       maxWidth="md"
-      disableClose={busy}
+      disableClose={isGenerating}
       guardUnsavedChanges={false}
       hasForm={false}
     >
@@ -297,9 +329,9 @@ function InstallmentTemplateDialogSession({
         }}
       >
         <DialogScrollContent>
-          {error && (
+          {geometryError && (
             <Alert severity="error" sx={{ mb: 2 }}>
-              {error}
+              {geometryError}
               {!geometry && !busy && (
                 <Button
                   type="button"
@@ -314,10 +346,7 @@ function InstallmentTemplateDialogSession({
               )}
             </Alert>
           )}
-          <FormBusyRegion
-            busy={previewState.isLoading && !loadingGeometry}
-            label="Generating preview…"
-          >
+          <Box component="fieldset" disabled={busy} sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}>
             <FormSectionCard
               descriptionTooltip="Choose the installment pattern and the payment and invoice date rules for the selected board period."
               icon={GlobalIcons.calendar}
@@ -330,6 +359,9 @@ function InstallmentTemplateDialogSession({
                   display: 'grid',
                   gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' },
                   gap: 2,
+                  '& .MuiSelect-root.Mui-focused .MuiOutlinedInput-notchedOutline': {
+                    borderColor: 'primary.main',
+                  },
                 }}
               >
                 <ShakingTextField>
@@ -344,6 +376,45 @@ function InstallmentTemplateDialogSession({
                     options={TEMPLATE_OPTIONS}
                     onChange={(value) => {
                       setTemplateKind(value as PaymentTermTemplateKind);
+                      invalidate();
+                    }}
+                  />
+                </ShakingTextField>
+                <ShakingTextField>
+                  <CustomSelect
+                    name="invoiceRule"
+                    required
+                    fullWidth
+                    size="small"
+                    label="Invoice date rule"
+                    value={invoiceRule}
+                    disabled={busy}
+                    options={INVOICE_OPTIONS}
+                    onChange={(value) => {
+                      setInvoiceRule(value as DemandGenerationRule);
+                      invalidate();
+                    }}
+                  />
+                </ShakingTextField>
+                <ShakingTextField>
+                  <CustomSelect
+                    name="dueDateRule"
+                    required
+                    fullWidth
+                    size="small"
+                    label="Payment due date"
+                    value={dueDateRule}
+                    disabled={busy}
+                    options={[
+                      { value: 'CoverageEnd', label: 'On the last day of each period' },
+                      { value: 'CoverageStart', label: 'On the first day of each period' },
+                      {
+                        value: 'DaysAfterCoverageStart',
+                        label: 'A number of days after period starts',
+                      },
+                    ]}
+                    onChange={(value) => {
+                      setDueDateRule(value as PaymentTermTemplateDueDateRule);
                       invalidate();
                     }}
                   />
@@ -374,69 +445,6 @@ function InstallmentTemplateDialogSession({
                     />
                   </ShakingTextField>
                 )}
-                <ShakingTextField>
-                  <CustomSelect
-                    name="dueDateRule"
-                    required
-                    fullWidth
-                    size="small"
-                    label="Payment due date"
-                    value={dueDateRule}
-                    disabled={busy}
-                    options={[
-                      { value: 'CoverageEnd', label: 'On the last day of each period' },
-                      { value: 'CoverageStart', label: 'On the first day of each period' },
-                      {
-                        value: 'DaysAfterCoverageStart',
-                        label: 'A number of days after period starts',
-                      },
-                    ]}
-                    onChange={(value) => {
-                      setDueDateRule(value as PaymentTermTemplateDueDateRule);
-                      invalidate();
-                    }}
-                  />
-                </ShakingTextField>
-                {dueDateRule === 'DaysAfterCoverageStart' && (
-                  <ShakingTextField error={dueDaysInvalid}>
-                    <NumericFormatCustom
-                      name="dueDays"
-                      required
-                      fullWidth
-                      size="small"
-                      prefix=""
-                      decimalScale={0}
-                      roundToWholeRupees={false}
-                      valueIsNumericString
-                      thousandSeparator={false}
-                      label="Days after period starts"
-                      value={dueDays}
-                      error={dueDaysInvalid}
-                      helperText={dueDaysInvalid ? 'Enter a whole number from 0 to 365' : undefined}
-                      onValueChange={({ value }, source) => {
-                        if (source.source !== 'event') return;
-                        setDueDays(value);
-                        invalidate();
-                      }}
-                    />
-                  </ShakingTextField>
-                )}
-                <ShakingTextField>
-                  <CustomSelect
-                    name="invoiceRule"
-                    required
-                    fullWidth
-                    size="small"
-                    label="Invoice date rule"
-                    value={invoiceRule}
-                    disabled={busy}
-                    options={INVOICE_OPTIONS}
-                    onChange={(value) => {
-                      setInvoiceRule(value as DemandGenerationRule);
-                      invalidate();
-                    }}
-                  />
-                </ShakingTextField>
                 {invoiceRule === 'XDaysBeforeDue' && (
                   <ShakingTextField error={Boolean(offsetError)}>
                     <NumericFormatCustom
@@ -461,6 +469,30 @@ function InstallmentTemplateDialogSession({
                       onValueChange={({ value }, source) => {
                         if (source.source !== 'event') return;
                         setInvoiceDays(value);
+                        invalidate();
+                      }}
+                    />
+                  </ShakingTextField>
+                )}
+                {dueDateRule === 'DaysAfterCoverageStart' && (
+                  <ShakingTextField error={dueDaysInvalid}>
+                    <NumericFormatCustom
+                      name="dueDays"
+                      required
+                      fullWidth
+                      size="small"
+                      prefix=""
+                      decimalScale={0}
+                      roundToWholeRupees={false}
+                      valueIsNumericString
+                      thousandSeparator={false}
+                      label="Days after period starts"
+                      value={dueDays}
+                      error={dueDaysInvalid}
+                      helperText={dueDaysInvalid ? 'Enter a whole number from 0 to 365' : undefined}
+                      onValueChange={({ value }, source) => {
+                        if (source.source !== 'event') return;
+                        setDueDays(value);
                         invalidate();
                       }}
                     />
@@ -510,23 +542,29 @@ function InstallmentTemplateDialogSession({
                 </Box>
               )}
             </FormSectionCard>
-            {loadingGeometry && (
-              <FinanceFormSkeleton label="Loading installment dates">
-                <FinanceSkeletonSection>
+          </Box>
+          {(isGenerating || preview || previewFeedback) && (
+            <FormSectionCard
+              descriptionTooltip="Review each installment's dates and allocation before applying the schedule."
+              sx={{ mt: 2 }}
+              icon={GlobalIcons.eye}
+              title="Schedule Preview"
+              titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
+            >
+              {isGenerating && (
+                <FinanceFormSkeleton label="Generating installment preview">
                   <FinanceSkeletonRows columns={5} />
-                </FinanceSkeletonSection>
-              </FinanceFormSkeleton>
-            )}
-            {preview && (
-              <FormSectionCard
-                descriptionTooltip="Review each installment's dates and allocation before applying the schedule."
-                sx={{ mt: 2 }}
-                icon={GlobalIcons.eye}
-                title="Schedule Preview"
-                titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
-              >
+                </FinanceFormSkeleton>
+              )}
+              {previewFeedback && (
+                <Alert severity={previewFeedback.empty ? 'info' : 'error'}>
+                  {previewFeedback.message}
+                </Alert>
+              )}
+              {preview && (
                 <CustomizableTable
                   tableId="payment-term-template-preview"
+                  tableTitle="Schedule preview"
                   isPagination={false}
                   isFilter={false}
                   isSearch={false}
@@ -573,9 +611,9 @@ function InstallmentTemplateDialogSession({
                     },
                   ]}
                 />
-              </FormSectionCard>
-            )}
-          </FormBusyRegion>
+              )}
+            </FormSectionCard>
+          )}
         </DialogScrollContent>
         <DialogActions sx={{ p: 2, flexWrap: 'wrap', rowGap: 1 }}>
           <Button
@@ -585,7 +623,7 @@ function InstallmentTemplateDialogSession({
             color="inherit"
             startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}
             onClick={requestClose}
-            disabled={busy}
+            disabled={isGenerating}
           >
             Cancel
           </Button>
@@ -596,7 +634,7 @@ function InstallmentTemplateDialogSession({
               color="inherit"
               variant="contained"
               startIcon={<Iconify icon={GlobalIcons.calendar} width={18} />}
-              loading={previewState.isLoading}
+              loading={busy}
               disabled={!canGenerate}
             >
               Generate Preview

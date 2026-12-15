@@ -13,3 +13,9 @@ export function getUserDisplayName(user: UserRecord) {
     'Unnamed user'
   );
 }
+
+export function getUserAccountLabel(user: UserRecord) {
+  const displayName = getUserDisplayName(user);
+  const userName = user.userName?.trim();
+  return userName && userName !== displayName ? `${displayName} (${userName})` : displayName;
+}

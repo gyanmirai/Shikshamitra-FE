@@ -15,6 +15,7 @@ export type AdmissionFeeStructureCandidate = {
   revisionNumber: number;
   academicYearId: string;
   standardId: string;
+  isClassDefault?: boolean;
   heads: AdmissionFeeHead[];
 };
 

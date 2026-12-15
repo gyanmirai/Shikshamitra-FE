@@ -44,14 +44,12 @@ export function LifecycleActionsFixture() {
             canCreateVersion
             canArchive
             canReopen
-            canViewUsage
             onPublish={noop}
             onEdit={noop}
             onDelete={noop}
             onCreateVersion={noop}
             onArchive={noop}
             onReopen={noop}
-            onUsage={noop}
           />
         </Stack>
         <Button onClick={() => setOpen(true)}>Preview activation dialog</Button>

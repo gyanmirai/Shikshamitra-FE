@@ -37,7 +37,7 @@ describe('Student dashboard graphs and priority work with real scoped reads', ()
     const chartTitles = screen
       .getAllByText(/^(Student population|Attendance registers)$/)
       .map((element) => element.textContent);
-    expect(chartTitles).toEqual(['Attendance registers', 'Student population']);
+    expect(chartTitles).toEqual(['Student population', 'Attendance registers']);
     expect(screen.queryByText(/attendance rate/i)).not.toBeInTheDocument();
   });
 

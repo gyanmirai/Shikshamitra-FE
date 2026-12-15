@@ -29,10 +29,11 @@ export function StudentRecordPhotoDialog({ studentId, title, onClose }: Props) {
     { studentId, section: 'photo' },
     { refetchOnMountOrArgChange: true }
   );
-  const photo = useGetStudentRecordPhotoQuery(studentId);
   // Wait for a fresh snapshot before mounting the editor. Once mounted, keep its
   // draft during refetches and require an explicit reload if the snapshot changes.
   const [baseline, setBaseline] = useState<RecordSnapshot>();
+  const hasPhoto = Boolean(baseline && !snapshot.isError && snapshot.currentData?.data.photoUrl);
+  const photo = useGetStudentRecordPhotoQuery(studentId, { skip: !hasPhoto });
   useEffect(() => {
     if (!snapshot.isFetching && !snapshot.isError && snapshot.currentData?.section === 'photo')
       setBaseline((current) => current ?? snapshot.currentData);
@@ -41,7 +42,7 @@ export function StudentRecordPhotoDialog({ studentId, title, onClose }: Props) {
     const next = await snapshot.refetch().unwrap();
     if (next.section !== 'photo') throw new Error('Invalid photo snapshot.');
     setBaseline(next);
-    await photo.refetch();
+    if (hasPhoto && next.data.photoUrl) await photo.refetch();
   };
   if (baseline)
     return (
@@ -51,7 +52,7 @@ export function StudentRecordPhotoDialog({ studentId, title, onClose }: Props) {
         baseline={baseline}
         available={snapshot.currentData}
         readError={snapshot.isError}
-        currentPhoto={photo.isError ? undefined : photo.currentData}
+        currentPhoto={hasPhoto && !photo.isError ? photo.currentData : undefined}
         onReload={reload}
         onClose={onClose}
       />

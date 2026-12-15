@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { renderWithProviders } from 'src/test/test-utils';
-import { act, screen, fireEvent } from '@testing-library/react';
+import { screen, fireEvent } from '@testing-library/react';
 import { vi, it, expect, describe, beforeEach } from 'vitest';
 import { defaultSettings } from 'src/components/settings/config-settings';
 
@@ -147,6 +147,14 @@ describe('PaymentTermDetailsDrawer version history', () => {
       screen.getByRole('heading', { name: 'Payment Term Version History' })
     ).toBeInTheDocument();
     expect(screen.getByRole('table', { name: 'Changes in version 2' })).toBeInTheDocument();
+    const installmentChanges = screen.getByRole('button', {
+      name: 'Installment 1 · Installment 1',
+    });
+    expect(installmentChanges).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(installmentChanges);
+    expect(
+      screen.getByRole('table', { name: 'Installment 1 · Installment 1 changes' })
+    ).toHaveTextContent('Allocation percentage');
     expect(screen.queryByText('Read Only')).not.toBeInTheDocument();
     expect(screen.queryByText(/^\d+ fields?$/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Back to details' })).not.toBeInTheDocument();
@@ -176,6 +184,8 @@ describe('PaymentTermDetailsDrawer version history', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'View version 1' }));
+    expect(screen.getByRole('button', { name: 'Schedule Summary' })).toBeVisible();
+    expect(screen.queryByRole('columnheader', { name: 'Before' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Saved version details' }));
 
     expect(screen.getAllByText('Superseded')).toHaveLength(2);
@@ -196,9 +206,13 @@ describe('PaymentTermDetailsDrawer version history', () => {
 
     expect(screen.getByText('X Days Before Due')).toBeInTheDocument();
     expect(screen.queryByText('XDaysBeforeDue')).not.toBeInTheDocument();
+    expect(screen.queryByText('Payment term code')).toBeNull();
+    expect(screen.queryByText('Default selection')).toBeNull();
+    expect(screen.getByText('Enabled for all installments')).toBeVisible();
+    expect(screen.queryByText('Invoice creation enabled')).toBeNull();
   });
 
-  it('uses section cards and opens history without the removed tab strip', () => {
+  it('shows the payment term and its schedule without version information', () => {
     const onClose = vi.fn();
     renderDrawer(
       <PaymentTermDetailsDrawer
@@ -217,20 +231,13 @@ describe('PaymentTermDetailsDrawer version history', () => {
     expect(
       screen.getByRole('button', { name: 'Installment Schedule information' })
     ).toBeInTheDocument();
-    const openHistory = screen.getByRole('button', { name: 'Version history' });
-    act(() => openHistory.focus());
-    fireEvent.click(openHistory);
-    expect(
-      screen.getByRole('heading', { name: 'Payment Term Version History' })
-    ).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Search versions' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'View version 2' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
-    const history = screen.getByRole('dialog', { name: 'Payment Term Version History' });
-    expect(history).toHaveFocus();
-    fireEvent.keyDown(history, { key: 'Escape' });
+    const dialog = screen.getByRole('dialog');
+    expect(screen.getByText('Active')).toBeVisible();
+    expect(screen.getByText('2. Installment 2')).toBeVisible();
+    expect(screen.queryAllByText(/^v\d+\b/i)).toHaveLength(0);
+    expect(screen.queryByText('Versions')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Version history' })).not.toBeInTheDocument();
+    fireEvent.keyDown(dialog, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

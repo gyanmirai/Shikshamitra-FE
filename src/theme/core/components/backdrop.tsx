@@ -2,6 +2,11 @@ import type { Theme, Components } from '@mui/material/styles';
 
 import { varAlpha } from '../../styles';
 
+export const modalBackdropBlur = {
+  backdropFilter: 'blur(4px)',
+  WebkitBackdropFilter: 'blur(4px)',
+};
+
 // ----------------------------------------------------------------------
 
 const MuiBackdrop: Components<Theme>['MuiBackdrop'] = {

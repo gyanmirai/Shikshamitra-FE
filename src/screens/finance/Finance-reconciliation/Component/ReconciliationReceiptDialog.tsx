@@ -7,20 +7,26 @@ import { Iconify } from 'src/components/iconify';
 import { formatNumber } from 'src/utils/formate_number';
 import PdfPreview from 'src/components/preview-document/pdf-preview';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import { Box, Stack, Button, Typography, DialogActions, CircularProgress } from '@mui/material';
+import { Stack, Button, Typography, DialogActions } from '@mui/material';
+import {
+  FinanceListSkeleton,
+  FinanceDocumentSkeleton,
+} from 'src/screens/finance/components/FinanceContentSkeletons';
 import { DetailGrid, DetailField, DetailSection } from 'src/screens/finance/components/detail-view';
+import { reconciliationPaymentEvidence } from './reconciliationPaymentEvidence';
 
 interface ReconciliationReceiptData {
   id: string;
   receiptNumber: string;
   finalReceiptNumber?: string | null;
+  provisionalReceiptNumber?: string | null;
   studentName: string;
   studentId: string;
   amount: number;
   paymentMethod: string;
   paymentMethodLabel: string;
   receiptDate: string;
-  grNumber: number;
+  grNumber?: string | number | null;
   rollNumber: number;
   class: string;
   division: string;
@@ -29,6 +35,7 @@ interface ReconciliationReceiptData {
   status: number;
   statusLabel: string;
   remarks?: string;
+  instrumentDetails?: Record<string, string> | null;
 }
 
 interface ReconciliationReceiptDialogProps extends Omit<DialogProps, 'open' | 'onClose'> {
@@ -68,9 +75,7 @@ const ReconciliationReceiptDialog = ({
     >
       <DialogScrollContent>
         {!receiptData ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-            <CircularProgress aria-label="Loading receipt details" />
-          </Box>
+          <FinanceListSkeleton label="Loading receipt details" columns={3} rows={2} />
         ) : (
           <Stack spacing={2}>
             <DetailSection
@@ -80,12 +85,19 @@ const ReconciliationReceiptDialog = ({
             >
               <DetailGrid>
                 <DetailField
-                  label="Receipt number"
+                  label={receiptData.finalReceiptNumber ? 'Final receipt number' :
+                    receiptData.provisionalReceiptNumber ? 'Provisional receipt number' : 'Receipt number'}
                   value={receiptData.finalReceiptNumber || receiptData.receiptNumber}
                 />
+                {receiptData.finalReceiptNumber && receiptData.finalReceiptNumber !== receiptData.receiptNumber && (
+                  <DetailField
+                    label="Provisional receipt number"
+                    value={receiptData.provisionalReceiptNumber ?? receiptData.receiptNumber}
+                  />
+                )}
                 <DetailField label="Receipt date" value={receiptData.receiptDate} />
                 <DetailField label="Student name" value={receiptData.studentName} />
-                <DetailField label="GR number" value={String(receiptData.grNumber)} />
+                <DetailField label="GR number" value={receiptData.grNumber} />
                 <DetailField label="Roll number" value={String(receiptData.rollNumber)} />
                 <DetailField label="Class" value={receiptData.class} />
                 <DetailField label="Division" value={receiptData.division} />
@@ -103,6 +115,9 @@ const ReconciliationReceiptDialog = ({
                 <DetailField label="Payment method" value={receiptData.paymentMethodLabel} />
                 <DetailField label="Amount" value={formatNumber(receiptData.amount, 'INR')} />
                 <DetailField label="Status" value={receiptData.statusLabel} />
+                {reconciliationPaymentEvidence(receiptData.instrumentDetails).map((field) => (
+                  <DetailField key={field.label} {...field} />
+                ))}
               </DetailGrid>
             </DetailSection>
 
@@ -127,9 +142,7 @@ const ReconciliationReceiptDialog = ({
               helpText="Preview the receipt document. Use the footer actions to open or download it."
             >
               {isLoading ? (
-                <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
-                  <CircularProgress size={40} aria-label="Loading receipt PDF" />
-                </Box>
+                <FinanceDocumentSkeleton label="Loading receipt PDF" />
               ) : receiptBlobUrl ? (
                 <PdfPreview url={receiptBlobUrl} title="Receipt" showPageText={false} />
               ) : (
@@ -160,14 +173,6 @@ const ReconciliationReceiptDialog = ({
           onClick={onDownload}
         >
           Download
-        </Button>
-        <Button
-          variant="outlined"
-          size="small"
-          onClick={onClose}
-          startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}
-        >
-          Close
         </Button>
       </DialogActions>
     </CustomDialog>

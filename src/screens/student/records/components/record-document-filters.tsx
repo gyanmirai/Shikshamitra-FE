@@ -2,6 +2,7 @@ import type { StudentDirectoryItem } from 'src/redux/student/records/student-rec
 import type { CertificateType } from 'src/redux/student/records/student-record-documents-api';
 
 import { RouterLink } from 'src/routes/components';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { Box, Chip, Stack, Paper, Button, MenuItem, TextField, Typography } from '@mui/material';
 
 import RecordsStudentPicker from '../records-student-picker';
@@ -16,6 +17,8 @@ const certificateTypes: { value: CertificateType; label: string }[] = [
 type Props = {
   kind: 'certificates' | 'ids';
   busy: boolean;
+  previewLoading?: boolean;
+  issueLoading?: boolean;
   canIssue: boolean;
   showCertificateTypeSelect?: boolean;
   showCertificateBatch?: boolean;
@@ -43,6 +46,8 @@ type Props = {
 export default function RecordDocumentFilters({
   kind,
   busy,
+  previewLoading,
+  issueLoading,
   onSelect,
   canIssue,
   showCertificateTypeSelect = true,
@@ -106,15 +111,30 @@ export default function RecordDocumentFilters({
               <Stack direction="row" gap={0.5} flexWrap="wrap" alignItems="center" sx={{ flex: 1, minHeight: 40 }}>
                 {batch.map(student => (
                   <Chip key={student.studentId} size="small" disabled={busy}
-                    label={[student.firstName, student.lastName].filter(Boolean).join(' ') || 'Restricted identity'}
+                    label={formatStudentName(student.firstName, student.lastName) || 'Restricted identity'}
                     onDelete={() => onRemoveStudent(student.studentId)} />
                 ))}
                 <Typography variant="caption">{batch.length}/100 selected</Typography>
               </Stack>
             )}
             <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0, minHeight: 40 }}>
-              <Button size="small" variant="outlined" disabled={previewDisabled} onClick={onPreview}>Preview</Button>
-              <Button size="small" variant="contained" disabled={issueDisabled} onClick={onIssue} sx={{ whiteSpace: 'nowrap' }}>
+              <Button
+                size="small"
+                variant="outlined"
+                loading={previewLoading}
+                disabled={previewDisabled}
+                onClick={onPreview}
+              >
+                Preview
+              </Button>
+              <Button
+                size="small"
+                variant="contained"
+                loading={issueLoading}
+                disabled={issueDisabled}
+                onClick={onIssue}
+                sx={{ whiteSpace: 'nowrap' }}
+              >
                 {certificates ? 'Generate certificate' : 'Issue cards'}
               </Button>
             </Stack>
@@ -127,7 +147,7 @@ export default function RecordDocumentFilters({
             <Chip key={student.studentId} size="small" disabled={busy}
               color={student.studentId === selectedStudentId ? 'primary' : 'default'}
               variant={student.studentId === selectedStudentId ? 'filled' : 'outlined'}
-              label={[student.firstName, student.middleName, student.lastName].filter(Boolean).join(' ') || 'Restricted identity'}
+              label={formatStudentName(student.firstName, student.middleName, student.lastName) || 'Restricted identity'}
               onClick={() => onFocusStudent?.(student.studentId)}
               onDelete={() => onRemoveStudent(student.studentId)} />
           ))}

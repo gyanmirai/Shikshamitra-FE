@@ -130,9 +130,8 @@ function OpenedChargeEditor({
           size="small"
           onClick={() => formik.handleSubmit()}
           disabled={disabled || !initial.academicYearId}
-          startIcon={
-            saving ? <CircularProgress size={16} /> : <Iconify icon={GlobalIcons.submit} />
-          }
+          loading={saving}
+          startIcon={<Iconify icon={GlobalIcons.submit} />}
         >
           Submit
         </Button>

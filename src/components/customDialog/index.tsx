@@ -5,7 +5,7 @@ import type { PaperProps, DialogProps, DialogContentProps } from '@mui/material'
 import { CONFIG } from 'src/config-global';
 import Close from '@mui/icons-material/Close';
 import { useTheme } from '@mui/material/styles';
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useContext } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
@@ -15,12 +15,15 @@ import { Scrollbar } from '../scrollbar';
 import CustomTooltip from '../custom-tooltip';
 import { shouldBlockCustomDialogClose } from './close-guard';
 import { InfoTooltipIcon } from '../custom-tooltip/info-tooltip-icon';
+import { CompactHeaderHelpContext } from '../custom-tooltip/header-help-spacing';
 
 import type { ScrollbarProps } from '../scrollbar';
 
 type CustomDialogProps = Omit<DialogProps, 'title'> & {
   handleClose: (event?: {}, reason?: 'backdropClick' | 'escapeKeyDown') => void;
   title: React.ReactNode | string;
+  titleIcon?: React.ReactNode;
+  titleStatus?: React.ReactNode;
   titleInfo?: string;
   titleInfoPlacement?: 'bottom' | 'right';
   headerContent?: React.ReactNode;
@@ -30,6 +33,7 @@ type CustomDialogProps = Omit<DialogProps, 'title'> & {
   hasForm?: boolean;
   formProps?: { noValidate?: boolean; onSubmit?: (event: React.FormEvent) => void };
   disableClose?: boolean;
+  closeButtonLabel?: string;
   closeOnBackdropClick?: boolean;
   /** Local form state, when supplied, must not consume or clear a parent form's dirty state. */
   hasUnsavedChanges?: boolean;
@@ -41,6 +45,8 @@ const CustomDialog = ({
   open,
   handleClose,
   title,
+  titleIcon,
+  titleStatus,
   titleInfo,
   titleInfoPlacement = 'bottom',
   headerContent,
@@ -50,6 +56,7 @@ const CustomDialog = ({
   hasForm = true,
   formProps,
   disableClose = false,
+  closeButtonLabel = 'close',
   closeOnBackdropClick = false,
   hasUnsavedChanges,
   guardUnsavedChanges = true,
@@ -57,6 +64,7 @@ const CustomDialog = ({
   ...props
 }: CustomDialogProps) => {
   const theme = useTheme();
+  const compactHeaderHelp = useContext(CompactHeaderHelpContext);
   const generatedTitleId = React.useId();
   const titleId = props['aria-labelledby'] ?? generatedTitleId;
   const infoLabel = typeof title === 'string' ? `${title} information` : 'Dialog information';
@@ -148,27 +156,41 @@ const CustomDialog = ({
               ...(Array.isArray(headerSx) ? headerSx : [headerSx]),
             ]}
           >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}>
-              <Typography id={titleId} variant="h6" sx={{ fontWeight: 700 }}>
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: compactHeaderHelp && titleInfoPlacement === 'bottom' ? 0.25 : 0.5,
+                minWidth: 0,
+                ...(titleStatus && { flexWrap: 'wrap', columnGap: 1, rowGap: 0 }),
+              }}
+            >
+              {titleIcon && (
+                <Box component="span" aria-hidden sx={{ display: 'inline-flex', flexShrink: 0, mr: 0.5 }}>
+                  {titleIcon}
+                </Box>
+              )}
+              <Typography id={titleId} variant="h6" sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>
                 {title}
               </Typography>
+              {titleStatus}
               {titleInfo &&
                 (titleInfoPlacement === 'right' ? (
-                  <InfoTooltipIcon title={titleInfo} label={infoLabel} />
+                  <InfoTooltipIcon title={titleInfo} label={infoLabel} compact={compactHeaderHelp} />
                 ) : (
-                  <CustomTooltip arrow placement="bottom" title={titleInfo}>
+                  <CustomTooltip subtleShadow arrow placement="bottom" title={titleInfo}>
                     <IconButton
                       size="small"
                       aria-label={infoLabel}
-                      sx={{ color: 'info.main', flexShrink: 0 }}
+                      sx={{ color: 'info.main', flexShrink: 0, marginInlineStart: '-1px' }}
                     >
-                      <InfoOutlined sx={{ fontSize: 18 }} />
+                      <InfoOutlined data-info-icon="" sx={{ fontSize: 18 }} />
                     </IconButton>
                   </CustomTooltip>
                 ))}
             </Box>
             <IconButton
-              aria-label="close"
+              aria-label={closeButtonLabel}
               disabled={disableClose}
               onClick={() => handleCloseDialog({}, 'escapeKeyDown')}
               sx={{

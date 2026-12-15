@@ -90,6 +90,17 @@ test('salary precedes Finalize; back, cancel, failure and retry preserve the dra
   await page.getByRole('button', { name: 'Preview salary', exact: true }).click();
   await page.getByRole('button', { name: 'Refresh preview', exact: true }).click();
   await expect(finalize).toBeEnabled();
+  const totals = page.locator('[data-salary-preview] dl').first().locator('dd');
+  await expect(totals).toHaveCount(4);
+  expect(
+    await totals.evaluateAll((cells) =>
+      cells.every((cell) => {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        return range.getClientRects().length === 1;
+      })
+    )
+  ).toBe(true);
   await page.screenshot({
     path: '.artifacts/onboarding-salary-browser/salary-before-finalize.png',
   });
@@ -112,9 +123,11 @@ test('salary precedes Finalize; back, cancel, failure and retry preserve the dra
     (window as any).failNextFinalize = true;
   });
   await Promise.all([finalize.dispatchEvent('click'), finalize.dispatchEvent('click')]);
-  await expect(
-    page.getByText('Synthetic salary save failed. Retry finalization.', { exact: true })
-  ).toBeVisible();
+  const failureAlert = page.getByRole('alert').filter({
+    hasText: 'Synthetic salary save failed. Retry finalization.',
+  });
+  await expect(failureAlert).toBeVisible();
+  await expect(failureAlert).toContainText('Your entries are retained.');
   await expect(amount).toHaveValue('₹ 18,000');
   await expect(finalize).toBeEnabled();
   await finalize.click();

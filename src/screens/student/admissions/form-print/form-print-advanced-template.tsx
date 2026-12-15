@@ -1,17 +1,35 @@
 import type { ReactNode } from 'react';
+import type { AdmissionPrintWritingField } from 'src/redux/student/admissions/admission-form-print-settings';
 
 import { Page, Text, View, Image, Document } from '@react-pdf/renderer';
 import { splitPdfScriptRuns } from 'src/components/customizabaleTable/indic-pdf-export';
 import { resolveAdmissionPrintAdvancedSettings } from 'src/redux/student/admissions/admission-form-print-settings';
 
+import { AdmissionPrintPageBorder } from './form-print-page-border';
+import { getPrintInstructionRows } from './print-instructions-format';
+import { AdmissionStandardPrintHeader } from './form-print-standard-header';
 import { getAdmissionPrintHeaderElements } from './form-print-header-layout';
-import { estimatePrintTextLines, estimatePrintTextHeight } from './form-print-text-layout';
+import {
+  getPrintHeadingTextColor,
+  usesStandardAdmissionPrintHeader,
+} from './form-print-appearance';
+import {
+  printBoxCharacters,
+  estimatePrintTextLines,
+  estimatePrintTextHeight,
+} from './form-print-text-layout';
+import {
+  PrintSectionStart,
+  ContinuedPrintSection,
+  continuedSectionTitle,
+} from './form-print-continued-section';
 import {
   PRINT_MM,
   advancedFieldRows,
   estimatedTableHeight,
   advancedPrintGeometry,
   advancedHeaderGeometry,
+  getStandardPrintHeader,
   collectAdvancedPrintPhotos,
   formatAdmissionPrintPhotoSize,
 } from './form-print-advanced-layout';
@@ -29,6 +47,7 @@ type Props = {
   branding: AdmissionPrintBranding;
   baseFamily: string;
   devanagariFamily: string;
+  standardTextRuns: (value: string) => ReactNode;
 };
 type Part = { key: string; nodes: ReactNode[]; table?: AdmissionPrintSection };
 
@@ -38,12 +57,21 @@ export function AdmissionAdvancedPaperTemplate({
   branding,
   baseFamily,
   devanagariFamily,
+  standardTextRuns,
 }: Props) {
   const options = resolveAdmissionPrintAdvancedSettings(model.settings.advanced);
   const geometry = advancedPrintGeometry(model, options);
   const { contentWidth, margins } = geometry;
   const fontSize = options.style.baseSize;
   const { textColor } = options.style;
+  const { backgroundColor, backgroundParts } = options.header;
+  const headingTextColor = getPrintHeadingTextColor(backgroundColor);
+  const fullHeadingStyle =
+    backgroundParts == null ? { backgroundColor, color: headingTextColor } : {};
+  const headerPartStyle = (part: string) =>
+    backgroundColor && backgroundParts?.some((item) => item === part)
+      ? { backgroundColor, color: headingTextColor }
+      : {};
   const { borderColor } = options.style;
   const boxed = model.settings.template === 'boxed-grid';
   const labelWeight = options.style.labelWeight === 'regular' ? 400 : 700;
@@ -61,10 +89,10 @@ export function AdmissionAdvancedPaperTemplate({
     options.flow.stepTitles && sectionStepTitles.get(section.key) !== section.title
       ? sectionStepTitles.get(section.key)
       : undefined;
-  const familyFor = (value: string) => {
+  const familyFor = (value: string, family = options.style.fontFamily) => {
     if (/[\u0900-\u097f]/.test(value)) return devanagariFamily;
     if (/[\u0a80-\u0aff]/.test(value)) return baseFamily;
-    switch (options.style.fontFamily) {
+    switch (family) {
       case 'serif':
         return 'Times-Roman';
       case 'monospace':
@@ -75,15 +103,19 @@ export function AdmissionAdvancedPaperTemplate({
         return baseFamily;
     }
   };
-  const runs = (value: string) =>
+  const runs = (value: string, family = options.style.fontFamily) =>
     splitPdfScriptRuns(value).map((run, index) => (
-      <Text key={index} style={{ fontFamily: familyFor(run.text) }}>
+      <Text key={index} style={{ fontFamily: familyFor(run.text, family) }}>
         {run.text}
       </Text>
     ));
   const displayValue = (field: AdmissionPrintField) => field.value;
 
   const {
+    geometry: headerGeometry,
+    referencePageWidth,
+    baseSize: headerFontSize,
+    fontFamily: headerFamily,
     assets,
     showBannerOnPage,
     address,
@@ -93,14 +125,61 @@ export function AdmissionAdvancedPaperTemplate({
     headerPhoto,
     firstBandHeight,
     laterBandHeight,
-    fullHeaderHeight,
-    compactHeaderHeight,
+    fullHeaderHeight: defaultFullHeaderHeight,
+    compactHeaderHeight: defaultCompactHeaderHeight,
     compactLogo,
     compactLogoSize,
     compactRegistrationWidth,
     footerHeight,
-    bodyCapacity,
   } = advancedHeaderGeometry(model, branding, options, geometry);
+  const { margins: headerMargins, contentWidth: headerWidth } = headerGeometry;
+  const headerRuns = (value: string) => runs(value, headerFamily);
+  const standardHeader = usesStandardAdmissionPrintHeader(
+    model.settings.advanced,
+    model.settings.paperSize
+  )
+    ? getStandardPrintHeader(model, branding, referencePageWidth, true, geometry.width)
+    : undefined;
+  // The page layout adds seven points after the header and measures from the body margin.
+  const standardHeaderHeight = standardHeader
+    ? Math.max(0, standardHeader.margin + standardHeader.height - margins.top - 7)
+    : undefined;
+  // Saved positions are relative to the original frame. Keep that coordinate system,
+  // but reserve only the space occupied by the positioned elements in the PDF flow.
+  const frameUsedHeight = (frame: ReturnType<typeof getAdmissionPrintHeaderElements>) =>
+    Math.max(
+      0,
+      ...frame.elements.map(
+        ({ placement }) =>
+          ((placement.y + placement.height) * frame.height) / 100 + frame.top - headerMargins.top
+      )
+    );
+  const headerFrame = (page: number) => getAdmissionPrintHeaderElements(model, branding, page);
+  const hasPositionedHeader = (frame: ReturnType<typeof headerFrame>) =>
+    frame.elements.some((item) => options.header.layout?.[item.key]);
+  const firstHeaderFrame = headerFrame(1);
+  const fullHeaderHeight = hasPositionedHeader(firstHeaderFrame)
+    ? frameUsedHeight(firstHeaderFrame) + 8
+    : defaultFullHeaderHeight;
+  const laterHeaderPage = options.branding.bannerPages.find((page) => page > 1) ?? 2;
+  const laterHeaderFrame = headerFrame(laterHeaderPage);
+  const compactHeaderHeight = hasPositionedHeader(laterHeaderFrame)
+    ? options.header.continuation === 'full'
+      ? Math.max(defaultCompactHeaderHeight, frameUsedHeight(laterHeaderFrame) + 8)
+      : defaultCompactHeaderHeight +
+        Math.max(0, frameUsedHeight(laterHeaderFrame) + 5 - laterBandHeight)
+    : defaultCompactHeaderHeight;
+  const headerInset = (height: number) =>
+    height ? Math.max(0, headerMargins.top + height - margins.top) : 0;
+  const fullHeaderInset = standardHeaderHeight ?? headerInset(fullHeaderHeight);
+  const compactHeaderInset = standardHeaderHeight ?? headerInset(compactHeaderHeight);
+  const bodyCapacity =
+    geometry.height -
+    margins.top -
+    margins.bottom -
+    footerHeight -
+    20 -
+    Math.max(fullHeaderInset, compactHeaderInset);
   const photos =
     model.settings.showPhoto && ['first', 'last'].includes(options.photo.placement)
       ? collectAdvancedPrintPhotos(model)
@@ -120,6 +199,7 @@ export function AdmissionAdvancedPaperTemplate({
     maximumWidth = contentWidth,
     inHeader = false
   ) => {
+    const photoFontSize = inHeader ? headerFontSize : fontSize;
     const width = Math.min(options.photo.width * PRINT_MM, maximumWidth);
     const height = (options.photo.height * width) / options.photo.width;
     return (
@@ -131,6 +211,7 @@ export function AdmissionAdvancedPaperTemplate({
           alignItems: 'center',
           alignSelf: options.photo.placement === 'field' ? photoPosition : undefined,
           maxWidth: maximumWidth,
+          fontFamily: inHeader ? familyFor('', headerFamily) : undefined,
         }}
       >
         <View
@@ -151,17 +232,22 @@ export function AdmissionAdvancedPaperTemplate({
             />
           ) : (
             <>
-              <Text style={{ fontSize: fontSize - 2, textAlign: 'center' }}>
+              <Text style={{ fontSize: photoFontSize - 2, textAlign: 'center' }}>
                 {runs(model.labels.photo)}
               </Text>
-              <Text style={{ fontSize: fontSize - 3, textAlign: 'center', marginTop: 2 }}>
+              <Text style={{ fontSize: photoFontSize - 3, textAlign: 'center', marginTop: 2 }}>
                 {runs(formatAdmissionPrintPhotoSize(width, height))}
               </Text>
             </>
           )}
         </View>
         <Text
-          style={{ maxWidth: width, fontSize: fontSize - 2, marginTop: 3, textAlign: 'center' }}
+          style={{
+            maxWidth: width,
+            fontSize: photoFontSize - 2,
+            marginTop: 3,
+            textAlign: 'center',
+          }}
         >
           {runs(options.photo.caption || field.label || model.labels.photo)}
         </Text>
@@ -169,30 +255,61 @@ export function AdmissionAdvancedPaperTemplate({
     );
   };
 
-  const writingLine = (label: string, value: string, fraction = 1, positioned = false) => (
-    <View
-      key={label}
-      style={{
-        flexDirection: 'row',
-        width: `${fraction * 100}%`,
-        paddingRight: 10,
-        marginTop: positioned ? 0 : 7,
-        alignItems: 'flex-end',
-      }}
-    >
-      <Text style={{ fontSize: fontSize - 1, paddingRight: 6 }}>{runs(label)}</Text>
+  const writingLine = (
+    label: string,
+    value: string,
+    fraction = 1,
+    positioned = false,
+    key?: AdmissionPrintWritingField | 'medium',
+    slotWidth = headerWidth * fraction
+  ) => {
+    const area = key && key !== 'medium' ? options.header.writingAreas?.[key] : undefined;
+    const partStyle = key ? headerPartStyle('admissionDetails') : {};
+    const writingBorderColor = partStyle.color ?? borderColor;
+    const writingWidth = area?.widthPercent ?? 100;
+    const answerWidth = Math.max(1, slotWidth - 16 - label.length * headerFontSize * 0.6);
+    const boxWidth = Math.min(headerFontSize + 3, (answerWidth * writingWidth) / 100);
+    const boxCount = Math.max(1, Math.floor((answerWidth * writingWidth) / (100 * boxWidth)));
+    return (
       <View
+        key={label}
         style={{
-          flex: 1,
-          borderBottomWidth: 0.5,
-          borderBottomColor: borderColor,
-          minHeight: fontSize + 3,
+          flexDirection: 'row',
+          width: `${fraction * 100}%`,
+          paddingRight: 10,
+          marginTop: positioned ? 0 : 7,
+          alignItems: 'flex-end',
+          ...partStyle,
         }}
       >
-        <Text style={{ fontSize }}>{runs(value || ' ')}</Text>
+        <Text style={{ fontSize: headerFontSize - 1, paddingRight: 6 }}>{headerRuns(label)}</Text>
+        <View style={{ flex: 1, minHeight: headerFontSize + 3, justifyContent: 'flex-end' }}>
+          <View style={{ width: `${writingWidth}%` }}>
+            {area?.style === 'boxes' && !value ? (
+              <View style={{ flexDirection: 'row' }}>
+                {Array.from({ length: boxCount }, (_, index) => (
+                  <View
+                    key={index}
+                    style={{
+                      width: boxWidth,
+                      height: boxWidth,
+                      borderWidth: 0.5,
+                      borderLeftWidth: index ? 0 : 0.5,
+                      borderColor: writingBorderColor,
+                    }}
+                  />
+                ))}
+              </View>
+            ) : (
+              <View style={{ borderBottomWidth: 0.5, borderBottomColor: writingBorderColor }}>
+                <Text style={{ fontSize: headerFontSize }}>{headerRuns(value || ' ')}</Text>
+              </View>
+            )}
+          </View>
+        </View>
       </View>
-    </View>
-  );
+    );
+  };
   const renderBrandingBand = (page: number, height: number, includeLogo: boolean) =>
     height > 0 ? (
       <View style={{ height, position: 'relative', marginBottom: 5 }}>
@@ -215,38 +332,99 @@ export function AdmissionAdvancedPaperTemplate({
       </View>
     ) : null;
   const headerText = () => (
-    <View style={{ textAlign: options.header.alignment }}>
+    <View style={{ textAlign: options.header.alignment, ...fullHeadingStyle }}>
       {schoolName ? (
-        <Text style={{ fontSize: options.style.titleSize, fontWeight: 700, marginBottom: 3 }}>
-          {runs(schoolName)}
+        <Text
+          style={{
+            fontSize: options.style.titleSize,
+            fontWeight: 700,
+            marginBottom: 3,
+            ...headerPartStyle('schoolName'),
+          }}
+        >
+          {headerRuns(schoolName)}
         </Text>
       ) : null}
-      {[...address, ...contacts].map((line, index) => (
-        <Text key={index} style={{ fontSize: fontSize - 1, marginBottom: 2 }}>
-          {runs(line)}
-        </Text>
-      ))}
-      <Text style={{ fontSize: options.style.titleSize, fontWeight: 700, marginTop: 3 }}>
-        {runs(title)}
+      {(
+        [
+          ['address', address],
+          ['contactDetails', contacts],
+        ] as const
+      ).flatMap(([part, lines]) =>
+        lines.map((line, index) => (
+          <Text
+            key={`${part}-${index}`}
+            style={{ fontSize: headerFontSize - 1, marginBottom: 2, ...headerPartStyle(part) }}
+          >
+            {headerRuns(line)}
+          </Text>
+        ))
+      )}
+      <Text
+        style={{
+          fontSize: options.style.titleSize,
+          fontWeight: 700,
+          marginTop: 3,
+          ...headerPartStyle('title'),
+        }}
+      >
+        {headerRuns(title)}
       </Text>
       {options.header.subtitle ? (
-        <Text style={{ fontSize, marginTop: 2 }}>{runs(options.header.subtitle)}</Text>
+        <Text style={{ fontSize: headerFontSize, marginTop: 2, ...headerPartStyle('subtitle') }}>
+          {headerRuns(options.header.subtitle)}
+        </Text>
       ) : null}
     </View>
   );
 
   const positionedHeader = (page: number) => {
     if (!options.header.layout || !Object.keys(options.header.layout).length) return null;
-    const frame = getAdmissionPrintHeaderElements(model, branding, page);
-    if (!frame.elements.some((item) => options.header.layout?.[item.key])) return null;
+    const frame = page === 1 ? firstHeaderFrame : headerFrame(page);
+    if (!hasPositionedHeader(frame)) return null;
+    const headingItems = frame.elements.filter(({ key }) =>
+      ['schoolName', 'address', 'phone', 'email', 'website', 'title', 'subtitle'].includes(key)
+    );
+    const headingTop = Math.min(...headingItems.map(({ placement }) => placement.y));
+    const headingBottom = Math.max(
+      ...headingItems.map(({ placement }) => placement.y + placement.height)
+    );
+    const rightPhoto = frame.elements.find(
+      ({ key, placement }) =>
+        key === 'photo' &&
+        placement.x >= 50 &&
+        placement.y < headingBottom &&
+        placement.y + placement.height > headingTop
+    );
+    const headingWidth = rightPhoto
+      ? Math.max(0, (rightPhoto.placement.x * frame.width) / 100 - 8)
+      : frame.width;
 
     return (
-      <View style={{ width: frame.width, height: frame.height, position: 'relative' }}>
+      <View
+        style={{
+          width: frame.width,
+          height: frameUsedHeight(frame),
+          position: 'relative',
+        }}
+      >
+        {fullHeadingStyle.backgroundColor && headingItems.length > 0 && (
+          <View
+            style={{
+              position: 'absolute',
+              left: frame.left - headerMargins.left,
+              top: (headingTop * frame.height) / 100 + frame.top - headerMargins.top,
+              width: headingWidth,
+              height: ((headingBottom - headingTop) * frame.height) / 100,
+              backgroundColor: fullHeadingStyle.backgroundColor,
+            }}
+          />
+        )}
         {frame.elements.map(({ key, placement, src, field, text, value }) => {
           const position = {
             position: 'absolute' as const,
-            left: (placement.x * frame.width) / 100,
-            top: (placement.y * frame.height) / 100,
+            left: (placement.x * frame.width) / 100 + frame.left - headerMargins.left,
+            top: (placement.y * frame.height) / 100 + frame.top - headerMargins.top,
             width: (placement.width * frame.width) / 100,
           };
           if (src) {
@@ -263,25 +441,35 @@ export function AdmissionAdvancedPaperTemplate({
             );
           }
           const heading = key === 'schoolName' || key === 'title';
+          const part = ['phone', 'email', 'website'].includes(key) ? 'contactDetails' : key;
           return (
             <View key={key} wrap={false} style={position}>
               {field ? (
                 renderPhoto(field, (frame.width * placement.width) / 100, true)
               ) : value !== undefined ? (
-                writingLine(text ?? '', value, 1, true)
+                writingLine(
+                  text ?? '',
+                  value,
+                  1,
+                  true,
+                  key as AdmissionPrintWritingField | 'medium',
+                  position.width
+                )
               ) : (
                 <Text
                   style={{
                     fontSize: heading
                       ? options.style.titleSize
                       : key === 'subtitle'
-                        ? fontSize
-                        : fontSize - 1,
+                        ? headerFontSize
+                        : headerFontSize - 1,
                     fontWeight: heading ? 700 : 400,
                     textAlign: options.header.alignment,
+                    color: fullHeadingStyle.color,
+                    ...headerPartStyle(part),
                   }}
                 >
-                  {runs(text ?? '')}
+                  {headerRuns(text ?? '')}
                 </Text>
               )}
             </View>
@@ -299,8 +487,8 @@ export function AdmissionAdvancedPaperTemplate({
           ? { minHeight: fullHeaderHeight }
           : { height: page === 1 ? fullHeaderHeight : compactHeaderHeight }),
         paddingBottom: 8,
-        borderBottomWidth: options.border.dividers ? 0.7 : 0,
-        borderBottomColor: borderColor,
+        borderBottomWidth: 0.7,
+        borderBottomColor: options.border.dividers ? borderColor : 'transparent',
       }}
     >
       {positionedHeader(page) ?? (
@@ -308,7 +496,7 @@ export function AdmissionAdvancedPaperTemplate({
           {renderBrandingBand(page, page === 1 ? firstBandHeight : laterBandHeight, true)}
           {page === 1 && headerPhoto ? (
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: headerPhoto.gap }}>
-              <View style={{ width: contentWidth - headerPhoto.width - headerPhoto.gap }}>
+              <View style={{ width: headerWidth - headerPhoto.width - headerPhoto.gap }}>
                 {headerText()}
               </View>
               {renderPhoto(headerPhoto.field, headerPhoto.width, true)}
@@ -321,17 +509,25 @@ export function AdmissionAdvancedPaperTemplate({
               ? writingLine(
                   model.labels.registrationNumber,
                   model.registrationNumber,
-                  options.header.date ? 0.65 : 1
+                  options.header.date ? 0.65 : 1,
+                  false,
+                  'registrationNumber'
                 )
               : null}
             {options.header.date
-              ? writingLine(model.labels.date, '', options.header.registrationNumber ? 0.35 : 1)
+              ? writingLine(
+                  model.labels.date,
+                  '',
+                  options.header.registrationNumber ? 0.35 : 1,
+                  false,
+                  'date'
+                )
               : null}
           </View>
           {academicKeys.length ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
               {academicKeys.map((key) =>
-                writingLine(model.labels[key], model.academicDetails[key] ?? '', 0.5)
+                writingLine(model.labels[key], model.academicDetails[key] ?? '', 0.5, false, key)
               )}
             </View>
           ) : null}
@@ -346,9 +542,9 @@ export function AdmissionAdvancedPaperTemplate({
         fixed
         style={{
           position: 'absolute',
-          top: margins.top,
-          left: margins.left,
-          right: margins.right,
+          top: headerMargins.top,
+          left: headerMargins.left,
+          width: headerWidth,
           height: compactHeaderHeight,
         }}
         render={({ pageNumber }) => {
@@ -356,12 +552,13 @@ export function AdmissionAdvancedPaperTemplate({
           if (options.header.continuation === 'full') return fullHeader(pageNumber);
           return (
             <View>
-              {positionedHeader(pageNumber) ?? renderBrandingBand(pageNumber, laterBandHeight, false)}
+              {positionedHeader(pageNumber) ??
+                renderBrandingBand(pageNumber, laterBandHeight, false)}
               {options.header.continuation === 'compact' && (
                 <View
                   style={{
-                    borderBottomWidth: options.border.dividers ? 0.6 : 0,
-                    borderBottomColor: borderColor,
+                    borderBottomWidth: 0.6,
+                    borderBottomColor: options.border.dividers ? borderColor : 'transparent',
                     paddingBottom: 5,
                   }}
                 >
@@ -377,75 +574,49 @@ export function AdmissionAdvancedPaperTemplate({
                         }}
                       />
                     )}
-                    <View style={{ flex: 1 }}>
+                    <View style={{ flex: 1, ...fullHeadingStyle }}>
                       {schoolName ? (
-                        <Text style={{ fontWeight: 700, fontSize }}>{runs(schoolName)}</Text>
+                        <Text
+                          style={{
+                            fontWeight: 700,
+                            fontSize: headerFontSize,
+                            ...headerPartStyle('schoolName'),
+                          }}
+                        >
+                          {headerRuns(schoolName)}
+                        </Text>
                       ) : null}
-                      <Text style={{ fontSize: fontSize - 1 }}>{runs(title)}</Text>
+                      <Text style={{ fontSize: headerFontSize - 1, ...headerPartStyle('title') }}>
+                        {headerRuns(title)}
+                      </Text>
                     </View>
                     {!!compactRegistrationWidth && (
                       <View style={{ width: compactRegistrationWidth }}>
-                        {writingLine(model.labels.registrationNumber, model.registrationNumber)}
+                        {writingLine(
+                          model.labels.registrationNumber,
+                          model.registrationNumber,
+                          1,
+                          false,
+                          'registrationNumber',
+                          compactRegistrationWidth
+                        )}
                       </View>
                     )}
                   </View>
                   {options.header.registrationNumber &&
                     !compactRegistrationWidth &&
-                    writingLine(model.labels.registrationNumber, model.registrationNumber)}
+                    writingLine(
+                      model.labels.registrationNumber,
+                      model.registrationNumber,
+                      1,
+                      false,
+                      'registrationNumber'
+                    )}
                 </View>
               )}
             </View>
           );
         }}
-      />
-    ) : null;
-  const renderBorder = () =>
-    options.border.enabled ? (
-      <View
-        fixed
-        style={{
-          position: 'absolute',
-          top: options.border.inset * PRINT_MM,
-          bottom: options.border.inset * PRINT_MM,
-          left: options.border.inset * PRINT_MM,
-          right: options.border.inset * PRINT_MM,
-        }}
-        render={({ pageNumber }) =>
-          options.border.placement === 'every' || pageNumber === 1 ? (
-            <View
-              style={{
-                position: 'absolute',
-                top: 0,
-                bottom: 0,
-                left: 0,
-                right: 0,
-                borderWidth:
-                  options.border.thickness === 'thick'
-                    ? 1.5
-                    : options.border.thickness === 'medium'
-                      ? 1
-                      : 0.5,
-                borderColor,
-                borderRadius: options.border.corners === 'rounded' ? 7 : 0,
-              }}
-            >
-              {options.border.style === 'double' ? (
-                <View
-                  style={{
-                    position: 'absolute',
-                    top: 3,
-                    bottom: 3,
-                    left: 3,
-                    right: 3,
-                    borderWidth: 0.5,
-                    borderColor,
-                    borderRadius: options.border.corners === 'rounded' ? 5 : 0,
-                  }}
-                />
-              ) : null}
-            </View>
-          ) : null
-        }
       />
     ) : null;
   const renderFooter = () =>
@@ -542,13 +713,18 @@ export function AdmissionAdvancedPaperTemplate({
   };
   const renderAnswer = (field: AdmissionPrintField, availableWidth: number, padding: number) => {
     const settings = options.fields[field.code.toUpperCase()] ?? {};
+    const compatibleDate =
+      field.writingFormat !== 'date' ||
+      model.mode === 'blank' ||
+      !field.value ||
+      /^\d{2}\/\d{2}\/\d{4}$/.test(field.value);
     const boxedAnswer =
-      settings.answerStyle === 'boxes' ||
-      (settings.answerStyle !== 'line' &&
-        model.mode === 'blank' &&
-        boxed &&
-        field.writingFormat &&
-        field.writingFormat !== 'line');
+      compatibleDate &&
+      (settings.answerStyle === 'boxes' ||
+        (settings.answerStyle !== 'line' &&
+          boxed &&
+          field.writingFormat &&
+          field.writingFormat !== 'line'));
     if (field.kind === 'photo') return renderPhoto(field, availableWidth - padding * 2);
     if (field.kind === 'static') return null;
     if (
@@ -572,15 +748,16 @@ export function AdmissionAdvancedPaperTemplate({
             : field.writingFormat === 'aadhaar'
               ? 12
               : capacity;
-      const letters =
+      const answerLetters =
         model.mode === 'filled' && field.value
-          ? Array.from(
+          ? printBoxCharacters(
               field.writingFormat === 'date'
                 ? field.value.replace(/\D/g, '') || field.value
                 : field.value
             )
-          : Array.from({ length: wanted }, () => '');
-      const count = Math.max(wanted, letters.length);
+          : [];
+      const count = Math.max(wanted, answerLetters.length);
+      const letters = Array.from({ length: count }, (_, index) => answerLetters[index] ?? '');
       const rows = Array.from({ length: Math.ceil(count / capacity) }, (_, row) =>
         letters.slice(row * capacity, (row + 1) * capacity)
       );
@@ -716,7 +893,7 @@ export function AdmissionAdvancedPaperTemplate({
     </View>
   );
   const continuationBodyHeight =
-    geometry.height - margins.top - margins.bottom - compactHeaderHeight - footerHeight - 14;
+    geometry.height - margins.top - margins.bottom - compactHeaderInset - footerHeight - 14;
   const renderRegularSection = (
     section: AdmissionPrintSection,
     stepHeading: ReactNode,
@@ -732,54 +909,99 @@ export function AdmissionAdvancedPaperTemplate({
       .filter(({ rows }) => rows.length > 0);
     const keepHeading = config.keepHeading !== false;
     const sectionSpacing = config.spacing === 'spacious' ? 15 : 10;
+    const tracker = { started: false };
     const heading = (
       <>
+        <PrintSectionStart tracker={tracker} />
         {stepHeading}
         {sectionHeading(section)}
       </>
     );
+    const estimateRowHeight = (row: AdvancedPrintCell[]) =>
+      Math.max(
+        0,
+        ...row.map(({ field, width }) => {
+          const fieldOptions = options.fields[field.code.toUpperCase()] ?? {};
+          const cellWidth = contentWidth * width - padding * 2 - 2;
+          const inline =
+            fieldOptions.labelPosition === 'inline' &&
+            field.kind !== 'photo' &&
+            field.kind !== 'static';
+          const answerWidth = cellWidth * (inline ? 0.65 : 1);
+          const labelHeight =
+            estimatePrintTextHeight(field.label, cellWidth * (inline ? 0.35 : 1), fontSize - 1) + 4;
+          const answer =
+            model.mode === 'blank' || options.copies.selectedChoices === 'mark'
+              ? (field.options?.map((option) => option.label).join('    ') ?? field.value)
+              : field.value;
+          const writingLines = fieldOptions.writingLines ?? (field.kind === 'multiline' ? 3 : 1);
+          let answerHeight = Math.max(
+            (model.mode === 'blank' ? writingLines : 1) * (fontSize + 10),
+            estimatePrintTextHeight(answer, answerWidth, fontSize) + 5
+          );
+          const usesBoxes =
+            field.kind !== 'multiline' &&
+            field.kind !== 'photo' &&
+            field.kind !== 'static' &&
+            !/(RegistrationNumber|ApplicationNumber)$/i.test(field.bindingKey ?? '') &&
+            (fieldOptions.answerStyle === 'boxes' ||
+              (boxed &&
+                fieldOptions.answerStyle !== 'line' &&
+                field.writingFormat &&
+                field.writingFormat !== 'line'));
+          if (usesBoxes && model.mode === 'filled') {
+            const capacity = Math.max(1, Math.floor((answerWidth - padding * 2) / 14));
+            answerHeight = Math.max(
+              answerHeight,
+              Math.ceil(printBoxCharacters(field.value).length / capacity) * (fontSize + 15)
+            );
+          }
+          if (field.kind === 'static') answerHeight = 0;
+          if (field.kind === 'photo') {
+            const widthPoints = Math.min(options.photo.width * PRINT_MM, answerWidth);
+            answerHeight =
+              (options.photo.height * widthPoints) / options.photo.width +
+              estimatePrintTextHeight(
+                options.photo.caption || field.label,
+                widthPoints,
+                fontSize - 2
+              ) +
+              13;
+          }
+          const helpHeight =
+            fieldOptions.showHelp && field.helpText
+              ? estimatePrintTextHeight(field.helpText, cellWidth, fontSize - 2) + 4
+              : 0;
+          const conditionalHeight =
+            model.mode === 'blank' && fieldOptions.showConditional !== false && field.conditional
+              ? estimatePrintTextHeight(model.labels.conditional, cellWidth, fontSize - 2) + 3
+              : 0;
+          const height =
+            (inline ? Math.max(labelHeight, answerHeight) : labelHeight + answerHeight) +
+            helpHeight +
+            conditionalHeight +
+            padding * 2 +
+            2;
+          return height;
+        })
+      );
     const rowCanWrap = (row: AdvancedPrintCell[], headingHeight = 0) =>
-      row.some(({ field, width }) => {
-        const fieldOptions = options.fields[field.code.toUpperCase()] ?? {};
-        const cellWidth = contentWidth * width - padding * 2 - 2;
-        const inline =
-          fieldOptions.labelPosition === 'inline' && field.kind !== 'photo' && field.kind !== 'static';
-        const answerWidth = cellWidth * (inline ? 0.65 : 1);
-        const labelHeight =
-          estimatePrintTextHeight(field.label, cellWidth * (inline ? 0.35 : 1), fontSize - 1) + 4;
-        const answer =
-          model.mode === 'blank' || options.copies.selectedChoices === 'mark'
-            ? (field.options?.map((option) => option.label).join('    ') ?? field.value)
-            : field.value;
-        const writingLines = fieldOptions.writingLines ?? (field.kind === 'multiline' ? 3 : 1);
-        let answerHeight = Math.max(
-          (model.mode === 'blank' ? writingLines : 1) * (fontSize + 10),
-          estimatePrintTextHeight(answer, answerWidth, fontSize) + 5
-        );
-        if (field.kind === 'static') answerHeight = 0;
-        if (field.kind === 'photo') {
-          const widthPoints = Math.min(options.photo.width * PRINT_MM, answerWidth);
-          answerHeight =
-            (options.photo.height * widthPoints) / options.photo.width +
-            estimatePrintTextHeight(options.photo.caption || field.label, widthPoints, fontSize - 2) +
-            13;
-        }
-        const helpHeight =
-          fieldOptions.showHelp && field.helpText
-            ? estimatePrintTextHeight(field.helpText, cellWidth, fontSize - 2) + 4
-            : 0;
-        const conditionalHeight =
-          model.mode === 'blank' && fieldOptions.showConditional !== false && field.conditional
-            ? estimatePrintTextHeight(model.labels.conditional, cellWidth, fontSize - 2) + 3
-            : 0;
-        const height =
-          (inline ? Math.max(labelHeight, answerHeight) : labelHeight + answerHeight) +
-          helpHeight +
-          conditionalHeight +
-          padding * 2 +
-          2;
-        return height + headingHeight > continuationBodyHeight;
-      });
+      estimateRowHeight(row) + headingHeight > continuationBodyHeight;
+    // Keep oversized sections flowing, even when a complete section is preferred.
+    const wantsTogether = config.keepTogether ?? !options.flow.smartPageFitting;
+    const estimatedHeight = entries.reduce(
+      (height, { entry, rows }) =>
+        height +
+        rows.reduce((sum, row) => sum + estimateRowHeight(row), 0) +
+        (entry.label
+          ? estimatePrintTextHeight(entry.label, contentWidth - 2 * padding, fontSize) + 10
+          : 0),
+      estimatePrintTextHeight(section.title, contentWidth - 30, fontSize) +
+        20 +
+        sectionSpacing +
+        (stepHeading ? fontSize + 22 : 0)
+    );
+    const keepSectionTogether = wantsTogether && estimatedHeight <= bodyCapacity * 0.8;
     const renderRow = (
       row: AdvancedPrintCell[],
       key: string,
@@ -808,7 +1030,7 @@ export function AdmissionAdvancedPaperTemplate({
     const nodes: ReactNode[] = keepHeading
       ? []
       : [
-          <View key={`${section.key}-heading`} wrap={false} break={startNewPage}>
+          <View key={`${section.key}-heading`} wrap={false}>
             {heading}
           </View>,
         ];
@@ -832,7 +1054,6 @@ export function AdmissionAdvancedPaperTemplate({
         <View
           key={`${key}-first`}
           wrap={firstRowCanWrap}
-          break={withHeading && startNewPage}
           style={{ marginBottom: lastEntry && !remainingRows.length ? sectionSpacing : 0 }}
         >
           {withHeading && heading}
@@ -854,7 +1075,26 @@ export function AdmissionAdvancedPaperTemplate({
         );
       });
     });
-    return nodes;
+    if (keepSectionTogether) {
+      return [
+        <View key={`${section.key}-together`} wrap={false} break={startNewPage}>
+          {nodes}
+        </View>,
+      ];
+    }
+    return [
+      <ContinuedPrintSection
+        key={`${section.key}-flow`}
+        title={section.title}
+        language={model.language}
+        fontFamily={familyFor(section.title)}
+        fontSize={fontSize}
+        startNewPage={startNewPage}
+        tracker={tracker}
+      >
+        {nodes}
+      </ContinuedPrintSection>,
+    ];
   };
 
   const tableFields = (section: AdmissionPrintSection) =>
@@ -890,14 +1130,24 @@ export function AdmissionAdvancedPaperTemplate({
       )
     );
   };
-  const renderTableHeading = (section: AdmissionPrintSection, link = true, showStepTitle = true) => (
+  const renderTableHeading = (
+    section: AdmissionPrintSection,
+    link = true,
+    showStepTitle = true,
+    continued = false
+  ) => (
     <View wrap={false}>
       {showStepTitle && tableStepTitle(section) ? (
         <Text style={{ fontSize: fontSize + 1, fontWeight: 700, paddingBottom: 7 }}>
           {runs(tableStepTitle(section)!)}
         </Text>
       ) : null}
-      {sectionHeading(section, link)}
+      {sectionHeading(
+        continued
+          ? { ...section, title: continuedSectionTitle(section.title, model.language) }
+          : section,
+        link
+      )}
       <View
         style={{
           flexDirection: 'row',
@@ -983,22 +1233,76 @@ export function AdmissionAdvancedPaperTemplate({
       {runs(label)}
     </Text>
   );
+  const instructionRows = options.content.showInstructions
+    ? getPrintInstructionRows(copy.instructionsHtml, copy.instructions)
+    : [];
+  const instructionTextStyle = {
+    fontSize:
+      options.content.instructionTextSize === 'default'
+        ? fontSize
+        : Number(options.content.instructionTextSize),
+    fontWeight: options.content.instructionTextWeight === 'bold' ? 700 : 400,
+    color:
+      options.content.instructionTextColor === 'default'
+        ? undefined
+        : options.content.instructionTextColor,
+  };
   const instructions = () =>
-    options.content.showInstructions && copy.instructions?.trim() ? (
+    instructionRows.length ? (
       <View key="instructions" style={{ marginVertical: 10 }}>
-        {contentHeading(model.labels.instructions)}
-        {copy.instructions
-          .split(/\r?\n/)
-          .map((item) => item.trim())
-          .filter(Boolean)
-          .map((item, index) => (
-            <View key={index} style={{ flexDirection: 'row', marginBottom: 4 }}>
-              <Text style={{ width: 12 }}>{runs('•')}</Text>
-              <Text style={{ flex: 1 }} orphans={2} widows={2}>
-                {runs(item)}
+        <Text
+          minPresenceAhead={40}
+          style={{
+            fontWeight: 700,
+            fontSize:
+              options.content.instructionHeadingSize === 'default'
+                ? fontSize + 1
+                : Number(options.content.instructionHeadingSize),
+            marginBottom: 7,
+            color:
+              options.content.instructionTextColor === 'default'
+                ? undefined
+                : options.content.instructionTextColor,
+          }}
+        >
+          {runs(model.labels.instructions)}
+        </Text>
+        {instructionRows.map(({ marker, depth, runs: rowRuns }, index) => (
+          <View
+            key={index}
+            style={{ flexDirection: 'row', marginBottom: 4, marginLeft: Math.min(depth, 4) * 12 }}
+          >
+            {marker && (
+              <Text style={{ ...instructionTextStyle, width: marker === '•' ? 12 : 22 }}>
+                {runs(marker)}
               </Text>
-            </View>
-          ))}
+            )}
+            <Text style={{ ...instructionTextStyle, flex: 1 }} orphans={2} widows={2}>
+              {rowRuns.flatMap(({ text, bold, italic, underline }, runIndex) =>
+                splitPdfScriptRuns(text).map((run, scriptIndex) => {
+                  const fontWeight = bold ? 700 : instructionTextStyle.fontWeight;
+                  // The built-in oblique fonts only support Latin text. Embedded Indic fonts
+                  // remain upright so those characters retain their original shapes.
+                  const oblique = italic && /^[\x20-\x7e\xa0-\xff\n]+$/.test(run.text);
+                  const obliqueFamily =
+                    fontWeight === 700 ? 'Helvetica-BoldOblique' : 'Helvetica-Oblique';
+                  return (
+                    <Text
+                      key={`${runIndex}:${scriptIndex}`}
+                      style={{
+                        fontFamily: oblique ? obliqueFamily : familyFor(run.text),
+                        fontWeight: oblique ? 400 : fontWeight,
+                        textDecoration: underline ? 'underline' : undefined,
+                      }}
+                    >
+                      {run.text}
+                    </Text>
+                  );
+                })
+              )}
+            </Text>
+          </View>
+        ))}
       </View>
     ) : null;
   const checklist = () =>
@@ -1033,61 +1337,71 @@ export function AdmissionAdvancedPaperTemplate({
         </Text>
       </View>
     ) : null;
+  const customSignatures = (copy.customSignatureLabels ?? [])
+    .map((label) => label.trim())
+    .filter(Boolean);
+  const signatureLines = [
+    {
+      key: 'parent',
+      enabled: options.content.parentSignature,
+      label: copy.parentLabel || model.labels.parentSignature,
+      image: options.content.parentSignatureImage,
+    },
+    {
+      key: 'office',
+      enabled: options.content.officeSignature,
+      label: copy.officeLabel || model.labels.officeSignature,
+      image: options.content.officeSignatureImage,
+    },
+    ...customSignatures.map((label, index) => ({
+      key: `custom-${index}`,
+      enabled: true,
+      label,
+      image: undefined,
+    })),
+  ].filter(({ enabled }) => enabled);
   const signatures = () =>
-    model.settings.showSignature &&
-    (options.content.parentSignature ||
-      options.content.officeSignature ||
-      options.content.signatureDate) ? (
-      <View key="signatures" wrap={false} style={{ marginTop: 18, marginBottom: 9 }}>
+    model.settings.showSignature && (signatureLines.length > 0 || options.content.signatureDate) ? (
+      <View
+        key="signatures"
+        wrap={customSignatures.length > 0}
+        style={{ marginTop: 18, marginBottom: 9 }}
+      >
         {contentHeading(model.labels.signature)}
-        <View
-          style={{
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            justifyContent: 'space-between',
-            paddingTop: 4,
-          }}
-        >
-          {[
-            {
-              key: 'parent',
-              enabled: options.content.parentSignature,
-              label: copy.parentLabel || model.labels.parentSignature,
-              image: options.content.parentSignatureImage,
-            },
-            {
-              key: 'office',
-              enabled: options.content.officeSignature,
-              label: copy.officeLabel || model.labels.officeSignature,
-              image: options.content.officeSignatureImage,
-            },
-          ]
-            .filter(({ enabled }) => enabled)
-            .map(({ key, label, image }) => (
-              <View
-                key={key}
-                style={{
-                  width:
-                    options.content.parentSignature && options.content.officeSignature
-                      ? '43%'
-                      : '100%',
-                }}
-              >
-                {image ? (
-                  <Image src={image} style={{ width: '100%', height: 28, objectFit: 'contain' }} />
-                ) : (
-                  <View
-                    style={{
-                      height: 28,
-                      borderBottomWidth: 0.5,
-                      borderBottomColor: borderColor,
-                    }}
-                  />
-                )}
-                <Text style={{ fontSize: fontSize - 1, paddingTop: 5 }}>{runs(label)}</Text>
-              </View>
-            ))}
-        </View>
+        {Array.from({ length: Math.ceil(signatureLines.length / 2) }, (_, index) => {
+          const row = signatureLines.slice(index * 2, index * 2 + 2);
+          return (
+            <View
+              key={row[0].key}
+              wrap={false}
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                paddingTop: index === 0 ? 4 : 8,
+              }}
+            >
+              {row.map(({ key, label, image }) => (
+                <View key={key} style={{ width: row.length === 2 ? '43%' : '100%' }}>
+                  {image ? (
+                    <Image
+                      src={image}
+                      style={{ width: '100%', height: 28, objectFit: 'contain' }}
+                    />
+                  ) : (
+                    <View
+                      style={{
+                        height: 28,
+                        borderBottomWidth: 0.5,
+                        borderBottomColor: borderColor,
+                      }}
+                    />
+                  )}
+                  <Text style={{ fontSize: fontSize - 1, paddingTop: 5 }}>{runs(label)}</Text>
+                </View>
+              ))}
+            </View>
+          );
+        })}
         {options.content.signatureDate ? writingLine(model.labels.date, '', 0.45) : null}
       </View>
     ) : null;
@@ -1228,14 +1542,26 @@ export function AdmissionAdvancedPaperTemplate({
           if (table) {
             const [first, ...rest] = renderTableRows(section);
             const keepHeading = config.keepHeading !== false;
+            const tracker = { started: false };
             push(
-              <View key={section.key} break={startNewPage} wrap={keepHeading && first.canWrap}>
-                {renderTableHeading(section, true, Boolean(stepHeading))}
-                {keepHeading ? first.row : null}
-              </View>
+              <ContinuedPrintSection
+                key={section.key}
+                title={section.title}
+                language={model.language}
+                fontFamily={familyFor(section.title)}
+                fontSize={fontSize}
+                startNewPage={startNewPage}
+                tracker={tracker}
+              >
+                <View wrap={keepHeading && first.canWrap}>
+                  <PrintSectionStart tracker={tracker} />
+                  {renderTableHeading(section, true, Boolean(stepHeading))}
+                  {keepHeading ? first.row : null}
+                </View>
+                {!keepHeading && first.row}
+                {rest.map(({ row }) => row)}
+              </ContinuedPrintSection>
             );
-            if (!keepHeading) push(first.row);
-            regular.nodes.push(...rest.map(({ row }) => row));
           } else {
             regular.nodes.push(...renderRegularSection(section, stepHeading, startNewPage));
           }
@@ -1268,7 +1594,7 @@ export function AdmissionAdvancedPaperTemplate({
             orientation={options.paper.orientation}
             wrap
             style={{
-              paddingTop: margins.top + compactHeaderHeight + tableHeight + 7,
+              paddingTop: margins.top + compactHeaderInset + tableHeight + 7,
               paddingBottom: margins.bottom + footerHeight + 7,
               paddingLeft: margins.left,
               paddingRight: margins.right,
@@ -1277,19 +1603,41 @@ export function AdmissionAdvancedPaperTemplate({
               color: textColor,
             }}
           >
-            {renderBorder()}
-            {renderPageHeader()}
-            {firstFlowHeader ? (
+            <AdmissionPrintPageBorder
+              border={options.border}
+              color={borderColor}
+              margin={Math.min(margins.top, margins.right, margins.bottom, margins.left)}
+            />
+            {standardHeader ? (
+              <AdmissionStandardPrintHeader
+                model={model}
+                header={standardHeader}
+                baseFamily={baseFamily}
+                textRuns={standardTextRuns}
+              />
+            ) : (
+              renderPageHeader()
+            )}
+            {firstFlowHeader && !standardHeader ? (
               <View
                 wrap={false}
                 style={{
-                  marginTop: -compactHeaderHeight - tableHeight - 7,
+                  marginTop: -compactHeaderInset - tableHeight - 7,
                   ...(flowingPhotoHeader
                     ? { paddingBottom: 7 }
-                    : { height: fullHeaderHeight + tableHeight + 7 }),
+                    : { height: fullHeaderInset + tableHeight + 7 }),
                 }}
               >
-                {fullHeader(1)}
+                <View
+                  style={{
+                    width: headerWidth,
+                    marginTop: headerMargins.top - margins.top,
+                    marginLeft: headerMargins.left - margins.left,
+                    minHeight: flowingPhotoHeader ? fullHeaderHeight : undefined,
+                  }}
+                >
+                  {fullHeader(1)}
+                </View>
                 {flowingPhotoHeader && part.table && (
                   <View style={{ marginTop: 3 }}>{renderTableHeading(part.table)}</View>
                 )}
@@ -1301,7 +1649,7 @@ export function AdmissionAdvancedPaperTemplate({
                   fixed
                   style={{
                     position: 'absolute',
-                    top: margins.top + compactHeaderHeight + 3,
+                    top: margins.top + compactHeaderInset + 3,
                     left: margins.left,
                     right: margins.right,
                   }}
@@ -1311,11 +1659,16 @@ export function AdmissionAdvancedPaperTemplate({
                         style={{
                           marginTop:
                             firstFlowHeader && pageNumber === 1
-                              ? fullHeaderHeight - compactHeaderHeight
+                              ? fullHeaderInset - compactHeaderInset
                               : 0,
                         }}
                       >
-                        {renderTableHeading(part.table!, subPageNumber === 1)}
+                        {renderTableHeading(
+                          part.table!,
+                          subPageNumber === 1,
+                          true,
+                          subPageNumber > 1
+                        )}
                       </View>
                     )
                   }

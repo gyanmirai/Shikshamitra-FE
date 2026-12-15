@@ -42,7 +42,6 @@ import {
   useCloneAdmissionCycleMutation,
   useCreateAdmissionCycleMutation,
   useUpdateAdmissionCycleMutation,
-  useDeleteAdmissionCycleMutation,
   useReopenAdmissionCycleMutation,
   useArchiveAdmissionCycleMutation,
   usePublishAdmissionCycleMutation,
@@ -57,17 +56,16 @@ import { AdmissionQueryError } from './admission-query-error';
 import { AdmissionCycleDialog } from './admission-cycle-dialog';
 import { ADMISSION_DATE_FORMAT } from './admission-date-formats';
 import { getCycleNameError } from './cycle-dialog/cycle-name-error';
-import { AdmissionNumberingDialog } from './admission-numbering-dialog';
+import { AdmissionNumberingDrawer } from './admission-numbering-dialog';
 import { useAdmissionCycleFilters } from './use-admission-cycle-filters';
 import { AdmissionCycleActionDialog } from './admission-cycle-action-dialog';
+import { AdmissionSettingsDeleteDialog } from './admission-settings-delete-dialog';
 import { AdmissionCycleConfigurationDialog } from './admission-cycle-configuration-dialog';
 import { cycleColumnFilters, serializeCycleColumnFilters } from './admission-cycle-column-filters';
 import {
   canEditCycle,
   windowLabels,
-  windowColors,
   canCloseCycle,
-  canDeleteCycle,
   canReopenCycle,
   canArchiveCycle,
   canPublishCycle,
@@ -78,6 +76,8 @@ import {
 
 import type { CycleGuardedAction } from './admission-cycle-action-dialog';
 import type { CycleConfigurationMode } from './admission-cycle-configuration-dialog';
+
+const FILTER_WIDTH = { xs: '100%', sm: 220 } as const;
 
 const getAcademicYearSortValue = (year: AcademicYear): number => {
   const startDate = dayjs(year.startDate);
@@ -93,13 +93,13 @@ const getErrorMessage = (error: unknown): string =>
 
 export default function AdmissionCyclesScreen() {
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const isWideWorkspace = useMediaQuery(theme.breakpoints.up('lg'));
   const editDialog = useBoolean();
-  const numberingDialog = useBoolean();
+  const numberingDrawer = useBoolean();
   const [editingCycle, setEditingCycle] = useState<AdmissionCycle | null>(null);
   const [actionCycle, setActionCycle] = useState<AdmissionCycle | null>(null);
   const [guardedAction, setGuardedAction] = useState<CycleGuardedAction | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
   const [configurationMode, setConfigurationMode] = useState<CycleConfigurationMode | null>(null);
   const [publishValidation, setPublishValidation] = useState<AdmissionCycleValidation | null>(null);
   const [publishValidationError, setPublishValidationError] = useState<string | null>(null);
@@ -196,14 +196,18 @@ export default function AdmissionCyclesScreen() {
   const [closeCycle, { isLoading: closing }] = useCloseAdmissionCycleMutation();
   const [reopenCycle, { isLoading: reopening }] = useReopenAdmissionCycleMutation();
   const [archiveCycle, { isLoading: archiving }] = useArchiveAdmissionCycleMutation();
-  const [deleteCycle, { isLoading: deleting }] = useDeleteAdmissionCycleMutation();
   const [cloneCycle, { isLoading: cloning }] = useCloneAdmissionCycleMutation();
   const [updateWindow, { isLoading: updatingWindow }] = useUpdateAdmissionCycleWindowMutation();
   const [scheduleCycle, { isLoading: scheduling }] = useScheduleAdmissionCycleMutation();
   const [validateCycle] = useValidateAdmissionCycleMutation();
 
-  const actionBusy = publishing || closing || reopening || archiving || deleting;
+  const actionBusy = publishing || closing || reopening || archiving;
   const configurationBusy = cloning || updatingWindow || scheduling;
+
+  const openEditCycle = (cycle: AdmissionCycle) => {
+    setEditingCycle(cycle);
+    editDialog.onTrue();
+  };
 
   const closeGuardedDialog = () => {
     validationRequest.current += 1;
@@ -268,25 +272,26 @@ export default function AdmissionCyclesScreen() {
         await closeCycle({ id: actionCycle.id, body: payload }).unwrap();
       } else if (guardedAction === 'reopen') {
         await reopenCycle({ id: actionCycle.id, body: payload }).unwrap();
-      } else if (guardedAction === 'archive') {
-        await archiveCycle({ id: actionCycle.id, body: payload }).unwrap();
       } else {
-        await deleteCycle({
-          id: actionCycle.id,
-          concurrencyStamp: actionCycle.concurrencyStamp,
-        }).unwrap();
+        await archiveCycle({ id: actionCycle.id, body: payload }).unwrap();
       }
       const successMessages: Record<CycleGuardedAction, string> = {
         publish: 'Admission cycle published',
         close: 'Admission cycle closed',
         reopen: 'Admission cycle reopened',
         archive: 'Admission cycle archived',
-        delete: 'Unused draft deleted',
       };
-      shikshaMitraToast.success({ message: successMessages[guardedAction] });
+      shikshaMitraToast.success({
+        message: successMessages[guardedAction],
+        ...(guardedAction === 'reopen' && { compact: true }),
+      });
       closeGuardedDialog();
     } catch (error) {
-      shikshaMitraToast.error({ message: getErrorMessage(error) });
+      shikshaMitraToast.error({
+        message: getErrorMessage(error),
+        ...(guardedAction === 'archive' && { compact: true }),
+      });
+      if (guardedAction === 'archive') closeGuardedDialog();
     }
   };
 
@@ -385,46 +390,6 @@ export default function AdmissionCyclesScreen() {
     },
 
     {
-      id: 'windowStatus',
-      label: 'Window',
-      minWidth: 130,
-      isFilter: true,
-      filterType: 'enum',
-      enumOptions: Object.entries(windowLabels).map(([value, label]) => ({
-        value: Number(value),
-        label,
-      })),
-      // Mobile combines both statuses here. On narrow desktop/tablet views,
-      // pin Lifecycle and Actions so the data columns retain a usable scroll area.
-      sticky: isMobile || isWideWorkspace,
-      stickyPosition: 'right',
-      render: (value, row) => {
-        const lifecycle = Number((row as AdmissionCycle).status) as AdmissionCycleStatus;
-        const windowStatus = Number(value) as AdmissionCycleWindowStatus;
-        const windowLabel = (
-          <Label color={windowColors[windowStatus]}>{windowLabels[windowStatus]}</Label>
-        );
-        return (
-          <>
-            <Box
-              role="group"
-              aria-label="Lifecycle and admission window"
-              sx={{
-                display: { xs: 'flex', sm: 'none' },
-                flexDirection: 'column',
-                alignItems: 'flex-start',
-                gap: 0.5,
-              }}
-            >
-              <Label color={lifecycleColors[lifecycle]}>{lifecycleLabels[lifecycle]}</Label>
-              {windowLabel}
-            </Box>
-            <Box sx={{ display: { xs: 'none', sm: 'block' } }}>{windowLabel}</Box>
-          </>
-        );
-      },
-    },
-    {
       id: 'status',
       label: 'Status',
       minWidth: 130,
@@ -437,24 +402,26 @@ export default function AdmissionCyclesScreen() {
       sticky: true,
       stickyPosition: 'right',
       stickyOnMobile: false,
-      headerSx: { display: { xs: 'none', sm: 'table-cell' } },
-      cellSx: { display: { xs: 'none', sm: 'table-cell' } },
-      render: (value) => (
-        <Label color={lifecycleColors[Number(value) as AdmissionCycleStatus]}>
-          {lifecycleLabels[Number(value) as AdmissionCycleStatus]}
-        </Label>
-      ),
+      render: (value, row) => {
+        const lifecycle = Number(value) as AdmissionCycleStatus;
+        const { windowStatus } = row as AdmissionCycle;
+        const displayedStatus = lifecycle === 1 && (windowStatus === 2 || windowStatus === 3)
+          ? 2
+          : lifecycle;
+        return <Label color={lifecycleColors[displayedStatus]}>{lifecycleLabels[displayedStatus]}</Label>;
+      },
     },
     {
       id: 'actions',
       label: 'Actions',
       width: 160,
       minWidth: 150,
-      headerSx: { width: { xs: 76, sm: 160 }, minWidth: { xs: 76, sm: 150 } },
-      cellSx: { width: { xs: 76, sm: 160 }, minWidth: { xs: 76, sm: 150 } },
+      headerSx: { px: 1, minWidth: { xs: 216, sm: 160 } },
+      cellSx: { px: 1, minWidth: { xs: 216, sm: 160 } },
       align: 'left',
       sticky: true,
       stickyPosition: 'right',
+      stickyOnMobile: false,
       isSort: false,
       isFilter: false,
       excludeFromExport: true,
@@ -476,13 +443,13 @@ export default function AdmissionCyclesScreen() {
             ? [
                 {
                   id: 'edit',
-                  label: `Edit`,
+                  label: 'Edit',
                   icon: 'solar:pen-bold',
                   disabled: !canEditCycle(cycle),
-                  onClick: () => {
-                    setEditingCycle(cycle);
-                    editDialog.onTrue();
-                  },
+                  tooltip: cycle.status === 1
+                    ? 'Published cycles cannot be edited. Use Revise window to change application dates.'
+                    : !canEditCycle(cycle) ? 'Only draft admission cycles can be edited.' : undefined,
+                  onClick: () => openEditCycle(cycle),
                 },
               ]
             : []),
@@ -490,14 +457,11 @@ export default function AdmissionCyclesScreen() {
             ? [
                 {
                   id: 'delete',
-                  label: `Delete`,
+                  label: 'Delete',
+                  ariaLabel: `Delete ${cycle.name}`,
                   icon: 'solar:trash-bin-trash-bold',
-                  color: canDeleteCycle(cycle) ? 'error.main' : 'text.disabled',
-                  disabled: !canDeleteCycle(cycle),
-                  tooltip: !canDeleteCycle(cycle)
-                    ? 'Only Unused Draft Admission Cycles Can Be Deleted.'
-                    : undefined,
-                  onClick: () => openGuardedAction('delete', cycle),
+                  color: 'error.main',
+                  onClick: () => setDeleteId(cycle.id),
                 },
               ]
             : []),
@@ -547,7 +511,8 @@ export default function AdmissionCyclesScreen() {
           <AdaptiveThreeDotsActions
             placement="right-top"
             moreLabel={`More actions for ${cycle.name}`}
-            directActionLimit={showPublish ? 1 : 2}
+            moreTooltip="More actions"
+            directActionLimit={3}
             collapseOnOverflow={false}
             sx={{ justifyContent: 'flex-start' }}
             actions={actions}
@@ -571,8 +536,8 @@ export default function AdmissionCyclesScreen() {
       <CustomBreadcrumbs
         editorOpen={
           editDialog.value ||
-          numberingDialog.value ||
-          Boolean(guardedAction) ||
+          numberingDrawer.value ||
+          Boolean(guardedAction || deleteId) ||
           Boolean(configurationMode)
         }
         busy={creating || updating || actionBusy || configurationBusy}
@@ -616,7 +581,7 @@ export default function AdmissionCyclesScreen() {
               disabled={academicYearsLoading}
               onChange={(event) => updateFilters({ academicYearId: event.target.value })}
               slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
-              sx={{ width: { xs: '100%', sm: 170 } }}
+              sx={{ width: FILTER_WIDTH }}
             >
               <MenuItem value="">All Academic Years</MenuItem>
               {academicYears.map((year) => (
@@ -640,7 +605,7 @@ export default function AdmissionCyclesScreen() {
                 })
               }
               slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
-              sx={{ width: { xs: '100%', sm: 160 } }}
+              sx={{ width: FILTER_WIDTH }}
             >
               <MenuItem value="">All Lifecycles</MenuItem>
               {Object.entries(lifecycleLabels).map(([value, label]) => (
@@ -664,7 +629,7 @@ export default function AdmissionCyclesScreen() {
                 })
               }
               slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
-              sx={{ width: { xs: '100%', sm: 220 } }}
+              sx={{ width: FILTER_WIDTH }}
             >
               <MenuItem value="">All Application Windows</MenuItem>
               {Object.entries(windowLabels).map(([value, label]) => (
@@ -698,9 +663,9 @@ export default function AdmissionCyclesScreen() {
               size="small"
               variant="outlined"
               startIcon={<Iconify icon="mdi:cog-outline" />}
-              onClick={numberingDialog.onTrue}
+              onClick={numberingDrawer.onTrue}
             >
-              Numbering Settings
+              Numbering
             </Button>
             <Button
               aria-label="Add Cycle"
@@ -734,6 +699,7 @@ export default function AdmissionCyclesScreen() {
           tableContainerProps={{ sx: { height: 1 } }}
           errorContent={isError ? <AdmissionQueryError onRetry={() => refetch()} /> : undefined}
           isLoading={isLoading || (isFetching && !data)}
+          refreshIndicator="none"
           isRefreshing={isFetching && !isLoading && Boolean(data)}
           isPagination
           isSearch
@@ -782,9 +748,9 @@ export default function AdmissionCyclesScreen() {
         />
       </Box>
 
-      {numberingDialog.value && (
-        <AdmissionNumberingDialog
-          onClose={numberingDialog.onFalse}
+      {numberingDrawer.value && (
+        <AdmissionNumberingDrawer
+          onClose={numberingDrawer.onFalse}
           canEdit={canAdd}
           academicYear={academicYears.find(
             (year) => year.id === (filters.academicYearId || currentYear?.id)
@@ -812,6 +778,14 @@ export default function AdmissionCyclesScreen() {
             ? () => openGuardedAction('publish', actionCycle)
             : undefined
         }
+        onReviseWindow={
+          guardedAction === 'publish' && actionCycle && canAdd && canEditCycle(actionCycle)
+            ? () => {
+                closeGuardedDialog();
+                openEditCycle(actionCycle);
+              }
+            : undefined
+        }
         busy={actionBusy}
         onClose={closeGuardedDialog}
         onConfirm={confirmGuardedAction}
@@ -827,6 +801,12 @@ export default function AdmissionCyclesScreen() {
         }}
         onConfirm={confirmConfiguration}
       />
+      {canDelete && deleteId && (
+        <AdmissionSettingsDeleteDialog
+          target={{ id: deleteId, kind: 'cycle' }}
+          onClose={() => setDeleteId(null)}
+        />
+      )}
     </Box>
   );
 }

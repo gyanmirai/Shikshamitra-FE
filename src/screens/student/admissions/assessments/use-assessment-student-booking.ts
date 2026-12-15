@@ -30,7 +30,9 @@ export type StudentBookingProps = {
   scopes: AssessmentScope[];
   academicYearId?: string;
   initialSession?: AssessmentSession | null;
+  createdSession?: AssessmentSession;
   canBook: boolean;
+  onCreateSession?: () => void;
   onClose: () => void;
   onBooked: () => void;
   onViewBooking?: (row: AssessmentRosterItem) => void;
@@ -43,7 +45,7 @@ export function useAssessmentStudentBooking(props: StudentBookingProps) {
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   useEffect(() => {
-    const timer = setTimeout(() => setQuery(search), 300);
+    const timer = setTimeout(() => setQuery(search.trim()), 300);
     return () => clearTimeout(timer);
   }, [search]);
   const [review, setReview] = useState<ReturnType<typeof reviewStudentBooking> | null>(null);
@@ -204,7 +206,15 @@ export function useAssessmentStudentBooking(props: StudentBookingProps) {
     },
     []
   );
-  const available = (sessions.currentData?.items ?? []).filter(
+  const listed = sessions.isError ? [] : (sessions.currentData?.items ?? []);
+  const created = page === 0 && !query ? props.createdSession : undefined;
+  const choices = created
+    ? [
+        listed.find((item) => item.id === created.id) ?? created,
+        ...listed.filter((item) => item.id !== created.id),
+      ]
+    : listed;
+  const available = choices.filter(
     (item) =>
       !item.isCancelled &&
       item.canManage !== false &&

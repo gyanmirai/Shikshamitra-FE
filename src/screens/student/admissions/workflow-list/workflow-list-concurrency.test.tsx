@@ -4,21 +4,23 @@ import type { AdmissionWorkflow } from 'src/redux/student/admissions/admission-w
 import { Provider } from 'react-redux';
 import { api } from 'src/redux/service';
 import { http, HttpResponse } from 'msw';
-import auth from 'src/redux/auth/authSlice';
+import auth, { setPermissions } from 'src/redux/auth/authSlice';
 import { mswServer } from 'src/test/mswServer';
 import { configureStore } from '@reduxjs/toolkit';
 import { shikshaMitraToast } from 'src/components/toast';
 import { it, vi, expect, afterEach, beforeEach } from 'vitest';
-import { act, waitFor, renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 
 import { useWorkflowListActions } from './use-workflow-list-actions';
+
+const push = vi.hoisted(() => vi.fn());
 
 vi.hoisted(() => {
   process.env.NEXT_PUBLIC_API_URL = 'http://localhost:5000';
 });
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push }),
 }));
 
 vi.mock('src/components/toast', () => ({
@@ -58,6 +60,37 @@ beforeEach(() => {
   store = makeStore();
 });
 
+it('offers permission-aware navigation to active offerings after a blocked archive', async () => {
+  store.dispatch(setPermissions([{ name: 'Students.Admissions.Offerings.View', isGranted: true }]));
+  const published = { ...staleWorkflow, status: 1 as const };
+  mswServer.use(
+    http.get('*/api/student/enrollment/admissions/workflows/workflow-1', () =>
+      HttpResponse.json({ data: published })
+    ),
+    http.post('*/api/student/enrollment/admissions/workflows/workflow-1/archive', () =>
+      HttpResponse.json(
+        { errorCode: 'Admissions.WorkflowInUse', data: { ActiveOfferingCount: 1 } },
+        { status: 403 }
+      )
+    )
+  );
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <Provider store={store}>{children}</Provider>
+  );
+  const { result } = renderHook(() => useWorkflowListActions(), { wrapper });
+  act(() => result.current.requestConfirmation(published, 'archive'));
+  await act(async () => result.current.confirm());
+  const options = vi.mocked(shikshaMitraToast.error).mock.lastCall?.[0];
+  expect(options?.compact).toBe(true);
+  expect(options?.alertProps).toBeTypeOf('function');
+  const action = (
+    options!.alertProps as (id: string) => { action: React.ReactElement<{ onClick: () => void }> }
+  )('toast-1').action;
+  act(() => action.props.onClick());
+  expect(push).toHaveBeenCalledWith('/student/admissions/settings/offerings?active=true');
+  expect(shikshaMitraToast.dismiss).toHaveBeenCalledWith('toast-1');
+});
+
 afterEach(() => {
   store.dispatch(api.util.resetApiState());
 });
@@ -90,36 +123,6 @@ it('passes duplicate create and clone responses to their forms without a second 
   expect(shikshaMitraToast.success).not.toHaveBeenCalled();
 });
 
-it('reloads a changed workflow and requires confirmation again before deleting', async () => {
-  const deleteStamps: string[] = [];
-  mswServer.use(
-    http.get('*/api/student/enrollment/admissions/workflows/workflow-1', () =>
-      HttpResponse.json({ data: { ...staleWorkflow, concurrencyStamp: 'fresh-stamp' } })
-    ),
-    http.delete('*/api/student/enrollment/admissions/workflows/workflow-1', ({ request }) => {
-      deleteStamps.push(new URL(request.url).searchParams.get('concurrencyStamp') ?? '');
-      return new HttpResponse(null, { status: 204 });
-    })
-  );
-
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <Provider store={store}>{children}</Provider>
-  );
-  const { result } = renderHook(() => useWorkflowListActions(), { wrapper });
-
-  act(() => result.current.requestConfirmation(staleWorkflow, 'delete'));
-  await act(async () => result.current.confirm());
-
-  expect(deleteStamps).toEqual([]);
-  expect(result.current.pendingConfirmation?.workflow.concurrencyStamp).toBe('fresh-stamp');
-  expect(result.current.confirmationNotice).toContain('latest version is now loaded');
-
-  await act(async () => result.current.confirm());
-
-  await waitFor(() => expect(result.current.pendingConfirmation).toBeNull());
-  expect(deleteStamps).toEqual(['fresh-stamp']);
-});
-
 it('rechecks the archived version before reopening that same record with its current stamp', async () => {
   const archived = { ...staleWorkflow, status: 2 as const };
   const reopenStamps: string[] = [];
@@ -149,32 +152,54 @@ it('rechecks the archived version before reopening that same record with its cur
   expect(result.current.pendingConfirmation).toBeNull();
 });
 
-it.each([1, 13])('retains the archive confirmation with the exact active offering count (%i), then allows retry', async (count) => {
-  const published = { ...staleWorkflow, status: 1 as const };
-  let blocked = true;
-  let calls = 0;
-  mswServer.use(
-    http.get('*/api/student/enrollment/admissions/workflows/workflow-1', () =>
-      HttpResponse.json({ data: published })),
-    http.post('*/api/student/enrollment/admissions/workflows/workflow-1/archive', () => {
-      calls += 1;
-      return blocked
-        ? HttpResponse.json({ errorCode: 'Admissions.WorkflowInUse', detail: 'One or more business rules were violated.', data: { ActiveOfferingCount: count } }, { status: 403 })
-        : HttpResponse.json({ data: { ...published, status: 2 } });
-    })
-  );
-  const wrapper = ({ children }: { children: ReactNode }) => <Provider store={store}>{children}</Provider>;
-  const { result } = renderHook(() => useWorkflowListActions(), { wrapper });
-  act(() => result.current.requestConfirmation(published, 'archive'));
-  await act(async () => { await Promise.all([result.current.confirm(), result.current.confirm()]); });
-  expect(calls).toBe(1);
-  expect(result.current.pendingConfirmation?.workflow.status).toBe(1);
-  expect(result.current.confirmationNotice).toContain(`${count} active admission offering${count === 1 ? '.' : 's.'}`);
-  expect(shikshaMitraToast.error).not.toHaveBeenCalled();
-  expect(shikshaMitraToast.success).not.toHaveBeenCalled();
-  blocked = false;
-  await act(async () => result.current.confirm());
-  expect(result.current.pendingConfirmation).toBeNull();
-  expect(result.current.confirmationNotice).toBeNull();
-  expect(shikshaMitraToast.success).toHaveBeenCalledWith({ message: 'Workflow archived' });
-});
+it.each([1, 13])(
+  'shows the active offering count (%i) in a toast and allows a new archive attempt',
+  async (count) => {
+    const published = { ...staleWorkflow, status: 1 as const };
+    let blocked = true;
+    let calls = 0;
+    mswServer.use(
+      http.get('*/api/student/enrollment/admissions/workflows/workflow-1', () =>
+        HttpResponse.json({ data: published })
+      ),
+      http.post('*/api/student/enrollment/admissions/workflows/workflow-1/archive', () => {
+        calls += 1;
+        return blocked
+          ? HttpResponse.json(
+              {
+                errorCode: 'Admissions.WorkflowInUse',
+                detail: 'One or more business rules were violated.',
+                data: { ActiveOfferingCount: count },
+              },
+              { status: 403 }
+            )
+          : HttpResponse.json({ data: { ...published, status: 2 } });
+      })
+    );
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <Provider store={store}>{children}</Provider>
+    );
+    const { result } = renderHook(() => useWorkflowListActions(), { wrapper });
+    act(() => result.current.requestConfirmation(published, 'archive'));
+    await act(async () => {
+      await Promise.all([result.current.confirm(), result.current.confirm()]);
+    });
+    expect(calls).toBe(1);
+    expect(result.current.pendingConfirmation).toBeNull();
+    expect(result.current.confirmationNotice).toBeNull();
+    expect(shikshaMitraToast.error).toHaveBeenCalledExactlyOnceWith({
+      compact: true,
+      message:
+        count === 1
+          ? '1 active offering uses this workflow. Deactivate it or change its workflow before archiving.'
+          : `${count} active offerings use this workflow. Deactivate them or change their workflow before archiving.`,
+    });
+    expect(shikshaMitraToast.success).not.toHaveBeenCalled();
+    blocked = false;
+    act(() => result.current.requestConfirmation(published, 'archive'));
+    await act(async () => result.current.confirm());
+    expect(result.current.pendingConfirmation).toBeNull();
+    expect(result.current.confirmationNotice).toBeNull();
+    expect(shikshaMitraToast.success).toHaveBeenCalledWith({ message: 'Workflow archived' });
+  }
+);

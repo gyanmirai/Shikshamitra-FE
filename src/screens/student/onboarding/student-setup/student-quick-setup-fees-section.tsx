@@ -32,7 +32,7 @@ export default function StudentQuickSetupFeesSection({
     <StudentQuickSetupSection
       title="Fees"
       icon="mdi:receipt-text-outline"
-      help="Fee assignment and payment are optional for activation. Review fees and receipts here."
+      help="Fee assignment and payment can be completed after activation. Review fees and receipts here."
       expanded={opened}
       onExpandedChange={setOpened}
       disabled={disabled}
@@ -55,11 +55,7 @@ export default function StudentQuickSetupFeesSection({
               </Label>
             )}
             <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-              {state.hasError
-                ? 'Review fees'
-                : state.collectionDeferred
-                  ? 'Collection deferred from Admissions'
-                  : state.structureName || 'Not assigned'}
+              {state.hasError ? 'Review fees' : state.structureName || 'Not assigned'}
             </Typography>
           </Stack>
         )

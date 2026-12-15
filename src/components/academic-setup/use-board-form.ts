@@ -4,6 +4,7 @@ import { BoardEnum } from 'src/enums/board';
 import { useBoolean } from 'src/hooks/use-boolean';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { dateFormat, dateConvertor } from 'src/utils/dateConvertor';
+import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useAddBoardMutation, useUpdateBoardMutation } from 'src/redux/board/boardApi';
 
 import { getBoardValidationSchema } from './board-form-model';
@@ -11,7 +12,7 @@ import { parseAcademicYearDateForPicker } from './academic-year-date-utils';
 
 import type { BoardFormProps, BoardFormValues } from './board-form-model';
 
-export const useBoardForm = (props: BoardFormProps) => {
+export const useBoardForm = (props: BoardFormProps, onBoardInUse: () => void) => {
   const confirm = useBoolean();
   const [addBoard, { isLoading }] = useQueryAndMutation({
     type: 'mutation',
@@ -55,8 +56,13 @@ export const useBoardForm = (props: BoardFormProps) => {
       if (editData) await updateBoard({ id: editData.id, body }).unwrap();
       else await addBoard(body).unwrap();
       handleClose();
-    } catch {
+    } catch (error) {
       confirm.onFalse();
+      if (
+        parseApiProblemDetail(error).errorCode === 'ShikshaMitra.TenantSettings:EducationBoardInUse'
+      ) {
+        onBoardInUse();
+      }
     }
   };
   return { formik, confirm, yearStart, yearEnd, onSubmit, saving: isLoading || isUpdateLoading };

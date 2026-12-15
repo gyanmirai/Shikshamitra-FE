@@ -54,6 +54,7 @@ describe('Policy version-history cards', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Changes' }));
       expect(screen.queryByRole('table')).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Saved version details' }));
+      expect(screen.getByRole('region', { name: 'Saved version details' })).toBeVisible();
       expect(screen.getByText('Saved historical name')).toBeVisible();
       expect(screen.getByText('Unchanged historical description')).toBeVisible();
       expect(screen.queryByText('internal-concurrency-value')).not.toBeInTheDocument();

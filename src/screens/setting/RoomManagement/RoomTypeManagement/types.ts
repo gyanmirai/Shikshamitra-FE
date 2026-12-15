@@ -1,5 +1,1 @@
-export interface IRoomType {
-  id: number;
-  roomTypeName: string;
-  shortName: string;
-}
+export type { RoomTypeRecord as IRoomType } from 'src/redux/InstituteSetup/RoomTypeApi/roomTypeApi';

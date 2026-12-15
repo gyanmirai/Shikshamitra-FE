@@ -5,8 +5,8 @@ Generate PDFs using backend `ReceiptDocumentModel_Tests` with `RECEIPT_E2E_PDF_D
 set to the wrapper's `output/pdf/classic-receipts-qa` folder; `RECEIPT_QA_DIRECTORY` overrides the served folder.
 
 This fixture uses production receipt-history and refund PDF dialogs with synthetic API data and no financial writes.
-In the in-app browser, check Fee, Provisional fee, Charge, Combined, Refund and Provisional refund, canvas rendering,
-download filenames, retry, close/reopen, fit width and narrow screens. Backend tests own persisted evidence,
+In the in-app browser, check Fee, Provisional fee, Charge, Combined, Multi-page fee, Refund and Provisional refund.
+Verify canvas rendering, Print, download filenames, retry, close/reopen, zoom and narrow screens. Backend tests own persisted evidence,
 school identity, scope and payout state correctness. `RECEIPT_VITE_CACHE` overrides the temporary Vite cache location.
 
 Run automated desktop and phone checks with:
@@ -15,4 +15,4 @@ Run automated desktop and phone checks with:
 node node_modules/@playwright/test/cli.js test --config e2e/finance/classic-receipts.config.ts
 ```
 
-The seven cases cover all six document choices, pagination controls, zoom/fit, download filenames, close and phone overflow.
+The eight cases cover the receipt variants, page navigation, zoom, print availability, download filenames, close, and phone overflow.

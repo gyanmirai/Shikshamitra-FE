@@ -25,7 +25,12 @@ const store = configureStore({
   reducer: {
     auth: () => ({ permissions: permissions.map((name) => ({ name, isGranted: true })) }),
     globalState: () => ({
-      currentYear: { id: 'synthetic-year', startDate: '2026-06-01', endDate: '2027-05-31' },
+      currentYear: {
+        id: 'synthetic-year',
+        name: '2026-2027',
+        startDate: '2026-06-01',
+        endDate: '2027-05-31',
+      },
     }),
   },
 });

@@ -2,12 +2,14 @@
 
 import type { RootState } from 'src/redux/store';
 
-import React, { useState } from 'react';
 import { LoadingButton } from '@mui/lab';
-import { Add } from '@mui/icons-material';
 import { useSelector } from 'react-redux';
-import { Box, Card, Button } from '@mui/material';
+import { Box, Button } from '@mui/material';
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
+import { calendarModuleType } from 'src/redux/tagTypes';
+import { useState, useEffect, useCallback } from 'react';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { useConfirmWithUndo } from 'src/hooks/useConfirmWithUndo';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
@@ -20,24 +22,65 @@ import {
 
 import GroupForm from './Components/GroupForm';
 import GroupTable from './Components/GroupTable';
-// View-only dialog component for rich read presentation of a group's data
-import GroupViewDialog from './Components/GroupViewDialog';
+import GroupDetailsDrawer from './Components/GroupDetailsDrawer';
 
 import type { IGroup } from './Components/type';
 
-const GroupManagement = () => {
-  const { currentYear } = useSelector((state: RootState) => state.globalState);
+type GroupManagementProps = {
+  moduleLink: { name: string; href: string };
+  groupManagementPath: string;
+};
 
-  const {
-    data: groupData,
-    isLoading: isLoadingGroups,
-    isFetching: isFetchingGroups,
-    refetch,
-  } = useQueryAndMutation({
+const DEFAULT_LIST_PAGE = { page: 0, pageSize: 10, search: '' };
+
+const GroupManagement = ({ moduleLink, groupManagementPath }: GroupManagementProps) => {
+  const { currentYear } = useSelector((state: RootState) => state.globalState);
+  const academicYearId = currentYear?.id;
+  const [paging, setPaging] = useState({ academicYearId, ...DEFAULT_LIST_PAGE });
+
+  const firstPageParams = {
+    academicYearId,
+    includeDetails: true,
+    maxResultCount: DEFAULT_LIST_PAGE.pageSize,
+  };
+  const firstPage = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetGroupsQuery,
-    params: { academicYearId: currentYear?.id, includeDetails: true },
+    params: firstPageParams,
+    options: { skip: !academicYearId, refetchOnFocus: true },
+    popupConfig: { error: false },
   });
+  const firstPageData = firstPage.currentData;
+  // Use column criteria only when the first response contains the entire group list.
+  const isServerPaged = Boolean(
+    firstPageData && firstPageData.totalCount > firstPageData.items.length
+  );
+  const { page, pageSize, search } =
+    isServerPaged && paging.academicYearId === academicYearId ? paging : DEFAULT_LIST_PAGE;
+  const useFirstPage = page === 0 && pageSize === DEFAULT_LIST_PAGE.pageSize && !search;
+  const selectedPageParams = {
+    ...firstPageParams,
+    maxResultCount: pageSize,
+    skipCount: page * pageSize,
+    filter: search || undefined,
+  };
+  const selectedPage = useQueryAndMutation({
+    type: 'query',
+    currentQueryAndMutation: useGetGroupsQuery,
+    params: selectedPageParams,
+    options: { skip: !academicYearId || useFirstPage, refetchOnFocus: true },
+    popupConfig: { error: false },
+  });
+  const list = useFirstPage ? firstPage : selectedPage;
+  const groupData = list.currentData;
+  const totalCount = groupData?.totalCount ?? list.data?.totalCount ?? firstPageData?.totalCount;
+  const lastPage = Math.max(0, Math.ceil((totalCount ?? 0) / pageSize) - 1);
+
+  useEffect(() => {
+    if (groupData && page > lastPage) {
+      setPaging({ academicYearId, page: lastPage, pageSize, search });
+    }
+  }, [academicYearId, groupData, lastPage, page, pageSize, search]);
 
   const [deleteGroup, { isLoading: isDeleteLoading }] = useQueryAndMutation({
     type: 'mutation',
@@ -46,12 +89,27 @@ const GroupManagement = () => {
 
   const [open, setOpen] = useState(false); // controls form (add/edit) visibility
   const [editingGroup, setEditingGroup] = useState<IGroup | null>(null);
-  const [viewingGroup, setViewingGroup] = useState<IGroup | null>(null); // controls view dialog
+  const [viewingGroup, setViewingGroup] = useState<IGroup | null>(null);
   const [selectedGroup, setSelectedGroup] = useState<IGroup | null>(null);
   const confirm_dialog = useBoolean();
   const { confirmWithUndo } = useConfirmWithUndo();
 
-  const handleCloseDialog = () => {
+  const handleAddGroup = useCallback(() => setOpen(true), []);
+  const handleViewGroup = useCallback((group: IGroup) => setViewingGroup(group), []);
+  const handleEditGroup = useCallback((group: IGroup) => {
+    setEditingGroup(group);
+    setOpen(true);
+  }, []);
+  const openDeleteConfirmation = confirm_dialog.onTrue;
+  const handleDeleteGroup = useCallback(
+    (group: IGroup) => {
+      setSelectedGroup(group);
+      openDeleteConfirmation();
+    },
+    [openDeleteConfirmation]
+  );
+
+  const handleCloseForm = () => {
     setOpen(false);
     setEditingGroup(null);
   };
@@ -61,97 +119,64 @@ const GroupManagement = () => {
   };
 
   return (
-    <Box height="100%" display="flex" flexDirection="column">
-      {open ? (
-        <CustomBreadcrumbs
-          heading={editingGroup ? 'Update Group' : 'Add Group'}
-          description={
-            editingGroup
-              ? 'Update this calendar group with revised details, members, or settings. Efficiently manage group information and access.'
-              : 'Create or update calendar groups with important details, members, and settings. Share and manage group access efficiently.'
-          }
-          links={[
-            { name: 'Calendar', href: '/calendar/dashboard' },
-            {
-              name: 'Group Management',
-              href: '/calendar/group-management',
-              onClick(e) {
-                setOpen(false);
-                setEditingGroup(null);
-              },
-            },
-            { name: editingGroup ? 'Update Group' : 'Add Group' },
-          ]}
-          sx={{ px: 1 }}
-          isBack
-          onBack={() => {
-            handleCloseDialog();
-          }}
-        />
-      ) : viewingGroup ? (
-        <CustomBreadcrumbs
-          heading="Group Details"
-          description="Detailed view of the selected calendar group including boards, mediums, classes, divisions, roles and audience breakdown."
-          links={[
-            { name: 'Calendar', href: '/calendar/dashboard' },
-            {
-              name: 'Group Management',
-              href: '/calendar/group-management',
-              onClick: handleCloseView,
-            },
-            { name: viewingGroup.name || 'Group Details' },
-          ]}
-          sx={{ px: 1 }}
-          isBack
-          onBack={handleCloseView}
-        />
-      ) : (
-        <CustomBreadcrumbs
+    <Box sx={{ height: 1, minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+      <CustomBreadcrumbs
           heading="Group Management"
-          description="View and manage all calendar groups, including group details, members, and access settings. Add new groups, update existing ones, or remove them as needed."
-          links={[{ name: 'Calendar', href: '/calendar/dashboard' }, { name: 'Group Management' }]}
-          sx={{ px: 1 }}
+          description="Manage audience groups and their members."
+          links={[moduleLink, { name: 'Group Management', href: groupManagementPath }]}
+          sx={{ px: 1, flexShrink: 0 }}
           action={
             <Button
+              type="button"
               size="small"
-              startIcon={<Add />}
+              startIcon={<Iconify icon={GlobalIcons.addIcon} />}
               variant="contained"
-              onClick={() => setOpen(true)}
-              sx={{ px: '32px' }}
+              color="inherit"
+              disabled={!academicYearId}
+              onClick={handleAddGroup}
             >
-              Group
+              Add group
             </Button>
           }
-        />
+      />
+
+      <GroupTable
+          key={`${academicYearId}:${isServerPaged}`}
+          data={groupData?.items || []}
+          isLoading={list.isFetching && !groupData}
+          isRefreshing={list.isFetching && Boolean(groupData)}
+          error={list.error}
+          onRetry={list.refetch}
+          onEdit={handleEditGroup}
+          onDelete={handleDeleteGroup}
+          onView={handleViewGroup}
+          onAdd={academicYearId ? handleAddGroup : undefined}
+          serverPagination={
+            isServerPaged
+              ? {
+                  page: Math.min(page, lastPage),
+                  rowsPerPage: pageSize,
+                  totalCount,
+                  defaultSearchTerm: search,
+                  onServerPagination: (nextPage, nextPageSize) =>
+                    setPaging({ academicYearId, page: nextPage - 1, pageSize: nextPageSize, search }),
+                  onServerSearch: (term) => {
+                    const nextSearch = term.trim();
+                    if (nextSearch !== search) {
+                      setPaging({ academicYearId, page: 0, pageSize, search: nextSearch });
+                    }
+                  },
+                }
+              : undefined
+          }
+      />
+
+      {viewingGroup && (
+        <GroupDetailsDrawer key={viewingGroup.id} group={viewingGroup} onClose={handleCloseView} />
       )}
 
-      {open ? (
-        <Card sx={{ height: '100%', boxShadow: 'var(--shadows-4)' }}>
-          <GroupForm
-            initialValues={editingGroup}
-            isEdit={!!editingGroup}
-            onClose={handleCloseDialog}
-          />
-        </Card>
-      ) : viewingGroup ? (
-        <GroupViewDialog open={!!viewingGroup} group={viewingGroup} onClose={handleCloseView} />
-      ) : (
-        <GroupTable
-          data={groupData?.items || []}
-          isLoading={isLoadingGroups || isFetchingGroups}
-          onEdit={(group) => {
-            setEditingGroup(group);
-            setOpen(true);
-          }}
-          onDelete={(row) => {
-            setSelectedGroup(row as IGroup);
-            confirm_dialog.onTrue();
-          }}
-          onView={(row) => {
-            setViewingGroup(row as IGroup);
-          }}
-          setOpen={setOpen}
-        />
+      {open && (
+        <GroupForm initialValues={editingGroup} isEdit={!!editingGroup} onClose={handleCloseForm} />
       )}
 
       <ConfirmDialog
@@ -181,19 +206,21 @@ const GroupManagement = () => {
                   dispatchFn(
                     groupManagementApi.util.updateQueryData(
                       'getGroups',
-                      { academicYearId: currentYear?.id, includeDetails: true },
-                      (draft: any) => {
-                        const index = draft?.items?.findIndex(
-                          (item: any) => item.id === selectedGroup?.id
+                      useFirstPage ? firstPageParams : selectedPageParams,
+                      (draft) => {
+                        const index = draft.items.findIndex(
+                          (item: IGroup) => item.id === selectedGroup?.id
                         );
                         setDeleteIndex(index);
-                        if (index !== -1 && draft) {
+                        if (index >= 0) {
                           draft.items.splice(index, 1);
+                          draft.totalCount -= 1;
                         }
                       }
                     )
                   ),
-                onUndoRestore: (dispatchFn, index) => refetch(),
+                onUndoRestore: (dispatchFn) =>
+                  dispatchFn(groupManagementApi.util.invalidateTags([calendarModuleType.groups])),
                 onCommit: () => deleteGroup(selectedGroup?.id || ''),
               });
               confirm_dialog.onFalse();
@@ -208,9 +235,3 @@ const GroupManagement = () => {
   );
 };
 export default GroupManagement;
-
-// View Feature Notes:
-// - Triggered via ThreeDotsActions handleViewClick in GroupTable.
-// - Sets viewingGroup which switches layout to breadcrumb + GroupViewDialog.
-// - GroupViewDialog is read-only; closing resets viewingGroup to null and returns to table.
-// - Add/Edit flow is unaffected; view state is mutually exclusive with form state.

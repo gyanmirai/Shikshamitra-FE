@@ -1,18 +1,17 @@
 'use client';
 
-import type { Theme } from '@mui/material/styles';
 import type { StudentOnboardingCase } from 'src/redux/student/onboarding/student-onboarding-types';
 
 import { ValidationError } from 'yup';
-import { visuallyHidden } from '@mui/utils';
 import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useRef, useState, useEffect } from 'react';
 import { Scrollbar } from 'src/components/scrollbar';
 import { shikshaMitraToast } from 'src/components/toast';
+import { Box, Stack, Button, Skeleton, Typography } from '@mui/material';
 import { LoadingButton } from 'src/components/loading-button';
 import { StudentFeedback } from 'src/components/student-feedback';
-import { Box, Stack, Button, Skeleton, Typography, buttonClasses } from '@mui/material';
 import {
   useActivateStudentOnboardingMutation,
   useLazyGetStudentOnboardingCaseQuery,
@@ -26,14 +25,18 @@ import StudentOnboardingFees from './student-onboarding-fees';
 import { mapOnboardingCaseToItem } from './student-onboarding-model';
 import StudentQuickSetupSection from './student-quick-setup-section';
 import { runStudentQuickSetupSave } from './student-quick-setup-save';
-import StudentPhotoAvatar from '../../components/student-photo-avatar';
 import StudentQuickSetupAcademic from './student-quick-setup-academic';
+import StudentIdentityCard from '../../components/student-identity-card';
 import StudentQuickSetupFeesSection from './student-quick-setup-fees-section';
 import { useStudentQuickSetupAcademic } from './use-student-quick-setup-academic';
 import StudentOnboardingPortalAccounts from './student-onboarding-portal-accounts';
 import StudentOnboardingWorkflowDocuments from './student-onboarding-workflow-documents';
-import { getOnboardingMessage, getOnboardingErrorMessage } from './student-onboarding-messages';
 import { studentSetupStatusMeta, getStudentSetupStatusDisplayLabel } from './student-setup-summary';
+import {
+  getOnboardingMessage,
+  getOnboardingErrorMessage,
+  getOnboardingDivisionFullWarning,
+} from './student-onboarding-messages';
 
 import type { StudentSetupView } from './student-setup-view';
 import type { StudentOnboardingItem } from './student-onboarding-model';
@@ -68,21 +71,16 @@ const sectionId = (view?: StudentSetupView | null) =>
       ? 'quick-setup-login'
       : 'quick-setup-academic';
 
+const inactiveDocumentStageNotices = new Set([
+  'This document verification stage is read-only.',
+  'Documents can be prepared now. Continue admission from the current journey stage.',
+]);
+
 const setupActionStatus = {
   later: 'Saving student setup',
   activate: 'Saving and activating student',
   send: 'Sending login details',
   refresh: 'Checking setup completion',
-};
-
-const setupActionLoadingProps = {
-  loadingIndicator: <Skeleton aria-hidden variant="rounded" sx={{ width: 1, height: 1 }} />,
-  sx: (theme: Theme) => ({
-    [`& .${buttonClasses.loadingIndicator}`]: {
-      inset: theme.spacing(0.5, 1),
-      transform: 'none',
-    },
-  }),
 };
 
 export default function StudentQuickSetupPage({
@@ -160,32 +158,39 @@ export default function StudentQuickSetupPage({
   const summaryOptions = { skip: !current || editor.permissionDenied || editor.readError };
   // These subscriptions share the existing child queries and RTK Query cache keys.
   const loginSummary = useGetStudentOnboardingCredentialsQuery(student.id, summaryOptions);
+  const sentLoginCount =
+    loginSummary.currentData?.recipients.filter(
+      (recipient) => recipient.delivery?.status === 'Sent'
+    ).length ?? 0;
   const documentSummary = useGetStudentOnboardingWorkflowDocumentsQuery(student.id, summaryOptions);
-  const emailCount = new Set(
-    loginSummary.currentData?.recipients
-      .map((recipient) => recipient.email?.trim().toLowerCase())
-      .filter(Boolean)
-  ).size;
-  const acceptedDocuments = documentSummary.currentData
-    ?.flatMap((stage) => stage.requirements)
-    .filter((requirement) => requirement.status === 'accepted').length;
-  const pendingDocuments =
-    documentSummary.currentData
-      ?.flatMap((stage) => stage.requirements)
-      .filter(
-        (requirement) =>
-          requirement.isRequired &&
-          !['accepted', 'waived', 'notRequired'].includes(requirement.status)
-      ).length ?? 0;
+  const documentRequirements =
+    documentSummary.currentData?.flatMap((stage) => stage.requirements) ?? [];
+  const pendingDocuments = documentRequirements.filter(
+    ({ isRequired, status: documentStatus }) =>
+      isRequired && !['accepted', 'waived', 'notRequired'].includes(documentStatus)
+  ).length;
+  const pendingOriginals = cancelled
+    ? []
+    : documentRequirements.filter(
+        (requirement) => requirement.physicalOriginalRequired && !requirement.physicalOriginalCheckedAt
+      );
+  const hasSeparateOriginalChecks = pendingOriginals.some(
+    ({ collectionMode }) => collectionMode === 'upload' || collectionMode === 'either'
+  );
+  // The admissions API includes lifecycle notices alongside actual blockers on inactive stages.
   const documentsNeedAttention =
     pendingDocuments > 0 ||
+    documentRequirements.some((requirement) => requirement.blockers.length > 0) ||
     Boolean(
-      documentSummary.currentData?.some(
-        (stage) =>
-          stage.blockers?.length ||
-          stage.requirements.some((requirement) => requirement.blockers?.length)
+      documentSummary.currentData?.some(({ blockers, isActive }) =>
+        blockers.some((blocker) => isActive || !inactiveDocumentStageNotices.has(blocker))
       )
     );
+  const resolvedDocumentLabel = documentRequirements.some(({ status: value }) => value === 'waived')
+    ? 'Resolved'
+    : documentRequirements.some(({ status: value }) => value === 'accepted')
+      ? 'Approved'
+      : undefined;
 
   useEffect(() => {
     setLoginOpen(initialSection === 'credentials');
@@ -249,6 +254,7 @@ export default function StudentQuickSetupPage({
       busy ||
       !canManage ||
       editor.readError ||
+      editor.grFormatError ||
       scopeChanged ||
       !current ||
       cancelled ||
@@ -335,6 +341,21 @@ export default function StudentQuickSetupPage({
         });
       }
     } catch (error) {
+      const divisionWarning = getOnboardingDivisionFullWarning(error);
+      if (divisionWarning) {
+        shikshaMitraToast.warning({ message: divisionWarning });
+        editor.placements.refetch();
+        window.requestAnimationFrame(() => {
+          const section = bodyRef.current?.querySelector<HTMLElement>('#quick-setup-academic');
+          section?.scrollIntoView({ block: 'nearest' });
+          section
+            ?.querySelector<HTMLElement>(
+              '[aria-label="Edit Class & Numbers"], [aria-label="Division"]:not([aria-disabled="true"])'
+            )
+            ?.focus();
+        });
+        return;
+      }
       if (!(error instanceof ValidationError) && documentsNeedAttention) {
         setDocumentsOpen(true);
         window.requestAnimationFrame(() => {
@@ -467,109 +488,56 @@ export default function StudentQuickSetupPage({
         gap: 1,
       }}
     >
-      <Stack
-        component="header"
-        direction="row"
-        alignItems="center"
-        spacing={1}
-        useFlexGap
-        sx={{
-          p: 1.5,
-          display: 'grid',
-          gridTemplateColumns: { xs: '40px minmax(0, 1fr)', sm: '40px minmax(0, 1fr) auto' },
-          gap: 1,
-          bgcolor: 'background.paper',
-          border: 1,
-          borderColor: 'divider',
-          borderRadius: 2,
-          flexShrink: 0,
-        }}
-      >
-        <StudentPhotoAvatar
-          studentId={editor.permissionDenied ? undefined : activeStudent.studentId}
-          alt={activeStudent.studentName}
-          variant="rounded"
-          sx={{ bgcolor: 'action.selected', color: 'text.secondary' }}
-        >
-          {editor.permissionDenied
-            ? '—'
-            : activeStudent.studentName
-                .trim()
-                .split(/\s+/)
-                .slice(0, 2)
-                .map((name) => name.charAt(0))
-                .join('')}
-        </StudentPhotoAvatar>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography
-            ref={titleRef}
-            tabIndex={-1}
-            id="student-quick-setup-title"
-            component="h2"
-            variant="h6"
-            sx={{ overflowWrap: 'anywhere' }}
-          >
-            {editor.permissionDenied ? 'Student Setup' : activeStudent.studentName}
-          </Typography>
-          <Typography
-            variant="caption"
-            color="text.secondary"
-            sx={{ display: 'block', overflowWrap: 'anywhere' }}
-          >
-            {!editor.permissionDenied &&
-              [
+      <StudentIdentityCard
+        name={editor.permissionDenied ? 'Student Setup' : activeStudent.studentName}
+        studentId={editor.permissionDenied ? undefined : activeStudent.studentId}
+        avatarFallback={editor.permissionDenied ? '—' : undefined}
+        titleId="student-quick-setup-title"
+        titleRef={titleRef}
+        metadata={
+          editor.permissionDenied
+            ? undefined
+            : [
                 activeStudent.applicationNumber,
                 current?.academicYearName,
                 activeStudent.boardName,
                 activeStudent.mediumName,
               ]
                 .filter(Boolean)
-                .join(' · ')}
-          </Typography>
-        </Box>
-        {!editor.permissionDenied && (
-          <Stack
-            direction="row"
-            alignItems="center"
-            justifyContent="flex-end"
-            spacing={1}
-            useFlexGap
-            flexWrap="wrap"
-            sx={{
-              minWidth: 0,
-              gridColumn: { xs: '1 / -1', sm: 'auto' },
-              justifyContent: { xs: 'flex-start', sm: 'flex-end' },
-            }}
-          >
-            <Label color={status.color}>{status.label}</Label>
-            {enrolled && (
-              <Label color={onboardingStatus.color}>
-                {getStudentSetupStatusDisplayLabel(activeStudent.status)}
-              </Label>
-            )}
-            {enrolled && !cancelled && current?.status !== 4 && canManage && (
-              <LoadingButton
-                {...setupActionLoadingProps}
+                .join(' · ')
+        }
+        actions={
+          !editor.permissionDenied && (
+            <>
+              <Label color={status.color}>{status.label}</Label>
+              {enrolled && (
+                <Label color={onboardingStatus.color}>
+                  {getStudentSetupStatusDisplayLabel(activeStudent.status)}
+                </Label>
+              )}
+              {enrolled && !cancelled && current?.status !== 4 && canManage && (
+                <LoadingButton
+                  size="small"
+                  variant="outlined"
+                  loading={saving === 'refresh'}
+                  disabled={busy || editor.loading || editor.readError || scopeChanged}
+                  onClick={checkCompletion}
+                >
+                  Check completion
+                </LoadingButton>
+              )}
+              <Button
                 size="small"
                 variant="outlined"
-                loading={saving === 'refresh'}
-                disabled={busy || editor.loading || editor.readError || scopeChanged}
-                onClick={checkCompletion}
+                onClick={onShowDetails}
+                disabled={busy || editor.loading || editor.readError}
               >
-                Check completion
-              </LoadingButton>
-            )}
-            <Button
-              size="small"
-              variant="outlined"
-              onClick={onShowDetails}
-              disabled={busy || editor.loading || editor.readError}
-            >
-              Details & History
-            </Button>
-          </Stack>
-        )}
-      </Stack>
+                Details & History
+              </Button>
+            </>
+          )
+        }
+      />
       <Scrollbar ref={bodyRef} sx={{ flex: 1, minHeight: 0 }}>
         <Stack spacing={1.5}>
           {editor.permissionDenied ? (
@@ -621,7 +589,7 @@ export default function StudentQuickSetupPage({
                     flexDirection: 'column',
                   }}
                 >
-                  <StudentQuickSetupAcademic editor={editor} compact overview />
+                  <StudentQuickSetupAcademic editor={editor} overview />
                 </Box>
                 <Box
                   id="quick-setup-login"
@@ -652,43 +620,39 @@ export default function StudentQuickSetupPage({
                   <StudentQuickSetupSection
                     title="App Login"
                     icon="mdi:account-key-outline"
-                    help="Select who should receive login details when the student is activated."
+                    help="Review recipient access and manage login email delivery."
                     expanded={loginOpen}
                     onExpandedChange={setLoginOpen}
                     disabled={busy || editor.readError || scopeChanged}
-                    summary={
-                      !loginSummary.currentData && !loginSummary.isError ? (
-                        <Skeleton width={160} />
-                      ) : (
-                        <Stack
-                          direction="row"
-                          spacing={1}
-                          alignItems="center"
-                          justifyContent="flex-end"
-                          useFlexGap
-                          flexWrap="wrap"
+                    action={
+                      loginOpen && (
+                        <Button
+                          type="button"
+                          size="small"
+                          variant="outlined"
+                          color="inherit"
+                          aria-label="Refresh App Login"
+                          startIcon={<Iconify icon={GlobalIcons.refresh} width={16} />}
+                          disabled={
+                            busy || editor.readError || scopeChanged || loginSummary.isFetching
+                          }
+                          onClick={() => portalAccountsRef.current?.refresh()}
+                          sx={{ flexShrink: 0 }}
                         >
-                          <Typography
-                            variant="body2"
-                            color={
-                              loginSummary.isError
-                                ? 'error.main'
-                                : emailCount
-                                  ? 'success.main'
-                                  : 'text.secondary'
-                            }
-                          >
-                            {loginSummary.isError
-                              ? 'Login details unavailable'
-                              : emailCount
-                                ? `${emailCount} email ${emailCount === 1 ? 'address' : 'addresses'} saved`
-                                : 'No email saved'}
-                          </Typography>
-                          {credentialSelection.selectedCount > 0 && (
-                            <Label>{credentialSelection.selectedCount} selected</Label>
-                          )}
-                        </Stack>
+                          Refresh
+                        </Button>
                       )
+                    }
+                    summary={
+                      loginSummary.isError ? (
+                        <Label color="error">Login details unavailable</Label>
+                      ) : credentialSelection.selectedCount > 0 ? (
+                        <Label>{credentialSelection.selectedCount} selected</Label>
+                      ) : sentLoginCount > 0 ? (
+                        <Label color="success">
+                          {sentLoginCount} {sentLoginCount === 1 ? 'login sent' : 'logins sent'}
+                        </Label>
+                      ) : undefined
                     }
                   >
                     <StudentOnboardingPortalAccounts
@@ -750,45 +714,40 @@ export default function StudentQuickSetupPage({
                 sectionId="quick-setup-documents"
                 title="Admission & Documents"
                 icon="mdi:file-document-check-outline"
-                help="View admission approval and the required documents."
+                help="Verify required evidence before activation. Review document requirements and results here."
                 expanded={documentsOpen}
                 onExpandedChange={setDocumentsOpen}
                 disabled={busy || editor.readError || scopeChanged}
                 summary={
-                  <Stack
-                    direction="row"
-                    spacing={1}
-                    alignItems="center"
-                    justifyContent="flex-end"
-                    useFlexGap
-                    flexWrap="wrap"
-                  >
-                    {current ? (
-                      <Label color={current.admissionConfirmed === true ? 'success' : 'warning'}>
-                        {current.admissionConfirmed === true
-                          ? 'Admission approved'
-                          : current.admissionConfirmed === false
-                            ? 'Admission pending'
-                            : 'Admission unavailable'}
-                      </Label>
-                    ) : (
-                      <Skeleton width={120} height={24} aria-label="Loading admission details" />
-                    )}
-                    <Typography
-                      variant="body2"
-                      color={documentsNeedAttention ? 'warning.main' : 'text.secondary'}
-                    >
-                      {documentSummary.isError
-                        ? 'Documents unavailable'
-                        : documentsNeedAttention
-                          ? pendingDocuments
+                  documentSummary.isError ? (
+                    <Label color="error">Documents unavailable</Label>
+                  ) : !documentSummary.currentData ? (
+                    <Skeleton width={120} height={24} aria-label="Loading documents" />
+                  ) : (
+                    <Stack direction="row" spacing={0.75} useFlexGap flexWrap="wrap">
+                      {documentsNeedAttention ? (
+                        <Label color="warning">
+                          {pendingDocuments
                             ? `${pendingDocuments} ${pendingDocuments === 1 ? 'document' : 'documents'} to review`
-                            : 'Review documents'
-                          : acceptedDocuments !== undefined
-                            ? `${acceptedDocuments} accepted ${acceptedDocuments === 1 ? 'document' : 'documents'}`
-                            : 'Loading documents…'}
-                    </Typography>
-                  </Stack>
+                            : 'Review documents'}
+                        </Label>
+                      ) : (
+                        resolvedDocumentLabel && <Label color="success">{resolvedDocumentLabel}</Label>
+                      )}
+                      {pendingOriginals.length > 0 && (
+                        <Stack spacing={0.25} alignItems="flex-end">
+                          <Label color="warning">
+                            {pendingOriginals.length} {pendingOriginals.length === 1 ? 'original' : 'originals'} pending
+                          </Label>
+                          {hasSeparateOriginalChecks && (
+                            <Typography variant="caption" color="text.secondary">
+                              Separate original checks can be completed here after activation.
+                            </Typography>
+                          )}
+                        </Stack>
+                      )}
+                    </Stack>
+                  )
                 }
               >
                 <Box
@@ -850,7 +809,6 @@ export default function StudentQuickSetupPage({
                 !editor.permissionDenied &&
                 (loginOpen || credentialSelection.selectedCount > 0) && (
                   <LoadingButton
-                    {...setupActionLoadingProps}
                     size="small"
                     variant="contained"
                     loading={saving === 'send'}
@@ -882,17 +840,18 @@ export default function StudentQuickSetupPage({
           ) : (
             <>
               <LoadingButton
-                {...setupActionLoadingProps}
                 size="small"
                 variant="outlined"
                 loading={saving === 'later'}
-                disabled={busy || editor.loading || editor.readError || scopeChanged || !current}
+                disabled={
+                  busy || editor.loading || editor.readError || Boolean(editor.grFormatError) ||
+                  scopeChanged || !current
+                }
                 onClick={() => save(false)}
               >
                 Save for Later
               </LoadingButton>
               <LoadingButton
-                {...setupActionLoadingProps}
                 size="small"
                 variant="contained"
                 loading={saving === 'activate'}
@@ -900,6 +859,7 @@ export default function StudentQuickSetupPage({
                   busy ||
                   editor.loading ||
                   editor.readError ||
+                  Boolean(editor.grFormatError) ||
                   (credentialSelection.parentSelected &&
                     (parentState.caseId !== student.id || !parentState.loaded)) ||
                   (credentialSelection.selectedCount > 0 && !credentialSelection.canSend) ||
@@ -920,7 +880,17 @@ export default function StudentQuickSetupPage({
           component="span"
           role="status"
           aria-label={saving ? setupActionStatus[saving] : undefined}
-          sx={visuallyHidden}
+          sx={{
+            position: 'absolute',
+            width: '1px',
+            height: '1px',
+            m: '-1px',
+            p: 0,
+            border: 0,
+            overflow: 'hidden',
+            whiteSpace: 'nowrap',
+            clipPath: 'inset(50%)',
+          }}
         >
           {saving ? setupActionStatus[saving] : null}
         </Box>

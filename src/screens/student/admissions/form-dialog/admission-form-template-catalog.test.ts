@@ -2,7 +2,7 @@ import type { AdmissionForm } from 'src/redux/student/admissions/admission-forms
 
 import { it, expect, describe } from 'vitest';
 
-import { admissionFormSchema, getAdmissionFormInitialValues } from './form-dialog-model';
+import { newField, admissionFormSchema, getAdmissionFormInitialValues } from './form-dialog-model';
 import {
   ADMISSION_FORM_SECTION_TEMPLATES,
   materializeAdmissionFormSectionTemplate,
@@ -11,7 +11,84 @@ import {
   cloneSchoolFormAsStarter,
   getSystemAdmissionFormTemplate,
   SYSTEM_ADMISSION_FORM_TEMPLATES,
+  getNewAdmissionFormInitialValues,
 } from './admission-form-template-catalog';
+
+it('marks template parent attestations separately from manually created lookalikes', () => {
+  const template = getSystemAdmissionFormTemplate('consent-declaration');
+  const fields = template.sections.flatMap((section) => section.fields);
+  expect(fields.find((field) => field.code === 'PHOTO_CONSENT')?.templateParentAttestation).toBe(
+    true
+  );
+  expect(fields.find((field) => field.code === 'CONSENT_NOTES')?.templateParentAttestation).toBe(
+    false
+  );
+  const manual = {
+    ...newField('section', 0, 6),
+    code: 'PHOTO_CONSENT',
+    bindingKey: 'PHOTO_CONSENT',
+  };
+  expect(manual.templateParentAttestation).toBe(false);
+});
+
+it('starts a new Inquiry with only the six core questions and a two-column grid', () => {
+  const form = getNewAdmissionFormInitialValues(0);
+  const fields = form.sections.flatMap((section) => section.fields);
+  expect(form).toMatchObject({ purpose: 0, layoutType: 0, fieldsPerRow: 2, name: '', code: '' });
+  expect(fields.map(({ bindingKey, required }) => [bindingKey, required])).toEqual([
+    ['Applicant.FirstName', true],
+    ['Applicant.LastName', false],
+    ['Guardian.FirstName', true],
+    ['Guardian.Mobile', true],
+    ['Guardian.Email', true],
+    ['Inquiry.ParentRelationship', true],
+  ]);
+});
+
+it('starts Registration with four steps, linked optional address, and optional emergency contact fields', () => {
+  const form = getNewAdmissionFormInitialValues(1);
+  expect(form).toMatchObject({ purpose: 1, layoutType: 1, fieldsPerRow: 2 });
+  expect(form.sections.map(({ stepName }) => stepName)).toEqual([
+    'Student',
+    'Family',
+    'Address',
+    'Academic history',
+  ]);
+  const [student, family, address, history] = form.sections;
+  expect(student.fields).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ bindingKey: 'Applicant.DateOfBirth', required: true }),
+      expect.objectContaining({ bindingKey: 'Applicant.Gender', required: true }),
+      expect.objectContaining({ bindingKey: 'Applicant.ProfilePhoto', required: false }),
+    ])
+  );
+  expect(
+    family.fields
+      .filter((field) => field.bindingKey?.startsWith('Emergency.'))
+      .map(({ bindingKey, fieldType, required }) => [bindingKey, fieldType, required])
+  ).toEqual([
+    ['Emergency.ContactName', 0, false],
+    ['Emergency.Relationship', 0, false],
+    ['Emergency.ContactPhone', 4, false],
+  ]);
+  expect(address.fields).toHaveLength(6);
+  expect(address.fields.every((field) => !field.required)).toBe(true);
+  const [country, state, city] = address.fields.slice(2, 5);
+  expect([country.bindingKey, state.bindingKey, city.bindingKey]).toEqual([
+    'Address.Country',
+    'Address.State',
+    'Address.City',
+  ]);
+  expect(JSON.parse(city.validationJson ?? '{}')).toMatchObject({
+    countryField: country.code,
+    stateField: state.code,
+  });
+  expect(history.fields.map((field) => field.code)).toEqual([
+    'PREVIOUS_SCHOOL',
+    'LAST_CLASS_COMPLETED',
+    'ACADEMIC_NOTES',
+  ]);
+});
 
 describe('admission form template catalogue', () => {
   it('creates the Inquiry campus question without persisting a builder instruction as help', () => {
@@ -42,7 +119,7 @@ describe('admission form template catalogue', () => {
     expect(cloned.printSettings).toEqual(source.printSettings);
     expect(cloned.printSettings).not.toBe(source.printSettings);
   });
-  it('uses Boxed Grid when creating an editable draft from a legacy Registration starter', () => {
+  it('preserves the saved print layout when using an existing form as a starter', () => {
     const legacySettings = {
       ...getAdmissionFormInitialValues().printSettings!,
       template: 'simple' as const,
@@ -56,10 +133,7 @@ describe('admission form template catalogue', () => {
       printSettings: legacySettings,
     } as AdmissionForm;
 
-    expect(cloneSchoolFormAsStarter(source).printSettings).toEqual({
-      ...legacySettings,
-      template: 'boxed-grid',
-    });
+    expect(cloneSchoolFormAsStarter(source).printSettings).toEqual(legacySettings);
     expect(cloneSchoolFormAsStarter({ ...source, purpose: 0 }).printSettings).toEqual(
       legacySettings
     );

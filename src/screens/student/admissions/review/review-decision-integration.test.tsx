@@ -24,6 +24,65 @@ const application: AdmissionApplication = {
 };
 const path = '*/api/student/enrollment/admissions/applications/application-1';
 
+it.each([3, 5] as const)(
+  'shows the saved family action in the compact decision workspace for status %i',
+  async (status) => {
+    mswServer.use(
+      http.get(`${path}/decision-history`, () => HttpResponse.json([])),
+      http.get(`${path}/family-notifications`, () =>
+        HttpResponse.json({
+          data: {
+            canPrepareDecision: true,
+            canPrepareDocumentReminder: false,
+            decisionRecipient: 'Robin Parent',
+          },
+        })
+      )
+    );
+    renderReviewUi(
+      <ApplicationDecisionCard
+        compact
+        application={{ ...application, status }}
+        journeyCompleted={false}
+      />,
+      ['Students.Admissions.Applications.View']
+    );
+    expect(await screen.findByRole('button', { name: 'Prepare Decision Email' })).toBeEnabled();
+  }
+);
+
+it.each([true, false])(
+  'keeps the finalized view free of decision email and duplicate status controls (simplified=%s)',
+  async (simplified) => {
+    const notificationRequest = vi.fn();
+    mswServer.use(
+      http.get(`${path}/decision-history`, () => HttpResponse.json([])),
+      http.get(`${path}/family-notifications`, () => {
+        notificationRequest();
+        return HttpResponse.json({
+          data: { canPrepareDecision: true, decisionRecipient: 'Robin Parent' },
+        });
+      })
+    );
+    renderReviewUi(
+      <ApplicationDecisionCard
+        compact
+        simplified={simplified}
+        application={{ ...application, status: 11 }}
+        journeyCompleted
+        stageStatus={2}
+      />,
+      ['Students.Admissions.Applications.View']
+    );
+    expect(await screen.findByRole('heading', { name: 'Admission Finalized' })).toBeVisible();
+    expect(screen.queryByText('Completed', { exact: true })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /decision email|back to applications/i })
+    ).not.toBeInTheDocument();
+    expect(notificationRequest).not.toHaveBeenCalled();
+  }
+);
+
 it('records a reasoned rejection with the application concurrency token and no Review/Offer actions', async () => {
   let body: unknown;
   mswServer.use(
@@ -41,11 +100,10 @@ it('records a reasoned rejection with the application concurrency token and no R
   expect(screen.queryByRole('button', { name: /review|offer/i })).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Reject' }));
   const dialog = within(screen.getByRole('dialog'));
-  await user.type(
-    dialog.getByLabelText('Reason *'),
-    'The submitted evidence does not meet the criteria.'
-  );
-  await user.click(dialog.getByRole('button', { name: 'Reject Application' }));
+  fireEvent.change(dialog.getByLabelText('Reason *'), {
+    target: { value: 'The submitted evidence does not meet the criteria.' },
+  });
+  await user.click(dialog.getByRole('button', { name: 'Reject' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(body).toEqual({
     concurrencyStamp: 'stamp',
@@ -98,7 +156,12 @@ it.each(['waitlist', 'reject'] as const)(
       })
     );
     renderReviewUi(
-      <ApplicationDecisionCard compact application={application} journeyCompleted={false} />,
+      <ApplicationDecisionCard
+        compact
+        simplified={false}
+        application={application}
+        journeyCompleted={false}
+      />,
       ['Students.Admissions.Applications.Add']
     );
     fireEvent.click(

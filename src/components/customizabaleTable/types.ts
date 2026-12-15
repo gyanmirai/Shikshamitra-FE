@@ -1,5 +1,5 @@
 import type { Dayjs } from 'dayjs';
-import type { ReactNode } from 'react';
+import type { ReactNode, MouseEvent } from 'react';
 import type { Theme, SxProps } from '@mui/material/styles';
 import type {
   BoxProps,
@@ -18,6 +18,8 @@ export interface IColumnFilterAnchor {
 export interface IColumn {
   id: string;
   label: React.ReactNode; // allow rich header content
+  /** A separately focusable header action, such as a help button. */
+  headerAction?: ReactNode;
   /** Plain label for Columns when the table header is a control. */
   visibilityLabel?: string;
   filterType?: 'string' | 'number' | 'date' | 'dateTime' | 'enum' | 'formattedNumber';
@@ -30,6 +32,8 @@ export interface IColumn {
   /** Numeric filters accept decimals unless a column explicitly requires an integer or other step. */
   filterStep?: number | 'any';
   isFilter?: boolean;
+  /** Open a domain-specific menu from the standard column filter button. */
+  onFilterClick?: (event: MouseEvent<HTMLButtonElement>) => void;
   width?: number | string;
   minWidth?: number | string;
   maxWidth?: number | string;
@@ -102,6 +106,7 @@ export interface ICustomizableTableProps {
   exportBusy?: boolean;
   exportDisabled?: boolean;
   showColumns?: boolean;
+  columnsControl?: ReactNode;
   showExport?: boolean;
   showFullScreen?: boolean;
   variant?: 'workspace' | 'embedded';
@@ -112,6 +117,7 @@ export interface ICustomizableTableProps {
   serverSideSearch?: boolean;
   serverSideSort?: boolean;
   serverSideSortMode?: 'single' | 'multiple';
+  clientSideSortMode?: 'single' | 'multiple';
   serverSideFilter?: boolean;
   onServerSort?: (
     column: string,
@@ -123,6 +129,9 @@ export interface ICustomizableTableProps {
   onServerPagination?: (page: number, rowsPerPage: number) => void;
   onSearchInputChange?: (searchTerm: string) => void;
   onServerSearch?: (searchTerm: string) => void;
+  /** Controlled visibility by column ID, with unspecified columns using their defaults. */
+  columnVisibility?: IParams['columnVisibility'];
+  onColumnVisibilityChange?: (columnVisibility: IParams['columnVisibility']) => void;
   onVisibleColumnsChange?: (columns: string[]) => void;
   onServerFilter?: (filters: IParams['filters']) => void;
   onSortChange?: (sorts: IParams['sorts']) => void;
@@ -135,14 +144,17 @@ export interface ICustomizableTableProps {
   /** Primary record action, available by clicking the row or pressing Enter/Space. */
   getRowAction?: (row: IData, index: number) => TableRowAction | undefined;
   isLoading?: boolean;
-  /** Same-scope refresh: retain safe rows and show a labelled progress indicator. */
+  /** Same-scope refetch. The refresh indicator controls how the table presents pending data. */
   isRefreshing?: boolean;
+  /** Defaults to skeleton rows. Use 'none' to retain safe rows during a silent refresh. */
+  refreshIndicator?: 'skeleton' | 'linear' | 'circular' | 'none';
   isPagination?: boolean;
   isFilter?: boolean;
   isSearch?: boolean;
   isScrollbar?: boolean;
   isShowedDense?: boolean;
   rowProps?: (row: IData, index: number) => CustomizableTableRowProps;
+  getRowKey?: (row: IData) => string | number;
   renderExpandedRow?: (row: IData, index: number) => ReactNode;
   showToolbar?: boolean;
   tableId: string;
@@ -158,8 +170,11 @@ export interface ICustomizableTableProps {
   showCheckbox?: boolean;
   onSendNotification?: (data: any) => void;
   searchFieldProps?: TextFieldProps;
+  toolbarFilters?: ReactNode;
   searchableFields?: string[];
   noDataText?: React.ReactNode;
+  /** Action for an unfiltered, successfully loaded empty table. */
+  emptyAction?: ReactNode;
   /** Criteria owned by the screen, such as a category or event selector. */
   externalFiltersActive?: boolean;
   errorContent?: ReactNode;
@@ -168,7 +183,7 @@ export interface ICustomizableTableProps {
   wrapperProps?: BoxProps;
 }
 
-export type TableExportFormat = 'excel' | 'pdf';
+export type TableExportFormat = 'csv' | 'excel' | 'pdf';
 export type TableExportRequest = {
   signal?: AbortSignal;
   format: TableExportFormat;

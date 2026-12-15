@@ -15,7 +15,7 @@ test.describe(
     }) => {
       const rows = page.getByRole('table', { name: 'Draft room assignments' });
       await page.getByRole('button', { name: 'Edit Division A', exact: true }).click();
-      await page.getByRole('combobox', { name: 'Room (optional)' }).click();
+      await page.getByRole('combobox', { name: 'Room', exact: true }).click();
       await page.getByRole('option', { name: /B2222/ }).click();
       await page.getByRole('button', { name: 'Submit', exact: true }).click();
       await page.getByRole('button', { name: 'Confirm', exact: true }).click();

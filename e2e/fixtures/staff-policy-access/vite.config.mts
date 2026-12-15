@@ -88,8 +88,9 @@ export default defineConfig({
               ],
             });
           }
-          if (url.pathname === '/api/app/shift-management') {
+          if (url.pathname === '/api/hr/work-shifts/lookup') {
             return send({
+              today: '2026-06-01',
               items: [
                 {
                   id: 'synthetic-shift',

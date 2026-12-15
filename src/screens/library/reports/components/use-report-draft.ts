@@ -4,7 +4,7 @@ import type {
   LibraryReportPreview,
 } from 'src/redux/library/library-adapters';
 
-import { toast } from 'sonner';
+import { shikshaMitraToast } from 'src/components/toast';
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
@@ -62,16 +62,16 @@ export function useReportDraft(report: LibraryReportIdentity, options?: LibraryR
       const preview = await previewReport(request).unwrap();
       setResult({ requestKey, preview });
     } catch (error) {
-      toast.error(parseApiProblemDetail(error).detail);
+      shikshaMitraToast.error({ message: parseApiProblemDetail(error).detail });
     }
   };
   const onExport = async () => {
     if (!canExport || !academicYearId || invalid || busy) return;
     try {
       await createExport(request).unwrap();
-      toast.success('Report queued.');
+      shikshaMitraToast.success({ message: 'Report queued.' });
     } catch (error) {
-      toast.error(parseApiProblemDetail(error).detail);
+      shikshaMitraToast.error({ message: parseApiProblemDetail(error).detail });
     }
   };
   return {

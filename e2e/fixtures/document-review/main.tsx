@@ -1,23 +1,23 @@
 import 'simplebar-react/dist/simplebar.min.css';
 
 import { Provider } from 'react-redux';
-import { useEffect, useState } from 'react';
+import { useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { setPermissions } from 'src/redux/auth/authSlice';
 import { createTheme } from 'src/theme/create-theme';
+import { setPermissions } from 'src/redux/auth/authSlice';
 import { ThemeProvider, useColorScheme } from '@mui/material/styles';
 import { defaultSettings } from 'src/components/settings/config-settings';
+import { Box, Stack, Button, Drawer, Typography, CssBaseline } from '@mui/material';
+import { ApplicationDocumentsPanel } from 'src/screens/student/admissions/document-verification/application-documents-panel';
 import {
   documentSummary,
   documentEvidence,
   createDocumentTestStore,
 } from 'src/redux/student/admissions/document-test-fixture';
-import { ApplicationDocumentsPanel } from 'src/screens/student/admissions/document-verification/application-documents-panel';
-import { Box, Stack, Button, Drawer, Typography, CssBaseline } from '@mui/material';
 
 // Only this throwaway local fixture intercepts fetch. Production components keep their real API,
 // Redux, permission, upload, protected-preview and concurrency code. No real backend is contacted.
-let summary = structuredClone(documentSummary);
+const summary = structuredClone(documentSummary);
 summary.requirements = [
   {
     ...summary.requirements[0],
@@ -43,8 +43,42 @@ summary.requirements = [
     canWaive: false,
   },
 ];
+const checklistState = new URLSearchParams(window.location.search).get('checklist');
+if (new URLSearchParams(window.location.search).has('physicalReceipt')) {
+  summary.requirements[0].canRecordPhysicalReceipt = true;
+}
+if (checklistState) {
+  const requirement = summary.requirements[0];
+  const evidenceBlocker = `${requirement.name}: complete the evidence collection and obtain acceptance.`;
+  summary.isActive = checklistState !== 'upcoming';
+  summary.canComplete = checklistState === 'ready' || checklistState === 'deferred';
+  summary.blockers = [];
+  if (checklistState === 'ready') {
+    requirement.status = 'accepted';
+    requirement.canReview = false;
+    requirement.canAccept = false;
+    requirement.evidence[0].status = 'accepted';
+  } else {
+    requirement.blockers = [evidenceBlocker];
+    summary.blockers.push(evidenceBlocker);
+  }
+  if (checklistState === 'upcoming') {
+    summary.blockers.push('Documents can be prepared now. Continue admission from the current journey stage.');
+  }
+  if (checklistState === 'blocked') {
+    summary.blockers.push('Configure an eligible next-stage route before completing document verification.');
+  }
+}
 const reviews: unknown[] = [];
 const uploads: string[] = [];
+
+async function holdDocumentWrite() {
+  if (new URLSearchParams(window.location.search).has('holdWrites')) {
+    await new Promise<void>((resolve) => {
+      window.addEventListener('fixture-release-document-write', () => resolve(), { once: true });
+    });
+  }
+}
 
 async function syntheticDocument() {
   const canvas = document.createElement('canvas');
@@ -84,8 +118,22 @@ window.fetch = async (input, init) => {
   if (path.endsWith('/download'))
     return new Response(await image, { headers: { 'Content-Type': 'image/png' } });
   if (request.method === 'GET') return Response.json(summary);
+  if (path.endsWith('/physical-receipt')) {
+    const body = await request.json();
+    if (body.concurrencyStamp !== summary.concurrencyStamp || !summary.requirements[0].canRecordPhysicalReceipt)
+      return Response.json({ detail: 'The checklist changed.' }, { status: 409 });
+    await holdDocumentWrite();
+    summary.requirements[0].physicalReceipt = {
+      receivedAt: '2026-12-09T06:00:00Z',
+      receivedByName: 'QA Office Staff',
+    };
+    summary.requirements[0].canRecordPhysicalReceipt = false;
+    summary.concurrencyStamp = 'physical-receipt-stamp';
+    return Response.json(summary);
+  }
   if (path.endsWith('/review')) {
     const body = await request.json();
+    await holdDocumentWrite();
     reviews.push(body);
     summary.requirements[0].status = body.decision;
     summary.requirements[0].evidence[0].status = body.decision;
@@ -96,6 +144,7 @@ window.fetch = async (input, init) => {
   }
   if (path.endsWith('/upload')) {
     const body = await request.formData();
+    await holdDocumentWrite();
     uploads.push((body.get('file') as File).name);
     window.dispatchEvent(new Event('fixture-document-command'));
     return Response.json(summary);
@@ -178,7 +227,8 @@ function Fixture() {
                 allowManualSkip: false,
               }}
               layout="table"
-              showCompletionAction={false}
+              canAdvance={summary.isActive}
+              showCompletionAction={Boolean(checklistState)}
             />
           </Box>
           <Stack component="footer" sx={{ p: 1, flexShrink: 0 }}>

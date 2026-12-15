@@ -14,20 +14,8 @@ import {
   selectableAssignmentPolicyFamilies,
 } from 'src/redux/finance/studentFeeAssignment';
 
-export default function AssignmentPolicies({
-  studentId,
-  academicYearId,
-  defaults,
-  selections,
-  reason,
-  onChange,
-  canOverride,
-  disabled = false,
-  editing = false,
-  flat = false,
-}: {
+type AssignmentPolicyFieldsProps = {
   studentId: string;
-  academicYearId: string;
   defaults: AssignmentPolicy[];
   selections: AssignmentPolicySelection[];
   reason: string;
@@ -36,12 +24,41 @@ export default function AssignmentPolicies({
   disabled?: boolean;
   editing?: boolean;
   flat?: boolean;
+  collapsible?: boolean;
+};
+
+export default function AssignmentPolicies({
+  academicYearId,
+  ...props
+}: AssignmentPolicyFieldsProps & { academicYearId: string }) {
+  const options = useAssignmentPolicyOptionsQuery(
+    { studentId: props.studentId, academicYearId },
+    { skip: !props.canOverride }
+  );
+  return <AssignmentPolicyFields {...props} options={options} />;
+}
+
+export function AssignmentPolicyFields({
+  studentId,
+  defaults,
+  selections,
+  reason,
+  onChange,
+  canOverride,
+  disabled = false,
+  editing = false,
+  flat = false,
+  collapsible,
+  options,
+}: AssignmentPolicyFieldsProps & {
+  options: {
+    data?: AssignmentPolicy[];
+    isLoading?: boolean;
+    isError?: boolean;
+    refetch?: () => unknown;
+  };
 }) {
   const restoreConfirmation = useBoolean();
-  const options = useAssignmentPolicyOptionsQuery(
-    { studentId, academicYearId },
-    { skip: !canOverride }
-  );
   const changed = selections.some(
     (s) => s.versionId !== (defaults.find((p) => p.family === s.family)?.versionId ?? null)
   );
@@ -52,7 +69,7 @@ export default function AssignmentPolicies({
         <Alert
           severity="error"
           action={
-            <Button disabled={disabled} onClick={() => options.refetch()}>
+            <Button size="small" disabled={disabled} onClick={() => options.refetch?.()}>
               Retry
             </Button>
           }
@@ -95,15 +112,7 @@ export default function AssignmentPolicies({
                 options={available.map((p) => ({
                   value: p.versionId,
                   label: `${p.name}${p.versionId === inherited?.versionId ? ' · default' : ''}`,
-                  version: `v${p.version}`,
                 }))}
-                optionEndLabelKey="version"
-                renderValue={(selectedValue) => {
-                  const policy = available.find((p) => p.versionId === selectedValue);
-                  return policy
-                    ? `${policy.name} · v${policy.version}${policy.versionId === inherited?.versionId ? ' · default' : ''}`
-                    : '';
-                }}
                 onChange={(next) => {
                   const nextVersionId = String(next) || null;
                   const nextSelections = [
@@ -210,7 +219,7 @@ export default function AssignmentPolicies({
                 label={family === 'refund' ? 'Refund policy' : 'Collection policy'}
                 value={
                   policy
-                    ? `${policy.name} · v${policy.version}`
+                    ? policy.name
                     : selected?.versionId
                       ? 'Unavailable policy'
                       : 'No policy assigned'
@@ -237,6 +246,7 @@ export default function AssignmentPolicies({
   return (
     <FormSectionCard
       title="Policies"
+      collapsible={collapsible}
       icon="mdi:shield-check-outline"
       descriptionTooltip="Review the structure's policies or override them for this assignment."
     >

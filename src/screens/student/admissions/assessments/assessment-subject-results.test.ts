@@ -6,7 +6,6 @@ import type {
 import { it, expect } from 'vitest';
 
 import {
-  assessmentProfileKey,
   assessmentProfileTotal,
   assessmentEnteredTotal,
   assessmentSubjectValues,
@@ -73,15 +72,6 @@ it('restores persisted draft marks and a fresh retake never inherits the old sco
   ).toEqual({ english: '0', maths: '' });
   expect(assessmentSubjectValues({ subjectScores: [] } as unknown as AssessmentAttempt)).toEqual(
     {}
-  );
-});
-
-it('keeps different scoring profiles apart even when their names match', () => {
-  expect(assessmentProfileKey(subjectProfile)).not.toBe(
-    assessmentProfileKey({
-      ...subjectProfile,
-      subjects: [{ ...subjectProfile.subjects[0], totalMarks: 25 }],
-    })
   );
 });
 

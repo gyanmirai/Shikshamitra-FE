@@ -45,7 +45,7 @@ it('opens sibling review from eligible name cells without selecting the table ro
   expect(onRowClick).not.toHaveBeenCalled();
 });
 
-it('keeps the move menu open during the request and on failure, then closes on success', async () => {
+it('shows Start Application directly and prevents repeat requests while loading', async () => {
   let finish: (success: boolean) => void = () => {};
   const onMove = vi.fn(
     () =>
@@ -62,12 +62,12 @@ it('keeps the move menu open during the request and on failure, then closes on s
     admissionOfferingId: 'offering',
   } as AdmissionInquiry;
   const theme = createTheme(defaultSettings);
-  function menu(isMoving: boolean) {
+  function actions(isMoving: boolean) {
     const column = buildAdmissionInquiryColumns({
       canManage: true,
       canMove: true,
       isMoving,
-      movingInquiryId: row.id,
+      movingInquiryId: isMoving ? row.id : null,
       counsellorNames: {},
       counsellorOptions: [],
       offeringOptions: [],
@@ -78,32 +78,26 @@ it('keeps the move menu open during the request and on failure, then closes on s
     }).find((item) => item.id === 'actions')!;
     return <ThemeProvider theme={theme}>{column.render?.(null, row)}</ThemeProvider>;
   }
-  const view = render(menu(false));
-  fireEvent.click(screen.getByRole('button', { name: 'Actions For QA Student' }));
-  const move = () => screen.getByTestId('menu-action-move');
-  fireEvent.click(move());
-  view.rerender(menu(true));
-  expect(move()).toBeVisible();
-  expect(move()).toHaveAttribute('aria-busy', 'true');
-  expect(screen.getByLabelText('Starting Application for QA Student')).toBeVisible();
-  fireEvent.keyDown(move(), { key: 'Escape' });
-  expect(move()).toBeVisible();
-  fireEvent.click(move());
+  const view = render(actions(false));
+  fireEvent.click(screen.getByRole('button', { name: 'Start Application' }));
+  view.rerender(actions(true));
+  const button = screen.getByRole('button', { name: 'Start Application' });
+  expect(button).toBeDisabled();
+  expect(button).toHaveAttribute('aria-busy', 'true');
+  expect(document.querySelector('.MuiLinearProgress-root')).not.toBeInTheDocument();
+  fireEvent.click(button);
   expect(onMove).toHaveBeenCalledTimes(1);
   await act(async () => finish(false));
-  view.rerender(menu(false));
-  expect(screen.queryByLabelText('Starting Application for QA Student')).not.toBeInTheDocument();
-  expect(move()).toBeVisible();
-  expect(move()).not.toHaveAttribute('aria-disabled', 'true');
-  fireEvent.click(move());
-  await act(async () => finish(true));
-  await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+  view.rerender(actions(false));
+  expect(screen.getByRole('button', { name: 'Start Application' })).toBeEnabled();
 });
 
 it.each(['below', 'above'] as const)(
   'opens the inquiry menu %s its trigger without covering row actions',
   async (side) => {
     const onMove = vi.fn(async () => true);
+    const onFollowUp = vi.fn();
+    const onHistory = vi.fn();
     const row = {
       id: 'inquiry',
       inquiryNumber: 'INQ-2026-000058',
@@ -120,8 +114,8 @@ it.each(['below', 'above'] as const)(
       counsellorOptions: [],
       offeringOptions: [],
       onManage: vi.fn(),
-      onFollowUp: vi.fn(),
-      onHistory: vi.fn(),
+      onFollowUp,
+      onHistory,
       onMove,
     }).find((item) => item.id === 'actions')!;
     render(
@@ -129,6 +123,10 @@ it.each(['below', 'above'] as const)(
         {column.render?.(null, row)}
       </ThemeProvider>
     );
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Start Application' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Follow-Up' }));
+    expect(onFollowUp).toHaveBeenCalledExactlyOnceWith(row);
     const trigger = screen.getByRole('button', { name: 'Actions For QA Student' });
     const top = side === 'above' ? window.innerHeight - 40 : 150;
     vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue({
@@ -149,8 +147,9 @@ it.each(['below', 'above'] as const)(
     });
     try {
       fireEvent.click(trigger);
-      const move = await screen.findByRole('menuitem', { name: 'Start Application' });
+      const history = await screen.findByRole('menuitem', { name: 'Handling History' });
       const menu = screen.getByRole('menu', { name: 'Actions For QA Student' });
+      expect(screen.getAllByRole('menuitem')).toEqual([history]);
       const paper = menu.closest('.MuiPopover-paper')!;
       await waitFor(() =>
         // JSDOM retains MUI's negative-spacing calc instead of resolving it to pixels.
@@ -162,8 +161,9 @@ it.each(['below', 'above'] as const)(
       expect(arrow).toHaveStyle(
         side === 'above' ? { bottom: '-6.5px', right: '17px' } : { top: '-6.5px', right: '17px' }
       );
-      fireEvent.click(move);
-      expect(onMove).toHaveBeenCalledWith(row);
+      fireEvent.click(history);
+      expect(onHistory).toHaveBeenCalledExactlyOnceWith(row);
+      expect(onMove).not.toHaveBeenCalled();
     } finally {
       if (original) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', original);
       else Reflect.deleteProperty(HTMLElement.prototype, 'offsetHeight');

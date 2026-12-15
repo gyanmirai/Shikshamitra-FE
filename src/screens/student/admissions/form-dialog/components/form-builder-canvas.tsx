@@ -1,18 +1,45 @@
 import type { ReactNode } from 'react';
 import type { FormikProps } from 'formik';
-import type { CreateUpdateAdmissionForm } from 'src/redux/student/admissions/admission-forms-api';
+import type {
+  AdmissionFormSection,
+  CreateUpdateAdmissionForm,
+} from 'src/redux/student/admissions/admission-forms-api';
 
+import { useState } from 'react';
+import Button from '@mui/material/Button';
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
+import { shikshaMitraToast } from 'src/components/toast';
 import { Box, Card, Stack, Typography } from '@mui/material';
+import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 
 import { FormBuilderStep } from '../form-builder-step';
-import { setInheritedStepName } from '../form-inheritance-model';
+import { formStepTransition } from '../form-step-transition';
 import { getAdmissionFormStepGroups } from '../form-step-groups';
+import { isLockedInquiryField } from '../inquiry-default-fields';
 import { useFormInheritance } from '../hooks/use-form-inheritance';
 import { FormBuilderStepHeader } from './form-builder-step-header';
+import { FormBuilderMoveDialog } from './form-builder-move-dialog';
+import { getFormBuilderMoveOrderError } from '../reorder-form-builder';
 import { EffectiveFormBuilderSection } from './inherited-form-sections';
 import { AdmissionFormStepNavigation } from '../../components/admission-form-step-navigation';
+import { moveBuilderSection, getSectionMoveDestinations } from '../form-builder-section-move';
+import {
+  getBuilderAddressFieldGroup,
+  getLinkedFieldDeletionReasons,
+} from '../form-builder-linked-fields';
+import {
+  moveBuilderFields,
+  getFieldMoveDestinations,
+  changeBuilderFieldLocations,
+} from '../form-builder-field-move';
+import {
+  moveInheritedSection,
+  setInheritedStepName,
+  getInheritedSectionMoveTargets,
+} from '../form-inheritance-model';
 
 import type { BuilderNavigationRequest } from '../types/builder-navigation';
 
@@ -28,6 +55,8 @@ type Props = {
   beforeSections?: ReactNode;
   effectiveForm?: CreateUpdateAdmissionForm;
   navigationRequest?: BuilderNavigationRequest;
+  projectForm?: (form: CreateUpdateAdmissionForm) => CreateUpdateAdmissionForm;
+  onMoveComplete?: (sectionId: string, fieldId: string | null, stepId?: string) => void;
 };
 
 export function FormBuilderCanvas({
@@ -42,12 +71,101 @@ export function FormBuilderCanvas({
   beforeSections,
   effectiveForm = formik.values,
   navigationRequest,
+  projectForm = (form) => form,
+  onMoveComplete = onSelect,
 }: Props) {
   const inheritance = useFormInheritance();
+  const [fieldAction, setFieldAction] = useState<{ id: string; type: 'move' | 'delete' }>();
+  const [moveSectionId, setMoveSectionId] = useState<string>();
   const isStepper = effectiveForm.layoutType === 1;
   const steps = getAdmissionFormStepGroups(effectiveForm.sections);
+  const authoredSteps = getAdmissionFormStepGroups(formik.values.sections);
+  const movingSection = effectiveForm.sections.find((section) => section.id === moveSectionId);
+  const getMoveDestinations = (section: AdmissionFormSection) =>
+    section.sourceSectionCode
+      ? getInheritedSectionMoveTargets(formik.values, section).map(({ id, name, position }) => ({
+          value: id,
+          label: `Step ${position} · ${name}`,
+          group: '',
+          reason: '',
+        }))
+      : getSectionMoveDestinations(formik.values, section.id);
+  const sectionDestinations = movingSection ? getMoveDestinations(movingSection) : [];
+  const sourceStep = authoredSteps.find((step) =>
+    step.sections.some(({ section }) => section.id === moveSectionId)
+  );
+  const removesSourceStep = sourceStep?.sections.length === 1;
+  const baseFields = formik.values.sections.flatMap((section) => section.fields);
+  const effectiveFields = effectiveForm.sections.flatMap((section) => section.fields);
+  const linkedFieldLocks = new Map([
+    ...getLinkedFieldDeletionReasons(baseFields),
+    ...getLinkedFieldDeletionReasons(effectiveFields),
+  ]);
+  const sectionFieldLocks = new Map(linkedFieldLocks);
+  effectiveForm.sections.forEach((section) => {
+    if (!section.sourceSectionCode) return;
+    section.fields.forEach((field) => {
+      if (!field.inheritedFrom)
+        sectionFieldLocks.set(
+          field.id,
+          'Move the Registration fields out of the reused Inquiry section first.'
+        );
+    });
+  });
+  const fieldForAction = (id: string) => {
+    const base = baseFields.find((field) => field.id === id);
+    const effective = effectiveFields.find((field) => field.id === id);
+    if (!base || base.inheritedFrom || effective?.inheritedFrom) return undefined;
+    const coreField = isLockedInquiryField(
+      formik.values.purpose,
+      base,
+      formik.values.coreFieldPolicyVersion
+    );
+    const address =
+      (effective && getBuilderAddressFieldGroup(effectiveFields, effective)) ??
+      getBuilderAddressFieldGroup(baseFields, base);
+    const fields = address?.fields.map((field) =>
+      baseFields.find((item) => item.id === field.id)
+    ) ?? [base];
+    const hasInheritedField =
+      address?.fields.some((field) => field.inheritedFrom) ||
+      fields.some((field) => !field || field.inheritedFrom);
+    return {
+      fields: fields.filter((field) => field !== undefined),
+      address: Boolean(address),
+      name: new Intl.ListFormat('en').format(
+        (address?.fields ?? [base]).map((field) => field.label || 'Untitled field')
+      ),
+      blockedReason:
+        address?.blockedReason ??
+        (hasInheritedField
+          ? 'Move or delete these address fields in the source Inquiry form.'
+          : undefined),
+      deleteReason: coreField || (!address && linkedFieldLocks.has(id)),
+    };
+  };
+  const requestFieldAction = (id: string, type: 'move' | 'delete') => {
+    const action = fieldForAction(id);
+    if (!action || formik.isSubmitting || (type === 'delete' && action.deleteReason)) return;
+    if (action.blockedReason) {
+      shikshaMitraToast.warning({ message: action.blockedReason });
+      return;
+    }
+    if (type === 'delete' && !action.address) {
+      formik.setFieldValue(
+        'sections',
+        changeBuilderFieldLocations(formik.values.sections, action.fields)
+      );
+      return;
+    }
+    setFieldAction({ id, type });
+  };
+  const action = fieldAction && fieldForAction(fieldAction.id);
+  const destinations = action
+    ? getFieldMoveDestinations(formik.values, effectiveForm, action.fields)
+    : [];
   const registrationSteps = formik.values.inheritance?.useRegistrationSteps
-    ? getAdmissionFormStepGroups(formik.values.sections)
+    ? authoredSteps
     : undefined;
   const activeStepIndex = Math.max(
     0,
@@ -66,16 +184,24 @@ export function FormBuilderCanvas({
       selectedFieldId={selectedFieldId}
       onSelect={onSelect}
       navigationRequest={navigationRequest}
+      linkedFieldLocks={linkedFieldLocks}
+      sectionFieldLocks={sectionFieldLocks}
+      onFieldAction={requestFieldAction}
+      onMoveSection={
+        getMoveDestinations(effectiveForm.sections[sectionIndex]).length > 0
+          ? () => setMoveSectionId(effectiveForm.sections[sectionIndex].id)
+          : undefined
+      }
     />
   );
   return (
     <Stack
       direction={{ xs: 'column', md: 'row' }}
-      spacing={1.5}
+      spacing={1}
       sx={{
         height: 1,
         minHeight: 0,
-        p: { xs: 1.5, sm: 2 },
+        p: 1,
         bgcolor: 'background.paper',
         ...(footer && { pr: 0, pb: 0 }),
       }}
@@ -87,7 +213,7 @@ export function FormBuilderCanvas({
             flexShrink: 0,
             minHeight: 0,
             overflow: 'hidden',
-            mb: footer ? 2 : 0,
+            mb: footer ? 1 : 0,
           }}
         >
           <Card
@@ -174,6 +300,7 @@ export function FormBuilderCanvas({
                             : undefined
                         }
                         navigationRequest={navigationRequest}
+                        linkedFieldLocks={sectionFieldLocks}
                         selected={index === activeStepIndex}
                         onSelect={() => selectSection(steps[index].sections[0].section.id)}
                         newlyAdded={steps[index].id === newStepId}
@@ -197,7 +324,7 @@ export function FormBuilderCanvas({
             '& .simplebar-track.simplebar-horizontal': { display: 'none' },
           }}
         >
-          <Stack spacing={1} sx={{ pb: 0.5, pl: 0.25, pr: footer ? 2 : 0.25 }}>
+          <Stack spacing={1} sx={{ pb: 0.5, pr: footer ? 1 : 0.25 }}>
             {beforeSections}
             {!effectiveForm.sections.length && (
               <Typography variant="body2" color="text.secondary">
@@ -206,16 +333,17 @@ export function FormBuilderCanvas({
             )}
             {isStepper ? (
               (showAllSteps ? steps : activeStep ? [activeStep] : []).map((step) => (
-                <FormBuilderStep
-                  key={step.id}
-                  formik={formik}
-                  step={step}
-                  selectedSectionId={selectedSectionId}
-                  selectedFieldId={selectedFieldId}
-                  onSelectSection={selectSection}
-                  onSelectField={selectField}
-                  renderSection={renderSection}
-                />
+                <Box key={step.id} sx={formStepTransition}>
+                  <FormBuilderStep
+                    formik={formik}
+                    step={step}
+                    selectedSectionId={selectedSectionId}
+                    selectedFieldId={selectedFieldId}
+                    onSelectSection={selectSection}
+                    onSelectField={selectField}
+                    renderSection={renderSection}
+                  />
+                </Box>
               ))
             ) : (
               <SortableContext
@@ -229,6 +357,103 @@ export function FormBuilderCanvas({
         </Scrollbar>
         {footer}
       </Box>
+      {movingSection && (
+        <FormBuilderMoveDialog
+          key={movingSection.id}
+          unit="section"
+          description={`Move ${movingSection.name} and all its fields to the end of another step.`}
+          warning={
+            removesSourceStep ? 'The current step will be removed if it has no sections left.' : undefined
+          }
+          destinations={sectionDestinations}
+          onClose={() => setMoveSectionId(undefined)}
+          onMove={(stepId) => {
+            if (formik.isSubmitting) return 'Wait for the form to finish saving.';
+            if (movingSection.sourceSectionCode) {
+              const next = moveInheritedSection(formik.values, movingSection, stepId);
+              const destination = authoredSteps.find((step) => step.id === stepId);
+              if (!next || !destination) return 'Choose an available destination step.';
+              const orderError = getFormBuilderMoveOrderError(formik.values, next, projectForm);
+              if (orderError) return orderError;
+              formik.setFieldValue('inheritance', next.inheritance);
+              setMoveSectionId(undefined);
+              onMoveComplete(movingSection.id, null, stepId);
+              shikshaMitraToast.success({
+                message: `Moved ${movingSection.name} to ${destination.name}.`,
+              });
+              return undefined;
+            }
+            const sections = moveBuilderSection(formik.values, movingSection.id, stepId);
+            if (!sections) return 'Choose an available destination step.';
+            const orderError = getFormBuilderMoveOrderError(
+              formik.values,
+              { ...formik.values, sections },
+              projectForm
+            );
+            if (orderError) return orderError;
+            formik.setFieldValue('sections', sections);
+            setMoveSectionId(undefined);
+            onMoveComplete(movingSection.id, null, stepId);
+            return undefined;
+          }}
+        />
+      )}
+      {action && fieldAction?.type === 'move' && (
+        <FormBuilderMoveDialog
+          key={fieldAction.id}
+          unit={action.address ? 'address fields' : 'field'}
+          description={
+            action.address ? `Move ${action.name} together to another section.` : action.name
+          }
+          destinations={destinations}
+          onClose={() => setFieldAction(undefined)}
+          onMove={(sectionId) => {
+            if (action.blockedReason) return action.blockedReason;
+            const destination = destinations.find((option) => option.value === sectionId);
+            if (!destination || destination.reason || formik.isSubmitting)
+              return 'Choose an available destination section.';
+            const target = effectiveForm.sections.find((section) => section.id === sectionId);
+            if (!target) return 'Choose an available destination section.';
+            const sections = moveBuilderFields(formik.values, effectiveForm, action.fields, target);
+            const orderError = getFormBuilderMoveOrderError(
+              formik.values,
+              { ...formik.values, sections },
+              projectForm
+            );
+            if (orderError) return orderError;
+            formik.setFieldValue('sections', sections);
+            setFieldAction(undefined);
+            onMoveComplete(sectionId, fieldAction.id);
+            return undefined;
+          }}
+        />
+      )}
+      {action && fieldAction?.type === 'delete' && (
+        <ConfirmDialog
+          open
+          title="Delete address fields?"
+          content={`This removes ${action.name} together from this draft.`}
+          onClose={() => setFieldAction(undefined)}
+          action={
+            <Button
+              type="button"
+              variant="contained"
+              color="error"
+              startIcon={<Iconify icon={GlobalIcons.delete} />}
+              disabled={Boolean(action.blockedReason || action.deleteReason || formik.isSubmitting)}
+              onClick={() => {
+                formik.setFieldValue(
+                  'sections',
+                  changeBuilderFieldLocations(formik.values.sections, action.fields)
+                );
+                setFieldAction(undefined);
+              }}
+            >
+              Delete fields
+            </Button>
+          }
+        />
+      )}
     </Stack>
   );
 }

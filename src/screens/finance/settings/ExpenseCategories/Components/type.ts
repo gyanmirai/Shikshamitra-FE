@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { UseBooleanReturn } from 'src/hooks/use-boolean';
 
 import type { IParams } from 'src/components/customizabaleTable/types';
@@ -15,21 +16,18 @@ export interface IExpenseCategory {
   canDelete: boolean;
   isSystemCategory?: boolean;
   isUsedInDownstream: boolean;
+  usageAreas?: string[];
+  deactivationBlockers?: string[];
   isActive: boolean;
   deactivationReason?: string | null;
 }
 
 export interface IExpenseCategoryTableProps {
   data: IExpenseCategory[];
-  onAddExpenseCategory: any;
-  editData: IExpenseCategory | null;
-  open: boolean;
-  setOpenDialog: (value: boolean) => void;
-  setEditData: (value: IExpenseCategory | null) => void;
+  emptyAction?: ReactNode;
   onDelete: (row: IExpenseCategory) => void;
   onEdit: (row: IExpenseCategory) => void;
   isLoading?: boolean;
-  isRefreshing?: boolean;
   error?: unknown;
   onRetry?: () => void;
   totalCount?: number;

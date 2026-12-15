@@ -62,7 +62,10 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
     { ...registerArgs, pageSize: Math.min(pageSize, 25) },
     { skip: !openWithRows }
   );
-  const waitingForOpeningRows = openWithRows && !openingRows.currentData && !openingRows.isError;
+  // Keep secondary reads out of the way while both register reads are pending.
+  // A failed full read must still allow status and recovery controls to load.
+  const waitingForOpeningRows =
+    openWithRows && !openingRows.currentData && !openingRows.isError && !cachedRegister.isError;
   const [searchInput, setSearchInput] = useState(search);
   const [display, setDisplay] = useState<{ key: string; data: PayrollPreviewPage } | null>(null);
   const [failure, setFailure] = useState<(PreviewFailure & { key: string }) | null>(null);
@@ -219,13 +222,14 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
       ? pageQuery.error
       : undefined);
   const isStarting = Boolean(activeRequest && !activeRequest.id);
+  const hasRequestedPage = currentPage?.previewRunId === requestedRunId;
   const isStale: boolean =
     !isStarting &&
     Boolean(
       matches &&
       (status.status === 'SUPERSEDED' ||
         (status.status === 'SUCCEEDED' &&
-          (status.isCurrent === false || currentPage?.isCurrent === false)))
+          (status.isCurrent === false || (hasRequestedPage && currentPage?.isCurrent === false))))
     );
   const error = isStarting
     ? null
@@ -249,7 +253,7 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
     status.status === 'SUCCEEDED' &&
     !error &&
     !isStale &&
-    ((!hasPreparedRun && (!currentPage || pageQuery.isFetching)) ||
+    ((!hasPreparedRun && (!hasRequestedPage || pageQuery.isFetching)) ||
       (activeRequest?.id === requestedRunId && pageQuery.isFetching));
   const isPreparing: boolean = !error && !isStale && (busy || Boolean(awaitingResults));
   const isCalculating =
@@ -266,7 +270,7 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
     !error &&
     matches &&
     status.isCurrent &&
-    currentPage?.previewRunId === requestedRunId &&
+    hasRequestedPage &&
     currentPage.isCurrent;
   const hasError = Boolean(error);
   const canRequestPreview =

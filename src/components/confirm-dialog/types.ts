@@ -5,6 +5,7 @@ import type { DialogProps } from '@mui/material/Dialog';
 export type ConfirmDialogProps = Omit<DialogProps, 'title' | 'content'> & {
   onClose: () => void;
   title: React.ReactNode;
+  titleInfo?: string;
   action: React.ReactNode;
   secondaryAction?: React.ReactNode;
   content?: React.ReactNode;
@@ -19,4 +20,6 @@ export type ConfirmDialogProps = Omit<DialogProps, 'title' | 'content'> & {
   /** Opt into a blocking body loader; legacy action-loading behavior is unchanged. */
   bodyBusy?: boolean;
   busyLabel?: string;
+  /** Let short confirmation content determine its idle height. */
+  compactBody?: boolean;
 };

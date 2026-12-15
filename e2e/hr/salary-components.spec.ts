@@ -8,6 +8,11 @@ const wizardFor = (page: Page) =>
 const pickerFor = (page: Page, kind: string) =>
   page.getByRole('dialog', { name: `Add ${kind} Component`, exact: true });
 
+async function openSetup(page: Page, path = '/') {
+  await page.goto(path);
+  await page.getByRole('button', { name: 'Check HR setup', exact: true }).click();
+}
+
 async function createDeduction(page: Page, name: string) {
   const wizard = wizardFor(page);
   await wizard.getByLabel('Deduction Name *', { exact: true }).fill(name);
@@ -32,7 +37,7 @@ test.describe('Bug 6484 with synthetic APIs and real setup editors', () => {
     page,
     request,
   }) => {
-    await page.goto('/');
+    await openSetup(page);
     const wizard = wizardFor(page);
     await wizard.getByRole('button', { name: /^Configure / }).click();
     await wizard.getByLabel('Earning Name *', { exact: true }).fill('Synthetic Basic');
@@ -96,7 +101,7 @@ test.describe('Bug 6484 with synthetic APIs and real setup editors', () => {
     page,
     request,
   }) => {
-    await page.goto('/');
+    await openSetup(page);
     await openTemplate(page);
     const wizard = wizardFor(page);
     await wizard.getByRole('button', { name: 'Add Deduction', exact: true }).click();
@@ -137,7 +142,10 @@ test.describe('Bug 6484 with synthetic APIs and real setup editors', () => {
     await expect(
       page.getByRole('option', { name: 'Retained recovery', exact: true })
     ).toBeVisible();
-    await page.keyboard.press('Escape');
+    const search = page.getByRole('textbox', { name: 'Search Payroll component', exact: true });
+    await expect(search).toBeFocused();
+    await search.press('Escape');
+    await expect(page.getByRole('listbox')).toHaveCount(0);
     await pickerFor(page, 'Deduction').getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(wizard.getByLabel(/^Template name/)).toHaveValue('Retained salary draft');
     expect((await (await request.get('/fixture/state')).json()).deductions).toHaveLength(1);
@@ -146,7 +154,7 @@ test.describe('Bug 6484 with synthetic APIs and real setup editors', () => {
   test('explains missing create access without offering an unauthorized deduction action', async ({
     page,
   }) => {
-    await page.goto('/?scenario=no-deduction-create');
+    await openSetup(page, '/?scenario=no-deduction-create');
     const wizard = wizardFor(page);
     await expect(
       wizard.getByRole('button', { name: 'Set up deductions', exact: true })
@@ -169,7 +177,7 @@ test.describe('Bug 6484 with synthetic APIs and real setup editors', () => {
     request,
   }) => {
     await request.post('/fixture/control', { data: { failCatalog: true } });
-    await page.goto('/');
+    await openSetup(page);
     const wizard = wizardFor(page);
     await wizard.getByRole('button', { name: 'Salary Template', exact: true }).click();
     await wizard.getByRole('button', { name: /^Configure / }).click();
@@ -275,7 +283,7 @@ test.describe('Bug 6484 with synthetic APIs and real setup editors', () => {
     ]) {
       test(`keeps both pickers reachable at ${viewport.width}px in ${theme}`, async ({ page }) => {
         await page.setViewportSize(viewport);
-        await page.goto(`/?theme=${theme}`);
+        await openSetup(page, `/?theme=${theme}`);
         const wizard = wizardFor(page);
         if (viewport.width < 600) {
           await wizard.getByTestId('hr-setup-next').click();

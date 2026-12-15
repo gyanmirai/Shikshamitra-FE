@@ -3,7 +3,7 @@ module: security
 domain: permissions
 content_type: How-to
 status: canonical
-updated_on: 2026-11-03
+updated_on: 2026-12-01
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -58,7 +58,26 @@ Expand or collapse a group with its chevron to show or hide its descendants with
 
 User Management places Role between Full Name and Email. Each assigned role appears as plain text beside its saved color marker, matching Role Management. Multiple roles stack within the cell; users without assignments show No role assigned. Missing color metadata uses a neutral marker. These labels describe membership, independently of direct user permission overrides.
 
-Use the Role header to sort alphabetically by the displayed role list. Its text filter supports Contains to find a role within a multi-role list; Equals compares the complete comma-separated list. Columns can hide or show Role. Filtering and sorting apply to the complete loaded directory before table pagination.
+Use the Role dropdown beside Search Users to filter by assigned role.
+It defaults to All Roles and lists the available roles alphabetically, excluding Student and Parent.
+Changing the role returns to page one and keeps the current search.
+Columns can hide or show the Role column independently of the dropdown.
+
+## Edit direct academic assignments
+
+Open Academic Permission from a user row and choose an academic year.
+The tree displays direct assignments for that year.
+Reporting, role, and system-derived access are never copied into the draft.
+Users with View and Manage can open the dialog, and Bulk Assign is required to edit.
+
+Changes replace the user's direct assignments for the selected year.
+Submit is disabled until the assignments change.
+A full-year assignment persists as a wildcard, and removing it leaves independently assigned paths intact.
+The hierarchy only shows academic areas visible to the caller.
+The dialog blocks narrowing a stored wildcard when doing so would require splitting it across a potentially incomplete hierarchy.
+
+A concurrent change keeps the draft visible and blocks Save.
+Reload assignments asks before discarding the draft and then loads the latest assignments.
 
 ## Delete a role
 

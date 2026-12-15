@@ -2,12 +2,8 @@ import type { StudentRecordDetails } from 'src/redux/student/records/student-rec
 
 import { it, expect, describe } from 'vitest';
 
+import { mainContactRelationship } from './student-parents-contact-model';
 import { profileOverviewContacts } from './student-profile-overview-model';
-import {
-  contactDraft,
-  contactPayload,
-  mainContactRelationship,
-} from './student-parents-contact-model';
 
 const family = {
   fatherDetails: {
@@ -74,46 +70,6 @@ describe('parents and main school contact', () => {
       })
     ).toBe('');
   });
-  it('preserves full source profiles, sibling links and every unrelated snapshot field', () => {
-    const draft = contactDraft(family);
-    draft.father.fullName = 'Corrected father';
-    draft.mainContactRelationship = 'father';
-    expect(contactPayload(family, draft)).toEqual({
-      ...family,
-      fatherDetails: { ...family.fatherDetails, fullName: 'Corrected father' },
-      mainContactRelationship: 'father',
-    });
-  });
-  it('adds a guardian without copying another persons email or replacing the parents', () => {
-    const source = { fatherDetails: family.fatherDetails, siblingStudentIds: ['sibling-1'] };
-    const draft = contactDraft(source);
-    draft.guardian = {
-      enabled: true,
-      fullName: 'Grandparent',
-      email: '',
-      contactNo: '+919000000004',
-    };
-    draft.guardianRelationship = 'Grandmother';
-    draft.mainContactRelationship = 'guardian';
-    expect(contactPayload(source, draft)).toEqual({
-      ...source,
-      mainContactRelationship: 'guardian',
-      guardianRelationship: 'Grandmother',
-      guardianDetails: { fullName: 'Grandparent', email: null, contactNo: '+919000000004' },
-    });
-  });
-  it('sends an explicit empty relationship when staff clear a saved guardian relationship', () => {
-    const draft = contactDraft(family);
-    draft.guardianRelationship = '   ';
-    expect(contactPayload(family, draft)).toEqual({ ...family, guardianRelationship: '' });
-  });
-  it.each([null, undefined, ''])(
-    'preserves an untouched legacy guardian relationship %s',
-    (relationship) => {
-      const source = { ...family, guardianRelationship: relationship };
-      expect(contactPayload(source, contactDraft(source))).toEqual(source);
-    }
-  );
   it.each(['Summary', 'Full'] as const)(
     'does not disclose masked family data with %s access',
     (access) => {

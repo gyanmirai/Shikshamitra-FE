@@ -50,6 +50,8 @@ export function ReportGenerate({
   });
   useFormikErrorFocus(form);
   const busy = isLoading || form.isSubmitting;
+  const staffSelectionIncomplete =
+    template.definition.dataSource === 'payroll_statement' && form.values.employeeIds.length !== 1;
   return (
     <Stack
       component="form"
@@ -103,7 +105,7 @@ export function ReportGenerate({
         <Button
           variant="contained"
           size="small"
-          disabled={busy || template.publishedRevision === 0}
+          disabled={busy || staffSelectionIncomplete || template.publishedRevision === 0}
           type="submit"
         >
           {isLoading ? 'Generating…' : 'Generate report'}

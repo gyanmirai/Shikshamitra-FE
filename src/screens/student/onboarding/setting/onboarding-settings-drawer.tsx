@@ -8,7 +8,20 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 import CustomTooltip from 'src/components/custom-tooltip';
+import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import { Box, Card, Stack, Button, Drawer, Divider, IconButton, Typography, CircularProgress } from '@mui/material';
+
+export const visuallyHiddenValidationText = {
+  position: 'absolute',
+  width: '1px',
+  height: '1px',
+  m: '-1px',
+  p: 0,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
+  border: 0,
+} as const;
 
 export function SettingsDrawer({
   open,
@@ -19,11 +32,13 @@ export function SettingsDrawer({
   statusLabel,
   footerNote,
   onClose,
+  onExited,
   children,
   onSubmit,
   submitLabel = 'Apply configuration',
   submitIcon = GlobalIcons.submit,
   submitDisabled = false,
+  secondaryAction,
   onReset,
   resetDisabled = false,
   showCancel = true,
@@ -34,14 +49,16 @@ export function SettingsDrawer({
   description: string;
   descriptionDisplay?: 'inline' | 'tooltip';
   icon: string;
-  statusLabel: string;
+  statusLabel?: string;
   footerNote?: string;
   onClose: () => void;
+  onExited?: () => void;
   children: ReactNode;
   onSubmit: () => void;
   submitLabel?: string;
   submitIcon?: string | null;
   submitDisabled?: boolean;
+  secondaryAction?: ReactNode;
   onReset?: () => void;
   resetDisabled?: boolean;
   showCancel?: boolean;
@@ -52,8 +69,9 @@ export function SettingsDrawer({
       anchor="right"
       open={open}
       onClose={busy ? undefined : onClose}
-      transitionDuration={{ enter: 300, exit: 250 }}
+      onTransitionExited={onExited}
       PaperProps={{
+        inert: !open || undefined,
         role: 'dialog',
         'aria-modal': true,
         'aria-label': title,
@@ -100,17 +118,13 @@ export function SettingsDrawer({
           )}
           <Box sx={{ minWidth: 0 }}>
             <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap>
-              <Typography component="h2" variant="subtitle1" fontWeight={700}>
+              <Typography component="h2" variant="h6" sx={{ overflowWrap: 'anywhere' }}>
                 {title}
               </Typography>
               {descriptionDisplay === 'tooltip' && (
                 <>
                   {statusLabel && <Label color="default" variant="outlined">{statusLabel}</Label>}
-                  <CustomTooltip arrow placement="bottom" title={description}>
-                    <IconButton size="small" aria-label={`${title} information`}>
-                      <Iconify icon="lucide:info" width={16} sx={{ color: 'info.main' }} aria-hidden />
-                    </IconButton>
-                  </CustomTooltip>
+                  <InfoTooltipIcon title={description} label={`${title} information`} />
                 </>
               )}
             </Stack>
@@ -120,7 +134,7 @@ export function SettingsDrawer({
           </Box>
         </Stack>
         <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0 }}>
-          {descriptionDisplay === 'inline' && (
+          {descriptionDisplay === 'inline' && statusLabel && (
             <Label
               color="default"
               variant="outlined"
@@ -135,7 +149,7 @@ export function SettingsDrawer({
             disabled={busy}
             sx={{ minWidth: 44, minHeight: 44 }}
           >
-            <Iconify icon="mdi:close" width={20} />
+            <Iconify icon={GlobalIcons.cancel} width={20} />
           </IconButton>
         </Stack>
       </Stack>
@@ -195,6 +209,7 @@ export function SettingsDrawer({
               Cancel
             </Button>
           ) : null}
+          {secondaryAction}
           <LoadingButton
             variant="contained"
             size="small"

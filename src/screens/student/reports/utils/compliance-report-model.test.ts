@@ -4,8 +4,10 @@ import { studentReportHistoryColumns } from '../components/student-report-histor
 import {
   reportCellValue,
   reportJobActions,
+  getStudentReportError,
   reportRegenerationInput,
   studentReportSourceGrants,
+  formatReportBirthdayDates,
 } from './compliance-report-model';
 
 describe('Student report lifecycle', () => {
@@ -41,6 +43,15 @@ describe('Student report lifecycle', () => {
       regenerate: false,
     });
   });
+  it('explains a saved report that fails revalidation on download', () => {
+    const error = {
+      status: 403,
+      data: { error: { code: 'Students:Records:ReportAuthorityChanged' } },
+    };
+    expect(getStudentReportError(error, 'Could not download')).toBe(
+      'The saved report’s data or access has changed. Generate a new report.'
+    );
+  });
   it('regenerates the entire saved academic scope with a fresh command key', () => {
     expect(
       reportRegenerationInput({
@@ -65,6 +76,17 @@ describe('Student report lifecycle', () => {
       maxResultCount: 100,
     });
   });
+  it('omits unset filters serialized as null by jobs in generated report history', () => {
+    const savedRequest = JSON.parse(
+      '{"reportType":"GenderSummary","academicYearId":"year","boardId":null,"divisionId":null,"ageAsOf":null}'
+    );
+    expect(reportRegenerationInput(savedRequest)).toEqual({
+      reportType: 'GenderSummary',
+      academicYearId: 'year',
+      skipCount: 0,
+      maxResultCount: 100,
+    });
+  });
   it.each([
     'UdiseBaseline',
     'GujaratCompliance',
@@ -81,13 +103,39 @@ describe('Student report lifecycle', () => {
     expect(reportCellValue('Student', 'Restricted student')).toBe('Restricted student');
     expect(reportCellValue('PEN (masked)', null)).toBe('—');
   });
+  it.each(['StudentContactList', 'ReligionSummary', 'CasteCategorySummary', 'BloodGroupSummary'] as const)(
+    'requires Student List view for %s',
+    (type) => {
+      expect(studentReportSourceGrants(type)).toEqual(['Students.Records.StudentList.View']);
+    }
+  );
+  it('formats the saved Birthday range and retains it when regenerating', () => {
+    const request = {
+      reportType: 'BirthdayWishList' as const,
+      academicYearId: 'year',
+      birthdayFrom: '2026-12-31',
+      birthdayTo: '2027-01-07',
+      clientKey: 'previous',
+    };
+    expect(studentReportSourceGrants(request.reportType)).toEqual(['Students.Records.Birthdays.View']);
+    expect(formatReportBirthdayDates(request)).toBe('31/12/2026 – 07/01/2027');
+    expect(reportRegenerationInput(request)).toEqual({
+      reportType: 'BirthdayWishList',
+      academicYearId: 'year',
+      birthdayFrom: '2026-12-31',
+      birthdayTo: '2027-01-07',
+      skipCount: 0,
+      maxResultCount: 100,
+    });
+  });
 });
 
-it('uses slash-formatted Created and Expires dates while retaining the report history time', () => {
+it('shows report timestamps in slash format and uses a dash for a missing completion time', () => {
   const history = {} as Parameters<typeof studentReportHistoryColumns>[0];
-  const columns = studentReportHistoryColumns(history);
-  ['creationTime', 'expiresAt'].forEach((id) => {
+  const columns = studentReportHistoryColumns(history, () => {});
+  ['creationTime', 'completedAt', 'expiresAt'].forEach((id) => {
     const column = columns.find((item) => item.id === id)!;
     expect(column.render?.('2026-10-13T06:07:00Z', {})).toBe('13/10/2026 11:37 am');
+    expect(column.render?.('-', {})).toBe('—');
   });
 });

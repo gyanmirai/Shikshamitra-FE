@@ -105,8 +105,12 @@ export function useApplicationDetail(
     [formQuery.data?.values]
   );
   const validationSchema = useMemo(
-    () => buildDynamicAdmissionYupSchema(formQuery.data?.definition ?? { sections: [] }),
-    [formQuery.data?.definition]
+    () =>
+      buildDynamicAdmissionYupSchema(
+        formQuery.data?.definition ?? { sections: [] },
+        formQuery.data
+      ),
+    [formQuery.data]
   );
   const formik = useFormik<Record<string, string>>({
     initialValues,
@@ -190,7 +194,7 @@ export function useApplicationDetail(
 
   const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
-  const persistChanges = async (showSuccessMessage: boolean) => {
+  const persistChanges = async (intent: 'save' | 'next' | 'submit') => {
     if (savingRef.current || updateState.isLoading || draftApplicationId.current !== id)
       return false;
     const application = applicationQuery.data;
@@ -216,6 +220,19 @@ export function useApplicationDetail(
     const normalizedValues = formQuery.data
       ? normalizeAdmissionFormEmailValues(formQuery.data.definition, valuesAtSave)
       : valuesAtSave;
+    if (intent !== 'submit' && formQuery.data) {
+      const draftErrors = getDynamicAdmissionValidationErrors(
+        formQuery.data.definition,
+        normalizedValues,
+        formQuery.data,
+        'draft'
+      );
+      if (Object.keys(draftErrors).length) {
+        setFieldErrors(draftErrors);
+        setErrors([]);
+        return false;
+      }
+    }
     const writableCodes = new Set(
       formQuery.data?.definition.sections.flatMap(({ fields }) =>
         fields.filter((field) => !field.readOnly).map((field) => field.code)
@@ -240,7 +257,10 @@ export function useApplicationDetail(
     const changedValues = Object.entries(normalizedValues).filter(
       ([fieldCode, value]) => value !== baseline.current[fieldCode] || projectedCodes.has(fieldCode)
     );
-    if (!changedValues.length) return true;
+    if (!changedValues.length) {
+      if (intent === 'save') shikshaMitraToast.info({ message: 'No changes to save' });
+      return true;
+    }
     savingRef.current = true;
     setSaving(true);
     const savingApplicationId = id;
@@ -279,7 +299,7 @@ export function useApplicationDetail(
       latestValues.current = merged;
       formik.resetForm({ values: savedValues });
       formik.setValues(merged, false);
-      if (showSuccessMessage) shikshaMitraToast.success({ message: 'Application saved' });
+      if (intent !== 'submit') shikshaMitraToast.success({ message: 'Application saved' });
       return true;
     } catch (error) {
       shikshaMitraToast.error({
@@ -291,7 +311,7 @@ export function useApplicationDetail(
       setSaving(false);
     }
   };
-  const save = () => persistChanges(true);
+  const save = (intent: 'save' | 'next' = 'save') => persistChanges(intent);
   const [advancing, setAdvancing] = useState(false);
   const advancingRef = useRef(false);
   const advance = async (options?: AdvanceOptions) => {
@@ -301,20 +321,32 @@ export function useApplicationDetail(
     try {
       let application = applicationQuery.data;
       let workflow = workflowQuery.data;
-      // Managed review and assessment actions can change the application's stamp
-      // before their query invalidations finish. Read both records at action time.
+      const expectedStageId = workflow?.currentStageInstanceId;
+      const hasCurrentSnapshot = Boolean(
+        expectedStageId &&
+        application?.id === id &&
+        application.currentStageInstanceId === expectedStageId &&
+        application.concurrencyStamp &&
+        (!options?.concurrencyStamp || options.concurrencyStamp === application.concurrencyStamp) &&
+        !applicationQuery.isFetching &&
+        !workflowQuery.isFetching
+      );
       try {
-        [application, workflow] = await Promise.all([
-          applicationQuery.refetch().unwrap(),
-          workflowQuery.refetch().unwrap(),
-        ]);
+        // The deferral dialog can save the joining date immediately before calling advance.
+        // Its submit handler can still hold the application snapshot from before that save.
+        if (!hasCurrentSnapshot || options?.deferFeeCollection) {
+          [application, workflow] = await Promise.all([
+            applicationQuery.refetch().unwrap(),
+            workflowQuery.refetch().unwrap(),
+          ]);
+        }
       } catch {
         shikshaMitraToast.error({
           message: 'The latest application could not be loaded. Try again before continuing.',
         });
         return false;
       }
-      if (workflow.currentStageInstanceId !== workflowQuery.data?.currentStageInstanceId) {
+      if (workflow?.currentStageInstanceId !== expectedStageId) {
         shikshaMitraToast.info({
           message: 'The admission step changed. Review the updated step before continuing.',
         });
@@ -366,8 +398,22 @@ export function useApplicationDetail(
         });
         return true;
       } catch (error) {
+        const problem = parseApiProblemDetail(error);
+        if (
+          hasCurrentSnapshot &&
+          (problem.errorCode === 'Admissions:ApplicationConcurrencyConflict' ||
+            problem.errorCode === 'Admissions:ApplicationInvalidCurrentStage' ||
+            (typeof error === 'object' &&
+              error !== null &&
+              'status' in error &&
+              error.status === 409))
+        ) {
+          // Keep the conflict visible and load the new stage without replaying the write.
+          applicationQuery.refetch();
+          workflowQuery.refetch();
+        }
         shikshaMitraToast.error({
-          message: parseApiProblemDetail(error).detail || 'Unable to advance the workflow',
+          message: problem.detail || 'Unable to advance the workflow',
         });
         return false;
       }
@@ -387,7 +433,8 @@ export function useApplicationDetail(
       if (formQuery.data) {
         const normalizedErrors = getAdmissionSubmissionValidationErrors(
           formQuery.data.definition,
-          latestValues.current
+          latestValues.current,
+          formQuery.data
         );
         await formik.setTouched(
           Object.fromEntries(
@@ -397,15 +444,17 @@ export function useApplicationDetail(
         );
         if (Object.keys(normalizedErrors).length) {
           setFieldErrors(normalizedErrors);
-          setErrors(['Complete the highlighted fields before submitting.']);
+          setErrors([]);
           return;
         }
       }
-      const saved = await persistChanges(false);
+      const saved = await persistChanges('submit');
       if (!saved) return;
       const result = await submit(id).unwrap();
-      setErrors(result.validationErrors ?? []);
-      setFieldErrors(result.fieldErrors ?? {});
+      const nextFieldErrors = result.fieldErrors ?? {};
+      const fieldMessages = new Set(Object.values(nextFieldErrors));
+      setErrors((result.validationErrors ?? []).filter((message) => !fieldMessages.has(message)));
+      setFieldErrors(nextFieldErrors);
       if (!result.validationErrors?.length) {
         await Promise.allSettled([
           applicationQuery.refetch().unwrap(),
@@ -434,7 +483,8 @@ export function useApplicationDetail(
     if (!section) return true;
     const validationErrors = getDynamicAdmissionValidationErrors(
       { sections: [{ fields: section.fields }] },
-      latestValues.current
+      latestValues.current,
+      section.isRepeatable ? undefined : form
     );
     setFieldErrors(validationErrors);
     setErrors(

@@ -2,21 +2,22 @@
 
 import type { RootState } from 'src/redux/store';
 
-import dayjs from 'dayjs';
-import { toast } from 'sonner';
-import { Add } from '@mui/icons-material';
 import { useSelector } from 'react-redux';
+import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import React, { useMemo, useState } from 'react';
+import { fDateTime } from 'src/utils/format-time';
 import { useBoolean } from 'src/hooks/use-boolean';
+import { Box, Stack, Button } from '@mui/material';
+import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { academicPermissions } from 'src/constants/academic-menu';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { ExamReportApiTypeMap } from 'src/enums/examination-reports';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { Box, Chip, Stack, Button, Tooltip, IconButton } from '@mui/material';
+import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import {
   useGetAcademicReportExportsQuery,
 } from 'src/redux/academicAPI/AcademicReportApi';
@@ -44,10 +45,10 @@ const ExaminationReportsList = () => {
 
   const { downloadingJobId, handleDownload } = useAcademicReportDownload();
 
-  const { data: exportsData, isLoading: isExportsLoading } = useQueryAndMutation({
+  const { data: exportsData, isFetching, error, refetch } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetAcademicReportExportsQuery,
-    popupConfig: { error: true, errorMessage: 'Failed to load export history' },
+    popupConfig: { error: false },
   });
 
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -71,8 +72,8 @@ const ExaminationReportsList = () => {
       setPreviewExportJobId(row.status === 'Completed' && String(row.format || 'pdf').toLowerCase() === 'pdf' ? row.id : null);
       setSelectedReportTitle(row.reportType);
       setPreviewOpen(true);
-    } catch (e) {
-      toast.error('Failed to parse report parameters.');
+    } catch {
+      shikshaMitraToast.error({ message: 'Could not read the saved filters for this report.' });
     }
   };
 
@@ -86,7 +87,7 @@ const ExaminationReportsList = () => {
   }, [exportsData]);
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, minWidth: 0 }}>
       {!addReportDialog.value && (
         <CustomBreadcrumbs
           sx={{ mb: 1 }}
@@ -99,15 +100,15 @@ const ExaminationReportsList = () => {
           ]}
           action={
             canAdd ? (
-              <Stack direction="row" spacing={1}>
+              <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: 'wrap' }}>
                 <ExaminationAiReportButton />
                 <Button
                   size="small"
                   variant="contained"
-                  startIcon={<Add />}
+                  startIcon={<Iconify icon={GlobalIcons.addIcon} />}
                   onClick={addReportDialog.onTrue}
                 >
-                  Report
+                  Generate report
                 </Button>
               </Stack>
             ) : null
@@ -121,7 +122,12 @@ const ExaminationReportsList = () => {
         <CustomizableTable
           tableTitle="Examination Reports"
           tableId="exam-reports"
-          isLoading={isExportsLoading}
+          isLoading={isFetching && !exportsData}
+          isRefreshing={isFetching && Boolean(exportsData)}
+          error={error}
+          onRetry={refetch}
+          noDataText="No examination reports have been generated"
+          wrapperProps={{ sx: { flex: 1, minHeight: 0, minWidth: 0 } }}
           data={rows}
           columns={[
             {
@@ -144,7 +150,7 @@ const ExaminationReportsList = () => {
               align: 'left',
               render(value) {
                 const color = STATUS_COLOR[value] ?? 'default';
-                return <Chip label={value ?? '—'} size="small" color={color} variant="soft" />;
+                return <Label color={color}>{value ?? '—'}</Label>;
               },
             },
             {
@@ -163,7 +169,7 @@ const ExaminationReportsList = () => {
               align: 'left',
               filterType: 'dateTime',
               render(value) {
-                return value ? dayjs(value).format('DD/MM/YYYY HH:mm') : '—';
+                return fDateTime(value) || '—';
               },
             },
             {
@@ -173,7 +179,7 @@ const ExaminationReportsList = () => {
               align: 'left',
               filterType: 'dateTime',
               render(value) {
-                return value ? dayjs(value).format('DD/MM/YYYY HH:mm') : '—';
+                return fDateTime(value) || '—';
               },
             },
             {
@@ -183,16 +189,17 @@ const ExaminationReportsList = () => {
               align: 'left',
               filterType: 'dateTime',
               render(value) {
-                return value ? dayjs(value).format('DD/MM/YYYY HH:mm') : '—';
+                return fDateTime(value) || '—';
               },
             },
             {
-              label: 'Action',
+              label: 'Actions',
               id: 'id',
               minWidth: '80px',
               align: 'center',
               isFilter: false,
               isSort: false,
+              excludeFromExport: true,
               sticky: true,
               stickyPosition: 'right',
               render(value, row) {
@@ -202,50 +209,35 @@ const ExaminationReportsList = () => {
                   row.status === 'Completed' ||
                   row.status === 'Queued' ||
                   row.status === 'Processing';
+                const reportName = row.fileName || row.reportType;
+                const downloadLabel = row.status === 'Completed' ? 'Download report' : 'Check export progress';
                 return (
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    {!row.isDynamic && (
-                      <Tooltip title="View">
-                        <span>
-                          <IconButton
-                            size="small"
-                            disabled={!row.requestJson}
-                            onClick={() => handleView(row)}
-                            sx={{ mr: 0.5 }}
-                          >
-                            <Iconify icon={GlobalIcons.eye} />
-                          </IconButton>
-                        </span>
-                      </Tooltip>
-                    )}
-                    <Tooltip
-                      title={
-                        row.status === 'Failed'
-                          ? (row.errorMessage ?? 'Export failed')
-                          : isThisDownloading
-                            ? 'Downloading...'
-                            : 'Download'
-                      }
-                    >
-                      <span>
-                        <IconButton
-                          size="small"
-                          disabled={!canDownload || !!downloadingJobId}
-                          onClick={() => handleDownload(value, row.status)}
-                        >
-                          <Iconify
-                            icon={
-                              isThisDownloading
-                                ? 'eos-icons:loading'
-                                : row.status === 'Failed'
-                                  ? 'mdi:alert-circle-outline'
-                                  : GlobalIcons.report
-                            }
-                          />
-                        </IconButton>
-                      </span>
-                    </Tooltip>
-                  </Box>
+                  <AdaptiveThreeDotsActions
+                    moreLabel={`Actions for ${reportName}`}
+                    actions={[
+                      ...(!row.isDynamic
+                        ? [{
+                            id: 'view',
+                            label: 'Preview report',
+                            ariaLabel: `Preview ${reportName}`,
+                            icon: GlobalIcons.eye,
+                            disabled: !row.requestJson,
+                            tooltip: !row.requestJson ? 'Saved report filters are unavailable.' : undefined,
+                            onClick: () => handleView(row),
+                          }]
+                        : []),
+                      {
+                        id: 'download',
+                        label: downloadLabel,
+                        ariaLabel: `${downloadLabel}: ${reportName}`,
+                        icon: GlobalIcons.download,
+                        loading: isThisDownloading,
+                        disabled: !canDownload || Boolean(downloadingJobId),
+                        tooltip: row.status === 'Failed' ? 'This export failed. Generate the report again.' : undefined,
+                        onClick: () => handleDownload(value, row.status),
+                      },
+                    ]}
+                  />
                 );
               },
             },

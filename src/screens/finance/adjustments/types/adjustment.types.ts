@@ -87,6 +87,8 @@ export interface IAdjustmentTableProps {
   onView: (row: AdjustmentRequest) => void;
   onApprove?: (row: AdjustmentRequest) => void;
   onReject?: (row: AdjustmentRequest) => void;
+  onEdit?: (row: AdjustmentRequest) => void;
+  onDelete?: (row: AdjustmentRequest) => void;
   academicFilters?: import('src/screens/finance/hooks/useFinanceAcademicFilters').UseFinanceAcademicFiltersResult;
 }
 
@@ -119,6 +121,7 @@ export interface IAdjustmentViewProps {
 
 export interface IAdjustmentApproveRejectProps {
   mode: 'Approve' | 'Reject' | string;
+  adjustment: AdjustmentRequest;
   onClose: (e: unknown, isSubmit?: boolean, notes?: string) => void | Promise<void>;
   loading?: boolean;
 }

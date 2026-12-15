@@ -1,4 +1,3 @@
-import type { LabelColor } from 'src/components/label';
 import type { PopoverActions } from '@mui/material/Popover';
 import type { IColumn } from 'src/components/customizabaleTable/types';
 import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots-actions';
@@ -9,7 +8,7 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useRef, useState, useEffect } from 'react';
 import CustomTooltip from 'src/components/custom-tooltip';
-import { Stack, IconButton, Typography, LinearProgress } from '@mui/material';
+import { Stack, IconButton, Typography, CircularProgress } from '@mui/material';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { TableOverflowText } from 'src/components/customizabaleTable/components/TableOverflowText';
 
@@ -17,10 +16,10 @@ import { inquiryHandoffBlocker } from './use-inquiry-handoff';
 import { formatAdmissionReference } from '../admission-reference';
 import {
   inquirySourceLabel,
+  inquiryStatusColor,
   inquiryStatusLabel,
   INQUIRY_SOURCE_OPTIONS,
   INQUIRY_STATUS_OPTIONS,
-  normalizeInquiryStatus,
 } from './admission-inquiry-list-options';
 
 type Options = {
@@ -28,6 +27,7 @@ type Options = {
   canMove: boolean;
   isMoving: boolean;
   movingInquiryId?: string | null;
+  isStatusRefreshing?: (inquiryId: string) => boolean;
   pipeline?: boolean;
   canOpenApplication?: boolean;
   counsellorNames: Record<string, string>;
@@ -40,24 +40,11 @@ type Options = {
   onMove: (inquiry: AdmissionInquiry) => Promise<boolean>;
 };
 
-const statusColors: Record<number, LabelColor> = {
-  0: 'warning',
-  1: 'primary',
-  2: 'success',
-  3: 'warning',
-  4: 'info',
-  5: 'success',
-  6: 'default',
-  7: 'error',
-  8: 'warning',
-};
-
 export function getAdmissionInquiryActions(
   inquiry: AdmissionInquiry,
   options: Options
 ): AdaptiveThreeDotsAction[] {
   const actions: AdaptiveThreeDotsAction[] = [];
-  const reference = formatAdmissionReference(inquiry.inquiryNumber);
   if (options.pipeline)
     return [
       {
@@ -77,7 +64,7 @@ export function getAdmissionInquiryActions(
   if (options.canManage)
     actions.push({
       id: 'edit',
-      label: `Edit ${reference}`,
+      label: 'Edit',
       icon: GlobalIcons.edit,
       disabled: options.isMoving,
       tooltip: options.isMoving ? 'Wait for the Inquiry to Move to the Next Stage.' : undefined,
@@ -86,7 +73,7 @@ export function getAdmissionInquiryActions(
   if (options.canManage && options.onFollowUp)
     actions.push({
       id: 'follow-up',
-      label: `Follow-Up ${reference}`,
+      label: 'Follow-Up',
       icon: GlobalIcons.notebook,
       disabled:
         options.isMoving ||
@@ -122,6 +109,18 @@ export function getAdmissionInquiryActions(
       disabled: options.isMoving,
       onClick: () => options.onHistory?.(inquiry),
     });
+  // Promote the available handoff alongside Edit, while keeping other actions in the menu.
+  if (
+    options.canMove &&
+    (!inquiryHandoffBlocker(inquiry) || options.movingInquiryId === inquiry.id)
+  ) {
+    const index = actions.findIndex((action) => action.id === 'move');
+    if (index >= 0) {
+      const [move] = actions.splice(index, 1);
+      const editIndex = actions.findIndex((action) => action.id === 'edit');
+      actions.splice(editIndex + 1, 0, move);
+    }
+  }
   return actions;
 }
 
@@ -142,12 +141,13 @@ function InquiryRowActions({ inquiry, options }: { inquiry: AdmissionInquiry; op
   }, [paper]);
 
   return (
-    <Stack sx={{ position: 'relative' }}>
+    <Stack>
       <AdaptiveThreeDotsActions
-        directActionLimit={2}
+        directActionLimit={3}
         collapseOnOverflow={false}
         disablePopoverClose={moving}
         moreLabel={`Actions For ${inquiry.applicantName}`}
+        moreTooltip="More actions"
         placement={opensAbove ? 'bottom-right' : 'top-right'}
         popoverAction={popoverAction}
         onClickThreeDots={(event) => {
@@ -181,12 +181,6 @@ function InquiryRowActions({ inquiry, options }: { inquiry: AdmissionInquiry; op
         }}
         actions={getAdmissionInquiryActions(inquiry, options)}
       />
-      {moving && (
-        <LinearProgress
-          aria-label={`Starting Application for ${inquiry.applicantName}`}
-          sx={{ position: 'absolute', inset: 'auto 0 0', height: 2, pointerEvents: 'none' }}
-        />
-      )}
     </Stack>
   );
 }
@@ -292,22 +286,31 @@ export function buildAdmissionInquiryColumns(options: Options): IColumn[] {
       enumOptions: INQUIRY_STATUS_OPTIONS,
       sticky: true,
       stickyPosition: 'right',
-      render: (value) => (
-        <Label color={statusColors[normalizeInquiryStatus(value)]}>
-          {inquiryStatusLabel(value)}
-        </Label>
-      ),
+      render: (value, row) =>
+        options.isStatusRefreshing?.((row as AdmissionInquiry).id) ? (
+          <Label
+            startIcon={
+              <CircularProgress size={16} color="inherit" aria-label="Updating inquiry status" />
+            }
+          >
+            Updating…
+          </Label>
+        ) : (
+          <Label color={inquiryStatusColor(value)}>{inquiryStatusLabel(value)}</Label>
+        ),
     },
     {
       id: 'actions',
       label: 'Actions',
       width: 172,
       minWidth: 172,
-      maxWidth: 172,
+      headerSx: { px: 1, minWidth: { xs: 216, sm: 172 } },
+      cellSx: { px: 1, minWidth: { xs: 216, sm: 172 } },
       align: 'left',
       headerAlign: 'left',
       sticky: true,
       stickyPosition: 'right',
+      stickyOnMobile: false,
       isSort: false,
       isFilter: false,
       excludeFromExport: true,

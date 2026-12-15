@@ -4,8 +4,8 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import SubmitButton from 'src/components/submit-button';
 import { FormBusyRegion } from 'src/components/form-busy-region';
-import { Box, Stack, Alert, Button, DialogActions } from '@mui/material';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+import { Box, Stack, Alert, Button, Typography, DialogActions } from '@mui/material';
 
 import { useBuildingForm } from './use-building-form';
 import { useBuildingClose } from './use-building-close';
@@ -25,9 +25,6 @@ const BuildingForm = (props: IBuildingFormProps) => {
       formik.resetForm();
       onClose(null, false);
     }
-  );
-  const hasRemovedFloors = editData?.floors.some(
-    (floor) => !formik.values.floors.some((current) => current.id === floor.id)
   );
   return (
     <>
@@ -51,7 +48,7 @@ const BuildingForm = (props: IBuildingFormProps) => {
             sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}
           >
             <DialogScrollContent>
-              <FormBusyRegion busy={formik.isSubmitting} label="Saving building...">
+              <FormBusyRegion busy={formik.isSaving} label="Saving building...">
                 <Stack spacing={2}>
                   {formik.usageError && (
                     <Alert
@@ -66,27 +63,30 @@ const BuildingForm = (props: IBuildingFormProps) => {
                     </Alert>
                   )}
                   <BuildingDetailsSection formik={formik} isEditing={Boolean(editData)} />
-                  <BuildingFloorsSection formik={formik} onDraggingChange={setIsDragging} />
+                  <BuildingFloorsSection
+                    formik={formik}
+                    occupiedFloorIds={formik.occupiedFloorIds}
+                    usagePending={formik.loadingUsage || formik.usageError}
+                    onDraggingChange={setIsDragging}
+                  />
                   {editData && (
-                    <Box>
+                    <Stack spacing={0.5} alignItems="flex-start">
                       <Button
                         type="button"
                         size="small"
-                        disabled={formik.loadingUsage}
+                        disabled={formik.isSubmitting}
+                        loading={formik.loadingUsage}
                         onClick={formik.refreshUsage}
                         startIcon={<Iconify icon={GlobalIcons.refresh} />}
                       >
                         Refresh room counts
                       </Button>
-                    </Box>
+                      <Typography variant="caption" color="text.secondary">
+                        Use after moving or deleting rooms to check which floors are still in use.
+                      </Typography>
+                    </Stack>
                   )}
-                  {formik.status && (
-                    <Alert severity="error">
-                      {formik.status}
-                      {hasRemovedFloors &&
-                        ' A floor with assigned rooms cannot be removed. Restore that floor or move its rooms before trying again.'}
-                    </Alert>
-                  )}
+                  {formik.status && <Alert severity="error">{formik.status}</Alert>}
                 </Stack>
               </FormBusyRegion>
             </DialogScrollContent>
@@ -102,8 +102,8 @@ const BuildingForm = (props: IBuildingFormProps) => {
                 Cancel
               </Button>
               <SubmitButton
-                loading={formik.isSubmitting || formik.loadingUsage}
-                disabled={formik.usageError}
+                loading={formik.isSaving}
+                disabled={formik.isSubmitting || formik.loadingUsage || formik.usageError}
                 startIcon={<Iconify icon={GlobalIcons.submit} width={18} />}
               />
             </DialogActions>

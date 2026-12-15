@@ -31,6 +31,7 @@ export function useInlineLessonPlanForm({
   onCreated,
 }: UseInlineLessonPlanFormProps) {
   const [formError, setFormError] = useState('');
+  const submitLock = useRef(false);
   const chapterInputRef = useRef<HTMLInputElement>(null);
   const topicInputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
@@ -112,20 +113,26 @@ export function useInlineLessonPlanForm({
     setFormError('');
   };
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    const errors: FormikErrors<InlineLessonPlanValues> = await formik.validateForm();
-    if (Object.keys(errors).length) {
-      await formik.setTouched({
-        chapterId: true,
-        chapterName: true,
-        topic: true,
-        plannedCompletionPercentage: true,
-      });
-      (errors.chapterId ? chapterInputRef.current : topicInputRef.current)?.focus();
-      return;
+    if (submitLock.current) return;
+    submitLock.current = true;
+    try {
+      const errors: FormikErrors<InlineLessonPlanValues> = await formik.validateForm();
+      if (Object.keys(errors).length) {
+        await formik.setTouched({
+          chapterId: true,
+          chapterName: true,
+          topic: true,
+          plannedCompletionPercentage: true,
+        });
+        (errors.chapterId ? chapterInputRef.current : topicInputRef.current)?.focus();
+        return;
+      }
+      await formik.submitForm();
+    } finally {
+      submitLock.current = false;
     }
-    await formik.submitForm();
   };
 
   return {

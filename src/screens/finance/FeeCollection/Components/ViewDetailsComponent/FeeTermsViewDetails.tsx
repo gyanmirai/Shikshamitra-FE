@@ -1,9 +1,7 @@
 import type { IColumn } from 'src/components/customizabaleTable/types';
 import type { FeeHeadSummary, FeeChargeDetail } from 'src/redux/feeCollection/feeCollection';
 
-import { Stack } from '@mui/material';
 import { formatNumber } from 'src/utils/formate_number';
-import { DetailSection } from 'src/components/detail-view';
 import { Label, type LabelColor } from 'src/components/label';
 import CustomizableTable from 'src/components/customizabaleTable';
 import {
@@ -13,21 +11,23 @@ import {
   FeeCollectionStatusTypeColors,
 } from 'src/enums/fee-collection-type';
 
-interface ConsolidatedFeeDetailsProps {
+interface FeeTermsData {
   feeHeads?: FeeHeadSummary[];
   charges?: FeeChargeDetail[];
 }
 
-export const ConsolidatedFeeDetails = ({
+export function FeeTermsTable({
+  section,
   feeHeads = [],
   charges = [],
-}: ConsolidatedFeeDetailsProps) => {
-  const columns = (isCharge: boolean): IColumn[] => [
+}: FeeTermsData & { section: 'feeHeads' | 'charges' }) {
+  const isCharge = section === 'charges';
+  const columns: IColumn[] = [
     {
       id: 'name',
       label: isCharge ? 'Charge name' : 'Fee head',
-      minWidth: 220,
-      width: 220,
+      minWidth: 170,
+      width: 200,
       sticky: true,
       stickyPosition: 'left',
       isFilter: true,
@@ -39,7 +39,7 @@ export const ConsolidatedFeeDetails = ({
     ).map((id) => ({
       cellSx: { textAlign: 'right' as const },
       id,
-      minWidth: 140,
+      minWidth: 102,
       isFilter: true,
       filterType: 'number' as const,
       label: (
@@ -51,14 +51,14 @@ export const ConsolidatedFeeDetails = ({
           pending: 'Pending',
         } as Record<string, string>
       )[id],
-      align: 'left' as const,
+      align: 'right' as const,
       render: (value: number) => formatNumber(value, 'INR'),
     })),
     {
       id: 'status',
       label: 'Status',
-      width: 160,
-      minWidth: 160,
+      width: 144,
+      minWidth: 144,
       sticky: true,
       stickyPosition: 'right',
       stickyOnMobile: false,
@@ -89,65 +89,42 @@ export const ConsolidatedFeeDetails = ({
       ),
     },
   ];
+
+  const data = isCharge
+    ? charges.map((charge) => ({
+        id: charge.chargeId,
+        name: charge.name,
+        total: charge.amount,
+        paid: charge.paidAmount,
+        pending: charge.pendingAmount,
+        status: charge.status,
+      }))
+    : feeHeads.map((head) => ({
+        id: head.feeHeadId,
+        name: head.feeHeadName,
+        total: head.amount,
+        concession: head.concessionAmount,
+        netFee: head.netFee,
+        paid: head.paidAmount,
+        pending: head.pendingAmount ?? head.amount - head.paidAmount,
+        status: head.status,
+      }));
+
   return (
-    <Stack spacing={2}>
-      <DetailSection
-        title="Fee Breakdown"
-        icon="mdi:format-list-bulleted"
-        helpText="Original principal fees by fee head, payments applied after refunds and excess payment, and currently generated pending fees."
-      >
-        <CustomizableTable
-          tableId="fee-detail-heads"
-          tableTitle="Fee Breakdown"
-          variant="embedded"
-          columns={columns(false)}
-          data={(feeHeads ?? []).map((h) => ({
-            name: h.feeHeadName,
-            total: h.amount,
-            concession: h.concessionAmount,
-            netFee: h.netFee,
-            paid: h.paidAmount,
-            pending: h.pendingAmount ?? h.amount - h.paidAmount,
-            status: h.status,
-          }))}
-          noDataText="No fee heads assigned."
-          isSearch={false}
-          isFilter
-          isPagination={false}
-          showToolbar={false}
-          isShowedDense={false}
-          wrapperProps={{ sx: { height: 'auto', flex: 'unset' } }}
-          tableContainerProps={{ sx: { height: 'auto' } }}
-        />
-      </DetailSection>
-      {!!charges?.length && (
-        <DetailSection
-          title="Additional Charges"
-          icon="mdi:receipt-text-plus-outline"
-          helpText="Additional charges and late fees with their recorded payments, outstanding balances and collection status."
-        >
-          <CustomizableTable
-            tableId="fee-detail-charges"
-            tableTitle="Additional Charges"
-            variant="embedded"
-            columns={columns(true)}
-            data={charges.map((c) => ({
-              name: c.name,
-              total: c.amount,
-              paid: c.paidAmount,
-              pending: c.pendingAmount,
-              status: c.status,
-            }))}
-            isSearch={false}
-            isFilter
-            isPagination={false}
-            showToolbar={false}
-            isShowedDense={false}
-            wrapperProps={{ sx: { height: 'auto', flex: 'unset' } }}
-            tableContainerProps={{ sx: { height: 'auto' } }}
-          />
-        </DetailSection>
-      )}
-    </Stack>
+    <CustomizableTable
+      tableId={isCharge ? 'fee-detail-charges' : 'fee-detail-heads'}
+      tableTitle={isCharge ? 'Additional Charges' : 'Fee Breakdown'}
+      variant="embedded"
+      columns={columns}
+      data={data}
+      noDataText={isCharge ? 'No additional charges.' : 'No fee heads assigned.'}
+      isSearch={false}
+      isFilter
+      isPagination={false}
+      showToolbar={false}
+      isShowedDense={false}
+      wrapperProps={{ sx: { height: 'auto', flex: 'unset' } }}
+      tableContainerProps={{ sx: { height: 'auto' } }}
+    />
   );
-};
+}

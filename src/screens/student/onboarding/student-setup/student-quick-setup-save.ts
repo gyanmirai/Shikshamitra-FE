@@ -1,5 +1,7 @@
 import type { StudentOnboardingCase } from 'src/redux/student/onboarding/student-onboarding-types';
 
+import { onboardingDivisionFullCode } from './student-onboarding-messages';
+
 export type StudentQuickSetupSaveServices = {
   saveAcademic: () => Promise<StudentOnboardingCase>;
   /** False explicitly acknowledges that no fee command changed the case. */
@@ -36,6 +38,12 @@ export async function runStudentQuickSetupSave({
   }
   // A committed enrollment may still have pending app access. Never activate it again.
   if (preview.studentEnrollmentId) return preview;
+  if (preview.activationBlockerCode === onboardingDivisionFullCode) {
+    throw Object.assign(new Error('The selected division is full.'), {
+      errorCode: onboardingDivisionFullCode,
+      data: { DivisionName: preview.divisionName },
+    });
+  }
   if (preview.status !== 2 || preview.lastError?.trim()) {
     throw new Error(
       preview.lastError?.trim() ||

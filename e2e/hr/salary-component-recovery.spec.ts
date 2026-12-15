@@ -61,7 +61,7 @@ test.describe('Adjacent salary component recovery with synthetic APIs', () => {
       await page.getByRole('button', { name: 'Edit', exact: true }).click();
       const edit = page.getByRole('dialog', { name: `Edit ${title} Component`, exact: true });
       await edit.getByLabel('Amount *', { exact: true }).fill('150');
-      await edit.getByRole('button', { name: 'Update', exact: true }).click();
+      await edit.getByRole('button', { name: 'Submit', exact: true }).click();
       const impact = page.getByRole('dialog', { name: 'Payroll Impact Preview', exact: true });
       await expect(impact).toBeVisible();
       await impact.getByRole('button', { name: 'Save synced only', exact: true }).click();
@@ -127,6 +127,7 @@ test.describe('Adjacent salary component recovery with synthetic APIs', () => {
   }) => {
     await request.post('/fixture/seed', { data: { earnings: 1 } });
     await page.goto('/');
+    await page.getByRole('button', { name: 'Check HR setup', exact: true }).click();
     const wizard = page.getByRole('dialog', { name: 'Let’s Complete Your HR Setup', exact: true });
     await wizard.getByRole('button', { name: 'Earning Components', exact: true }).click();
     await wizard.getByText(/^View completed setup/).click();

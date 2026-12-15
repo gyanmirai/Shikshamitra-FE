@@ -2,16 +2,19 @@ import type { SeatingPlanGroupDto } from 'src/redux/academicAPI/ExaminationApi/S
 
 import Alert from '@mui/material/Alert';
 import Stack from '@mui/material/Stack';
-import { LoadingButton } from '@mui/lab';
 import { useMemo, useState } from 'react';
 import Button from '@mui/material/Button';
-import Dialog from '@mui/material/Dialog';
 import Checkbox from '@mui/material/Checkbox';
+import { GlobalIcons } from 'src/utils/icons';
 import TextField from '@mui/material/TextField';
-import DialogTitle from '@mui/material/DialogTitle';
+import { Iconify } from 'src/components/iconify';
 import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
+import SubmitButton from 'src/components/submit-button';
 import FormControlLabel from '@mui/material/FormControlLabel';
+import { FormSectionCard } from 'src/components/form-section-card';
+import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+
+import { useExaminationDiscardGuard } from '../../../use-examination-discard-guard';
 
 import type { GuidedStepProps } from '../types';
 
@@ -41,6 +44,14 @@ export function EditPlanSubjectsDialog({
     selectedIds.length !== originalIds.length ||
     originalIds.some((id) => !selectedIds.includes(id));
 
+  const dirty = subjectsChanged || name.trim() !== plan.name;
+  const { requestNavigation, confirmation } = useExaminationDiscardGuard(
+    dirty,
+    'Your changes to this seating plan will be lost.',
+    submitting
+  );
+  const requestClose = () => requestNavigation(onClose);
+
   const toggle = (subjectId: string) => {
     setSelectedIds((current) =>
       current.includes(subjectId)
@@ -55,74 +66,93 @@ export function EditPlanSubjectsDialog({
     try {
       await workflow.updatePlanSubjects(plan, name, selectedIds);
       onClose();
+    } catch {
+      // The workflow reports the save error and the form stays open.
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <Dialog open fullWidth maxWidth="sm" onClose={submitting ? undefined : onClose}>
-      <DialogTitle>Edit plan subjects</DialogTitle>
-      <DialogContent>
-        <Stack spacing={1.5} sx={{ pt: 0.5 }}>
-          <TextField
-            size="small"
-            fullWidth
-            label="Plan name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            inputProps={{ maxLength: 128 }}
-          />
-          {workspace.availableSubjects.map((subject) => {
-            const owner = owners.get(subject.examSubjectId);
-            const ownedByAnotherPlan = Boolean(owner && owner.seatingPlanId !== plan.seatingPlanId);
-            return (
-              <FormControlLabel
-                key={subject.examSubjectId}
-                disabled={ownedByAnotherPlan}
-                control={
-                  <Checkbox
-                    size="small"
-                    checked={selectedIds.includes(subject.examSubjectId)}
-                    onChange={() => toggle(subject.examSubjectId)}
-                  />
-                }
-                label={
-                  ownedByAnotherPlan
-                    ? `${subject.subjectName} — already in ${owner?.name}`
-                    : subject.subjectName
-                }
+    <>
+      <CustomDialog
+        open
+        hasForm={false}
+        guardUnsavedChanges={false}
+        disableClose={submitting}
+        maxWidth="sm"
+        handleClose={requestClose}
+        title="Edit Plan Subjects"
+        titleInfo="Choose which subjects share this seating plan."
+      >
+        <DialogScrollContent>
+          <FormSectionCard
+            title="Subject Group"
+            icon={GlobalIcons.report}
+            descriptionTooltip="Subjects already assigned to another plan are unavailable here."
+          >
+            <Stack spacing={1}>
+              <TextField
+                size="small"
+                fullWidth
+                label="Plan name"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                inputProps={{ maxLength: 128 }}
               />
-            );
-          })}
-          {subjectsChanged && plan.allocatedStudents > 0 && (
-            <Alert severity="warning">
-              Changing this group clears its {plan.allocatedStudents} saved seat assignments so no
-              student remains attached to the wrong subjects.
-            </Alert>
-          )}
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button
-          size="small"
-          color="inherit"
-          variant="outlined"
-          disabled={submitting}
-          onClick={onClose}
-        >
-          Cancel
-        </Button>
-        <LoadingButton
-          size="small"
-          variant="contained"
-          loading={submitting}
-          disabled={selectedIds.length === 0 || (!subjectsChanged && name.trim() === plan.name)}
-          onClick={save}
-        >
-          Save subject group
-        </LoadingButton>
-      </DialogActions>
-    </Dialog>
+              {workspace.availableSubjects.map((subject) => {
+                const owner = owners.get(subject.examSubjectId);
+                const ownedByAnotherPlan = Boolean(
+                  owner && owner.seatingPlanId !== plan.seatingPlanId
+                );
+                return (
+                  <FormControlLabel
+                    key={subject.examSubjectId}
+                    disabled={ownedByAnotherPlan}
+                    control={
+                      <Checkbox
+                        size="small"
+                        checked={selectedIds.includes(subject.examSubjectId)}
+                        onChange={() => toggle(subject.examSubjectId)}
+                      />
+                    }
+                    label={
+                      ownedByAnotherPlan
+                        ? `${subject.subjectName} — already in ${owner?.name}`
+                        : subject.subjectName
+                    }
+                  />
+                );
+              })}
+              {subjectsChanged && plan.allocatedStudents > 0 && (
+                <Alert severity="warning">
+                  Changing this group clears its {plan.allocatedStudents} saved seat assignments so
+                  no student remains attached to the wrong subjects.
+                </Alert>
+              )}
+            </Stack>
+          </FormSectionCard>
+        </DialogScrollContent>
+        <DialogActions sx={{ p: 2, borderTop: 1, borderColor: 'divider' }}>
+          <Button
+            size="small"
+            color="inherit"
+            variant="outlined"
+            startIcon={<Iconify icon={GlobalIcons.cancel} width={16} />}
+            disabled={submitting}
+            onClick={requestClose}
+          >
+            Cancel
+          </Button>
+          <SubmitButton
+            type="button"
+            loading={submitting}
+            disabled={selectedIds.length === 0 || !dirty}
+            onClick={save}
+          />
+        </DialogActions>
+      </CustomDialog>
+      {confirmation}
+    </>
   );
 }

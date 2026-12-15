@@ -17,10 +17,12 @@ import {
 } from 'src/redux/student/records/student-record-documents-api';
 
 import { readStudentICardLayout } from './student-icard-json';
+import { useStudentICardTextFit } from './use-student-icard-text-fit';
 import { StudentCardPreview } from './components/student-card-preview';
 import { StudentICardDesigner } from './components/student-icard-designer';
 import { StudentICardTemplateStep } from './components/student-icard-template-step';
 import {
+  STUDENT_ICARD_TOKENS,
   getStudentICardLayout,
   applyStudentICardDesign,
   createStudentICardTemplate,
@@ -56,6 +58,7 @@ export default function StudentICardTemplateEditor({
   const saving = useRef(false);
   const [create, createState] = useCreateRecordIdTemplateMutation();
   const [update, updateState] = useUpdateRecordIdTemplateMutation();
+  const textFit = useStudentICardTextFit(draft, canEdit && designerOpen);
   const saveBusy = createState.isLoading || updateState.isLoading;
   const busy = brandingBusy || saveBusy;
   const nameError = nameTouched && !draft.name.trim();
@@ -71,6 +74,20 @@ export default function StudentICardTemplateEditor({
     size && [size.widthMm, size.heightMm].every((value) => Number.isFinite(value) && value > 0)
       ? `${size.widthMm} × ${size.heightMm} mm`
       : 'Finished size unavailable';
+  const hasBack = Boolean(layout?.back && draft.backSideEnabled);
+  const visibleElements = [
+    ...(layout?.front.elements ?? []),
+    ...(hasBack ? (layout?.back?.elements ?? []) : []),
+  ].filter((element) => element.visible && element.opacity !== 0);
+  const legacy = draft.schemaVersion !== 2;
+  const visibleFieldKeys = new Set(visibleElements.map((element) => element.fieldKey));
+  const includedFields = Object.entries(STUDENT_ICARD_TOKENS)
+    .filter(([key]) => draft.fields.includes(key) && (legacy || visibleFieldKeys.has(key)))
+    .map(([, label]) => label);
+  if (draft.showPhoto && (legacy || visibleElements.some((element) => element.type === 'photo')))
+    includedFields.push('Student photo');
+  if (draft.showQrCode && (legacy || visibleElements.some((element) => element.type === 'qr')))
+    includedFields.push('QR code');
 
   useEffect(() => {
     onBusyChange(busy);
@@ -119,6 +136,11 @@ export default function StudentICardTemplateEditor({
       setError(validationError);
       return;
     }
+    if (textFit.issues?.length) {
+      openDesigner();
+      setError('');
+      return;
+    }
 
     const body = { ...draft, name };
     delete body.selection;
@@ -132,11 +154,13 @@ export default function StudentICardTemplateEditor({
       onSaved();
     } catch (failure: unknown) {
       const problem = parseApiProblemDetail(failure);
+      if (problem.errorCode === 'ShikshaMitra:IdentityCard:InvalidConfiguration') {
+        openDesigner();
+        setError(problem.detail);
+        return;
+      }
       shikshaMitraToast.error({
-        message:
-          problem.errorCode === 'ShikshaMitra:IdentityCard:InvalidConfiguration'
-            ? problem.detail
-            : 'The template could not be saved. Try again or reopen the template if it has changed.',
+        message: 'The template could not be saved. Try again or reopen the template if it has changed.',
       });
     } finally {
       saving.current = false;
@@ -145,25 +169,34 @@ export default function StudentICardTemplateEditor({
   };
 
   return (
-    <Stack spacing={designerOpen ? 1 : 2} sx={{ height: 1, minHeight: 0, minWidth: 0 }}>
+    <Stack spacing={designerOpen ? 1 : 1.5} sx={{ height: 1, minHeight: 0, minWidth: 0 }}>
       <Box sx={{ display: { xs: 'none', sm: 'block' }, flexShrink: 0 }}>
         <CustomStepper
           steps={steps}
           activeStep={designerOpen ? 1 : 0}
           ariaLabel="I-Card template steps"
-          density={designerOpen ? 'compact' : 'standard'}
+          density="compact"
         />
       </Box>
       <Typography variant="subtitle2" sx={{ display: { sm: 'none' } }} aria-live="polite">
         {designerOpen ? 'Step 2 of 2: Designer' : 'Step 1 of 2: Template'}
       </Typography>
-      {error && (
+      {error && !textFit.issues?.some((issue) => issue.message === error) && (
         <StudentFeedback
           notificationKey="STUDENT-ICARD-TEMPLATE-VALIDATION"
           presentation="persistent"
           severity="error"
         >
           {error}
+        </StudentFeedback>
+      )}
+      {designerOpen && textFit.unavailable && (
+        <StudentFeedback
+          notificationKey="STUDENT-ICARD-TEMPLATE-TEXT-FIT"
+          presentation="persistent"
+          severity="warning"
+        >
+          Could not check text fit while editing. Save will check the template again.
         </StudentFeedback>
       )}
       <Box
@@ -185,26 +218,45 @@ export default function StudentICardTemplateEditor({
             disabled={!canEdit || busy}
             onBusyChange={setBrandingBusy}
             onChange={patchDraft}
+            textFitIssues={textFit.issues}
           />
         ) : (
-          <Grid container spacing={2} sx={{ maxWidth: 1200, mx: 'auto' }}>
+          <Grid container spacing={1.5} alignItems="start">
             <Grid size={{ xs: 12, md: 7 }} sx={{ minWidth: 0 }}>
-              <StudentICardTemplateStep
-                template={draft}
-                nameError={nameError}
-                onNameBlur={() => setNameTouched(true)}
-                onChange={patchDraft}
-              />
+              <Stack spacing={1.5}>
+                <StudentICardTemplateStep
+                  template={draft}
+                  nameError={nameError}
+                  onNameBlur={() => setNameTouched(true)}
+                  onChange={patchDraft}
+                />
+                <FormSectionCard
+                  title="Included Fields"
+                  aria-label="Included Fields"
+                  icon={GlobalIcons.studentProfile}
+                  descriptionTooltip="Shows the student fields, photo and QR code included on the enabled card sides. Edit them in Designer."
+                  contentSpacing={1.5}
+                >
+                  <Typography variant="body2">
+                    {includedFields.length > 0
+                      ? includedFields.join(', ')
+                      : layout || legacy
+                        ? 'No fields included'
+                        : 'Included fields unavailable'}
+                  </Typography>
+                </FormSectionCard>
+              </Stack>
             </Grid>
             <Grid size={{ xs: 12, md: 5 }} sx={{ minWidth: 0 }}>
               <FormSectionCard
                 title="Template Preview"
                 aria-label="Template Preview"
                 icon={GlobalIcons.fullPreview}
-                descriptionTooltip="The preview uses sample fields. The size shown is the finished print size."
+                descriptionTooltip="The preview uses sample fields. The size and sides reflect the current template."
+                contentSpacing={1.5}
               >
-                <Stack spacing={2} alignItems="center" sx={{ minWidth: 0 }}>
-                  <Box sx={{ width: 1, maxWidth: portrait ? 176 : 320 }}>
+                <Stack spacing={1.5} alignItems="center" sx={{ minWidth: 0 }}>
+                  <Box sx={{ width: 1, maxWidth: portrait ? 208 : 384 }}>
                     <StudentCardPreview template={draft} previewLegacyBack />
                   </Box>
                   <Stack
@@ -219,6 +271,11 @@ export default function StudentICardTemplateEditor({
                       {finishedSize}
                     </Typography>
                     <Label>{portrait ? 'Portrait' : 'Landscape'}</Label>
+                    {(layout || legacy) && (
+                      <Typography variant="body2" color="text.secondary">
+                        {hasBack ? 'Front and back' : 'Front only'}
+                      </Typography>
+                    )}
                   </Stack>
                 </Stack>
               </FormSectionCard>
@@ -242,7 +299,7 @@ export default function StudentICardTemplateEditor({
         <Stack direction="row" spacing={1}>
           <Button
             variant={designerOpen ? 'contained' : 'outlined'}
-            disabled={!canEdit || busy}
+            disabled={!canEdit || busy || (designerOpen && Boolean(textFit.issues?.length))}
             loading={saveBusy}
             onClick={save}
           >

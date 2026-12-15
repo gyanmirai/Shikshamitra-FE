@@ -54,6 +54,7 @@ const MY_LEAVE_PATH = '/dashboard/my-leave';
 const LEAVE_REQUESTS_LOAD_ERROR_MESSAGE = 'Unable to load leave requests. Please try again.';
 const LEAVE_REQUESTS_NETWORK_ERROR_MESSAGE =
   'Unable to connect to the leave service. Please check that the backend is running and try again.';
+const compactColumnPadding = { headerSx: { px: 1 }, cellSx: { px: 1 } };
 
 type ApplyLeaveProps = {
   mode?: 'hr' | 'self';
@@ -306,6 +307,7 @@ const ApplyLeave = ({
         },
       },
       {
+        ...compactColumnPadding,
         label: 'Paid Type',
         id: 'paidType',
         filterType: 'enum',
@@ -328,15 +330,17 @@ const ApplyLeave = ({
           ]
         : []),
       {
+        ...compactColumnPadding,
         label: 'Applied Date',
         id: 'appliedDate',
         filterType: 'date',
         minWidth: '120px',
         align: 'left',
         isDateFilter: true,
-        cellSx: { whiteSpace: 'nowrap' },
+        cellSx: { ...compactColumnPadding.cellSx, whiteSpace: 'nowrap' },
       },
       {
+        ...compactColumnPadding,
         label: 'Start Date',
         id: 'startDate',
         filterType: 'date',
@@ -345,6 +349,7 @@ const ApplyLeave = ({
         isDateFilter: true,
       },
       {
+        ...compactColumnPadding,
         label: 'End Date',
         id: 'endDate',
         filterType: 'date',
@@ -353,9 +358,10 @@ const ApplyLeave = ({
         isDateFilter: true,
       },
       {
+        ...compactColumnPadding,
         label: 'Total Days',
         id: 'totalDays',
-        minWidth: 80,
+        minWidth: 132,
         align: 'left',
         filterType: 'number',
       },
@@ -383,6 +389,7 @@ const ApplyLeave = ({
         },
       },
       {
+        ...compactColumnPadding,
         label: 'Status',
         id: 'status',
         filterType: 'enum',
@@ -451,9 +458,7 @@ const ApplyLeave = ({
               Back to Requests
             </Button>
           )}
-          <Box display="flex" flexDirection="column" gap={1}>
-            <LeaveCalender />
-          </Box>
+          <LeaveCalender />
         </>
       ) : (
         <>

@@ -15,6 +15,9 @@ import { AdmissionCycleDialog } from './admission-cycle-dialog';
 
 import type { AdmissionCycleDialogProps } from './admission-cycle-dialog';
 
+const errorToast = vi.hoisted(() => vi.fn());
+vi.mock('src/components/toast', () => ({ shikshaMitraToast: { error: errorToast } }));
+
 ['mdi:information-outline', 'basil:cross-solid', 'material-symbols-light:save'].forEach((name) => {
   addIcon(name, { body: '<path d="M0 0h16v16H0z"/>', width: 16, height: 16 });
 });
@@ -49,23 +52,65 @@ const editingCycle = {
 };
 
 describe('admission cycle dialog', () => {
-  it('keeps typed date sections and explains why a past date is unavailable', async () => {
+  it('blurs the page behind the edit form', () => {
+    renderDateDialog({ editingCycle });
+
+    const dialog = screen.getByRole('dialog', { name: 'Edit Admission Cycle' });
+    const backdrop = dialog.closest('.MuiDialog-root')!.querySelector('.MuiDialog-backdrop')!;
+    expect(window.getComputedStyle(backdrop).backdropFilter).toBe('blur(4px)');
+    expect(window.getComputedStyle(dialog).backdropFilter).not.toBe('blur(4px)');
+  });
+
+  it('rejects an opening date one day before the early admission limit', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-22T06:00:00Z'));
     try {
       const user = userEvent.setup();
       renderDateDialog();
-      const opening = within(screen.getByRole('group', { name: 'Applications open' }));
-      await user.type(opening.getByRole('spinbutton', { name: 'Day' }), '21');
-      await user.type(opening.getByRole('spinbutton', { name: 'Month' }), '11');
-      await user.type(opening.getByRole('spinbutton', { name: 'Year' }), '2026');
-      expect(await screen.findByText('Choose a date on or after 22/11/2026.')).toBeVisible();
+      await typeCycleDate(user, 'Applications open', '2025-03-31');
+      await user.click(screen.getByRole('button', { name: 'Submit' }));
+      const message = 'Choose a date on or after 01/04/2025.';
+      await waitFor(() => expect(errorToast).toHaveBeenLastCalledWith({
+        message: expect.stringContaining(message),
+      }));
+      expect(screen.queryByText(message)).not.toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it('uses inline required validation and focuses the first invalid field', async () => {
+  it.each(['2026-12-07', '2026-06-01'])(
+    'submits %s as the opening date for a future academic year',
+    async (startDate) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-08T06:00:00Z'));
+      try {
+        const user = userEvent.setup();
+        const onSave = vi.fn();
+        renderDateDialog({
+          academicYears: [{ ...academicYear, startDate: '2027-06-01', endDate: '2028-05-31' }],
+          onSave,
+        });
+        await user.type(screen.getByRole('textbox', { name: 'Cycle name' }), 'Early intake');
+        await typeCycleDate(user, 'Applications open', startDate);
+        await typeCycleDate(user, 'Applications close', '2027-01-01');
+        await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+        await waitFor(() =>
+          expect(onSave).toHaveBeenCalledWith(
+            expect.objectContaining({
+              startDate: expect.stringMatching(`^${startDate}T`),
+              endDate: expect.stringMatching(/^2027-01-01T/),
+            })
+          )
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+  );
+
+  it('uses a validation toast and focuses the first invalid field', async () => {
     const user = userEvent.setup();
     const onSave = vi.fn();
     renderDateDialog({ onSave });
@@ -73,12 +118,15 @@ describe('admission cycle dialog', () => {
 
     expect(name.closest('form')).toHaveAttribute('novalidate');
     await user.click(screen.getByRole('button', { name: 'Submit' }));
-    expect(await screen.findByText('Cycle name is required')).toBeVisible();
+    await waitFor(() => expect(errorToast).toHaveBeenLastCalledWith({
+      message: expect.stringContaining('Cycle name is required'),
+    }));
+    expect(screen.queryByText('Cycle name is required')).not.toBeInTheDocument();
     await waitFor(() => expect(name).toHaveFocus());
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it('shows a duplicate name on the edit field and keeps the draft available for correction', async () => {
+  it('shows a duplicate-name toast and keeps the draft available for correction', async () => {
     const user = userEvent.setup();
     const onSave = vi
       .fn()
@@ -93,9 +141,9 @@ describe('admission cycle dialog', () => {
     await user.click(screen.getByRole('button', { name: 'Submit' }));
 
     const message = 'An admission cycle with this name already exists. Enter a different name.';
-    expect(await screen.findByText(message)).toBeVisible();
+    await waitFor(() => expect(errorToast).toHaveBeenLastCalledWith({ message }));
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
     expect(name).toHaveAttribute('aria-invalid', 'true');
-    expect(name).toHaveAccessibleDescription(message);
     expect(name).toHaveValue('TEST ONE');
     expect(screen.getByRole('textbox', { name: 'Description' })).toHaveValue(
       editingCycle.description
@@ -109,20 +157,28 @@ describe('admission cycle dialog', () => {
     expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'New intake period' }));
   });
 
-  it.each(['Applications open', 'Applications close'])(
-    'excludes previous calendar years from the %s picker',
-    async (label) => {
+  it.each([
+    ['Applications open', true],
+    ['Applications close', false],
+  ])('shows the permitted years in the %s picker', async (label, allowsEarlyYear) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-22T06:00:00Z'));
+    try {
       const user = userEvent.setup();
       renderDateDialog();
       await user.click(screen.getByRole('group', { name: label }).querySelector('button')!);
       await user.click(screen.getByRole('button', { name: 'Choose month' }));
       expect(screen.getByRole('radio', { name: 'December' })).toBeEnabled();
       await user.click(screen.getByRole('button', { name: 'Choose year' }));
-      expect(screen.queryByRole('radio', { name: '2025' })).not.toBeInTheDocument();
+      const earlyYear = screen.queryByRole('radio', { name: '2025' });
+      if (allowsEarlyYear) expect(earlyYear).toBeEnabled();
+      else expect(earlyYear).not.toBeInTheDocument();
       expect(screen.getByRole('radio', { name: '2026' })).toBeEnabled();
       expect(screen.getByRole('radio', { name: '2027' })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
     }
-  );
+  });
   it('keeps guidance available without inline helper text', async () => {
     const user = userEvent.setup();
     const store = configureStore({ reducer: { confirmPopup } });
@@ -203,6 +259,14 @@ describe('admission cycle dialog', () => {
     ).not.toBeInTheDocument();
   });
 });
+
+async function typeCycleDate(user: ReturnType<typeof userEvent.setup>, label: string, value: string) {
+  const [year, month, day] = value.split('-');
+  const field = within(screen.getByRole('group', { name: label }));
+  await user.type(field.getByRole('spinbutton', { name: 'Day' }), day);
+  await user.type(field.getByRole('spinbutton', { name: 'Month' }), month);
+  await user.type(field.getByRole('spinbutton', { name: 'Year' }), year);
+}
 
 function renderDateDialog(overrides: Partial<AdmissionCycleDialogProps> = {}) {
   return render(

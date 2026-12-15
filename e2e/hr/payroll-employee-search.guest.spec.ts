@@ -1,6 +1,18 @@
 /* eslint-disable import/no-extraneous-dependencies */
 import { test, expect, type Page } from '@playwright/test';
 
+const user = 'search-reviewer';
+const role = 'operator';
+const permissions = [
+  'ShikshaMitra.Module.HR',
+  'ShikshaMitra.Module.HR.Payroll',
+  'HR.PayrollManagement.PayrollStructure',
+  'HR.PayrollManagement.CompensationRevisions.View',
+  'HR.PayrollManagement.GenerateSalarySlip',
+  'HR.PayrollManagement.GenerateSalarySlip.View',
+  'HR.Employee.EmployeeList.View',
+];
+
 async function mockPayrollSearch(page: Page, statusFilter: string | null) {
   const requests: URL[] = [];
   const year = { id: '11111111-1111-1111-1111-111111111111', name: '2026-27' };
@@ -25,7 +37,7 @@ async function mockPayrollSearch(page: Page, statusFilter: string | null) {
       body = {
         accessToken: 'local-payroll-search-fixture',
         expires: '2099-01-01T00:00:00Z',
-        profile: { sub: 'search-reviewer', name: 'Search Reviewer', role: 'admin' },
+        profile: { sub: user, tenantid: year.id, name: 'Search Reviewer', role },
       };
     else if (url.pathname.endsWith('/host/session-context'))
       body = {
@@ -38,39 +50,41 @@ async function mockPayrollSearch(page: Page, statusFilter: string | null) {
         canUpdateTenants: false,
         canManageTenantStatus: false,
       };
+    else if (url.pathname.endsWith('/abp/application-configuration'))
+      body = {
+        currentUser: { isAuthenticated: true, id: user, userName: user, roles: [role] },
+        auth: { grantedPolicies: Object.fromEntries(permissions.map((name) => [name, true])) },
+      };
     else if (url.pathname.includes('permission-management'))
       body = {
         groups: [
           {
             name: 'Payroll search test',
-            permissions: [
-              'ShikshaMitra.Module.HR',
-              'ShikshaMitra.Module.HR.Payroll',
-              'HR.PayrollManagement.PayrollStructure',
-              'HR.PayrollManagement.PayrollStructure.View',
-              'HR.PayrollManagement.GenerateSalarySlip',
-              'HR.PayrollManagement.GenerateSalarySlip.View',
-              'HR.Employee.EmployeeList.View',
-            ].map((name) => ({ name, isGranted: true })),
+            permissions: permissions.map((name) => ({ name, isGranted: true })),
           },
         ],
       };
     else if (url.pathname.includes('academic-year')) body = { items: [year], totalCount: 1 };
     else if (url.pathname.includes('user-scope-hierarchy'))
-      body = { isAdmin: true, accessibleHierarchy: [] };
-    else if (/\/employees(?:\/options)?$/.test(url.pathname)) {
+      body = { userId: user, isAdmin: true, accessibleHierarchy: [] };
+    else if (url.pathname === '/api/employees/options') {
       requests.push(url);
       const currentPage = Number(url.searchParams.get('page'));
       const pageSize = Number(url.searchParams.get('pageSize'));
       const search = url.searchParams.get('search') || '';
-      const totalCount = search ? 1 : 600;
-      const items = Array.from({ length: search ? 1 : pageSize }, (_, index) => ({
-        id: `staff-${(currentPage - 1) * pageSize + index + 1}`,
-        fullName: search
-          ? 'Payroll Second Match'
-          : `Payroll Staff ${String((currentPage - 1) * pageSize + index + 1).padStart(3, '0')}`,
-        status: statusFilter ? 0 : 1,
-      }));
+      const isStaffListing = !search || search === 'Payroll Staff';
+      const totalCount = isStaffListing ? 600 : search === 'Payroll second' ? 1 : 0;
+      const firstIndex = (currentPage - 1) * pageSize;
+      const items = Array.from(
+        { length: Math.min(pageSize, totalCount - firstIndex) },
+        (_, index) => ({
+          id: isStaffListing ? `staff-${firstIndex + index + 1}` : 'staff-second-match',
+          fullName: isStaffListing
+            ? `Payroll Staff ${String(firstIndex + index + 1).padStart(3, '0')}`
+            : 'Payroll Second Match',
+          status: statusFilter ? 0 : 1,
+        })
+      );
       body = {
         items,
         totalCount,
@@ -89,17 +103,30 @@ async function mockPayrollSearch(page: Page, statusFilter: string | null) {
   return requests;
 }
 
+async function openPayslipStaffLookup(page: Page) {
+  await page.goto('/hr/payroll/payslip-generation');
+  await page.getByRole('button', { name: 'Find by employee', exact: true }).click();
+  return page.getByRole('combobox', { name: 'Staff member', exact: true });
+}
+
 [
-  { path: '/hr/payroll/structure', label: 'Staff', pageSize: 25, status: 'Active' },
-  { path: '/hr/payroll/payslip-generation', label: 'Staff member', pageSize: 10, status: null },
+  { label: 'Staff', pageSize: 25, status: 'Active' },
+  { label: 'Staff member', pageSize: 10, status: null },
 ].forEach((pickerConfig) => {
   test(`${pickerConfig.label} search uses small pages and reaches staff beyond the first page`, async ({
     page,
   }) => {
     const requests = await mockPayrollSearch(page, pickerConfig.status);
-    await page.goto(pickerConfig.path);
-    const picker = page.getByRole('combobox', { name: pickerConfig.label, exact: true });
-    await picker.click();
+    const isSalarySetup = pickerConfig.status === 'Active';
+    const picker = isSalarySetup
+      ? page.getByRole('combobox', { name: pickerConfig.label, exact: true })
+      : await openPayslipStaffLookup(page);
+    if (isSalarySetup) {
+      await page.goto('/hr/payroll/structure');
+      await picker.click();
+    } else {
+      await picker.fill('Payroll Staff');
+    }
     await expect(
       page.getByRole('option', { name: 'Payroll Staff 001', exact: true })
     ).toBeVisible();
@@ -116,13 +143,15 @@ async function mockPayrollSearch(page: Page, statusFilter: string | null) {
       })
     ).toBeAttached();
     expect(requests.some((request) => request.searchParams.get('page') === '2')).toBe(true);
+    const beforeSearch = requests.length;
     await picker.fill('Payroll first');
     await picker.fill('Payroll second');
     await expect(
       page.getByRole('option', { name: 'Payroll Second Match', exact: true })
     ).toBeVisible();
-    expect(requests.filter((request) => request.searchParams.get('search'))).toHaveLength(1);
-    expect(requests.at(-1)?.searchParams.get('search')).toBe('Payroll second');
+    expect(
+      requests.slice(beforeSearch).map((request) => request.searchParams.get('search'))
+    ).toEqual(['Payroll second']);
     await page.screenshot({ path: test.info().outputPath('staff-search.png'), fullPage: true });
   });
 });
@@ -150,12 +179,16 @@ test('payslip search discards an older response when input becomes too short', a
       }),
     });
   });
-  await page.goto('/hr/payroll/payslip-generation');
-  const picker = page.getByRole('combobox', { name: 'Staff member', exact: true });
+  const picker = await openPayslipStaffLookup(page);
   await picker.fill('Older');
   await started;
   await picker.fill('x');
+  const olderResponse = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/employees/options' && url.searchParams.get('search') === 'Older';
+  });
   releaseResponse();
+  await olderResponse;
   await expect(page.getByText('Type at least 2 characters to search...')).toBeVisible();
   await expect(page.getByRole('option', { name: 'Older response staff' })).toHaveCount(0);
 });

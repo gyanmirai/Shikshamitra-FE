@@ -5,11 +5,13 @@ import type {
   CreateUpdateAdmissionForm,
 } from 'src/redux/student/admissions/admission-forms-api';
 
+import { useRef } from 'react';
 import { Box, Stack } from '@mui/material';
 import { StudentFeedback } from 'src/components/student-feedback';
 
 import { FormBuilderReview } from './form-builder-review';
 import { FormBuilderDetails } from './form-builder-details';
+import { formStepTransition } from '../form-step-transition';
 import { FormBuilderSections } from '../form-builder-sections';
 import { useFormWizardFocus } from '../hooks/use-form-wizard-focus';
 import { FormBuilderPrintLayout } from './form-builder-print-layout';
@@ -22,7 +24,7 @@ type Props = {
   activeStep: number;
   footer?: ReactNode;
   editing?: AdmissionForm | null;
-  onInheritanceReadinessChange?: (ready: boolean) => void;
+  onInheritanceReadinessChange?: (ready: boolean, reason?: string) => void;
   nameConflictMessage?: string | null;
   checkingName?: boolean;
   publishMessage?: string | null;
@@ -43,6 +45,7 @@ export function FormBuilderWizardContent({
   onPublishIssueHandled,
 }: Props) {
   const contentRef = useFormWizardFocus(activeStep);
+  const starter = useRef(formik.initialValues);
   return (
     <FormInheritanceProvider
       formik={formik}
@@ -51,8 +54,10 @@ export function FormBuilderWizardContent({
       onReadinessChange={onInheritanceReadinessChange}
     >
       <Stack
+        key={activeStep}
         ref={contentRef}
         sx={{
+          ...formStepTransition,
           flex: 1,
           width: 1,
           minWidth: 0,
@@ -65,6 +70,7 @@ export function FormBuilderWizardContent({
           <FormBuilderDetails
             formik={formik}
             editing={Boolean(editing)}
+            starter={starter}
             nameConflictMessage={nameConflictMessage}
             checkingName={checkingName}
           />

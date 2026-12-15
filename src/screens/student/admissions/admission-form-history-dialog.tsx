@@ -23,7 +23,6 @@ import {
   ListItem,
   TextField,
   Typography,
-  DialogActions,
   InputAdornment,
 } from '@mui/material';
 import {
@@ -32,7 +31,9 @@ import {
   useLazyCompareAdmissionFormVersionsQuery,
 } from 'src/redux/student/admissions/admission-forms-api';
 
+import { readExistingDraftId } from './read-existing-draft-id';
 import { ADMISSION_DATE_TIME_FORMAT } from './admission-date-formats';
+import { admissionFormActionErrorMessage } from './form-list/form-validation-errors';
 import { AdmissionFormComparisonResults } from './admission-form-comparison-results';
 
 type Props = {
@@ -56,15 +57,6 @@ function VersionStatus({ status }: { status: AdmissionFormVersionSummary['status
   return item && <Label color={item.color}>{item.name}</Label>;
 }
 
-function readExistingDraftId(error: unknown) {
-  type DraftData = { DraftId?: unknown; draftId?: unknown };
-  type ErrorBody = { data?: DraftData; error?: { data?: DraftData } };
-  const value = error as { data?: ErrorBody; response?: { data?: ErrorBody } } | null;
-  const body = value?.response?.data ?? value?.data;
-  const data = body?.error?.data ?? body?.data;
-  const id = data?.DraftId ?? data?.draftId;
-  return typeof id === 'string' && id.trim() ? id : undefined;
-}
 
 export function AdmissionFormHistoryDialog({
   form,
@@ -112,7 +104,7 @@ export function AdmissionFormHistoryDialog({
       const problem = parseApiProblemDetail(error);
       if (problem.errorCode === 'Admissions.FormDraftAlreadyExists')
         setDraftConflict({ id: readExistingDraftId(error) });
-      else setRestoreError(problem.detail || restoreErrorMessage);
+      else setRestoreError(admissionFormActionErrorMessage(error, restoreErrorMessage, problem));
     } finally {
       setRestoring(false);
     }
@@ -204,12 +196,13 @@ export function AdmissionFormHistoryDialog({
     <CustomDialog
       open={Boolean(form)}
       handleClose={onClose}
-      title={`History & Versions · ${form?.name ?? ''}`}
+      title="History & Versions"
       titleInfo="Compare form versions and review their history. Restoring creates a new draft; saved inquiries and applications keep their original versions."
       titleInfoPlacement="right"
       hasForm={false}
       guardUnsavedChanges={false}
       disableClose={restoring}
+      closeOnBackdropClick
       maxWidth="md"
       paperProps={{ sx: { '& .MuiTypography-h6': { overflowWrap: 'anywhere' } } }}
     >
@@ -458,17 +451,6 @@ export function AdmissionFormHistoryDialog({
           </FormSectionCard>
         </Stack>
       </DialogScrollContent>
-      <DialogActions sx={{ p: 2, borderTop: 1, borderColor: 'divider' }}>
-        <Button
-          variant="outlined"
-          size="small"
-          startIcon={<Iconify icon="mdi:close" />}
-          disabled={restoring}
-          onClick={onClose}
-        >
-          Close
-        </Button>
-      </DialogActions>
     </CustomDialog>
   );
 }

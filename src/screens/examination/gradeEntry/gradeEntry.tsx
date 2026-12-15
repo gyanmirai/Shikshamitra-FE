@@ -1,9 +1,8 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
-import type { Division, Standards, Organization } from 'src/types/school';
+import type { Standards, Organization } from 'src/types/school';
 
-import { motion } from 'framer-motion';
 import { LoadingButton } from '@mui/lab';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
@@ -68,6 +67,7 @@ import GradeEntryTable from './components/GradeEntryTable';
 import { GradeEntryInsights } from './components/GradeEntryInsights';
 import { BulkGradeEntryToolbar } from './components/BulkGradeEntryToolbar';
 import { GradeEntryReviewDialog } from './components/GradeEntryReviewDialog';
+import { useExaminationDiscardGuard } from '../use-examination-discard-guard';
 import { GradeEntryToolbarActions } from './components/GradeEntryToolbarActions';
 import { ImportMarksPreviewDialog } from './components/ImportMarksPreviewDialog';
 import {
@@ -90,7 +90,6 @@ const GradeEntry = (props: TabComponentType) => {
     permissions,
     `${academicPermissions.examination.recordMarks}.Add`
   );
-  const dialog = useBoolean();
   const { searchParams } = props;
 
   const [subject, setSubject] = useState(searchParams?.subject ? searchParams?.subject : '');
@@ -98,15 +97,20 @@ const GradeEntry = (props: TabComponentType) => {
     searchParams?.assignmentType ? searchParams?.assignmentType : ''
   );
   const [examId, setExamId] = useState(searchParams?.examId ? searchParams?.examId : '');
-  const [allClass, setAllClass] = useState<Standards[]>([]);
-  const [classes, setClass] = useState<string>('');
-  const [allDivision, setAllDivision] = useState<Division[]>([]);
-  const [division, setDivision] = useState<string>('');
+  const [selectedClass, setClass] = useState('');
+  const [selectedDivision, setDivision] = useState('');
   const [selectedMonth, setSelectedMonth] = useState<string>('');
 
   const { currentMedium: medium, currentYear } = useSelector(
     (state: RootState) => state.globalState
   );
+  const allClass: Standards[] =
+    medium?.educationMediumStages?.flatMap((stage: Organization) => stage.standards || []) ?? [];
+  const currentClass = allClass.find((item) => item.id === selectedClass) ?? allClass[0];
+  const classes = currentClass?.id ?? '';
+  const allDivision = currentClass?.divisions ?? [];
+  const division =
+    (allDivision.find((item) => item.id === selectedDivision) ?? allDivision[0])?.id ?? '';
   const monthOptions = useMemo(() => buildExamMonthOptions(currentYear), [currentYear]);
   const selectedMonthRange = useMemo(
     () => getExamMonthRange(monthOptions, selectedMonth),
@@ -126,25 +130,13 @@ const GradeEntry = (props: TabComponentType) => {
 
   // Rows state for bulk operations
   const [tableRows, setTableRows] = useState<IExamMarkItem[]>([]);
+  const [editedRows, setEditedRows] = useState<IExamMarkItem[]>([]);
   const [bulkEditRequest, setBulkEditRequest] = useState<{
     id: number;
     studentIds: string[];
     action: 'attendance' | 'marks' | 'remark' | 'clear';
     value?: number | string;
   } | null>(null);
-
-  useEffect(() => {
-    const allClasses =
-      medium?.educationMediumStages?.flatMap((stage: Organization) => stage.standards || []) || [];
-
-    setAllClass(allClasses);
-    setClass(allClasses[0]?.id || '');
-  }, [medium]);
-
-  useEffect(() => {
-    setAllDivision(allClass.find((org: any) => org?.id === classes)?.divisions || []);
-    setDivision(allClass.find((org: any) => org?.id === classes)?.divisions?.[0]?.id || '');
-  }, [allClass, classes]);
 
   useEffect(() => {
     setSelectedMonth(getDefaultExamMonth(monthOptions));
@@ -184,6 +176,11 @@ const GradeEntry = (props: TabComponentType) => {
     }
     setIsDirty(false);
     setSaveState('idle');
+    setTableRows([]);
+    setEditedRows([]);
+    setAnalyticsStats(null);
+    setSelectedStudents([]);
+    setBulkEditRequest(null);
   };
 
   const handleDirtyChange = useCallback((dirty: boolean) => {
@@ -194,7 +191,7 @@ const GradeEntry = (props: TabComponentType) => {
   }, []);
 
   const {
-    data: subjectData,
+    currentData: subjectData,
     isLoading: isSubjectsLoading,
     isFetching: isSubjectsFetching,
   } = useQueryAndMutation({
@@ -221,7 +218,7 @@ const GradeEntry = (props: TabComponentType) => {
   }, [subjectData]);
 
   const {
-    data: examData,
+    currentData: examData,
     isLoading: isExamsLoading,
     isFetching: isExamsFetching,
   } = useQueryAndMutation({
@@ -250,9 +247,15 @@ const GradeEntry = (props: TabComponentType) => {
       examName: e.examName ?? e.name ?? '',
     }));
   }, [examData]);
+  const selectedExam = examOptions.find((option) => option.examId === examId);
 
   const [selectedStudent, setSelectedStudent] = useState<IStudentExamGradeEntry | null>(null);
   const [selectedStudents, setSelectedStudents] = useState<string[]>([]);
+  const clearSelection = useCallback(() => setSelectedStudents([]), []);
+  const handleRowsChange = useCallback((rows: IExamMarkItem[], edits: IExamMarkItem[]) => {
+    setTableRows(rows);
+    setEditedRows(edits);
+  }, []);
   const [allMarksAssigned, setAllMarksAssigned] = useState(false);
   const [analyticsStats, setAnalyticsStats] = useState<IExamAnalyticsStats | null>(null);
 
@@ -262,11 +265,10 @@ const GradeEntry = (props: TabComponentType) => {
   const { value: insightsOpen, onTrue: openInsights, onFalse: closeInsights } = useBoolean();
 
   useEffect(() => {
-    setAnalyticsStats(null);
     closeInsights();
   }, [examId, closeInsights]);
 
-  const { data: summaryData } = useQueryAndMutation({
+  const { currentData: summaryData } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetExamMarksSummaryQuery,
     params: {
@@ -275,7 +277,7 @@ const GradeEntry = (props: TabComponentType) => {
       DivisionId: division,
     },
     options: {
-      skip: !(examId && subject && division),
+      skip: !(selectedExam && subject && division),
     },
   });
 
@@ -290,7 +292,6 @@ const GradeEntry = (props: TabComponentType) => {
 
   const viewSubmissionDialog = useBoolean();
   const publishMarksDialog = useBoolean();
-  const bulkGradeDialog = useBoolean();
 
   // Review & Verification Workflow Dialogs
   const importMarksDialog = useBoolean();
@@ -411,7 +412,6 @@ const GradeEntry = (props: TabComponentType) => {
         value,
       });
       setSelectedStudents([]);
-      setIsDirty(true);
       setSaveState('idle');
     },
     [canManageMarks, selectedStudents]
@@ -525,7 +525,7 @@ const GradeEntry = (props: TabComponentType) => {
 
   // Review before submit validation trigger
   const handleTriggerReview = async () => {
-    if (!canManageMarks || !examId || !division || !subject || isReviewLoading) return;
+    if (!canManageMarks || !examId || !division || !subject || isReviewLoading || saveState === 'saving') return;
 
     setIsReviewLoading(true);
     try {
@@ -537,11 +537,11 @@ const GradeEntry = (props: TabComponentType) => {
         focusedElement.blur();
       }
 
-      if (isDirty) {
+      if (editedRows.length > 0) {
         setSaveState('saving');
         await bulkSaveMarks({
           examId,
-          body: { subjectId: subject, divisionId: division, rows: buildMarksPayload(tableRows) },
+          body: { subjectId: subject, divisionId: division, rows: buildMarksPayload(editedRows) },
         }).unwrap();
         await saveDraftMarks({ examId, divisionId: division, subjectId: subject }).unwrap();
         setIsDirty(false);
@@ -551,7 +551,7 @@ const GradeEntry = (props: TabComponentType) => {
       reviewDialog.onTrue();
     } catch (e) {
       console.error(e);
-      if (isDirty) {
+      if (editedRows.length > 0) {
         setSaveState('failed');
       }
       shikshaMitraToast.error({
@@ -597,12 +597,12 @@ const GradeEntry = (props: TabComponentType) => {
   const buildMarksPayload = useCallback(
     (rows: IExamMarkItem[]) =>
       rows.map((row) => {
-        const hasAttendance = row.attendanceStatus !== null && row.attendanceStatus !== undefined;
+        const attendanceStatus = row.attendanceStatus ?? 0;
         return {
           studentId: row.studentId,
-          attendanceStatus: hasAttendance ? row.attendanceStatus : null,
-          obtainedMarks: row.attendanceStatus === 0 ? row.marks : null,
-          feedback: row.attendanceStatus === 0 ? (row.feedback ?? '') : '',
+          attendanceStatus,
+          obtainedMarks: attendanceStatus === 0 ? row.marks : null,
+          feedback: attendanceStatus === 0 ? (row.feedback ?? '') : '',
         };
       }),
     []
@@ -610,6 +610,7 @@ const GradeEntry = (props: TabComponentType) => {
 
   const handleWorkflowAction = async (action: 'draft' | 'verify') => {
     if (!canManageMarks || !examId || !division || !subject) return;
+    if (action === 'draft' && (!tableRows.length || !editedRows.length)) return;
     const params = { examId, divisionId: division, subjectId: subject };
     const actionMap = {
       draft: {
@@ -629,7 +630,7 @@ const GradeEntry = (props: TabComponentType) => {
         setSaveState('saving');
         await bulkSaveMarks({
           examId,
-          body: { subjectId: subject, divisionId: division, rows: buildMarksPayload(tableRows) },
+          body: { subjectId: subject, divisionId: division, rows: buildMarksPayload(editedRows) },
         }).unwrap();
       }
       await fn(params).unwrap();
@@ -644,20 +645,7 @@ const GradeEntry = (props: TabComponentType) => {
   };
 
   const handleRetrySave = async () => {
-    if (!canManageMarks || !examId || !division || !subject) return;
-    setSaveState('saving');
-    try {
-      await bulkSaveMarks({
-        examId,
-        body: { subjectId: subject, divisionId: division, rows: buildMarksPayload(tableRows) },
-      }).unwrap();
-      await saveDraftMarks({ examId, divisionId: division, subjectId: subject }).unwrap();
-      setIsDirty(false);
-      setSaveState('saved');
-    } catch (error) {
-      console.error('[GradeEntry] Failed to retry saving marks:', error);
-      setSaveState('failed');
-    }
+    await handleWorkflowAction('draft');
   };
 
   const handleRequestChanges = async () => {
@@ -704,27 +692,20 @@ const GradeEntry = (props: TabComponentType) => {
   const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
   const dispatch = useDispatch();
 
-  const handleClose = (_e: any, isSubmit?: boolean) => {
-    const resetState = () => {
-      setTimeout(() => {
-        setSelectedStudent(null);
-        dispatch(setIsChanges(false));
-      }, 200);
-    };
-
-    if (isSubmit || (isChanges && window.confirm('Are you sure you want to leave this page?'))) {
-      viewSubmissionDialog.onFalse();
-      dialog.onFalse();
-      bulkGradeDialog.onFalse();
-      resetState();
-    } else if (!isChanges) {
-      viewSubmissionDialog.onFalse();
-      dialog.onFalse();
-      bulkGradeDialog.onFalse();
-      setTimeout(() => {
-        setSelectedStudent(null);
-      }, 200);
-    }
+  const [isStudentFormBusy, setIsStudentFormBusy] = useState(false);
+  const closeStudentForm = () => {
+    viewSubmissionDialog.onFalse();
+    setSelectedStudent(null);
+    dispatch(setIsChanges(false));
+  };
+  const studentFormClose = useExaminationDiscardGuard(
+    viewSubmissionDialog.value && isChanges,
+    'Your unsaved marks and feedback for this student will be lost.',
+    viewSubmissionDialog.value && isStudentFormBusy
+  );
+  const handleClose = (_event?: unknown, submitted?: boolean) => {
+    if (submitted) closeStudentForm();
+    else studentFormClose.requestNavigation(closeStudentForm);
   };
 
   const actions = useCallback(
@@ -737,7 +718,7 @@ const GradeEntry = (props: TabComponentType) => {
             placement="left"
           >
             <span>
-              <IconButton size="small" disabled>
+              <IconButton size="small" disabled aria-label={`Marks locked for ${row.studentName}`}>
                 <Iconify icon="solar:lock-bold" width={18} sx={{ color: 'text.disabled' }} />
               </IconButton>
             </span>
@@ -771,10 +752,10 @@ const GradeEntry = (props: TabComponentType) => {
   const isGradeEntryLocked = !canManageMarks || !isGradeEntryEditable;
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: { xs: 'auto', md: 1 }, minHeight: 0 }}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
         <CustomBreadcrumbs
-          sx={{ mb: 1 }}
+          sx={{ mb: 1, flexShrink: 0 }}
           heading="Grade Entry"
           description={
             <Box sx={{ p: 1.5, maxWidth: 350 }}>
@@ -783,19 +764,13 @@ const GradeEntry = (props: TabComponentType) => {
               </Typography>
               <Box component="ol" sx={{ m: 0, pl: 2.5, '& li': { mb: 0.5 } }}>
                 <Typography component="li" variant="caption" color="text.secondary">
-                  <strong>Context Selection</strong> — Select Class, Division, Subject, and Exam to
-                  load students.
+                  Select the class, division, subject, month, and completed exam to load its roster.
                 </Typography>
                 <Typography component="li" variant="caption" color="text.secondary">
-                  <strong>Mark Entry</strong> — Enter marks (up to the maximum) or mark as absent.
+                  Enter marks or record attendance. Save a draft to continue later.
                 </Typography>
                 <Typography component="li" variant="caption" color="text.secondary">
-                  <strong>Status & Progress</strong> — Track pending and graded students in View all
-                  insights.
-                </Typography>
-                <Typography component="li" variant="caption" color="text.secondary">
-                  <strong>Submission</strong> — Click &quot;Review &amp; Submit&quot; once all
-                  grades are verified to lock them.
+                  When all students have marks or an attendance status, review and submit for verification.
                 </Typography>
               </Box>
             </Box>
@@ -807,92 +782,87 @@ const GradeEntry = (props: TabComponentType) => {
           ]}
         />
 
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2, duration: 0.4 }}
+        <Box
+          display="grid"
+          sx={{
+            borderRadius: 1,
+            bgcolor: 'background.paper',
+            border: '1px solid',
+            borderColor: 'divider',
+            flexShrink: 0,
+            p: 1,
+            gap: 1,
+            mb: 1,
+            gridTemplateColumns: {
+              xs: 'minmax(0, 1fr)',
+              sm: 'repeat(auto-fit, minmax(min(100%, 210px), 248px))',
+            },
+            '& > *': { width: '100%', minWidth: 0 },
+          }}
         >
-          <Box
-            display="flex"
-            flexWrap="wrap"
-            sx={{
-              borderRadius: '8px',
-              bgcolor: 'background.paper',
-              boxShadow: 'var(--shadows-3)',
-              p: 1,
-              gap: 1,
-              mb: 1,
-            }}
+          <CustomSelect
+            options={allClass}
+            label="Class"
+            value={classes}
+            onChange={(val) => handleFilterChange('class', val as string)}
+            labelKey="name"
+            valueKey="id"
+          />
+          <CustomSelect
+            options={allDivision}
+            label="Division"
+            value={division}
+            onChange={(val) => handleFilterChange('division', val as string)}
+            labelKey="name"
+            valueKey="id"
+            disabled={!classes}
+          />
+          <CustomSelect
+            label="Subject"
+            disabled={!division}
+            options={subjectOptions}
+            labelKey="name"
+            valueKey="id"
+            isLoading={isSubjectsLoading || isSubjectsFetching}
+            onChange={(val) => handleFilterChange('subject', val as string)}
+            value={subject}
+          />
+          <CustomSelect
+            label="Month"
+            disabled={!subject || monthOptions.length === 0}
+            options={monthOptions}
+            labelKey="label"
+            valueKey="value"
+            onChange={(val) => handleFilterChange('month', val as string)}
+            value={selectedMonth}
+          />
+          <CustomTooltip
+            placement="top"
+            title={examId && examOptions.find((o) => o.examId === examId)?.examName}
           >
-            <CustomSelect
-              options={allClass}
-              label="Class"
-              value={classes}
-              onChange={(val) => handleFilterChange('class', val as string)}
-              labelKey="name"
-              valueKey="id"
-              formControlProps={{ sx: { maxWidth: '248px', width: '100%' } }}
+            <Autocomplete
+              disabled={!subject || !selectedMonth}
+              loading={isExamsLoading || isExamsFetching}
+              options={examOptions}
+              getOptionLabel={(option: any) => option.examName || ''}
+              isOptionEqualToValue={(option, value) => option.examId === value.examId}
+              value={selectedExam ?? null}
+              onChange={(_event, newValue) => {
+                handleFilterChange('exam', newValue?.examId || '');
+              }}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Exam title"
+                  size="small"
+                  fullWidth
+                />
+              )}
             />
-            <CustomSelect
-              options={allDivision}
-              label="Division"
-              value={division}
-              onChange={(val) => handleFilterChange('division', val as string)}
-              labelKey="name"
-              valueKey="id"
-              formControlProps={{ sx: { maxWidth: '248px', width: '100%' } }}
-              disabled={!classes}
-            />
-            <CustomSelect
-              label="Subject"
-              disabled={!division}
-              options={subjectOptions}
-              labelKey="name"
-              valueKey="id"
-              isLoading={isSubjectsLoading || isSubjectsFetching}
-              onChange={(val) => handleFilterChange('subject', val as string)}
-              value={subject}
-              formControlProps={{ sx: { maxWidth: '248px', width: '100%' } }}
-            />
-            <CustomSelect
-              label="Month"
-              disabled={!subject || monthOptions.length === 0}
-              options={monthOptions}
-              labelKey="label"
-              valueKey="value"
-              onChange={(val) => handleFilterChange('month', val as string)}
-              value={selectedMonth}
-              formControlProps={{ sx: { maxWidth: '248px', width: '100%' } }}
-            />
-            <CustomTooltip
-              placement="top"
-              title={examId && examOptions.find((o) => o.examId === examId)?.examName}
-            >
-              <Autocomplete
-                disabled={!subject || !selectedMonth}
-                loading={isExamsLoading || isExamsFetching}
-                options={examOptions}
-                getOptionLabel={(option: any) => option.examName || ''}
-                isOptionEqualToValue={(option, value) => option.examId === value.examId}
-                value={examOptions.find((opt) => opt.examId === examId) || null}
-                onChange={(_event, newValue) => {
-                  handleFilterChange('exam', newValue?.examId || '');
-                }}
-                renderInput={(params) => (
-                  <TextField
-                    {...params}
-                    label="Exam Title"
-                    size="small"
-                    fullWidth
-                    sx={{ minWidth: '248px', width: '100%' }}
-                  />
-                )}
-              />
-            </CustomTooltip>
-          </Box>
-        </motion.div>
+          </CustomTooltip>
+        </Box>
 
-        {examId && (
+        {selectedExam && (
           <Paper
             elevation={0}
             sx={{
@@ -900,7 +870,8 @@ const GradeEntry = (props: TabComponentType) => {
               alignItems: 'center',
               justifyContent: 'space-between',
               flexWrap: 'wrap',
-              gap: 1.5,
+              flexShrink: 0,
+              gap: 1,
               px: 1,
               py: 0.75,
               minHeight: 62,
@@ -914,7 +885,7 @@ const GradeEntry = (props: TabComponentType) => {
               {[
                 {
                   icon: 'solar:diploma-bold',
-                  value: examOptions.find((option) => option.examId === examId)?.examName ?? '—',
+                  value: selectedExam.examName,
                 },
                 {
                   icon: 'solar:book-2-bold',
@@ -922,11 +893,11 @@ const GradeEntry = (props: TabComponentType) => {
                 },
                 {
                   icon: 'solar:users-group-rounded-bold',
-                  value: `Standard: ${allClass.find((item) => item.id === classes)?.name ?? '—'} · Division: ${allDivision.find((item) => item.id === division)?.name ?? '—'}`,
+                  value: `${allClass.find((item) => item.id === classes)?.name ?? '—'} / ${allDivision.find((item) => item.id === division)?.name ?? '—'}`,
                 },
                 {
                   icon: 'solar:checklist-minimalistic-bold',
-                  value: `Pending Publish: ${targetSummaryData?.pendingPublishedCount ?? 0} Subj`,
+                  value: `Subjects to publish: ${targetSummaryData?.pendingPublishedCount ?? '—'}`,
                 },
               ].map((info, index) => (
                 <React.Fragment key={info.icon}>
@@ -958,7 +929,7 @@ const GradeEntry = (props: TabComponentType) => {
               direction="row"
               alignItems="center"
               justifyContent="flex-end"
-              sx={{ width: { xs: '100%', md: 'auto' }, flexWrap: 'wrap', gap: 1.5, ml: 'auto' }}
+              sx={{ width: { xs: '100%', md: 'auto' }, flexWrap: 'wrap', gap: 1, ml: 'auto' }}
             >
               {saveState !== 'idle' && (
                 <Stack
@@ -1008,14 +979,15 @@ const GradeEntry = (props: TabComponentType) => {
                 color="inherit"
                 startIcon={<Iconify icon="solar:chart-2-outline" width={18} />}
                 onClick={openInsights}
-                sx={{ whiteSpace: 'nowrap' }}
+                disabled={!tableRows.length}
               >
                 View all insights
               </Button>
               <GradeEntryToolbarActions
                 canManageMarks={canManageMarks}
+                canSaveDraft={tableRows.length > 0 && editedRows.length > 0}
                 workflowStatus={workflowStatus}
-                allMarksAssigned={allMarksAssigned}
+                allMarksAssigned={allMarksAssigned && saveState !== 'saving'}
                 isSaveDraftLoading={isSaveDraftLoading}
                 isBulkSaveLoading={isBulkSaveLoading}
                 isReviewLoading={isReviewLoading}
@@ -1040,21 +1012,22 @@ const GradeEntry = (props: TabComponentType) => {
           allMarksAssigned={allMarksAssigned}
           workflowStatus={workflowStatus}
         />
-        {examId ? (
+        {selectedExam ? (
           <Box
             sx={{
               position: 'relative',
               display: 'flex',
               flexDirection: 'column',
-              flex: 1,
-              minHeight: 0,
+              flex: { xs: '0 0 auto', md: 1 },
+              minHeight: { xs: 'auto', md: 0 },
+              overflow: 'hidden',
             }}
           >
             {/* Bulk actions toolbar */}
-            {!isGradeEntryLocked && (
+            {!isGradeEntryLocked && tableRows.length > 0 && (
               <BulkGradeEntryToolbar
                 selectedCount={selectedStudents.length}
-                onClearSelection={() => setSelectedStudents([])}
+                onClearSelection={clearSelection}
                 onMarkPresent={() => handleBulkMarkAttendance(0)}
                 onMarkAbsent={() => handleBulkMarkAttendance(1)}
                 onApplyMarks={handleBulkApplyMarks}
@@ -1066,6 +1039,7 @@ const GradeEntry = (props: TabComponentType) => {
             )}
 
             <GradeEntryTable
+              key={`${classes}:${division}:${subject}:${examId}`}
               selectedStudents={selectedStudents}
               handleSelectStudent={handleSelectStudent}
               actions={actions}
@@ -1073,12 +1047,15 @@ const GradeEntry = (props: TabComponentType) => {
               divisionId={division}
               subjectId={subject}
               examId={examId}
-              isLocked={isGradeEntryLocked}
+              isLocked={isGradeEntryLocked || saveState === 'saving'}
               onAllAssignedChange={setAllMarksAssigned}
               onDirtyChange={handleDirtyChange}
               onStatsChange={setAnalyticsStats}
               onWorkflowFlagsChange={handleWorkflowFlagsChange}
-              onRowsChange={setTableRows}
+              onRowsChange={handleRowsChange}
+              onClearSelection={clearSelection}
+              resetEdits={saveState === 'saved'}
+              rosterPending={targetSummaryData?.pending}
               bulkEditRequest={bulkEditRequest}
             />
           </Box>
@@ -1107,39 +1084,12 @@ const GradeEntry = (props: TabComponentType) => {
         {/* Dialogs and drawers */}
         <CustomDialog
           open={canManageMarks && viewSubmissionDialog.value}
-          handleClose={() => {
-            viewSubmissionDialog.onFalse();
-            setTimeout(() => {
-              setSelectedStudent(null);
-            }, 200);
-          }}
-          title={
-            <Box
-              display="flex"
-              flexDirection="row"
-              gap={1}
-              alignItems="center"
-              component="span"
-              sx={{ fontWeight: 'normal' }}
-            >
-              <Box component="span" sx={{ fontWeight: 700, fontSize: '1.15rem' }}>
-                {selectedStudent?.status === 1 ? 'Update Marks' : 'Assign Marks'}
-              </Box>
-              <CustomTooltip
-                arrow
-                placement="right"
-                title="Enter or update the marks and feedback remarks for the selected student."
-              >
-                <Iconify
-                  icon={GlobalIcons.info}
-                  sx={{ cursor: 'pointer' }}
-                  color="info.main"
-                  width={16}
-                  height={16}
-                />
-              </CustomTooltip>
-            </Box>
-          }
+          handleClose={() => handleClose()}
+          hasForm={false}
+          guardUnsavedChanges={false}
+          disableClose={isStudentFormBusy}
+          title={selectedStudent?.status === 1 ? 'Update Marks' : 'Assign Marks'}
+          titleInfo="Enter attendance, marks, and feedback for the selected student."
           maxWidth="sm"
         >
           <AssignGrade
@@ -1147,8 +1097,10 @@ const GradeEntry = (props: TabComponentType) => {
             className={allClass.find((item) => item.id === classes)?.name}
             divisionName={allDivision.find((item) => item.id === division)?.name}
             onClose={handleClose}
+            onBusyChange={setIsStudentFormBusy}
           />
         </CustomDialog>
+        {studentFormClose.confirmation}
 
         <ImportMarksPreviewDialog
           open={canManageMarks && importMarksDialog.value}
@@ -1375,7 +1327,7 @@ const GradeEntry = (props: TabComponentType) => {
           maxWidth="xs"
           hasForm={false}
         >
-          <DialogScrollContent onSubmit={handleRequestChanges}>
+          <DialogScrollContent>
             <TextField
               id="reviewer-note-input"
               name="reviewer-note"
@@ -1452,7 +1404,7 @@ const GradeEntry = (props: TabComponentType) => {
           maxWidth="xs"
           hasForm={false}
         >
-          <DialogScrollContent onSubmit={handleUnlockMarks}>
+          <DialogScrollContent>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2, pt: 1 }}>
               Are you sure you want to unlock published marks? Provide an unlock reason for audit
               trail:
@@ -1500,12 +1452,16 @@ const GradeEntry = (props: TabComponentType) => {
         <ConfirmDialog
           open={Boolean(pendingFilterSwitch)}
           onClose={() => setPendingFilterSwitch(null)}
-          title="Unsaved Changes Detected"
-          content="You have unsaved changes in this page. Switching the filter scope will discard all unsaved edits. Do you want to proceed?"
+          title="Discard Unsaved Changes?"
+          icon="warning"
+          cancelText="Keep editing"
+          content="Changing the selection will discard unsaved marks in this table."
           action={
             <Button
               variant="contained"
               color="error"
+              size="small"
+              startIcon={<Iconify icon={GlobalIcons.delete} /> }
               onClick={() => {
                 if (pendingFilterSwitch) {
                   applyFilter(pendingFilterSwitch.type, pendingFilterSwitch.value);
@@ -1513,7 +1469,7 @@ const GradeEntry = (props: TabComponentType) => {
                 }
               }}
             >
-              Discard & Switch
+              Discard changes
             </Button>
           }
         />
@@ -1523,7 +1479,8 @@ const GradeEntry = (props: TabComponentType) => {
           onClose={() => {
             publishMarksDialog.onFalse();
           }}
-          title="Publish Marks"
+          title="Publish Marks?"
+          icon="warning"
           content={
             <>
               Are you sure you want to publish marks for{' '}
@@ -1539,7 +1496,7 @@ const GradeEntry = (props: TabComponentType) => {
               startIcon={<Iconify icon={GlobalIcons.publish} />}
               onClick={handlePublishMarks}
             >
-              Publish & Lock
+              Publish and lock
             </LoadingButton>
           }
         />

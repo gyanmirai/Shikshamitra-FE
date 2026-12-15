@@ -2,10 +2,8 @@
 
 import type { Dayjs } from 'dayjs';
 import type { IColumn, IParams } from 'src/components/customizabaleTable/types';
-import type {
-  AdmissionPublicInquiryLink,
-  CreatedAdmissionPublicInquiryLink,
-} from 'src/redux/student/admissions/admission-intake-profiles-api';
+import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots-actions';
+import type { AdmissionPublicInquiryLink } from 'src/redux/student/admissions/admission-intake-profiles-api';
 
 import dayjs from 'dayjs';
 import * as Yup from 'yup';
@@ -14,10 +12,10 @@ import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { useTheme } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';
+import { fDateTime } from 'src/utils/format-time';
 import { useRef, useState, useEffect } from 'react';
 import { DateTimePicker } from '@mui/x-date-pickers';
 import { Scrollbar } from 'src/components/scrollbar';
-import { fDateTime } from 'src/utils/format-time';
 import { shikshaMitraToast } from 'src/components/toast';
 import { LoadingButton } from 'src/components/loading-button';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
@@ -31,6 +29,7 @@ import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import { useGetAdmissionFormsQuery } from 'src/redux/student/admissions/admission-forms-api';
+import { useStudentDrawerExit } from 'src/screens/student/components/use-student-drawer-exit';
 import { useGetAdmissionCyclesQuery } from 'src/redux/student/admissions/admission-cycles-api';
 import {
   Box,
@@ -54,14 +53,18 @@ import {
   useRenameAdmissionPublicInquiryLinkMutation,
   useRevokeAdmissionPublicInquiryLinkMutation,
   useGetAdmissionPublicInquiryLinkOptionsQuery,
+  useRegenerateAdmissionPublicInquiryLinkMutation,
+  useGetAdmissionPublicInquiryLinkCopyTokenMutation,
 } from 'src/redux/student/admissions/admission-intake-profiles-api';
 
+import { InquiryLinkQrCode } from './inquiry-link-qr-code';
 import { AdmissionTableText } from './admission-table-text';
 import { AdmissionQueryError } from './admission-query-error';
 import { AdmissionIntakeNotice } from './admission-intake-notice';
 import { useAdmissionCloseGuard } from './use-admission-close-guard';
-import { INQUIRY_SOURCE_OPTIONS } from './inquiry-management/admission-inquiry-list-options';
 import { ADMISSION_DATE_TIME_FORMAT } from './admission-date-formats';
+import { AdmissionSettingsDeleteDialog } from './admission-settings-delete-dialog';
+import { INQUIRY_SOURCE_OPTIONS } from './inquiry-management/admission-inquiry-list-options';
 
 const publicSources = INQUIRY_SOURCE_OPTIONS.filter((item) =>
   [0, 3, 4, 10, 11, 12].includes(item.value)
@@ -69,6 +72,8 @@ const publicSources = INQUIRY_SOURCE_OPTIONS.filter((item) =>
 const formEligibilityDescription =
   'Select a published inquiry form linked to an active inquiry offering in this admission period.';
 const duplicateLinkNameCode = 'Admissions.PublicInquiryLinkNameExists';
+const copyTokenUnavailableCode = 'Admissions.PublicInquiry.CopyTokenUnavailable';
+const linkUnavailableCode = 'Admissions.PublicInquiry.LinkUnavailable';
 const duplicateLinkNameMessage =
   'An inquiry link with this name already exists. Enter a different name.';
 const noEligibleFormsHelp =
@@ -94,6 +99,43 @@ const drawerScrollSlots = {
 } as const;
 
 const nextExpiryMinute = () => dayjs().add(1, 'minute').startOf('minute');
+
+const publicInquiryAddress = (token: string) =>
+  new URL(`/admission-inquiry/${  encodeURIComponent(token)}`, window.location.origin).href;
+
+async function copyInquiryAddress(address: string) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(address);
+      return true;
+    }
+  } catch {
+    // Embedded or restricted browsers may still support copying a selected input.
+  }
+
+  if (!document.execCommand) return false;
+  const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const input = document.createElement('textarea');
+  input.value = address;
+  input.readOnly = true;
+  input.tabIndex = -1;
+  input.setAttribute('aria-hidden', 'true');
+  input.style.position = 'fixed';
+  input.style.opacity = '0';
+  (focused?.closest('[role="dialog"]') ?? document.body).appendChild(input);
+  try {
+    input.focus({ preventScroll: true });
+    input.select();
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    input.remove();
+    focused?.focus({ preventScroll: true });
+  }
+}
+
+type ShareAddress = { id: string; stamp: string; address: string; copyFailed?: boolean };
 
 type LinkRow = AdmissionPublicInquiryLink & {
   sourceDisplay: string;
@@ -159,11 +201,13 @@ function LinkDetailFacts({ fields }: { fields: { label: string; value: string | 
 
 export function AdmissionPublicInquiryLinks({
   canEdit,
+  canDelete = false,
   createOpen,
   onCreateClose,
   initialSetupId,
 }: {
   canEdit: boolean;
+  canDelete?: boolean;
   createOpen: boolean;
   onCreateClose: () => void;
   initialSetupId?: string | null;
@@ -177,9 +221,13 @@ export function AdmissionPublicInquiryLinks({
   const [create, createState] = useCreateAdmissionPublicInquiryLinkMutation();
   const [rename, renameState] = useRenameAdmissionPublicInquiryLinkMutation();
   const [revoke, revokeState] = useRevokeAdmissionPublicInquiryLinkMutation();
-  // Existing links carry IDs, so their visible labels need these lookups even in read-only lists.
-  const needsPeriodLabels = Boolean(links.currentData?.length);
-  const needsFormLabels = Boolean(links.currentData?.some((link) => link.inquiryFormDefinitionId));
+  const [getCopyToken, copyTokenState] = useGetAdmissionPublicInquiryLinkCopyTokenMutation();
+  const [regenerate, regenerateState] = useRegenerateAdmissionPublicInquiryLinkMutation();
+  // Older API deployments return only IDs for saved links.
+  const needsPeriodLabels = links.currentData?.some((link) => link.admissionCycleName == null);
+  const needsFormLabels = links.currentData?.some(
+    (link) => link.inquiryFormDefinitionId && link.inquiryFormName == null
+  );
   const cycles = useGetAdmissionCyclesQuery(
     { maxResultCount: 100, skipCount: 0 },
     { skip: !createOpen && !needsPeriodLabels }
@@ -189,21 +237,27 @@ export function AdmissionPublicInquiryLinks({
     { skip: !createOpen && !needsFormLabels }
   );
   const [revokeTarget, setRevokeTarget] = useState<AdmissionPublicInquiryLink | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [regenerateTarget, setRegenerateTarget] = useState<LinkRow | null>(null);
   const [renameTarget, setRenameTarget] = useState<AdmissionPublicInquiryLink | null>(null);
   const [renameError, setRenameError] = useState('');
   const [rejectedName, setRejectedName] = useState<string | null>(null);
   const [expiryMinimum, setExpiryMinimum] = useState<Dayjs | null>(null);
   const [viewLinkId, setViewLinkId] = useState<string | null>(null);
+  const detailsLinkId = useRef<string | null>(null);
+  const [shareAddress, setShareAddress] = useState<ShareAddress | null>(null);
+  const [addressError, setAddressError] = useState('');
   const [optionalOpen, setOptionalOpen] = useState(true);
   const [formMenuOpen, setFormMenuOpen] = useState(false);
-  const [createdLinks, setCreatedLinks] = useState<
-    Record<string, CreatedAdmissionPublicInquiryLink>
-  >({});
+  const [createdLinks, setCreatedLinks] = useState<Record<string, AdmissionPublicInquiryLink>>({});
+  const [unreadableLinkStamps, setUnreadableLinkStamps] = useState<Record<string, string>>({});
+  const linkActionInFlight = useRef(false);
   const [copyingLinkId, setCopyingLinkId] = useState<string | null>(null);
   const [createdTableContext, setCreatedTableContext] = useState<
     Pick<IParams, 'page' | 'searchTerm' | 'filters' | 'sorts'> | undefined
   >();
   const [error, setError] = useState('');
+  const { closing, closeAfterExit, onExited, reopen } = useStudentDrawerExit();
   const publishedCycles = (cycles.data?.items ?? []).filter((cycle) => cycle.status === 1);
   const publishedForms = (forms.data?.items ?? []).filter(
     (form) => form.status === 1 && form.purpose === 0
@@ -230,7 +284,7 @@ export function AdmissionPublicInquiryLinks({
           );
           return;
         }
-        const result = await create({
+        const { token, ...result } = await create({
           admissionCycleId: values.cycleId,
           counsellorAssignmentProfileId: null,
           inquiryFormDefinitionId: values.formId,
@@ -241,12 +295,17 @@ export function AdmissionPublicInquiryLinks({
         }).unwrap();
         setCreatedLinks((current) => ({ ...current, [result.id]: result }));
         setCreatedTableContext({ page: 0, searchTerm: '', filters: [], sorts: [] });
-        setRejectedName(null);
-        formik.resetForm();
-        onCreateClose();
-        shikshaMitraToast.success({
-          message: 'Inquiry link created. Copy it from the row actions before leaving this page.',
+        closeAfterExit(() => {
+          resetAndClose();
+          if (token) {
+            selectLinkDetails(result.id, {
+              id: result.id,
+              stamp: result.concurrencyStamp,
+              address: publicInquiryAddress(token),
+            });
+          }
         });
+        shikshaMitraToast.success({ message: 'Inquiry link created.' });
       } catch (problem) {
         const parsed = parseApiProblemDetail(problem);
         if (parsed.errorCode === duplicateLinkNameCode) {
@@ -302,10 +361,9 @@ export function AdmissionPublicInquiryLinks({
           concurrencyStamp: renameTarget.concurrencyStamp,
           name: name.trim(),
         }).unwrap();
-        setCreatedLinks((current) => {
-          const token = current[updated.id]?.token;
-          return token ? { ...current, [updated.id]: { ...updated, token } } : current;
-        });
+        setCreatedLinks((current) =>
+          current[updated.id] ? { ...current, [updated.id]: updated } : current
+        );
         renameEditor.resetForm();
         setRenameTarget(null);
         shikshaMitraToast.success({ message: 'Inquiry link renamed.' });
@@ -335,9 +393,13 @@ export function AdmissionPublicInquiryLinks({
   const renameNameError = renameEditor.touched.name ? renameEditor.errors.name : undefined;
 
   useStudentSetupFormState({
-    dirty: createOpen || Boolean(revokeTarget) || Boolean(renameTarget),
-    busy: createState.isLoading || revokeState.isLoading || renameBusy,
+    dirty: createOpen || Boolean(revokeTarget || renameTarget || regenerateTarget || deleteId),
+    busy: createState.isLoading || revokeState.isLoading || renameBusy || regenerateState.isLoading,
   });
+
+  useEffect(() => {
+    if (!createOpen) reopen();
+  }, [createOpen, reopen]);
 
   useEffect(() => {
     setFormMenuOpen(false);
@@ -357,14 +419,14 @@ export function AdmissionPublicInquiryLinks({
     return () => window.clearTimeout(timer);
   }, [createOpen, expiryMinimum]);
 
-  const discardAndClose = () => {
+  const resetAndClose = () => {
     formik.resetForm();
     setError('');
     setRejectedName(null);
     onCreateClose();
   };
-  const createGuard = useAdmissionCloseGuard(dirty, createState.isLoading, createOpen);
-  const closeDrawer = () => createGuard.requestNavigation(discardAndClose);
+  const createGuard = useAdmissionCloseGuard(dirty, createState.isLoading || closing, createOpen);
+  const closeDrawer = () => createGuard.requestNavigation(() => closeAfterExit(resetAndClose));
 
   const createLink = async () => {
     const errors = await formik.validateForm();
@@ -399,45 +461,162 @@ export function AdmissionPublicInquiryLinks({
     }
   };
 
-  const copyLink = async (link: AdmissionPublicInquiryLink) => {
-    const token = createdLinks[link.id]?.token;
-    if (!token || copyingLinkId) return;
+  const selectLinkDetails = (id: string | null, address?: ShareAddress) => {
+    detailsLinkId.current = id;
+    setViewLinkId(id);
+    setShareAddress(address ?? null);
+    setAddressError('');
+  };
+
+  const linkNeedsRegeneration = (link: LinkRow) =>
+    !link.canCopy || unreadableLinkStamps[link.id] === link.concurrencyStamp;
+
+  const shareLink = async (
+    link: LinkRow,
+    intent: 'show' | 'row-copy' | 'detail-copy',
+    loaded?: ShareAddress
+  ) => {
+    if (!canEdit || link.status !== 'Active' || linkActionInFlight.current) return;
+    linkActionInFlight.current = true;
     setCopyingLinkId(link.id);
+    if (intent !== 'row-copy') setAddressError('');
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}/admission-inquiry/${token}`);
-      shikshaMitraToast.success({ message: 'Inquiry link copied.' });
-    } catch {
-      shikshaMitraToast.error({
-        message: 'Unable to copy the link. Allow clipboard access and try again.',
-      });
+      let address = loaded?.address;
+      if (!address) {
+        const { token } = await getCopyToken(link.id).unwrap();
+        address = publicInquiryAddress(token);
+      }
+      const result = { id: link.id, stamp: link.concurrencyStamp, address };
+      if (intent === 'show') {
+        if (detailsLinkId.current === link.id) setShareAddress(result);
+        return;
+      }
+      const copied = await copyInquiryAddress(address);
+      if (copied) shikshaMitraToast.success({ message: 'Link copied' });
+      if (detailsLinkId.current === link.id) {
+        setShareAddress({ ...result, copyFailed: !copied });
+      } else if (!copied && intent === 'row-copy' && detailsLinkId.current === null) {
+        selectLinkDetails(link.id, { ...result, copyFailed: true });
+      }
+    } catch (problem) {
+      const { errorCode } = parseApiProblemDetail(problem);
+      if (errorCode === copyTokenUnavailableCode) {
+        setUnreadableLinkStamps((current) => ({ ...current, [link.id]: link.concurrencyStamp }));
+        if (intent !== 'show') setRegenerateTarget(link);
+      } else {
+        const message =
+          errorCode === linkUnavailableCode
+            ? 'This inquiry link is no longer active.'
+            : 'Unable to retrieve the inquiry link. Try again.';
+        if (detailsLinkId.current === link.id) setAddressError(message);
+        else if (intent === 'row-copy') shikshaMitraToast.error({ message, compact: true });
+      }
     } finally {
+      if (!loaded) copyTokenState.reset();
+      linkActionInFlight.current = false;
       setCopyingLinkId(null);
     }
   };
 
+  const openLinkDetails = (link: LinkRow) => {
+    selectLinkDetails(link.id);
+    if (link.status === 'Active' && !linkNeedsRegeneration(link)) shareLink(link, 'show');
+  };
+
+  const regenerateLink = async (link: LinkRow) => {
+    if (!canEdit || linkActionInFlight.current) return;
+    linkActionInFlight.current = true;
+    try {
+      const updated = await regenerate({
+        id: link.id,
+        concurrencyStamp: link.concurrencyStamp,
+      }).unwrap();
+      setCreatedLinks((current) =>
+        current[updated.id] ? { ...current, [updated.id]: updated } : current
+      );
+      setRegenerateTarget(null);
+      shikshaMitraToast.success({
+        message: 'Inquiry link regenerated. Copy the new link from its actions.',
+      });
+    } catch (problem) {
+      const { errorCode } = parseApiProblemDetail(problem);
+      shikshaMitraToast.error({
+        message:
+          errorCode === linkUnavailableCode
+            ? 'This inquiry link is no longer active.'
+            : 'Unable to regenerate the inquiry link. Refresh the list and try again.',
+      });
+      links.refetch();
+      setRegenerateTarget(null);
+    } finally {
+      linkActionInFlight.current = false;
+    }
+  };
+
+  const getLinkShareAction = (
+    link: LinkRow,
+    intent: 'row-copy' | 'detail-copy' = 'row-copy',
+    loaded?: ShareAddress
+  ) => {
+    const needsRegeneration = link.status === 'Active' && !loaded && linkNeedsRegeneration(link);
+    const name = needsRegeneration ? 'Regenerate Link' : 'Copy Link';
+    return {
+      id: needsRegeneration ? 'regenerate' : 'copy',
+      name,
+      label: needsRegeneration
+        ? `Regenerate Inquiry Link For ${link.name}`
+        : `Copy Inquiry Link For ${link.name}`,
+      icon: needsRegeneration ? GlobalIcons.refresh : 'mdi:content-copy',
+      disabled: link.status !== 'Active' || Boolean(copyingLinkId) || regenerateState.isLoading,
+      loading: copyingLinkId === link.id,
+      tooltip: link.status === 'Expired' ? 'This inquiry link has expired.' : name,
+      onClick: needsRegeneration
+        ? () => setRegenerateTarget(link)
+        : () => shareLink(link, intent, loaded),
+    };
+  };
+
   const listedLinks = links.currentData ?? [];
-  const sessionLinks = Object.values(createdLinks)
+  const recentLinks = Object.values(createdLinks)
     .reverse()
-    .map(
-      ({ token: _token, ...link }) => listedLinks.find((listed) => listed.id === link.id) ?? link
-    );
-  const visibleLinks = [...sessionLinks, ...listedLinks.filter((link) => !createdLinks[link.id])];
+    .map((link) => listedLinks.find((listed) => listed.id === link.id) ?? link);
+  const visibleLinks = [...recentLinks, ...listedLinks.filter((link) => !createdLinks[link.id])];
+  const periodNames = new Map(cycles.data?.items.map((cycle) => [cycle.id, cycle.name]));
+  const formNames = new Map(publishedForms.map((form) => [form.id, form.name]));
   const rows: LinkRow[] = visibleLinks.map((link) => {
     const expired = Boolean(link.expiresAtUtc && Date.parse(link.expiresAtUtc) <= Date.now());
+    const periodName = link.admissionCycleName ?? periodNames.get(link.admissionCycleId);
+    const formName = link.inquiryFormDefinitionId
+      ? (link.inquiryFormName ?? formNames.get(link.inquiryFormDefinitionId))
+      : 'Offering inquiry form';
     return {
       ...link,
       sourceDisplay: `${INQUIRY_SOURCE_OPTIONS.find((item) => item.value === link.source)?.label ?? 'Source'}${link.sourceDetail ? ` · ${link.sourceDetail}` : ''}`,
       periodName:
-        cycles.data?.items.find((cycle) => cycle.id === link.admissionCycleId)?.name ??
-        'Admission period unavailable',
-      formName: link.inquiryFormDefinitionId
-        ? (publishedForms.find((form) => form.id === link.inquiryFormDefinitionId)?.name ??
-          'Inquiry form unavailable')
-        : 'Offering inquiry form',
+        periodName ||
+        (periodName == null && (cycles.isLoading || cycles.isFetching)
+          ? 'Loading admission period…'
+          : 'Admission period unavailable'),
+      formName:
+        formName ||
+        (formName == null && (forms.isLoading || forms.isFetching)
+          ? 'Loading inquiry form…'
+          : 'Inquiry form unavailable'),
       status: link.isActive ? (expired ? 'Expired' : 'Active') : 'Revoked',
     };
   });
   const viewLink = rows.find((row) => row.id === viewLinkId);
+  const address =
+    canEdit &&
+    viewLink?.status === 'Active' &&
+    shareAddress?.id === viewLink.id &&
+    shareAddress.stamp === viewLink.concurrencyStamp
+      ? shareAddress
+      : null;
+  const detailShareAction =
+    canEdit && viewLink?.status === 'Active'
+      ? getLinkShareAction(viewLink, 'detail-copy', address ?? undefined)
+      : null;
   const columns: IColumn[] = [
     {
       id: 'name',
@@ -476,7 +655,11 @@ export function AdmissionPublicInquiryLinks({
         const { expiresAtUtc } = row as LinkRow;
         return (
           <AdmissionTableText
-            text={expiresAtUtc ? (fDateTime(expiresAtUtc, ADMISSION_DATE_TIME_FORMAT) ?? '—') : 'No expiry'}
+            text={
+              expiresAtUtc
+                ? (fDateTime(expiresAtUtc, ADMISSION_DATE_TIME_FORMAT) ?? '—')
+                : 'No expiry'
+            }
           />
         );
       },
@@ -505,33 +688,61 @@ export function AdmissionPublicInquiryLinks({
       },
     },
   ];
-  if (canEdit) {
+  if (canEdit || canDelete) {
     columns.push({
       id: 'actions',
       label: 'Actions',
       sticky: true,
       stickyPosition: 'right',
+      stickyOnMobile: false,
       isSort: false,
       isFilter: false,
       excludeFromExport: true,
       align: 'right',
-      minWidth: 100,
-      headerSx: { width: { xs: 128, sm: 100 }, minWidth: { xs: 128, sm: 100 } },
-      cellSx: { width: { xs: 128, sm: 100 }, minWidth: { xs: 128, sm: 100 } },
+      minWidth: 160,
+      headerSx: { px: 1, minWidth: { xs: 216, sm: 160 } },
+      cellSx: { px: 1, minWidth: { xs: 216, sm: 160 } },
       render: (_value, row) => {
         const link = row as LinkRow;
-        const renameAction = {
-          id: 'rename',
-          label: 'Rename Link',
-          icon: GlobalIcons.edit,
-          disabled: renameBusy,
-          onClick: () => openRenameEditor(link),
-        };
+        const canShare = canEdit && link.isActive;
+        const actions: AdaptiveThreeDotsAction[] = [];
+        if (canShare) actions.push(getLinkShareAction(link));
+        if (canEdit) {
+          actions.push({
+            id: 'rename',
+            label: 'Rename Link',
+            icon: GlobalIcons.edit,
+            disabled: renameBusy,
+            onClick: () => openRenameEditor(link),
+          });
+        }
+        if (canShare) {
+          actions.push({
+            id: 'revoke',
+            label: 'Revoke Link',
+            icon: 'mdi:link-variant-off',
+            color: 'error.main',
+            disabled: revokeState.isLoading,
+            onClick: () => setRevokeTarget(link),
+          });
+        }
+        if (canDelete) {
+          actions.push({
+            id: 'delete',
+            label: 'Delete',
+            ariaLabel: `Delete ${link.name}`,
+            icon: GlobalIcons.delete,
+            color: 'error.main',
+            onClick: () => setDeleteId(link.id),
+          });
+        }
+
         return (
           <AdaptiveThreeDotsActions
-            directActionLimit={link.isActive ? 1 : 0}
+            directActionLimit={3}
             placement="top-right"
             moreLabel={`More Actions For ${link.name}`}
+            moreTooltip="More actions"
             sx={{
               justifyContent: 'flex-end',
               gap: 1,
@@ -540,37 +751,7 @@ export function AdmissionPublicInquiryLinks({
                 height: { xs: 44, sm: 30 },
               },
             }}
-            actions={
-              link.isActive
-                ? [
-                    {
-                      id: 'copy',
-                      label: `Copy Inquiry Link For ${link.name}`,
-                      icon: 'mdi:content-copy',
-                      disabled:
-                        !createdLinks[link.id]?.token ||
-                        link.status !== 'Active' ||
-                        Boolean(copyingLinkId),
-                      tooltip:
-                        link.status !== 'Active'
-                          ? 'This Inquiry Link Has Expired.'
-                          : createdLinks[link.id]?.token
-                            ? 'Copy This Link Before Leaving the Page. Its Full Address Is Only Available After Creation.'
-                            : 'The Full Address Is Only Available During the Session in Which This Link Was Created.',
-                      onClick: () => copyLink(link),
-                    },
-                    renameAction,
-                    {
-                      id: 'revoke',
-                      label: 'Revoke Link',
-                      icon: 'mdi:link-variant-off',
-                      color: 'error.main',
-                      disabled: revokeState.isLoading,
-                      onClick: () => setRevokeTarget(link),
-                    },
-                  ]
-                : [renameAction]
-            }
+            actions={actions}
           />
         );
       },
@@ -617,7 +798,7 @@ export function AdmissionPublicInquiryLinks({
               ) : undefined
             }
             {...createdTableContext}
-            handleRowClick={(row) => setViewLinkId((row as LinkRow).id)}
+            handleRowClick={(row) => openLinkDetails(row as LinkRow)}
             rowProps={(row) => ({
               tabIndex: 0,
               sx: { cursor: 'pointer' },
@@ -627,12 +808,13 @@ export function AdmissionPublicInquiryLinks({
                   (event.key === 'Enter' || event.key === ' ')
                 ) {
                   event.preventDefault();
-                  setViewLinkId((row as LinkRow).id);
+                  openLinkDetails(row as LinkRow);
                 }
               },
             })}
             isLoading={links.isLoading || (!links.currentData && links.isFetching)}
             isRefreshing={Boolean(links.currentData && links.isFetching)}
+            refreshIndicator="none"
             isPagination
             rowsPerPageOptions={[10, 25, 50, 100]}
             isSearch
@@ -643,9 +825,9 @@ export function AdmissionPublicInquiryLinks({
       </Box>
 
       <CustomDialog
-        open={Boolean(viewLink)}
-        handleClose={() => setViewLinkId(null)}
-        title={viewLink ? `Inquiry Link: ${viewLink.name}` : 'Inquiry Link Details'}
+        open={Boolean(viewLink) && !regenerateTarget}
+        handleClose={() => selectLinkDetails(null)}
+        title="Inquiry Link Details"
         titleInfo="Review the saved admission period, inquiry form, source and availability of this link."
         titleInfoPlacement="right"
         hasForm={false}
@@ -693,25 +875,62 @@ export function AdmissionPublicInquiryLinks({
                 ]}
               />
             </FormSectionCard>
+            {address && (
+              <Stack spacing={1.5}>
+                <TextField
+                  label="Inquiry Link"
+                  size="small"
+                  fullWidth
+                  value={address.address}
+                  slotProps={{ input: { readOnly: true } }}
+                  onFocus={(event) => {
+                    if (event.target instanceof HTMLInputElement) event.target.select();
+                  }}
+                  helperText={
+                    address.copyFailed
+                      ? 'Clipboard access is unavailable. Select the address and copy it manually.'
+                      : undefined
+                  }
+                />
+                {viewLink?.source === 10 && (
+                  <InquiryLinkQrCode key={address.address} address={address.address} />
+                )}
+              </Stack>
+            )}
+            {addressError && (
+              <StudentFeedback
+                notificationKey="inquiry-link-address"
+                presentation="inline"
+                severity="error"
+              >
+                {addressError}
+              </StudentFeedback>
+            )}
           </Stack>
         </DialogScrollContent>
-        <DialogActions sx={drawerFooterSx}>
-          <Button
-            variant="outlined"
-            size="small"
-            startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}
-            onClick={() => setViewLinkId(null)}
-          >
-            Close
-          </Button>
-        </DialogActions>
+        {detailShareAction && (
+          <DialogActions sx={drawerFooterSx}>
+            <LoadingButton
+              variant="contained"
+              size="small"
+              startIcon={<Iconify icon={detailShareAction.icon} width={18} />}
+              loading={detailShareAction.loading}
+              disabled={detailShareAction.disabled}
+              onClick={detailShareAction.onClick}
+            >
+              {detailShareAction.name}
+            </LoadingButton>
+          </DialogActions>
+        )}
       </CustomDialog>
 
       <Drawer
         anchor="right"
-        open={createOpen}
+        open={createOpen && !closing}
         onClose={closeDrawer}
+        onTransitionExited={onExited}
         PaperProps={{
+          inert: closing,
           sx: {
             width: { xs: 1, sm: 440 },
             maxWidth: 1,
@@ -1073,6 +1292,26 @@ export function AdmissionPublicInquiryLinks({
       {renameGuard.confirmation}
       {createGuard.confirmation}
       <ConfirmDialog
+        open={Boolean(regenerateTarget)}
+        onClose={() => setRegenerateTarget(null)}
+        title="Regenerate Inquiry Link?"
+        icon="warning"
+        content={`Regenerating ${regenerateTarget?.name ?? 'this link'} will stop the old address from working. Share the new link wherever you used the old one.`}
+        action={
+          <LoadingButton
+            size="small"
+            variant="contained"
+            startIcon={<Iconify icon={GlobalIcons.refresh} width={18} />}
+            loading={regenerateState.isLoading}
+            onClick={() => {
+              if (regenerateTarget) regenerateLink(regenerateTarget);
+            }}
+          >
+            Regenerate Link
+          </LoadingButton>
+        }
+      />
+      <ConfirmDialog
         open={Boolean(revokeTarget)}
         onClose={() => !revokeState.isLoading && setRevokeTarget(null)}
         title="Revoke Inquiry Link?"
@@ -1091,6 +1330,17 @@ export function AdmissionPublicInquiryLinks({
           </LoadingButton>
         }
       />
+      {canDelete && deleteId && (
+        <AdmissionSettingsDeleteDialog
+          target={{ id: deleteId, kind: 'public-link' }}
+          onClose={() => setDeleteId(null)}
+          onDeleted={() => {
+            setCreatedLinks(({ [deleteId]: removed, ...remaining }) => remaining);
+            setUnreadableLinkStamps(({ [deleteId]: removed, ...remaining }) => remaining);
+            if (viewLinkId === deleteId) selectLinkDetails(null);
+          }}
+        />
+      )}
     </>
   );
 }

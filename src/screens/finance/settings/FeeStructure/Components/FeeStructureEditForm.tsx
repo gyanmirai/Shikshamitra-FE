@@ -1,19 +1,17 @@
 import type { RootState } from 'src/redux/store';
 
-import { Iconify } from 'src/components/iconify';
-import { stylesMode } from 'src/theme/styles';
 import { Scrollbar } from 'src/components/scrollbar';
 import { tabsClasses } from '@mui/material/Tabs';
 import { useDispatch, useSelector } from 'react-redux';
 import { CustomTabs } from 'src/components/custom-tabs';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { financePermissions } from 'src/constants/finance-menu';
-import { Box, Tab, Alert, Button, Typography } from '@mui/material';
+import { Box, Tab, Alert, Typography } from '@mui/material';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 
 import ClassAccordionPanel from './ClassAccordionPanel';
+import FeeStructureDiscardDialog from './FeeStructureDiscardDialog';
 
 import type { IFeeStructureEditFormProps } from '../type';
 
@@ -34,6 +32,7 @@ export default function FeeStructureEditForm({
   );
   const [selectedClassId, setSelectedClassId] = useState(classes[0]?.id ?? '');
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [pendingClassId, setPendingClassId] = useState<string | null>(null);
   const isDirtyRef = useRef(false);
   const handleBusyChange = useCallback(
@@ -50,12 +49,13 @@ export default function FeeStructureEditForm({
     [dispatch]
   );
   useEffect(() => {
+    if (!classes.length) return;
     setSelectedClassId((previous) =>
       classes.some((item) => item.id === previous) ? previous : (classes[0]?.id ?? '')
     );
   }, [classes]);
   const handleClassClick = (classId: string) => {
-    if (busy || classId === selectedClassId) return;
+    if (busy || loading || classId === selectedClassId) return;
     if (isDirtyRef.current) setPendingClassId(classId);
     else setSelectedClassId(classId);
   };
@@ -80,9 +80,9 @@ export default function FeeStructureEditForm({
           flexShrink: 0,
         }}
       >
-        <Scrollbar autoHide={false} sx={{ pb: 0.5 }}>
+        <Scrollbar autoHide={false}>
           <CustomTabs
-            value={selectedClassId || false}
+            value={classes.some((item) => item.id === selectedClassId) ? selectedClassId : false}
             onChange={(_, value) => handleClassClick(String(value))}
             guardUnsavedChanges={false}
             variant="standard"
@@ -90,9 +90,15 @@ export default function FeeStructureEditForm({
             aria-label="Classes"
             sx={{
               width: 'max-content',
+              mb: 1,
               minWidth: 0,
               [`& .${tabsClasses.indicator}`]: {
-                display: 'none',
+                top: 'auto',
+                bottom: 0,
+                height: 2,
+                p: 0,
+                bgcolor: 'primary.main',
+                '& > span': { display: 'none' },
               },
             }}
             slotProps={{
@@ -101,9 +107,8 @@ export default function FeeStructureEditForm({
                 py: 1,
                 minWidth: 64,
                 minHeight: 44,
-                borderRadius: 1,
-                border: 1,
-                borderColor: 'divider',
+                borderRadius: 0,
+                border: 0,
                 typography: 'body2',
                 color: 'text.primary',
                 fontWeight: 500,
@@ -115,13 +120,12 @@ export default function FeeStructureEditForm({
                 },
               },
               selected: {
-                bgcolor: 'action.selected',
-                borderColor: 'common.black',
-                [stylesMode.dark]: { borderColor: 'text.primary' },
+                bgcolor: 'transparent',
                 color: 'text.primary',
                 fontWeight: 500,
-                '&:hover': { bgcolor: 'action.selected', color: 'text.primary' },
+                '&:hover': { bgcolor: 'transparent', color: 'text.primary' },
               },
+              scroller: { py: 0 },
               flexContainer: { flexWrap: 'nowrap', gap: 1 },
             }}
           >
@@ -130,7 +134,7 @@ export default function FeeStructureEditForm({
                 key={item.id}
                 value={item.id}
                 label={item.name}
-                disabled={busy}
+                disabled={busy || loading}
                 id={`fee-structure-class-${item.id}`}
                 aria-controls="fee-structure-class-panel"
               />
@@ -173,36 +177,26 @@ export default function FeeStructureEditForm({
                 dispatch(setIsChanges(dirty));
               }}
               onBusyChange={handleBusyChange}
+              onLoadingChange={setLoading}
               onPublished={onPublished}
             />
           )
         )}
       </Box>
-      <ConfirmDialog
-        open={pendingClassId !== null}
-        icon="warning"
-        onClose={() => setPendingClassId(null)}
-        title="Unsaved Changes"
-        content="You have unsaved changes in this class. Switching to another class will discard them. Do you want to continue?"
-        action={
-          <Button
-            startIcon={<Iconify icon="mdi:exit-to-app" />}
-            variant="contained"
-            color="error"
-            size="small"
-            onClick={() => {
-              if (pendingClassId) {
-                isDirtyRef.current = false;
-                dispatch(setIsChanges(false));
-                setSelectedClassId(pendingClassId);
-              }
-              setPendingClassId(null);
-            }}
-          >
-            Discard & Switch
-          </Button>
-        }
-      />
+      {pendingClassId !== null && (
+        <FeeStructureDiscardDialog
+          message="Switching classes will discard the unsaved changes to your fee structure."
+          onKeepEditing={() => setPendingClassId(null)}
+          onDiscard={() => {
+            isDirtyRef.current = false;
+            dispatch(setIsChanges(false));
+            setSelectedClassId(pendingClassId);
+            setPendingClassId(null);
+          }}
+          busy={busy}
+          disableDiscard={loading}
+        />
+      )}
     </Box>
   );
 }

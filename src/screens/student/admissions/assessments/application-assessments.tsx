@@ -23,12 +23,12 @@ type Props = {
   advancing: boolean;
   onComplete: () => void;
   compact?: boolean;
+  showStageTitle?: boolean;
   selectedStageId?: string;
   showCompletionAction?: boolean;
   onReadinessChange?: ApplicationStageReadinessHandler;
   onOpenAssessments?: (url: string) => void;
-  openAssessmentBooking?: boolean;
-  onAssessmentBookingOpened?: () => void;
+  refreshHeaderActions?: HTMLElement | null;
 };
 
 export function ApplicationAssessments({ stages, currentStage, selectedStageId, ...props }: Props) {
@@ -44,13 +44,14 @@ export function ApplicationAssessments({ stages, currentStage, selectedStageId, 
           key={selectedStage.id}
           {...props}
           canAdvance={props.canAdvance && selectedStage.id === currentStage?.id}
-          openAssessmentBooking={props.openAssessmentBooking && selectedStage.id === currentStage?.id}
           stage={selectedStage}
         />
       );
     return (
       <Stack spacing={1}>
-        <Typography variant="subtitle1">{selectedStage.name}</Typography>
+        {props.showStageTitle !== false && (
+          <Typography variant="subtitle1">{selectedStage.name}</Typography>
+        )}
         <AssessmentHistoryDetails
           applicationId={props.applicationId}
           stageInstanceId={selectedStage.id}

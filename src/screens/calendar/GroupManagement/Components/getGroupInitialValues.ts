@@ -50,6 +50,10 @@ const hydrateSelectedMembers = (initialValues: any) => {
   return hydrated;
 };
 
+function getSelectedRoleIds(selection?: { roles?: { id: string }[]; roleIds?: string[] }) {
+  return selection?.roles?.map(({ id }) => id) ?? selection?.roleIds ?? [];
+}
+
 export const getGroupInitialValues = (initialValues: any): any => ({
   id: initialValues?.id || '',
   name: initialValues?.name || initialValues?.groupName || '',
@@ -57,7 +61,7 @@ export const getGroupInitialValues = (initialValues: any): any => ({
   ruleBased: {
     academicRules:
       initialValues?.ruleBased?.academicRules || initialValues?.ruleBased?.academicSelection || [],
-    roles: initialValues?.ruleBased?.roleIds || [],
+    roles: getSelectedRoleIds(initialValues?.ruleBased),
     studentFilters: initialValues?.ruleBased?.studentFilters || [],
     employeeFilters: initialValues?.ruleBased?.employeeFilters || [],
     academicTree: initialValues?.ruleBased?.academicTree || [],
@@ -65,7 +69,7 @@ export const getGroupInitialValues = (initialValues: any): any => ({
   nameBased: {
     academicRules:
       initialValues?.nameBased?.academicRules || initialValues?.nameBased?.academicSelection || [],
-    roles: initialValues?.nameBased?.roleIds || [],
+    roles: getSelectedRoleIds(initialValues?.nameBased),
     studentFilters: initialValues?.nameBased?.studentFilters || [],
     employeeFilters: initialValues?.nameBased?.employeeFilters || [],
     selectedMembers: hydrateSelectedMembers(initialValues),

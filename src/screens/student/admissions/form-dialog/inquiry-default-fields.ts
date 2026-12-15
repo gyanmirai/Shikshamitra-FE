@@ -20,7 +20,10 @@ const identityDefaults: CoreDefinition[] = [
     label: 'First name',
     fieldType: 0,
     required: true,
-    translations: { gu: { label: 'પ્રથમ નામ' }, hi: { label: 'प्रथम नाम' } },
+    translations: {
+      gu: { label: 'પ્રથમ નામ', validationMessage: 'પ્રથમ નામ દાખલ કરો.' },
+      hi: { label: 'प्रथम नाम', validationMessage: 'प्रथम नाम दर्ज करें।' },
+    },
   },
   {
     bindingKey: 'Applicant.LastName',
@@ -34,7 +37,10 @@ const identityDefaults: CoreDefinition[] = [
     label: 'Parent name',
     fieldType: 0,
     required: true,
-    translations: { gu: { label: 'માતા-પિતાનું નામ' }, hi: { label: 'माता-पिता का नाम' } },
+    translations: {
+      gu: { label: 'માતા-પિતાનું નામ', validationMessage: 'માતા-પિતાનું નામ દાખલ કરો.' },
+      hi: { label: 'माता-पिता का नाम', validationMessage: 'माता-पिता का नाम दर्ज करें।' },
+    },
   },
   {
     bindingKey: 'Guardian.Mobile',
@@ -43,8 +49,8 @@ const identityDefaults: CoreDefinition[] = [
     required: true,
     validationJson: JSON.stringify({ format: 'phone', phone: true, regex: '^[6-9][0-9]{9}$' }),
     translations: {
-      gu: { label: 'માતા-પિતાનો સંપર્ક નંબર' },
-      hi: { label: 'माता-पिता का संपर्क नंबर' },
+      gu: { label: 'માતા-પિતાનો સંપર્ક નંબર', validationMessage: 'માન્ય સંપર્ક નંબર દાખલ કરો.' },
+      hi: { label: 'माता-पिता का संपर्क नंबर', validationMessage: 'मान्य संपर्क नंबर दर्ज करें।' },
     },
   },
   {
@@ -52,7 +58,10 @@ const identityDefaults: CoreDefinition[] = [
     label: 'Parent email',
     fieldType: 3,
     required: true,
-    translations: { gu: { label: 'માતા-પિતાનું ઇમેઇલ' }, hi: { label: 'माता-पिता का ईमेल' } },
+    translations: {
+      gu: { label: 'માતા-પિતાનું ઇમેઇલ', validationMessage: 'માન્ય ઇમેઇલ સરનામું દાખલ કરો.' },
+      hi: { label: 'माता-पिता का ईमेल', validationMessage: 'मान्य ईमेल पता दर्ज करें।' },
+    },
   },
 ];
 const relationshipDefault: CoreDefinition = {
@@ -61,10 +70,30 @@ const relationshipDefault: CoreDefinition = {
   fieldType: 6,
   required: true,
   optionsJson: relationshipOptions,
-  translations: { gu: { label: 'વિદ્યાર્થી સાથેનો સંબંધ' }, hi: { label: 'विद्यार्थी से संबंध' } },
+  translations: {
+    gu: {
+      label: 'વિદ્યાર્થી સાથેનો સંબંધ',
+      validationMessage: 'વિદ્યાર્થી સાથેનો સંબંધ પસંદ કરો.',
+      choices: { father: 'પિતા', mother: 'માતા', guardian: 'વાલી' },
+    },
+    hi: {
+      label: 'विद्यार्थी से संबंध',
+      validationMessage: 'विद्यार्थी से संबंध चुनें।',
+      choices: { father: 'पिता', mother: 'माता', guardian: 'अभिभावक' },
+    },
+  },
 };
 const registrationDefaults: CoreDefinition[] = [
-  { bindingKey: 'Applicant.DateOfBirth', label: 'Date of birth', fieldType: 5, required: true },
+  {
+    bindingKey: 'Applicant.DateOfBirth',
+    label: 'Date of birth',
+    fieldType: 5,
+    required: true,
+    translations: {
+      gu: { label: 'જન્મ તારીખ', validationMessage: 'માન્ય જન્મ તારીખ દાખલ કરો.' },
+      hi: { label: 'जन्म तिथि', validationMessage: 'मान्य जन्म तिथि दर्ज करें।' },
+    },
+  },
   {
     bindingKey: 'Applicant.Gender',
     label: 'Gender',
@@ -73,6 +102,18 @@ const registrationDefaults: CoreDefinition[] = [
     optionsJson: JSON.stringify(
       ['Male', 'Female', 'Other'].map((value) => ({ value, label: value }))
     ),
+    translations: {
+      gu: {
+        label: 'લિંગ',
+        validationMessage: 'લિંગ પસંદ કરો.',
+        choices: { Male: 'પુરુષ', Female: 'સ્ત્રી', Other: 'અન્ય' },
+      },
+      hi: {
+        label: 'लिंग',
+        validationMessage: 'लिंग चुनें।',
+        choices: { Male: 'पुरुष', Female: 'महिला', Other: 'अन्य' },
+      },
+    },
   },
 ];
 const definitionsFor = (purpose: number | undefined) =>
@@ -87,7 +128,7 @@ const definitionFor = (purpose: number | undefined, field: AdmissionFormField) =
     : undefined;
 
 export const INQUIRY_FIELD_LOCK_HELP =
-  'This core field stays on the form. You can change its label and translations, or move it to another always-visible section.';
+  'This system field is locked. Its settings and position are managed by the system.';
 
 /** Versioned form metadata and canonical bindings own locks; labels and codes never do. */
 export const isLockedInquiryField = (
@@ -138,15 +179,44 @@ function isUneditedDefault(form: CreateUpdateAdmissionForm, field: AdmissionForm
   return (
     isLockedInquiryField(form.purpose, field, form.coreFieldPolicyVersion) &&
     field.label === definition?.label &&
+    (field.placeholder || undefined) === definition?.placeholder &&
+    (field.helpText || undefined) === definition?.helpText &&
     isEqual(field.translations ?? {}, definition?.translations ?? {})
   );
 }
 
-/** Existing saved forms, including their authored translations, are read without repair. */
+function withCoreTranslations(field: AdmissionFormField, definition: CoreDefinition) {
+  const translations = { ...field.translations };
+  Object.entries(definition.translations ?? {}).forEach(([language, defaults]) => {
+    const authored = translations[language];
+    translations[language] = {
+      ...defaults,
+      ...authored,
+      label: authored?.label ?? defaults.label,
+      ...(defaults.validationMessage && {
+        validationMessage: authored?.validationMessage ?? defaults.validationMessage,
+      }),
+      ...(defaults.choices && { choices: { ...defaults.choices, ...authored?.choices } }),
+    };
+  });
+  return { ...field, translations };
+}
+
+/** Supply missing copy for editable versioned drafts without modifying saved definitions. */
 export function withInquiryDefaultTranslations(
   form: CreateUpdateAdmissionForm
 ): CreateUpdateAdmissionForm {
-  return form;
+  if (form.coreFieldPolicyVersion !== ADMISSION_CORE_FIELD_POLICY_VERSION) return form;
+  return {
+    ...form,
+    sections: form.sections.map((section) => ({
+      ...section,
+      fields: section.fields.map((field) => {
+        const definition = definitionFor(form.purpose, field);
+        return definition && !field.inheritedFrom ? withCoreTranslations(field, definition) : field;
+      }),
+    })),
+  };
 }
 
 const createDefault = (
@@ -165,7 +235,8 @@ const createDefault = (
 
 /** Only fresh materialization calls this. Historical definitions and answers are untouched. */
 export function ensureNewInquiryDefaults(
-  form: CreateUpdateAdmissionForm
+  form: CreateUpdateAdmissionForm,
+  preserveExisting = false
 ): CreateUpdateAdmissionForm {
   const inherited = form.purpose === 1 && form.inheritance?.enabled;
   const definitions = inherited ? registrationDefaults : definitionsFor(form.purpose);
@@ -179,40 +250,41 @@ export function ensureNewInquiryDefaults(
     coreFieldPolicyVersion: ADMISSION_CORE_FIELD_POLICY_VERSION,
     sections: form.sections.map((section) => ({
       ...section,
-      fields: section.fields
-        .filter(
-          (field) =>
-            inherited ||
-            field.bindingType !== 0 ||
-            !(
-              (field.bindingKey === 'Applicant.Name' && hasSplitName) ||
-              (form.purpose === 0 && field.bindingKey === 'Guardian.Relationship')
+      fields: preserveExisting
+        ? section.fields
+        : section.fields
+            .filter(
+              (field) =>
+                inherited ||
+                field.bindingType !== 0 ||
+                !(
+                  (field.bindingKey === 'Applicant.Name' && hasSplitName) ||
+                  (form.purpose === 0 && field.bindingKey === 'Guardian.Relationship')
+                )
             )
-        )
-        .map((original) => {
-          const field =
-            !inherited && original.bindingType === 0 && original.bindingKey === 'Applicant.Name'
-              ? { ...original, bindingKey: 'Applicant.FirstName', label: 'First name' }
-              : original;
-          const definition = definitions.find(
-            (item) => field.bindingType === 0 && item.bindingKey === field.bindingKey
-          );
-          return definition && !field.inheritedFrom
-            ? {
-                ...field,
-                fieldType: definition.fieldType,
-                required: definition.required,
-                readOnly: false,
-                visibilityRuleJson: undefined,
-                requiredRuleJson: undefined,
-                defaultValue: undefined,
-                optionsJson: definition.optionsJson,
-                validationJson: definition.validationJson,
-                label: form.coreFieldPolicyVersion === 1 ? field.label : definition.label,
-                translations: { ...definition.translations, ...field.translations },
-              }
-            : field;
-        }),
+            .map((original) => {
+              const field =
+                !inherited && original.bindingType === 0 && original.bindingKey === 'Applicant.Name'
+                  ? { ...original, bindingKey: 'Applicant.FirstName', label: 'First name' }
+                  : original;
+              const definition = definitions.find(
+                (item) => field.bindingType === 0 && item.bindingKey === field.bindingKey
+              );
+              return definition && !field.inheritedFrom
+                ? {
+                    ...withCoreTranslations(field, definition),
+                    fieldType: definition.fieldType,
+                    required: definition.required,
+                    readOnly: false,
+                    visibilityRuleJson: undefined,
+                    requiredRuleJson: undefined,
+                    defaultValue: undefined,
+                    optionsJson: definition.optionsJson,
+                    validationJson: definition.validationJson,
+                    label: form.coreFieldPolicyVersion === 1 ? field.label : definition.label,
+                  }
+                : field;
+            }),
     })),
   };
   const fields = next.sections.flatMap((section) => section.fields);
@@ -225,7 +297,7 @@ export function ensureNewInquiryDefaults(
     !section.visibilityRuleJson?.trim() &&
     !section.stepVisibilityRuleJson?.trim();
   const displaced = next.sections
-    .filter((section) => !safeSection(section))
+    .filter((section) => !preserveExisting && !safeSection(section))
     .flatMap((section) =>
       section.fields.filter(
         (field) =>
@@ -286,12 +358,19 @@ export function ensureNewInquiryDefaults(
   };
 }
 export const lockNewInquiryStarter = ensureNewInquiryDefaults;
-export function changeNewFormInheritance(form: CreateUpdateAdmissionForm, enabled: boolean) {
+export function changeNewFormInheritance(
+  form: CreateUpdateAdmissionForm,
+  enabled: boolean,
+  preserveExisting = false
+) {
   const next = {
     ...form,
     inheritance: { enabled, useRegistrationSteps: true, sources: form.inheritance?.sources ?? [] },
   };
   if (form.coreFieldPolicyVersion !== ADMISSION_CORE_FIELD_POLICY_VERSION) return next;
+  // Saved local identity fields remain available for direct intake and retain their exact settings.
+  // The effective form already suppresses equivalent questions inherited from Inquiry.
+  if (preserveExisting) return ensureNewInquiryDefaults(next, true);
   return ensureNewInquiryDefaults({
     ...next,
     sections: next.sections.map((section) => ({
@@ -299,8 +378,8 @@ export function changeNewFormInheritance(form: CreateUpdateAdmissionForm, enable
       fields: enabled
         ? section.fields.filter(
             (field) =>
-              field.bindingType !== 0 ||
-              !identityDefaults.some((item) => item.bindingKey === field.bindingKey)
+              !identityDefaults.some((item) => item.bindingKey === field.bindingKey) ||
+              !isUneditedDefault(form, field)
           )
         : section.fields,
     })),

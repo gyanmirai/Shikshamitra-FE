@@ -11,21 +11,23 @@ import globalReducer from 'src/redux/globalState/globalSlice';
 import { it, vi, expect, afterEach, beforeEach } from 'vitest';
 import { clearCachedAuthSession } from 'src/redux/session-cache';
 import confirmReducer from 'src/redux/confirmPopup/confirmPopupSlice';
-import { render, screen, cleanup, waitFor } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
 import authReducer, { setUser, setPermissions } from 'src/redux/auth/authSlice';
+import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 import ReceiptPreviewDialog from 'src/screens/finance/InvoiceAndReceipt/Components/ReceiptManagement/Components/ReceiptPreviewDialog';
 
 vi.hoisted(() => {
   process.env.NEXT_PUBLIC_API_URL = 'http://receipt.test';
 });
+const { printPdf } = vi.hoisted(() => ({ printPdf: vi.fn() }));
+vi.mock('src/components/preview-document/print-pdf', () => ({ printPdf }));
 // Session transport fixture only: the shared base query still resolves the session,
 // attaches its real Bearer header and dispatches through the actual RTK endpoints.
 vi.mock('next-auth/react', () => ({
   getSession: async () => ({ accessToken: 'receipt-reader-token' }),
   signOut: vi.fn(),
 }));
-// Only the browser PDF canvas is replaced. ReceiptPreviewDialog, shared detail fields,
+// The browser PDF canvas is replaced. ReceiptPreviewDialog, shared detail fields,
 // formatters, Redux/auth state, RTK hooks and authenticated PDF transport stay real.
 vi.mock('src/components/preview-document/pdf-preview', () => ({
   default: ({ url }: { url: string }) => (
@@ -119,7 +121,7 @@ function employeeReceipt(provisional: boolean) {
   };
 }
 
-function mountReceipt(payload: Record<string, unknown>) {
+function mountReceipt(payload: Record<string, unknown>, failFirstPdf = false) {
   const requests: { path: string; authorization: string | null }[] = [];
   const unrelated: string[] = [];
   mswServer.use(
@@ -135,6 +137,10 @@ function mountReceipt(payload: Record<string, unknown>) {
         path: new URL(request.url).pathname,
         authorization: request.headers.get('authorization'),
       });
+      if (failFirstPdf) {
+        failFirstPdf = false;
+        return new HttpResponse(null, { status: 503 });
+      }
       return new HttpResponse('%PDF-1.7\n% test document transport only', {
         headers: { 'Content-Type': 'application/pdf' },
       });
@@ -221,6 +227,31 @@ it('shows a final Employee cash receipt with its real payer identity, exact pais
   expectMoney(/^(?:Amount paid|Settled amount|Amount settled)$/i, '40.25');
   expectCivilReceiptDate();
   await expectSavedReceiptTransport(scenario);
+});
+
+it('places the official PDF before receipt details and prints the same document offered for download', async () => {
+  const scenario = mountReceipt(employeeReceipt(false));
+  const preview = await screen.findByLabelText('Receipt document preview');
+  const details = screen.getByText('Receipt Details', { exact: true });
+  expect(preview.compareDocumentPosition(details)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+  const download = screen.getByRole('link', { name: 'Download PDF' });
+  expect(download).toHaveAttribute('href', preview.getAttribute('data-url'));
+  fireEvent.click(screen.getByRole('button', { name: 'Print' }));
+  expect(printPdf).toHaveBeenCalledWith(download.getAttribute('href'), 'Receipt print document');
+  await expectSavedReceiptTransport(scenario);
+});
+
+it('keeps saved details visible and enables printing after a PDF-only retry', async () => {
+  const scenario = mountReceipt(employeeReceipt(false), true);
+  await screen.findByText('Receipt preview is not available right now.');
+  expect(screen.getByText('Maya José')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Print' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  await screen.findByLabelText('Receipt document preview');
+  expect(screen.getByRole('button', { name: 'Print' })).toBeEnabled();
+  expect(scenario.requests.filter(({ path }) => path.endsWith('/pdf'))).toHaveLength(2);
+  expect(scenario.requests.filter(({ path }) => path.endsWith(receiptId))).toHaveLength(1);
 });
 
 it('shows provisional Employee bank evidence as submitted and reserved with zero settled, preserving the seven saved amounts', async () => {

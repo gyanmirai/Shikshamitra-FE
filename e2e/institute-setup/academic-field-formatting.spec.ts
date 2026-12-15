@@ -1,20 +1,20 @@
 import { test, expect } from '@playwright/test';
 
 ['light', 'dark'].forEach((theme) => {
-  test(`${theme}: configure new-name formatting without rewriting saved school values`, async ({
+  test(`${theme}: saving Field Formatting refreshes existing names`, async ({
     page,
     request,
   }) => {
     await request.post('/fixture/reset');
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    await page.goto(`/?theme=${theme}`);
+    await page.goto(`/?theme=${theme}`, { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Open Board CBSE', exact: true }).click();
     await page.getByRole('button', { name: 'Open Medium English', exact: true }).click();
     await expect(
       page.getByRole('button', { name: 'Open Stage primary stage', exact: true })
     ).toBeVisible();
-    const trigger = page.getByRole('button', { name: 'Field settings', exact: true });
+    const trigger = page.getByRole('button', { name: 'Field formatting', exact: true });
     await trigger.click();
     const popover = page.getByRole('dialog', { name: 'Field Formatting', exact: true });
     await expect(popover).toBeVisible();
@@ -24,6 +24,9 @@ import { test, expect } from '@playwright/test';
     await expect(popover.getByText('secondaryStage', { exact: true }).last()).toBeVisible();
     await popover.getByRole('button', { name: 'Submit', exact: true }).click();
     await expect(popover).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Open Stage primaryStage', exact: true })
+    ).toBeVisible();
     await trigger.click();
     await expect(popover.getByRole('radio', { name: /^camelCase/ })).toBeChecked();
     await popover.getByRole('radio', { name: /^PascalCase/ }).check();
@@ -36,12 +39,12 @@ import { test, expect } from '@playwright/test';
     await popover.getByRole('button', { name: 'Submit', exact: true }).click();
     await expect(popover).toHaveCount(0);
     await page.reload();
-    await page.getByRole('button', { name: 'Field settings', exact: true }).click();
+    await page.getByRole('button', { name: 'Field formatting', exact: true }).click();
     await expect(popover.getByRole('radio', { name: /^PascalCase/ })).toBeChecked();
     state = await (await request.get('/fixture/state')).json();
     expect(state.rules.stage).toBe(3);
     expect(state.boards[0].name).toBe('CBSE');
-    expect(state.boards[0].educationMediums[0].educationMediumStages[0].name).toBe('primary stage');
+    expect(state.boards[0].educationMediums[0].educationMediumStages[0].name).toBe('Primarystage');
     const bounds = await popover.boundingBox();
     expect(bounds).not.toBeNull();
     expect(bounds!.x).toBeGreaterThanOrEqual(0);
@@ -65,7 +68,7 @@ test('Select All formats editable academic fields while official board codes sta
 }) => {
   await request.post('/fixture/reset');
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Field settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Field formatting', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Field Formatting', exact: true });
   await dialog.getByRole('combobox', { name: 'Field', exact: true }).click();
   await expect(page.getByRole('option', { name: /Board name/ })).toBeDisabled();
@@ -84,18 +87,18 @@ test('view-only school user does not receive the settings action', async ({ page
   await request.post('/fixture/reset');
   await page.goto('/?access=view');
   await expect(page.getByRole('heading', { name: 'Academic Setup', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Field settings', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Field formatting', exact: true })).toHaveCount(0);
   const state = await (await request.get('/fixture/state')).json();
   expect(state.writes).toEqual([]);
 });
 
-test('Uppercase saves, previews Unicode, and keeps existing names unchanged', async ({
+test('Uppercase updates existing stage names and previews Unicode', async ({
   page,
   request,
 }) => {
   await request.post('/fixture/reset');
   await page.goto('/');
-  await page.getByRole('button', { name: 'Field settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Field formatting', exact: true }).click();
   const popover = page.getByRole('dialog', { name: 'Field Formatting', exact: true });
   await expect(popover.getByRole('radio', { name: /^Default/ })).toBeChecked();
   await popover.getByRole('radio', { name: /^Uppercase/ }).check();
@@ -105,9 +108,9 @@ test('Uppercase saves, previews Unicode, and keeps existing names unchanged', as
   await popover.getByRole('button', { name: 'Submit', exact: true }).click();
   await expect(popover).toHaveCount(0);
   await page.reload();
-  await page.getByRole('button', { name: 'Field settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Field formatting', exact: true }).click();
   await expect(popover.getByRole('radio', { name: /^Uppercase/ })).toBeChecked();
-  const input = popover.getByRole('textbox', { name: 'You type', exact: true });
+  const input = popover.getByRole('textbox', { name: 'Example text', exact: true });
   await input.fill('école primaire');
   await expect(popover.getByLabel('New entry will be saved as', { exact: true })).toHaveText(
     'ÉCOLE PRIMAIRE'
@@ -118,7 +121,7 @@ test('Uppercase saves, previews Unicode, and keeps existing names unchanged', as
   expect(state.rules.stage).toBe(4);
   expect(state.rules.medium).toBe(0);
   expect(state.boards[0].name).toBe('CBSE');
-  expect(state.boards[0].educationMediums[0].educationMediumStages[0].name).toBe('primary stage');
+  expect(state.boards[0].educationMediums[0].educationMediumStages[0].name).toBe('PRIMARY STAGE');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true
   );
@@ -130,9 +133,9 @@ test('Unicode preview preserves raw input and uses the authoritative PascalCase 
 }) => {
   await request.post('/fixture/reset');
   await page.goto('/');
-  await page.getByRole('button', { name: 'Field settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Field formatting', exact: true }).click();
   const popover = page.getByRole('dialog', { name: 'Field Formatting', exact: true });
-  const input = popover.getByRole('textbox', { name: 'You type', exact: true });
+  const input = popover.getByRole('textbox', { name: 'Example text', exact: true });
   const output = popover.getByLabel('New entry will be saved as', { exact: true });
   await input.fill('ßeta');
   await expect(output).toHaveText('ßeta');

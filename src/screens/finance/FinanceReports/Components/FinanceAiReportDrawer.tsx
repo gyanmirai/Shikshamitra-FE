@@ -4,6 +4,7 @@ import * as Yup from 'yup';
 import { useFormik } from 'formik';
 import { LoadingButton } from '@mui/lab';
 import { Iconify } from 'src/components/iconify';
+import { Scrollbar } from 'src/components/scrollbar';
 import { Box, Alert, Stack, Button, Drawer, Divider } from '@mui/material';
 import { AiReportActivity } from 'src/screens/academic/curriculum-management/reports/AiReportActivity';
 import { AiReportPromptForm } from 'src/screens/academic/curriculum-management/reports/AiReportPromptForm';
@@ -72,8 +73,8 @@ export function FinanceAiReportDrawer({ open, onClose, onExportQueued }: Props) 
         onClose={handleClose}
       />
       <Divider />
-      <Box
-        sx={{ flex: 1, minHeight: 0, overflowY: 'auto', p: { xs: 2, sm: 2.5 } }}
+      <Scrollbar
+        sx={{ flex: 1, minHeight: 0, '& .simplebar-content': { p: { xs: 2, sm: 2.5 } } }}
         aria-busy={isWorking}
       >
         <Stack spacing={2.25}>
@@ -110,7 +111,7 @@ export function FinanceAiReportDrawer({ open, onClose, onExportQueued }: Props) 
           )}
           {workflow.errorMessage && <Alert severity="error">{workflow.errorMessage}</Alert>}
         </Stack>
-      </Box>
+      </Scrollbar>
 
       {!isWorking && (
         <Box sx={{ p: 2, borderTop: 1, borderColor: 'divider', bgcolor: 'background.paper' }}>

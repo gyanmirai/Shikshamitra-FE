@@ -33,12 +33,21 @@ The [backend readiness contract](https://github.com/gyanmirai/Shikshamitra-BE/bl
 
 `employeeOnboardingApi.ts` carries structured `workAssignment` in invite/detail/public/finalization data. `work-assignment-field.tsx` reads `academicOrganizationOptionsApi` directly, using `currentData` and refetch-on-mount to avoid validating with a previous year's response. Summary labels are supplied by the backend. Finalization sends the reviewed assignment and `workAssignmentConfirmed`; role and Academic Permission payloads retain their independent contracts.
 
-The onboarding list (`src/screens/hr/employee-onboarding/index.tsx`) initially requests only the paged application list. Detail reads require a selected application; operational column filters/sorts use the existing table-query reader. `finalize-page.tsx` imports the separate `finalize-workflow.tsx` module so the initial list does not load the salary/statutory wizard and its address/stepper dependencies. Keep the wizard out of list-module re-exports; its route owns those imports and lookup requests.
+The onboarding list (`src/screens/hr/employee-onboarding/index.tsx`) starts with the paged application list.
+Detail reads require a selected application, and operational column filters and sorts use the existing table-query reader.
+`finalize-page.tsx` imports the separate `finalize-workflow.tsx` module so the initial list does not load the salary/statutory wizard and its address/stepper dependencies.
+Keep the wizard out of list-module re-exports since its route owns those imports and lookup requests.
 
 TL;DR: use this page to locate RTK Query clients and backend contract ownership for HR screens.
 Backend endpoint behavior is canonical in `https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/api.md`.
 
 `hr-setup-review-api.ts` supplies on-demand evidence for the Policies & Rules overview.
+
+Policy screens request only the current workspace's data and required policy lookups.
+The policy assignment editor owns the draft and resolution preview reads, while the assignment commands share the same payload for impact preview and save.
+The policy version workflow owns history, comparison, and restore requests and their permission checks.
+Archive lists and leave year-end settlements load when opened.
+Focusing or hovering over a permitted policy link on the overview prefetches its first page for the selected academic year.
 See [setup review integration](references/setup-review.md) for mounting, cache and API details.
 
 Staff Directory's Academic Permission step passes `employeeId` to `employeeApi` scope queries and mutations. They use GET/PUT `/api/employees/{employeeId}/academic-permission`, preserving the hierarchy response, academic-year payload and cache invalidation. Standalone Security callers omit `employeeId` and continue using the global User Scope APIs. The [backend HR API contract](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/api.md) owns draft delegation and scope enforcement.
@@ -58,7 +67,9 @@ The Add Staff form submits personal information through `addBasicInformation` wi
 Policy inheritance is owned by the [backend policy resolver](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/references/policy-architecture.md).
 Explicit policy assignments use their existing authorized policy/profile clients separately. Creation errors retain entered values.
 
-Staff Directory uses the paged `getEmployee` query only while the directory is visible and reuses responses less than 30 seconds old.
+Staff Directory subscribes to the paged `getEmployee` query while the directory is visible and reuses responses less than 30 seconds old.
+After the Staff Onboarding list loads, it prefetches the default first directory page for users with Staff Directory View permission.
+Both screens share the default query arguments and freshness window.
 Employee mutations retain their existing cache invalidation.
 The table uses `currentData` so background refreshes keep the current rows visible and a newly requested page never displays the previous page's staff.
 Staff profile and edit screens load their code when opened.
@@ -75,8 +86,8 @@ Use this table before searching `src/redux`:
 
 | Client                             | Endpoint families                                                                             | Backend owner                   |
 | ---------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------- |
-| `hrOperationalDashboardApi.ts`     | Live module overview and separate server-paged staff reads                                                | HR operational dashboard        |
-| `hrDashboardApi.ts`                | Separate attendance and payroll previews and refresh                                        | HR dashboard previews           |
+| `hrOperationalDashboardApi.ts`     | Live HR overview, separate server-paged staff reads, and the scoped attendance dashboard                | HR operational dashboard        |
+| `hrDashboardApi.ts`                | Stored payroll preview and refresh                                                                   | HR dashboard previews           |
 | `employeeApi.ts`                   | Employees, profile tabs, status, documents, reporting, search                                 | HR employees                    |
 | `employee-icard-template-api.ts`   | I-card templates, assets, and PDF download                                                    | HR employees and I-card         |
 | `employee-payroll-api.ts`          | Earning components, deduction components, provident fund, professional tax, pay elements      | HR payroll settings             |
@@ -90,9 +101,16 @@ Use this table before searching `src/redux`:
 | `attendanceImportApi.ts`           | Automated attendance runs, rows, lock, unlock, save rows                                      | HR attendance imports           |
 | `leaveApi.ts`                      | Leave policies, leave requests, actions, balances                                             | HR attendance and leaves        |
 | `hr-policy-api.ts`                 | Work calendars, policies, assignments, impact, versions, audit                                | HR policies                     |
-| `professional-management-api.ts`   | Dashboard, templates, cycles, reviews, evidence, feedback, outcomes, reports, audit           | HR professional management      |
+| `teacher-performance-pilot-api.ts` | Cohort setup, coaching transitions, CPD claims and worksheet | HR teacher performance pilot |
 | `hrReportsApi.ts`                  | Narrow existing payroll salary-document preview/export adapter                                  | HR reports                      |
 | Calendar clients                   | Event and holiday type APIs, event and holiday APIs, employee selection                       | HR calendar and Calendar module |
+
+The biometric attendance history screen owns batch paging, locking, and downloads.
+The batch detail workspace owns its row queries, edit draft, and discard confirmation, and mounts only when an operator opens a batch.
+
+The staff profile Attendance tab requests the complete selected interval in one bounded employee-wise read.
+The server supports up to 91 inclusive days and returns one row per date.
+The table pages the loaded interval locally and enables export only when the returned rows match the server total.
 
 ## Cache and invalidation rules
 
@@ -102,6 +120,11 @@ Appraisal list, detail, and evidence queries include a client-only access identi
 The client-only access key isolates identity and grants in RTK Query without sending that key to the API.
 Operational queries retain unused data for zero seconds and use `currentData` to avoid displaying a previous date or scope.
 The retired combined summary and Main preview are not used by the main HR dashboard.
+
+Staff Salaries keeps staff and month in the URL and updates those client-side query inputs without a route request.
+Picking a staff option reuses its display name and the paginated picker reuses cached option pages.
+The Payroll Settings link prefetches the salary template list on pointer hover or keyboard focus for users who can open it.
+The destination uses the same RTK Query entry and template mutations invalidate it.
 
 Use these expectations when reviewing client behavior:
 
@@ -113,7 +136,10 @@ Use these expectations when reviewing client behavior:
 | Payroll review, adjustment, or lock                    | Run payroll rows and salary slips                                                            |
 | Leave create, approve, reject, or cancel               | Leave lists, balances, HR dashboard, and payroll impact                                      |
 | Policy create, update, assignment, restore, or archive | Policy workspace, impact, audit, effective preview, and dependent payroll or attendance data |
-| Professional management mutation                       | Review, cycle, outcome, report, and audit tags                                               |
+| Teacher performance pilot mutation | Refetch active pilot queries, with no persistent case cache |
+
+Pilot dialogs wait for their affected record or roster query to refresh after a successful save.
+Dependent write actions stay disabled during a refresh so the next dialog opens with the latest revision.
 
 ## Contract rule
 
@@ -136,13 +162,19 @@ Download retains the original stored bytes.
 
 The durable payroll preview client is a pending coordinated release and requires the additive backend schema.
 `src/screens/hr/payroll/run-payroll/use-payroll-preview-run.ts` owns month/run URL state, bounded polling, debounced search, and late-response protection.
+Run Payroll delegates review, locking, and adjustment commands to the payroll command hook.
+The register column builder owns table presentation, selection controls, and row action rendering.
+The policy lifecycle hook owns archive, restore, and default commands and uses the existing policy impact confirmation.
+Onboarding finalization builds form defaults and the submitted API request in separate modules.
+The workbench still owns the selected period and staff selection, and the adjustments card renders the current staff draft.
 The Run Payroll register reads the selected month through `/payroll/run/register` and passes the same criteria to the generic export.
 On direct entry, the academic year, boards, and signed-in user's scope requests start alongside session initialization.
 When the first register page is missing from the session cache, the client requests `rowsOnly=true` and the full register in parallel.
-If the opening rows arrive first, they show saved staff names and available values while the full register loads.
+If the opening rows arrive first, they show staff identities while payroll values, statuses, and row actions wait for the full register.
 If the full register arrives first, it renders immediately without waiting for the opening rows.
 Review, export, and locking continue to use the full register and their existing permission and freshness checks.
 The register cache key uses the actual request criteria, not the discovered preview ID. When a current preview completes and the loaded page belongs to a different generation, the screen refreshes that page once before allowing generation-bound actions.
+Only the requested generation can establish stale rows or complete the operator's calculation feedback.
 `src/redux/runPayroll/payroll-approval-api.ts` reads workflow settings and submissions, reads section, role and eligible reviewer options, sends versioned commands and invalidates the payroll register after a successful mutation.
 Section review handoff reuses the selected generation and staff IDs.
 The same client reads scoped batch details and uses the server’s allowed actions.
@@ -237,6 +269,14 @@ Generation submits a template ID, revision, and declared parameters only.
 The server resolves fixed rules and source permissions.
 Client sorting/filtering is disabled on captured result pages to avoid applying conditions to only one page.
 Staff choices use scoped server search and preserve selected labels.
+
+## School CPD and staff self-service clients
+
+The personal routes use `src/redux/hr/staff-self-service-api.ts` for capability, attendance, and current issued payslip reads and download.
+The training workspace uses `src/redux/hr/school-cpd-api.ts` and its `SchoolCpd` invalidation tag for periods, population, records and progress.
+Both clients key query data by the authenticated session owner and discard unused cached results.
+Documents download directly through the authenticated transport, with no PDF or workbook binary cached in Redux.
+The client discards a pending download response if the authenticated session ends or the account changes before the file opens.
 
 ## Employee salary summary client
 

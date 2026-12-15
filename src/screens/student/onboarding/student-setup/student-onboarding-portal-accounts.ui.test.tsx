@@ -10,6 +10,7 @@ import { shikshaMitraToast } from 'src/components/toast';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
 import { act, render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
+import { studentOnboardingTestData } from './student-onboarding-test-fixtures';
 import StudentOnboardingPortalAccounts from './student-onboarding-portal-accounts';
 
 import type { StudentOnboardingItem } from './student-onboarding-model';
@@ -28,6 +29,15 @@ const mocks = vi.hoisted(() => ({
     refetch: vi.fn(),
   },
   permissions: [] as { name: string; isGranted: boolean }[],
+  recordChanges: [] as {
+    id: string;
+    studentId: string;
+    section: string;
+    status: string;
+    payloadMasked?: boolean;
+    familyEmailRelationships?: string[];
+  }[],
+  recordChangesQuery: vi.fn(),
   send: vi.fn(),
   link: vi.fn(),
   success: vi.fn(),
@@ -114,7 +124,26 @@ vi.mock('src/components/custom-select', () => ({
     </label>
   ),
 }));
-vi.mock('./guardian-profile-email-dialog', () => ({
+vi.mock('src/redux/student/records/student-record-changes-api', () => ({
+  useGetStudentRecordChangesQuery: (query: unknown) => {
+    mocks.recordChangesQuery(query);
+    return { currentData: { items: mocks.recordChanges } };
+  },
+}));
+vi.mock('src/screens/student/studentProfile/student-record-review-dialog', () => ({
+  StudentRecordReviewDialog: ({
+    requestId,
+    studentId,
+  }: {
+    requestId: string;
+    studentId: string;
+  }) => (
+    <div role="dialog" aria-label="Review email correction">
+      {studentId} · {requestId}
+    </div>
+  ),
+}));
+vi.mock('src/screens/student/studentProfile/guardian-profile-email-dialog', () => ({
   default: ({
     onClose,
     onSaved,
@@ -145,7 +174,8 @@ vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
   useGetStudentCredentialEmailsQuery: mocks.legacyEmails,
 }));
 
-const student = {
+const student: StudentOnboardingItem = {
+  ...studentOnboardingTestData[0],
   id: 'case-1',
   studentId: 'student-1',
   studentName: 'Jay Patel',
@@ -153,7 +183,8 @@ const student = {
   studentEnrollmentId: 'enrollment-1',
   backendStatus: 3,
   concurrencyStamp: 'list-stamp',
-} as StudentOnboardingItem;
+  readinessItems: [],
+};
 const studentRecipient: StudentCredentialsRecipient = {
   accountType: 'student',
   relationship: 'self',
@@ -369,6 +400,7 @@ it.each([false, true])(
   }
 );
 beforeEach(() => {
+  mocks.recordChanges = [];
   vi.clearAllMocks();
   mocks.query.isLoading = false;
   mocks.query.isFetching = false;
@@ -478,8 +510,8 @@ it('uses the combined activation UI and refreshes recipient eligibility before s
   ).not.toBeInTheDocument();
   selectStudent();
   expect(
-    screen.getByText('Selected people receive login details after activation.')
-  ).toBeInTheDocument();
+    screen.queryByText('Selected people receive login details after activation.')
+  ).not.toBeInTheDocument();
 
   let result: StudentCredentialSendSummary | undefined;
   await act(async () => {
@@ -514,9 +546,14 @@ it('explains the activation prerequisite once while preserving the blocked send 
   selectStudent();
   selectAdult();
   confirm();
-  expect(screen.getAllByText('Use Save & Activate first, then send login details.')).toHaveLength(
-    1
+  expect(
+    screen.queryByText('Use Save & Activate first, then send login details.')
+  ).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Why sending login details is disabled')).toHaveAttribute(
+    'title',
+    'Activate the student in Student Setup before sending login details.'
   );
+  expect(shikshaMitraToast.warning).not.toHaveBeenCalled();
   expect(
     screen.queryByText('The student must be active before login details can be sent.')
   ).not.toBeInTheDocument();
@@ -525,9 +562,11 @@ it('explains the activation prerequisite once while preserving the blocked send 
 });
 it('shows compact column labels and asks for parent consent only after selecting that recipient', () => {
   panel({ compact: true });
-  ['Recipient', 'Email', 'Status', 'Actions'].forEach((label) => {
-    expect(screen.getByText(label, { exact: true })).toBeInTheDocument();
+  const table = screen.getByRole('table', { name: 'Login recipients' });
+  ['Recipient', 'Role', 'Email', 'Actions'].forEach((label) => {
+    expect(within(table).getByRole('columnheader', { name: label })).toBeVisible();
   });
+  expect(within(table).getByRole('cell', { name: 'Father' })).toBeVisible();
   expect(
     screen.queryByRole('checkbox', { name: /I confirm .* may access/ })
   ).not.toBeInTheDocument();
@@ -568,7 +607,7 @@ it('links an exact adult with Records App Access Off and blocks selection and re
   };
   setRecipients([studentRecipient, fatherWithAccessOff, motherRecipient]);
   panel({ compact: true });
-  const parent = within(screen.getByRole('group', { name: 'Parent / guardian login' }));
+  const parent = within(screen.getByRole('rowgroup', { name: 'Parent / guardian login' }));
   expect(parent.getByText('Access Off', { exact: true })).toBeVisible();
   expect(parent.getByRole('link', { name: 'Manage in Student Records' })).toHaveAttribute(
     'href',
@@ -608,7 +647,7 @@ it.each([false, true])(
       },
     ]);
     panel({ compact: true, onSelectionStateChange: selected });
-    const parent = within(screen.getByRole('group', { name: 'Parent / guardian login' }));
+    const parent = within(screen.getByRole('rowgroup', { name: 'Parent / guardian login' }));
     expect(parent.getByText('Parent login needs review')).toBeVisible();
     expect(
       parent.getByText(
@@ -794,6 +833,180 @@ it('offers missing-email editing only with recipient capability and management p
   expect(screen.queryByRole('button', { name: 'Add email' })).not.toBeInTheDocument();
   expect(screen.getByText(/No email is saved for this student/)).toBeVisible();
 });
+it('keeps Add email available in the App Login drawer without repeating missing-email guidance', () => {
+  setRecipients([{ ...studentRecipient, email: null, canSend: false, canEditEmail: true }]);
+  panel({ taskDrawer: true });
+
+  expect(screen.getByRole('button', { name: 'Add Student email' })).toBeEnabled();
+  [
+    'Choose who should receive their own login details.',
+    'Email needed',
+    'Add an email before sending login details.',
+    'Each selected person receives a separate email using their own saved login.',
+  ].forEach((copy) => expect(screen.queryByText(copy)).not.toBeInTheDocument());
+  expect(sendButton()).toBeDisabled();
+});
+it('shows a compact status column and recipient-specific resend in Student Setup', async () => {
+  setRecipients([
+    { ...studentRecipient, email: null, canEditEmail: true },
+    {
+      ...fatherRecipient,
+      canEditEmail: true,
+      delivery: {
+        id: 'sent-father-login',
+        accountType: 'guardian',
+        email: fatherRecipient.email!,
+        status: 'Sent',
+        attemptCount: 1,
+      },
+    },
+  ]);
+  panel({ compact: true, combinedActivation: true });
+  const table = within(screen.getByRole('table', { name: 'Login recipients' }));
+  expect(table.getByRole('columnheader', { name: 'Status' })).toBeVisible();
+  expect(table.queryByRole('columnheader', { name: 'Role' })).not.toBeInTheDocument();
+  const parent = within(table.getByRole('row', { name: 'Parent / guardian login' }));
+  expect(parent.getByRole('rowheader')).toHaveTextContent('Father');
+  expect(parent.getByText('Login sent')).toBeVisible();
+  expect(parent.queryByText('Access confirmed')).not.toBeInTheDocument();
+  expect(table.getByRole('button', { name: 'Add Student email' })).toHaveTextContent('Add email');
+  fireEvent.click(parent.getByRole('button', { name: 'Resend' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Resend Login Details?' }));
+  const resend = dialog.getByRole('button', { name: 'Resend login details' });
+  expect(resend).toBeDisabled();
+  fireEvent.click(dialog.getByRole('checkbox', { name: /I confirm .* may access/ }));
+  expect(resend).toBeEnabled();
+  expect(mocks.send).not.toHaveBeenCalled();
+  fireEvent.click(resend);
+  await waitFor(() =>
+    expect(mocks.send).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        relationship: 'father',
+        expectedEmail: fatherRecipient.email,
+        confirmRecipientAccess: true,
+      })
+    )
+  );
+});
+
+it('shows separate recipient roles and explains activation only in the drawer Send tooltip', () => {
+  setRecipients(
+    [studentRecipient, fatherRecipient].map((recipient) => ({
+      ...recipient,
+      canEditEmail: true,
+      canSend: false,
+      blockedReason: 'The student must be actively enrolled in the school.',
+    }))
+  );
+  panel({ taskDrawer: true, student: { ...student, studentEnrollmentId: null } });
+
+  const table = screen.getByRole('table', { name: 'Login recipients' });
+  const studentRow = within(table).getByRole('row', { name: 'Student login' });
+  const parent = within(table).getByRole('row', { name: 'Parent / guardian login' });
+  expect(within(table).getByRole('columnheader', { name: 'Role' })).toBeVisible();
+  expect(within(studentRow).getByRole('cell', { name: 'Student' })).toBeVisible();
+  expect(within(studentRow).getByRole('cell', { name: studentRecipient.email! })).toBeVisible();
+  expect(within(parent).getByRole('cell', { name: 'Father' })).toBeVisible();
+  expect(within(parent).getByRole('cell', { name: fatherRecipient.email! })).toBeVisible();
+  expect(screen.getByLabelText('Why sending login details is disabled')).toHaveAttribute(
+    'title',
+    'Activate the student in Student Setup before sending login details.'
+  );
+  expect(screen.queryByText('Email saved')).not.toBeInTheDocument();
+  expect(
+    screen.queryByText(
+      /must be active before login details|activate the student before sending login details/i
+    )
+  ).not.toBeInTheDocument();
+  expect(shikshaMitraToast.warning).not.toHaveBeenCalled();
+
+  selectStudent();
+  selectAdult();
+  expect(
+    screen.queryByRole('checkbox', { name: /I confirm .* may access/ })
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Grant app access and send login details' })
+  ).toBeDisabled();
+  expect(mocks.send).not.toHaveBeenCalled();
+  expect(shikshaMitraToast.warning).not.toHaveBeenCalled();
+
+  const updateEmail = within(parent).getByRole('button', { name: 'Update Father email' });
+  expect(updateEmail).toHaveTextContent(/^$/);
+  fireEvent.click(updateEmail);
+  expect(screen.getByRole('dialog', { name: 'Edit father email' })).toBeVisible();
+});
+it('shows the selection guidance until an eligible recipient is selected', async () => {
+  panel({ taskDrawer: true });
+  const trigger = screen.getByLabelText('Why sending login details is disabled');
+  expect(trigger).toHaveAttribute('tabindex', '0');
+
+  fireEvent.mouseOver(trigger);
+  expect(await screen.findByRole('tooltip')).toHaveTextContent(
+    'Select at least one recipient to send login details.'
+  );
+
+  selectStudent();
+  expect(sendButton()).toBeEnabled();
+  expect(screen.queryByLabelText('Why sending login details is disabled')).not.toBeInTheDocument();
+  expect(mocks.send).not.toHaveBeenCalled();
+});
+it('names the missing roll number when it is the next setup task', () => {
+  setRecipients([
+    {
+      ...studentRecipient,
+      canSend: false,
+      blockedReason: 'The student must be actively enrolled in the school.',
+    },
+  ]);
+  panel({
+    taskDrawer: true,
+    student: {
+      ...student,
+      studentEnrollmentId: null,
+      rollNo: null,
+      readinessItems: [
+        {
+          key: 'roll_number',
+          label: 'Roll number',
+          detail: 'A roll number is required.',
+          status: 'pending',
+          blocking: true,
+          owner: 'Onboarding',
+        },
+      ],
+    },
+  });
+  expect(screen.getByLabelText('Why sending login details is disabled')).toHaveAttribute(
+    'title',
+    'Assign a roll number, then select Save & Activate in Student Setup.'
+  );
+});
+it('authorizes the saved parent only through the explicit drawer action', async () => {
+  panel({ taskDrawer: true });
+  selectAdult();
+  const grantAndSend = screen.getByRole('button', {
+    name: 'Grant app access and send login details',
+  });
+  expect(grantAndSend).toBeEnabled();
+
+  fireEvent.submit(screen.getByRole('form', { name: 'Send credentials' }));
+  expect(mocks.send).not.toHaveBeenCalled();
+
+  fireEvent.click(grantAndSend);
+  await waitFor(() =>
+    expect(mocks.send).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        id: student.id,
+        accountType: 'guardian',
+        relationship: 'father',
+        expectedEmail: fatherRecipient.email,
+        concurrencyStamp: 'workspace-stamp',
+        confirmRecipientAccess: true,
+      })
+    )
+  );
+});
 it('shows one current policy blocker without a settings-enabling action', () => {
   setRecipients([
     {
@@ -846,7 +1059,11 @@ it('retains readable emails during refresh and prohibits stale sends', () => {
   mocks.query.isFetching = true;
   panel();
   expect(studentEmail()).toHaveValue('jay@example.test');
-  expect(screen.getByRole('progressbar', { name: 'Refreshing credentials' })).toBeVisible();
+  expect(screen.getByRole('form', { name: 'Send credentials' })).toHaveAttribute(
+    'aria-busy',
+    'true'
+  );
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   selectStudent();
   expect(sendButton()).toBeDisabled();
 });
@@ -989,20 +1206,36 @@ it('retains Person after a saved-email refresh but requires renewed selection an
   expect(screen.getByRole('checkbox', { name: /I confirm .* may access/ })).not.toBeChecked();
   expect(sendButton()).toBeDisabled();
 });
-it('keeps Records correction and review links when direct email editing is unavailable', async () => {
+it('opens the saved family email correction in Student Profile when direct editing is unavailable', () => {
+  setRecipients([{ ...fatherRecipient, email: null, canSend: false }]);
+  mocks.permissions.push(
+    { name: 'Students.Records.StudentList.View', isGranted: true },
+    { name: 'Students.Records.Changes.View', isGranted: true },
+    { name: 'Students.Records.Changes.Add', isGranted: true }
+  );
+  panel();
+  expect(screen.getByRole('link', { name: 'Correct saved email' })).toHaveAttribute(
+    'href',
+    expect.stringMatching(
+      /^\/student\/profile\?student=[^&]+&view=details&correctEmail=father#student-family-email$/
+    )
+  );
+  expect(mocks.send).not.toHaveBeenCalled();
+});
+it('keeps the focal correction available to staff with Records correction access only', () => {
   setRecipients([{ ...fatherRecipient, email: null, canSend: false }]);
   mocks.permissions.push(
     { name: 'Students.Records.Changes.View', isGranted: true },
     { name: 'Students.Records.Changes.Add', isGranted: true }
   );
   panel();
-  fireEvent.click(screen.getByRole('button', { name: 'Correct Saved Email' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Correct saved email' }));
   fireEvent.click(screen.getByRole('button', { name: 'Submit Correction' }));
   expect(mocks.query.refetch).toHaveBeenCalledOnce();
   expect(screen.getByText(/Email correction awaits Records approval/)).toBeVisible();
-  expect(screen.getByRole('link', { name: 'Review Correction' })).toHaveAttribute(
-    'href',
-    expect.stringContaining('request=correction-1')
+  fireEvent.click(screen.getByRole('button', { name: 'Review correction' }));
+  expect(screen.getByRole('dialog', { name: 'Review email correction' })).toHaveTextContent(
+    'student-1 · correction-1'
   );
   expect(mocks.send).not.toHaveBeenCalled();
 });
@@ -1010,5 +1243,40 @@ it('does not expose Records correction with only the Create grant', () => {
   setRecipients([{ ...fatherRecipient, email: null, canSend: false }]);
   mocks.permissions.push({ name: 'Students.Records.Changes.Add', isGranted: true });
   panel();
-  expect(screen.queryByRole('button', { name: 'Correct Saved Email' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Correct saved email' })).not.toBeInTheDocument();
+});
+it('finds the original pending request for this relative after reopening App Login', () => {
+  setRecipients([{ ...fatherRecipient, email: null, canSend: false }]);
+  mocks.permissions.push(
+    { name: 'Students.Records.StudentList.View', isGranted: true },
+    { name: 'Students.Records.Changes.View', isGranted: true },
+    { name: 'Students.Records.Changes.Add', isGranted: true }
+  );
+  const pending = {
+    studentId: 'student-1',
+    section: 'family',
+    status: 'Pending',
+    familyEmailRelationships: ['father'],
+  };
+  mocks.recordChanges = [
+    {
+      ...pending,
+      id: 'phone-only',
+      familyEmailRelationships: [],
+    },
+    { ...pending, id: 'masked', payloadMasked: true },
+    { ...pending, id: 'other-student', studentId: 'student-2' },
+    { ...pending, id: 'existing-father-correction' },
+  ];
+  panel();
+
+  expect(mocks.recordChangesQuery).toHaveBeenCalledWith(
+    expect.objectContaining({ studentId: 'student-1', section: 'family', inProgressOnly: true })
+  );
+  expect(screen.getByRole('link', { name: 'Review correction' })).toHaveAttribute(
+    'href',
+    '/student/profile?student=student-1&view=history&reviewRequest=existing-father-correction'
+  );
+  expect(screen.queryByRole('link', { name: 'Correct saved email' })).not.toBeInTheDocument();
+  expect(mocks.send).not.toHaveBeenCalled();
 });

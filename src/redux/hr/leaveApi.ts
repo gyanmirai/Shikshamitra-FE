@@ -90,6 +90,7 @@ export type LeaveYearEndSettlementRun = {
   totalEncashedDays: number;
   totalForfeitedDays: number;
   totalEncashmentAmount: number;
+  reviewToken?: string | null;
   items?: LeaveYearEndSettlementItem[];
 };
 
@@ -400,10 +401,14 @@ export const leaveApi = api.injectEndpoints({
       }),
       invalidatesTags: [employeeType.employeeLeavePolicy, employeeType.runPayroll],
     }),
-    finalizeLeaveYearEndSettlement: builder.mutation<LeaveYearEndSettlementRun, string>({
-      query: (id) => ({
+    finalizeLeaveYearEndSettlement: builder.mutation<
+      LeaveYearEndSettlementRun,
+      { id: string; reviewToken: string }
+    >({
+      query: ({ id, reviewToken }) => ({
         url: `/leave-management/year-end-settlements/${id}/finalize`,
         method: 'POST',
+        body: { reviewToken },
       }),
       invalidatesTags: [
         employeeType.employee,

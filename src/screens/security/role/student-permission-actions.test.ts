@@ -55,9 +55,12 @@ const names = [
   ...features.flatMap((feature) =>
     ['View', 'Add', 'Delete'].map((action) => `Students.${feature}.${action}`)
   ),
-  ...['Records.Overrides', 'Records.GuardianAccess', 'Records.AppAccess'].flatMap((feature) =>
-    ['View', 'Add'].map((action) => `Students.${feature}.${action}`)
-  ),
+  ...[
+    'Records.Overrides',
+    'Records.GuardianAccess',
+    'Records.AppAccess',
+    'Records.CertificateTemplates',
+  ].flatMap((feature) => ['View', 'Add'].map((action) => `Students.${feature}.${action}`)),
 ];
 const entry = (name: string): CataloguePermission => ({
   name,

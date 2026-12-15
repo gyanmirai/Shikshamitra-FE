@@ -10,6 +10,7 @@ import { formatNumber } from 'src/utils/formate_number';
 
 import { EmptyContent } from 'src/components/empty-content';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import { FeeStructureLockStatusType } from 'src/enums/finance-fee-structure-status';
 import {
   Box,
@@ -531,9 +532,10 @@ const FeeStructureStep = ({
         open={addNewFeeStructureDialog.value}
         handleClose={addNewFeeStructureDialog.onFalse}
         title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center">
+          <Box display="flex" flexDirection="row" gap={0.75} alignItems="center">
             <Typography variant="h5">Add Fee Structure</Typography>
             <CustomTooltip
+              subtleShadow
               arrow
               placement="right"
               sx={{ textAlign: 'justify' }}
@@ -556,9 +558,10 @@ const FeeStructureStep = ({
         open={!!editFeeStructure}
         handleClose={() => setEditFeeStructure(null)}
         title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center">
+          <Box display="flex" flexDirection="row" gap={0.75} alignItems="center">
             <Typography variant="h5">Update Fee Structure</Typography>
             <CustomTooltip
+              subtleShadow
               arrow
               placement="right"
               sx={{ textAlign: 'justify' }}
@@ -580,7 +583,7 @@ const FeeStructureStep = ({
       </CustomDialog>
 
       {/* Delete Fee Structure Confirm */}
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={deleteFeeStructureDialog.value}
         icon="error"
         onClose={() => {
@@ -589,7 +592,7 @@ const FeeStructureStep = ({
             setSelectedFeeStrcture(null);
           }, 200);
         }}
-        title="Delete"
+        title="Delete Fee Structure?"
         content={
           <>
             Are you sure you want to delete fee structure{' '}
@@ -625,7 +628,7 @@ const FeeStructureStep = ({
               setSelectedFeeStrcture(null);
             }}
           >
-            Yes
+            Delete
           </Button>
         }
       />
@@ -638,9 +641,10 @@ const FeeStructureStep = ({
           setSelectedFeeStructureIndex(null);
         }}
         title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center">
+          <Box display="flex" flexDirection="row" gap={0.75} alignItems="center">
             <Typography variant="h5">Add Fee Head</Typography>
             <CustomTooltip
+              subtleShadow
               arrow
               placement="right"
               sx={{ textAlign: 'justify' }}

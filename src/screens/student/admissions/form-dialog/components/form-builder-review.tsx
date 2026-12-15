@@ -89,7 +89,7 @@ export function FormBuilderReview({ formik }: Props) {
   );
   return (
     <Stack
-      spacing={2}
+      spacing={1}
       sx={{
         width: 1,
         height: 1,
@@ -98,19 +98,24 @@ export function FormBuilderReview({ formik }: Props) {
         minWidth: 0,
         maxWidth: 1440,
         mx: 'auto',
-        p: { xs: 1.5, sm: 2 },
+        p: { xs: 1, sm: 1.5 },
+        bgcolor: 'background.paper',
+        border: 1,
+        borderColor: 'divider',
+        borderRadius: 2,
         overflow: 'hidden',
       }}
     >
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
-        spacing={1.5}
+        spacing={1}
         justifyContent="space-between"
-        sx={{ minWidth: 0, flexShrink: 0 }}
+        alignItems={{ xs: 'stretch', sm: 'center' }}
+        sx={{ minWidth: 0, flexShrink: 0, pb: 0.75, borderBottom: 1, borderColor: 'divider' }}
       >
         <Typography
           component="h2"
-          variant="h6"
+          variant="subtitle1"
           tabIndex={-1}
           sx={{ minWidth: 0, flex: 1, overflowWrap: 'anywhere' }}
         >
@@ -138,12 +143,13 @@ export function FormBuilderReview({ formik }: Props) {
             formControlProps={{ sx: { width: { xs: 1, sm: 220 }, flexShrink: 0 } }}
           />
         )}
+        <Box sx={{ alignSelf: { xs: 'flex-end', sm: 'center' }, flexShrink: 0 }}>
+          <FormValidationPanel form={validationForm} />
+        </Box>
       </Stack>
-      <FormValidationPanel form={validationForm} />
-      {inheritance?.enabled && <FormInheritancePanel />}
       <Stack
         direction={{ xs: 'column', md: 'row' }}
-        spacing={2}
+        spacing={1}
         alignItems="stretch"
         sx={{ flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' }}
       >
@@ -187,6 +193,7 @@ export function FormBuilderReview({ formik }: Props) {
           slotProps={{ contentWrapper: { overflowX: 'hidden' } }}
         >
           <Stack spacing={1.5} sx={{ minWidth: 0, pb: 1, pr: 1 }}>
+            {inheritance && <FormInheritancePanel compact />}
             {sections.map(({ section, sectionIndex }) => (
               <FormReviewSection
                 key={section.id}

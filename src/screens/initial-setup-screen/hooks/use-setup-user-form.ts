@@ -12,7 +12,7 @@ export function useSetupUserForm(
   onCreate: (input: Record<string, unknown>) => Promise<void>,
   onClose: () => void
 ) {
-  const [requestId] = useState(() => crypto.randomUUID());
+  const requestId = useRef<string | undefined>(undefined);
   const [error, setError] = useState<ReturnType<typeof setupUserError>>();
   const [serverErrors, setServerErrors] = useState<SetupUserErrors>({});
   const submitting = useRef(false);
@@ -29,7 +29,7 @@ export function useSetupUserForm(
           ...values,
           userName: values.userName.trim(),
           email: values.email.trim(),
-          requestId,
+          requestId: (requestId.current ??= crypto.randomUUID()),
           isActive: true,
           lockoutEnabled: true,
         });
@@ -45,6 +45,8 @@ export function useSetupUserForm(
     },
   });
   function clearServerError(name: string) {
+    // Edits start a new request because replay returns the previously committed account.
+    requestId.current = undefined;
     setServerErrors((current) => ({ ...current, [name]: undefined }));
     setError(undefined);
   }

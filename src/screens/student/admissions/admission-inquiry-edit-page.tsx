@@ -5,9 +5,9 @@ import type { RootState } from 'src/redux/store';
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useBoolean } from 'src/hooks/use-boolean';
+import { Box, Paper, Button } from '@mui/material';
 import { studentPaths } from 'src/constants/student-menu';
 import { StudentFeedback } from 'src/components/student-feedback';
-import { Box, Paper, Stack, Button, Skeleton } from '@mui/material';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useGetAdmissionInquiryQuery } from 'src/redux/student/admissions/admission-inquiries-api';
@@ -17,6 +17,7 @@ import { useGetAdmissionInquiryManagementQuery } from 'src/redux/student/admissi
 import { getAdmissionInquiryAccess } from './inquiry-access';
 import { formatAdmissionReference } from './admission-reference';
 import { InquiryOverviewForm } from './inquiry-management/inquiry-overview-form';
+import { InquiryFormSkeleton } from './inquiry-management/inquiry-form-skeleton';
 
 export function getInquiryEditReturnUrl(value: string | null) {
   const allowed = [studentPaths.enrollment.inquiries, studentPaths.enrollment.pipeline];
@@ -79,11 +80,8 @@ export default function AdmissionInquiryEditPage() {
           bgcolor: 'background.paper',
         }}
       >
-        {(inquiry.isLoading || management.isLoading) && (
-          <Stack spacing={2} sx={{ p: 2 }} aria-label="Loading Inquiry Details" aria-busy="true">
-            <Skeleton variant="rounded" height={84} />
-            <Skeleton variant="rounded" height={280} />
-          </Stack>
+        {(!inquiry.data || !management.data) && (inquiry.isLoading || management.isLoading) && (
+          <InquiryFormSkeleton />
         )}
         {(inquiry.isError || management.isError) && (
           <StudentFeedback

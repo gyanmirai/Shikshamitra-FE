@@ -121,10 +121,14 @@ export interface IChargeLineListResponse {
 }
 
 export interface IGetChargesParams {
+  awaitingMyReview?: boolean;
   academicYearId: string;
   page?: number;
   pageSize?: number;
   search?: string;
+  chargeCategoryId?: string;
+  dueDateFrom?: string;
+  dueDateBefore?: string;
   /** JSON column filters applied before counting and pagination. */
   filters?: string;
   status?: ChargeWorkflowStatus;

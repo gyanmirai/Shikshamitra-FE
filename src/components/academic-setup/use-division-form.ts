@@ -17,6 +17,7 @@ import type { ExistingDivision } from './onboarding-division-model';
 export type DivisionFormProps = {
   handleClose: () => void;
   classId: string | number;
+  classShiftId?: string | null;
   editData: {
     id: string;
     name: string;
@@ -53,9 +54,9 @@ export function useDivisionForm({
     initialValues: {
       name: editData?.name ?? '',
       strength: editData?.strength ?? '',
-      roomNumber: editData?.roomNumber ?? editData?.roomId ?? '',
+      roomNumber: editData?.roomId || editData?.roomNumber || '',
     },
-    validationSchema: divisionFormSchema(existingDivisions, editData?.id),
+    validationSchema: divisionFormSchema(existingDivisions, editData?.id, showRoomSelection),
     onSubmit: (_values, helpers) => {
       confirm.onTrue();
       helpers.setSubmitting(false);
@@ -79,6 +80,15 @@ export function useDivisionForm({
         formik.setFieldError('name', problem.detail);
         formik.setFieldTouched('name', true, false);
         requestAnimationFrame(() => nameInputRef.current?.focus());
+      }
+      if (
+        problem.errorCode === 'ShikshaMitra.TenantSettings:DivisionRoomAlreadyAssigned' ||
+        problem.errorCode === 'ShikshaMitra.TenantSettings:DivisionRoomShiftRequired' ||
+        problem.errorCode === 'ShikshaMitra.TenantSettings:InvalidDivisionRoom'
+      ) {
+        confirm.onFalse();
+        formik.setFieldError('roomNumber', problem.detail);
+        formik.setFieldTouched('roomNumber', true, false);
       }
     }
   };

@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import type {
   AdmissionForm,
   CreateUpdateAdmissionForm,
@@ -12,10 +13,9 @@ import { AdmissionFormPublishDialog } from '../admission-form-publish-dialog';
 
 const query = vi.hoisted(() => ({ data: null as AdmissionForm | null, isError: false }));
 const publication = vi.hoisted(() => ({ validate: vi.fn(), publish: vi.fn() }));
-const saving = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), version: vi.fn() }));
-const deletion = vi.hoisted(() => ({ remove: vi.fn() }));
+const saving = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), version: vi.fn(), clone: vi.fn() }));
 const freshForm = vi.hoisted(() => ({ load: vi.fn() }));
-const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
+const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }));
 const navigation = vi.hoisted(() => ({ push: vi.fn() }));
 
 vi.mock('next/navigation', () => ({ useRouter: () => navigation }));
@@ -34,9 +34,8 @@ vi.mock('src/redux/student/admissions/admission-forms-api', () => {
       isError: false,
     }),
     useLazyGetAdmissionFormQuery: () => [freshForm.load],
-    useCloneAdmissionFormMutation: mutation,
+    useCloneAdmissionFormMutation: () => [saving.clone, { isLoading: false }],
     useCreateAdmissionFormMutation: () => [saving.create, { isLoading: false }],
-    useDeleteAdmissionFormMutation: () => [deletion.remove, { isLoading: false }],
     useUpdateAdmissionFormMutation: () => [saving.update, { isLoading: false }],
     usePublishAdmissionFormMutation: () => [publication.publish, { isLoading: false }],
     useArchiveAdmissionFormMutation: mutation,
@@ -126,11 +125,8 @@ describe('useFormListActions editor mode', () => {
           </button>
           <AdmissionFormPublishDialog
             form={actions.pendingPublish}
-            issues={actions.publishIssues}
-            validating={actions.validatingPublish}
             publishing={actions.publishing}
             onClose={actions.clearPendingPublish}
-            onEdit={actions.editPendingPublish}
             onPublish={actions.confirmPublish}
           />
         </>
@@ -138,19 +134,30 @@ describe('useFormListActions editor mode', () => {
     }
     render(<TablePublication />);
     fireEvent.click(screen.getByRole('button', { name: 'Publish from table' }));
-    await screen.findByRole('dialog', { name: 'Form Needs Changes' });
-    expect(screen.getByText('APPLICANT_GENDER needs valid choices.')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Publish Form' })).not.toBeInTheDocument();
+    await screen.findByRole('dialog', { name: 'Publish Form?' });
+    expect(publication.validate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
+    expect(screen.queryByRole('dialog', { name: 'Form Needs Changes' })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(publication.publish).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Draft' }));
+    const notice = toast.error.mock.lastCall![0] as {
+      message: string;
+      alertProps: (id: string) => { action: ReactElement };
+    };
+    expect(notice.message).toContain('Student gender needs valid choices.');
+    render(notice.alertProps('publish-issue').action);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit draft' }));
+    expect(toast.dismiss).toHaveBeenCalledWith('publish-issue');
+    expect(freshForm.load).toHaveBeenCalledWith('draft', false);
     expect(screen.getByLabelText('Editing form')).toHaveTextContent('draft');
     fireEvent.click(await screen.findByRole('button', { name: 'Save correction' }));
     await waitFor(() => expect(screen.getByLabelText('Editing form')).toBeEmptyDOMElement());
     expect(saving.update).toHaveBeenCalledExactlyOnceWith({ id: 'draft', body: correction });
     fireEvent.click(screen.getByRole('button', { name: 'Publish from table' }));
-    await screen.findByRole('dialog', { name: 'Publish Inquiry with Other?' });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Publish Form' })).toBeEnabled());
-    fireEvent.click(screen.getByRole('button', { name: 'Publish Form' }));
+    await screen.findByRole('dialog', { name: 'Publish Form?' });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Publish' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
     await waitFor(() =>
       expect(publication.publish).toHaveBeenCalledExactlyOnceWith({
         id: 'draft',
@@ -299,7 +306,7 @@ describe('useFormListActions editor mode', () => {
     });
   });
 
-  it('blocks table publication and gives the latest published version when a draft matches it', async () => {
+  it('explains that an unchanged draft needs a saved change', async () => {
     publication.validate.mockReturnValue({
       unwrap: async () => ({ isValid: false, errors: ['Admissions.FormVersionUnchanged:3'] }),
     });
@@ -307,14 +314,18 @@ describe('useFormListActions editor mode', () => {
     await act(async () => {
       await result.current.requestPublish({ id: 'draft', version: 4 } as AdmissionForm);
     });
-    expect(result.current.publishIssues).toEqual([
-      'This draft matches published v3. Make a change before publishing, or keep using v3.',
-    ]);
-    expect(await result.current.confirmPublish()).toBe(false);
+    await act(async () => {
+      expect(await result.current.confirmPublish()).toBe(false);
+    });
+    expect(result.current.pendingPublish).toBeNull();
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith({
+      message: 'This draft is the same as the published form. Make and save a change before publishing.',
+      alertProps: expect.any(Function),
+    });
     expect(publication.publish).not.toHaveBeenCalled();
   });
 
-  it('shows the matching version if the publish endpoint rejects after a passing table check', async () => {
+  it('uses the same actionable toast if the publish endpoint finds the draft unchanged', async () => {
     const message =
       'This draft matches published v3. Make a change before publishing, or keep using v3.';
     publication.validate.mockReturnValue({ unwrap: async () => ({ isValid: true, errors: [] }) });
@@ -340,7 +351,11 @@ describe('useFormListActions editor mode', () => {
     await act(async () => {
       expect(await result.current.confirmPublish()).toBe(false);
     });
-    expect(result.current.publishIssues).toEqual([message]);
+    expect(result.current.pendingPublish).toBeNull();
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith({
+      message: 'This draft is the same as the published form. Make and save a change before publishing.',
+      alertProps: expect.any(Function),
+    });
     expect(await result.current.confirmPublish()).toBe(false);
     expect(publication.publish).toHaveBeenCalledOnce();
   });
@@ -378,6 +393,56 @@ describe('useFormListActions editor mode', () => {
     expect(navigation.push).toHaveBeenCalledTimes(2);
   });
 
+  it('opens a published form editing session using the new draft returned by the server', async () => {
+    const draft = {
+      id: 'v2',
+      version: 2,
+      purpose: 1,
+      status: 0,
+      concurrencyStamp: 'created',
+    } as AdmissionForm;
+    saving.version.mockReturnValueOnce({ unwrap: async () => draft });
+    const { result } = renderHook(() => useFormListActions());
+    await act(async () => {
+      await result.current.createVersion('v1');
+    });
+    expect(result.current.editing).toBe(draft);
+    expect(result.current.dialog.value).toBe(true);
+    expect(freshForm.load).not.toHaveBeenCalled();
+  });
+
+  it('resumes the existing draft when another staff member already created it', async () => {
+    saving.version.mockReturnValueOnce({
+      unwrap: async () => {
+        throw Object.assign(new Error('Draft already exists'), {
+          data: { errorCode: 'Admissions.FormDraftAlreadyExists', data: { DraftId: 'v2' } },
+        });
+      },
+    });
+    const { result } = renderHook(() => useFormListActions());
+    await act(async () => {
+      await result.current.createVersion('v1');
+    });
+    expect(result.current.editing?.id).toBe('v2');
+    expect(result.current.dialog.value).toBe(true);
+    expect(publication.publish).not.toHaveBeenCalled();
+  });
+
+  it('saves a version update for impact review before any publish request', async () => {
+    const draft = { id: 'v2', version: 2, status: 0, concurrencyStamp: 'saved' };
+    saving.update.mockReturnValue({ unwrap: async () => draft });
+    publication.validate.mockReturnValue({ unwrap: async () => ({ isValid: true, errors: [] }) });
+    const { result } = renderHook(() => useFormListActions());
+    await act(async () => {
+      await result.current.edit('v2');
+    });
+    await act(async () => {
+      await result.current.saveAndPublish({ purpose: 1 } as CreateUpdateAdmissionForm);
+    });
+    expect(result.current.pendingPublish).toBe(draft);
+    expect(publication.publish).not.toHaveBeenCalled();
+  });
+
   it('checks Inquiry minimum questions before creating a draft for Publish now', async () => {
     const { result } = renderHook(() => useFormListActions());
     await act(async () => {
@@ -393,7 +458,7 @@ describe('useFormListActions editor mode', () => {
     expect(publication.publish).not.toHaveBeenCalled();
   });
 
-  it('shows form validation issues before publishing a draft', async () => {
+  it('shows the specific layout correction in the toast', async () => {
     publication.validate.mockReturnValue({
       unwrap: () =>
         Promise.resolve({ isValid: false, errors: ['Admissions.FormStepperRequiresTwoSteps'] }),
@@ -406,12 +471,16 @@ describe('useFormListActions editor mode', () => {
         concurrencyStamp: 'current',
       } as AdmissionForm);
     });
+    await act(async () => {
+      expect(await result.current.confirmPublish()).toBe(false);
+    });
 
     expect(publication.validate).toHaveBeenCalledWith('draft');
     expect(publication.publish).not.toHaveBeenCalled();
-    expect(result.current.publishIssues).toEqual([
-      'Add a second step or change the form layout to Single page before publishing.',
-    ]);
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith({
+      message: 'Add a second step or change the form layout to Single page before publishing.',
+      alertProps: expect.any(Function),
+    });
   });
 
   it('publishes a valid draft directly without a review request', async () => {
@@ -427,7 +496,7 @@ describe('useFormListActions editor mode', () => {
         concurrencyStamp: 'current',
       } as AdmissionForm);
     });
-    expect(result.current.publishIssues).toEqual([]);
+    expect(publication.validate).not.toHaveBeenCalled();
     await act(async () => {
       await result.current.confirmPublish();
     });
@@ -526,123 +595,4 @@ describe('useFormListActions editor mode', () => {
     expect(result.current.editingError).toBe(true);
   });
 
-  it('keeps the delete confirmation open and explains a rejected dependency', async () => {
-    deletion.remove.mockReturnValue({
-      unwrap: () =>
-        Promise.reject(
-          Object.assign(new Error('Form in use'), {
-            data: {
-              errorCode: 'Admissions.FormInUse',
-              detail: 'Cannot delete this draft: it is linked to 1 offering.',
-            },
-          })
-        ),
-    });
-    const { result } = renderHook(() => useFormListActions());
-
-    act(() =>
-      result.current.requestDelete({ id: 'draft', concurrencyStamp: 'current' } as AdmissionForm)
-    );
-    await act(async () => {
-      await result.current.confirmDelete();
-    });
-
-    expect(freshForm.load).toHaveBeenCalledWith('draft', false);
-    expect(freshForm.load.mock.results[0].value.unsubscribe).toHaveBeenCalledOnce();
-    expect(deletion.remove).toHaveBeenCalledWith({ id: 'draft', concurrencyStamp: 'latest' });
-    expect(result.current.pendingDelete?.id).toBe('draft');
-    expect(result.current.deleteError).toBe(
-      'Cannot delete this draft: it is linked to 1 offering.'
-    );
-    expect(toast.error).toHaveBeenCalledWith({ message: result.current.deleteError });
-  });
-
-  it('closes the delete confirmation after a successful draft deletion', async () => {
-    deletion.remove.mockReturnValue({ unwrap: () => Promise.resolve({}) });
-    const { result } = renderHook(() => useFormListActions());
-
-    act(() =>
-      result.current.requestDelete({ id: 'draft', concurrencyStamp: 'current' } as AdmissionForm)
-    );
-    await act(async () => {
-      await result.current.confirmDelete();
-    });
-
-    expect(freshForm.load).toHaveBeenCalledWith('draft', false);
-    expect(deletion.remove).toHaveBeenCalledWith({ id: 'draft', concurrencyStamp: 'latest' });
-    expect(result.current.pendingDelete).toBeNull();
-    expect(result.current.deleteError).toBeNull();
-    expect(toast.success).toHaveBeenCalledWith({
-      message: 'Admission form draft deleted successfully',
-    });
-  });
-
-  it('does not delete when the fresh form has no concurrency stamp', async () => {
-    freshForm.load.mockReturnValue({
-      unwrap: () => Promise.resolve({ id: 'draft', status: 0, concurrencyStamp: '' }),
-      unsubscribe: vi.fn(),
-    });
-    const { result } = renderHook(() => useFormListActions());
-
-    act(() =>
-      result.current.requestDelete({ id: 'draft', concurrencyStamp: 'old' } as AdmissionForm)
-    );
-    await act(async () => {
-      await result.current.confirmDelete();
-    });
-
-    expect(deletion.remove).not.toHaveBeenCalled();
-    expect(result.current.pendingDelete?.id).toBe('draft');
-    expect(result.current.deleteError).toContain('Unable to verify the latest form version');
-  });
-
-  it('keeps confirmation open and blocks repeated actions while checking the latest version', async () => {
-    let resolveForm!: (value: unknown) => void;
-    freshForm.load.mockReturnValue({
-      unwrap: () =>
-        new Promise((resolve) => {
-          resolveForm = resolve;
-        }),
-      unsubscribe: vi.fn(),
-    });
-    deletion.remove.mockReturnValue({ unwrap: () => Promise.resolve({}) });
-    const { result } = renderHook(() => useFormListActions());
-    act(() =>
-      result.current.requestDelete({ id: 'draft', concurrencyStamp: 'old' } as AdmissionForm)
-    );
-    let pending!: Promise<boolean>;
-    act(() => {
-      pending = result.current.confirmDelete();
-    });
-
-    expect(result.current.deleting).toBe(true);
-    act(() => result.current.clearPendingDelete());
-    await act(async () => {
-      await result.current.confirmDelete();
-    });
-    expect(result.current.pendingDelete?.id).toBe('draft');
-    expect(freshForm.load).toHaveBeenCalledOnce();
-
-    await act(async () => {
-      resolveForm({ id: 'draft', status: 0, concurrencyStamp: 'latest' });
-      await pending;
-    });
-    expect(deletion.remove).toHaveBeenCalledOnce();
-  });
-
-  it('does not delete a draft that was published before confirmation', async () => {
-    freshForm.load.mockReturnValue({
-      unwrap: () => Promise.resolve({ id: 'draft', status: 1, concurrencyStamp: 'latest' }),
-      unsubscribe: vi.fn(),
-    });
-    const { result } = renderHook(() => useFormListActions());
-    act(() =>
-      result.current.requestDelete({ id: 'draft', concurrencyStamp: 'old' } as AdmissionForm)
-    );
-    await act(async () => {
-      await result.current.confirmDelete();
-    });
-    expect(deletion.remove).not.toHaveBeenCalled();
-    expect(result.current.deleteError).toContain('Only a draft');
-  });
 });

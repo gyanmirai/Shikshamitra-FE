@@ -17,14 +17,52 @@ test('opens saved and empty months without generating payroll', async ({ page })
   expect(starts).toHaveLength(0);
 });
 
-test('direct entry shows saved staff before detailed reads complete without calculating', async ({ page }) => {
+test('overview access alone never fetches payroll previews, even with a saved run in the URL', async ({ page }) => {
+  const previewRequests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/api/payroll/run/'))
+      previewRequests.push(request.url());
+  });
+
+  await page.goto('/hr/payroll?month=2026-09&actor=overview-only');
+  await expect(page.getByRole('status')).toContainText('requires Run Payroll access');
+  await expect(page.getByRole('link', { name: 'Open payroll workbench' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Refresh status' })).toHaveCount(0);
+
+  await page.goto('/hr/payroll?month=2026-09&previewRunId=run-1&actor=overview-payslips');
+  await expect(page.getByRole('status')).toContainText('requires Run Payroll access');
+  await expect(page.getByRole('link', { name: 'Open payslips' }).first()).toHaveAttribute(
+    'href',
+    '/hr/payroll/payslip-generation?month=2026-09'
+  );
+  expect(previewRequests).toEqual([]);
+});
+
+test('a direct Overview visit requires the separate Overview grant', async ({ page }) => {
+  const previewRequests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/api/payroll/run/'))
+      previewRequests.push(request.url());
+  });
+
+  await page.goto('/hr/payroll?month=2026-09&actor=run-only');
+  await expect(page.getByText('No permission')).toBeVisible();
+  await page.goto('/hr/payroll?month=2026-09&actor=denied');
+  await expect(page.getByText('No permission')).toBeVisible();
+  expect(previewRequests).toEqual([]);
+});
+
+test('direct entry still shows saved staff when both register reads are slow', async ({ page }) => {
   const registerReads: boolean[] = [];
   const calculations: string[] = [];
   let releaseDetails!: () => void;
+  let releaseOpening!: () => void;
+  const openingGate = new Promise<void>((resolve) => { releaseOpening = resolve; });
   const detailsGate = new Promise<void>((resolve) => { releaseDetails = resolve; });
+  await page.clock.install();
   await page.route('**/api/payroll/run/register?*', async (route) => {
-    if (new URL(route.request().url()).searchParams.get('rowsOnly') !== 'true')
-      await detailsGate;
+    const opening = new URL(route.request().url()).searchParams.get('rowsOnly') === 'true';
+    await (opening ? openingGate : detailsGate);
     await route.continue();
   });
   page.on('request', (request) => {
@@ -37,14 +75,30 @@ test('direct entry shows saved staff before detailed reads complete without calc
   const discovered = page.waitForResponse((response) =>
     new URL(response.url()).pathname === '/api/payroll/run/previews/run-1'
   );
-  await page.goto('/hr/payroll/run-payroll?month=2026-09');
+  await page.goto('/hr/payroll/run-payroll?month=2026-09&theme=dark');
   const register = page.getByRole('region', { name: 'Payroll Register' });
   try {
+    await expect.poll(() => registerReads.length).toBe(2);
+    await expect(register).toHaveAttribute('aria-busy', 'true');
+    await expect(register.getByText(/Loading saved payroll/)).toHaveCount(0);
+    // Model a slow first visit without sleeping in the browser test.
+    await page.clock.fastForward(7000);
+    releaseOpening();
     await expect(register.getByText('Asha Rao')).toBeVisible();
-    await expect(register.getByText('Showing saved staff rows. Loading payroll details…')).toBeVisible();
+    await expect(register).toHaveAttribute('aria-busy', 'true');
+    await expect(register.getByText(/Loading payroll details/)).toHaveCount(0);
+    const progress = register.getByRole('progressbar', { name: 'Loading payroll details' });
+    await expect(progress).toBeVisible();
+    const progressBounds = (await progress.boundingBox())!;
+    const toolbarBounds = (await register.getByRole('button', { name: 'Columns' }).boundingBox())!;
+    expect(toolbarBounds.y - (progressBounds.y + progressBounds.height)).toBeGreaterThan(20);
+    const cells = register.getByRole('row', { name: /Asha Rao/ }).getByRole('cell');
+    await expect(cells.nth(2)).toBeEmpty();
+    await expect(cells.nth(5)).toBeEmpty();
     await expect(register.getByRole('button', { name: 'View', exact: true })).toHaveCount(0);
     await expect(register.getByRole('checkbox', { name: 'Select payroll for Asha Rao' })).toHaveCount(0);
   } finally {
+    releaseOpening();
     releaseDetails();
   }
   await discovered;
@@ -71,11 +125,36 @@ test('full payroll is available while the first names request is still pending',
     await page.goto('/hr/payroll/run-payroll?month=2026-09');
     await openingRequested;
     const register = page.getByRole('region', { name: 'Payroll Register' });
-    // The opening read times out after six seconds. The full register must win before then.
+    // Leave the opening read blocked until the full register can be used.
     await expect(register.getByRole('button', { name: 'View', exact: true }).first())
       .toBeEnabled({ timeout: 4000 });
     await expect(register.getByText('Asha Rao')).toBeVisible();
-    await expect(register.getByText('Showing saved staff rows. Loading payroll details…')).toHaveCount(0);
+    await expect(register.getByRole('progressbar', { name: 'Loading payroll details' })).toHaveCount(0);
+  } finally {
+    releaseOpening();
+  }
+});
+
+test('the full register can recover while the first names request is still pending', async ({ page }) => {
+  let failDetails = true;
+  let releaseOpening!: () => void;
+  const openingGate = new Promise<void>((resolve) => { releaseOpening = resolve; });
+  await page.route('**/api/payroll/run/register?*', async (route) => {
+    if (new URL(route.request().url()).searchParams.get('rowsOnly') === 'true') await openingGate;
+    else if (failDetails) {
+      await route.fulfill({ status: 503, json: { message: 'Synthetic register outage' } });
+      return;
+    }
+    await route.continue();
+  });
+  try {
+    await page.goto('/hr/payroll/run-payroll?month=2026-09');
+    const reconnect = page.getByRole('button', { name: 'Reconnect', exact: true });
+    await expect(reconnect).toBeEnabled();
+    failDetails = false;
+    await reconnect.click();
+    await expect(page.getByRole('region', { name: 'Payroll Register' })
+      .getByRole('button', { name: 'View', exact: true }).first()).toBeEnabled({ timeout: 4000 });
   } finally {
     releaseOpening();
   }
@@ -197,6 +276,127 @@ test('the register keeps payroll checks and server criteria in their standard co
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('button', { name: 'Payroll checks', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('waits for the generated register before announcing payroll completion', async ({ page }) => {
+  let generating = false;
+  let releaseRegister!: () => void;
+  const registerGate = new Promise<void>((resolve) => { releaseRegister = resolve; });
+  await page.route('**/api/payroll/run/register?*', async (route) => {
+    if (generating) await registerGate;
+    await route.continue();
+  });
+  await page.goto('/hr/payroll/run-payroll?month=2026-08&actor=hr');
+  const generate = page.getByRole('button', { name: 'Generate payroll', exact: true });
+  const register = page.getByRole('region', { name: 'Payroll Register' });
+  const completion = page.getByText('Payroll preview updated.', { exact: true });
+  await expect(generate).toBeEnabled();
+  const generationStatus = page.waitForResponse((response) =>
+    new URL(response.url()).pathname.startsWith('/api/payroll/run/previews/run-2026-08-')
+  );
+  try {
+    generating = true;
+    await generate.click();
+    await generationStatus;
+    await expect(register).toHaveAttribute('aria-busy', 'true');
+    await expect(completion).toHaveCount(0);
+    await expect(page.getByText(/Payroll inputs changed/)).toHaveCount(0);
+  } finally {
+    releaseRegister();
+  }
+  await expect(completion).toBeVisible();
+  await expect(register.getByText('Asha Rao')).toBeVisible();
+  await expect(register).toHaveAttribute('aria-busy', 'false');
+});
+
+test('warns about stale payroll outside the register and clears the warning after recalculation', async ({
+  page,
+}) => {
+  const warning = 'Payroll inputs changed. Recalculate payroll before continuing.';
+  await page.route('**/api/payroll/run/previews/run-1', async (route) => {
+    const response = await route.fetch();
+    const status = await response.json();
+    await route.fulfill({ response, json: { ...status, isCurrent: false } });
+  });
+  await page.goto('/hr/payroll/run-payroll?month=2026-09&previewRunId=run-1&actor=hr&theme=dark');
+  const register = page.getByRole('region', { name: 'Payroll Register' });
+  const toast = page.getByText(warning, { exact: true });
+  await expect(toast).toBeVisible();
+  const notifications = page.locator(
+    '[data-sonner-toaster][data-y-position="bottom"][data-x-position="right"]'
+  );
+  await expect(notifications.getByText(warning)).toBeVisible();
+  await expect(register.getByText(warning)).toHaveCount(0);
+  await register.getByRole('checkbox', { name: 'Select payroll for Asha Rao' }).check();
+  const unmark = register.getByRole('button', { name: 'Unmark', exact: true });
+  await expect(unmark).toBeDisabled();
+  await page.getByRole('button', { name: 'Recalculate payroll' }).click();
+  await expect(page.getByText('Payroll preview updated.', { exact: true })).toBeVisible();
+  await expect(toast).toHaveCount(0);
+  await expect(register.getByRole('checkbox', { name: 'Select payroll for Asha Rao' })).toBeEnabled();
+});
+
+test('Payroll Activity scopes events to the selected month and retries failed reads', async ({ page }) => {
+  let failFirstPage = true;
+  const auditRequests: URLSearchParams[] = [];
+  await page.route('**/api/hr/audit-events?*', async (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    auditRequests.push(query);
+    if (failFirstPage) {
+      failFirstPage = false;
+      await route.fulfill({ status: 503, json: { message: 'Synthetic audit outage' } });
+      return;
+    }
+    const month = query.get('payrollMonth');
+    const secondPage = query.get('skipCount') === '20';
+    const event = {
+      id: secondPage ? 'review-event' : 'lock-event',
+      entityType: 'payroll_run',
+      entityId: 'run-1',
+      entityName: 'September payroll',
+      action: secondPage ? 'payroll_reviewed' : 'payroll_locked',
+      actionLabel: secondPage ? 'Reviewed' : 'Locked',
+      actorDisplayName: secondPage ? 'Test Payroll Reviewer' : 'Test Payroll Approver',
+      occurredAt: '2026-09-30T12:00:00Z',
+      summary: secondPage ? 'Reviewed 1 payroll row.' : 'Locked 1 payroll row.',
+      changedFields: [],
+    };
+    await route.fulfill({
+      json: month === '2026-09' ? { items: [event], totalCount: 21 } : { items: [], totalCount: 0 },
+    });
+  });
+  await page.goto('/hr/payroll/run-payroll?month=2026-09&actor=auditor');
+  const activityButton = page.getByRole('button', { name: 'Payroll activity', exact: true });
+  await activityButton.click();
+  const activity = page.getByRole('dialog', { name: 'Payroll Activity' });
+  await expect(activity.getByText('Payroll activity could not be loaded.')).toBeVisible();
+  await activity.getByRole('button', { name: 'Retry' }).click();
+  await expect(activity.getByText('Actor: Test Payroll Approver')).toBeVisible();
+  await activity.getByRole('button', { name: 'Next' }).click();
+  await expect(activity.getByText('Actor: Test Payroll Reviewer')).toBeVisible();
+  await expect(activity.getByRole('button', { name: 'Next' })).toBeDisabled();
+  expect(auditRequests.map((query) => query.get('skipCount'))).toEqual(['0', '0', '20']);
+  auditRequests.forEach((query) => {
+    expect(query.get('payrollMonth')).toBe('2026-09');
+    expect(query.get('academicYearId')).toBe('year-2026');
+    expect(query.get('entityType')).toBe('payroll_run');
+  });
+
+  await page.keyboard.press('Escape');
+  await expect(activityButton).toBeFocused();
+  await page.getByRole('button', { name: /Choose date/ }).click();
+  await page.getByRole('radio', { name: 'October' }).click();
+  await expect(page).toHaveURL(/month=2026-10/);
+  await activityButton.click();
+  await expect(activity.getByText('No payroll activity has been recorded for this month.')).toBeVisible();
+  expect(auditRequests.at(-1)?.get('payrollMonth')).toBe('2026-10');
+  expect(auditRequests.at(-1)?.get('skipCount')).toBe('0');
+
+  const auditedReads = auditRequests.length;
+  await page.goto('/hr/payroll/run-payroll?month=2026-09&actor=hr');
+  await expect(page.getByRole('button', { name: 'Recalculate payroll' })).toBeEnabled();
+  await expect(activityButton).toHaveCount(0);
+  expect(auditRequests).toHaveLength(auditedReads);
 });
 
 test('aligns review actions with the register heading and keeps recalculation on the right', async ({
@@ -438,6 +638,59 @@ test('HR sends only ready rows and the principal confirms the exact batch', asyn
       );
     });
   });
+});
+
+test('recovers the result of a committed lock after its response is lost', async ({ page }) => {
+  let lockKey = '';
+  let committed: unknown;
+  let clicks = 0;
+  await page.route('**/api/payroll/run/locks/*', async (route) => {
+    expect(route.request().url()).toContain(lockKey);
+    await route.fulfill({ json: committed, status: 200 });
+  });
+  await page.route('**/api/payroll/run', async (route) => {
+    clicks += 1;
+    lockKey = route.request().postDataJSON().operationId;
+    expect(lockKey).toMatch(/^[0-9a-f-]{36}$/);
+    const issued = await route.fetch();
+    expect(issued.ok()).toBe(true);
+    committed = await issued.json();
+    await route.abort('failed');
+  });
+  await page.goto('/hr/payroll/run-payroll?month=2026-09&previewRunId=run-1&actor=section-hr');
+  await page.getByRole('checkbox', { name: 'Select payroll for Asha Rao' }).check();
+  await page.getByRole('button', { name: 'Lock Reviewed', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Lock Reviewed Payroll Rows' })
+    .getByRole('button', { name: /Yes, lock reviewed|Lock reviewed payroll/ })
+    .click();
+  await expect(page.getByRole('row', { name: /Asha Rao/ })).toContainText('Finalized');
+  await expect(page.getByText('Payroll locked.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Retry same lock' })).toHaveCount(0);
+  expect(clicks).toBe(1);
+});
+
+test('retries the exact lock when no receipt exists after a connection failure', async ({ page }) => {
+  const attempts: unknown[] = [];
+  await page.route('**/api/payroll/run/locks/*', (route) => route.fulfill({ status: 404 }));
+  await page.route('**/api/payroll/run', async (route) => {
+    attempts.push(route.request().postDataJSON());
+    if (attempts.length === 1) await route.abort('failed');
+    else await route.continue();
+  });
+  await page.goto('/hr/payroll/run-payroll?month=2026-09&previewRunId=run-1&actor=section-hr');
+  await page.getByRole('checkbox', { name: 'Select payroll for Asha Rao' }).check();
+  await page.getByRole('button', { name: 'Lock Reviewed', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Lock Reviewed Payroll Rows' })
+    .getByRole('button', { name: /Yes, lock reviewed|Lock reviewed payroll/ })
+    .click();
+  await expect(page.getByRole('row', { name: /Asha Rao/ })).not.toContainText('Finalized');
+  await expect(page.getByRole('button', { name: 'Lock Reviewed', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Retry same lock' }).click();
+  await expect(page.getByRole('row', { name: /Asha Rao/ })).toContainText('Finalized');
+  expect(attempts).toHaveLength(2);
+  expect(attempts[1]).toEqual(attempts[0]);
 });
 
 test('routes section payroll for review and requires an HR override after return', async ({ page }) => {

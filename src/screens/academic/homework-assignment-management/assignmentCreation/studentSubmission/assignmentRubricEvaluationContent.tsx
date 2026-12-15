@@ -340,17 +340,7 @@ export default function AssignmentRubricEvaluationContent({
               {isReviewed ? 'Update' : 'Submit'}
             </LoadingButton>
           </>
-        ) : (
-          <Button
-            variant="outlined"
-            color="inherit"
-            size="small"
-            onClick={onClose}
-            startIcon={<Iconify icon={GlobalIcons.cancel} />}
-          >
-            Close
-          </Button>
-        )}
+        ) : null}
       </DialogActions>
     </>
   );

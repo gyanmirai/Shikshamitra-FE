@@ -1,7 +1,7 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
-import type { IParams, IColumn } from 'src/components/customizabaleTable/types';
+import type { IData, IParams, IColumn } from 'src/components/customizabaleTable/types';
 
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
@@ -14,7 +14,7 @@ import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import ShakingTextField from 'src/components/shaking-text-field';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { FormSectionCard } from 'src/components/form-section-card';
@@ -22,7 +22,7 @@ import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useId, useRef, useMemo, useState, useCallback } from 'react';
 import { useFinanceFormClose } from 'src/hooks/use-finance-form-close';
-import { financePaths, financePermissions } from 'src/constants/finance-menu';
+import { financePermissions } from 'src/constants/finance-menu';
 import { financeNameSchema, sanitizeFinanceName } from 'src/utils/finance-name';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
@@ -30,7 +30,7 @@ import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck
 import { useGetFinanceRoutingOptionsQuery } from 'src/redux/finance/financeRoutingApi';
 import FinancePrerequisiteState from 'src/screens/finance/components/FinancePrerequisiteState';
 import { serializeFinanceTableFilters } from 'src/screens/finance/components/financeTableQuery';
-import DownstreamUsageWarning from 'src/screens/finance/settings/components/DownstreamUsageWarning';
+import { FinanceSettingAddButton } from 'src/screens/finance/settings/components/FinanceSettingAddButton';
 import { setupOptionsMissing } from 'src/screens/finance/settings/components/financeSetupPrerequisites';
 import { getFinanceSettingErrorMessage } from 'src/screens/finance/settings/components/finance-setting-error';
 import { FinanceSetupManagerHeader } from 'src/screens/finance/setup/embedding/FinanceSetupManagerHeader';
@@ -48,15 +48,21 @@ import {
 } from '@mui/material';
 import {
   type ChargeCategoryUsage,
+  type ChargeCategoryExistingUsesUpdate,
   useGetChargeCategoriesQuery,
   usePutChargeCategoryMutation,
   usePostChargeCategoryMutation,
   useDeleteChargeCategoryMutation,
   useLazyGetChargeCategoryUsageQuery,
+  useGetChargeCategoryVersionImpactQuery,
   usePatchChargeCategoryStatusMutation,
 } from 'src/redux/finance/chargeCategory';
 
-const ARCHIVE_REASON_MAX_LENGTH = 500;
+import { FinanceArchiveMessage } from 'src/screens/finance/components/FinanceArchiveMessage';
+import { FINANCE_ARCHIVE_AUDIT_NOTE } from 'src/screens/finance/components/finance-archive';
+import { FinanceLifecycleImpact } from '../components/FinanceLifecycleImpact';
+import { FinanceVersionImpactDialog } from '../components/FinanceVersionImpactDialog';
+
 
 const FinanceChargeCategory = () => {
   const addDialog = useBoolean();
@@ -65,19 +71,24 @@ const FinanceChargeCategory = () => {
 
   const [selectedItem, setSelectedItem] = useState<any>(null);
   const [selectedEntry, setSelectedEntry] = useState<any>(null);
+  const [selectedDetails, setSelectedDetails] = useState<IData | null>(null);
 
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const auth = useSelector((state: RootState) => state.auth);
   const categoryPermissions = financePermissions.fees.settings.chargeCategoryActions;
+  const canView = hasGrantedPermission(auth.permissions, categoryPermissions.view);
   const canAdd = hasGrantedPermission(auth.permissions, categoryPermissions.add);
   const canEdit = hasGrantedPermission(auth.permissions, categoryPermissions.edit);
   const canChangeStatus = hasGrantedPermission(auth.permissions, categoryPermissions.changeStatus);
   const canDelete = hasGrantedPermission(auth.permissions, categoryPermissions.delete);
-  const canReviewCharges = hasGrantedPermission(
-    auth.permissions,
-    financePermissions.fees.chargeActions.view
-  );
   const academicYearId = currentYear?.id ?? '';
+  const getRowAction = useCallback(
+    (row: IData) => ({
+      label: `View ${row.name}`,
+      onClick: () => setSelectedDetails(row),
+    }),
+    []
+  );
 
   const [queryParams, setQueryParams] = useState({ page: 1, pageSize: 10, search: '' });
   const [filters, setFilters] = useState<IParams['filters']>([]);
@@ -91,7 +102,7 @@ const FinanceChargeCategory = () => {
   }, []);
 
   // Get charge categories data
-  const { data, isLoading, isFetching } = useQueryAndMutation({
+  const { data, isLoading, isFetching, isError } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetChargeCategoriesQuery,
     params: {
@@ -110,8 +121,11 @@ const FinanceChargeCategory = () => {
   const [isCheckingUsage, setIsCheckingUsage] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const deletionDescriptionId = useId();
-  const relatedChargesHeadingId = `${deletionDescriptionId}-related-charges`;
   const isCategoryInUse = deletionUsage && !deletionUsage.canDelete;
+  const chargeUsage = deletionUsage ? [
+    { label: 'Charges', count: deletionUsage.chargeCount },
+    { label: 'Student assignments', count: deletionUsage.studentAssignmentCount },
+  ] : [];
   const isDeletionBusy = isCheckingUsage || isDeleting;
   const deleteInFlight = useRef(false);
   const [patchChargeCategoryStatus, { isLoading: isStatusLoading }] = useQueryAndMutation({
@@ -121,11 +135,12 @@ const FinanceChargeCategory = () => {
 
   const statusConfirm = useBoolean();
   const [statusData, setStatusData] = useState<any>(null);
-  const [deactivationReason, setDeactivationReason] = useState('');
+
+  const [statusError, setStatusError] = useState('');
 
   const handleOpenStatusConfirm = (row: any) => {
     setStatusData(row);
-    setDeactivationReason('');
+    setStatusError('');
     statusConfirm.onTrue();
   };
 
@@ -217,6 +232,7 @@ const FinanceChargeCategory = () => {
       {
         id: 'name',
         label: 'Name',
+        rowHeader: true,
         filterType: 'string' as const,
         width: 200,
         minWidth: 170,
@@ -354,6 +370,10 @@ const FinanceChargeCategory = () => {
     [canChangeStatus, canDelete, canEdit, isStatusLoading]
   );
 
+  const createAction = canAdd ? (
+    <FinanceSettingAddButton onClick={handleAdd}>Add Charge Category</FinanceSettingAddButton>
+  ) : undefined;
+
   return (
     <Box
       sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, minWidth: 0 }}
@@ -369,19 +389,7 @@ const FinanceChargeCategory = () => {
           { name: 'Settings' },
           { name: 'Charge Category' },
         ]}
-        action={
-          canAdd ? (
-            <Button
-              variant="contained"
-              size="small"
-              startIcon={<Iconify icon={GlobalIcons.addIcon} />}
-              onClick={handleAdd}
-              color="inherit"
-            >
-              Charge Category
-            </Button>
-          ) : undefined
-        }
+        action={createAction}
       />
 
       <CustomizableTable
@@ -390,9 +398,11 @@ const FinanceChargeCategory = () => {
         wrapperProps={{ sx: { flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' } }}
         tableContainerProps={{ sx: { height: 1 } }}
         noDataText="No charge categories found."
+        emptyAction={academicYearId && !isError ? createAction : undefined}
         isLoading={isLoading || isFetching}
         columns={columns}
         data={data?.items || []}
+        getRowAction={canView ? getRowAction : undefined}
         serverSideFilter
         filters={filters}
         onServerFilter={(next) => {
@@ -410,6 +420,88 @@ const FinanceChargeCategory = () => {
         searchFieldProps={{ placeholder: 'Search' }}
       />
 
+      {canView && selectedDetails && (
+        <CustomDialog
+          open
+          hasForm={false}
+          guardUnsavedChanges={false}
+          title={selectedDetails.name}
+          titleInfo="View the saved income category, approval setting, and version."
+          titleInfoPlacement="right"
+          closeButtonLabel="Close charge category details"
+          handleClose={() => setSelectedDetails(null)}
+          maxWidth="xs"
+        >
+          <DialogScrollContent>
+            <Box
+              component="dl"
+              sx={{ m: 0, '& > div + div': { borderTop: 1, borderColor: 'divider' } }}
+            >
+              {[
+                {
+                  label: 'Status',
+                  value: (
+                    <Chip
+                      size="small"
+                      label={selectedDetails.isActive ? 'Active' : 'Archived'}
+                      color={selectedDetails.isActive ? 'success' : 'default'}
+                      variant="soft"
+                    />
+                  ),
+                },
+                {
+                  label: 'Income category',
+                  value: selectedDetails.isAccountingReady
+                    ? selectedDetails.incomeCategoryName?.trim() || '—'
+                    : 'Income category required',
+                },
+                {
+                  label: 'Approval required',
+                  value: selectedDetails.isApprovalRequired === false ? 'No' : 'Yes',
+                },
+                {
+                  label: 'Version',
+                  value: selectedDetails.versionNumber
+                    ? String(selectedDetails.versionNumber)
+                    : null,
+                },
+                { label: 'Description', value: selectedDetails.description?.trim() || null },
+              ]
+                .filter(({ value }) => value !== null)
+                .map(({ label, value }) => (
+                  <Box
+                    key={label}
+                    sx={{
+                      display: 'grid',
+                      gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 3fr)',
+                      alignItems: 'center',
+                      gap: 1.5,
+                      minHeight: 36,
+                      py: 0.75,
+                    }}
+                  >
+                    <Typography component="dt" variant="body2" color="text.secondary">
+                      {label}
+                    </Typography>
+                    <Box
+                      component="dd"
+                      sx={{
+                        m: 0,
+                        typography: 'body2',
+                        fontWeight: 600,
+                        overflowWrap: 'anywhere',
+                        whiteSpace: 'pre-wrap',
+                      }}
+                    >
+                      {value}
+                    </Box>
+                  </Box>
+                ))}
+            </Box>
+          </DialogScrollContent>
+        </CustomDialog>
+      )}
+
       {/* Add/Edit Dialog */}
       <CustomDialog
         open={addDialog.value || editDialog.value}
@@ -417,11 +509,12 @@ const FinanceChargeCategory = () => {
         guardUnsavedChanges={false}
         handleClose={() => handleDialogClose()}
         title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center">
+          <Box display="flex" flexDirection="row" gap={0.75} alignItems="center">
             <Typography variant="h6">
               {selectedItem ? 'Update Charge Category' : 'Add Charge Category'}
             </Typography>
             <CustomTooltip
+              subtleShadow
               arrow
               placement="right"
               sx={{ textAlign: 'justify' }}
@@ -441,26 +534,20 @@ const FinanceChargeCategory = () => {
         )}
       </CustomDialog>
 
-      <CustomDialog
+      <FinanceImpactDialog
         open={confirm.value}
-        handleClose={handleCloseDeleteDialog}
-        hasForm={false}
-        guardUnsavedChanges={false}
-        disableClose={isDeletionBusy}
-        aria-describedby={deletionDescriptionId}
-        paperProps={{ sx: { backgroundImage: 'none' } }}
-        title={
-          <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
-            <Iconify
-              aria-hidden="true"
-              icon={isCategoryInUse ? GlobalIcons.warning : GlobalIcons.delete}
-              sx={{ flexShrink: 0, color: isCategoryInUse ? 'warning.main' : 'error.main' }}
-            />
-            {isCategoryInUse ? 'Charge Category In Use' : 'Delete Charge Category?'}
-          </Box>
+        onClose={handleCloseDeleteDialog}
+        disableCancel={isDeletionBusy}
+        icon={
+          <Iconify
+            icon={isCategoryInUse ? GlobalIcons.warning : GlobalIcons.delete}
+            width={24}
+            color={isCategoryInUse ? 'warning.main' : 'error.main'}
+          />
         }
-      >
-        <DialogScrollContent>
+        title="Delete Charge Category?"
+        cancelText={isCategoryInUse ? 'Close' : 'Cancel'}
+        content={
           <Stack spacing={2} sx={{ overflowWrap: 'anywhere' }}>
             {isCheckingUsage ? (
               <Typography id={deletionDescriptionId} variant="body2" role="status">
@@ -468,46 +555,22 @@ const FinanceChargeCategory = () => {
               </Typography>
             ) : isCategoryInUse ? (
               <>
-                <Stack spacing={0.5}>
-                  <Typography id={deletionDescriptionId} variant="body2">
-                    <strong>{deletionUsage.categoryName}</strong> cannot be deleted because it is
-                    linked to existing charges.
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    <strong>
-                      {deletionUsage.chargeCount}{' '}
-                      {deletionUsage.chargeCount === 1 ? 'charge' : 'charges'}
-                    </strong>
-                    {deletionUsage.studentAssignmentCount > 0 &&
-                      ` · ${deletionUsage.studentAssignmentCount} student ${deletionUsage.studentAssignmentCount === 1 ? 'assignment' : 'assignments'}`}
-                  </Typography>
-                </Stack>
-                {deletionUsage.chargeNames.length > 0 ? (
-                  <Stack spacing={0.5}>
-                    <Typography id={relatedChargesHeadingId} component="h3" variant="subtitle2">
-                      Related Charges
-                    </Typography>
-                    <Stack
-                      component="ul"
-                      aria-labelledby={relatedChargesHeadingId}
-                      spacing={0.5}
-                      sx={{ m: 0, pl: 2.5, listStyleType: 'disc' }}
-                    >
-                      {deletionUsage.chargeNames.map((name) => (
-                        <Typography key={name} component="li" variant="body2">
-                          {name}
-                        </Typography>
-                      ))}
-                    </Stack>
-                  </Stack>
-                ) : (
-                  <Typography variant="body2" color="text.secondary">
-                    No related charge names are available.
-                  </Typography>
-                )}
-                <Typography variant="body2" color="text.secondary">
-                  Archive this category to stop new use while preserving existing student records.
+                <Typography id={deletionDescriptionId} variant="body2">
+                  <strong>{deletionUsage.categoryName}</strong> cannot be deleted{' '}
+                  {deletionUsage.hasProtectedReferences
+                    ? 'while linked to version history or Transport billing.'
+                    : 'because it is linked to existing charges.'}
                 </Typography>
+                <FinanceLifecycleImpact
+                  usages={chargeUsage}
+                  blocker="Archiving this charge category preserves its linked records and keeps it unavailable for new charges."
+                />
+                {deletionUsage.chargeNames.length > 0 && (
+                  <FinanceLifecycleImpact
+                    usages={deletionUsage.chargeNames}
+                    usageLabel="Related charges"
+                  />
+                )}
               </>
             ) : deletionUsage ? (
               <Typography id={deletionDescriptionId} variant="body2">
@@ -525,32 +588,9 @@ const FinanceChargeCategory = () => {
               </Typography>
             )}
           </Stack>
-        </DialogScrollContent>
-        <DialogActions sx={{ gap: 1.5, '& > :not(:first-of-type)': { ml: 0 } }}>
-          <Button
-            type="button"
-            size="small"
-            variant="outlined"
-            color="inherit"
-            startIcon={<Iconify icon={GlobalIcons.cancel} />}
-            disabled={isDeletionBusy}
-            onClick={handleCloseDeleteDialog}
-          >
-            Cancel
-          </Button>
-          {isCategoryInUse ? (
-            canReviewCharges ? (
-              <Button
-                href={financePaths.fees.charges}
-                size="small"
-                variant="contained"
-                color="inherit"
-                startIcon={<Iconify icon={GlobalIcons.eye} />}
-              >
-                Review charges
-              </Button>
-            ) : null
-          ) : deleteError && !deletionUsage ? (
+        }
+        action={
+          isCategoryInUse ? null : deleteError && !deletionUsage ? (
             <Button
               type="button"
               size="small"
@@ -576,64 +616,52 @@ const FinanceChargeCategory = () => {
             >
               Delete
             </LoadingButton>
-          )}
-        </DialogActions>
-      </CustomDialog>
+          )
+        }
+      />
       {/* Status Confirmation Dialog */}
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={statusConfirm.value}
+        icon={nextStatus ? 'info' : 'warning'}
+        disableCancel={isStatusLoading}
+        disableEscapeKeyDown={isStatusLoading}
+        disableBackdropClick={!nextStatus || isStatusLoading}
         onClose={() => {
+          if (isStatusLoading) return;
           statusConfirm.onFalse();
           setStatusData(null);
-          setDeactivationReason('');
+          setStatusError('');
         }}
-        title={nextStatus ? 'Restore Charge Category' : 'Archive Charge Category'}
+        title={nextStatus ? 'Restore Charge Category' : 'Archive Charge Category?'}
         content={
           <Stack spacing={2}>
-            <Typography variant="body2">
-              {nextStatus ? 'Restore' : 'Archive'}{' '}
-              <Box component="span" fontWeight="bold" color="text.primary">
-                {statusData?.name}
-              </Box>
-              ?
-            </Typography>
-            {!nextStatus && (
-              <TextField
-                fullWidth
-                multiline
-                minRows={2}
-                size="small"
-                label="Archive reason"
-                required
-                error={deactivationReason.length > 0 && !deactivationReason.trim()}
-                helperText={
-                  (deactivationReason.length > 0 && !deactivationReason.trim()
-                    ? 'Archive reason is required.'
-                    : undefined) || undefined
-                }
-                value={deactivationReason}
-                onChange={(event) => setDeactivationReason(event.target.value)}
-                inputProps={{ maxLength: ARCHIVE_REASON_MAX_LENGTH }}
-              />
+            {nextStatus ? (
+              <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                Restore <strong>{statusData?.name}</strong>?
+              </Typography>
+            ) : (
+              <FinanceArchiveMessage name={statusData?.name} />
             )}
+            {statusError && <Typography role="alert" color="error">{statusError}</Typography>}
           </Stack>
         }
         action={
           <LoadingButton
+            type="button"
             startIcon={<Iconify icon={nextStatus ? 'mdi:restore' : 'mdi:archive-outline'} />}
             loading={isStatusLoading}
-            disabled={!nextStatus && !deactivationReason.trim()}
             variant="contained"
-            color={nextStatus ? 'primary' : 'warning'}
+            color="inherit"
             size="small"
             onClick={async () => {
-              if (!statusData) return;
+              if (!statusData || isStatusLoading) return;
+              setStatusError('');
               try {
                 await patchChargeCategoryStatus({
                   id: statusData.id,
                   body: {
                     isActive: nextStatus,
-                    reason: nextStatus ? null : deactivationReason.trim() || null,
+                    reason: nextStatus ? null : FINANCE_ARCHIVE_AUDIT_NOTE,
                   },
                 }).unwrap();
                 shikshaMitraToast.success({
@@ -641,9 +669,8 @@ const FinanceChargeCategory = () => {
                 });
                 statusConfirm.onFalse();
                 setStatusData(null);
-                setDeactivationReason('');
-              } catch {
-                // Keep dialog open on error
+              } catch (error) {
+                setStatusError(getFinanceSettingErrorMessage(error, 'Could not update the charge category.'));
               }
             }}
           >
@@ -673,8 +700,8 @@ interface ChargeCategoryFormValues {
 export const ChargeCategoryDialog = ({ open, onClose, editData }: ChargeCategoryDialogProps) => {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
 
-  const [showDownstreamWarning, setShowDownstreamWarning] = useState(false);
   const [pendingFormValues, setPendingFormValues] = useState<ChargeCategoryFormValues | null>(null);
+  const saveInFlight = useRef(false);
 
   const incomeCategoryQuery = useQueryAndMutation({
     type: 'query',
@@ -771,21 +798,23 @@ export const ChargeCategoryDialog = ({ open, onClose, editData }: ChargeCategory
     enableReinitialize: true,
     onSubmit: async (values) => {
       if (missingIncomeCategory) return;
-      // Check if updating an item that is used downstream
-      if (editData?.isUsedInDownstream && editData?.id) {
+      if (editData?.id) {
         setPendingFormValues(values);
-        setShowDownstreamWarning(true);
         return;
       }
 
-      // Proceed with submission if not used downstream
       await performSubmission(values);
     },
   });
 
   // Perform the actual form submission
-  const performSubmission = async (values: ChargeCategoryFormValues) => {
-    if (missingIncomeCategory) return;
+  const performSubmission = async (
+    values: ChargeCategoryFormValues,
+    existingUses?: ChargeCategoryExistingUsesUpdate,
+    refreshUsage?: () => void
+  ) => {
+    if (missingIncomeCategory || saveInFlight.current) return;
+    saveInFlight.current = true;
     try {
       const payload = {
         name: values.chargeName,
@@ -797,10 +826,12 @@ export const ChargeCategoryDialog = ({ open, onClose, editData }: ChargeCategory
       if (editData?.id) {
         await putChargeCategory({
           chargeCategoryId: editData.id,
-          body: payload,
+          body: { ...payload, ...existingUses },
         }).unwrap();
         shikshaMitraToast.success({
-          message: `${values.chargeName} Charge Category Updated Successfully`,
+          message: existingUses
+            ? `New version of ${values.chargeName} created and existing uses updated.`
+            : `New version of ${values.chargeName} created`,
         });
       } else {
         await postChargeCategory({
@@ -808,15 +839,24 @@ export const ChargeCategoryDialog = ({ open, onClose, editData }: ChargeCategory
           body: payload,
         }).unwrap();
         shikshaMitraToast.success({
-          message: `${values.chargeName} Charge Category Added Successfully`,
+          message: `Charge category “${values.chargeName}” added.`,
         });
       }
       onClose(null, true);
     } catch (error) {
-      console.error('Save failed:', error);
+      if (
+        parseApiProblemDetail(error).errorCode === 'Finance:Charge:ChargeCategoryVersionImpactChanged'
+      ) {
+        refreshUsage?.();
+      }
       shikshaMitraToast.error({
-        message: `Failed to ${editData ? 'update' : 'create'} charge category`,
+        message: getFinanceSettingErrorMessage(
+          error,
+          editData ? 'Could not create a new charge category version.' : 'Could not create the charge category.'
+        ),
       });
+    } finally {
+      saveInFlight.current = false;
     }
   };
 
@@ -889,7 +929,6 @@ export const ChargeCategoryDialog = ({ open, onClose, editData }: ChargeCategory
                     labelKey="displayName"
                     valueKey="id"
                     isLoading={incomeCategoryLoading}
-                    disabled={Boolean(editData?.isUsedInDownstream)}
                     onChange={(value) => formik.setFieldValue('incomeCategoryId', value)}
                     onBlur={() => formik.setFieldTouched('incomeCategoryId', true)}
                     error={
@@ -978,24 +1017,69 @@ export const ChargeCategoryDialog = ({ open, onClose, editData }: ChargeCategory
         </LoadingButton>
       </DialogActions>
 
-      {/* Downstream Usage Warning Dialog */}
-      <DownstreamUsageWarning
-        open={showDownstreamWarning}
-        itemName={editData?.name || ''}
-        itemType="Charge Category"
-        isLoading={postLoading || putLoading}
-        onConfirm={async () => {
-          if (pendingFormValues) {
-            await performSubmission(pendingFormValues);
-            setShowDownstreamWarning(false);
-            setPendingFormValues(null);
+      {editData?.id && pendingFormValues && (
+        <ChargeCategoryVersionImpact
+          categoryId={editData.id}
+          categoryName={editData.name}
+          saving={putLoading}
+          onCancel={() => {
+            if (!saveInFlight.current) setPendingFormValues(null);
+          }}
+          onSave={(existingUses, refreshUsage) =>
+            performSubmission(pendingFormValues, existingUses, refreshUsage)
           }
-        }}
-        onCancel={() => {
-          setShowDownstreamWarning(false);
-          setPendingFormValues(null);
-        }}
-      />
+        />
+      )}
     </Box>
   );
 };
+
+function ChargeCategoryVersionImpact({
+  categoryId,
+  categoryName,
+  saving,
+  onCancel,
+  onSave,
+}: {
+  categoryId: string;
+  categoryName: string;
+  saving: boolean;
+  onCancel: () => void;
+  onSave: (existingUses?: ChargeCategoryExistingUsesUpdate, refreshUsage?: () => void) => void;
+}) {
+  const impact = useGetChargeCategoryVersionImpactQuery(categoryId, {
+    refetchOnMountOrArgChange: true,
+  });
+  const studentCount = impact.currentData?.updatableStudentChargeCount ?? 0;
+  const token = impact.currentData?.existingUsesToken;
+
+  return (
+    <FinanceVersionImpactDialog
+      name={categoryName}
+      usages={impact.currentData?.usageAreas ?? []}
+      canUpdateExisting={studentCount > 0 && !!token}
+      requireReason
+      reasonTarget="existing uses"
+      loading={impact.isFetching}
+      error={impact.isError}
+      saving={saving}
+      onRetry={impact.refetch}
+      onCancel={onCancel}
+      onSave={(updateExisting, reason) => {
+        if (!updateExisting) {
+          onSave();
+        } else if (token && studentCount > 0 && reason) {
+          onSave(
+            {
+              updateExistingUses: true,
+              expectedExistingUseCount: studentCount,
+              existingUsesToken: token,
+              changeReason: reason,
+            },
+            impact.refetch
+          );
+        }
+      }}
+    />
+  );
+}

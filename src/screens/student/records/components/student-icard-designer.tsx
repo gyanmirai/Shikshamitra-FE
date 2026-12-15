@@ -2,7 +2,7 @@ import type {
   IdCard,
   IdCardTemplate,
 } from 'src/redux/student/records/student-record-documents-api';
-import type { IdentityCardPhotoEdit, IdentityCardPhotoRecord } from 'src/components/identity-card-designer/types';
+import type { IdentityCardPhotoEdit, IdentityCardPhotoRecord, IdentityCardTextFitIssue } from 'src/components/identity-card-designer/types';
 
 import { Stack, Alert } from '@mui/material';
 import { IdentityCardDesigner } from 'src/components/identity-card-designer';
@@ -10,6 +10,7 @@ import { useIdentityPermissions } from 'src/screens/setting/school-identity/hook
 
 import { StudentICardBranding } from './student-icard-branding';
 import { StudentICardSignaturePreview } from './student-icard-signature-preview';
+import { StudentICardSignatureSettings } from './student-icard-signature-settings';
 import {
   STUDENT_ICARD_FIELDS,
   STUDENT_ICARD_TOKENS,
@@ -28,6 +29,7 @@ export function StudentICardDesigner({
   photoRecords,
   photoEdits,
   onPhotoEdit,
+  textFitIssues,
 }: {
   template: IdCardTemplate;
   card?: Pick<IdCard, 'studentSnapshot' | 'hasPhoto' | 'cardNumber'>;
@@ -37,6 +39,7 @@ export function StudentICardDesigner({
   photoRecords?: IdentityCardPhotoRecord[];
   photoEdits?: IdentityCardPhotoEdit[];
   onPhotoEdit?: (edit: IdentityCardPhotoEdit) => void;
+  textFitIssues?: IdentityCardTextFitIssue[];
 }) {
   const layout = getStudentICardLayout(template);
   const settings = getStudentICardPrintSettings(template);
@@ -44,6 +47,14 @@ export function StudentICardDesigner({
   const hasSignature = hasStudentICardSignatureLayer(layout);
   const canConfigureSignature = permissions.canView && permissions.canAccessSignature;
   const showSignature = canConfigureSignature && template.signature?.mode !== 2;
+  const signatureContent = canConfigureSignature ? (
+    <StudentICardSignatureSettings
+      value={template.signature}
+      disabled={disabled}
+      onBusy={onBusyChange}
+      onChange={(signature) => onChange({ signature })}
+    />
+  ) : undefined;
   const values = {
     ...card?.studentSnapshot,
     schoolName: template.schoolName,
@@ -57,6 +68,7 @@ export function StudentICardDesigner({
       configurationPanelSize="wide"
       showConfigurationHints={false}
       borderStylesEnabled
+      textFitIssues={textFitIssues}
       photoRecords={photoRecords}
       photoEdits={photoEdits}
       onPhotoEdit={onPhotoEdit}
@@ -71,11 +83,12 @@ export function StudentICardDesigner({
             template={template}
             onChange={onChange}
             disabled={disabled}
-            canConfigureSignature={canConfigureSignature}
+            signatureContent={signatureContent}
             onBusyChange={onBusyChange}
           />
         </Stack>
       }
+      signatureContent={signatureContent}
       layout={layout}
       values={values}
       fields={STUDENT_ICARD_FIELDS}

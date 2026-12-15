@@ -124,7 +124,11 @@ describe('background payroll preview', () => {
 
   it('reconciles a stale register once after a newer run completes', () => {
     completedPreview('run-2');
-    mocks.page.currentData = { ...mocks.page.currentData, previewRunId: 'run-1' };
+    mocks.page.currentData = {
+      ...mocks.page.currentData,
+      previewRunId: null,
+      isCurrent: false,
+    };
     mocks.page.isFetching = true;
     const { result, rerender } = renderHook(() => usePayrollPreviewRun('2026-08', 'year-1', true));
     expect(mocks.page.refetch).not.toHaveBeenCalled();
@@ -134,7 +138,9 @@ describe('background payroll preview', () => {
     rerender();
     expect(mocks.page.refetch).toHaveBeenCalledOnce();
     expect(result.current.isCurrent).toBe(false);
-    mocks.page.currentData = { ...mocks.page.currentData, previewRunId: 'run-2' };
+    expect(result.current.isStale).toBe(false);
+    expect(result.current.isPreparing).toBe(true);
+    mocks.page.currentData = { ...mocks.page.currentData, previewRunId: 'run-2', isCurrent: true };
     rerender();
     expect(result.current.isCurrent).toBe(true);
   });

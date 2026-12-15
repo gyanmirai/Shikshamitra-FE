@@ -2,6 +2,7 @@ import type { ButtonProps } from '@mui/material/Button';
 import type { Theme, CSSObject, Components, ComponentsVariants } from '@mui/material/styles';
 
 import { buttonClasses } from '@mui/material/Button';
+import { touchRippleClasses } from '@mui/material/ButtonBase';
 
 import { varAlpha, stylesMode } from '../../styles';
 
@@ -49,6 +50,19 @@ const MuiButtonBase: Components<Theme>['MuiButtonBase'] = {
   },
 };
 
+const MuiIconButton: Components<Theme>['MuiIconButton'] = {
+  styleOverrides: {
+    root: {
+      '&:has([data-info-icon])': {
+        [`& > .${touchRippleClasses.root}`]: { display: 'none' },
+        '@media (hover: hover)': {
+          '&:hover': { backgroundColor: 'transparent' },
+        },
+      },
+    },
+  },
+};
+
 // ----------------------------------------------------------------------
 
 const softVariant: Record<string, ComponentsVariants<Theme>['MuiButton']> = {
@@ -86,7 +100,7 @@ const MuiButton: Components<Theme>['MuiButton'] = {
   /** **************************************
    * DEFAULT PROPS
    *************************************** */
-  defaultProps: { color: 'inherit', disableElevation: true },
+  defaultProps: { color: 'inherit', disableElevation: true, loadingPosition: 'center' },
 
   /** **************************************
    * VARIANTS
@@ -189,4 +203,4 @@ const MuiButton: Components<Theme>['MuiButton'] = {
 
 // ----------------------------------------------------------------------
 
-export const button = { MuiButtonBase, MuiButton };
+export const button = { MuiButtonBase, MuiButton, MuiIconButton };

@@ -9,6 +9,8 @@ export type RoomListParams = {
   maxResultCount?: number;
   sorting?: string;
   columnFilters?: string;
+  divisionStandardId?: string;
+  divisionId?: string;
 };
 
 export type RoomPage = { items: IRoom[]; totalCount: number };

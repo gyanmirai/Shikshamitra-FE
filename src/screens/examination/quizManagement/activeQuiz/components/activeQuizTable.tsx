@@ -41,26 +41,16 @@ const QuizTable = ({
           {
             id: 'attempt',
             label: 'Attempt quiz',
+            ariaLabel: `Attempt ${row.quizTitle}`,
             icon: 'fluent:quiz-new-20-filled',
             onClick: () => onAttemptClick(row),
-          },
-          {
-            id: 'questions',
-            label: 'View questions',
-            icon: 'mdi:eye',
-            onClick: () => undefined,
           },
         ]
       : [
           {
-            id: 'questions',
-            label: 'View questions',
-            icon: 'mdi:eye',
-            onClick: () => undefined,
-          },
-          {
             id: 'submission',
             label: 'View submission',
+            ariaLabel: `View submissions for ${row.quizTitle}`,
             icon: 'mdi:eye',
             onClick: viewSubmissionDialog.onTrue,
           },
@@ -112,6 +102,7 @@ const QuizTable = ({
       <Card sx={{ boxShadow: 'var(--shadows-4)', px: 2, pb: 1, mb: 1 }}>
         <Box display="flex" justifyContent="space-between">
           <Tabs
+            aria-label="Quiz status"
             value={tabs.value}
             onChange={handleTabChange}
             sx={{

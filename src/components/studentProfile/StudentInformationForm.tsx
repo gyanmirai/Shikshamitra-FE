@@ -1,8 +1,7 @@
 import { useFormik } from 'formik';
 import { useMemo, useState } from 'react';
-import { Grid, TextField } from '@mui/material';
+import { Grid, Skeleton, TextField } from '@mui/material';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
-import { LoadingScreen } from 'src/components/loading-screen';
 import { StudentFeedback } from 'src/components/student-feedback';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import {
@@ -239,7 +238,19 @@ export const StudentInformationForm = ({
     previousSchoolDetailsLoading ||
     parentBankDetailsLoading
   ) {
-    return <LoadingScreen />;
+    return (
+      <Grid container spacing={2} role="status" aria-label="Loading student information" aria-busy>
+        {fields[tabIndex].map((field: FieldsType) => (
+          <Grid
+            key={field.name}
+            size={tabIndex === 1 ? 12 : 3}
+            {...(field.gridProps || {})}
+          >
+            <Skeleton variant="rounded" height={40} />
+          </Grid>
+        ))}
+      </Grid>
+    );
   }
 
   return (

@@ -69,7 +69,15 @@ export function admissionPipelineUrl(
 export function admissionPipelineApplicationUrl(
   id: string,
   params: URLSearchParams,
-  assessmentAction?: 'book'
+  panel?: 'history'
 ) {
-  return admissionPipelineUrl(params, { application: id, assessment: assessmentAction }, false);
+  return admissionPipelineUrl(
+    params,
+    {
+      application: id,
+      assessment: undefined,
+      panel,
+    },
+    false
+  );
 }

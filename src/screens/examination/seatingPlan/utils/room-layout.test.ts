@@ -7,35 +7,72 @@ import { getUsableSeatCount, toSeatingRoomLayout } from './room-layout';
 
 describe('saved room layouts in seating allocation', () => {
   it.each([
-    { label: 'zero columns', columnRows: [], benchCapacity: 2, rows: 0, columns: 0 },
-    { label: 'zero columns and students', columnRows: [], benchCapacity: 0, rows: 0, columns: 0 },
     {
-      label: 'zero students with saved rows',
+      label: 'empty column layout with legacy seats',
+      columnRows: [],
+      benchCapacity: 2,
+      capacity: 198,
+      totalBenches: 99,
+      benchesPerRow: 11,
+      benchesPerColumn: 9,
+      expectedCapacity: 198,
+      expectedRows: 11,
+      expectedColumns: 9,
+      expectedBenchCapacity: 2,
+      expectedSeats: 198,
+    },
+    {
+      label: 'saved rows with zero bench capacity',
       columnRows: [3, 2],
       benchCapacity: 0,
-      rows: 3,
-      columns: 2,
+      capacity: 198,
+      totalBenches: 99,
+      benchesPerRow: 11,
+      benchesPerColumn: 9,
+      expectedCapacity: 0,
+      expectedRows: 3,
+      expectedColumns: 2,
+      expectedBenchCapacity: 0,
+      expectedSeats: 0,
     },
   ])(
-    'keeps $label empty despite stale aggregate values',
-    ({ columnRows, benchCapacity, rows, columns }) => {
+    'uses the correct capacity and layout for $label',
+    ({
+      columnRows,
+      benchCapacity,
+      capacity,
+      totalBenches,
+      benchesPerRow,
+      benchesPerColumn,
+      expectedCapacity,
+      expectedRows,
+      expectedColumns,
+      expectedBenchCapacity,
+      expectedSeats,
+    }) => {
       const room = toSeatingRoomLayout(
         {
           room: {
             columnRows,
             benchCapacity,
-            capacity: 198,
-            totalBenches: 99,
-            benchesPerRow: 11,
-            benchesPerColumn: 9,
+            capacity,
+            totalBenches,
+            benchesPerRow,
+            benchesPerColumn,
           },
         },
         'room-a',
         'Activity Hall'
       );
-      expect(room).toMatchObject({ capacity: 0, columnRows, benchCapacity, rows, columns });
-      expect(room.seats).toEqual([]);
-      expect(getUsableSeatCount(room)).toBe(0);
+      expect(room).toMatchObject({
+        capacity: expectedCapacity,
+        columnRows: columnRows.length > 0 ? columnRows : undefined,
+        benchCapacity: expectedBenchCapacity,
+        rows: expectedRows,
+        columns: expectedColumns,
+      });
+      expect(room.seats).toHaveLength(expectedSeats);
+      expect(getUsableSeatCount(room)).toBe(expectedSeats);
       expect(
         [room.capacity, room.rows, room.columns, room.benchCapacity].every(Number.isFinite)
       ).toBe(true);

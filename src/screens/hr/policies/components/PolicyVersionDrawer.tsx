@@ -30,11 +30,15 @@ import { toLabel, formatDate, formatNumber } from '../hr-policy-workspace-utils'
 import { EmptyRows, DrawerHeader, SectionTable, InfoTooltipIcon } from './HRPolicySharedUI';
 
 import type { VersionDifference } from '../types/hr-policy-workspace.types';
-import type { HRPolicyWorkspaceContext } from '../hooks/useHRPolicyWorkspace';
+import type { usePolicyVersionWorkflow } from '../hooks/use-policy-version-workflow';
+
+type PolicyVersionDrawerContext = ReturnType<typeof usePolicyVersionWorkflow> & {
+  isPolicyOperationActive: boolean;
+};
 
 // --- PolicyVersionDrawer -------------------------------------------------------
 
-export function PolicyVersionDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
+export function PolicyVersionDrawer({ ctx }: { ctx: PolicyVersionDrawerContext }) {
   const {
     versionTarget,
     versionHistory,
@@ -309,7 +313,7 @@ export function PolicyVersionDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) 
 
 // --- RestoreVersionDrawer ------------------------------------------------------
 
-function RestoreVersionDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
+function RestoreVersionDrawer({ ctx }: { ctx: PolicyVersionDrawerContext }) {
   const {
     restoreVersion: cachedRestoreVersion,
     restorePreview: cachedRestorePreview,

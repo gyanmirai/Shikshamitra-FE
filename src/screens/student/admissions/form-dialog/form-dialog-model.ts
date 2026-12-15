@@ -1,6 +1,7 @@
 import type {
   AdmissionForm,
   AdmissionFormField,
+  AdmissionFormSection,
   CreateUpdateAdmissionForm,
   AdmissionFormPrintSettings,
 } from 'src/redux/student/admissions/admission-forms-api';
@@ -8,14 +9,19 @@ import type {
 import * as Yup from 'yup';
 import {
   ADMISSION_PRINT_PAPER_SIZES,
-  resolveEditableRegistrationPrintTemplate,
+  MAX_ADMISSION_PRINT_INSTRUCTIONS_HTML_LENGTH,
 } from 'src/redux/student/admissions/admission-form-print-settings';
 
-import { ensureNewInquiryDefaults, withInquiryDefaultTranslations } from './inquiry-default-fields';
 import {
   createAdmissionCustomFieldIdentity,
   ensureAdmissionCustomFieldIdentities,
 } from './form-field-identity';
+import {
+  hasLockedInquiryFields,
+  ensureNewInquiryDefaults,
+  withInquiryDefaultTranslations,
+  ADMISSION_CORE_FIELD_POLICY_VERSION,
+} from './inquiry-default-fields';
 import {
   isClassInterestQuestion,
   duplicateClassInterestMessage,
@@ -56,7 +62,21 @@ const admissionFormSectionSchema = Yup.object({
     .matches(/^[A-Z][A-Z0-9_-]*$/, 'Use uppercase letters, numbers, hyphens, or underscores')
     .required('Section code is required'),
   name: Yup.string().trim().required('Section name is required'),
-  displayOrder: Yup.number().integer().min(0).required(),
+  displayOrder: Yup.number()
+    .integer()
+    .required()
+    .test('section-order', 'Section order must be nonnegative', function (value) {
+      if (value >= 0) return true;
+      // Older upgrades inserted a system-owned section before the first school-authored section.
+      const section = this.parent as AdmissionFormSection;
+      return (
+        /^CORE_DETAILS(?:_\d+)?$/.test(section.code) &&
+        Array.isArray(section.fields) &&
+        [0, 1].some((purpose) =>
+          hasLockedInquiryFields(purpose, [section], ADMISSION_CORE_FIELD_POLICY_VERSION)
+        )
+      );
+    }),
   stepId: Yup.string().nullable().optional(),
   stepCode: Yup.string().nullable().optional(),
   stepName: Yup.string().nullable().optional(),
@@ -97,7 +117,16 @@ export const admissionFormSchema = Yup.object({
     showSignature: Yup.boolean().required(),
     advanced: Yup.mixed<NonNullable<AdmissionFormPrintSettings['advanced']>>()
       .nullable()
-      .optional(),
+      .optional()
+      .test(
+        'instructions-length',
+        'Shorten the print instructions or remove formatting.',
+        (advanced) =>
+          Object.values(advanced?.content?.translations ?? {}).every(
+            ({ instructionsHtml }) =>
+              (instructionsHtml?.length ?? 0) <= MAX_ADMISSION_PRINT_INSTRUCTIONS_HTML_LENGTH
+          )
+      ),
   })
     .nullable()
     .default(undefined)
@@ -114,7 +143,11 @@ export const admissionFormSchema = Yup.object({
       'includes-default',
       'Supported languages must include the default language',
       function (value) {
-        return Boolean(value?.includes(this.parent.defaultLanguage));
+        return (
+          !value?.length ||
+          !this.parent.defaultLanguage ||
+          value.includes(this.parent.defaultLanguage)
+        );
       }
     ),
   inheritance: Yup.mixed<NonNullable<CreateUpdateAdmissionForm['inheritance']>>()
@@ -253,6 +286,7 @@ export const newField = (
   fieldType: preset?.fieldType ?? fieldType,
   bindingType: 1,
   bindingKey: `FIELD_${order + 1}`,
+  templateParentAttestation: false,
   fieldIdentity:
     (preset?.fieldType ?? fieldType) === 12 ? undefined : createAdmissionCustomFieldIdentity(),
   required: preset?.required ?? false,
@@ -272,10 +306,9 @@ export function getAdmissionFormInitialValues(
   const stepId = editing?.sections[0]?.stepId ?? crypto.randomUUID();
   const formPurpose = editing?.purpose ?? purpose;
   const initialValues = ensureAdmissionCustomFieldIdentities({
-    printSettings: {
-      ...getAdmissionFormPrintSettings(editing?.printSettings, formPurpose),
-      ...(!editing ? { template: 'boxed-grid' as const } : {}),
-    },
+    printSettings: editing
+      ? getAdmissionFormPrintSettings(editing.printSettings)
+      : getNewAdmissionFormPrintSettings(formPurpose),
     coreFieldPolicyVersion: editing?.coreFieldPolicyVersion,
     name: editing?.name ?? '',
     code: editing?.code ?? '',
@@ -307,24 +340,46 @@ export function getAdmissionFormInitialValues(
       },
     ],
   });
-  return withInquiryDefaultTranslations(initialValues);
+  return editing?.status === 0 ? withInquiryDefaultTranslations(initialValues) : initialValues;
 }
 
 export function getAdmissionFormPrintSettings(
-  settings?: AdmissionFormPrintSettings | null,
-  purpose?: CreateUpdateAdmissionForm['purpose']
+  settings?: AdmissionFormPrintSettings | null
 ): AdmissionFormPrintSettings {
   return {
-    template:
-      purpose === 1
-        ? resolveEditableRegistrationPrintTemplate(settings?.template)
-        : (settings?.template ?? 'simple'),
+    template: settings?.template ?? 'simple',
     layout: settings?.layout ?? 'compact',
     paperSize: settings?.paperSize ?? 'A4',
     showSchoolHeader: settings?.showSchoolHeader ?? true,
     showPhoto: settings?.showPhoto ?? true,
     showSignature: settings?.showSignature ?? true,
     ...(settings?.advanced ? { advanced: settings.advanced } : {}),
+  };
+}
+
+export function getNewAdmissionFormPrintSettings(
+  purpose: CreateUpdateAdmissionForm['purpose']
+): AdmissionFormPrintSettings {
+  const defaults = { ...getAdmissionFormPrintSettings(), template: 'boxed-grid' as const };
+  if (purpose !== 1) return defaults;
+
+  return {
+    ...defaults,
+    advanced: {
+      style: { palette: 'school-blue' },
+      branding: { showBanner: false },
+      header: {
+        addressLayout: 'horizontal',
+        phone: true,
+        email: true,
+        board: true,
+        class: true,
+        academicYear: true,
+      },
+      photo: { placement: 'header-top-right' },
+      flow: { stepTitles: false, sectionNumbers: true },
+      content: { officeSignature: false, signatureDate: true },
+    },
   };
 }
 

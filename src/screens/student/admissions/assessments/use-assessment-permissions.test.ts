@@ -26,12 +26,22 @@ describe('getAssessmentPermissions', () => {
     expect(result).toEqual({
       view: true,
       manageSessions: true,
+      deleteSlots: true,
       book: true,
       attendance: true,
       results: true,
       review: true,
       waive: true,
     });
+  });
+
+  it('requires View and Delete to remove an assessment slot', () => {
+    const view = { name: 'Students.Admissions.Assessments.View', isGranted: true };
+    const add = { name: 'Students.Admissions.Assessments.Add', isGranted: true };
+    const remove = { name: 'Students.Admissions.Assessments.Delete', isGranted: true };
+    expect(getAssessmentPermissions([view, add]).deleteSlots).toBe(false);
+    expect(getAssessmentPermissions([remove]).deleteSlots).toBe(false);
+    expect(getAssessmentPermissions([view, remove]).deleteSlots).toBe(true);
   });
 
   it('does not treat unsupported action aliases as grants', () => {

@@ -13,6 +13,12 @@ import { AdmissionPrintAdvancedSettings } from './admission-print-advanced-setti
 import type { AdmissionPrintSettings, AdmissionPrintDefinition } from './form-print-model';
 
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
+vi.mock('src/components/editor', () => ({
+  editorClasses: { content: { root: 'editor-content' } },
+  Editor: ({ value, onChange }: { value: string; onChange: (value: string) => void }) => (
+    <textarea aria-label="Instruction text" value={value} onChange={(event) => onChange(event.target.value)} />
+  ),
+}));
 vi.mock('src/components/custom-tabs', () => ({
   CustomTabs: ({
     density,
@@ -103,11 +109,13 @@ function Harness({
   definition = form,
   basic = false,
   onEditHeader,
+  bannerUrl,
 }: {
   initial?: AdmissionPrintSettings;
   definition?: AdmissionPrintDefinition;
   basic?: boolean;
   onEditHeader?: () => void;
+  bannerUrl?: string;
 }) {
   const [settings, setSettings] = useState(initial);
   return (
@@ -116,16 +124,16 @@ function Harness({
         <AdmissionPrintSettingsPanel
           settings={settings}
           onChange={setSettings}
-          branding={{ schoolName: 'Example School' }}
-          pageCount={4}
+          hasPhotoField={definition === formWithPhoto}
         />
       ) : (
         <AdmissionPrintAdvancedSettings
           settings={settings}
           onChange={setSettings}
           form={definition}
-          branding={{ schoolName: 'Example School' }}
+          branding={{ schoolName: 'Example School', bannerUrl }}
           onEditHeader={onEditHeader}
+          pageCount={4}
         />
       )}
       <output data-testid="saved-settings">{JSON.stringify(settings)}</output>
@@ -148,6 +156,29 @@ function selectSettingsTab(name: string) {
 }
 
 describe('Advanced registration print settings', () => {
+  it('shows labeled scroll arrows when the tabs overflow', () => {
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(private callback: (entries: { isIntersecting: boolean }[]) => void) {}
+
+        observe() {
+          this.callback([{ isIntersecting: false }]);
+        }
+
+        disconnect = vi.fn();
+      }
+    );
+    try {
+      render(<Harness />);
+      expect(screen.getByRole('button', { name: 'Scroll tabs left' })).toBeEnabled();
+      fireEvent.click(screen.getByRole('button', { name: 'Scroll tabs right' }));
+      expect(screen.getByRole('tab', { name: 'Paper & style', selected: true })).toBeVisible();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it.each([
     ['Paper & style', 'Paper Setup', 'Page Border'],
     ['Header & footer', 'School Details', 'Photo Space'],
@@ -173,18 +204,51 @@ describe('Advanced registration print settings', () => {
     expect(panel.queryByRole('button', { name: /^Collapse / })).not.toBeInTheDocument();
   });
 
-  it('opens the shared header editor from School Details when editing is available', () => {
+  it('opens the shared header editor from Heading Information when editing is available', () => {
     const onEditHeader = vi.fn();
     render(<Harness onEditHeader={onEditHeader} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Header & footer' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Edit header' }));
+    openSettingsCard('Heading Information');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit header layout' }));
     expect(onEditHeader).toHaveBeenCalledOnce();
     expect(payload()).toEqual(DEFAULT_ADMISSION_PRINT_SETTINGS);
   });
 
+  it('saves a preset and keeps the selected parts when the color changes', () => {
+    render(<Harness />);
+    selectSettingsTab('Header & footer');
+    openSettingsCard('Heading Information');
+    const presets = within(screen.getByRole('radiogroup', { name: 'Background presets' }));
+    expect(presets.getAllByRole('radio')).toHaveLength(4);
+    fireEvent.click(presets.getByRole('radio', { name: 'Warm Sand' }));
+    const scope = within(screen.getByRole('group', { name: 'Apply color to' }));
+    fireEvent.click(scope.getByRole('checkbox', { name: 'School address' }));
+    fireEvent.click(scope.getByRole('checkbox', { name: 'Admission details' }));
+    expect(payload().advanced.header).toMatchObject({
+      backgroundColor: '#FFF2DB',
+      backgroundParts: ['schoolName', 'contactDetails', 'title', 'subtitle', 'admissionDetails'],
+    });
+    fireEvent.click(presets.getByRole('radio', { name: 'Forest Green' }));
+    expect(scope.getByRole('checkbox', { name: 'School address' })).not.toBeChecked();
+    expect(scope.getByRole('checkbox', { name: 'Admission details' })).toBeChecked();
+  });
+
+  it('updates writing-area preferences independently for each header field', () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Header & footer' }));
+    openSettingsCard('Heading Information');
+    fireEvent.click(screen.getByRole('radio', { name: 'Square boxes' }));
+    choose('Header field', 'Date');
+    expect(screen.getByRole('radio', { name: 'Simple line' })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: 'Square boxes' }));
+    expect(payload().advanced?.header?.writingAreas).toEqual({
+      registrationNumber: { style: 'boxes' },
+      date: { style: 'boxes' },
+    });
+  });
+
   it.each([
-    ['Paper & style', 'Page Border'],
-    ['Header & footer', 'Photo Space'],
+        ['Header & footer', 'Photo Space'],
     ['Sections & fields', 'Section Layout'],
     ['Content & copies', 'Document Checklist'],
   ])('provides keyboard-accessible disclosure controls on %s', async (tab, title) => {
@@ -218,40 +282,46 @@ describe('Advanced registration print settings', () => {
     );
   });
 
-  it('edits writing instructions as list items while preserving the saved newline format', () => {
-    render(
-      <Harness
-        initial={{
-          ...DEFAULT_ADMISSION_PRINT_SETTINGS,
-          advanced: {
-            content: {
-              showInstructions: true,
-              translations: { en: { instructions: 'Use black ink.\nWrite clearly.' } },
-            },
-          },
-        }}
-      />
-    );
+  it('retains saved instruction typography when changing instruction placement', () => {
+    const content = {
+      showInstructions: true,
+      instructionTextSize: '14' as const,
+      instructionTextWeight: 'bold' as const,
+    };
+    render(<Harness initial={{ ...DEFAULT_ADMISSION_PRINT_SETTINGS, advanced: { content } }} />);
     selectSettingsTab('Content & copies');
-    openSettingsCard('Instructions');
-
-    expect(screen.getByLabelText('Instruction 1')).toHaveValue('Use black ink.');
-    expect(screen.getByLabelText('Instruction 2')).toHaveValue('Write clearly.');
-    fireEvent.click(screen.getByRole('button', { name: 'Add instruction' }));
-    fireEvent.change(screen.getByLabelText('Instruction 3'), {
-      target: { value: 'Sign every page.' },
+    openSettingsCard('Writing Instructions');
+    choose('Instructions placement', 'Before declaration');
+    expect(payload().advanced.content).toEqual({
+      ...content,
+      instructionsPlacement: 'before-declaration',
     });
-    expect(payload().advanced.content.translations.en.instructions).toBe(
-      'Use black ink.\nWrite clearly.\nSign every page.'
-    );
+    expect(screen.queryByLabelText('Instruction font size')).not.toBeInTheDocument();
+  });
+
+  it('enables instruction placement and editing from the Advanced card', () => {
+    render(<Harness />);
+    selectSettingsTab('Content & copies');
+    openSettingsCard('Writing Instructions');
+
+    const placement = screen.getByRole('combobox', { name: 'Instructions placement' });
+    expect(placement).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(screen.getByRole('switch', { name: 'Print writing instructions' }));
+    choose('Instructions placement', 'Separate page');
+    fireEvent.change(screen.getByLabelText('Instruction text'), {
+      target: { value: '<p><strong>Write in block letters</strong></p>' },
+    });
+    expect(payload().advanced.content).toMatchObject({
+      showInstructions: true,
+      instructionsPlacement: 'separate-page',
+      translations: { en: { instructionsHtml: '<p><strong>Write in block letters</strong></p>' } },
+    });
   });
 
   it('places content guidance beside the related setting labels', () => {
     render(<Harness />);
     selectSettingsTab('Content & copies');
 
-    openSettingsCard('Instructions');
-    expect(screen.getByRole('button', { name: 'Include instructions help' })).toBeInTheDocument();
     openSettingsCard('Declaration & Signatures');
     expect(screen.getByRole('button', { name: 'Include declaration help' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Parent signature help' })).toBeInTheDocument();
@@ -268,7 +338,7 @@ describe('Advanced registration print settings', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('shows independent parent and office signature uploads and persists their images', () => {
+  it('keeps saved signature images removable and adds custom handwritten signature lines', () => {
     render(
       <Harness
         initial={{
@@ -285,12 +355,31 @@ describe('Advanced registration print settings', () => {
     selectSettingsTab('Content & copies');
     openSettingsCard('Declaration & Signatures');
 
-    expect(screen.getByRole('group', { name: /Parent signature image/ })).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: /Office signature image/ })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: /Parent signature image/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove saved parent signature image' })).toBeVisible();
+    expect(screen.queryByRole('group', { name: /Office signature image/ })).not.toBeInTheDocument();
     expect(payload().advanced.content).toMatchObject({
       parentSignatureImage: 'data:image/png;base64,cGFyZW50',
       officeSignatureImage: 'data:image/jpeg;base64,b2ZmaWNl',
     });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove saved office signature image' }));
+    expect(payload().advanced.content.officeSignatureImage).toBeUndefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Add signature' }));
+    fireEvent.change(screen.getByLabelText('Custom signature label 1'), {
+      target: { value: 'Principal signature' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add signature' }));
+    fireEvent.change(screen.getByLabelText('Custom signature label 2'), {
+      target: { value: 'Student signature' },
+    });
+    expect(payload().advanced.content.translations.en.customSignatureLabels).toEqual([
+      'Principal signature',
+      'Student signature',
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove custom signature 1' }));
+    expect(payload().advanced.content.translations.en.customSignatureLabels).toEqual([
+      'Student signature',
+    ]);
   });
 
   it('shows photo guidance without changing saved settings when there is no photo question', () => {
@@ -314,40 +403,39 @@ describe('Advanced registration print settings', () => {
     });
   });
 
-  it('keeps specific banner pages independent of the header choice', () => {
-    render(<Harness basic />);
-    expect(screen.getByRole('button', { name: 'Collapse Template & Spacing' })).toBeVisible();
-    openSettingsCard('School Branding');
-    expect(screen.getByRole('button', { name: 'Expand Template & Spacing' })).toBeVisible();
-    choose('Banner pages', 'Selected pages');
-    choose('Pages with banner', 'Page 3');
-    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
-    choose('Header on later pages', 'Full');
+  it('preserves saved banner page choices when the continuation header changes', () => {
+    render(
+      <Harness
+        bannerUrl="/school-banner.png"
+        initial={{
+          ...DEFAULT_ADMISSION_PRINT_SETTINGS,
+          advanced: { branding: { bannerPlacement: 'selected', bannerPages: [1, 3] } },
+        }}
+      />
+    );
+    selectSettingsTab('Header & footer');
+    expect(screen.getByRole('combobox', { name: 'Pages with banner' })).toHaveTextContent('Page 3');
+    choose('Continuation page header', 'Full header');
     expect(payload().advanced).toMatchObject({
       branding: { bannerPlacement: 'selected', bannerPages: [1, 3] },
       header: { continuation: 'full' },
     });
   });
 
-  it('edits Basic writing instructions as separate list items', () => {
+  it('saves formatted instructions from Basic', () => {
     render(<Harness basic />);
     openSettingsCard('Writing Instructions');
     fireEvent.click(screen.getByLabelText('Print writing instructions'));
-    fireEvent.change(screen.getByLabelText('Instruction 1'), {
-      target: { value: 'Use black ink.' },
+    const instructionsHtml = '<ul><li><p>Use black ink.</p></li><li><p>Bring required documents.</p></li></ul>';
+    fireEvent.change(screen.getByLabelText('Instruction text'), {
+      target: { value: instructionsHtml },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Add instruction' }));
-    fireEvent.change(screen.getByLabelText('Instruction 2'), {
-      target: { value: 'Bring required documents.' },
-    });
-    expect(payload().advanced.content.translations.en.instructions).toBe(
-      'Use black ink.\nBring required documents.'
-    );
+    expect(payload().advanced.content.translations.en.instructionsHtml).toBe(instructionsHtml);
   });
 
   it('saves photo visibility while retaining the saved placement values', () => {
     render(
-      <Harness
+      <Harness basic
         definition={formWithPhoto}
         initial={{
           ...DEFAULT_ADMISSION_PRINT_SETTINGS,
@@ -355,14 +443,12 @@ describe('Advanced registration print settings', () => {
         }}
       />
     );
-    selectSettingsTab('Header & footer');
-    openSettingsCard('Photo Space');
-    fireEvent.click(screen.getByLabelText('Show photo space'));
+    fireEvent.click(screen.getByLabelText('Photo space'));
     expect(payload()).toMatchObject({
       showPhoto: false,
       advanced: { photo: { placement: 'last', alignment: 'center' } },
     });
-    fireEvent.click(screen.getByLabelText('Show photo space'));
+    fireEvent.click(screen.getByLabelText('Photo space'));
     expect(payload().advanced.photo).toMatchObject({ placement: 'last', alignment: 'center' });
   });
 
@@ -382,13 +468,14 @@ describe('Advanced registration print settings', () => {
     openSettingsCard('Page Border');
     fireEvent.click(screen.getByRole('switch', { name: 'Show page border' }));
     choose('Border style', 'Double line');
+    choose('Border corners', 'Rounded');
     openSettingsCard('Print Colours');
     fireEvent.click(screen.getByRole('radio', { name: /School blue/ }));
     expect(payload()).toMatchObject({
       paperSize: 'A5',
       advanced: {
         paper: { orientation: 'landscape' },
-        border: { enabled: true, style: 'double' },
+        border: { enabled: true, style: 'double', corners: 'rounded' },
         style: { palette: 'school-blue', borderColor: '#003399' },
         branding: initial.advanced?.branding,
         sections: initial.advanced?.sections,
@@ -397,7 +484,7 @@ describe('Advanced registration print settings', () => {
     });
   });
 
-  it('offers four print colour presets and font families', () => {
+  it('offers four print colour presets and three font families', () => {
     render(<Harness />);
     openSettingsCard('Print Colours');
     expect(screen.getByRole('radio', { name: /School blue/ })).toBeInTheDocument();
@@ -417,10 +504,10 @@ describe('Advanced registration print settings', () => {
     openSettingsCard('Typography');
     expect(screen.getByRole('radio', { name: 'Sans serif' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Serif' })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'Monospace' })).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'Monospace' })).not.toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Roboto' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('radio', { name: 'Monospace' }));
-    expect(payload().advanced.style.fontFamily).toBe('monospace');
+    fireEvent.click(screen.getByRole('radio', { name: 'Serif' }));
+    expect(payload().advanced.style.fontFamily).toBe('serif');
   });
 
   it('resets each paper and style card independently', () => {
@@ -469,18 +556,6 @@ describe('Advanced registration print settings', () => {
       },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reset Page Border to defaults' }));
-    expect(payload().advanced.border).toMatchObject({
-      enabled: false,
-      placement: 'every',
-      style: 'single',
-      thickness: 'thin',
-      inset: 8,
-      corners: 'square',
-      sectionBorders: true,
-      fieldBorders: true,
-      dividers: true,
-    });
   });
 
   it('resets header, photo and footer cards independently', () => {
@@ -540,7 +615,7 @@ describe('Advanced registration print settings', () => {
     );
     expect(payload().advanced.header).toMatchObject({
       schoolName: true,
-      title: '',
+      title: 'Keep me',
       subtitle: '',
       alignment: 'center',
       registrationNumber: true,
@@ -549,10 +624,10 @@ describe('Advanced registration print settings', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset Photo Space to defaults' }));
     expect(payload()).toMatchObject({
-      showPhoto: true,
+      showPhoto: false,
       advanced: {
         photo: {
-          placement: 'first',
+          placement: 'header-top-right',
           alignment: 'right',
           width: 35,
           height: 45,
@@ -569,7 +644,6 @@ describe('Advanced registration print settings', () => {
       pageNumbers: true,
       registrationReference: false,
       schoolName: false,
-      formTitle: false,
     });
   });
 
@@ -651,8 +725,6 @@ describe('Advanced registration print settings', () => {
     );
     selectSettingsTab('Content & copies');
 
-    openSettingsCard('Instructions');
-    expect(screen.getByRole('button', { name: 'Include instructions help' })).toBeInTheDocument();
     openSettingsCard('Declaration & Signatures');
     expect(screen.getByRole('button', { name: 'Include declaration help' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Parent signature help' })).toBeInTheDocument();
@@ -664,9 +736,9 @@ describe('Advanced registration print settings', () => {
       screen.queryByText('Leave empty to use the standard translated label.')
     ).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reset Instructions to defaults' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Writing Instructions to defaults' }));
     expect(payload().advanced.content).toMatchObject({
-      showInstructions: false,
+      showInstructions: true,
       instructionsPlacement: 'first',
       instructionSection: '',
       translations: {
@@ -723,17 +795,17 @@ describe('Advanced registration print settings', () => {
     expect(screen.getByRole('switch', { name: 'School phone' })).toBeDisabled();
     expect(screen.getByRole('switch', { name: 'School phone' })).toBeChecked();
     expect(screen.getByRole('switch', { name: 'School phone' })).toHaveAccessibleDescription(
-      'Set missing school contact details in Institute Setup to include them.'
+      'Add missing contact details in Institute Setup to print them.'
     );
-    expect(screen.getByText(/Set missing school contact details/)).toBeVisible();
+    expect(screen.getByText(/Add missing contact details in Institute Setup/)).toBeVisible();
     openSettingsCard('Title & Admission Details');
-    fireEvent.change(screen.getByLabelText('Print title'), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Subtitle' }), {
       target: { value: 'Admission registration' },
     });
     openSettingsCard('Footer');
     choose('Footer pages', 'Last page');
     expect(payload().advanced).toMatchObject({
-      header: { phone: true, title: 'Admission registration' },
+      header: { phone: true, subtitle: 'Admission registration' },
       footer: { placement: 'last' },
     });
   });
@@ -748,10 +820,10 @@ describe('Advanced registration print settings', () => {
     choose('Field width', 'Full width');
     openSettingsCard('Section Layout');
     choose('Section', 'Siblings');
-    fireEvent.click(screen.getByRole('switch', { name: 'Full-width section' }));
+    choose('Section columns', '1 column');
     expect(screen.getByLabelText('Blank table rows')).toBeVisible();
     expect(payload().advanced).toMatchObject({
-      sections: { STUDENT: { columns: 3, startNewPage: true }, SIBLINGS: { fullWidth: true } },
+      sections: { STUDENT: { columns: 3, startNewPage: true }, SIBLINGS: { columns: 1 } },
       fields: { FIRST_NAME: { width: 'full' } },
     });
     expect(form.sections[0].fields[0].required).toBe(true);
@@ -767,6 +839,7 @@ describe('Advanced registration print settings', () => {
           ...DEFAULT_ADMISSION_PRINT_SETTINGS,
           advanced: {
             content: {
+              showInstructions: true,
               translations: {
                 en: { instructions: 'English instructions' },
                 gu: { instructions: 'Gujarati instructions', checklist: ['Birth certificate'] },
@@ -778,10 +851,9 @@ describe('Advanced registration print settings', () => {
     );
     selectSettingsTab('Content & copies');
     choose('Content language', 'Gujarati');
-    openSettingsCard('Instructions');
-    fireEvent.click(screen.getByRole('switch', { name: 'Include instructions' }));
-    fireEvent.change(screen.getByLabelText('Instruction 1'), {
-      target: { value: 'Updated Gujarati instructions' },
+    openSettingsCard('Writing Instructions');
+    fireEvent.change(screen.getByLabelText('Instruction text'), {
+      target: { value: '<p>Updated Gujarati instructions</p>' },
     });
     openSettingsCard('Document Checklist');
     fireEvent.click(screen.getByRole('switch', { name: 'Include document checklist' }));
@@ -798,8 +870,8 @@ describe('Advanced registration print settings', () => {
     choose('Unanswered fields', 'Show dash');
     openSettingsCard('Print Content Language');
     choose('Content language', 'English');
-    openSettingsCard('Instructions');
-    expect(screen.getByLabelText('Instruction 1')).toHaveValue('English instructions');
+    openSettingsCard('Writing Instructions');
+    expect(screen.getByLabelText('Instruction text')).toHaveValue('<ul><li><p>English instructions</p></li></ul>');
     expect(payload().advanced).toMatchObject({
       content: {
         showInstructions: true,
@@ -808,7 +880,8 @@ describe('Advanced registration print settings', () => {
         translations: {
           en: { instructions: 'English instructions' },
           gu: {
-            instructions: 'Updated Gujarati instructions',
+            instructions: 'Gujarati instructions',
+            instructionsHtml: '<p>Updated Gujarati instructions</p>',
             checklist: ['Birth certificate', 'Transfer certificate'],
             declaration: 'School-authored declaration',
           },

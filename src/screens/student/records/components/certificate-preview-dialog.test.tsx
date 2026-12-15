@@ -23,6 +23,8 @@ it('keeps read-only preparing previews closable from the header and footer', () 
   render(
     <CertificatePreviewDialog open title="Preview" certificates={[]} busy onClose={vi.fn()} />
   );
+  expect(screen.getByLabelText('Certificate preview')).toHaveAttribute('aria-busy', 'true');
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Header close' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Close' })).toBeEnabled();
 });

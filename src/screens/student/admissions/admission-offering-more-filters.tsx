@@ -1,30 +1,25 @@
 'use client';
 
-import type { AdmissionCycle } from 'src/redux/student/admissions/admission-cycles-api';
-
 import { useState, useCallback } from 'react';
 import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
-import { StudentFeedback } from 'src/components/student-feedback';
 import { usePopover, CustomPopover } from 'src/components/custom-popover';
 import { Box, Stack, Button, Divider, Typography, IconButton } from '@mui/material';
 import { useGetAdmissionCampusQuery } from 'src/redux/student/admissions/admission-campuses-api';
-import { useGetAcademicOrganizationOptionsQuery } from 'src/redux/academicOrganizationOptions/academicOrganizationOptionsApi';
 
 import { AdmissionCampusSelect } from './admission-campus-select';
+import { offeringAvailability } from './admission-offering-model';
 import { useAdmissionCampusOptions } from './use-admission-campus-options';
-import { getAdmissionHierarchyOptions } from './admission-hierarchy-options';
 
 import type { AdmissionCampusFetcher } from './use-admission-campus-options';
 import type { AdmissionOfferingFilters } from './use-admission-offering-filters';
 
 type AdvancedFilters = Pick<
   AdmissionOfferingFilters,
-  'campusId' | 'availabilityStatus' | 'stageId' | 'isActive' | 'configurationStatus'
+  'campusId' | 'availabilityStatus' | 'isActive' | 'configurationStatus'
 >;
 
 type Props = {
-  cycle: AdmissionCycle | null;
   values: AdmissionOfferingFilters;
   onChange: (changes: Partial<AdmissionOfferingFilters>) => void;
 };
@@ -32,10 +27,9 @@ type Props = {
 const ALL_FILTER_VALUE = '__all__';
 const ALL_CAMPUSES = { id: ALL_FILTER_VALUE, name: 'All Campuses', code: '', isActive: true };
 
-const EMPTY_OPTIONAL_FILTERS = {
+const EMPTY_OPTIONAL_FILTERS: AdvancedFilters = {
   campusId: '',
   availabilityStatus: '',
-  stageId: '',
   isActive: '',
   configurationStatus: '',
 };
@@ -43,7 +37,6 @@ const EMPTY_OPTIONAL_FILTERS = {
 const pickAdvancedFilters = (values: AdmissionOfferingFilters): AdvancedFilters => ({
   campusId: values.campusId,
   availabilityStatus: values.availabilityStatus,
-  stageId: values.stageId,
   isActive: values.isActive,
   configurationStatus: values.configurationStatus,
 });
@@ -75,25 +68,15 @@ function CampusFilter({ value, onChange }: { value: string; onChange: (id: strin
   );
 }
 
-export function AdmissionOfferingMoreFilters({ cycle, values, onChange }: Props) {
+export function AdmissionOfferingMoreFilters({ values, onChange }: Props) {
   const popover = usePopover();
   const [draft, setDraft] = useState<AdvancedFilters>(() => pickAdvancedFilters(values));
   const activeCount = [
     values.campusId,
     values.availabilityStatus,
-    values.stageId,
     values.isActive,
     values.configurationStatus,
   ].filter(Boolean).length;
-  const hierarchyQuery = useGetAcademicOrganizationOptionsQuery(
-    { academicYearId: cycle?.academicYearId ?? '' },
-    { skip: !cycle }
-  );
-  const { stages } = getAdmissionHierarchyOptions(
-    hierarchyQuery.currentData?.items ?? [],
-    values.boardId,
-    values.mediumId
-  );
   const updateDraft = (changes: Partial<AdvancedFilters>) =>
     setDraft((current) => ({ ...current, ...changes }));
 
@@ -152,45 +135,14 @@ export function AdmissionOfferingMoreFilters({ cycle, values, onChange }: Props)
             )}
             <CustomSelect
               options={[
-                { value: ALL_FILTER_VALUE, label: 'All Availability Statuses' },
-                { value: '0', label: 'Configuration Incomplete' },
-                { value: '1', label: 'Not Open Yet' },
-                { value: '2', label: 'Open' },
-                { value: '3', label: 'Closed' },
-                { value: '4', label: 'Inactive' },
+                { value: ALL_FILTER_VALUE, label: 'All Statuses' },
+                ...offeringAvailability.map(({ label }, index) => ({ value: String(index), label })),
               ]}
-              label="Availability"
+              label="Status"
               value={draft.availabilityStatus || ALL_FILTER_VALUE}
               onChange={(value) =>
                 updateDraft({
                   availabilityStatus: value === ALL_FILTER_VALUE ? '' : String(value),
-                })
-              }
-            />
-            {hierarchyQuery.isError && (
-              <StudentFeedback
-                notificationKey="STU-0128"
-                presentation="toast"
-                severity="error"
-                toastAction={
-                  <Button size="small" color="inherit" onClick={() => hierarchyQuery.refetch()}>
-                    Retry
-                  </Button>
-                }
-              >
-                Could not load School level options.
-              </StudentFeedback>
-            )}
-            <CustomSelect
-              options={[{ id: ALL_FILTER_VALUE, name: 'All School Levels' }, ...stages]}
-              label="School Level"
-              labelKey="name"
-              valueKey="id"
-              value={draft.stageId || ALL_FILTER_VALUE}
-              disabled={!values.mediumId || hierarchyQuery.isFetching || hierarchyQuery.isError}
-              onChange={(id) =>
-                updateDraft({
-                  stageId: id === ALL_FILTER_VALUE ? '' : String(id),
                 })
               }
             />
@@ -231,11 +183,8 @@ export function AdmissionOfferingMoreFilters({ cycle, values, onChange }: Props)
               variant="outlined"
               startIcon={<Iconify icon="mdi:filter-off-outline" />}
               onClick={() => {
-                setDraft((current) => ({ ...current, ...EMPTY_OPTIONAL_FILTERS }));
-                onChange({
-                  ...EMPTY_OPTIONAL_FILTERS,
-                  ...(values.stageId ? { standardId: '' } : {}),
-                });
+                setDraft(EMPTY_OPTIONAL_FILTERS);
+                onChange(EMPTY_OPTIONAL_FILTERS);
                 popover.onClose();
               }}
             >
@@ -247,11 +196,7 @@ export function AdmissionOfferingMoreFilters({ cycle, values, onChange }: Props)
               variant="contained"
               startIcon={<Iconify icon="mdi:check" />}
               onClick={() => {
-                const stageChanged = draft.stageId !== values.stageId;
-                onChange({
-                  ...draft,
-                  ...(stageChanged ? { standardId: '' } : {}),
-                });
+                onChange(draft);
                 popover.onClose();
               }}
               sx={{

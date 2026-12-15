@@ -22,6 +22,15 @@ export const getAuthSessionCacheRevision = () => cacheRevision;
 export const isAuthSessionCacheCurrent = (revision: number, accessToken?: string) =>
   revision === cacheRevision && cachedSession?.accessToken === accessToken;
 
+export const isAuthSessionOwnerCurrent = (revision: number, owner: string) => {
+  const profile = cachedSession?.profile;
+  return (
+    revision === cacheRevision &&
+    Boolean(cachedSession?.accessToken && profile?.tenantid && profile.sub) &&
+    owner === `${profile?.tenantid}:${profile?.sub}`
+  );
+};
+
 const getTokenExpiresAt = (session: AuthSession | null) => {
   const exp = Number(session?.profile?.exp);
 

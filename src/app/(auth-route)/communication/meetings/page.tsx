@@ -1,6 +1,3 @@
-import React from 'react';
-import AllMeetings from 'src/screens/communication/meetings/AllMeetings';
+import SchoolScheduleWorkspace from 'src/screens/communication/meetings/SchoolScheduleWorkspace';
 
-const AllMeetingsScreen = () => <AllMeetings />;
-
-export default AllMeetingsScreen;
+export default SchoolScheduleWorkspace;

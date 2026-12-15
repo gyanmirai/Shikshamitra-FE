@@ -54,6 +54,7 @@ try {
     await section.locator('input[type=file]').setInputFiles(file(await makePng(width, height)));
     const frame = page.getByRole('dialog', { name: 'Adjust Image in Frame', exact: true });
     await expect(frame).toBeVisible();
+    await expect(frame.getByText(/low-resolution image/i)).toHaveCount(kind === 'banner' ? 0 : 1);
     await frame.getByRole('button', { name: 'Cancel', exact: true }).click();
   }
   expect(await page.evaluate(() => window.__identityUploads)).toBe(count);
@@ -91,6 +92,7 @@ try {
   await logo.getByRole('button', { name: 'Adjust image in frame' }).click();
   frame = page.getByRole('dialog', { name: 'Adjust Image in Frame', exact: true });
   await expect(frame.getByText(/256 × 256 px/)).toBeVisible();
+  await expect(frame.getByText(/low-resolution image/i)).toHaveCount(0);
   await frame.getByRole('button', { name: 'Cancel', exact: true }).click();
   await editor.getByRole('button', { name: 'Submit', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);

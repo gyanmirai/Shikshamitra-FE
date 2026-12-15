@@ -18,7 +18,7 @@ type AcademicSetupDetailsProps = {
   currentYear: AcademicYearRecord;
   onSelectNode: (node: AcademicSetupNode) => void;
   onSelectCrumb: (id: string, type: AcademicSetupNodeType, name: string) => void;
-  onAddBoard: () => void;
+  onAddBoard?: () => void;
 };
 
 export const AcademicSetupDetails = ({
@@ -112,7 +112,9 @@ export const AcademicSetupDetails = ({
               description={
                 isFinalLevel
                   ? 'Use this division when assigning students, timetables, attendance, and exams.'
-                  : `Choose ${meta.addLabel.toLowerCase()} above to continue this branch.`
+                  : node.type === 'Academic Year' && !onAddBoard
+                    ? 'Education boards will appear here when they are added to this year.'
+                    : `Choose ${meta.addLabel.toLowerCase()} above to continue this branch.`
               }
             />
           </Box>

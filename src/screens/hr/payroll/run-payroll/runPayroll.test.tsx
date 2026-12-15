@@ -26,10 +26,13 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   replace: vi.fn(),
   success: vi.fn(),
+  warning: vi.fn(() => 'stale-payroll-toast'),
+  dismiss: vi.fn(),
   error: vi.fn(),
   mark: vi.fn(),
   unmark: vi.fn(),
   lock: vi.fn(),
+  audit: vi.fn(),
   confirmLock: null as null | (() => Promise<void>),
   reviewHandler: null as null | (() => Promise<void>),
   adjustment: vi.fn(),
@@ -67,7 +70,12 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(mocks.query),
 }));
 vi.mock('src/components/toast', () => ({
-  shikshaMitraToast: { success: mocks.success, error: mocks.error },
+  shikshaMitraToast: {
+    success: mocks.success,
+    error: mocks.error,
+    warning: mocks.warning,
+    dismiss: mocks.dismiss,
+  },
 }));
 vi.mock('./use-payroll-preview-run', () => ({ usePayrollPreviewRun: () => mocks.preview }));
 vi.mock('src/redux/runPayroll/payroll-approval-api', () => ({
@@ -138,12 +146,13 @@ vi.mock('../../policies/components/HRPolicySharedUI', () => ({
 }));
 vi.mock('./salary-details-table-card', () => ({ SalaryDetailsTableCard: () => null }));
 vi.mock('src/redux/hr/hr-policy-api', () => ({
-  useGetHrAuditEventsQuery: () => ({ data: { items: [] } }),
+  useGetHrAuditEventsQuery: (...args: unknown[]) => mocks.audit(...args),
 }));
 vi.mock('src/redux/runPayroll/runPayrollApi', () => ({
   useMarkPayrollReviewedMutation: () => mocks.mark,
   useUnmarkPayrollReviewedMutation: () => mocks.unmark,
   useGenerateAndLockPayrollMutation: () => mocks.lock,
+  useLazyGetPayrollLockResultQuery: () => [vi.fn(), { isFetching: false }],
   useCreatePayrollAdjustmentMutation: () => mocks.adjustment,
   useUpdatePayrollAdjustmentMutation: () => mocks.adjustment,
   useDeletePayrollAdjustmentMutation: () => mocks.adjustment,
@@ -163,6 +172,7 @@ beforeEach(() => {
   mocks.approvalUnavailable = false;
   mocks.approvalMode = 'Legacy';
   vi.clearAllMocks();
+  mocks.audit.mockReturnValue({ currentData: { items: [], totalCount: 0 } });
   mocks.query = 'month=2026-08';
   mocks.state.auth = {
     loading: false,
@@ -825,6 +835,47 @@ describe('Run Payroll preview feedback', () => {
     expect(mocks.success).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['month', '2026-09', 'year-1'],
+    ['academic year', '2026-08', 'year-2'],
+  ])('loads payroll activity on demand and resets its page when the %s changes', async (
+    context,
+    payrollMonth,
+    academicYearId
+  ) => {
+    mocks.audit.mockReturnValue({ currentData: { items: [], totalCount: 21 } });
+    const ui = render(view());
+    const activity = () => screen.getByRole('button', { name: 'Payroll activity' });
+    const auditedPeriods = () =>
+      mocks.audit.mock.calls
+        .filter(([, options]) => !options.skip)
+        .map(([args]) => args);
+
+    expect(auditedPeriods()).toEqual([]);
+    await userEvent.click(activity());
+    expect(auditedPeriods().at(-1)).toEqual({
+      entityType: 'payroll_run',
+      payrollMonth: '2026-08',
+      academicYearId: 'year-1',
+      skipCount: 0,
+      maxResultCount: 20,
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Page 2')).toBeVisible();
+    expect(auditedPeriods().at(-1)).toMatchObject({ skipCount: 20 });
+
+    mocks.audit.mockClear();
+    if (context === 'month') mocks.query = `month=${payrollMonth}`;
+    else mocks.state.globalState.currentYear = { id: academicYearId, name: '2027-28' };
+    ui.rerender(view());
+    expect(activity()).toHaveAttribute('aria-expanded', 'false');
+    expect(auditedPeriods()).toEqual([]);
+
+    await userEvent.click(activity());
+    expect(screen.getByText('Page 1')).toBeVisible();
+    expect(auditedPeriods().at(-1)).toMatchObject({ payrollMonth, academicYearId, skipCount: 0 });
+  });
+
   it('starts closed, supports keyboard opening and Escape, and restores focus', async () => {
     render(view());
     fireEvent.scroll(window);
@@ -1044,18 +1095,23 @@ describe('Run Payroll preview feedback', () => {
     expect(mocks.success).not.toHaveBeenCalled();
   });
 
-  it('shows one actionable instruction for stale payroll and clears it when current', () => {
+  it('warns once for stale payroll and dismisses the toast when current', () => {
     mocks.preview.isStale = true;
     mocks.preview.isCurrent = false;
     const ui = render(view());
-    expect(screen.getByText('Payroll inputs changed. Recalculate payroll before continuing.'))
-      .toBeVisible();
+    expect(mocks.warning).toHaveBeenCalledWith({
+      message: 'Payroll inputs changed. Recalculate payroll before continuing.',
+    });
+    expect(screen.queryByText(/Payroll inputs changed/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Recalculate payroll' })).toBeEnabled();
+    ui.rerender(view());
+    expect(mocks.warning).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Preview needs refresh')).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     mocks.preview.isStale = false;
     mocks.preview.isCurrent = true;
     ui.rerender(view());
-    expect(screen.queryByText(/Payroll inputs changed/)).not.toBeInTheDocument();
+    expect(mocks.dismiss).toHaveBeenCalledWith('stale-payroll-toast');
   });
 
   it('notifies once after the accepted run and its current rows are ready', async () => {

@@ -53,15 +53,15 @@ function setup(overrides: Partial<AdmissionCycleDialogProps> = {}) {
   return { ...renderHook(() => useAdmissionCycleForm(props)), onSave };
 }
 
-it('rejects opening and closing dates from earlier calendar years on create', async () => {
+it('rejects dates before the academic-year opening cutoff and the institution closing cutoff', async () => {
   const { result, onSave } = setup();
   await act(async () => {
-    await result.current.setValues({ ...values, startDate: '2025-12-01', endDate: '2025-12-31' });
+    await result.current.setValues({ ...values, startDate: '2025-03-31', endDate: '2025-12-31' });
   });
   await act(async () => {
     await result.current.submitForm();
   });
-  expect(result.current.errors.startDate).toContain('01/01/2026');
+  expect(result.current.errors.startDate).toContain('01/04/2025');
   expect(result.current.errors.endDate).toContain('01/01/2026');
   expect(onSave).not.toHaveBeenCalled();
 });
@@ -79,7 +79,7 @@ it('permits January 1 and early admission dates before the academic year starts'
   expect(onSave.mock.calls[0][0].endDate).toMatch(/^2026-03-31T/);
 });
 
-it('rejects dates before today and permits an application window that opens and closes today', async () => {
+it('allows opening before today, rejects closing before today, and accepts a same-day window today', async () => {
   vi.setSystemTime(new Date('2026-11-22T06:00:00Z'));
   const { result, onSave } = setup();
   await act(async () => {
@@ -88,7 +88,7 @@ it('rejects dates before today and permits an application window that opens and 
   await act(async () => {
     await result.current.submitForm();
   });
-  expect(result.current.errors.startDate).toContain('22/11/2026');
+  expect(result.current.errors.startDate).toBeUndefined();
   expect(result.current.errors.endDate).toContain('22/11/2026');
   expect(onSave).not.toHaveBeenCalled();
 
@@ -127,14 +127,16 @@ it.each([
 
 it('revalidates against a newly selected academic year without clearing the dates', async () => {
   const { result, onSave } = setup();
+  const dates = { startDate: '2026-03-31', endDate: '2026-05-31' };
   await act(async () => {
-    await result.current.setValues(values);
+    await result.current.setValues({ ...values, ...dates });
   });
+  expect(result.current.errors.startDate).toBeUndefined();
   await act(async () => {
     await result.current.setFieldValue('academicYearId', futureYear.id);
   });
-  expect(result.current.values.startDate).toBe(values.startDate);
-  expect(result.current.errors.startDate).toContain('01/01/2027');
+  expect(result.current.values).toMatchObject(dates);
+  expect(result.current.errors.startDate).toContain('01/04/2026');
   await act(async () => {
     await result.current.submitForm();
   });
@@ -158,18 +160,27 @@ it.each([
   expect(onSave).not.toHaveBeenCalled();
 });
 
-it('uses the configured civil start year without shifting it through its timezone offset', async () => {
+it('uses the configured civil date to calculate the opening cutoff across a timezone offset', async () => {
   const { result, onSave } = setup({
     academicYears: [{ ...year, startDate: '2026-01-01T00:00:00+14:00' }],
   });
   await act(async () => {
-    await result.current.setValues({ ...values, startDate: '2025-12-30', endDate: '2026-01-01' });
+    await result.current.setValues({ ...values, startDate: '2024-12-31', endDate: '2026-01-01' });
   });
   await act(async () => {
     await result.current.submitForm();
   });
-  expect(result.current.errors.startDate).toContain('01/01/2026');
+  expect(result.current.errors.startDate).toContain('01/01/2025');
   expect(onSave).not.toHaveBeenCalled();
+
+  await act(async () => {
+    await result.current.setFieldValue('startDate', '2025-01-01');
+  });
+  await act(async () => {
+    await result.current.submitForm();
+  });
+  expect(onSave).toHaveBeenCalledOnce();
+  expect(onSave.mock.calls[0][0].startDate).toMatch(/^2025-01-01T/);
 });
 
 it('preserves historical dates while editing an existing draft period', async () => {

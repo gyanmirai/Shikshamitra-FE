@@ -15,6 +15,7 @@ import CustomDialog from 'src/components/customDialog';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { AcademicArchiveDialog } from 'src/screens/academic/components/AcademicArchiveDialog';
 import { Box, Stack, Button, Typography } from '@mui/material';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { useConfirmWithUndo } from 'src/hooks/useConfirmWithUndo';
@@ -107,9 +108,11 @@ const GradingScale = () => {
     currentQueryAndMutation: useRestoreGradeScalingMutation,
   });
   const {
-    data: gradeScalings,
+    currentData: gradeScalings,
     isLoading,
     isFetching,
+    isError,
+    error: listError,
     refetch: refetchGradeScalings,
   } = useQueryAndMutation({
     type: 'query',
@@ -118,6 +121,7 @@ const GradingScale = () => {
     options: {
       skip: !(currentMedium as Medium)?.id,
     },
+    popupConfig: { error: false },
   });
   useAcademicSetupFormState({
     dirty: addGradeScalingDialog.value && formState.dirty,
@@ -196,7 +200,7 @@ const GradingScale = () => {
   // -------------------------------------------------------------------------
 
   return (
-    <Box height="100%" minHeight={0} display="flex" flexDirection="column">
+    <Box height="100%" minWidth={0} minHeight={0} display="flex" flexDirection="column">
       {discardGuard.confirmation}
       {/* ------------------------------------------------------------------- */}
       {/* Page header                                                          */}
@@ -224,13 +228,14 @@ const GradingScale = () => {
             </Button>
             {canAdd && (
               <Button
-                sx={{ width: '160px' }}
+                aria-label="Add grade scale"
+                disabled={!currentMedium?.id}
                 startIcon={<Iconify icon="mdi:plus" />}
                 variant="contained"
                 onClick={addGradeScalingDialog.onTrue}
                 size="small"
               >
-                Grade Scale
+                Grade scale
               </Button>
             )}
           </Box>
@@ -243,31 +248,19 @@ const GradingScale = () => {
       <CustomizableTable
         tableTitle="Grade Scales"
         tableId="gradesTable"
-        isLoading={isLoading || isFetching}
+        isLoading={!isError && (isLoading || isFetching) && !gradeScalings}
+        isRefreshing={Boolean(gradeScalings) && isFetching && !isError}
+        error={listError}
+        onRetry={refetchGradeScalings}
         noDataText={
-          <Box
-            display="flex"
-            flexDirection="column"
-            alignItems="center"
-            justifyContent="center"
-            gap={1}
-          >
-            No Grade Scaling Data Found
-            {canAdd && (
-              <Box
-                component="span"
-                onClick={addGradeScalingDialog.onTrue}
-                color="primary.main"
-                fontWeight={600}
-                sx={{
-                  cursor: 'pointer',
-                  '&:hover': { textDecoration: 'underline' },
-                }}
-              >
-                Add Grade Scale
-              </Box>
-            )}
-          </Box>
+          currentMedium?.id ? 'No grade scales found' : 'Select an academic context to view grade scales'
+        }
+        emptyAction={
+          canAdd && currentMedium?.id ? (
+            <Button size="small" variant="contained" onClick={addGradeScalingDialog.onTrue}>
+              Add grade scale
+            </Button>
+          ) : undefined
         }
         columns={[
           {
@@ -488,7 +481,7 @@ const GradingScale = () => {
           setSelectedGrade(null);
           deleteConfirmDialog.onFalse();
         }}
-        title="Delete"
+        title="Delete Grade Scale?"
         content={
           <>
             Are you sure you want to delete grade scale{' '}
@@ -538,45 +531,35 @@ const GradingScale = () => {
         }
       />
 
-      <ConfirmDialog
+      <AcademicArchiveDialog
         open={archiveDialog.value}
-        disableBackdropClick
         onClose={() => {
           setSelectedGrade(null);
           archiveDialog.onFalse();
         }}
         title="Archive Grade Scale"
+        titleInfo="Archived grade scales are unavailable for future exams. Existing results and schedules remain unchanged."
         content={
           <>
-            Archive <strong>&quot;{selectedGrade?.name}&quot;</strong>? It will not be available for
-            future exams, but old results and schedules will remain unchanged.
+            Archive <strong>{selectedGrade?.name}</strong>?
           </>
         }
-        action={
-          <LoadingButton
-            loading={isArchiveLoading}
-            variant="contained"
-            color="warning"
-            size="small"
-            onClick={async () => {
-              try {
-                await archiveGradeScaling({
-                  academicMediumId: (currentMedium as any).id,
-                  id: (selectedGrade as any).id,
-                }).unwrap();
-                shikshaMitraToast.success({ message: 'Grade scale archived successfully.' });
-              } catch (error: any) {
-                shikshaMitraToast.error({
-                  message: error?.data?.message || 'Failed to archive grade scale.',
-                });
-              }
-              archiveDialog.onFalse();
-              setSelectedGrade(null);
-            }}
-          >
-            Archive
-          </LoadingButton>
-        }
+        loading={isArchiveLoading}
+        onConfirm={async () => {
+          try {
+            await archiveGradeScaling({
+              academicMediumId: (currentMedium as any).id,
+              id: (selectedGrade as any).id,
+            }).unwrap();
+            shikshaMitraToast.success({ message: 'Grade scale archived successfully.' });
+          } catch (error: any) {
+            shikshaMitraToast.error({
+              message: error?.data?.message || 'Failed to archive grade scale.',
+            });
+          }
+          archiveDialog.onFalse();
+          setSelectedGrade(null);
+        }}
       />
 
       {/* ----------------------------------------------------------------- */}

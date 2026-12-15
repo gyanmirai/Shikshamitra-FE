@@ -16,6 +16,7 @@ type Props = {
   maxBytes: number;
   disabled?: boolean;
   required?: boolean;
+  enableNativeCameraCapture?: boolean;
   helpText?: string | null;
   error?: string;
   onAccept: (file: File) => void | Promise<void>;
@@ -29,6 +30,7 @@ export default function StudentPhotoInput({
   maxBytes,
   disabled,
   required,
+  enableNativeCameraCapture,
   helpText,
   error,
   onAccept,
@@ -122,6 +124,7 @@ export default function StudentPhotoInput({
       </Typography>
       <UploadAvatar
         title={label}
+        enableNativeCameraCapture={enableNativeCameraCapture}
         value={value}
         accept={PHOTO_TYPES}
         maxSize={maxBytes}

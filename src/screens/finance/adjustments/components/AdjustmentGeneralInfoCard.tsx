@@ -1,4 +1,5 @@
 import { FinanceFieldSkeleton } from 'src/screens/finance/components/FinanceFormSkeleton';
+import { renderFinanceStudentOption } from 'src/screens/finance/components/FinanceStudentOption';
 import type { RootState } from 'src/redux/store';
 import type { FormikProps } from 'formik';
 
@@ -8,6 +9,7 @@ import CustomSelect from 'src/components/custom-select';
 import { Grid, TextField, Autocomplete } from '@mui/material';
 import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { useLazyGetStudentsByDivisionQuery } from 'src/redux/student';
 import { useLazyGetClassByMediumQuery } from 'src/redux/class/classApi';
 import type { IAdjustmentFullFormValues } from '../types/adjustmentFormValues';
@@ -57,7 +59,7 @@ const AdjustmentGeneralInfoCard: React.FC<{
     () =>
       studentsData?.items?.map((item: any) => ({
         ...item,
-        name: `${item.firstName}${item.middleName ? ` ${item.middleName}` : ''} ${item.lastName}`,
+        name: formatStudentName(item.firstName, item.middleName, item.lastName),
       })) || [],
     [studentsData?.items]
   );
@@ -224,6 +226,7 @@ const AdjustmentGeneralInfoCard: React.FC<{
             required
             label="Division"
             name="divisionId"
+            isLoading={classLoading || classFetching}
             disabled={!values.standardId}
             options={allDivisions}
             labelKey="name"
@@ -262,11 +265,8 @@ const AdjustmentGeneralInfoCard: React.FC<{
                 setFieldValue('feeHeadRefunds', []);
               }}
               getOptionLabel={(option: any) => option.name || ''}
-              renderOption={(props, option: any) => (
-                <li {...props} key={option.studentId}>
-                  {option.name}
-                </li>
-              )}
+              getOptionKey={(option: any) => option.studentId}
+              renderOption={renderFinanceStudentOption}
               renderInput={(params) => (
                 <TextField
                   {...params}

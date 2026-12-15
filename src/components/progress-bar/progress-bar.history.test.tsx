@@ -1,5 +1,6 @@
+import NProgress from 'nprogress';
 import { it, vi, expect, afterEach } from 'vitest';
-import { act, render } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 
 import { ProgressBar } from './progress-bar';
 
@@ -22,4 +23,31 @@ it('preserves Next router metadata in legacy history entries and cancelled globa
   expect(pushState).toHaveBeenLastCalledWith(metadata, document.title, window.location.href);
   expect(fixture.router.back).not.toHaveBeenCalled();
   unmount();
+});
+
+it('uses route skeletons for Finance and Student links and keeps progress elsewhere', () => {
+  vi.mocked(NProgress.start).mockClear();
+  render(
+    <>
+      <a href="/finance/settings/fee-category" onClick={(event) => event.preventDefault()}>
+        Fee Category
+      </a>
+      <a href="/student/onboarding/setup" onClick={(event) => event.preventDefault()}>
+        Student Setup
+      </a>
+      <a href="/academic" onClick={(event) => event.preventDefault()}>
+        Academic
+      </a>
+      <ProgressBar />
+    </>
+  );
+
+  fireEvent.click(screen.getByRole('link', { name: 'Fee Category' }));
+  expect(NProgress.start).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('link', { name: 'Student Setup' }));
+  expect(NProgress.start).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('link', { name: 'Academic' }));
+  expect(NProgress.start).toHaveBeenCalledTimes(1);
 });

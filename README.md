@@ -2,6 +2,7 @@
 
 TODO: Give a short introduction of your project. Let this section explain the objectives or the motivation behind this project.
 
+
 # Getting Started
 
 TODO: Guide users through getting your code up and running on their own system. In this section you can talk about:
@@ -12,6 +13,9 @@ TODO: Guide users through getting your code up and running on their own system. 
 4. API references
 
 # Build and Test
+
+The deployment and dependency-based validation workflows use Node.js 24 LTS.
+Confirm the Azure App Service slot uses Node.js 24 LTS before releasing the standalone build.
 
 ## Local HTTPS backend
 

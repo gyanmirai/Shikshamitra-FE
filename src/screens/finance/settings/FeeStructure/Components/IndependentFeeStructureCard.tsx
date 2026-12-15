@@ -1,5 +1,4 @@
-import { sanitizeFinanceName } from 'src/utils/finance-name';
-import { financeNameSchema } from 'src/utils/finance-name';
+import { financeSettingNameSchema } from 'src/utils/finance-name';
 import type { RootState } from 'src/redux/store';
 
 import * as Yup from 'yup';
@@ -21,6 +20,7 @@ import { FeeMonth } from 'src/enums/fee-collection-type';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { EmptyContent } from 'src/components/empty-content';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import React, { useRef, useMemo, useState, useEffect } from 'react';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
 import { useGetRefundPoliciesQuery } from 'src/redux/finance/refundPolicy';
@@ -69,7 +69,7 @@ import CustomTooltip from 'src/components/custom-tooltip';
 // Validation schema
 // ---------------------------------------------------------------------------
 const feeStructureSchema = Yup.object({
-  name: financeNameSchema('Fee Structure Name').trim().required('Fee Structure name is required'),
+  name: financeSettingNameSchema('Fee Structure Name').trim().required('Fee Structure name is required'),
   collectionPolicyId: Yup.string().required('Collection Policy is required'),
   refundPolicyId: Yup.string().required('Refund Policy is required'),
   feeHeads: Yup.array(
@@ -574,7 +574,7 @@ const IndependentFeeStructureCard: React.FC<IndependentFeeStructureCardProps> = 
                   name="name"
                   value={formik.values.name}
                   onChange={(event) =>
-                    formik.setFieldValue(event.target.name, sanitizeFinanceName(event.target.value))
+                    formik.setFieldValue(event.target.name, event.target.value)
                   }
                   onBlur={formik.handleBlur}
                   onClick={(e) => e.stopPropagation()}
@@ -1292,9 +1292,10 @@ const IndependentFeeStructureCard: React.FC<IndependentFeeStructureCardProps> = 
         open={addFeeHeadDialog.value}
         handleClose={addFeeHeadDialog.onFalse}
         title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center">
+          <Box display="flex" flexDirection="row" gap={0.75} alignItems="center">
             <Typography variant="h5">Add Fee Head</Typography>
             <CustomTooltip
+              subtleShadow
               arrow
               placement="right"
               sx={{ textAlign: 'justify' }}
@@ -1312,7 +1313,7 @@ const IndependentFeeStructureCard: React.FC<IndependentFeeStructureCardProps> = 
         />
       </CustomDialog>
 
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={deleteDlg.value}
         icon="error"
         onClose={deleteDlg.onFalse}
