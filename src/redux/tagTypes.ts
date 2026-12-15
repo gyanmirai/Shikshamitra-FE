@@ -182,6 +182,7 @@ export const communicationType = {
   holiday: 'Holiday',
   meetingDetails: 'MeetingDetails',
   announcementTypeOptions: 'AnnouncementTypeOptions',
+  notificationChannels: 'NotificationChannels',
   eventTypeOptions: 'EventTypeOptions',
   holidayTypeOptions: 'HolidayTypeOptions',
   importanceLevelOptions: 'ImportanceLevelOptions',

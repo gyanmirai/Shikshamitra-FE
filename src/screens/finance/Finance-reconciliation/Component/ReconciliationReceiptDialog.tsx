@@ -19,6 +19,7 @@ interface ReconciliationReceiptData {
   id: string;
   receiptNumber: string;
   finalReceiptNumber?: string | null;
+  provisionalReceiptNumber?: string | null;
   studentName: string;
   studentId: string;
   amount: number;
@@ -84,12 +85,19 @@ const ReconciliationReceiptDialog = ({
             >
               <DetailGrid>
                 <DetailField
-                  label="Receipt number"
+                  label={receiptData.finalReceiptNumber ? 'Final receipt number' :
+                    receiptData.provisionalReceiptNumber ? 'Provisional receipt number' : 'Receipt number'}
                   value={receiptData.finalReceiptNumber || receiptData.receiptNumber}
                 />
+                {receiptData.finalReceiptNumber && receiptData.finalReceiptNumber !== receiptData.receiptNumber && (
+                  <DetailField
+                    label="Provisional receipt number"
+                    value={receiptData.provisionalReceiptNumber ?? receiptData.receiptNumber}
+                  />
+                )}
                 <DetailField label="Receipt date" value={receiptData.receiptDate} />
                 <DetailField label="Student name" value={receiptData.studentName} />
-                <DetailField label="GR number" value={receiptData.grNumber || undefined} />
+                <DetailField label="GR number" value={receiptData.grNumber} />
                 <DetailField label="Roll number" value={String(receiptData.rollNumber)} />
                 <DetailField label="Class" value={receiptData.class} />
                 <DetailField label="Division" value={receiptData.division} />

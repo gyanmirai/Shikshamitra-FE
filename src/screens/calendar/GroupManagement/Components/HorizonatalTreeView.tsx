@@ -157,7 +157,12 @@ const HierarchyTextView: React.FC<Props> = ({ data, isShowDelete = true, onRemov
                 </IconButton>
               )}
               {isShowDelete && (
-                <IconButton size="small" color="error" onClick={() => handleRemovePath(i)}>
+                <IconButton
+                  size="small"
+                  color="error"
+                  aria-label={`Remove academic selection ${p.display}`}
+                  onClick={() => handleRemovePath(i)}
+                >
                   <Icon icon="mdi:close-circle-outline" />
                 </IconButton>
               )}

@@ -8,6 +8,7 @@ import type { BankAccountOptionResponse } from './bankAccountOptionLabel';
 export interface RoutingOption {
   id: string;
   label: string;
+  isDefault?: boolean;
 }
 export type RoutingOperation =
   | 'income-entry'
@@ -43,6 +44,7 @@ export const financeRoutingApi = financeModuleApi.injectEndpoints({
         bankAccounts: data.bankAccounts.map((account) => ({
           id: account.id,
           label: bankAccountOptionLabel(account),
+          ...(account.isDefault === undefined ? {} : { isDefault: account.isDefault }),
         })),
         items: data.incomeCategories.map((x) => ({ id: x.id, name: x.label })),
       }),

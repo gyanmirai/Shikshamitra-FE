@@ -9,6 +9,8 @@ const defaultCommunicationPermissionName = 'Communication.';
 export const communicationPaths = {
   dashboard: '/communication/dashboard',
   announcements: '/communication/announcement',
+  schedules: '/communication/meetings',
+  personalSchedule: '/school-schedule',
   groupManagement: '/communication/group-management',
   notification: {
     root: '',
@@ -21,6 +23,7 @@ export const communicationPaths = {
   settings: {
     root: '/communication/settings',
     announcementType: '/communication/settings/announcementType',
+    notificationChannels: '/communication/settings/notification-channels',
     eventType: '/communication/settings/eventType',
     holidayType: '/communication/settings/holidayType',
     deliveryChannelType: '/communication/settings/deliveryChannelType',
@@ -87,6 +90,13 @@ const createCommunicationModule = (includeProviderSettings: boolean) => ({
           shortcutKeyName: 'Alt+C+A',
           permissionName: communicationPermissions.announcement,
           icon: menuIconView('mdi:bullhorn-outline'),
+        },
+        {
+          title: 'Meetings & events',
+          path: communicationPaths.schedules,
+          _action: 'meetings',
+          permissionName: communicationPermissions.root,
+          icon: menuIconView('mdi:calendar-clock-outline'),
         },
         {
           title: 'Group Management',
@@ -189,7 +199,18 @@ const createCommunicationModule = (includeProviderSettings: boolean) => ({
               requiredAllPermissions: communicationSettingsVisibility,
               icon: menuIconView('mdi:calendar-star'),
             },
-            ...(includeProviderSettings ? [providerSettingsItem] : []),
+            ...(includeProviderSettings
+              ? [providerSettingsItem]
+              : [
+                  {
+                    title: 'Notification Channels',
+                    path: communicationPaths.settings.notificationChannels,
+                    _action: 'settings-notificationChannels',
+                    permissionName: communicationPermissions.settings.providerSettings,
+                    requiredAllPermissions: communicationSettingsVisibility,
+                    icon: menuIconView('mdi:message-cog-outline'),
+                  },
+                ]),
             {
               title: 'Priority',
               path: communicationPaths.settings.importanceLevel,

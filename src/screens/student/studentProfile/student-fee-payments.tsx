@@ -142,7 +142,7 @@ export function StudentFeePayments({ payments }: { payments?: PaymentHistoryItem
             actions={saved.flatMap((receipt) => [
               {
                 id: `${receipt.receiptId}-preview`,
-                label: `Preview receipt ${receipt.receiptNumber}`,
+                label: `Preview ${receipt.isProvisional ? 'provisional receipt' : 'receipt'} ${receipt.receiptNumber}`,
                 icon: GlobalIcons.eye,
                 onClick: () => setPreviewReceiptId(receipt.receiptId),
               },
@@ -194,6 +194,7 @@ export function StudentFeePayments({ payments }: { payments?: PaymentHistoryItem
         <ReceiptPreviewDialog
           receiptId={previewReceiptId}
           onClose={() => setPreviewReceiptId(null)}
+          onSelectReceipt={setPreviewReceiptId}
         />
       )}
     </>

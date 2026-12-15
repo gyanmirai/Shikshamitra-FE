@@ -29,7 +29,7 @@ const AnnouncementWorkspace = () => {
       />
 
       {state.open ? (
-        <Card sx={{ height: '100%', boxShadow: 'var(--shadows-4)' }}>
+        <Card sx={{ flex: 1, minHeight: 0 }}>
           <AnnouncementForm
             initialValues={state.editingAnnouncement}
             isEdit={!!state.editingAnnouncement}
@@ -37,13 +37,15 @@ const AnnouncementWorkspace = () => {
           />
         </Card>
       ) : dialogs.viewDialog.value ? (
-        <Card sx={{ height: '100%', boxShadow: 'var(--shadows-4)' }}>
+        <Card sx={{ flex: 1, minHeight: 0 }}>
           <SchoolManagementViewDetails announcement={state.viewAnnouncement} />
         </Card>
       ) : (
         <AnnouncementTable
           data={state.announcementData?.data}
           isLoading={state.isLoading}
+          error={state.announcementError}
+          onRetry={handlers.refetchAnnouncements}
           setOpen={handlers.setOpen}
           onEdit={handlers.handleEdit}
           handleSwitchChange={handlers.handleSwitchChange}

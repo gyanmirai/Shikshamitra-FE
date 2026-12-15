@@ -13,6 +13,7 @@ import FinancePolicyDrawerHeader from 'src/screens/finance/policies/components/F
 
 const columns: IColumn[] = [
   { id: 'name', label: 'Expense', minWidth: 165, rowHeader: true },
+  { id: 'payee', label: 'Paid to', minWidth: 140, render: (value) => value || '—' },
   {
     id: 'sourceReference',
     label: 'Cash sources',

@@ -7,7 +7,7 @@ import { actionMatrixRows } from 'src/screens/security/role/permission-matrix-mo
 import communicationModule, { communicationPermissions } from './comminication-menu';
 
 describe('Communication settings navigation permissions', () => {
-  it('lists only the four catalog settings in the sidebar', () => {
+  it('lists Notification Channels alongside the existing catalog settings', () => {
     const settings = communicationModule[communicationPath][0].items.find(
       (entry) => entry.title === 'Settings'
     );
@@ -16,6 +16,7 @@ describe('Communication settings navigation permissions', () => {
       'Announcement Type',
       'Event Type',
       'Holiday Type',
+      'Notification Channels',
       'Priority',
     ]);
   });
@@ -37,6 +38,7 @@ describe('Communication settings navigation permissions', () => {
     ['Announcement Type', 'AnnouncementType'],
     ['Event Type', 'EventType'],
     ['Holiday Type', 'HolidayType'],
+    ['Notification Channels', 'ProviderSettings'],
     ['Priority', 'Priority'],
   ])('uses the %s View permission and both navigation ancestors', (title, scope) => {
     const entries = communicationModule[communicationPath][0].items;
@@ -63,13 +65,13 @@ describe('Communication settings navigation permissions', () => {
         feature.requiredAllPermissions
       )
     ).toBe(true);
-    [[view], [root, view], [parent, view], [root, parent, add], [root, parent, provider]].forEach(
-      (grants) => {
-        expect(
-          hasNavigationPermission(grants, feature.permissionName, feature.requiredAllPermissions)
-        ).toBe(false);
-      }
-    );
+    const denied = [[view], [root, view], [parent, view], [root, parent, add]];
+    if (scope !== 'ProviderSettings') denied.push([root, parent, provider]);
+    denied.forEach((grants) => {
+      expect(
+        hasNavigationPermission(grants, feature.permissionName, feature.requiredAllPermissions)
+      ).toBe(false);
+    });
   });
 
   it('exposes independent View, Add/Update and Delete actions in Security', () => {

@@ -22,8 +22,7 @@ import {
 
 import GroupForm from './Components/GroupForm';
 import GroupTable from './Components/GroupTable';
-// View-only dialog component for rich read presentation of a group's data
-import GroupViewDialog from './Components/GroupViewDialog';
+import GroupDetailsDrawer from './Components/GroupDetailsDrawer';
 
 import type { IGroup } from './Components/type';
 
@@ -90,7 +89,7 @@ const GroupManagement = ({ moduleLink, groupManagementPath }: GroupManagementPro
 
   const [open, setOpen] = useState(false); // controls form (add/edit) visibility
   const [editingGroup, setEditingGroup] = useState<IGroup | null>(null);
-  const [viewingGroup, setViewingGroup] = useState<IGroup | null>(null); // controls view dialog
+  const [viewingGroup, setViewingGroup] = useState<IGroup | null>(null);
   const [selectedGroup, setSelectedGroup] = useState<IGroup | null>(null);
   const confirm_dialog = useBoolean();
   const { confirmWithUndo } = useConfirmWithUndo();
@@ -121,28 +120,10 @@ const GroupManagement = ({ moduleLink, groupManagementPath }: GroupManagementPro
 
   return (
     <Box sx={{ height: 1, minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-      {viewingGroup ? (
-        <CustomBreadcrumbs
-          heading="Group Details"
-          description="Review this group’s membership and audience settings."
-          links={[
-            moduleLink,
-            {
-              name: 'Group Management',
-              href: groupManagementPath,
-              onClick: handleCloseView,
-            },
-            { name: viewingGroup.name || 'Group Details' },
-          ]}
-          sx={{ px: 1, flexShrink: 0 }}
-          isBack
-          onBack={handleCloseView}
-        />
-      ) : (
-        <CustomBreadcrumbs
+      <CustomBreadcrumbs
           heading="Group Management"
           description="Manage audience groups and their members."
-          links={[moduleLink, { name: 'Group Management' }]}
+          links={[moduleLink, { name: 'Group Management', href: groupManagementPath }]}
           sx={{ px: 1, flexShrink: 0 }}
           action={
             <Button
@@ -157,13 +138,9 @@ const GroupManagement = ({ moduleLink, groupManagementPath }: GroupManagementPro
               Add group
             </Button>
           }
-        />
-      )}
+      />
 
-      {viewingGroup ? (
-        <GroupViewDialog open={!!viewingGroup} group={viewingGroup} onClose={handleCloseView} />
-      ) : (
-        <GroupTable
+      <GroupTable
           key={`${academicYearId}:${isServerPaged}`}
           data={groupData?.items || []}
           isLoading={list.isFetching && !groupData}
@@ -192,7 +169,10 @@ const GroupManagement = ({ moduleLink, groupManagementPath }: GroupManagementPro
                 }
               : undefined
           }
-        />
+      />
+
+      {viewingGroup && (
+        <GroupDetailsDrawer key={viewingGroup.id} group={viewingGroup} onClose={handleCloseView} />
       )}
 
       {open && (

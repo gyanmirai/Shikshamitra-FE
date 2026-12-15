@@ -2,7 +2,8 @@ import type { LabelColor } from 'src/components/label';
 
 import React from 'react';
 import { Label } from 'src/components/label';
-import { Tab, Box, Tabs, Paper } from '@mui/material';
+import { Tab, Box, Stack, Button } from '@mui/material';
+import { CustomTabs } from 'src/components/custom-tabs';
 import CustomizableTable from 'src/components/customizabaleTable';
 
 import { useAnnouncementTable } from '../hooks/useAnnouncementTable';
@@ -12,6 +13,8 @@ import type { ISchoolWiseAnnouncementTableProps } from '../type';
 const AnnouncementTable: React.FC<ISchoolWiseAnnouncementTableProps> = ({
   data,
   isLoading,
+  error,
+  onRetry,
   setOpen,
   onEdit,
   onDelete,
@@ -19,7 +22,7 @@ const AnnouncementTable: React.FC<ISchoolWiseAnnouncementTableProps> = ({
   onView,
   onPublish,
 }) => {
-  const { tabs, TABS, tableData, getColumns }: any = useAnnouncementTable({
+  const { tabs, TABS, tableData, getColumns } = useAnnouncementTable({
     data,
     onRemove,
     onEdit,
@@ -29,73 +32,55 @@ const AnnouncementTable: React.FC<ISchoolWiseAnnouncementTableProps> = ({
   });
 
   return (
-    <>
-      {/* Tabs */}
-      <Paper
+    <Stack spacing={1.5} sx={{ flex: 1, minHeight: 0 }}>
+      <CustomTabs
+        aria-label="Announcement status"
+        variant="scrollable"
+        density="compact"
+        guardUnsavedChanges={false}
+        value={tabs.value}
+        onChange={tabs.onChange}
         sx={{
-          mt: '4px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          p: 2,
-          height: 50,
+          borderRadius: 1.5,
+          border: 1,
+          borderColor: 'divider',
         }}
-        elevation={2}
       >
-        <Tabs
-          value={tabs.value}
-          onChange={tabs.onChange}
-          sx={{
-            '& .MuiTabs-flexContainer': { gap: 2 },
-            flexGrow: 1,
-            pb: 1,
-          }}
-        >
-          {TABS.map((tab: any) => (
-            <Tab
-              sx={{ fontSize: '12px' }}
-              key={tab.value}
-              label={
-                <Box display="flex" justifyContent="center" gap={1} alignItems="center">
-                  {tab.label}
-                  <Label color={(tab?.color as LabelColor) || 'default'}>{tab.count}</Label>
-                </Box>
-              }
-              value={tab.value}
-            />
-          ))}
-        </Tabs>
-      </Paper>
+        {TABS.map((tab) => (
+          <Tab
+            key={tab.value}
+            label={
+              <Box display="flex" justifyContent="center" gap={1} alignItems="center">
+                {tab.label}
+                <Label color={(tab?.color as LabelColor) || 'default'}>{tab.count}</Label>
+              </Box>
+            }
+            value={tab.value}
+          />
+        ))}
+      </CustomTabs>
 
-      {/* Table */}
       <CustomizableTable
         tableId={`school-wise-announcement-table-${tabs.value}`}
         isLoading={isLoading}
+        error={error}
+        onRetry={onRetry}
         noDataText={
-          <>
-            No school announcement data found
-            <Box
-              onClick={() => {
-                setOpen(true);
-              }}
-              color="primary.main"
-              fontWeight={600}
-              sx={{
-                '&:hover': {
-                  cursor: 'pointer',
-                  color: 'primary.main',
-                  textDecoration: 'underline',
-                },
-              }}
-            >
-              Add Announcement
-            </Box>
-          </>
+          tabs.value === 'All'
+            ? 'No announcements for this academic year'
+            : 'No announcements with this status'
+        }
+        emptyAction={
+          tabs.value === 'All' && (
+            <Button size="small" onClick={() => setOpen(true)}>
+              Add announcement
+            </Button>
+          )
         }
         columns={getColumns(tabs.value)}
         data={tableData || []}
       />
-    </>
+    </Stack>
   );
 };
 
