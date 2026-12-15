@@ -298,6 +298,7 @@ export const admissionCyclesApi = api.injectEndpoints({
       query: (id) => ({ url: `/student/enrollment/admissions/cycles/${id}/impact`, method: 'GET' }),
       transformResponse: (response: ResultEnvelope<AdmissionCycleImpact> | AdmissionCycleImpact) =>
         unwrapResult(response),
+      providesTags: cycleTags,
     }),
     getAdmissionCycleHistory: builder.query<AdmissionCycleHistory[], string>({
       query: (id) => ({

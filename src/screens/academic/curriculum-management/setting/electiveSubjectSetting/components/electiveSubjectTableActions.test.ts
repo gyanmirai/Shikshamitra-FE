@@ -31,6 +31,7 @@ describe('getElectiveSubjectTableActions', () => {
 
     expect(actions.map((action) => action.id)).toEqual(['edit', 'archive', 'delete']);
     expect(actions[1].color).toBeUndefined();
+    expect(actions[2]).toMatchObject({ label: 'Delete', ariaLabel: 'Delete Languages' });
   });
 
   it('returns only restore for an archived elective group', () => {

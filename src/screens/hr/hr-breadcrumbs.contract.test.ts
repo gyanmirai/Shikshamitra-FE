@@ -63,6 +63,7 @@ function trails(file: string, context: Record<string, unknown> = {}): Crumb[][] 
       hrReportPaths,
       ancestors: [],
       heading: 'HR Dashboard',
+      own: false,
       pageTitle: 'Leave Center',
       isSelfMode: false,
       isSelfContext: false,
@@ -217,33 +218,50 @@ describe('HR breadcrumb route contract', () => {
     }
   );
 
-  it.each(['professional-management/page.tsx', 'professional-management/overview/page.tsx'])(
-    'treats %s as the current Performance workspace without a self-link',
-    (page) => {
-      expect(readFileSync(path.join(root, appRoot, page), 'utf8')).toContain(
-        'workspace="overview"'
-      );
-      const links = trails(`${screenRoot}professional-management/index.tsx`, {
-        currentWorkspace: { value: 'overview', label: 'Overview' },
+  it('uses the permission-based landing page as the Performance ancestor', () => {
+    const page = readFileSync(path.join(root, appRoot, 'professional-management/page.tsx'), 'utf8');
+    expect(page).toContain(
+      "from 'src/screens/hr/professional-management/pilot/teacher-pilot-landing'"
+    );
+    expect(page).toContain('export default TeacherPilotLanding');
+  });
+
+  it.each([
+    'overview',
+    'reviews',
+    'cycles',
+    'outcomes',
+    'reports',
+    'settings',
+    'settings/setup',
+    'setup',
+  ])('redirects retired Performance route %s to the active landing page', (route) => {
+    const page = path.join(root, appRoot, 'professional-management', route, 'page.tsx');
+    expect(readFileSync(page, 'utf8')).toContain('redirect(hrPaths.professionalManagement.root)');
+  });
+
+  it.each(['My Work', 'CPD Verification', 'Pilot Setup'])(
+    'keeps Performance Management as the ancestor for %s',
+    (title) => {
+      const links = trails(`${screenRoot}professional-management/pilot/teacher-pilot-ui.tsx`, {
+        title,
       })[0];
-      expect(links).toEqual([{ name: 'Performance Management' }]);
+      expect(links).toEqual([
+        { name: 'Performance Management', href: hrPaths.professionalManagement.root },
+        { name: title },
+      ]);
     }
   );
 
   it.each([
-    ['reviews', 'Reviews'],
-    ['cycles-templates', 'Cycles & Templates'],
-    ['outcomes', 'Outcomes'],
-    ['reports', 'Reports'],
-    ['settings', 'Settings'],
-  ])('keeps a real Performance Management ancestor for %s', (value, label) => {
-    const links = trails(`${screenRoot}professional-management/index.tsx`, {
-      currentWorkspace: { value, label },
-    })[0];
-    expect(links).toEqual([
-      { name: 'Performance Management', href: '/hr/professional-management' },
-      { name: label },
-    ]);
+    [false, 'School CPD', { name: 'Performance Management', href: hrPaths.professionalManagement.root }],
+    [true, 'My training', { name: 'Dashboard', href: '/dashboard' }],
+  ])('follows the owning route hierarchy for %s / %s', (own, heading, ancestor) => {
+    const links = trails(
+      `${screenRoot}professional-management/school-cpd/cpd-workspace.tsx`,
+      { own, heading }
+    )[0];
+    expect(links).toEqual([ancestor, { name: heading }]);
   });
 
   it.each([
@@ -275,21 +293,6 @@ describe('HR breadcrumb route contract', () => {
       { name: 'Payroll Management', href: '/hr/payroll' },
       { name: 'Statutory Schemes', href: '/hr/payroll/setting/statutory-schemes' },
       { name: 'ESIC Policies' },
-    ]);
-  });
-
-  it('links performance setup to its real settings ancestor', () => {
-    const links = trails(`${screenRoot}professional-management/index.tsx`, {
-      currentWorkspace: {
-        value: 'setup-readiness',
-        label: 'Setup & Readiness',
-        parentLabel: 'Settings',
-      },
-    })[0];
-    expect(links).toEqual([
-      { name: 'Performance Management', href: '/hr/professional-management' },
-      { name: 'Settings', href: '/hr/professional-management/settings' },
-      { name: 'Setup & Readiness' },
     ]);
   });
 

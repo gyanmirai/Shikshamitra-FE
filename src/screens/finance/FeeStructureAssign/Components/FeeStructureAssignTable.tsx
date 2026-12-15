@@ -1,13 +1,14 @@
+import { FinanceInsights } from 'src/screens/finance/components/FinanceInsights';
 import type { RootState } from 'src/redux/store';
 import type { CheckboxProps } from '@mui/material/Checkbox';
 import type { IData, IParams } from 'src/components/customizabaleTable/types';
 
+import Link from 'next/link';
 import { useSelector } from 'react-redux';
 import { useState, useEffect } from 'react';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import CustomSelect from 'src/components/custom-select';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -15,8 +16,12 @@ import { financePaths, financePermissions } from 'src/constants/finance-menu';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { Stack, Alert, Paper, Button, Checkbox, Typography } from '@mui/material';
 import { useAssignmentStudentsQuery } from 'src/redux/finance/studentFeeAssignment';
-import { serializeFinanceTableFilters } from 'src/screens/finance/components/financeTableQuery';
+import FinanceClassDivisionFilter from 'src/screens/finance/components/FinanceClassDivisionFilter';
 import FinanceAcademicContextFilter from 'src/screens/finance/components/FinanceAcademicContextFilter';
+import {
+  serializeFinanceTableFilters,
+  unassignedFeeStructureFilter,
+} from 'src/screens/finance/components/financeTableQuery';
 import {
   ALL_CLASS_OPTION,
   ALL_DIVISION_OPTION,
@@ -50,7 +55,8 @@ export default function FeeStructureAssignTable({
   onHistory,
   onBulkAssign,
   feeHeadId,
-}: IFeeStructureTableProps & { feeHeadId?: string }) {
+  unassignedOnly,
+}: IFeeStructureTableProps & { feeHeadId?: string; unassignedOnly?: boolean }) {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const { permissions } = useSelector((state: RootState) => state.auth);
   const canView = hasGrantedPermission(
@@ -93,6 +99,7 @@ export default function FeeStructureAssignTable({
   const scope = JSON.stringify([
     currentYear?.id,
     feeHeadId,
+    unassignedOnly,
     standardId,
     divisionId,
     context.selectedBoard,
@@ -111,7 +118,10 @@ export default function FeeStructureAssignTable({
       boardId: context.selectedBoard,
       educationMediumId: context.selectedMedium,
       search,
-      filters: serializeFinanceTableFilters(filters),
+      filters: serializeFinanceTableFilters([
+        ...filters,
+        ...(unassignedOnly ? [unassignedFeeStructureFilter] : []),
+      ]),
       sortBy: sorts[0]?.column,
       sortOrder: sorts[0]?.direction,
       skipCount: (page - 1) * pageSize,
@@ -142,6 +152,11 @@ export default function FeeStructureAssignTable({
     ...student,
     id: student.enrollmentId,
   }));
+  const assignmentMetrics = [
+    ['Matching students', query.currentData?.totalCount],
+    ['Assigned on this page', query.currentData?.items.filter((student) => student.isFeeStructureAssigned).length],
+    ['Unassigned on this page', query.currentData?.items.filter((student) => !student.isFeeStructureAssigned).length],
+  ] as const;
   const selectionGroup = selected[0] ? assignmentSelectionGroup(selected[0]) : undefined;
   const eligible = rows.filter((row) => {
     const group = assignmentSelectionGroup(row);
@@ -159,6 +174,31 @@ export default function FeeStructureAssignTable({
   );
   return (
     <Stack sx={{ flex: 1, minHeight: 0, gap: 1 }}>
+      {canView && (
+        <FinanceInsights
+          inHeader
+          title="Structure Assignment Insights"
+          description="Matching students reflect the active filters. Assignment coverage is for students on the current page."
+          guidance={!currentYear?.id || !context.isReady ? 'Select an academic year, board and medium to view assignment insights.' : undefined}
+          loading={query.isFetching && !query.currentData}
+          error={query.isError}
+          onRetry={query.refetch}
+          counts={assignmentMetrics}
+          comparison={{ title: 'Assignment Coverage on This Page', counts: assignmentMetrics.slice(1) }}
+        />
+      )}
+      {unassignedOnly && (
+        <Alert
+          severity="info"
+          action={
+            <Button component={Link} size="small" color="inherit" href={financePaths.fees.structureAssign}>
+              Clear filter
+            </Button>
+          }
+        >
+          Showing students without a fee structure
+        </Alert>
+      )}
       {feeHeadId && (
         <Alert
           severity="info"
@@ -181,27 +221,19 @@ export default function FeeStructureAssignTable({
             selectedMedium={context.selectedMedium}
             onBoardChange={context.setSelectedBoard}
             onMediumChange={context.setSelectedMedium}
-            selectSx={{ width: { xs: 'calc(50% - 4px)', sm: 248 }, minWidth: 0 }}
+            isLoading={context.academicOptionsLoading}
+            selectSx={{ width: { xs: 'calc(50% - 4px)', sm: '100%' }, maxWidth: 180 }}
           />
-          <CustomSelect
-            label="Class"
-            formControlProps={{ sx: { width: { xs: 'calc(50% - 4px)', sm: 248 }, minWidth: 0 } }}
-            options={context.classOptions}
-            value={context.selectedStandardId}
-            onChange={(v) => context.setSelectedStandardId(String(v))}
-            labelKey="name"
-            valueKey="id"
-            isLoading={context.classesLoading}
-          />
-          <CustomSelect
-            label="Division"
-            formControlProps={{ sx: { width: { xs: 'calc(50% - 4px)', sm: 248 }, minWidth: 0 } }}
-            options={context.divisionOptions}
-            value={context.selectedDivisionId}
-            onChange={(v) => context.setSelectedDivisionId(String(v))}
-            labelKey="name"
-            valueKey="id"
-            disabled={context.isDivisionDisabled}
+          <FinanceClassDivisionFilter
+            classOptions={context.classOptions}
+            divisionOptions={context.divisionOptions}
+            selectedStandardId={context.selectedStandardId}
+            selectedDivisionId={context.selectedDivisionId}
+            isDivisionDisabled={context.isDivisionDisabled}
+            onClassChange={context.setSelectedStandardId}
+            onDivisionChange={context.setSelectedDivisionId}
+            classesLoading={context.classesLoading}
+            selectSx={{ width: { xs: 'calc(50% - 4px)', sm: '100%' }, maxWidth: 180 }}
           />
         </Stack>
       </Paper>
@@ -547,7 +579,9 @@ export default function FeeStructureAssignTable({
                     actions={[
                       {
                         id: hasAdmissionSelection ? 'edit-admission-selection' : 'assign',
-                        icon: hasAdmissionSelection ? GlobalIcons.edit : 'andrsrxn:plus-circle',
+                        icon: hasAdmissionSelection
+                          ? GlobalIcons.edit
+                          : GlobalIcons.assignFeeStructure,
                         label: hasAdmissionSelection
                           ? 'Edit admission fee selection'
                           : 'Assign fee structure',

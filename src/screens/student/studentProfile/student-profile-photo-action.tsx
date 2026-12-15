@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { Button } from '@mui/material';
 import { Iconify } from 'src/components/iconify';
-import { useGetStudentRecordPhotoQuery } from 'src/redux/student/records/student-record-photo-api';
 
 import { StudentRecordPhotoDialog } from '../records/student-record-photo-dialog';
 
-export function StudentProfilePhotoAction({ studentId }: { studentId: string }) {
+export function StudentProfilePhotoAction({
+  studentId,
+  hasPhoto,
+}: {
+  studentId: string;
+  hasPhoto?: boolean;
+}) {
   const [open, setOpen] = useState(false);
-  const photo = useGetStudentRecordPhotoQuery(studentId);
-  const missing = photo.error && 'status' in photo.error && photo.error.status === 404;
-  const hasPhoto = !photo.isError && Boolean(photo.currentData?.size);
-  const label = hasPhoto ? 'Replace photo' : missing ? 'Upload photo' : 'Manage photo';
-  const title = hasPhoto ? 'Replace Photo' : missing ? 'Upload Photo' : 'Manage Photo';
+  const action = hasPhoto === undefined ? 'Manage' : hasPhoto ? 'Replace' : 'Upload';
   return (
     <>
       <Button
@@ -21,12 +22,12 @@ export function StudentProfilePhotoAction({ studentId }: { studentId: string }) 
         startIcon={<Iconify icon="mdi:camera-outline" />}
         onClick={() => setOpen(true)}
       >
-        {label}
+        {action} photo
       </Button>
       {open && (
         <StudentRecordPhotoDialog
           studentId={studentId}
-          title={title}
+          title={`${action} Photo`}
           onClose={() => setOpen(false)}
         />
       )}

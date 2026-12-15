@@ -7,6 +7,7 @@ import type {
 export const detail = {
   id: 'request',
   concessionRequestId: 'request',
+  requesterId: 'finance-user',
   concurrencyStamp: 'opened-stamp',
   status: 6,
   boardId: 'board',

@@ -23,6 +23,9 @@ const document = (id: string, revision = 2) => ({
   paidAt: null,
   paymentReference: null,
 });
+const schoolRegisterLayout = { columns: ['pf', 'pt', 'status'], concurrencyStamp: 'school-1' };
+let personalRegisterLayout: typeof schoolRegisterLayout | null = null;
+
 export default defineConfig({
   root: here,
   publicDir: `${repo}/public`,
@@ -49,6 +52,21 @@ export default defineConfig({
           if (!req.url?.startsWith('/api/')) return next();
           const url = new URL(req.url, 'http://127.0.0.1');
           res.setHeader('Content-Type', 'application/json');
+          if (url.pathname.endsWith('/payroll/register-layouts'))
+            return res.end(
+              JSON.stringify({
+                school: schoolRegisterLayout,
+                personal: personalRegisterLayout,
+                canManageSchool: true,
+              })
+            );
+          if (url.pathname.endsWith('/payroll/register-layouts/personal') && req.method === 'PUT') {
+            const chunks = [];
+            for await (const chunk of req) chunks.push(Buffer.from(chunk));
+            const input = JSON.parse(Buffer.concat(chunks).toString());
+            personalRegisterLayout = { columns: input.columns, concurrencyStamp: 'personal-1' };
+            return res.end(JSON.stringify(personalRegisterLayout));
+          }
           if (
             url.pathname.endsWith('/reports/preview') ||
             url.pathname.endsWith('/hr/table-query')
@@ -60,7 +78,7 @@ export default defineConfig({
             const search = body.criteria?.search?.trim().toLowerCase();
             const filters = request.filters;
             const isRegister = request.dataSource === 'payroll_register';
-            const columns = [
+            const fieldDefinitions = [
               ['month', 'Month'],
               ['employeeCode', 'Staff code'],
               ['employeeName', 'Staff name'],
@@ -70,9 +88,12 @@ export default defineConfig({
               ['pf', 'PF'],
               ['pt', 'PT'],
               ['status', 'Document status'],
-            ]
-              .filter(([id]) => request.columns.includes(id) || id === 'pf' || id === 'pt')
-              .map(([id, label]) => ({ id, label }));
+            ];
+            const byId = new Map(fieldDefinitions);
+            const ids = [...new Set<string>([...request.columns, 'pf', 'pt'])];
+            const columns = ids
+              .filter((id) => byId.has(id))
+              .map((id) => ({ id, label: byId.get(id) }));
             const months = isRegister
               ? [filters.month, filters.month]
               : ['2026-10', '2026-09', '2026-08', '2026-07', '2026-06', '2026-05'].filter(
@@ -114,7 +135,7 @@ export default defineConfig({
                 pageSize: request.pageSize,
                 normalizedFilters: filters,
                 totalsLabel: isRegister && !search ? 'Payroll totals' : 'Displayed Row Totals',
-                queryWarnings: isRegister ? ['2 of 2 staff finalized.'] : [],
+                queryWarnings: isRegister ? ['2 of 2 staff finalized across the school.'] : [],
                 totals: {
                   totalEarnings: sum('totalEarnings'),
                   totalDeduction: sum('totalDeduction'),

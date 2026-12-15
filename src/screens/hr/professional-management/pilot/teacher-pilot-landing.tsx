@@ -7,24 +7,30 @@ import { useSelector } from 'react-redux';
 import { useRouter } from 'src/routes/hooks';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { SplashScreen } from 'src/components/loading-screen';
-import { hrPaths, hrPilotPermissions, teacherPilotCpdPermissions, teacherPilotWorkPermissions } from 'src/constants/hr-menus';
+import {
+  hrPaths,
+  hrPilotPermissions,
+  schoolCpdPermissions,
+  teacherPilotCpdPermissions,
+  teacherPilotWorkPermissions,
+} from 'src/constants/hr-menus';
+
+const routes = hrPaths.professionalManagement;
+const destinations = [
+  { href: routes.myWork, grants: teacherPilotWorkPermissions },
+  { href: routes.cpdVerification, grants: teacherPilotCpdPermissions },
+  { href: routes.pilotSetup, grants: hrPilotPermissions.manageCohort },
+  { href: routes.schoolCpd, grants: schoolCpdPermissions },
+];
 
 export default function TeacherPilotLanding() {
   const router = useRouter();
   const permissions = useSelector((state: RootState) => state.auth.permissions);
-  const routes = hrPaths.professionalManagement;
-  const destination = hasGrantedPermission(permissions, teacherPilotWorkPermissions)
-    ? routes.myWork
-    : hasGrantedPermission(permissions, teacherPilotCpdPermissions)
-      ? routes.cpdVerification
-      : routes.pilotSetup;
-  const hasAccess = hasGrantedPermission(permissions, [
-    ...teacherPilotWorkPermissions, ...teacherPilotCpdPermissions, hrPilotPermissions.manageCohort,
-  ]);
+  const destination = destinations.find(({ grants }) => hasGrantedPermission(permissions, grants))?.href;
 
   useEffect(() => {
-    if (hasAccess) router.replace(destination);
-  }, [destination, hasAccess, router]);
+    if (destination) router.replace(destination);
+  }, [destination, router]);
 
   return <SplashScreen />;
 }

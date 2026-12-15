@@ -7,13 +7,12 @@ import ThreeDotsActions from 'src/components/three-dots-actions';
 import type { TenantRecord } from './types';
 
 export function basicInformationColumns(
-  onEdit: (record: TenantRecord) => void,
+  onEdit: ((record: TenantRecord) => void) | undefined,
   onViewAsset: (images: string[]) => void
 ): IColumn[] {
   const assets = [
     { label: 'Institute Logo', id: 'extraProperties.Logo' },
     { label: 'Institute Banner', id: 'extraProperties.Banner' },
-    { label: 'Principle Sign', id: 'extraProperties.PrincipleSign' },
   ].map((column): IColumn => ({
     ...column,
     render: (value: unknown) => {
@@ -49,13 +48,14 @@ export function basicInformationColumns(
       sticky: true,
       isSort: false,
       isFilter: false,
-      render: (_value, row) => (
-        <ThreeDotsActions
-          showEditIcon
-          handleEditClick={() => onEdit(row as TenantRecord)}
-          showThreeDots={false}
-        />
-      ),
+      render: (_value, row) =>
+        onEdit && (
+          <ThreeDotsActions
+            showEditIcon
+            handleEditClick={() => onEdit(row as TenantRecord)}
+            showThreeDots={false}
+          />
+        ),
     },
   ];
 }

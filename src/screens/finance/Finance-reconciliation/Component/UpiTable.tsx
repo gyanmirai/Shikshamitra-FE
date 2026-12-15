@@ -190,7 +190,7 @@ const UpiTable = ({
         filterType: 'string',
         render: (value, row) => (
           <Typography variant="caption" fontSize="13px">
-            {row.instrumentDetails?.upiTransactionId || '-'}
+            {row.instrumentDetails?.upiTransactionId || row.instrumentDetails?.transactionId || '-'}
           </Typography>
         ),
       },

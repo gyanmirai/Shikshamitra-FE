@@ -14,6 +14,7 @@ import { unwrapAdmissionFeeSelection } from './admission-fee-selection-types';
 import type {
   CollectAdmissionFeeInput,
   AdmissionVariableFeeHead,
+  AdmissionCollectionReceipt,
   AdmissionFeeCollectionSummary,
   AdmissionAssignmentConfiguration,
 } from './admission-fee-collection-types';
@@ -50,6 +51,23 @@ export const admissionFeeCollectionApi = financeModuleApi.injectEndpoints({
       }),
       transformResponse: unwrapAdmissionFeeSelection<AdmissionFeeCollectionSummary>,
       providesTags: (_, __, applicationId) => collectionTags(applicationId),
+    }),
+    getAdmissionFeeReceiptPage: builder.query<
+      { items: AdmissionCollectionReceipt[]; totalCount: number },
+      { applicationId: string; skipCount: number; maxResultCount: number }
+    >({
+      query: ({ applicationId, ...params }) => ({
+        url: `${admissionFeeCollectionUrl(applicationId)}/receipts`,
+        params,
+      }),
+      transformResponse: unwrapAdmissionFeeSelection<{
+        items: AdmissionCollectionReceipt[];
+        totalCount: number;
+      }>,
+      providesTags: (_, __, { applicationId }) => [
+        ...collectionTags(applicationId),
+        receiptType.receipt,
+      ],
     }),
     prepareAdmissionFeeCollection: builder.mutation<
       AdmissionFeeCollectionSummary,
@@ -96,6 +114,7 @@ export const admissionFeeCollectionApi = financeModuleApi.injectEndpoints({
 
 export const {
   useGetAdmissionFeeCollectionSummaryQuery,
+  useGetAdmissionFeeReceiptPageQuery,
   usePrepareAdmissionFeeCollectionMutation,
   useGetAdmissionFeeCollectFormQuery,
   useCollectAdmissionFeeMutation,

@@ -32,6 +32,15 @@ const roles = [
   { id: 'role-student', name: 'sTuDeNt' },
   { id: 'role-admin', name: 'Admin', extraProperties: { color: '#FF5630' } },
 ];
+const academicYear = { id: 'fixture-year', name: '2026-2027' };
+const boards = ['CBSE', 'State Board'].map((name, index) => ({
+  id: `board-${index + 1}`,
+  name,
+  academicYearId: academicYear.id,
+  educationMediums: [],
+}));
+const manualScopes = new Map<string, { revision: number; scopes: unknown[] }>();
+
 let fail = false;
 let empty = false;
 export default defineConfig({
@@ -76,7 +85,40 @@ export default defineConfig({
           if (url.pathname === '/api/auth/session') return send(null);
           if (url.pathname === '/api/identity/users/assignable-roles')
             return send({ items: roles });
+          if (url.pathname === '/api/app/academic-year') return send({ items: [academicYear] });
+          if (url.pathname === '/api/app/education-board/hierarchy') return send({ items: boards });
+          if (url.pathname === '/api/app/user-scope/manual-academic-scope') {
+            if (request.method === 'GET') {
+              const userId = url.searchParams.get('userId') ?? '';
+              const current = manualScopes.get(userId) ?? { revision: 0, scopes: [] };
+              return send({
+                scopes: current.scopes,
+                revision: String(current.revision).padStart(64, '0'),
+              });
+            }
+            if (request.method === 'PUT') {
+              let body = '';
+              request.on('data', (data) => {
+                body += data;
+              });
+              request.on('end', () => {
+                const {
+                  userIds: [userId],
+                  expectedRevision,
+                  scopes,
+                } = JSON.parse(body);
+                const current = manualScopes.get(userId) ?? { revision: 0, scopes: [] };
+                if (expectedRevision !== String(current.revision).padStart(64, '0')) {
+                  return send({ error: { code: 'UserScope:ManualAcademicScopeChanged' } }, 409);
+                }
+                manualScopes.set(userId, { revision: current.revision + 1, scopes });
+                return send({});
+              });
+              return;
+            }
+          }
           if (url.pathname === '/fixture/reset') {
+            manualScopes.clear();
             fail = false;
             empty = false;
             return send({ ok: true });

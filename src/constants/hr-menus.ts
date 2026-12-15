@@ -82,6 +82,7 @@ export const hrPaths = {
     myWork: '/hr/professional-management/my-work',
     pilotSetup: '/hr/professional-management/pilot-setup',
     cpdVerification: '/hr/professional-management/cpd-verification',
+    schoolCpd: '/hr/professional-management/school-cpd',
     overview: '/hr/professional-management/overview',
     reviews: '/hr/professional-management/reviews',
     cycles: '/hr/professional-management/cycles',
@@ -104,6 +105,8 @@ export const hrPilotPermissions = {
   cpdSelf: 'HR.PerformanceManagement.Pilot.CpdSelf',
   cpdVerify: 'HR.PerformanceManagement.Pilot.CpdVerify',
   cpdWorksheetView: 'HR.PerformanceManagement.Pilot.CpdWorksheetView',
+  cpdSetup: 'HR.PerformanceManagement.Pilot.CpdSetup',
+  cpdRecord: 'HR.PerformanceManagement.Pilot.CpdRecord',
 };
 
 export const teacherPilotWorkPermissions = [
@@ -112,6 +115,7 @@ export const teacherPilotWorkPermissions = [
   hrPilotPermissions.cpdSelf,
 ];
 export const teacherPilotCpdPermissions = [hrPilotPermissions.cpdVerify, hrPilotPermissions.cpdWorksheetView];
+export const schoolCpdPermissions = [...teacherPilotCpdPermissions, hrPilotPermissions.cpdSetup, hrPilotPermissions.cpdRecord];
 export const teacherPilotPermissions = Object.values(hrPilotPermissions);
 export const hrPermissions = {
   root: `${defaultModulePermissionName}HR`,
@@ -596,6 +600,13 @@ const hrModule = () => ({
           icon: menuIconView('mdi:briefcase-outline'),
           permissionChildren: [{ title: 'Teacher Development', permissionName: teacherPilotPermissions }],
           children: [
+            {
+              title: 'School CPD',
+              path: hrPaths.professionalManagement.schoolCpd,
+              _action: 'school-cpd',
+              permissionName: schoolCpdPermissions,
+              icon: menuIconView('mdi:certificate-outline'),
+            },
             {
               title: 'My Work',
               path: hrPaths.professionalManagement.myWork,

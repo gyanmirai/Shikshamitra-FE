@@ -1,6 +1,10 @@
 import dayjs from 'dayjs';
 
-import { getCoverageStatus, getChapterProgress } from '../syllabusPlanningData';
+import {
+  getCoverageStatus,
+  getChapterProgress,
+  publishStatusOptions,
+} from '../syllabusPlanningData';
 
 import type { IChapter } from '../type';
 
@@ -21,7 +25,11 @@ export function buildChapterTableRows(data: IChapter[]) {
     assessmentStatus: chapter.assessmentStatus || 'Not Mapped',
     progressPercentage: getChapterProgress(chapter),
     coverageStatus: getCoverageStatus(chapter),
-    publishStatus: chapter.publishStatus || 'Draft',
+    publishStatus:
+      publishStatusOptions.find(
+        (status) => status.toLowerCase() === chapter.publishStatus?.trim().toLowerCase()
+      ) ??
+      (chapter.publishStatus?.trim() || 'Draft'),
     descriptionHtml: chapter.description || '',
     description: chapter.description ? chapter.description.replace(/<[^>]*>/g, '') : '',
   }));

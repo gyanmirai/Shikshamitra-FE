@@ -16,6 +16,7 @@ export type StudentRecordProfile = {
   status: number;
   dateOfBirth: string | null;
   gender: number | null;
+  hasPhoto?: boolean;
   academicYearId?: string | null;
   admissionOnboarding?: {
     applicationId: string;
@@ -30,7 +31,6 @@ export type StudentRecordProfile = {
   }[];
   recordsAccess?: 'Full' | 'Summary';
   entrySource?: 'ActivatedOnboarding' | 'CompletedOnboarding' | 'LegacyOverride' | 'Provisioning';
-  placementEditable?: boolean;
   maskedFields?: string[];
   enrollmentHistory?: {
     id: string;

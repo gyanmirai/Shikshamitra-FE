@@ -1,16 +1,16 @@
 'use client';
 
+import { ConcessionRequestStatusEnum } from 'src/redux/finance/ConcessionManagement/types';
 import type { RootState } from 'src/redux/store';
+import type { ConcessionApplication } from 'src/redux/finance/ConcessionManagement/types';
 
 import { useState } from 'react';
 import { Add } from '@mui/icons-material';
 import { Iconify } from 'src/components/iconify';
+import { Box, Card, Button } from '@mui/material';
 import { useBoolean } from 'src/hooks/use-boolean';
-import CustomDialog from 'src/components/customDialog';
 import { useDispatch, useSelector } from 'react-redux';
-import CustomTooltip from 'src/components/custom-tooltip';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { Box, Card, Button, Typography } from '@mui/material';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { FormBusyRegion } from 'src/components/form-busy-region';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
@@ -35,24 +35,22 @@ const Concession = () => {
   // Boolean state to control the visibility of add concession request modal/form
   const addConcessionRequest = useBoolean();
   const [requestBusy, setRequestBusy] = useState(false);
+  const [initialTab, setInitialTab] = useState<'pending' | 'approved'>('pending');
   const viewConcessionRequest = useBoolean();
   const onViewAllConcession = useBoolean();
   const academicFilters = useFinanceAcademicFilters();
 
   const [selectedConcession, setSelectedConcession] = useState<IStudentInfo | null>(null);
 
-  const onConfirmDialg = useBoolean();
+  const [rejectionRequest, setRejectionRequest] = useState<ConcessionApplication | null>(null);
   const confirmClose = useBoolean();
-  const [selectedMode, setSelectedMode] = useState('');
 
   const completeClose = () => {
     addConcessionRequest.onFalse();
     viewConcessionRequest.onFalse();
     setSelectedConcession(null);
     dispatch(setIsChanges(false));
-    onConfirmDialg.onFalse();
     confirmClose.onFalse();
-    setSelectedMode('');
   };
 
   const handleClose = (_e?: unknown, isSubmit?: boolean) => {
@@ -134,6 +132,7 @@ const Concession = () => {
       {/* Show table only when no dialog is open */}
       {!addConcessionRequest.value && !viewConcessionRequest.value && (
         <StudentConcessionTable
+          initialTab={initialTab}
           primaryAction={
             canAdd ? (
               <Button
@@ -143,7 +142,7 @@ const Concession = () => {
                 variant="contained"
                 sx={{ px: 4 }}
               >
-                Concession Request
+                Add Concession Request
               </Button>
             ) : undefined
           }
@@ -159,11 +158,7 @@ const Concession = () => {
             setSelectedConcession(data);
             onViewAllConcession.onTrue();
           }}
-          onReject={(data) => {
-            onConfirmDialg.onTrue();
-            setSelectedMode('Reject');
-            setSelectedConcession(data);
-          }}
+          onReject={setRejectionRequest}
           onAddConcession={() => {
             setSelectedConcession(null);
             addConcessionRequest.onTrue();
@@ -184,6 +179,9 @@ const Concession = () => {
             onBusyChange={setRequestBusy}
             open={addConcessionRequest.value}
             onClose={handleClose}
+            onSaved={(status) => setInitialTab(
+              status === ConcessionRequestStatusEnum.APPROVED ? 'approved' : 'pending'
+            )}
             student={selectedConcession as IStudentInfo}
             editData={selectedConcession as any}
             defaultBoardId={academicFilters.selectedBoard}
@@ -206,13 +204,13 @@ const Concession = () => {
       {viewConcessionRequest.value && (
         <ViewConcessionRequest
           student={selectedConcessionForView}
-          renderHeader={(isApprovalOpen) => (
+          renderHeader={() => (
             <CustomBreadcrumbs
               description="View and manage student concession requests."
               heading="View Concession"
               links={[
                 { name: 'Finance', href: financePaths.dashboard },
-                { name: 'Fees', href: financePaths.concession },
+                { name: 'Fees' },
                 {
                   name: 'Concessions',
                   href: financePaths.concession,
@@ -223,7 +221,7 @@ const Concession = () => {
                 },
                 { name: 'View Concession' },
               ]}
-              isBack={!isApprovalOpen}
+              isBack
               onBack={() => handleClose(null, false)}
             />
           )}
@@ -245,36 +243,13 @@ const Concession = () => {
         />
       )}
 
-      {/* Rejection reason dialog. Approval always uses the fee-head allocation review. */}
-      <CustomDialog
-        open={onConfirmDialg.value}
-        title={
-          <Box display="flex" flexDirection="row" gap={0.75} alignItems="center">
-            <Typography variant="h5">Reject Concession</Typography>
-            <CustomTooltip
-              subtleShadow
-              arrow
-              placement="right"
-              sx={{ textAlign: 'justify' }}
-              title="Reject the student's concession request"
-            >
-              <Iconify icon="lucide:info" sx={{ cursor: 'pointer' }} color="info.main" />
-            </CustomTooltip>
-          </Box>
-        }
-        handleClose={() => {
-          onConfirmDialg.onFalse();
-          setSelectedMode('');
-          setSelectedConcession(null);
-        }}
-        maxWidth="xs"
-      >
+      {rejectionRequest && (
         <ReasonApprovalForm
-          onClose={handleClose}
-          mode={selectedMode}
-          selectedConcession={selectedConcession}
+          asDialog
+          onClose={() => setRejectionRequest(null)}
+          selectedConcession={rejectionRequest}
         />
-      </CustomDialog>
+      )}
       <ConfirmDialog
         open={confirmClose.value}
         onClose={confirmClose.onFalse}

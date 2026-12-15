@@ -1,5 +1,6 @@
 'use client';
 
+import { FinanceInsights } from 'src/screens/finance/components/FinanceInsights';
 import type { RootState } from 'src/redux/store';
 import type { IColumn, IParams } from 'src/components/customizabaleTable/types';
 import type { AccountsActivityRow, AccountsActivityQuery } from 'src/redux/finance/accountsActivityApi';
@@ -57,6 +58,14 @@ export default function AccountsRegister({ direction }: { direction: 'income' | 
               : 'View paid school expenses, completed student refunds, and returned payments.'
           }
           heading={heading}
+          action={canView && (
+            <FinanceInsights
+              title={direction === 'income' ? 'Income Insights' : 'Expense Insights'}
+              description="Register activity within the selected academic year."
+              showDescriptionInBody={false}
+              guidance="Select an academic year to view register insights."
+            />
+          )}
 
           links={[
             { name: 'Finance', href: financePaths.dashboard },
@@ -143,7 +152,7 @@ function RegisterContent({
     month: month === 'all' ? undefined : Number(month.slice(5)),
     year: month === 'all' ? undefined : Number(month.slice(0, 4)),
     categoryId: category === 'all' ? undefined : category,
-    paymentMethod: income || paymentMethod === 'all' ? undefined : paymentMethod,
+    paymentMethod: paymentMethod === 'all' ? undefined : paymentMethod,
     search: search || undefined,
     filters: serializeFinanceTableFilters(columnFilters),
     sortBy: sorts[0]?.column,
@@ -155,6 +164,11 @@ function RegisterContent({
     skip: months.length === 0,
     refetchOnMountOrArgChange: 60,
   });
+  const sources = new Map<string, number>();
+  for (const entry of query.currentData?.items ?? []) {
+    sources.set(entry.source, (sources.get(entry.source) ?? 0) + 1);
+  }
+  const registerMetrics = [['Matching entries', query.currentData?.totalCount] as const, ...sources];
   const categories = query.data?.categories ?? [];
   const categoryLabel = categories.find((item) => item.id === category)?.label;
   const exportExpenses = useExpenseRegisterExport(
@@ -310,7 +324,7 @@ function RegisterContent({
             startIcon={<Iconify icon={GlobalIcons.addIcon} />}
             onClick={add.onTrue}
           >
-            {income ? 'Income' : 'Expense'}
+            {income ? 'Add Income' : 'Add Expense'}
           </Button>
         )
       )}
@@ -341,15 +355,28 @@ function RegisterContent({
             { name: income ? 'Incomes' : 'Expenses' },
           ]}
           action={
-            returnTo ? (
-              <Button
-                size="small"
-                startIcon={<Iconify icon={GlobalIcons.retrunIcon} />}
-                onClick={() => router.push(returnTo)}
-              >
-                Back to bank account
-              </Button>
-            ) : undefined
+            <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
+              <FinanceInsights
+                title={income ? 'Income Insights' : 'Expense Insights'}
+                description="Matching entries reflect the active filters. The source breakdown covers the current table page."
+                showDescriptionInBody={false}
+                guidance={months.length === 0 ? 'This academic year needs valid start and end dates.' : undefined}
+                loading={query.isFetching && !query.currentData}
+                error={query.isError}
+                onRetry={query.refetch}
+                counts={registerMetrics}
+                comparison={{ title: 'Sources on This Page', counts: registerMetrics.slice(1) }}
+              />
+              {returnTo && (
+                <Button
+                  size="small"
+                  startIcon={<Iconify icon={GlobalIcons.retrunIcon} />}
+                  onClick={() => router.push(returnTo)}
+                >
+                  Back to bank account
+                </Button>
+              )}
+            </Stack>
           }
         />
         {months.length === 0 && (
@@ -395,19 +422,17 @@ function RegisterContent({
               }}
             />
           </Box>
-          {!income && (
-            <Box sx={{ width: { xs: '100%', sm: 260 } }}>
-              <CustomSelect
-                label="Payment method"
-                value={paymentMethod}
-                options={paymentMethodOptions}
-                onChange={(value) => {
-                  setPaymentMethod(value === 'all' ? 'all' : (Number(value) as PaymentMethod));
-                  setPage(1);
-                }}
-              />
-            </Box>
-          )}
+          <Box sx={{ width: { xs: '100%', sm: 260 } }}>
+            <CustomSelect
+              label="Payment method"
+              value={paymentMethod}
+              options={paymentMethodOptions}
+              onChange={(value) => {
+                setPaymentMethod(value === 'all' ? 'all' : (Number(value) as PaymentMethod));
+                setPage(1);
+              }}
+            />
+          </Box>
           {canAdd && (
             <Box sx={{ display: 'flex', justifyContent: 'flex-end', ml: 'auto' }}>
               <Button
@@ -420,7 +445,7 @@ function RegisterContent({
                 onClick={add.onTrue}
                 sx={{ px: 4 }}
               >
-                {income ? 'Income' : 'Expense'}
+                {income ? 'Add Income' : 'Add Expense'}
               </Button>
             </Box>
           )}
@@ -445,7 +470,7 @@ function RegisterContent({
             wrapperProps={{ sx: { height: 1, minHeight: 0 } }}
             tableContainerProps={{ sx: { height: 1, minHeight: 0 } }}
             tableId={`accounts-${direction}-register`}
-            exportLabel={income ? 'Export current page' : 'Export'}
+            exportLabel="Export"
             exportScope={income ? 'loaded' : 'all'}
             onExport={income ? undefined : exportExpenses}
             exportDisabled={!income && (query.isError || !query.currentData?.totalCount)}

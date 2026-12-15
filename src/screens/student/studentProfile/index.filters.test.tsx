@@ -57,7 +57,7 @@ vi.mock('src/screens/student/records/student-directory', () => ({
       <h1>Student List</h1>
       {rowActions?.(state.student).map((action: any) =>
         action.href ? (
-          <a key={action.id} href={action.href}>
+          <a key={action.id} href={action.href} aria-label={action.ariaLabel}>
             {action.label}
           </a>
         ) : (
@@ -193,11 +193,7 @@ it('orders edit and attendance shortcuts before governed status changes without 
   const actions = Array.from(document.querySelectorAll('a, button'))
     .map((element) => element.textContent)
     .filter(Boolean);
-  expect(actions).toEqual([
-    'Edit Details for Riya Shah',
-    'Attendance History for Riya Shah',
-    'School Exit',
-  ]);
+  expect(actions).toEqual(['Edit Details', 'Attendance History', 'School Exit']);
   const edit = new URL(
     screen.getByRole('link', { name: 'Edit Details for Riya Shah' }).getAttribute('href')!,
     'http://localhost'

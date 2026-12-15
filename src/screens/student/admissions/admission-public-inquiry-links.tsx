@@ -2,6 +2,7 @@
 
 import type { Dayjs } from 'dayjs';
 import type { IColumn, IParams } from 'src/components/customizabaleTable/types';
+import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots-actions';
 import type { AdmissionPublicInquiryLink } from 'src/redux/student/admissions/admission-intake-profiles-api';
 
 import dayjs from 'dayjs';
@@ -56,11 +57,13 @@ import {
   useGetAdmissionPublicInquiryLinkCopyTokenMutation,
 } from 'src/redux/student/admissions/admission-intake-profiles-api';
 
+import { InquiryLinkQrCode } from './inquiry-link-qr-code';
 import { AdmissionTableText } from './admission-table-text';
 import { AdmissionQueryError } from './admission-query-error';
 import { AdmissionIntakeNotice } from './admission-intake-notice';
 import { useAdmissionCloseGuard } from './use-admission-close-guard';
 import { ADMISSION_DATE_TIME_FORMAT } from './admission-date-formats';
+import { AdmissionSettingsDeleteDialog } from './admission-settings-delete-dialog';
 import { INQUIRY_SOURCE_OPTIONS } from './inquiry-management/admission-inquiry-list-options';
 
 const publicSources = INQUIRY_SOURCE_OPTIONS.filter((item) =>
@@ -96,6 +99,43 @@ const drawerScrollSlots = {
 } as const;
 
 const nextExpiryMinute = () => dayjs().add(1, 'minute').startOf('minute');
+
+const publicInquiryAddress = (token: string) =>
+  new URL(`/admission-inquiry/${  encodeURIComponent(token)}`, window.location.origin).href;
+
+async function copyInquiryAddress(address: string) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(address);
+      return true;
+    }
+  } catch {
+    // Embedded or restricted browsers may still support copying a selected input.
+  }
+
+  if (!document.execCommand) return false;
+  const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const input = document.createElement('textarea');
+  input.value = address;
+  input.readOnly = true;
+  input.tabIndex = -1;
+  input.setAttribute('aria-hidden', 'true');
+  input.style.position = 'fixed';
+  input.style.opacity = '0';
+  (focused?.closest('[role="dialog"]') ?? document.body).appendChild(input);
+  try {
+    input.focus({ preventScroll: true });
+    input.select();
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    input.remove();
+    focused?.focus({ preventScroll: true });
+  }
+}
+
+type ShareAddress = { id: string; stamp: string; address: string; copyFailed?: boolean };
 
 type LinkRow = AdmissionPublicInquiryLink & {
   sourceDisplay: string;
@@ -161,11 +201,13 @@ function LinkDetailFacts({ fields }: { fields: { label: string; value: string | 
 
 export function AdmissionPublicInquiryLinks({
   canEdit,
+  canDelete = false,
   createOpen,
   onCreateClose,
   initialSetupId,
 }: {
   canEdit: boolean;
+  canDelete?: boolean;
   createOpen: boolean;
   onCreateClose: () => void;
   initialSetupId?: string | null;
@@ -195,12 +237,16 @@ export function AdmissionPublicInquiryLinks({
     { skip: !createOpen && !needsFormLabels }
   );
   const [revokeTarget, setRevokeTarget] = useState<AdmissionPublicInquiryLink | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
   const [regenerateTarget, setRegenerateTarget] = useState<LinkRow | null>(null);
   const [renameTarget, setRenameTarget] = useState<AdmissionPublicInquiryLink | null>(null);
   const [renameError, setRenameError] = useState('');
   const [rejectedName, setRejectedName] = useState<string | null>(null);
   const [expiryMinimum, setExpiryMinimum] = useState<Dayjs | null>(null);
   const [viewLinkId, setViewLinkId] = useState<string | null>(null);
+  const detailsLinkId = useRef<string | null>(null);
+  const [shareAddress, setShareAddress] = useState<ShareAddress | null>(null);
+  const [addressError, setAddressError] = useState('');
   const [optionalOpen, setOptionalOpen] = useState(true);
   const [formMenuOpen, setFormMenuOpen] = useState(false);
   const [createdLinks, setCreatedLinks] = useState<Record<string, AdmissionPublicInquiryLink>>({});
@@ -238,7 +284,7 @@ export function AdmissionPublicInquiryLinks({
           );
           return;
         }
-        const { token: _token, ...result } = await create({
+        const { token, ...result } = await create({
           admissionCycleId: values.cycleId,
           counsellorAssignmentProfileId: null,
           inquiryFormDefinitionId: values.formId,
@@ -249,7 +295,16 @@ export function AdmissionPublicInquiryLinks({
         }).unwrap();
         setCreatedLinks((current) => ({ ...current, [result.id]: result }));
         setCreatedTableContext({ page: 0, searchTerm: '', filters: [], sorts: [] });
-        closeAfterExit(resetAndClose);
+        closeAfterExit(() => {
+          resetAndClose();
+          if (token) {
+            selectLinkDetails(result.id, {
+              id: result.id,
+              stamp: result.concurrencyStamp,
+              address: publicInquiryAddress(token),
+            });
+          }
+        });
         shikshaMitraToast.success({ message: 'Inquiry link created.' });
       } catch (problem) {
         const parsed = parseApiProblemDetail(problem);
@@ -338,8 +393,7 @@ export function AdmissionPublicInquiryLinks({
   const renameNameError = renameEditor.touched.name ? renameEditor.errors.name : undefined;
 
   useStudentSetupFormState({
-    dirty:
-      createOpen || Boolean(revokeTarget) || Boolean(renameTarget) || Boolean(regenerateTarget),
+    dirty: createOpen || Boolean(revokeTarget || renameTarget || regenerateTarget || deleteId),
     busy: createState.isLoading || revokeState.isLoading || renameBusy || regenerateState.isLoading,
   });
 
@@ -407,44 +461,66 @@ export function AdmissionPublicInquiryLinks({
     }
   };
 
-  const copyLink = async (link: LinkRow) => {
+  const selectLinkDetails = (id: string | null, address?: ShareAddress) => {
+    detailsLinkId.current = id;
+    setViewLinkId(id);
+    setShareAddress(address ?? null);
+    setAddressError('');
+  };
+
+  const linkNeedsRegeneration = (link: LinkRow) =>
+    !link.canCopy || unreadableLinkStamps[link.id] === link.concurrencyStamp;
+
+  const shareLink = async (
+    link: LinkRow,
+    intent: 'show' | 'row-copy' | 'detail-copy',
+    loaded?: ShareAddress
+  ) => {
     if (!canEdit || link.status !== 'Active' || linkActionInFlight.current) return;
     linkActionInFlight.current = true;
     setCopyingLinkId(link.id);
+    if (intent !== 'row-copy') setAddressError('');
     try {
-      let token: string;
-      try {
-        ({ token } = await getCopyToken(link.id).unwrap());
-      } catch (problem) {
-        const { errorCode } = parseApiProblemDetail(problem);
-        if (errorCode === copyTokenUnavailableCode) {
-          setUnreadableLinkStamps((current) => ({ ...current, [link.id]: link.concurrencyStamp }));
-          setRegenerateTarget(link);
-        } else {
-          shikshaMitraToast.error({
-            message:
-              errorCode === linkUnavailableCode
-                ? 'This inquiry link is no longer active.'
-                : 'Unable to retrieve the inquiry link. Try again.',
-          });
-        }
+      let address = loaded?.address;
+      if (!address) {
+        const { token } = await getCopyToken(link.id).unwrap();
+        address = publicInquiryAddress(token);
+      }
+      const result = { id: link.id, stamp: link.concurrencyStamp, address };
+      if (intent === 'show') {
+        if (detailsLinkId.current === link.id) setShareAddress(result);
         return;
       }
-      const url = new URL(
-        `/admission-inquiry/${encodeURIComponent(token)}`,
-        window.location.origin
-      );
-      await navigator.clipboard.writeText(url.href);
-      shikshaMitraToast.success({ message: 'Link copied' });
-    } catch {
-      shikshaMitraToast.error({
-        message: 'Unable to copy the link. Allow clipboard access and try again.',
-      });
+      const copied = await copyInquiryAddress(address);
+      if (copied) shikshaMitraToast.success({ message: 'Link copied' });
+      if (detailsLinkId.current === link.id) {
+        setShareAddress({ ...result, copyFailed: !copied });
+      } else if (!copied && intent === 'row-copy' && detailsLinkId.current === null) {
+        selectLinkDetails(link.id, { ...result, copyFailed: true });
+      }
+    } catch (problem) {
+      const { errorCode } = parseApiProblemDetail(problem);
+      if (errorCode === copyTokenUnavailableCode) {
+        setUnreadableLinkStamps((current) => ({ ...current, [link.id]: link.concurrencyStamp }));
+        if (intent !== 'show') setRegenerateTarget(link);
+      } else {
+        const message =
+          errorCode === linkUnavailableCode
+            ? 'This inquiry link is no longer active.'
+            : 'Unable to retrieve the inquiry link. Try again.';
+        if (detailsLinkId.current === link.id) setAddressError(message);
+        else if (intent === 'row-copy') shikshaMitraToast.error({ message, compact: true });
+      }
     } finally {
-      copyTokenState.reset();
+      if (!loaded) copyTokenState.reset();
       linkActionInFlight.current = false;
       setCopyingLinkId(null);
     }
+  };
+
+  const openLinkDetails = (link: LinkRow) => {
+    selectLinkDetails(link.id);
+    if (link.status === 'Active' && !linkNeedsRegeneration(link)) shareLink(link, 'show');
   };
 
   const regenerateLink = async (link: LinkRow) => {
@@ -477,10 +553,12 @@ export function AdmissionPublicInquiryLinks({
     }
   };
 
-  const getLinkShareAction = (link: LinkRow) => {
-    const needsRegeneration =
-      link.status === 'Active' &&
-      (!link.canCopy || unreadableLinkStamps[link.id] === link.concurrencyStamp);
+  const getLinkShareAction = (
+    link: LinkRow,
+    intent: 'row-copy' | 'detail-copy' = 'row-copy',
+    loaded?: ShareAddress
+  ) => {
+    const needsRegeneration = link.status === 'Active' && !loaded && linkNeedsRegeneration(link);
     const name = needsRegeneration ? 'Regenerate Link' : 'Copy Link';
     return {
       id: needsRegeneration ? 'regenerate' : 'copy',
@@ -492,7 +570,9 @@ export function AdmissionPublicInquiryLinks({
       disabled: link.status !== 'Active' || Boolean(copyingLinkId) || regenerateState.isLoading,
       loading: copyingLinkId === link.id,
       tooltip: link.status === 'Expired' ? 'This inquiry link has expired.' : name,
-      onClick: needsRegeneration ? () => setRegenerateTarget(link) : () => copyLink(link),
+      onClick: needsRegeneration
+        ? () => setRegenerateTarget(link)
+        : () => shareLink(link, intent, loaded),
     };
   };
 
@@ -526,8 +606,17 @@ export function AdmissionPublicInquiryLinks({
     };
   });
   const viewLink = rows.find((row) => row.id === viewLinkId);
+  const address =
+    canEdit &&
+    viewLink?.status === 'Active' &&
+    shareAddress?.id === viewLink.id &&
+    shareAddress.stamp === viewLink.concurrencyStamp
+      ? shareAddress
+      : null;
   const detailShareAction =
-    canEdit && viewLink?.status === 'Active' ? getLinkShareAction(viewLink) : null;
+    canEdit && viewLink?.status === 'Active'
+      ? getLinkShareAction(viewLink, 'detail-copy', address ?? undefined)
+      : null;
   const columns: IColumn[] = [
     {
       id: 'name',
@@ -599,31 +688,58 @@ export function AdmissionPublicInquiryLinks({
       },
     },
   ];
-  if (canEdit) {
+  if (canEdit || canDelete) {
     columns.push({
       id: 'actions',
       label: 'Actions',
       sticky: true,
       stickyPosition: 'right',
+      stickyOnMobile: false,
       isSort: false,
       isFilter: false,
       excludeFromExport: true,
       align: 'right',
-      minWidth: 100,
-      headerSx: { width: { xs: 128, sm: 100 }, minWidth: { xs: 128, sm: 100 } },
-      cellSx: { width: { xs: 128, sm: 100 }, minWidth: { xs: 128, sm: 100 } },
+      minWidth: 160,
+      headerSx: { px: 1, minWidth: { xs: 216, sm: 160 } },
+      cellSx: { px: 1, minWidth: { xs: 216, sm: 160 } },
       render: (_value, row) => {
         const link = row as LinkRow;
-        const renameAction = {
-          id: 'rename',
-          label: 'Rename Link',
-          icon: GlobalIcons.edit,
-          disabled: renameBusy,
-          onClick: () => openRenameEditor(link),
-        };
+        const canShare = canEdit && link.isActive;
+        const actions: AdaptiveThreeDotsAction[] = [];
+        if (canShare) actions.push(getLinkShareAction(link));
+        if (canEdit) {
+          actions.push({
+            id: 'rename',
+            label: 'Rename Link',
+            icon: GlobalIcons.edit,
+            disabled: renameBusy,
+            onClick: () => openRenameEditor(link),
+          });
+        }
+        if (canShare) {
+          actions.push({
+            id: 'revoke',
+            label: 'Revoke Link',
+            icon: 'mdi:link-variant-off',
+            color: 'error.main',
+            disabled: revokeState.isLoading,
+            onClick: () => setRevokeTarget(link),
+          });
+        }
+        if (canDelete) {
+          actions.push({
+            id: 'delete',
+            label: 'Delete',
+            ariaLabel: `Delete ${link.name}`,
+            icon: GlobalIcons.delete,
+            color: 'error.main',
+            onClick: () => setDeleteId(link.id),
+          });
+        }
+
         return (
           <AdaptiveThreeDotsActions
-            directActionLimit={link.isActive ? 1 : 0}
+            directActionLimit={3}
             placement="top-right"
             moreLabel={`More Actions For ${link.name}`}
             moreTooltip="More actions"
@@ -635,22 +751,7 @@ export function AdmissionPublicInquiryLinks({
                 height: { xs: 44, sm: 30 },
               },
             }}
-            actions={
-              link.isActive
-                ? [
-                    getLinkShareAction(link),
-                    renameAction,
-                    {
-                      id: 'revoke',
-                      label: 'Revoke Link',
-                      icon: 'mdi:link-variant-off',
-                      color: 'error.main',
-                      disabled: revokeState.isLoading,
-                      onClick: () => setRevokeTarget(link),
-                    },
-                  ]
-                : [renameAction]
-            }
+            actions={actions}
           />
         );
       },
@@ -697,7 +798,7 @@ export function AdmissionPublicInquiryLinks({
               ) : undefined
             }
             {...createdTableContext}
-            handleRowClick={(row) => setViewLinkId((row as LinkRow).id)}
+            handleRowClick={(row) => openLinkDetails(row as LinkRow)}
             rowProps={(row) => ({
               tabIndex: 0,
               sx: { cursor: 'pointer' },
@@ -707,7 +808,7 @@ export function AdmissionPublicInquiryLinks({
                   (event.key === 'Enter' || event.key === ' ')
                 ) {
                   event.preventDefault();
-                  setViewLinkId((row as LinkRow).id);
+                  openLinkDetails(row as LinkRow);
                 }
               },
             })}
@@ -725,7 +826,7 @@ export function AdmissionPublicInquiryLinks({
 
       <CustomDialog
         open={Boolean(viewLink) && !regenerateTarget}
-        handleClose={() => setViewLinkId(null)}
+        handleClose={() => selectLinkDetails(null)}
         title="Inquiry Link Details"
         titleInfo="Review the saved admission period, inquiry form, source and availability of this link."
         titleInfoPlacement="right"
@@ -774,18 +875,41 @@ export function AdmissionPublicInquiryLinks({
                 ]}
               />
             </FormSectionCard>
+            {address && (
+              <Stack spacing={1.5}>
+                <TextField
+                  label="Inquiry Link"
+                  size="small"
+                  fullWidth
+                  value={address.address}
+                  slotProps={{ input: { readOnly: true } }}
+                  onFocus={(event) => {
+                    if (event.target instanceof HTMLInputElement) event.target.select();
+                  }}
+                  helperText={
+                    address.copyFailed
+                      ? 'Clipboard access is unavailable. Select the address and copy it manually.'
+                      : undefined
+                  }
+                />
+                {viewLink?.source === 10 && (
+                  <InquiryLinkQrCode key={address.address} address={address.address} />
+                )}
+              </Stack>
+            )}
+            {addressError && (
+              <StudentFeedback
+                notificationKey="inquiry-link-address"
+                presentation="inline"
+                severity="error"
+              >
+                {addressError}
+              </StudentFeedback>
+            )}
           </Stack>
         </DialogScrollContent>
-        <DialogActions sx={drawerFooterSx}>
-          <Button
-            variant="outlined"
-            size="small"
-            startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}
-            onClick={() => setViewLinkId(null)}
-          >
-            Close
-          </Button>
-          {detailShareAction && (
+        {detailShareAction && (
+          <DialogActions sx={drawerFooterSx}>
             <LoadingButton
               variant="contained"
               size="small"
@@ -796,8 +920,8 @@ export function AdmissionPublicInquiryLinks({
             >
               {detailShareAction.name}
             </LoadingButton>
-          )}
-        </DialogActions>
+          </DialogActions>
+        )}
       </CustomDialog>
 
       <Drawer
@@ -1206,6 +1330,17 @@ export function AdmissionPublicInquiryLinks({
           </LoadingButton>
         }
       />
+      {canDelete && deleteId && (
+        <AdmissionSettingsDeleteDialog
+          target={{ id: deleteId, kind: 'public-link' }}
+          onClose={() => setDeleteId(null)}
+          onDeleted={() => {
+            setCreatedLinks(({ [deleteId]: removed, ...remaining }) => remaining);
+            setUnreadableLinkStamps(({ [deleteId]: removed, ...remaining }) => remaining);
+            if (viewLinkId === deleteId) selectLinkDetails(null);
+          }}
+        />
+      )}
     </>
   );
 }

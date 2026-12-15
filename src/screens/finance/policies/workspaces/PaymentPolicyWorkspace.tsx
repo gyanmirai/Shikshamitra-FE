@@ -50,7 +50,7 @@ export default function PaymentPolicyWorkspace() {
             onClick={handleAdd}
             sx={{ px: '24px' }}
           >
-            Payment Policy
+            Add Payment Policy
           </Button>
         }
       />

@@ -11,7 +11,7 @@ import { LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import RunPayroll from 'src/screens/hr/payroll/run-payroll/runPayroll';
 import { defaultSettings } from 'src/components/settings/config-settings';
-import PayrollHome from 'src/screens/hr/payroll/payroll-home/payroll-home';
+import PayrollOverviewPage from 'src/app/(auth-route)/hr/(Payroll-Management)/payroll/page';
 import PayrollSettings from 'src/screens/hr/payroll/setting/payroll-settings';
 import MonthlyPayslips from 'src/screens/hr/payroll/salarySlip-generate/salarySlipGenerate';
 import PayrollApprovalWorkflow from 'src/screens/hr/payroll/setting/payroll-approval-workflow';
@@ -29,13 +29,24 @@ const roles = actor === 'hr' ? [payroll.runPayrollSubmit, payroll.runPayrollExpo
       : actor === 'section-hr' ? [payroll.runPayrollSubmit, payroll.runPayrollLock, `${payroll.runPayroll}.Add`]
         : actor === 'manager' ? [payroll.runPayrollManageWorkflow, payroll.runPayrollSubmit]
       : actor === 'auditor' ? [payroll.runPayrollViewAudit] : [];
+const overviewView = `${payroll.overview}.View`;
+const runPayrollView = `${payroll.runPayroll}.View`;
+const payslipsView = `${payroll.generateSalarySlip}.View`;
+const rolePermissions = new Map<string, string[]>([
+  ['overview-only', [overviewView, payroll.runPayroll]],
+  ['overview-payslips', [overviewView, payslipsView]],
+  ['run-only', [runPayrollView]],
+  ['denied', []],
+]);
+const permissions =
+  (actor && rolePermissions.get(actor)) || [overviewView, payslipsView, runPayrollView, ...roles];
 const {pathname} = window.location;
 const workbench = window.location.pathname.endsWith('/run-payroll');
 const store = configureStore({
   reducer: {
     auth: () => ({
       permissionsInitialized: true,
-      permissions: [`${payroll.generateSalarySlip}.View`, `${payroll.runPayroll}.View`, ...roles].map((name) => ({
+      permissions: permissions.map((name) => ({
         name,
         isGranted: true,
       })),
@@ -70,7 +81,7 @@ createRoot(document.getElementById('root')!).render(
           ) : workbench ? (
             <RunPayroll />
           ) : (
-            <PayrollHome />
+            <PayrollOverviewPage />
           )}
         </Box>
       </LocalizationProvider>

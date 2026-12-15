@@ -76,6 +76,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
   serverSideSearch = false,
   serverSideSort = false,
   serverSideSortMode = 'multiple',
+  clientSideSortMode = 'multiple',
   serverSideFilter = false,
   onServerSort,
   onServerPagination,
@@ -84,6 +85,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
   onServerSearch,
   columnVisibility: controlledColumnVisibility,
   onColumnVisibilityChange,
+  columnsControl,
   onVisibleColumnsChange,
   onServerFilter,
   onSortChange,
@@ -95,7 +97,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
   getRowAction,
   isLoading = false,
   isRefreshing = false,
-  refreshIndicator: requestedRefreshIndicator = 'linear',
+  refreshIndicator: requestedRefreshIndicator = 'skeleton',
   isPagination = true,
   isFilter = true,
   isSearch = true,
@@ -241,7 +243,8 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
     serverSidePagination: serverSidePagination || !isPagination,
     searchableFields,
   });
-  const isEmpty = !isLoading && !errorContent && paginatedData.length === 0;
+  const showLoadingRows = isLoading || (isRefreshing && refreshIndicator === 'skeleton' && !errorContent);
+  const isEmpty = !showLoadingRows && !errorContent && paginatedData.length === 0;
 
   const rowsPerPageOptions = useMemo(() => {
     if (configuredRowsPerPageOptions) {
@@ -347,7 +350,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
     columnVisibility,
     headerRefs,
     paginatedData,
-    isLoading,
+    isLoading: showLoadingRows,
     tableUniqId,
   });
 
@@ -398,15 +401,19 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
 
   const handleTableSort = useCallback(
     (column: string, originalId?: string) => {
+      const previousSorts =
+        !serverSideSort && clientSideSortMode === 'single'
+          ? sorts.filter((sort) => sort.column === column)
+          : sorts;
       const nextSorts =
         serverSideSort && serverSideSortMode === 'single'
           ? getNextSingleTableSort(sorts, column, originalId)
-          : getNextTableSorts(sorts, column, originalId);
+          : getNextTableSorts(previousSorts, column, originalId);
       handleChangeParams({ sorts: nextSorts, page: 0 });
       onSortChange?.(nextSorts);
       if (serverSideSort) onServerSort?.(column, nextSorts);
     },
-    [handleChangeParams, onServerSort, onSortChange, serverSideSort, serverSideSortMode, sorts]
+    [clientSideSortMode, handleChangeParams, onServerSort, onSortChange, serverSideSort, serverSideSortMode, sorts]
   );
 
   const handleSearch = useCallback(
@@ -516,7 +523,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
 
   const theme = useTheme();
   const refreshLabel =
-    isRefreshing && !isLoading && !errorContent
+    isRefreshing && !showLoadingRows && !errorContent
       ? `Refreshing ${typeof tableTitle === 'string' ? tableTitle : 'table'}`
       : undefined;
 
@@ -555,6 +562,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
               exportLabel={exportLabel}
               isSearch={isSearch}
               showColumns={showColumns ?? isFilter}
+              columnsControl={columnsControl}
               showExport={showExport ?? isFilter}
               showFullScreen={showFullScreen ?? isFilter}
               exportFormats={exportFormats}
@@ -563,7 +571,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
                 preparingExport && onExport ? () => exportController.current?.abort() : undefined
               }
               exportDisabled={
-                exportDisabled || incompleteExport || isLoading || Boolean(errorContent)
+                exportDisabled || incompleteExport || showLoadingRows || Boolean(errorContent)
               }
               exportDisabledReason={
                 incompleteExport ? 'Complete export requires a server export source.' : undefined
@@ -743,9 +751,9 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
                 sx={{
                   flexGrow: isEmpty ? 1 : undefined,
                   height:
-                    summaryRow && !isLoading && !errorContent && paginatedData.length
+                    summaryRow && !showLoadingRows && !errorContent && paginatedData.length
                       ? '100%'
-                      : !errorContent && (data.length > 0 || isLoading)
+                      : !errorContent && (data.length > 0 || showLoadingRows)
                         ? 'auto'
                         : '100%',
                   '&:focus-visible': {
@@ -771,7 +779,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
                   tableUniqId={tableUniqId}
                 />
                 <TableBody
-                  isLoading={isLoading}
+                  isLoading={showLoadingRows}
                   data={paginatedData}
                   columns={memoizedColumns}
                   columnVisibility={columnVisibility}
@@ -801,7 +809,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
                     }
                   }}
                 />
-                {summaryRow && !isLoading && !errorContent && paginatedData.length > 0 && (
+                {summaryRow && !showLoadingRows && !errorContent && paginatedData.length > 0 && (
                   <Box component="tbody" aria-hidden="true" sx={{ height: '100%' }}>
                     <TableRow>
                       <TableCell
@@ -814,7 +822,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
                     </TableRow>
                   </Box>
                 )}
-                {summaryRow && !isLoading && !errorContent && (
+                {summaryRow && !showLoadingRows && !errorContent && (
                   <TableFooter>
                     <TableRow>
                       {memoizedColumns.some((column) => column.children) && <TableCell />}
@@ -909,7 +917,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
                           : filteredData.length
                     }
                     labelDisplayedRows={
-                      isLoading
+                      showLoadingRows
                         ? () => ''
                         : paginationMode === 'unknown'
                           ? () => `Page ${page + 1}`
@@ -990,6 +998,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
       headerRefs,
       getStickyStyle,
       isLoading,
+      showLoadingRows,
       isEmpty,
       isRefreshing,
       refreshIndicator,
@@ -1036,6 +1045,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
       exportError,
       externalFiltersActive,
       showColumns,
+      columnsControl,
       showExport,
       showFullScreen,
       variant,

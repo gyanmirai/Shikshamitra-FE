@@ -6,6 +6,7 @@ import { useSelector } from 'react-redux';
 import { View403 } from 'src/sections/error';
 import { financePermissions } from 'src/constants/finance-menu';
 import { CompactHeaderHelpContext } from 'src/components/custom-tooltip/header-help-spacing';
+import { FinanceInsightsProvider } from 'src/screens/finance/components/FinanceInsights';
 import { FinancePageSkeleton } from 'src/screens/finance/components/FinanceContentSkeletons';
 
 const FinanceLayout: React.FC<{ children: React.ReactNode }> = ({
@@ -21,7 +22,9 @@ const FinanceLayout: React.FC<{ children: React.ReactNode }> = ({
 
   if (loading || !permissionsInitialized) return <FinancePageSkeleton />;
   return hasPermission ? (
-    <CompactHeaderHelpContext.Provider value>{children}</CompactHeaderHelpContext.Provider>
+    <CompactHeaderHelpContext.Provider value>
+      <FinanceInsightsProvider>{children}</FinanceInsightsProvider>
+    </CompactHeaderHelpContext.Provider>
   ) : (
     <View403 />
   );

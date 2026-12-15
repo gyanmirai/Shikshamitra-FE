@@ -173,16 +173,7 @@ const StudentSubmissions = () => {
                               },
                             },
                           ]
-                        : row.status === 'Submitted'
-                          ? [
-                              {
-                                id: 'edit',
-                                label: 'Edit submission',
-                                icon: 'mdi:pen',
-                                onClick: () => undefined,
-                              },
-                            ]
-                          : []
+                        : []
                     }
                   />
                 );

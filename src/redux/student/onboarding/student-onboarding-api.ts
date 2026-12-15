@@ -8,7 +8,12 @@ import type {
 import { api } from 'src/redux/service';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { studentAcademicFilterParams } from 'src/utils/student-academic-filter-query';
-import { studentType, organizationType, studentOnboardingType } from 'src/redux/tagTypes';
+import {
+  studentType,
+  organizationType,
+  financeModuleType,
+  studentOnboardingType,
+} from 'src/redux/tagTypes';
 
 import type {
   StudentOnboardingCase,
@@ -192,6 +197,19 @@ export const studentOnboardingApi = api.injectEndpoints({
       ) => unwrap(response),
       invalidatesTags: (_result, _error, { id }) => caseTags(id, _error),
     }),
+    checkStudentOnboardingPhysicalOriginal: builder.mutation<
+      void,
+      { id: string; stageId: string; code: string }
+    >({
+      query: ({ id, stageId, code }) => ({
+        url: `/student/onboarding/${id}/workflow-documents/${stageId}/${encodeURIComponent(code)}/physical-original-check`,
+        method: 'POST',
+      }),
+      invalidatesTags: (_result, error, { id }) => [
+        { type: studentOnboardingType.onboardingCaseDetail, id },
+        ...(!error ? [{ type: studentOnboardingType.onboardingCaseList, id: 'LIST' }] : []),
+      ],
+    }),
     reviewStudentOnboardingWorkflowDocument: builder.mutation<
       ApplicationDocumentVerification,
       {
@@ -267,10 +285,14 @@ export const studentOnboardingApi = api.injectEndpoints({
       }
     >({
       query: (body) => ({ url: '/student/onboarding/identifier-locks', method: 'POST', body }),
-      invalidatesTags: [
-        studentOnboardingType.onboardingCaseDetail,
-        studentOnboardingType.onboardingCaseList,
-      ],
+      invalidatesTags: (_result, error) =>
+        error
+          ? []
+          : [
+              studentOnboardingType.onboardingCaseDetail,
+              studentOnboardingType.onboardingCaseList,
+              { type: studentOnboardingType.onboardingFilterOptions, id: 'LIST' },
+            ],
     }),
     getStudentOnboardingFeeStructure: builder.query<AdmissionFeeSelection, string>({
       query: (id) => `/student/onboarding/${id}/fee-structure`,
@@ -285,6 +307,7 @@ export const studentOnboardingApi = api.injectEndpoints({
       transformResponse: (
         response: Result<AdmissionFeeStructureCandidate[]> | AdmissionFeeStructureCandidate[]
       ) => unwrap(response),
+      providesTags: [financeModuleType.feeStructure],
     }),
     confirmStudentOnboardingFeeStructure: builder.mutation<
       AdmissionFeeSelection,
@@ -297,7 +320,12 @@ export const studentOnboardingApi = api.injectEndpoints({
       }),
       transformResponse: (response: Result<AdmissionFeeSelection> | AdmissionFeeSelection) =>
         unwrap(response),
-      invalidatesTags: (_result, _error, { id }) => caseTags(id, _error),
+      invalidatesTags: (result, error, { id }) => [
+        ...caseTags(id, error),
+        ...(result?.applicationId
+          ? [{ type: financeModuleType.feeCollection, id: result.applicationId }]
+          : []),
+      ],
     }),
     getStudentCredentialEmails: builder.query<StudentCredentialEmail[], string>({
       query: (id) => `/student/onboarding/${id}/credential-emails`,
@@ -580,14 +608,26 @@ export const studentOnboardingApi = api.injectEndpoints({
         ],
       }
     ),
-    getAvailableStudentIdentifierSeries: builder.query<StudentIdentifierSeries[], string>({
-      query: (id) => `/student/onboarding/${id}/identifier-series`,
+    getAvailableStudentIdentifierSeries: builder.query<
+      StudentIdentifierSeries[],
+      string | { id: string; divisionId: string }
+    >({
+      query: (input) =>
+        typeof input === 'string'
+          ? `/student/onboarding/${input}/identifier-series`
+          : {
+              url: `/student/onboarding/${input.id}/identifier-series`,
+              params: { divisionId: input.divisionId },
+            },
       transformResponse: (
         response: Result<StudentIdentifierSeries[]> | StudentIdentifierSeries[]
       ) => unwrap(response),
-      providesTags: (_result, _error, id) => [
+      providesTags: (_result, _error, input) => [
         { type: studentOnboardingType.onboardingIdentifierSeries, id: 'AVAILABLE' },
-        { type: studentOnboardingType.onboardingIdentifierSeries, id },
+        {
+          type: studentOnboardingType.onboardingIdentifierSeries,
+          id: typeof input === 'string' ? input : input.id,
+        },
       ],
     }),
     refreshStudentOnboardingReadiness: builder.mutation<
@@ -880,12 +920,12 @@ export const studentOnboardingApi = api.injectEndpoints({
       ) => unwrap(response),
       invalidatesTags: (_result, error) => (error ? [] : numberingSettingsTags),
     }),
-    deleteStudentGrNumberRule: builder.mutation<
+    deleteStudentNumberingRule: builder.mutation<
       StudentOnboardingSettingsRecord,
-      { ruleId: string; academicYearId?: string; concurrencyStamp: string }
+      { kind: 'gr' | 'roll'; ruleId: string; academicYearId?: string; concurrencyStamp: string }
     >({
-      query: ({ ruleId, ...params }) => ({
-        url: `/student/onboarding/settings/gr-number-rules/${encodeURIComponent(ruleId)}`,
+      query: ({ kind, ruleId, ...params }) => ({
+        url: `/student/onboarding/settings/${kind}-number-rules/${encodeURIComponent(ruleId)}`,
         method: 'DELETE',
         params,
       }),
@@ -1044,6 +1084,7 @@ export const {
   useGetStudentOnboardingWorkflowDocumentsQuery,
   useUploadStudentOnboardingWorkflowDocumentMutation,
   useRecordStudentOnboardingWorkflowOriginalMutation,
+  useCheckStudentOnboardingPhysicalOriginalMutation,
   useReviewStudentOnboardingWorkflowDocumentMutation,
   useAssignStudentOnboardingGrMutation,
   useAssignStudentOnboardingRollMutation,
@@ -1091,7 +1132,7 @@ export const {
   useGetStudentOnboardingSettingsQuery,
   useSaveStudentOnboardingSettingsMutation,
   useDeleteStudentOnboardingSettingsMutation,
-  useDeleteStudentGrNumberRuleMutation,
+  useDeleteStudentNumberingRuleMutation,
   useGetStudentIdentifierSeriesQuery,
   useGetStudentGrNumberPreviewsQuery,
   useCreateStudentIdentifierSeriesMutation,

@@ -125,7 +125,12 @@ export function InfoTooltipIcon({
           component="span"
           sx={{ width: GLYPH_SIZE, height: GLYPH_SIZE, display: 'inline-flex', flexShrink: 0 }}
         >
-          <Iconify icon={GlobalIcons.info} width={GLYPH_SIZE} aria-hidden />
+          <Iconify
+            icon={GlobalIcons.info}
+            width={GLYPH_SIZE}
+            sx={{ color: disabled ? 'action.disabled' : 'info.main' }}
+            aria-hidden
+          />
         </Box>
       </IconButton>
     </CustomTooltip>

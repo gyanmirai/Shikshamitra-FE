@@ -57,11 +57,14 @@ export function useCalendar({
   }, [initialDate]);
 
   useEffect(() => {
-    if (initialView) {
-      setView(initialView);
-    } else {
-      setView(initialView || smUp ? 'dayGridMonth' : 'listWeek');
-    }
+    const nextView = initialView || (smUp ? 'dayGridMonth' : 'listWeek');
+    setView(nextView);
+    const calendarApi = calendarRef.current?.getApi();
+    if (!calendarApi || calendarApi.view.type === nextView) return undefined;
+
+    // FullCalendar can flush custom event rendering synchronously during a view change.
+    const frame = requestAnimationFrame(() => calendarApi.changeView(nextView));
+    return () => cancelAnimationFrame(frame);
   }, [initialView, smUp]);
 
   const onOpenForm = useCallback(() => {
@@ -73,16 +76,6 @@ export function useCalendar({
     setSelectedRange(null);
     setSelectEventId('');
   }, []);
-
-  const onInitialView = useCallback(() => {
-    if (calendarEl) {
-      const calendarApi = calendarEl.getApi();
-
-      const newView = initialView || (smUp ? 'dayGridMonth' : 'listWeek');
-      calendarApi.changeView(newView);
-      setView(newView);
-    }
-  }, [calendarEl, initialView, smUp]);
 
   const onChangeView = useCallback(
     (newView: ICalendarView) => {
@@ -199,7 +192,6 @@ export function useCalendar({
     onChangeView,
     onSelectRange,
     onResizeEvent,
-    onInitialView,
     //
     openForm,
     onOpenForm,

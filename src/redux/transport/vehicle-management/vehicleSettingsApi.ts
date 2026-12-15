@@ -6,13 +6,31 @@ type AcademicMediumQuery = {
   academicMediumId?: string;
 };
 
-type FeeRunListQuery = AcademicMediumQuery & {
-  academicYearId?: string;
-  pageNumber?: number;
-  pageSize?: number;
-  status?: number;
-  periodFrom?: string;
-  periodTo?: string;
+export type RequiredVehicleDocumentBody = {
+  name: string;
+  maxSizeMb: number;
+  acceptedFormats: number[];
+  isRequired: boolean;
+  isActive: boolean;
+};
+
+export type RequiredVehicleDocument = Partial<RequiredVehicleDocumentBody> & {
+  id: string;
+  documentName?: string;
+  documentSize?: number;
+  acceptedFormat?: number[];
+  required?: boolean;
+};
+
+type RequiredVehicleDocumentWrite = AcademicMediumQuery & { body: RequiredVehicleDocumentBody };
+type RequiredVehicleDocumentKey = AcademicMediumQuery & { documentId: string };
+
+export type TransportServiceTypeOption = {
+  id: string;
+  name: string;
+  label: string;
+  value: string;
+  defaultServiceIntervalDays?: number | null;
 };
 
 type FeeDueListQuery = AcademicMediumQuery & {
@@ -53,35 +71,16 @@ export const buildFuelTypeListRequest = (params?: AcademicMediumQuery | void) =>
   params: academicParams(params),
 });
 
-export const buildFeeConfigurationRequest = (params?: AcademicMediumQuery | void) => ({
-  url: '/transport/fee-configuration',
+export const buildServiceTypeOptionsRequest = (params: AcademicMediumQuery) => ({
+  url: '/transport/servicing-types/options',
   method: 'GET',
   params: academicParams(params),
-});
-
-export const buildFeeFrequencyOptionsRequest = () => ({
-  url: '/transport/fee-frequency-options',
-  method: 'GET',
 });
 
 export const buildZoneAreaListRequest = (params?: AcademicMediumQuery | void) => ({
   url: '/transport/zones-areas',
   method: 'GET',
   params: academicParams(params),
-});
-
-export const buildFeeRunListRequest = (params?: FeeRunListQuery | void) => ({
-  url: '/transport/fees/runs',
-  method: 'GET',
-  params: {
-    academicMediumId: params?.academicMediumId,
-    academicYearId: params?.academicYearId,
-    pageNumber: params?.pageNumber ?? 1,
-    pageSize: params?.pageSize ?? 10,
-    status: params?.status,
-    periodFrom: params?.periodFrom,
-    periodTo: params?.periodTo,
-  },
 });
 
 export const buildFeeDuesListRequest = (params?: FeeDueListQuery | void) => ({
@@ -149,17 +148,20 @@ export const vehicleSettingsApi = transportApi.injectEndpoints({
       invalidatesTags: [transportType.vehicleTypes, transportType.vehicleTypeOptions],
     }),
 
-    getVehicleDocuments: builder.query({
+    getRequiredVehicleDocuments: builder.query<RequiredVehicleDocument[], AcademicMediumQuery>({
       query: (params?: AcademicMediumQuery | void) => ({
         url: '/transport/required-vehicle-documents',
         method: 'GET',
         params: academicParams(params),
       }),
       transformResponse: unwrapResult,
-      providesTags: [transportType.vehicleDocuments],
+      providesTags: [transportType.documentRows],
     }),
 
-    addVehicleDocument: builder.mutation({
+    addRequiredVehicleDocument: builder.mutation<
+      RequiredVehicleDocument,
+      RequiredVehicleDocumentWrite
+    >({
       query: ({ body, academicMediumId }) => ({
         url: '/transport/required-vehicle-documents',
         method: 'POST',
@@ -170,7 +172,10 @@ export const vehicleSettingsApi = transportApi.injectEndpoints({
       invalidatesTags: [transportType.vehicleDocuments, transportType.documentRows],
     }),
 
-    updateVehicleDocument: builder.mutation({
+    updateRequiredVehicleDocument: builder.mutation<
+      RequiredVehicleDocument,
+      RequiredVehicleDocumentKey & RequiredVehicleDocumentWrite
+    >({
       query: ({ documentId, body, academicMediumId }) => ({
         url: `/transport/required-vehicle-documents/${documentId}`,
         method: 'PUT',
@@ -181,7 +186,7 @@ export const vehicleSettingsApi = transportApi.injectEndpoints({
       invalidatesTags: [transportType.vehicleDocuments, transportType.documentRows],
     }),
 
-    deleteVehicleDocument: builder.mutation({
+    deleteRequiredVehicleDocument: builder.mutation<void, RequiredVehicleDocumentKey>({
       query: ({ documentId, academicMediumId }) => ({
         url: `/transport/required-vehicle-documents/${documentId}`,
         method: 'DELETE',
@@ -196,6 +201,11 @@ export const vehicleSettingsApi = transportApi.injectEndpoints({
         method: 'GET',
         params: academicParams(params),
       }),
+      transformResponse: unwrapResult,
+      providesTags: [transportType.serviceTypes],
+    }),
+    getServiceTypeOptions: builder.query<TransportServiceTypeOption[], AcademicMediumQuery>({
+      query: buildServiceTypeOptionsRequest,
       transformResponse: unwrapResult,
       providesTags: [transportType.serviceTypes],
     }),
@@ -268,59 +278,6 @@ export const vehicleSettingsApi = transportApi.injectEndpoints({
       invalidatesTags: [transportType.fuelTypes, transportType.fuelTypeOptions],
     }),
 
-    getFeeConfiguration: builder.query({
-      query: buildFeeConfigurationRequest,
-      transformResponse: unwrapResult,
-      providesTags: [transportType.feeConfiguration],
-    }),
-    addFeeConfiguration: builder.mutation({
-      query: ({ academicMediumId, body }) => ({
-        url: '/transport/fee-configuration',
-        method: 'POST',
-        params: { academicMediumId },
-        body,
-      }),
-      transformResponse: unwrapResult,
-      invalidatesTags: [transportType.feeConfiguration],
-    }),
-    updateFeeConfiguration: builder.mutation({
-      query: ({ configurationId, academicMediumId, body }) => ({
-        url: `/transport/fee-configuration/${configurationId}`,
-        method: 'PUT',
-        params: { academicMediumId },
-        body,
-      }),
-      transformResponse: unwrapResult,
-      invalidatesTags: [transportType.feeConfiguration],
-    }),
-
-    getDistanceCalculationOptions: builder.query({
-      query: () => ({
-        url: '/distanceCalculationOptions',
-        method: 'GET',
-      }),
-      providesTags: [transportType.distanceCalculationOptions],
-    }),
-    getFrequencyOptions: builder.query({
-      query: buildFeeFrequencyOptionsRequest,
-      transformResponse: unwrapResult,
-      providesTags: [transportType.frequencyOptions],
-    }),
-    getZoneBasedFeeData: builder.query({
-      query: () => ({
-        url: '/zoneBasedFeeData',
-        method: 'GET',
-      }),
-      providesTags: [transportType.zoneBasedFeeData],
-    }),
-    getAvailableStopsOptions: builder.query({
-      query: () => ({
-        url: '/availableStopsOptions',
-        method: 'GET',
-      }),
-      providesTags: [transportType.availableStopsOptions],
-    }),
-
     getZoneAreaOptions: builder.query({
       query: buildZoneAreaListRequest,
       transformResponse: unwrapResult,
@@ -354,48 +311,6 @@ export const vehicleSettingsApi = transportApi.injectEndpoints({
       }),
       invalidatesTags: [transportType.zoneAreaOptions],
     }),
-    previewFeeRun: builder.mutation({
-      query: ({ academicMediumId, body }) => ({
-        url: '/transport/fees/runs/preview',
-        method: 'POST',
-        params: { academicMediumId },
-        body,
-      }),
-      transformResponse: unwrapResult,
-    }),
-    createFeeRun: builder.mutation({
-      query: ({ academicMediumId, body }) => ({
-        url: '/transport/fees/runs',
-        method: 'POST',
-        params: { academicMediumId },
-        body,
-      }),
-      transformResponse: unwrapResult,
-      invalidatesTags: [transportType.feeRuns, transportType.feeDues],
-    }),
-    getFeeRuns: builder.query({
-      query: buildFeeRunListRequest,
-      transformResponse: unwrapResult,
-      providesTags: [transportType.feeRuns],
-    }),
-    getFeeRun: builder.query({
-      query: ({ runId, academicMediumId }) => ({
-        url: `/transport/fees/runs/${runId}`,
-        method: 'GET',
-        params: { academicMediumId },
-      }),
-      transformResponse: unwrapResult,
-      providesTags: [transportType.feeRuns, transportType.feeDues],
-    }),
-    postFeeRunToFinance: builder.mutation({
-      query: ({ runId, academicMediumId }) => ({
-        url: `/transport/fees/runs/${runId}/post-finance`,
-        method: 'POST',
-        params: { academicMediumId },
-      }),
-      transformResponse: unwrapResult,
-      invalidatesTags: [transportType.feeRuns, transportType.feeDues],
-    }),
     getTransportFeeDues: builder.query({
       query: buildFeeDuesListRequest,
       transformResponse: unwrapResult,
@@ -414,35 +329,24 @@ export const {
   useAddVehicleTypeMutation,
   useUpdateVehicleTypeMutation,
   useDeleteVehicleTypeMutation,
-  useAddVehicleDocumentMutation,
-  useUpdateVehicleDocumentMutation,
-  useDeleteVehicleDocumentMutation,
+  useAddRequiredVehicleDocumentMutation,
+  useUpdateRequiredVehicleDocumentMutation,
+  useDeleteRequiredVehicleDocumentMutation,
   useAddServiceTypeMutation,
   useUpdateServiceTypeMutation,
   useDeleteServiceTypeMutation,
-  useGetVehicleDocumentsQuery,
-  useGetFeeConfigurationQuery,
-  useAddFeeConfigurationMutation,
-  useUpdateFeeConfigurationMutation,
+  useGetRequiredVehicleDocumentsQuery,
   useGetServiceTypesQuery,
+  useGetServiceTypeOptionsQuery,
   useGetLicenceTypesQuery,
   useGetFuelTypesQuery,
   useAddFuelTypeMutation,
   useUpdateFuelTypeMutation,
   useDeleteFuelTypeMutation,
-  useGetDistanceCalculationOptionsQuery,
-  useGetFrequencyOptionsQuery,
-  useGetZoneBasedFeeDataQuery,
-  useGetAvailableStopsOptionsQuery,
   useGetZoneAreaOptionsQuery,
   useAddZoneAreaOptionsMutation,
   useUpdateZoneAreaOptionsMutation,
   useDeleteZoneAreaOptionsMutation,
-  usePreviewFeeRunMutation,
-  useCreateFeeRunMutation,
-  useGetFeeRunsQuery,
-  useGetFeeRunQuery,
-  usePostFeeRunToFinanceMutation,
   useGetTransportFeeDuesQuery,
   useGetTransportMemberDuesQuery,
 } = vehicleSettingsApi;

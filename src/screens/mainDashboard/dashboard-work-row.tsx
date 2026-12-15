@@ -2,26 +2,29 @@
 
 import NextLink from 'next/link';
 import { Label } from 'src/components/label';
+import { Iconify } from 'src/components/iconify';
 import { Box, Stack, ListItem, Typography, ListItemButton } from '@mui/material';
 
 import { safeDashboardHref, dashboardDisplayValue } from './dashboard-widget-presentation';
 
 import type { DashboardWidget } from './dashboard-types';
 
-export function DashboardWorkRow({ widget }: { widget: DashboardWidget }) {
+export function DashboardWorkRow({ widget, icon }: { widget: DashboardWidget; icon?: string }) {
   const href = safeDashboardHref(widget.drilldownUrl);
   const value = dashboardDisplayValue(widget);
   const { priority } = widget;
   const content = (
     <Stack spacing={0.75} sx={{ minWidth: 0, width: 1, py: 1.25, overflowWrap: 'anywhere' }}>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
-        {widget.owner && (
-          <Typography variant="caption" color="text.secondary">
-            {widget.owner}
-          </Typography>
-        )}
-        {widget.dueLabel && <Label>{widget.dueLabel}</Label>}
-      </Stack>
+      {(!icon || widget.owner || widget.dueLabel) && (
+        <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+          {widget.owner && (
+            <Typography variant="caption" color="text.secondary">
+              {widget.owner}
+            </Typography>
+          )}
+          {widget.dueLabel && <Label>{widget.dueLabel}</Label>}
+        </Stack>
+      )}
       <Stack direction="row" alignItems="baseline" justifyContent="space-between" spacing={1}>
         <Typography component="h3" variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
           {widget.title}
@@ -51,6 +54,35 @@ export function DashboardWorkRow({ widget }: { widget: DashboardWidget }) {
       )}
     </Stack>
   );
+  const rowContent = icon ? (
+    <Stack direction="row" alignItems="center" spacing={1.5} sx={{ width: 1, minWidth: 0 }}>
+      <Box
+        sx={{
+          display: 'grid',
+          placeItems: 'center',
+          width: 36,
+          height: 36,
+          flexShrink: 0,
+          borderRadius: 0.75,
+          color: 'text.secondary',
+          bgcolor: 'background.neutral',
+        }}
+      >
+        <Iconify icon={icon} width={20} aria-hidden />
+      </Box>
+      {content}
+      {href && (
+        <Iconify
+          icon="mdi:chevron-right"
+          width={18}
+          aria-hidden
+          sx={{ color: 'text.secondary', flexShrink: 0 }}
+        />
+      )}
+    </Stack>
+  ) : (
+    content
+  );
   return (
     <ListItem
       disablePadding
@@ -65,16 +97,17 @@ export function DashboardWorkRow({ widget }: { widget: DashboardWidget }) {
         <ListItemButton
           component={NextLink}
           href={href}
-          aria-label={`${widget.actionLabel || 'View details'}: ${widget.title}`}
+          aria-label={icon ? undefined : `${widget.actionLabel || 'View details'}: ${widget.title}`}
           sx={{
             px: 0.5,
+            minHeight: icon ? 48 : undefined,
             '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' },
           }}
         >
-          {content}
+          {rowContent}
         </ListItemButton>
       ) : (
-        <Box sx={{ px: 0.5, width: 1 }}>{content}</Box>
+        <Box sx={{ px: 0.5, width: 1 }}>{rowContent}</Box>
       )}
     </ListItem>
   );

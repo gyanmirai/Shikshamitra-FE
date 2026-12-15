@@ -1,3 +1,5 @@
+import type { ConcessionRequestStatusEnum } from 'src/redux/finance/ConcessionManagement/types';
+
 export interface IConcession {
   id?: string;
   board: string;
@@ -91,6 +93,7 @@ export interface IConcessionFormProps {
   scopeOptions?: import('src/redux/finance/financeWorkContextApi').FinanceScopeOption[] | null;
   open: boolean;
   onClose: (data?: any, refresh?: boolean) => void;
+  onSaved?: (status: ConcessionRequestStatusEnum) => void;
   onBusyChange?: (busy: boolean) => void;
   student: IStudentInfo;
   editData?: IConcession;
@@ -110,8 +113,24 @@ export interface IStudentAdminTableProps {
   onViewConcession: (student: IStudentInfo) => void;
 }
 
+export interface ConcessionDecisionStudent {
+  studentName?: string;
+  name?: string;
+  grNumber?: string | number;
+  grNo?: string;
+  rollNo?: string | number;
+  standardName?: string;
+  divisionName?: string;
+}
+
 export interface IReasonApprovalFormProps {
   onClose: (e: any, isSubmit: boolean) => void;
-  mode: string;
-  selectedConcession?: IStudentInfo | null;
+  mode?: string;
+  selectedConcession?: (ConcessionDecisionStudent &
+    { concessionTypeName?: string } &
+    Pick<
+      IStudentInfo,
+      'studentConcessionTypeRequestId' | 'concessionRequestId' | 'id' | 'concurrencyStamp'
+    >) | null;
+  asDialog?: boolean;
 }

@@ -14,7 +14,7 @@ vi.mock('@iconify/react', async (importOriginal) => ({
   disableCache: vi.fn(),
 }));
 
-it('keeps the complete action menu keyboard accessible and preserves disabled decisions', async () => {
+it('shows the first three actions directly and keeps disabled overflow actions keyboard accessible', async () => {
   const user = userEvent.setup();
   const reprint = vi.fn();
   const duplicate = vi.fn();
@@ -33,26 +33,25 @@ it('keeps the complete action menu keyboard accessible and preserves disabled de
   );
   expect(screen.getByRole('button', { name: 'Download TEST-001' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Reprint TEST-001' })).toBeEnabled();
-  await user.click(screen.getByRole('button', { name: 'More actions for TEST-001' }));
+  const directDuplicate = screen.getByRole('button', { name: 'Duplicate TEST-001' });
+  const more = screen.getByRole('button', { name: 'More actions for TEST-001' });
+  more.focus();
+  await user.keyboard('{Enter}');
   const menu = screen.getByRole('menu', { name: 'More actions for TEST-001' });
   expect(
     within(menu)
       .getAllByRole('menuitem')
       .map((item) => item.textContent)
-  ).toEqual(['Duplicate', 'Void']);
+  ).toEqual(['Void']);
   expect(screen.getByRole('menuitem', { name: 'Void TEST-001' })).toHaveAttribute(
     'aria-disabled',
     'true'
   );
-  await waitFor(() =>
-    expect(screen.getByRole('menuitem', { name: 'Duplicate TEST-001' })).toHaveFocus()
-  );
   await user.keyboard('{Escape}');
   await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
-  await user.click(screen.getByRole('button', { name: 'More actions for TEST-001' }));
-  await user.keyboard('{Enter}');
+  expect(more).toHaveFocus();
+  await user.click(directDuplicate);
   expect(duplicate).toHaveBeenCalledOnce();
-  await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
   await user.click(screen.getByRole('button', { name: 'Reprint TEST-001' }));
   expect(reprint).toHaveBeenCalledOnce();
 });

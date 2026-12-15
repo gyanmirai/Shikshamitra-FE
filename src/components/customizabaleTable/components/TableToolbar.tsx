@@ -27,6 +27,7 @@ interface TableToolbarProps {
   exportLabel: string;
   isSearch: boolean;
   showColumns: boolean;
+  columnsControl?: React.ReactNode;
   showExport: boolean;
   showFullScreen: boolean;
   exportBusy: boolean;
@@ -55,6 +56,7 @@ export const TableToolbar = memo(
     exportLabel,
     isSearch,
     showColumns,
+    columnsControl,
     showExport,
     showFullScreen,
     exportBusy,
@@ -82,6 +84,7 @@ export const TableToolbar = memo(
       !isSearch &&
       !toolbarFilters &&
       !showColumns &&
+      !columnsControl &&
       !showExport &&
       !showFullScreen &&
       !showRefreshSlot
@@ -147,7 +150,8 @@ export const TableToolbar = memo(
               Cancel export
             </Button>
           )}
-          {showColumns && (
+          {columnsControl}
+          {showColumns && !columnsControl && (
             <>
               <Button
                 size="small"
@@ -222,19 +226,15 @@ export const TableToolbar = memo(
                     size="small"
                     color="inherit"
                     variant="soft"
-                    disabled={exportDisabled || exportBusy}
-                    startIcon={
-                      exportBusy ? (
-                        <CircularProgress size={16} color="inherit" />
-                      ) : (
-                        <Iconify icon="solar:export-bold" width={18} />
-                      )
-                    }
+                    disabled={exportDisabled}
+                    loading={exportBusy}
+                    startIcon={<Iconify icon="solar:export-bold" width={18} />}
+                    aria-label={exportBusy ? 'Preparing export' : undefined}
                     aria-haspopup="menu"
                     aria-expanded={Boolean(exportAnchor)}
                     onClick={(event) => setExportAnchor(event.currentTarget)}
                   >
-                    {exportBusy ? 'Preparing export' : exportLabel}
+                    {exportLabel}
                   </Button>
                 </span>
               </Tooltip>

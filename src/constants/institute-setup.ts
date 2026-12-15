@@ -4,6 +4,20 @@ import menuIconView from './icon-view';
 import { defaultModulePermissionName } from './student-menu';
 
 const defaultInstituteSetupPermissionName = 'InstituteSetup.';
+const roomPermissionName = `${defaultModulePermissionName}${defaultInstituteSetupPermissionName}RoomManagement.Room`;
+
+export const schoolShiftActions = {
+  view: 'InstituteSetup.ShiftManagement.View',
+  add: 'InstituteSetup.ShiftManagement.Add',
+  edit: 'InstituteSetup.ShiftManagement.Edit',
+  delete: 'InstituteSetup.ShiftManagement.Delete',
+};
+
+export const roomManagementActions = {
+  view: `${roomPermissionName}.View`,
+  add: `${roomPermissionName}.Add`,
+  delete: `${roomPermissionName}.Delete`,
+};
 
 export const instituteSetupPaths = {
   academicSetup: '/setting/academic-setup',
@@ -22,6 +36,9 @@ export const instituteSetupPaths = {
 export const instituteSetupPermissions = {
   root: `${defaultModulePermissionName}InstituteSetup`,
   academicSetup: `${defaultModulePermissionName}${defaultInstituteSetupPermissionName}AcademicSetup`,
+  academicSetupView: 'InstituteSetup.AcademicSetup.View',
+  academicSetupAdd: 'InstituteSetup.AcademicSetup.Add',
+  academicSetupEdit: 'InstituteSetup.AcademicSetup.Edit',
   schoolIdentity: 'InstituteSetup.SchoolIdentity.View',
   schoolDocuments: 'InstituteSetup.SchoolDocuments.View',
   reports: 'InstituteSetup.Reports.View',
@@ -30,7 +47,7 @@ export const instituteSetupPermissions = {
     root: `${defaultModulePermissionName}${defaultInstituteSetupPermissionName}RoomManagement`,
     building: `${defaultModulePermissionName}${defaultInstituteSetupPermissionName}BuildingManagement`,
     roomType: `${defaultModulePermissionName}${defaultInstituteSetupPermissionName}RoomTypeManagement`,
-    room: `${defaultModulePermissionName}${defaultInstituteSetupPermissionName}RoomManagement.Room`,
+    room: roomPermissionName,
   },
 };
 
@@ -92,7 +109,7 @@ const instituteSetupModule = {
           shortcutKeyName: 'Ctrl+S',
           permissionName: instituteSetupPermissions.shiftManagement,
           permissionChildren: [
-            { title: 'School Shifts', permissionName: 'InstituteSetup.ShiftManagement.View' },
+            { title: 'School Shifts', permissionName: schoolShiftActions.view },
           ],
           icon: menuIconView('mdi:clock-time-three-outline'),
         },
@@ -104,7 +121,7 @@ const instituteSetupModule = {
           shortcutKeyName: 'Ctrl+A',
           permissionName: instituteSetupPermissions.academicSetup,
           permissionChildren: [
-            { title: 'Academic Setup', permissionName: 'InstituteSetup.AcademicSetup.View' },
+            { title: 'Academic Setup', permissionName: instituteSetupPermissions.academicSetupView },
           ],
           icon: menuIconView('mdi:school-outline'),
         },

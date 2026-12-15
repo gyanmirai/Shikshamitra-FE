@@ -5,12 +5,11 @@ import type { Division, Standards } from 'src/types/school';
 import type { TabComponentType } from 'src/screens/hr/leave-request';
 
 import { Add } from '@mui/icons-material';
-import { Iconify } from 'src/components/iconify';
-import { Box, Card, Button } from '@mui/material';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useSelector, useDispatch } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
 import CustomSelect from 'src/components/custom-select';
+import { Box, Card, Alert, Button } from '@mui/material';
 import { useGetClassQuery } from 'src/redux/class/classApi';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -22,6 +21,7 @@ import assessmnentData from 'src/json/academic/examination/assessmentData.json';
 import AddNewAssessment from './assessmentForm';
 import StudentSubmissions from './studentSubmission';
 import AssessmentManagementTable from './assessmentManagementTable';
+import { useExaminationDiscardGuard } from '../use-examination-discard-guard';
 
 import type { IAssessment } from './type';
 
@@ -98,16 +98,20 @@ const AssessmentManagement = (props: TabComponentType) => {
     deleteDialog.onFalse(); // Close delete confirmation dialog
   };
 
-  const handleClose = (_e: any, isSubmit?: boolean) => {
-    if (isSubmit || (isChanges && window.confirm('Are u sure to leave this page ?'))) {
-      setOpen(false);
-      dispatch(setIsChanges(false));
-      setSelectedAssessment(null);
-    } else if (!isChanges) {
-      setOpen(false);
-      setSelectedAssessment(null);
-    }
+  const closeForm = () => {
+    setOpen(false);
+    setSelectedAssessment(null);
+    dispatch(setIsChanges(false));
   };
+  const formClose = useExaminationDiscardGuard(
+    open && isChanges,
+    'Your unsaved changes to this assessment will be lost.'
+  );
+  const handleClose = (_event?: unknown, submitted?: boolean) => {
+    if (submitted) closeForm();
+    else formClose.requestNavigation(closeForm);
+  };
+
   /**
    * Handles form submission for assessment data
    * @param values - Assessment form values to be submitted
@@ -177,16 +181,6 @@ const AssessmentManagement = (props: TabComponentType) => {
             },
           ]
         : []),
-      ...(row.status === 'Completed'
-        ? [
-            {
-              id: 'publish',
-              label: 'Publish result',
-              icon: 'material-symbols:upload',
-              onClick: () => undefined,
-            },
-          ]
-        : []),
     ],
     [submissionDialog]
   );
@@ -195,30 +189,18 @@ const AssessmentManagement = (props: TabComponentType) => {
     <Box height="100%" display="flex" flexDirection="column" gap={1}>
       <CustomBreadcrumbs
         sx={{ mb: 1 }}
-        heading="Assessment"
-        description={
-          open
-            ? 'Create or update exam details, including the exam title, date, duration, and assigned subjects. Easily manage exam schedules and make adjustments as needed.'
-            : 'Manage all scheduled exams with complete details—subjects, timings. Add, edit, or delete exams as required.'
-        }
+        heading={open ? (isEdit ? 'Edit Assessment' : 'Add Assessment') : 'Assessment Management'}
+        description={open ? 'Configure the assessment and its submission requirements.' : 'Review assessments and their student submissions.'}
         links={links}
-        action={
-          <Button
-            size="small"
-            startIcon={open ? <Iconify icon="eva:arrow-back-fill" /> : <Add />}
-            variant="contained"
-            onClick={
-              open
-                ? () => handleClose(null, false)
-                : () => {
-                    setOpen(true);
-                  }
-            }
-          >
-            {open ? 'Back' : 'Assessment'}
+        isBack={open}
+        onBack={() => handleClose()}
+        action={!open && (
+          <Button size="small" startIcon={<Add />} variant="contained" onClick={() => setOpen(true)}>
+            Add assessment
           </Button>
-        }
+        )}
       />
+      <Alert severity="info">This preview uses sample assessments. Changes apply only until you leave the page.</Alert>
       {open ? (
         <Card sx={{ height: '100%', boxShadow: 'var(--shadows-4)' }}>
           <AddNewAssessment
@@ -238,7 +220,7 @@ const AssessmentManagement = (props: TabComponentType) => {
             justifyContent="space-between"
             mb={3}
           >
-            <Box display="flex" gap={1}>
+            <Box display="flex" gap={1} flexWrap="wrap" sx={{ width: { xs: 1, sm: 'auto' } }}>
               <CustomSelect
                 label="Class"
                 options={classData?.items || []}
@@ -307,13 +289,16 @@ const AssessmentManagement = (props: TabComponentType) => {
         <StudentSubmissions />
       </CustomDialog>
 
+      {formClose.confirmation}
+
       <ConfirmDialog
         open={deleteDialog.value}
         onClose={() => {
           handleCloseDialog();
         }}
-        title="Delete"
-        content="Are you sure you want to delete?"
+        icon="error"
+        title="Delete Assessment?"
+        content={<>This removes <strong>{selectedAssessment?.assessmentTitle}</strong> from the assessment list.</>}
         action={
           <Button
             variant="contained"
@@ -322,7 +307,7 @@ const AssessmentManagement = (props: TabComponentType) => {
               handleDelete(selectedAssessment?.id);
             }}
           >
-            Yes
+            Delete assessment
           </Button>
         }
       />
@@ -332,17 +317,23 @@ const AssessmentManagement = (props: TabComponentType) => {
         onClose={() => {
           handleCloseDialog();
         }}
-        title="Delete"
-        content="Are you sure want to publish?"
+        icon="warning"
+        title={pendingStatusChange?.value ? 'Publish Assessment?' : 'Unpublish Assessment?'}
+        content={
+          pendingStatusChange?.value
+            ? 'This assessment will become available to students.'
+            : 'This assessment will be removed from the published list.'
+        }
         action={
           <Button
             variant="contained"
-            color="error"
+            color="inherit"
+            size="small"
             onClick={() => {
               confirmStatusChange();
             }}
           >
-            Publish
+            {pendingStatusChange?.value ? 'Publish assessment' : 'Unpublish assessment'}
           </Button>
         }
       />

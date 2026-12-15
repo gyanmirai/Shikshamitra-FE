@@ -49,6 +49,20 @@ export const api = createApi({
   tagTypes: [...Object.values(financeModuleType), ...Object.values(financePolicyType)],
   baseQuery: async (input: any) => {
     const args = typeof input === 'string' ? { url: input } : input;
+    if (args.url.endsWith('/version-impact')) {
+      const id = args.url.split('/').at(-2);
+      const policy = policies.get(id) ?? refunds.get(id);
+      if (policy) {
+        return { data: {
+          currentVersion: policy.version,
+          draftFeeStructureCount: 0,
+          publishedFeeStructureCount: 0,
+          eligiblePublishedFeeStructureCount: 0,
+          protectedDraftCount: 0,
+          canUpdateExistingUses: false,
+        } };
+      }
+    }
     if (args.url.endsWith('/simulate') && args.method === 'POST') {
       const policy = policies.get(args.url.split('/').at(-2));
       if (policy) {
@@ -144,6 +158,16 @@ export const api = createApi({
         .filter((policy) => !args.params?.status || policy.status === args.params.status)
         .sort((left, right) => Number(right.isDefault) - Number(left.isDefault));
       return { data: { totalCount: items.length, items } };
+    }
+    if (args.url.startsWith('/finance/refund-policies/')) {
+      const id = args.url.split('/').pop();
+      const policy = refunds.get(id);
+      if (policy && args.method === 'PUT') {
+        const updated = { ...policy, ...args.body, version: (policy.version ?? 0) + 1 };
+        refunds.set(id, updated);
+        return { data: updated };
+      }
+      if (policy) return { data: policy };
     }
     if (args.url === '/finance/proration-policies' && args.method !== 'POST') {
       const items = [...policies.values()].filter((policy) =>

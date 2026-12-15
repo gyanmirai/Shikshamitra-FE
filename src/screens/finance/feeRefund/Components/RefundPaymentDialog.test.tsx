@@ -60,9 +60,10 @@ function setup(
   return { onClose, onSubmit };
 }
 
-it('shows both routing prerequisites and blocks payout even when saved IDs remain in the form', async () => {
+it('requires an available bank for a new payout even when the saved expense category can be retained', async () => {
   const { onSubmit } = setup({ _refundMethod: 'BankTransfer' }, undefined, { bankAccounts: [], expenseCategories: [] });
-  expect(screen.getByText('expense-category,bank-account')).toBeInTheDocument();
+  expect(screen.getByText('bank-account')).toBeInTheDocument();
+  expect(screen.queryByText('expense-category,bank-account')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Record Payment' })).toBeDisabled();
   fireEvent.submit(document.querySelector('form')!);
@@ -84,6 +85,7 @@ it('requires expense routing for cash and submits without a handover or verifica
   );
   expect(screen.getByRole('dialog', { name: 'Record Refund Payment' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Payment Details information' })).toBeTruthy();
+  expect(screen.getByText('Student Details')).toBeVisible();
   expect(screen.getByText('Test Student')).toBeTruthy();
   expect(screen.getByText('₹ 200')).toBeTruthy();
   expect(screen.getByRole('textbox', { name: 'Payout method' })).toBeDisabled();
@@ -103,6 +105,13 @@ it('requires expense routing for cash and submits without a handover or verifica
     externalReference: '',
     expenseCategoryId: 'category-1',
   });
+});
+
+it('shows payer details for a staff refund', () => {
+  setup({ _payerKind: 'Staff', name: 'Sample Employee' });
+  expect(screen.getByText('Payer Details')).toBeVisible();
+  expect(screen.getByText('Sample Employee')).toBeVisible();
+  expect(screen.queryByText('Student Details')).not.toBeInTheDocument();
 });
 
 it('accepts stored None as valid cash expense routing without a bank', async () => {
@@ -147,14 +156,19 @@ it('requires a bank reference for a new non-cash payment', async () => {
   );
 });
 
-it('preserves the reference and bank of an existing pending payment', async () => {
+it('preserves the reference, bank, and expense category of a recorded pending payment', async () => {
   const { onSubmit } = setup({
     _refundMethod: 'BankTransfer',
     _payingBankAccountId: 'bank-1',
+    _payingBankLabel: 'Original bank',
+    _expenseCategoryId: 'category-1',
+    _expenseCategoryName: 'Original expense category',
     _payoutPending: true,
     _payoutReference: 'ORIGINAL-UTR',
-  });
+  }, undefined, { bankAccounts: [], expenseCategories: [] });
   expect(screen.getByRole('textbox', { name: 'Bank UTR / transaction reference' })).toBeDisabled();
+  expect(screen.getByText('Original bank')).toBeVisible();
+  expect(screen.getByText('Original expense category')).toBeVisible();
   expect(screen.getByRole('combobox', { name: 'Source school bank account' })).toHaveAttribute(
     'aria-disabled',
     'true'

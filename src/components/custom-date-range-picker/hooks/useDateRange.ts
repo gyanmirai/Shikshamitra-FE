@@ -14,8 +14,7 @@ type UseDateRangeReturn = {
   hoverDate: Dayjs | null;
 
   // Actions
-  onChangeStartDate: (date: Dayjs | null) => void;
-  onChangeEndDate: (date: Dayjs | null) => void;
+  onSelectRange: (range: DateRange) => void;
   onInputChange: (range: DateRange) => void;
   onCalendarSelect: (date: Dayjs) => void;
   onHoverDate: (date: Dayjs | null) => void;
@@ -83,20 +82,6 @@ export function useDateRange(props: DateRangePickerProps): UseDateRangeReturn {
 
   // If we have a start date but no end date, we are selecting the end date
   const isSelectingEnd = !!startDate && !endDate && open;
-
-  const onChangeStartDate = useCallback(
-    (date: Dayjs | null) => {
-      setInternalRange([date, endDate]);
-    },
-    [endDate]
-  );
-
-  const onChangeEndDate = useCallback(
-    (date: Dayjs | null) => {
-      setInternalRange([startDate, date]);
-    },
-    [startDate]
-  );
 
   const onAccept = useCallback(() => {
     setCommittedRange(internalRange);
@@ -173,8 +158,7 @@ export function useDateRange(props: DateRangePickerProps): UseDateRangeReturn {
     endDate,
     inputs: committedRange, // Use committed range for inputs!
     hoverDate,
-    onChangeStartDate,
-    onChangeEndDate,
+    onSelectRange: setInternalRange,
     onInputChange,
     onCalendarSelect,
     onHoverDate: setHoverDate,

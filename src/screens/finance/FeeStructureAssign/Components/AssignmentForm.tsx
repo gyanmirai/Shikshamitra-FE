@@ -152,7 +152,6 @@ export function AssignmentPreviewDialog({
   children,
   onClose,
   action,
-  showResultClose = false,
 }: {
   title?: string;
   busy: boolean;
@@ -160,7 +159,6 @@ export function AssignmentPreviewDialog({
   children: ReactNode;
   onClose: () => void;
   action?: { label: string; disabled?: boolean; onClick: () => void };
-  showResultClose?: boolean;
 }) {
   return (
     <CustomDialog
@@ -204,20 +202,7 @@ export function AssignmentPreviewDialog({
             {action.label}
           </Button>
         </DialogActions>
-      ) : showResultClose && (
-        <DialogActions>
-          <Button
-            size="small"
-            variant="outlined"
-            color="inherit"
-            disabled={busy}
-            onClick={onClose}
-            startIcon={<Iconify icon="mdi:close" />}
-          >
-            Close
-          </Button>
-        </DialogActions>
-      )}
+      ) : null}
     </CustomDialog>
   );
 }

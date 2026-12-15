@@ -65,7 +65,10 @@ const ChargeForm = ({ open, onClose, editData, isEdit = false }: IChargeFormProp
   });
 
   // Queries
-  const [getClassByMedium, { data: classes, isLoading: classesLoading }] = useQueryAndMutation({
+  const [
+    getClassByMedium,
+    { data: classes, isLoading: classesLoading, isFetching: classesFetching },
+  ] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useLazyGetClassByMediumQuery,
   });
@@ -618,7 +621,7 @@ const ChargeForm = ({ open, onClose, editData, isEdit = false }: IChargeFormProp
                               options={classes || []}
                               labelKey="name"
                               valueKey="id"
-                              isLoading={classesLoading}
+                              isLoading={classesLoading || classesFetching}
                               value={values.classIds}
                               disabled={!values.educationMediumId || isEdit}
                               onChange={(value) => {
@@ -645,6 +648,7 @@ const ChargeForm = ({ open, onClose, editData, isEdit = false }: IChargeFormProp
                               <CustomSelect
                                 name="divisionIds"
                                 label="Division"
+                                isLoading={classesLoading || classesFetching}
                                 labelKey="name"
                                 valueKey="id"
                                 disabled={isEdit}

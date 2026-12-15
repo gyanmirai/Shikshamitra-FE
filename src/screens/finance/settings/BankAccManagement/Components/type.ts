@@ -26,6 +26,8 @@ export interface IBankAccount {
   version: number;
   canDelete: boolean;
   isUsedInDownstream: boolean;
+  usageAreas?: string[];
+  deactivationBlockers?: string[];
   isActive: boolean;
   isDefault?: boolean;
   deactivationReason?: string | null;

@@ -7,6 +7,8 @@ import type { IFloor } from '../types';
 export const BUILDING_DESCRIPTION_MAX_LENGTH = 500;
 export const BUILDING_DESCRIPTION_LENGTH_ERROR = `Use ${BUILDING_DESCRIPTION_MAX_LENGTH} characters or fewer`;
 
+const normalizedFloorName = (name?: string) => name?.trim().toLowerCase() ?? '';
+
 export const createBuildingValidationSchema = (floors?: IFloor[]) =>
   Yup.object().shape({
     buildingName: Yup.string()
@@ -41,7 +43,33 @@ export const createBuildingValidationSchema = (floors?: IFloor[]) =>
               });
             }),
         })
-      ),
+      )
+      .test('unique-floor-names', function validateUniqueFloorNames(values) {
+        const savedNames = new Map(
+          floors?.map((floor) => [floor.id, normalizedFloorName(floor.floorName)])
+        );
+        const names = (values ?? []).map((floor) => {
+          const label = floor.floorName?.trim() ?? '';
+          const name = label.toLowerCase();
+          return { label, name, unchanged: savedNames.get((floor as IFloor).id) === name };
+        });
+        // Existing matches can include occupied floors. Only flag names introduced by this edit.
+        const seen = new Set(names.filter(({ unchanged }) => unchanged).map(({ name }) => name));
+        const errors: Yup.ValidationError[] = [];
+        names.forEach(({ label, name, unchanged }, index) => {
+          if (!name || unchanged) return;
+          if (seen.has(name)) {
+            errors.push(
+              this.createError({
+                path: `${this.path}[${index}].floorName`,
+                message: `A floor named "${label}" already exists in this building.`,
+              })
+            );
+          }
+          seen.add(name);
+        });
+        return errors.length ? new Yup.ValidationError(errors) : true;
+      }),
   });
 
 export const buildingValidationSchema = createBuildingValidationSchema();

@@ -492,7 +492,7 @@ const ResultCreation = (_props: TabComponentType) => {
 
   // ─── Render ────────────────────────────────────────────────────────────
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, minWidth: 0 }}>
       {/* Breadcrumbs */}
       <CustomBreadcrumbs
         sx={{ mb: 1 }}

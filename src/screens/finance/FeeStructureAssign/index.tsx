@@ -1,10 +1,12 @@
 'use client';
 
+import { FinanceInsightsHeaderSlot } from 'src/screens/finance/components/FinanceInsights';
 import type { RootState } from 'src/redux/store';
 
 import { useState } from 'react';
 import { Box } from '@mui/material';
 import { useSelector } from 'react-redux';
+import { useSearchParams } from 'next/navigation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 
 import AssignmentDrawer from './Components/AssignmentDrawer';
@@ -17,6 +19,7 @@ const title = 'Structure Assignment';
 
 export default function FeeStructureAssign() {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
+  const unassignedOnly = useSearchParams()?.get('status') === 'unassigned';
 
   const [students, setStudents] = useState<IFeeStructureData[]>([]);
   const [editAssignedPolicies, setEditAssignedPolicies] = useState(false);
@@ -39,6 +42,7 @@ export default function FeeStructureAssign() {
       <CustomBreadcrumbs
         description="Review each student's fee heads, service period and installment schedule before assigning."
         heading={title}
+        action={<FinanceInsightsHeaderSlot />}
 
         links={[
           { name: 'Finance', href: '/finance/dashboard' },
@@ -47,6 +51,7 @@ export default function FeeStructureAssign() {
         ]}
       />
       <FeeStructureAssignTable
+        unassignedOnly={unassignedOnly}
         onAssignStructure={(student) => openAssignment([student])}
         onEdit={(student) => openAssignment([student], true)}
         onHistory={(student) => {

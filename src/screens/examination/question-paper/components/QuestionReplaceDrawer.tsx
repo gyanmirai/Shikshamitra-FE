@@ -89,7 +89,7 @@ export default function QuestionReplaceDrawer({
           <Typography variant="subtitle1" fontWeight={700}>
             Replace Question
           </Typography>
-          <IconButton size="small" onClick={handleClose}>
+          <IconButton size="small" aria-label="Close replacement questions" onClick={handleClose}>
             <Iconify icon="mdi:close" width={18} />
           </IconButton>
         </Stack>

@@ -1,4 +1,5 @@
 /* eslint-disable import/no-extraneous-dependencies, no-await-in-loop, no-restricted-syntax */
+import * as XLSX from 'xlsx';
 import { test, expect, type Page } from '@playwright/test';
 
 import { hrPermissions } from '../../src/constants/hr-menus';
@@ -17,9 +18,9 @@ const year = {
 };
 const employee = { id: 'hr-ui-staff', fullName: 'HR UI Reviewer', status: 0 };
 
-async function mockHr(page: Page) {
+async function mockHr(page: Page, grantedPermissions = permissions, role = 'admin') {
   await page.addInitScript(
-    ({ academicYear, staff, grants }) => {
+    ({ academicYear, staff, grants, actorRole }) => {
       localStorage.setItem(
         'persist:root',
         JSON.stringify({
@@ -29,7 +30,7 @@ async function mockHr(page: Page) {
             currentMedium: {},
           }),
           auth: JSON.stringify({
-            user: { sub: staff.id, name: staff.fullName, role: 'admin' },
+            user: { sub: staff.id, name: staff.fullName, role: actorRole },
             isAuthenticated: true,
             loading: false,
             permissionsInitialized: true,
@@ -42,7 +43,7 @@ async function mockHr(page: Page) {
       );
       localStorage.setItem('onboarding_completed', 'true');
     },
-    { academicYear: year, staff: employee, grants: permissions }
+    { academicYear: year, staff: employee, grants: grantedPermissions, actorRole: role }
   );
 
   await page.route('**/api/**', async (route) => {
@@ -52,7 +53,7 @@ async function mockHr(page: Page) {
       body = {
         accessToken: 'local-hr-ui-fixture',
         expires: '2099-01-01T00:00:00Z',
-        profile: { sub: employee.id, name: employee.fullName, role: 'admin' },
+        profile: { sub: employee.id, name: employee.fullName, role, tenantid: 'hr-ui-tenant' },
       };
     } else if (url.pathname.includes('/host/session-context')) {
       body = {
@@ -66,15 +67,21 @@ async function mockHr(page: Page) {
       };
     } else if (url.pathname.includes('application-configuration')) {
       body = {
-        currentUser: { isAuthenticated: true, id: employee.id, roles: ['admin'] },
-        auth: { grantedPolicies: Object.fromEntries(permissions.map((name) => [name, true])) },
+        currentUser: { isAuthenticated: true, id: employee.id, roles: [role] },
+        auth: {
+          grantedPolicies: Object.fromEntries(grantedPermissions.map((name) => [name, true])),
+        },
       };
     } else if (url.pathname.includes('/employees/me')) {
       body = employee;
     } else if (url.pathname.includes('academic-year')) {
       body = { items: [year], totalCount: 1 };
     } else if (url.pathname.includes('user-scope-hierarchy')) {
-      body = { isAdmin: true, accessibleHierarchy: [] };
+      body = { userId: employee.id, isAdmin: role === 'admin', accessibleHierarchy: [] };
+    } else if (url.pathname.endsWith('/me/preferences')) {
+      body = {
+        toast: { position: 'bottom-end', buttonMode: 'ok-and-cancel', displayTimeMs: 5000 },
+      };
     }
     await route.fulfill({
       status: 200,
@@ -88,11 +95,62 @@ async function mockHr(page: Page) {
       contentType: 'application/json',
       body: JSON.stringify({
         groups: [
-          { name: 'HR UI', permissions: permissions.map((name) => ({ name, isGranted: true })) },
+          {
+            name: 'HR UI',
+            permissions: grantedPermissions.map((name) => ({ name, isGranted: true })),
+          },
         ],
       }),
     })
   );
+}
+
+for (const { timezoneId, now, schoolDate } of [
+  {
+    timezoneId: 'America/Vancouver',
+    now: '2026-12-13T20:00:00Z',
+    schoolDate: '2026-12-14',
+  },
+  {
+    timezoneId: 'Pacific/Kiritimati',
+    now: '2026-12-13T12:00:00Z',
+    schoolDate: '2026-12-13',
+  },
+]) {
+  test.describe(timezoneId, () => {
+    test.use({ timezoneId });
+
+    test('My Attendance uses the school date for a linked staff member', async ({ page }) => {
+      await page.clock.setFixedTime(new Date(now));
+      await mockHr(page, [], 'teacher');
+      await page.route('**/api/staff/self/attendance?*', (route) => {
+        const date = new URL(route.request().url()).searchParams.get('date');
+        if (date && date <= schoolDate) {
+          return route.fulfill({
+            json: {
+              employeeId: employee.id,
+              date,
+              academicYearId: year.id,
+              academicYearName: year.name,
+              attendanceDays: [],
+              attendanceTrend: [],
+              holidays: [],
+            },
+          });
+        }
+        return route.fulfill({ status: 400, json: { error: { message: 'Future date' } } });
+      });
+      const [request] = await Promise.all([
+        page.waitForRequest('**/api/staff/self/attendance?*', { timeout: 60_000 }),
+        page.goto('/dashboard/my-attendance'),
+      ]);
+      expect(new URL(request.url()).searchParams.get('date')).toBe(schoolDate);
+      const datePicker = page.getByLabel('As of date');
+      await expect(datePicker).toHaveValue(schoolDate);
+      await expect(datePicker).toHaveAttribute('max', schoolDate);
+      await expect(page.getByRole('region', { name: 'Attendance calendar' })).toBeVisible();
+    });
+  });
 }
 
 async function noOverflow(page: Page) {
@@ -105,20 +163,173 @@ async function noOverflow(page: Page) {
     .toBe(true);
 }
 
+async function openStaffDirectory(page: Page, extraPermissions: string[] = []) {
+  await mockHr(
+    page,
+    [
+      hrPermissions.root,
+      hrPermissions.employee.root,
+      `${hrPermissions.employee.list}.View`,
+      ...extraPermissions,
+    ],
+    'teacher'
+  );
+  await page.route('**/api/employees?*', (route) =>
+    route.fulfill({
+      json: { items: [{ ...employee, employeeIdentifier: 'HR-READ-01' }], totalCount: 1 },
+    })
+  );
+  await page.goto('/hr/employee');
+  return page.getByRole('row', { name: /HR-READ-01/ });
+}
+
+test('staff directory viewers only see actions they can use', async ({ page }) => {
+  const staffRow = await openStaffDirectory(page);
+  await expect(staffRow.getByRole('button', { name: 'View', exact: true })).toBeVisible();
+  await expect(staffRow.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
+  await expect(staffRow.getByRole('button', { name: 'More actions', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add Staff', exact: true })).toHaveCount(0);
+
+  await page.goto('/hr/employee?mode=form');
+  await expect(page.getByText(/Unable to open this staff add form/)).toBeVisible();
+});
+
+test('staff directory separates edit and status actions from salary access', async ({ page }) => {
+  const staffRow = await openStaffDirectory(page, [`${hrPermissions.employee.list}.Edit`]);
+  await expect(staffRow.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
+  await staffRow.getByRole('button', { name: 'More actions', exact: true }).click();
+  await expect(page.getByRole('menuitem', { name: 'Change Status', exact: true })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Salary Structure', exact: true })).toHaveCount(
+    0
+  );
+});
+
+test('staff directory preserves the salary shortcut for an authorized salary viewer', async ({
+  page,
+}) => {
+  const staffRow = await openStaffDirectory(page, [
+    hrPermissions.payroll.root,
+    hrPermissions.payroll.compensationRevisionActions.view,
+  ]);
+  await expect(staffRow.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
+  await staffRow.getByRole('button', { name: 'More actions', exact: true }).click();
+  await expect(
+    page.getByRole('menuitem', { name: 'Salary Structure', exact: true })
+  ).toHaveAttribute('href', /\/hr\/payroll\/structure\/hr-ui-staff\/edit/);
+  await expect(page.getByRole('menuitem', { name: 'Change Status', exact: true })).toHaveCount(0);
+});
+
 test.describe('HR UI polish', () => {
   test.beforeEach(async ({ page }) => mockHr(page));
+
+  test('staff attendance history exports every dated row in the selected period', async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date('2026-12-13T16:00:00Z'));
+    const rows = Array.from({ length: 12 }, (_, index) => ({
+      date: `2026-12-${String(index + 1).padStart(2, '0')}`,
+      day: 'Workday',
+      inTime: '09:00',
+      outTime: '17:00',
+      hoursWorked: '08:00',
+      status: 0,
+      description: `Attendance record ${index + 1}`,
+    }));
+    const requestPageSizes: number[] = [];
+    let truncateResponse = false;
+    await page.route(`**/api/employees/${employee.id}`, (route) =>
+      route.fulfill({ json: employee })
+    );
+    await page.route('**/api/attendance-tracking/employee-wise?*', (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      const pageNumber = Number(query.get('page'));
+      const pageSize = Number(query.get('pageSize'));
+      requestPageSizes.push(pageSize);
+      return route.fulfill({
+        json: {
+          items: rows.slice(
+            (pageNumber - 1) * pageSize,
+            truncateResponse ? 10 : pageNumber * pageSize
+          ),
+          totalCount: rows.length,
+          attendanceSummary: { present: rows.length },
+        },
+      });
+    });
+
+    await page.goto(`/hr/employee?employee=${employee.id}&tab=attendance`);
+    await expect(page.getByText('Attendance record 1', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
+    const completed = page.waitForEvent('download');
+    await page.getByRole('menuitem', { name: 'Excel', exact: true }).click();
+    const document = XLSX.readFile((await (await completed).path())!);
+    const cells = XLSX.utils
+      .sheet_to_json<string[]>(document.Sheets[document.SheetNames[0]], { header: 1 })
+      .flat();
+    expect(cells.filter((cell) => /^Attendance record \d+$/.test(cell))).toHaveLength(rows.length);
+    expect(requestPageSizes).toEqual([91]);
+
+    truncateResponse = true;
+    await page.reload();
+    await expect(page.getByText(/Some attendance records are missing/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Export', exact: true })).toHaveCount(0);
+  });
+
+  test('failed leave details can be retried in the same dialog @accessibility', async ({
+    page,
+  }) => {
+    const request = {
+      id: 'hr-ui-leave',
+      employeeName: 'Leave Reviewer',
+      employeeCode: 'STAFF-01',
+      paidType: 'Paid',
+      startDate: '2026-11-20',
+      endDate: '2026-11-20',
+      totalDays: 0.5,
+      status: 'Pending',
+    };
+    await page.route(/\/api\/leave-management\?/, (route) =>
+      route.fulfill({ json: { items: [request], totalCount: 1 } })
+    );
+    let attempts = 0;
+    await page.route('**/api/leave-management/hr-ui-leave', (route) => {
+      attempts += 1;
+      return attempts === 1
+        ? route.fulfill({ status: 503, json: { error: { message: 'Unavailable' } } })
+        : route.fulfill({ json: { ...request, halfDay: true, description: 'Verified reason' } });
+    });
+
+    await page.goto('/hr/leave-center?tab=my-requests');
+    const row = page.getByRole('row', { name: /Leave Reviewer/ });
+    await row.getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: 'View' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'View Leave Request' });
+    await expect(dialog.getByText('Unable to load leave request details.')).toBeVisible({
+      timeout: 5000,
+    });
+    await expect(dialog.getByText('Full day', { exact: true })).toHaveCount(0);
+    const retry = dialog.getByRole('button', { name: 'Retry' });
+    await retry.focus();
+    await retry.press('Enter');
+    await expect(dialog.getByText('Verified reason')).toBeVisible();
+    await expect(dialog.getByText('Half day', { exact: true })).toBeVisible();
+    expect(attempts).toBe(2);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await noOverflow(page);
+  });
 
   for (const screen of [
     {
       route: '/hr/setting',
       heading: 'Document Types',
       action: 'Add Document',
-      table: 'documents',
+      table: 'hr-document-settings',
     },
     {
       route: '/hr/attendance-setting/shiftManagement',
       heading: 'Work Shifts',
-      action: 'Add Shift',
+      action: 'Create work shift',
       table: 'hr-attendance-shift-management',
     },
   ]) {
@@ -139,29 +350,41 @@ test.describe('HR UI polish', () => {
 
   test('populated shifts scroll inside the table @visual', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 700 });
-    await page.route('**/api/hr/work-shifts', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          items: Array.from({ length: 25 }, (_, index) => ({
-            id: `shift-${index}`,
-            shiftName: `Morning shift ${index + 1}`,
-            startTime: '08:00:00',
-            endTime: '14:00:00',
-          })),
-          totalCount: 25,
-        }),
-      })
-    );
+    const shifts = Array.from({ length: 25 }, (_, index) => ({
+      id: `shift-${index}`,
+      shiftName: `Morning shift ${index + 1}`,
+      startTime: '08:00:00',
+      endTime: '14:00:00',
+    }));
+    await page.route('**/api/hr/work-shifts?**', (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      const start = Number(params.get('skipCount') ?? 0);
+      const size = Number(params.get('maxResultCount') ?? 20);
+      return route.fulfill({
+        json: { items: shifts.slice(start, start + size), totalCount: shifts.length },
+      });
+    });
     await page.goto('/hr/attendance-setting/shiftManagement');
     await expect(page.getByText('Morning shift 1', { exact: true })).toBeVisible();
     const table = page.getByTestId('hr-attendance-shift-management');
     const bounds = await table.boundingBox();
     expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(700);
-    await expect(page.getByRole('button', { name: 'Add Shift', exact: true })).toHaveCount(1);
-    const action = await page.getByRole('button', { name: 'Add Shift', exact: true }).boundingBox();
-    expect(Math.round(action!.height)).toBe(30);
+    const action = page.getByRole('button', { name: 'Create work shift', exact: true });
+    await expect(action).toHaveCount(1);
+    expect(Math.round((await action.boundingBox())!.height)).toBe(30);
+    const tableViewport = table.locator('.MuiTableContainer-root .simplebar-content-wrapper');
+    const heights = await tableViewport.evaluate((element) => ({
+      content: element.scrollHeight,
+      viewport: element.clientHeight,
+    }));
+    expect(heights.content).toBeGreaterThan(heights.viewport);
+    await tableViewport.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    await expect
+      .poll(() => tableViewport.evaluate((element) => element.scrollTop))
+      .toBeGreaterThan(0);
+    await expect(action).toBeInViewport();
     await noOverflow(page);
   });
 

@@ -40,10 +40,12 @@ const rule = (overrides: Partial<IProrationFeeHeadRule> = {}): IProrationFeeHead
 function Harness({
   rules = [rule()],
   feeHeads,
+  disabled = false,
   onSubmit = vi.fn(),
 }: {
   rules?: IProrationFeeHeadRule[];
   feeHeads?: { id: string; feeCategoryName?: string }[];
+  disabled?: boolean;
   onSubmit?: (payload: ProrationPolicySavePayload) => void;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
@@ -66,7 +68,7 @@ function Harness({
   useProrationValidationFocus(formik, formRef);
   return (
     <form ref={formRef} onSubmit={formik.handleSubmit} noValidate>
-      <ProrationFeeHeadsSection formik={formik} feeHeads={feeHeads} />
+      <ProrationFeeHeadsSection formik={formik} feeHeads={feeHeads} disabled={disabled} />
       <ProrationSummaryPanel
         formik={formik}
         checks={getProrationFormChecks(formik.values)}
@@ -85,7 +87,7 @@ const withdrawal = () =>
   within(screen.getByRole('region', { name: 'Early withdrawal settings for Tuition fee' }));
 const expand = async () => {
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Configure Tuition fee' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Tuition fee' }));
   });
 };
 
@@ -94,6 +96,31 @@ beforeEach(() => {
 });
 
 describe('proration fee-head interactions', () => {
+  it('compares admission and withdrawal rules before opening the fee-head editor', () => {
+    render(<Harness />);
+
+    const table = screen.getByRole('table', { name: 'Fee Head Configuration' });
+    expect(within(table).getByRole('columnheader', { name: 'Admission' })).toBeVisible();
+    expect(within(table).getByRole('columnheader', { name: 'Early withdrawal' })).toBeVisible();
+    const row = within(table).getByRole('row', { name: /Tuition fee/ });
+    expect(within(row).getByRole('cell', { name: /Monthly.*Cut-off day 15/i })).toBeVisible();
+    expect(within(row).getByRole('cell', { name: /Daily.*Calendar days/i })).toBeVisible();
+    expect(within(row).getByRole('button', { name: 'Edit Tuition fee' })).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Admission settings for Tuition fee' })).toBeNull();
+  });
+
+  it('allows inspecting saved rules while disabling their switches and editors', async () => {
+    render(<Harness disabled />);
+    fireEvent.click(screen.getByRole('button', { name: 'View Tuition fee' }));
+
+    expect(admission().getByRole('switch', { name: 'Apply on admission' })).toBeDisabled();
+    expect(admission().getByRole('combobox', { name: 'Proration model' })).toHaveAttribute(
+      'aria-disabled', 'true'
+    );
+    expect(withdrawal().getByRole('switch', { name: 'Apply on early withdrawal' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Admission presets' })).toBeDisabled();
+  });
+
   it('shows categories beside duplicate fee-head names and searches those categories', () => {
     render(
       <Harness
@@ -112,7 +139,7 @@ describe('proration fee-head interactions', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Search fee heads' }), {
       target: { value: 'boarding' },
     });
-    expect(screen.getByRole('button', { name: 'Configure Hostel fees, Boarding fees' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Edit Hostel fees, Boarding fees' })).toBeVisible();
     expect(screen.queryByText('School fees')).not.toBeInTheDocument();
   });
 
@@ -130,9 +157,9 @@ describe('proration fee-head interactions', () => {
     const list = screen.getByRole('region', { name: 'Configured fee heads' });
     expect(list).toHaveAttribute('tabindex', '0');
     expect(within(list).queryByRole('textbox', { name: 'Search fee heads' })).toBeNull();
-    expect(within(list).queryByRole('group', { name: 'Admission presets' })).toBeNull();
+    expect(within(list).queryByRole('button', { name: 'Admission presets' })).toBeNull();
     expect(
-      within(list).getByRole('button', { name: 'Configure Recurring fee 20' })
+      within(list).getByRole('button', { name: 'Edit Recurring fee 20' })
     ).toBeInTheDocument();
     await expand();
     fireEvent.scroll(list, { target: { scrollTop: 1200 } });
@@ -142,7 +169,7 @@ describe('proration fee-head interactions', () => {
     );
     expect(admission().getByRole('spinbutton')).toHaveValue(15);
     expect(screen.getByRole('textbox', { name: 'Search fee heads' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'All Daily' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Admission presets' })).toBeEnabled();
   });
 
   it('searches by name without changing row identity or losing edits', async () => {
@@ -162,7 +189,7 @@ describe('proration fee-head interactions', () => {
     });
     expect(screen.queryByRole('button', { name: 'Collapse Tuition fee' })).not.toBeInTheDocument();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Configure Hostel fee' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Edit Hostel fee' }));
     });
     const hostel = within(
       screen.getByRole('region', { name: 'Admission settings for Hostel fee' })
@@ -194,10 +221,10 @@ describe('proration fee-head interactions', () => {
       target: { value: 'missing fee head' },
     });
     expect(screen.getByText('Not found')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Configure Tuition fee' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit Tuition fee' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Clear Search' }));
     expect(screen.getByRole('textbox', { name: 'Search fee heads' })).toHaveValue('');
-    expect(screen.getByRole('button', { name: 'Configure Tuition fee' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit Tuition fee' })).toBeInTheDocument();
   });
 
   it('applies admission presets to all recurring heads while search is active', async () => {
@@ -222,9 +249,12 @@ describe('proration fee-head interactions', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Search fee heads' }), {
       target: { value: 'hostel' },
     });
+    fireEvent.click(screen.getByRole('button', { name: 'Admission presets' }));
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'All Daily' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'All daily' }));
     });
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Edit Hostel fee' })).toHaveAttribute('aria-expanded', 'false');
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save policy' }));
     });
@@ -302,11 +332,12 @@ describe('proration fee-head interactions', () => {
         ]}
       />
     );
-    expect(screen.getByText('Admission: Off')).toBeInTheDocument();
-    expect(screen.getByText('Early withdrawal: No proration')).toBeInTheDocument();
+    const tuition = within(screen.getByRole('row', { name: /Tuition fee/ }));
+    expect(tuition.getByRole('cell', { name: 'Off' })).toBeInTheDocument();
+    expect(tuition.getByRole('cell', { name: 'No proration' })).toBeInTheDocument();
     expect(screen.getByText('One-time fees cannot be prorated.')).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Configure Registration' })
+      screen.queryByRole('button', { name: 'Edit Registration' })
     ).not.toBeInTheDocument();
   });
 
@@ -542,12 +573,12 @@ describe('proration fee-head interactions', () => {
 
   it('resets admission from the UI without removing withdrawal', async () => {
     render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Admission presets' }));
     await act(async () => {
-      await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: 'Reset Admission' }));
-      });
-      await expand();
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Reset admission' }));
     });
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+    await expand();
     await waitFor(() =>
       expect(admission().getByRole('combobox', { name: 'Proration model' })).not.toHaveTextContent(
         /No proration|Daily proration|Monthly proration/

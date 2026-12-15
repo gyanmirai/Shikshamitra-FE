@@ -26,3 +26,15 @@ it('lets an explicit panel link override the inferred legacy panel', () => {
   expect(url.searchParams.get('assessmentTab')).toBe('sessions');
   expect(url.searchParams.get('assessmentSession')).toBe('session');
 });
+
+it('opens a linked application and clears only its selection on close', () => {
+  navigation.query = 'assessmentTab=students&assessmentStatus=pending&board=board&application=app-1';
+  const { result } = renderHook(() => useAssessmentWorkbench());
+
+  expect(result.current.linkedApplicationId).toBe('app-1');
+  result.current.update({ application: undefined }, true);
+  expect(navigation.replace).toHaveBeenCalledWith(
+    '/student/admissions/assessments?assessmentTab=students&assessmentStatus=pending&board=board',
+    { scroll: false }
+  );
+});

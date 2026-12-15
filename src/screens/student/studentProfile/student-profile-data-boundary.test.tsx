@@ -9,6 +9,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { defaultSettings } from 'src/components/settings/config-settings';
 import { act, render, screen, within, waitFor } from '@testing-library/react';
+import { setCurrentYear, academicYearResolved } from 'src/redux/globalState/globalSlice';
 
 import {
   profilePath,
@@ -51,6 +52,49 @@ async function deliveredRecovery(message: string) {
 }
 beforeEach(() => vi.clearAllMocks());
 
+it('waits for the initial academic year and sends only the scoped profile request', async () => {
+  const requests: (string | null)[] = [];
+  mswServer.use(
+    http.get(profilePath, ({ request }) => {
+      requests.push(new URL(request.url).searchParams.get('academicYearId'));
+      return HttpResponse.json({ data: studentProfile });
+    })
+  );
+  const view = renderStudentProfile(profileStudentId, undefined, undefined, undefined, false);
+  expect(screen.getByRole('status', { name: 'Loading student profile' })).toBeVisible();
+  expect(Object.keys(view.getState().api.queries)).toEqual([]);
+
+  await act(async () => {
+    view.dispatch(setCurrentYear({ id: 'selected-year' }));
+    view.dispatch(academicYearResolved());
+  });
+  expect(await screen.findByText('Aanya Patel')).toBeVisible();
+  expect(requests).toEqual(['selected-year']);
+});
+
+it.each([
+  { context: undefined, year: null },
+  { context: {}, year: null },
+  { context: { id: 'historical-year' }, year: 'historical-year' },
+])('preserves an explicit context or the resolved yearless fallback ($year)', async ({ context, year }) => {
+  const requests: (string | null)[] = [];
+  mswServer.use(
+    http.get(profilePath, ({ request }) => {
+      requests.push(new URL(request.url).searchParams.get('academicYearId'));
+      return HttpResponse.json({ data: studentProfile });
+    })
+  );
+  const view = renderStudentProfile(profileStudentId, undefined, context, undefined, false);
+  if (!context) {
+    expect(Object.keys(view.getState().api.queries)).toEqual([]);
+    await act(async () => {
+      view.dispatch(academicYearResolved());
+    });
+  }
+  expect(await screen.findByText('Aanya Patel')).toBeVisible();
+  expect(requests).toEqual([year]);
+});
+
 it('loads the protected profile and passes its canonical GUID to both real Documents queries only after selection', async () => {
   const requests: string[] = [];
   mswServer.use(
@@ -68,7 +112,8 @@ it('loads the protected profile and passes its canonical GUID to both real Docum
     })
   );
   renderStudentProfile();
-  expect(screen.getByRole('status')).toHaveTextContent('Loading student profile');
+  expect(screen.getByRole('status', { name: 'Loading student profile' })).toBeVisible();
+  expect(screen.queryByText(/Loading student profile/)).not.toBeInTheDocument();
   expect(screen.queryByRole('tab', { name: 'Documents' })).not.toBeInTheDocument();
   expect(await screen.findByText('Aanya Patel')).toBeInTheDocument();
   expect(screen.getAllByText('GR-2026-00123').length).toBeGreaterThan(0);

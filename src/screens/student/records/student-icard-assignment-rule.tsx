@@ -236,7 +236,6 @@ export default function StudentICardAssignmentRule({
             variant="contained"
             startIcon={<Iconify icon={GlobalIcons.submit} />}
             loading={submitting}
-            loadingPosition="start"
             disabled={
               changed ||
               templates.isFetching ||

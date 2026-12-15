@@ -11,8 +11,6 @@ import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
-import Switch from '@mui/material/Switch';
-import Divider from '@mui/material/Divider';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import React, { useMemo, useState } from 'react';
@@ -20,16 +18,12 @@ import { Iconify } from 'src/components/iconify';
 import Typography from '@mui/material/Typography';
 import { alpha, useTheme } from '@mui/material/styles';
 import DialogActions from '@mui/material/DialogActions';
-import SubmitButton from 'src/components/submit-button';
-import CancelButton from 'src/components/cancel-button';
 import { shikshaMitraToast } from 'src/components/toast';
-import CustomTooltip from 'src/components/custom-tooltip';
 import { EmptyContent } from 'src/components/empty-content';
-import FormControlLabel from '@mui/material/FormControlLabel';
 import CustomizableTable from 'src/components/customizabaleTable';
+import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
-import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 
 import { lessonPlansToReviewRows } from '../reviewQueueRows';
 import { FilterToolbar } from './review-queue/FilterToolbar';
@@ -112,7 +106,6 @@ type ReviewState = {
   target: ReviewTarget | null;
   action: 'approve' | 'reject' | 'changes';
   comment: string;
-  updateProgress: boolean;
 };
 
 type Props = {
@@ -170,19 +163,17 @@ export const ReviewQueueTab = ({
 
   // Review Dialog State
   const [reviewDialog, setReviewDialog] = useState(false);
-  const [helpDialogOpen, setHelpDialogOpen] = useState(false);
   const [reviewCommentTouched, setReviewCommentTouched] = useState(false);
   const [review, setReview] = useState<ReviewState>({
     target: null,
     action: 'approve',
     comment: '',
-    updateProgress: true,
   });
   const { isLocked: isReviewSubmissionLocked, runLocked } = useReviewSubmissionLock();
 
   const openReview = (target: ReviewTarget, defaultAction: ReviewState['action'] = 'approve') => {
     if (!canReviewSubmissions) return;
-    setReview({ target, action: defaultAction, comment: '', updateProgress: true });
+    setReview({ target, action: defaultAction, comment: '' });
     setReviewCommentTouched(false);
     setReviewDialog(true);
   };
@@ -219,7 +210,7 @@ export const ReviewQueueTab = ({
       await runLocked(async () => {
         let success = false;
         if (review.action === 'approve') {
-          success = await onApprove(target, review.comment, review.updateProgress);
+          success = await onApprove(target, review.comment, true);
         } else if (review.action === 'reject') {
           success = await onReject(target, review.comment);
         } else {
@@ -257,21 +248,21 @@ export const ReviewQueueTab = ({
     return reviewRows.find((r) => r.id === review.target?.id);
   }, [review.target, reviewRows]);
 
-  const initialFormValues = useMemo(
-    () => ({
-      comment: '',
-      updateProgress: true,
-    }),
-    []
+  const { requestNavigation, confirmation } = useUnsavedNavigation(
+    reviewDialog && Boolean(review.comment),
+    {
+      guardContextChanges: true,
+      blockNavigation: reviewDialog && isSubmitLoading,
+      onNavigationApproved: closeReview,
+    }
   );
-
-  const currentFormValues = useMemo(
-    () => ({
-      comment: review.comment,
-      updateProgress: review.updateProgress,
-    }),
-    [review.comment, review.updateProgress]
-  );
+  const requestClose = () => requestNavigation(() => {});
+  const actionLabel = { approve: 'Approve', reject: 'Reject', changes: 'Request changes' }[review.action];
+  const actionTitle = {
+    approve: 'Approve Lesson Plan',
+    reject: 'Reject Lesson Plan',
+    changes: 'Request Changes',
+  }[review.action];
 
   // Dynamic Options for Filters
   const classOptions = useMemo(() => {
@@ -369,6 +360,7 @@ export const ReviewQueueTab = ({
         flexDirection: 'column',
         gap: 1,
         width: '100%',
+        overflow: { xs: 'visible', md: viewMode === 'table' ? 'hidden' : 'auto' },
       }}
     >
       {/* Header Controls: 2 Separate Cards with Gap (Status Tabs + Filter Toolbar) */}
@@ -538,6 +530,8 @@ export const ReviewQueueTab = ({
       {viewMode === 'table' && (
         <CustomizableTable
           {...workspace?.tableProps}
+          wrapperProps={{ sx: { flex: 1, minHeight: 0, overflow: 'hidden' } }}
+          tableContainerProps={{ sx: { height: 1 } }}
           tableId="review-queue-table"
           tableTitle="Review Queue"
           data={filteredReviewRows}
@@ -688,202 +682,104 @@ export const ReviewQueueTab = ({
       {/* Review Action Modal */}
       <CustomDialog
         open={reviewDialog}
-        handleClose={closeReview}
-        title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center" component="span">
-            <Iconify
-              icon={
-                review.action === 'approve'
-                  ? 'solar:check-circle-bold-duotone'
-                  : review.action === 'reject'
-                    ? 'solar:close-circle-bold-duotone'
-                    : 'solar:alt-arrow-right-bold-duotone'
-              }
-              color={
-                review.action === 'approve'
-                  ? 'success.main'
-                  : review.action === 'reject'
-                    ? 'error.main'
-                    : 'warning.main'
-              }
-              width={22}
-              height={22}
-            />
-            <Box component="span" sx={{ fontWeight: 700, fontSize: '1.15rem' }}>
-              {review.action === 'approve'
-                ? 'Approve Lesson Plan'
-                : review.action === 'reject'
-                  ? 'Reject Lesson Plan'
-                  : 'Request Changes'}
-            </Box>
-            <CustomTooltip
-              arrow
-              placement="right"
-              title="Submit official review decision and feedback to teacher."
-            >
-              <Iconify
-                icon={GlobalIcons.info}
-                color="info.main"
-                width={16}
-                height={16}
-                sx={{ cursor: 'pointer' }}
-              />
-            </CustomTooltip>
-          </Box>
-        }
+        handleClose={requestClose}
+        guardUnsavedChanges={false}
+        disableClose={isSubmitLoading}
+        title={actionTitle}
+        titleInfo="The teacher can see your decision and any remarks."
         maxWidth="sm"
-        hasForm
       >
-        <BackPopUpChecked initialValues={initialFormValues} currentValues={currentFormValues}>
-          <DialogScrollContent onSubmit={submitReview}>
-            <Stack spacing={2} sx={{ pt: 1 }}>
-              {/* Target Plan Summary Card */}
-              {activeTargetPlan && (
-                <Paper
-                  variant="outlined"
-                  sx={{
-                    p: 1.5,
-                    borderRadius: 1.5,
-                    bgcolor: (currentTheme) => alpha(currentTheme.palette.text.primary, 0.03),
-                    borderColor: (currentTheme) => alpha(currentTheme.palette.divider, 0.8),
-                  }}
-                >
-                  <Stack spacing={0.5}>
-                    <Stack direction="row" justifyContent="space-between" alignItems="center">
-                      <Typography variant="subtitle2" fontWeight={700}>
-                        {activeTargetPlan.teacherName}
-                      </Typography>
-                      <Chip
-                        label={`${activeTargetPlan.classDivision} • ${activeTargetPlan.subjectName}`}
-                        size="small"
-                        variant="soft"
-                        color="primary"
-                        sx={{ fontWeight: 600, height: 22, fontSize: '0.75rem' }}
-                      />
-                    </Stack>
-                    <Typography variant="caption" color="text.secondary" noWrap>
-                      {activeTargetPlan.chapterName} — {activeTargetPlan.topic}
-                    </Typography>
-                  </Stack>
-                </Paper>
-              )}
-
-              <Alert
-                severity={
-                  review.action === 'approve'
-                    ? 'success'
-                    : review.action === 'reject'
-                      ? 'error'
-                      : 'warning'
-                }
-                sx={{ borderRadius: 1.5 }}
-              >
-                {review.action === 'approve'
-                  ? 'Approve this submission for official record and execution.'
-                  : review.action === 'reject'
-                    ? 'Rejecting this submission will notify the teacher.'
-                    : 'Request revisions from the teacher with detailed feedback.'}
-              </Alert>
-
-              {review.action === 'approve' && (
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={review.updateProgress}
-                      onChange={(e) =>
-                        setReview((prev) => ({ ...prev, updateProgress: e.target.checked }))
-                      }
-                      color="success"
-                      size="small"
-                    />
-                  }
-                  label={
-                    <Typography variant="body2" fontWeight={500}>
-                      Automatically sync and update syllabus completion progress
-                    </Typography>
-                  }
-                />
-              )}
-
-              <ReviewCommentField
-                errorMessage={commentError}
-                value={review.comment}
-                onChange={(comment) => {
-                  setReview((prev) => ({ ...prev, comment }));
-                  if (!reviewCommentTouched) setReviewCommentTouched(true);
+        <DialogScrollContent inert={isSubmitLoading || undefined} aria-busy={isSubmitLoading}>
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            {/* Target Plan Summary Card */}
+            {activeTargetPlan && (
+              <Paper
+                variant="outlined"
+                sx={{
+                  p: 1.5,
+                  borderRadius: 1.5,
+                  bgcolor: (currentTheme) => alpha(currentTheme.palette.text.primary, 0.03),
+                  borderColor: (currentTheme) => alpha(currentTheme.palette.divider, 0.8),
                 }}
-                onBlur={() => setReviewCommentTouched(true)}
-              />
-            </Stack>
-          </DialogScrollContent>
-          <DialogActions sx={{ boxShadow: 'var(--shadows-10)' }}>
-            <CancelButton onClick={closeReview} />
-            <SubmitButton
-              buttonText={
+              >
+                <Stack spacing={0.5}>
+                  <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1} flexWrap="wrap">
+                    <Typography variant="subtitle2" fontWeight={700}>
+                      {activeTargetPlan.teacherName}
+                    </Typography>
+                    <Chip
+                      label={`${activeTargetPlan.classDivision} • ${activeTargetPlan.subjectName}`}
+                      size="small"
+                      variant="soft"
+                      color="primary"
+                      sx={{ fontWeight: 600, height: 22, fontSize: '0.75rem' }}
+                    />
+                  </Stack>
+                  <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+                    {activeTargetPlan.chapterName} — {activeTargetPlan.topic}
+                  </Typography>
+                </Stack>
+              </Paper>
+            )}
+
+            <Alert
+              severity={
                 review.action === 'approve'
-                  ? 'Confirm Approve'
+                  ? 'success'
                   : review.action === 'reject'
-                    ? 'Confirm Reject'
-                    : 'Submit Request'
+                    ? 'error'
+                    : 'warning'
               }
-              loading={isSubmitLoading}
-              disabled={isSubmitLoading || commentTooLong}
-              onClick={submitReview}
+              sx={{ borderRadius: 1.5 }}
+            >
+              {review.action === 'approve'
+                ? 'Approve this submission for official record and execution.'
+                : review.action === 'reject'
+                  ? 'Rejecting this submission will notify the teacher.'
+                  : 'Request revisions from the teacher with detailed feedback.'}
+            </Alert>
+
+            <ReviewCommentField
+              errorMessage={commentError}
+              required={commentRequired}
+              value={review.comment}
+              onChange={(comment) => {
+                setReview((prev) => ({ ...prev, comment }));
+                if (!reviewCommentTouched) setReviewCommentTouched(true);
+              }}
+              onBlur={() => setReviewCommentTouched(true)}
             />
-          </DialogActions>
-        </BackPopUpChecked>
-      </CustomDialog>
-
-      {/* Help Dialog */}
-      <CustomDialog
-        open={helpDialogOpen}
-        handleClose={() => setHelpDialogOpen(false)}
-        title="Review Queue Help & Guide"
-        maxWidth="sm"
-      >
-        <DialogScrollContent>
-          <Stack spacing={2} sx={{ py: 1 }}>
-            <Typography variant="subtitle2">Understanding the Review Queue</Typography>
-            <Typography variant="body2" color="text.secondary">
-              The Review Queue is designed for Principal, Admin, and Academic Head roles to
-              efficiently evaluate, approve, or request revisions for lesson plans and teacher
-              diaries submitted by staff.
-            </Typography>
-
-            <Divider />
-
-            <Typography variant="subtitle2">Review Status Workflow</Typography>
-            <Box component="ul" sx={{ pl: 2, m: 0 }}>
-              <li>
-                <Typography variant="body2">
-                  <strong>Pending:</strong> Awaiting initial review and approval.
-                </Typography>
-              </li>
-              <li>
-                <Typography variant="body2">
-                  <strong>Approved:</strong> Submission meets curriculum criteria and is logged.
-                </Typography>
-              </li>
-              <li>
-                <Typography variant="body2">
-                  <strong>Changes Requested:</strong> Returned to teacher with feedback for edits.
-                </Typography>
-              </li>
-              <li>
-                <Typography variant="body2">
-                  <strong>Rejected:</strong> Submission declined.
-                </Typography>
-              </li>
-            </Box>
-
-            <DialogActions sx={{ px: 0, pb: 0 }}>
-              <Button size="small" variant="contained" onClick={() => setHelpDialogOpen(false)}>
-                Got it
-              </Button>
-            </DialogActions>
           </Stack>
         </DialogScrollContent>
+        <DialogActions>
+          <Button
+            size="small"
+            variant="outlined"
+            color="inherit"
+            startIcon={<Iconify icon={GlobalIcons.cancel} />}
+            onClick={requestClose}
+            disabled={isSubmitLoading}
+          >
+            Cancel
+          </Button>
+          <Button
+            size="small"
+            variant="contained"
+            color={review.action === 'reject' ? 'error' : 'inherit'}
+            loading={isSubmitLoading}
+            disabled={commentTooLong}
+            startIcon={<Iconify icon={{
+              approve: GlobalIcons.approveDecision,
+              changes: GlobalIcons.edit,
+              reject: GlobalIcons.rejectDecision,
+            }[review.action]} />}
+            onClick={submitReview}
+          >
+            {actionLabel}
+          </Button>
+        </DialogActions>
       </CustomDialog>
+      {confirmation}
     </Box>
   );
 };

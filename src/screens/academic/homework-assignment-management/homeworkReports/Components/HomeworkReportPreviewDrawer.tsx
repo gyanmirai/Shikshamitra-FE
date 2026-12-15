@@ -30,7 +30,6 @@ import {
   LinearProgress,
   TableContainer,
   TablePagination,
-  CircularProgress,
 } from '@mui/material';
 
 interface AcademicReportRequestDto {
@@ -205,7 +204,7 @@ const HomeworkReportPreviewDrawerContent = ({
   const rows: Record<string, string>[] = typedPreviewData?.rows || [];
   const totalCount = typedPreviewData?.totalCount || 0;
 
-  const isDownloadInProgress = downloadPhase !== 'idle';
+  const isDownloadInProgress = downloadPhase !== 'idle' || isExportCreating;
 
   const downloadStatusText =
     downloadPhase === 'creating' || isExportCreating
@@ -397,21 +396,21 @@ const HomeworkReportPreviewDrawerContent = ({
           flexShrink: 0,
         })}
       >
+        {isDownloadInProgress && (
+          <Typography role="status" variant="body2" color="text.secondary" sx={{ alignSelf: 'center' }}>
+            {downloadStatusText}
+          </Typography>
+        )}
         <Button
           variant="contained"
           size="small"
-          disabled={isDownloadInProgress || isPreviewLoading}
-          startIcon={
-            isDownloadInProgress ? (
-              <CircularProgress size={16} color="inherit" />
-            ) : (
-              <Iconify icon="mdi:download-outline" width={18} />
-            )
-          }
+          disabled={isPreviewLoading}
+          loading={isDownloadInProgress}
+          startIcon={<Iconify icon="mdi:download-outline" width={18} />}
           onClick={handleDownload}
           sx={{ minWidth: 160 }}
         >
-          {downloadStatusText}
+          Download PDF
         </Button>
       </Box>
     </Drawer>

@@ -35,7 +35,9 @@ import { isAdmissionSiblingField } from '../admission-sibling-runtime-field';
 import { mergeInquiryContextSections } from '../inquiry-context-presentation';
 import { AdmissionSectionFields } from '../components/admission-section-fields';
 import { dependentAdmissionFieldValues } from '../admission-field-dependencies';
+import { getSavedRegistrationStepIds } from './application-registration-progress';
 import { waitForAdmissionValidationPaint } from '../admission-validation-feedback';
+import { getAdmissionValidationMessage } from '../admission-validation-message';
 import { AdmissionFormToolbarIcon } from '../form-print/admission-form-toolbar-icon';
 import { AdmissionFormStepNavigation } from '../components/admission-form-step-navigation';
 import { isAdmissionRuleVisible, readAdmissionFormValue } from '../admission-visibility-rules';
@@ -79,7 +81,7 @@ type Props = {
   submitting: boolean;
   onChange: (fieldCode: string, value: string) => void;
   onBlur: (fieldCode: string) => void;
-  onSave: () => Promise<boolean>;
+  onSave: (intent?: 'save' | 'next') => Promise<boolean>;
   onValidateStep: (sectionId: string) => boolean;
   onSubmit: () => void;
   showSaveDraft: boolean;
@@ -358,8 +360,15 @@ export function ApplicationRuntimeFormCore({
     });
     return () => cancelAnimationFrame(frame);
   }, [reviewSectionId, reviewSectionNeedsScroll]);
+  const restoredStepIds = useMemo(
+    () =>
+      isStepper && !publicMode && !correctionMode && form.status !== 1
+        ? getSavedRegistrationStepIds(form, visibleSteps, displayValues, contextFieldIds)
+        : undefined,
+    [isStepper, publicMode, correctionMode, form, visibleSteps, displayValues, contextFieldIds]
+  );
   const completedSteps = visibleSteps.flatMap((step, index) =>
-    (form.status === 1 || savedStepIds.includes(step.id)) &&
+    (form.status === 1 || savedStepIds.includes(step.id) || restoredStepIds?.has(step.id)) &&
     !step.sections.some(
       ({ section }) =>
         invalidCodes.has(section.code) ||
@@ -592,7 +601,7 @@ export function ApplicationRuntimeFormCore({
     setSavingStep(true);
     try {
       if (!(await validateNavigation(currentSections))) return;
-      const saved = await onSave();
+      const saved = await onSave('next');
       if (saved) {
         const stepId = visibleSteps[safeActiveStep]?.id;
         if (!stepId) return;
@@ -694,7 +703,9 @@ export function ApplicationRuntimeFormCore({
               error={
                 ageError ??
                 (fieldError
-                  ? field.translations?.[language]?.validationMessage || inheritedError
+                  ? (publicMode
+                      ? getAdmissionValidationMessage(field, language, form.definition.defaultLanguage)
+                      : field.translations?.[language]?.validationMessage) || inheritedError
                   : undefined)
               }
               onBlur={() => {
@@ -1231,9 +1242,8 @@ export function ApplicationRuntimeFormCore({
                   aria-label={saveLabel ?? 'Save'}
                   startIcon={<Iconify icon="mdi:content-save-outline" width={16} />}
                   loading={saving && !savingStep && !submitting}
-                  loadingPosition="start"
                   disabled={interactionLocked || !canEditForm}
-                  onClick={onSave}
+                  onClick={() => onSave()}
                 >
                   {saving && !savingStep && !submitting ? 'Saving…' : (saveLabel ?? 'Save')}
                 </LoadingButton>
@@ -1245,7 +1255,6 @@ export function ApplicationRuntimeFormCore({
                   aria-label={canEditForm && showSaveDraft ? 'Save & Next' : 'Next'}
                   endIcon={<Iconify icon="mdi:arrow-right" width={16} />}
                   loading={savingStep || validatingStep}
-                  loadingPosition="end"
                   disabled={interactionLocked}
                   onClick={
                     canEditForm && showSaveDraft
@@ -1277,7 +1286,6 @@ export function ApplicationRuntimeFormCore({
                       />
                     }
                     loading={submitting}
-                    loadingPosition="start"
                     disabled={interactionLocked || !canSubmitForm}
                     onClick={onSubmit}
                   >
@@ -1299,7 +1307,6 @@ export function ApplicationRuntimeFormCore({
                     variant="outlined"
                     startIcon={<Iconify icon="mdi:lock-open-outline" width={16} />}
                     loading={reopening}
-                    loadingPosition="start"
                     disabled={interactionLocked}
                     onClick={onReopen}
                   >

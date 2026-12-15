@@ -113,6 +113,15 @@ export type CalculatedSalaryLine = {
   semanticType: string;
   formulaType: string;
   isStatutory: boolean;
+  calculationDetail?: {
+    basisAmount?: number | null;
+    basisName?: string | null;
+    ratePercent?: number | null;
+    wageCeilingApplied?: number | null;
+    slabFrom?: number | null;
+    slabTo?: number | null;
+    treatment?: string | null;
+  };
   lineSource: 'TEMPLATE' | 'CUSTOMIZED' | 'SYSTEM_STATUTORY';
   persistable: boolean;
 };

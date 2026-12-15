@@ -1,5 +1,6 @@
 'use client';
 
+import type { FormEvent } from 'react';
 import type { AdmissionInquirySource } from 'src/redux/student/admissions/admission-inquiries-api';
 import type { AdmissionOfferingListItem } from 'src/redux/student/admissions/admission-offerings-api';
 import type {
@@ -21,6 +22,7 @@ import { normalizeAdmissionEmailValue } from 'src/screens/student/admissions/adm
 import { canonicalInquiryBinding } from 'src/screens/student/admissions/admission-inquiry-field-bindings';
 import { buildDynamicAdmissionYupSchema } from 'src/screens/student/admissions/admission-form-validation';
 import { dependentAdmissionFieldValues } from 'src/screens/student/admissions/admission-field-dependencies';
+import { getAdmissionValidationMessage } from 'src/screens/student/admissions/admission-validation-message';
 import {
   useAdmissionAddressSync,
   isAdmissionCopiedAddressField,
@@ -553,6 +555,7 @@ function InquiryForm({
       }
       const payload = {
         admissionOfferingId: offering.id,
+        expectedInquiryFormId: context.form?.id,
         boardId: offering.boardId,
         mediumId: offering.mediumId,
         standardId: offering.standardId,
@@ -666,20 +669,21 @@ function InquiryForm({
     contactRoleField && formik.values.fields[contactRoleField.code]?.toLowerCase() === 'guardian'
   );
 
+  const submitInquiry = (linkSibling: boolean, event?: FormEvent<HTMLFormElement>) => {
+    if (formik.isSubmitting || siblingReview) {
+      event?.preventDefault();
+      return;
+    }
+    reviewRequested.current = linkSibling;
+    formik.handleSubmit(event);
+  };
+
   const inquiryForm = (
     <Box
       component="form"
       ref={formRef}
       noValidate
-      onSubmit={(event) => {
-        if (formik.isSubmitting || siblingReview) {
-          event.preventDefault();
-          return;
-        }
-        const { submitter } = event.nativeEvent as SubmitEvent;
-        reviewRequested.current = submitter?.getAttribute('value') === 'link-sibling';
-        formik.handleSubmit(event);
-      }}
+      onSubmit={(event) => submitInquiry(false, event)}
     >
       <Stack spacing={2}>
         {context.form && (
@@ -710,6 +714,10 @@ function InquiryForm({
                           const RuntimeField = publicAcademicSource(field)
                             ? PublicAcademicField
                             : AdmissionRuntimeField;
+                          const error =
+                            formik.submitCount > 0 || touchedFields?.[field.code]
+                              ? fieldErrors?.[field.code]
+                              : undefined;
                           return (
                             <RuntimeField
                               fields={fields}
@@ -726,11 +734,7 @@ function InquiryForm({
                                 field.readOnly ||
                                 isAdmissionCopiedAddressField(field, sections, formik.values.fields)
                               }
-                              error={
-                                formik.submitCount > 0 || touchedFields?.[field.code]
-                                  ? fieldErrors?.[field.code]
-                                  : undefined
-                              }
+                              error={error && (getAdmissionValidationMessage(field) || error)}
                               formValues={formik.values.fields}
                               onChange={(value) => {
                                 const previous = formik.values.fields[field.code];
@@ -807,25 +811,23 @@ function InquiryForm({
         )}
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} justifyContent="flex-end">
           <Button
+            type="button"
+            size="small"
+            variant="outlined"
+            disabled={readingPhoto || formik.isSubmitting}
+            onClick={() => submitInquiry(true)}
+            sx={{ minHeight: 44 }}
+          >
+            Link a sibling
+          </Button>
+          <Button
             type="submit"
             size="small"
             variant="contained"
             disabled={readingPhoto || formik.isSubmitting}
             sx={{ minHeight: 44 }}
           >
-            {formik.isSubmitting && !reviewRequested.current
-              ? 'Sending inquiry...'
-              : 'Send inquiry'}
-          </Button>
-          <Button
-            type="submit"
-            value="link-sibling"
-            size="small"
-            variant="outlined"
-            disabled={readingPhoto || formik.isSubmitting}
-            sx={{ minHeight: 44 }}
-          >
-            Link a sibling
+            {formik.isSubmitting && !reviewRequested.current ? 'Sending...' : 'Send'}
           </Button>
         </Stack>
       </Stack>

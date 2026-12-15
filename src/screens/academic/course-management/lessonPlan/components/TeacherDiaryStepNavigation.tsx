@@ -1,4 +1,7 @@
-import { Box, Step, Stepper, StepButton } from '@mui/material';
+import { Tab } from '@mui/material';
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
+import { CustomTabs } from 'src/components/custom-tabs';
 
 export type TeacherDiaryStep = 'Teaching' | 'Reflection' | 'Evidence';
 
@@ -18,35 +21,31 @@ export function TeacherDiaryStepNavigation({
   disabled = false,
 }: Props) {
   return (
-    <Box sx={{ px: 3, py: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
-      <Stepper
-        nonLinear
-        activeStep={STEPS.indexOf(activeStep)}
-        role="tablist"
-        aria-label="Teacher diary steps"
-        sx={{
-          '& .MuiStep-root': { px: { xs: 0.5, sm: 1 } },
-          '& .MuiStepButton-root': { minHeight: 44 },
-          '& .MuiStepLabel-iconContainer': { pr: { xs: 0.5, sm: 1 } },
-          '& .MuiStepLabel-label': { fontSize: { xs: '0.75rem', sm: '0.875rem' } },
-          '& .MuiStepIcon-root.Mui-completed': { color: 'success.main' },
-        }}
-      >
-        {STEPS.map((step) => (
-          <Step key={step} completed={completedSteps[step]}>
-            <StepButton
-              role="tab"
-              id={`diary-step-${step}`}
-              aria-controls={`diary-panel-${step}`}
-              aria-selected={activeStep === step}
-              disabled={disabled}
-              onClick={() => onChange(step)}
-            >
-              {step}
-            </StepButton>
-          </Step>
-        ))}
-      </Stepper>
-    </Box>
+    <CustomTabs
+      value={activeStep}
+      onChange={(_, step: TeacherDiaryStep) => onChange(step)}
+      aria-label="Teacher diary sections"
+      guardUnsavedChanges={false}
+      variant="scrollable"
+      scrollButtons="auto"
+      sx={{ borderBottom: 1, borderColor: 'divider' }}
+    >
+      {STEPS.map((step) => (
+        <Tab
+          key={step}
+          value={step}
+          label={step}
+          disabled={disabled}
+          id={`diary-step-${step}`}
+          aria-controls={`diary-panel-${step}`}
+          iconPosition="end"
+          icon={
+            completedSteps[step] ? (
+              <Iconify icon={GlobalIcons.approvedIcon} width={16} />
+            ) : undefined
+          }
+        />
+      ))}
+    </CustomTabs>
   );
 }

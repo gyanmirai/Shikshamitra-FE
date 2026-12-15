@@ -1,5 +1,6 @@
 'use client';
 
+import { useId } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
@@ -27,6 +28,8 @@ export function AcademicInsights({
   hideTrigger = false,
 }: AcademicInsightsProps) {
   const drawer = useBoolean();
+  const titleId = useId();
+  const drawerId = useId();
   const isOpen = open ?? drawer.value;
   const closeDrawer = onClose ?? drawer.onFalse;
 
@@ -45,6 +48,9 @@ export function AcademicInsights({
             color="inherit"
             startIcon={<Iconify icon="solar:chart-2-outline" width={18} />}
             onClick={drawer.onTrue}
+            aria-haspopup="dialog"
+            aria-expanded={isOpen}
+            aria-controls={isOpen ? drawerId : undefined}
           >
             View full insights
           </Button>
@@ -55,11 +61,17 @@ export function AcademicInsights({
         anchor="right"
         open={isOpen}
         onClose={closeDrawer}
-        PaperProps={{
-          sx: {
-            width: { xs: 1, sm: 560 },
-            maxWidth: 1,
-            bgcolor: 'background.default',
+        slotProps={{
+          paper: {
+            id: drawerId,
+            role: 'dialog',
+            'aria-modal': true,
+            'aria-labelledby': titleId,
+            sx: {
+              width: { xs: 1, sm: 560 },
+              maxWidth: 1,
+              bgcolor: 'background.default',
+            },
           },
         }}
       >
@@ -81,7 +93,9 @@ export function AcademicInsights({
           </Box>
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Stack direction="row" alignItems="center" spacing={0.5}>
-              <Typography variant="h6">{title}</Typography>
+              <Typography id={titleId} variant="h6">
+                {title}
+              </Typography>
               <CustomTooltip title={description} placement="right" arrow>
                 <IconButton size="small" aria-label={`About ${title}`}>
                   <Iconify icon="lucide:info" width={18} color="info.main" />

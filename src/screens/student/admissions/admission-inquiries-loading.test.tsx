@@ -80,7 +80,7 @@ vi.mock('./admission-academic-filters', () => ({
     boardId: state.board,
     mediumId: state.medium,
     standardId: state.standard,
-    dashboardScope: false,
+    dashboardScope: new URLSearchParams(state.params).get('dashboard') === 'open-inquiries',
     update: state.updateAcademic,
   }),
   AdmissionAcademicFilters: function Filters({
@@ -410,6 +410,43 @@ it('starts the list read on initial year restoration even when scope is already 
   state.academicYearId = 'year';
   view.rerender(<AdmissionInquiriesScreen />);
   expect(state.query).toHaveBeenLastCalledWith({ skip: false, refetchOnMountOrArgChange: true });
+  expect(state.updateAcademic).not.toHaveBeenCalled();
+});
+
+it('reads exactly the dashboard open-inquiry preset without requiring Board or Medium', () => {
+  Object.assign(state, {
+    academicYearId: 'dashboard-year',
+    params: 'dashboard=open-inquiries&year=dashboard-year',
+    scopeLoading: false,
+    canView: true,
+  });
+  const view = render(<AdmissionInquiriesScreen />);
+  expect(state.query).toHaveBeenLastCalledWith({ skip: false, refetchOnMountOrArgChange: true });
+  expect(state.queryInput).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      dashboardOpenOnly: true,
+      academicYearId: 'dashboard-year',
+      boardId: undefined,
+      mediumId: undefined,
+    })
+  );
+  Object.assign(state, {
+    academicYearId: 'next-year',
+    board: 'board-1',
+    medium: 'medium-1',
+    standard: 'class-1',
+    params:
+      'dashboard=open-inquiries&year=next-year&board=board-1&medium=medium-1&class=class-1&division=division-1',
+  });
+  view.rerender(<AdmissionInquiriesScreen />);
+  expect(state.query).toHaveBeenLastCalledWith({ skip: false, refetchOnMountOrArgChange: true });
+  expect(state.queryInput).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      academicYearId: 'next-year',
+      standardId: 'class-1',
+      divisionId: 'division-1',
+    })
+  );
   expect(state.updateAcademic).not.toHaveBeenCalled();
 });
 

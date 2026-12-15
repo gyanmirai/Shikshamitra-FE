@@ -18,11 +18,11 @@ import {
   LinearProgress,
 } from '@mui/material';
 
+import { getRecordedExamPercentage } from '../types';
 import { HealthScoreGauge } from './HealthScoreGauge';
 import { Academic360EmptyState } from './Academic360EmptyState';
 import { SubjectPerformanceCard } from './SubjectPerformanceCard';
 import { Academic360SectionHeader } from './Academic360SectionHeader';
-import { getRecordedExamPercentage } from '../types';
 
 import type {
   Academic360Response,

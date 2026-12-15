@@ -6,6 +6,7 @@ import { detail, context, preview } from './data';
 
 export const scenarios = [
   'valid',
+  'edit-pending',
   'stale',
   'approved',
   'policy',
@@ -21,6 +22,7 @@ export const scenarios = [
   'other-year',
   'other-type',
   'policy-bypass',
+  'policy-loading',
   'policy-refresh',
   'approval-duplicate',
   'approval-self',
@@ -130,6 +132,11 @@ const update = (body: any) => ({
       });
     if (body.concurrencyStamp !== 'opened-stamp')
       throw new Error('The form did not send its reviewed stamp.');
+    if (scenario === 'edit-pending') {
+      if (body.previewFingerprint !== preview.previewFingerprint)
+        throw new Error('The pending update did not send its reviewed preview.');
+      return { data: { ...pendingDetail, concurrencyStamp: 'saved-stamp' } };
+    }
     return { data: { ...detail, concurrencyStamp: 'saved-stamp' } };
   },
 });
@@ -163,6 +170,8 @@ const refetch = () => ({
   unwrap: async () => ({ data: { ...detail, concurrencyStamp: 'newest-unreviewed-stamp' } }),
 });
 const query = { data: { data: detail }, isLoading: false, isFetching: false, refetch };
+const pendingDetail = { ...detail, status: 0, availableActions: ['edit'] };
+const pendingQuery = { ...query, data: { data: pendingDetail } };
 const getClass = () => undefined;
 const previewRequest = (body: any) => ({
   unwrap: async () => {
@@ -173,7 +182,8 @@ const previewRequest = (body: any) => ({
 });
 const classes = [{ id: 'class', name: 'Class 10', divisions: [{ id: 'division', name: 'A' }] }];
 const students = [{ id: 'student', studentId: 'student', studentName: 'Synthetic student' }];
-export const useGetConcessionRequestByIdQuery = () => query;
+export const useGetConcessionRequestByIdQuery = () =>
+  scenario === 'edit-pending' ? pendingQuery : query;
 export const useUpdateConcessionRequestMutation = () => [update, { isLoading: false }];
 export const useSubmitConcessionRequestMutation = () => [submit, { isLoading: false }];
 const createRequest = create('create-submit');
@@ -185,7 +195,8 @@ export const useGetConcessionRequestContextQuery = (params: any) => {
   const key = `${scenario}:${params.requestId || ''}:${params.concessionPolicyVersionId || ''}:${params.concessionTypeId || ''}`;
   const [resolvedKey, setResolvedKey] = useState(key);
   useEffect(() => {
-    const timer = window.setTimeout(() => setResolvedKey(key), 2500);
+    const delay = scenario === 'policy-loading' ? 10000 : 2500;
+    const timer = window.setTimeout(() => setResolvedKey(key), delay);
     return () => window.clearTimeout(timer);
   }, [key]);
   if (!contextCache.has(key))
@@ -218,7 +229,7 @@ export const useGetConcessionRequestContextQuery = (params: any) => {
       refetch: () => undefined,
     });
   const result = contextCache.get(key);
-  const pending = scenario === 'policy-refresh' && key !== resolvedKey;
+  const pending = ['policy-loading', 'policy-refresh'].includes(scenario) && key !== resolvedKey;
   return {
     ...result,
     currentData: pending ? undefined : result.data,

@@ -33,6 +33,7 @@ import { AssignmentProrationSection } from 'src/screens/finance/FeeStructureAssi
 import {
   useCollectAdmissionFeeMutation,
   useGetAdmissionFeeCollectFormQuery,
+  useGetAdmissionFeeReceiptPageQuery,
   useGetAdmissionFeeCollectionSummaryQuery,
   usePrepareAdmissionFeeCollectionMutation,
 } from 'src/redux/student/admissions/admission-fee-collection-api';
@@ -43,6 +44,7 @@ import { ADMISSION_DATE_TIME_FORMAT } from '../admission-date-formats';
 import { AdmissionProrationFields } from './admission-proration-fields';
 import { AdmissionPaymentActionRow } from './admission-payment-action-row';
 import { AdmissionPaymentDisclosure } from './admission-payment-disclosure';
+import StudentSetupFeeDetails from './student-setup-fee-details';
 import { AdmissionFeeAmounts, useAdmissionFeeAmounts } from './admission-fee-amounts';
 import { getAdmissionFeeCollectionAccess } from './admission-fee-collection-permissions';
 import { AdmissionPaymentTotals, getAdmissionFeeBalance } from './admission-payment-totals';
@@ -59,7 +61,9 @@ type Props = {
   refreshing?: boolean;
   onOpenChange?: (open: boolean) => void;
   stretch?: boolean;
+  studentSetupLayout?: boolean;
   showStageNotices?: boolean;
+  showInlineHelp?: boolean;
   hidePastDueDateNotice?: boolean;
   currentStageName?: string;
   collectionNoticeShown?: RefObject<string | null>;
@@ -75,11 +79,13 @@ type Props = {
   onShowVariableAmounts?: () => void;
   expectedStructureId?: string;
   initialDraft?: ConfirmedAdmissionAssignmentDraft;
+  closeOnSuccess?: boolean;
 };
 
 const REGISTRATION_JOINING_DATE_BLOCKER =
   'Complete the actual joining date in the registration form before preparing fees.';
 const JOINING_DATE_UNAVAILABLE_AT_STAGE = 'Joining date changes are unavailable at this stage.';
+const RECEIPTS_PER_PAGE = 10;
 
 function PaymentCollectionSection({
   framed,
@@ -158,7 +164,9 @@ export default function AdmissionFeeCollectionPanel({
   refreshing = false,
   onOpenChange,
   stretch = false,
+  studentSetupLayout = false,
   showStageNotices = stretch,
+  showInlineHelp = true,
   hidePastDueDateNotice,
   currentStageName,
   collectionNoticeShown,
@@ -174,6 +182,7 @@ export default function AdmissionFeeCollectionPanel({
   onShowVariableAmounts,
   expectedStructureId,
   initialDraft,
+  closeOnSuccess,
 }: Props) {
   const router = useRouter();
   const permissions = useSelector((state: RootState) => state.auth.permissions);
@@ -189,6 +198,24 @@ export default function AdmissionFeeCollectionPanel({
   const [formDirty, setFormDirty] = useState(false);
   const [openingError, setOpeningError] = useState<string>();
   const [receiptBusy, setReceiptBusy] = useState<string>();
+  const [receiptHistory, setReceiptHistory] = useState<{
+    applicationId: string;
+    page: number;
+    totalCount?: number;
+  }>();
+  const activeReceiptHistory =
+    receiptHistory?.applicationId === applicationId ? receiptHistory : undefined;
+  const receiptPage = activeReceiptHistory?.page ?? 0;
+  const showingAllReceipts =
+    Boolean(activeReceiptHistory) && access.canView && access.canViewReceipts;
+  const receiptPageQuery = useGetAdmissionFeeReceiptPageQuery(
+    {
+      applicationId,
+      skipCount: receiptPage * RECEIPTS_PER_PAGE,
+      maxResultCount: RECEIPTS_PER_PAGE,
+    },
+    { skip: !applicationId || !showingAllReceipts, refetchOnMountOrArgChange: true }
+  );
   const opening = useRef(false);
   const attemptedPayments = useRef(new Set<string>());
   const openChange = useRef(onOpenChange);
@@ -197,12 +224,16 @@ export default function AdmissionFeeCollectionPanel({
     skip: !dialog.value || !access.canCollect,
     refetchOnMountOrArgChange: true,
   });
-  const close = useCallback(() => {
-    if (formBusy || collecting.isLoading) return;
-    dialog.onFalse();
-    setFormDirty(false);
-    onOpenChange?.(false);
-  }, [collecting.isLoading, dialog, formBusy, onOpenChange]);
+  const close = useCallback(
+    (submitted = false) => {
+      if (!submitted && (formBusy || collecting.isLoading)) return;
+      dialog.onFalse();
+      setFormBusy(false);
+      setFormDirty(false);
+      onOpenChange?.(false);
+    },
+    [collecting.isLoading, dialog, formBusy, onOpenChange]
+  );
   const closeGuard = useUnsavedNavigation(dialog.value && formDirty, {
     push: router.push,
     blockNavigation: dialog.value && (formBusy || collecting.isLoading),
@@ -250,7 +281,7 @@ export default function AdmissionFeeCollectionPanel({
     enabled: access.canView,
     requiresVariableAmounts,
     variableFeeHeads: assignmentReady && access.canCollect ? variableFeeHeads : undefined,
-    assignmentInputsReady: assignmentReady,
+    assignmentInputsReady: assignmentReady && !refreshingCollection && !summary.isError,
     assignmentConfiguration: assignment?.configuration,
     defaultToToday: defaultJoiningDateToToday,
     initialDraft: initialDraft?.date,
@@ -392,6 +423,17 @@ export default function AdmissionFeeCollectionPanel({
   const feeCalculationReady = showingDatePreview
     ? Boolean(activePreview)
     : state?.totalAmount != null;
+  const fullChargeNotice =
+    !prorationResult && !prorationPolicy && feeCalculationReady
+      ? joiningDate.date &&
+        joiningDate.state?.academicYearStartDate &&
+        !joiningDate.prorationPolicyEligible
+        ? 'The joining date is on or before the school start date.'
+        : 'No active default proration policy is configured for this academic year. Fees follow the applicable service dates and published payment terms.'
+      : undefined;
+  const prorationPolicyNote = feeCalculationReady
+    ? 'No joining-date reduction applies to this fee calculation.'
+    : 'Finance uses this default when preparing fees; its effect depends on the joining date and fee-head schedule.';
   const prepareAndOpen = async () => {
     await joiningDate.confirm();
     const prepared = await prepare({
@@ -507,7 +549,7 @@ export default function AdmissionFeeCollectionPanel({
 
   if (!applicationId || !access.canView) return null;
   const panelSx = {
-    p: 2,
+    p: studentSetupLayout ? { xs: 0.5, sm: 1 } : 2,
     minWidth: 0,
     ...(stretch ? { flex: 1 } : { border: 1, borderColor: 'divider', borderRadius: 1.5 }),
   };
@@ -539,6 +581,7 @@ export default function AdmissionFeeCollectionPanel({
         <Box sx={{ maxWidth: '11rem' }}>
           Partial payments are allowed. The collection form lists charges and late fees separately.
           Collecting later requires a reason.
+          {!showInlineHelp && fullChargeNotice && <Box sx={{ mt: 1 }}>{fullChargeNotice}</Box>}
         </Box>
       }
       descriptionTooltipLabel="Fee Collection Information"
@@ -595,87 +638,136 @@ export default function AdmissionFeeCollectionPanel({
   );
   const receipts =
     access.canViewReceipts && state.receipts.length > 0 ? (
-      <CustomizableTable
-        tableId="admission-fee-collection-receipts"
-        tableTitle="Receipts"
-        data={state.receipts}
-        isSearch={false}
-        isFilter={false}
-        isPagination={false}
-        isShowedDense={false}
-        showToolbar={false}
-        wrapperProps={{ sx: { minWidth: 0, minHeight: 0 } }}
-        tableContainerProps={{ sx: { minWidth: 0 }, 'aria-label': 'Fee Receipts' }}
-        columns={[
-          {
-            id: 'receiptNumber',
-            label: 'Receipt',
-            filterType: 'string' as const,
-            isFilter: true,
-            isSort: false,
-            minWidth: 140,
-          },
-          {
-            id: 'collectedAt',
-            label: 'Collected',
-            filterType: 'date' as const,
-            isFilter: true,
-            isSort: false,
-            minWidth: 160,
-            render: (value) => fDateTime(value, ADMISSION_DATE_TIME_FORMAT),
-          },
-          {
-            id: 'amount',
-            label: 'Amount',
-            filterType: 'number' as const,
-            align: 'right',
-            isFilter: true,
-            isSort: false,
-            render: (value) => amount(Number(value)),
-          },
-          {
-            id: 'status',
-            label: 'Status',
-            filterType: 'string' as const,
-            isFilter: true,
-            isSort: false,
-            render: (value) => (
-              <Label
-                color={
-                  value === 'confirmed' ? 'success' : value === 'reversed' ? 'default' : 'warning'
-                }
-              >
-                {value === 'confirmed'
-                  ? 'Confirmed'
-                  : value === 'reversed'
-                    ? 'Reversed'
-                    : 'Awaiting Verification'}
-              </Label>
-            ),
-          },
-          {
-            id: 'actions',
-            label: 'Receipt',
-            isFilter: false,
-            isSort: false,
-            excludeFromExport: true,
-            sticky: true,
-            render: (_, row) => (
-              <Button
-                size="small"
-                variant="outlined"
-                startIcon={<Iconify icon="mdi:download" width={16} />}
-                disabled={Boolean(receiptBusy)}
-                loading={receiptBusy === row.id}
-                aria-label={`Download Receipt ${row.receiptNumber}`}
-                onClick={() => download(row as AdmissionCollectionReceipt)}
-              >
-                Download
-              </Button>
-            ),
-          },
-        ]}
-      />
+      <Stack spacing={1.5}>
+        {(state.hasMoreReceipts || showingAllReceipts) && (
+          <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
+            <Typography variant="body2" color="text.secondary">
+              {showingAllReceipts ? 'Receipt history' : `Latest ${RECEIPTS_PER_PAGE} receipts`}
+            </Typography>
+            <Button
+              size="small"
+              color="inherit"
+              variant="outlined"
+              onClick={() =>
+                setReceiptHistory(showingAllReceipts ? undefined : { applicationId, page: 0 })
+              }
+            >
+              {showingAllReceipts ? 'Show latest receipts' : 'View all receipts'}
+            </Button>
+          </Stack>
+        )}
+        <CustomizableTable
+          tableId="admission-fee-collection-receipts"
+          tableTitle="Receipts"
+          data={showingAllReceipts ? (receiptPageQuery.currentData?.items ?? []) : state.receipts}
+          isLoading={
+            showingAllReceipts && receiptPageQuery.isFetching && !receiptPageQuery.currentData
+          }
+          isRefreshing={
+            showingAllReceipts &&
+            receiptPageQuery.isFetching &&
+            Boolean(receiptPageQuery.currentData)
+          }
+          error={showingAllReceipts ? receiptPageQuery.error : undefined}
+          onRetry={showingAllReceipts ? receiptPageQuery.refetch : undefined}
+          isSearch={false}
+          isFilter={false}
+          isPagination={showingAllReceipts}
+          serverSidePagination={showingAllReceipts}
+          totalCount={
+            showingAllReceipts
+              ? (receiptPageQuery.currentData?.totalCount ?? activeReceiptHistory?.totalCount)
+              : undefined
+          }
+          page={receiptPage}
+          rowsPerPage={RECEIPTS_PER_PAGE}
+          rowsPerPageOptions={[RECEIPTS_PER_PAGE]}
+          paginationDisabled={showingAllReceipts && receiptPageQuery.isFetching}
+          onServerPagination={
+            showingAllReceipts
+              ? (page) =>
+                  setReceiptHistory({
+                    applicationId,
+                    page,
+                    totalCount: receiptPageQuery.currentData?.totalCount,
+                  })
+              : undefined
+          }
+          isShowedDense={false}
+          showToolbar={false}
+          wrapperProps={{ sx: { minWidth: 0, minHeight: 0 } }}
+          tableContainerProps={{ sx: { minWidth: 0 }, 'aria-label': 'Fee Receipts' }}
+          columns={[
+            {
+              id: 'receiptNumber',
+              label: 'Receipt',
+              filterType: 'string' as const,
+              isFilter: true,
+              isSort: false,
+              minWidth: 140,
+            },
+            {
+              id: 'collectedAt',
+              label: 'Collected',
+              filterType: 'date' as const,
+              isFilter: true,
+              isSort: false,
+              minWidth: 160,
+              render: (value) => fDateTime(value, ADMISSION_DATE_TIME_FORMAT),
+            },
+            {
+              id: 'amount',
+              label: 'Amount',
+              filterType: 'number' as const,
+              align: 'right',
+              isFilter: true,
+              isSort: false,
+              render: (value) => amount(Number(value)),
+            },
+            {
+              id: 'status',
+              label: 'Status',
+              filterType: 'string' as const,
+              isFilter: true,
+              isSort: false,
+              render: (value) => (
+                <Label
+                  color={
+                    value === 'confirmed' ? 'success' : value === 'reversed' ? 'default' : 'warning'
+                  }
+                >
+                  {value === 'confirmed'
+                    ? 'Confirmed'
+                    : value === 'reversed'
+                      ? 'Reversed'
+                      : 'Awaiting Verification'}
+                </Label>
+              ),
+            },
+            {
+              id: 'actions',
+              label: 'Receipt',
+              isFilter: false,
+              isSort: false,
+              excludeFromExport: true,
+              sticky: true,
+              render: (_, row) => (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<Iconify icon="mdi:download" width={16} />}
+                  disabled={Boolean(receiptBusy)}
+                  loading={receiptBusy === row.id}
+                  aria-label={`Download Receipt ${row.receiptNumber}`}
+                  onClick={() => download(row as AdmissionCollectionReceipt)}
+                >
+                  Download
+                </Button>
+              ),
+            },
+          ]}
+        />
+      </Stack>
     ) : null;
   const editorDisabled =
     disabled ||
@@ -691,7 +783,11 @@ export default function AdmissionFeeCollectionPanel({
       disabled={editorDisabled}
       canCollect={access.canCollect}
       total={selectedTotal}
-      showSelectedFees={!pinSelectedTotal}
+      joiningDate={joiningDate.date}
+      preview={activePreview}
+      previewPending={joiningDate.previewPending}
+      showFullYear={false}
+      showSelectedFees={false}
     />
   ) : (
     !state.assignmentEditor &&
@@ -745,6 +841,7 @@ export default function AdmissionFeeCollectionPanel({
           compact={stretch}
           sideBySide={stretch && Boolean(assignment)}
           hidePastDueDateNotice={hidePastDueDateNotice}
+          showInlineHelp={showInlineHelp}
           canOverridePolicies={access.canOverridePolicies}
           onDateCommit={earlyDateEntry ? saveEarlyDate : undefined}
           policyDisabled={disabled || preparing.isLoading || dialog.value}
@@ -797,7 +894,7 @@ export default function AdmissionFeeCollectionPanel({
                   display: 'grid',
                   gridTemplateColumns: 'minmax(0, 1fr)',
                   gap: 1.5,
-                  ...(prorationResult && {
+                  ...(!studentSetupLayout && prorationResult && {
                     '@container (min-width: 760px)': {
                       gridTemplateColumns: 'minmax(0, 57fr) minmax(0, 43fr)',
                     },
@@ -807,10 +904,10 @@ export default function AdmissionFeeCollectionPanel({
           }
         >
           <PaymentCollectionSection
-            framed={stretch}
+            framed={stretch && !studentSetupLayout}
             title="Fee Breakdown"
             icon="mdi:cash-multiple"
-            help="Shows the full-year fees, joining-date reduction, confirmed payments, and fee balance."
+            help="Shows the full-year fees, reductions, credits, payments, refunds, and remaining fee balance."
           >
             <AdmissionPaymentTotals
               summary={state}
@@ -820,10 +917,14 @@ export default function AdmissionFeeCollectionPanel({
               variableAmountsReady={variableAmountsReady}
               feeStructureExpandable={placeAssignmentInStructure}
               showBreakdown={stretch}
+              compactSummary={studentSetupLayout}
+              calculationDetails={studentSetupLayout && prorationResult && (
+                <FeeProrationResult result={prorationResult} detailsOnly />
+              )}
               onShowVariableAmounts={editorDisabled ? undefined : onShowVariableAmounts}
             />
           </PaymentCollectionSection>
-          {stretch && prorationResult && (
+          {stretch && !studentSetupLayout && prorationResult && (
             <PaymentCollectionSection
               framed
               title="Proration Details"
@@ -846,13 +947,21 @@ export default function AdmissionFeeCollectionPanel({
       )}
     </>
   );
-  const paymentHistory = (
+  const paymentHistory = studentSetupLayout ? (
+    <StudentSetupFeeDetails
+      key={applicationId}
+      summary={state}
+      showingDatePreview={showingDatePreview}
+      canViewReceipts={access.canViewReceipts}
+      receipts={receipts}
+    />
+  ) : (
     <>
       {!showingDatePreview && state.feeHeads.length > 0 && (
         <DetailSection
           title={stretch ? 'Fee Breakdown by Head' : 'Fee Breakdown'}
           icon="mdi:format-list-bulleted"
-          helpText="Shows how the calculated fees, confirmed payments, and balances are split across each fee head."
+          helpText="Shows how fees, payments, refunds, and balances are split across each fee head."
           collapsible
           defaultExpanded={false}
         >
@@ -863,7 +972,11 @@ export default function AdmissionFeeCollectionPanel({
                 label={head.feeHeadName}
                 labelAppearance="standard"
                 value={amount(head.totalAmount)}
-                secondary={`Confirmed ${amount(head.paidAmount)} · Balance ${amount(head.outstandingAmount)}`}
+                secondary={
+                  head.refundedAmount
+                    ? `Retained ${amount(head.paidAmount)} · Refunded ${amount(head.refundedAmount)} · Balance ${amount(head.outstandingAmount)}`
+                    : `${head.refundedAmount == null ? 'Net confirmed' : 'Confirmed'} ${amount(head.paidAmount)} · Balance ${amount(head.outstandingAmount)}`
+                }
               />
             ))}
           </DetailGrid>
@@ -900,15 +1013,17 @@ export default function AdmissionFeeCollectionPanel({
           {collectionNotice}
         </StudentFeedback>
       )}
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        spacing={1}
-        justifyContent="space-between"
-        alignItems={{ sm: 'center' }}
-      >
-        {header}
-        {!stretch && collectAction}
-      </Stack>
+      {(!studentSetupLayout || !state.isSettled || activePreview) && (
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          spacing={1}
+          justifyContent="space-between"
+          alignItems={{ sm: 'center' }}
+        >
+          {header}
+          {!stretch && collectAction}
+        </Stack>
+      )}
       {refreshingCollection && <FeeCollectionSkeleton refreshing />}
       {inlineAmountsElement
         ? createPortal(
@@ -970,7 +1085,11 @@ export default function AdmissionFeeCollectionPanel({
           <DetailSection
             title="Proration policy"
             icon="mdi:calendar-range"
-            helpText="Finance applies the active academic-year default. The policy and version shown here are the ones used for this fee calculation."
+            helpText={
+              showInlineHelp
+                ? 'Finance applies the active academic-year default. The policy and version shown here are the ones used for this fee calculation.'
+                : prorationPolicyNote
+            }
           >
             <DetailGrid>
               <DetailField
@@ -985,26 +1104,15 @@ export default function AdmissionFeeCollectionPanel({
                 }
               />
             </DetailGrid>
-            {(feeCalculationReady || !stretch) && (
+            {showInlineHelp && (feeCalculationReady || !stretch) && (
               <Typography variant="caption" color="text.secondary">
-                {feeCalculationReady
-                  ? 'No joining-date reduction applies to this fee calculation.'
-                  : 'Finance uses this default when preparing fees; its effect depends on the joining date and fee-head schedule.'}
+                {prorationPolicyNote}
               </Typography>
             )}
           </DetailSection>
-        ) : !prorationResult && feeCalculationReady ? (
+        ) : showInlineHelp && fullChargeNotice ? (
           <StudentFeedback notificationKey="STU-0340" presentation="inline" severity="info">
-            {joiningDate.date &&
-            joiningDate.state?.academicYearStartDate &&
-            !joiningDate.prorationPolicyEligible ? (
-              'Full fees apply because the joining date is on or before the school start date.'
-            ) : (
-              <>
-                No active default proration policy is configured for this academic year. Fees use
-                the existing full-charge treatment.
-              </>
-            )}
+            {fullChargeNotice}
           </StudentFeedback>
         ) : null}
         {collectionBlocker &&
@@ -1076,9 +1184,10 @@ export default function AdmissionFeeCollectionPanel({
             student={null}
             academicYear={state.academicYear}
             collectionAdapter={adapter}
+            closeOnSuccess={closeOnSuccess}
             onBusyChange={setFormBusy}
             onDirtyChange={setFormDirty}
-            onCancel={(_event, submitted) => (submitted ? close() : requestClose())}
+            onCancel={(_event, submitted) => (submitted ? close(true) : requestClose())}
           />
         )}
       </CustomDialog>

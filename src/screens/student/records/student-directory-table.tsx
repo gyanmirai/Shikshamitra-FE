@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { IColumn, TableExportRequest } from 'src/components/customizabaleTable/types';
 import type { useGetStudentRecordsDirectoryQuery } from 'src/redux/student/records/student-records-api';
 import type {
@@ -30,10 +31,12 @@ type Props = {
   columnFilters: StudentDirectoryColumnFilter[];
   update: (values: Record<string, string | number | undefined>) => void;
   population: 'Active' | 'Former';
+  canFilterPendingDetails: boolean;
   academicYearReady: boolean;
   academicOptionsLoading?: boolean;
+  academicOptionsError?: ReactNode;
   academicContextMessage?: string;
-  profileHref: (studentId: string) => string;
+  profileHref: (studentId: string, pendingDetails?: boolean) => string;
   rowActions?: DirectoryRowActions;
   onClearFilters: () => void;
   onProfileOpen: (studentId: string) => void;
@@ -60,8 +63,10 @@ export default function StudentDirectoryTable({
   columnFilters,
   update,
   population,
+  canFilterPendingDetails,
   academicYearReady,
   academicOptionsLoading = false,
+  academicOptionsError,
   academicContextMessage = 'Select an academic year to view students.',
   profileHref,
   rowActions,
@@ -106,7 +111,6 @@ export default function StudentDirectoryTable({
               icon: 'mdi:certificate-outline',
               label: 'Generate Certificate',
               ariaLabel: `Generate Certificate for ${directoryStudentName(row)}`,
-              tooltip: `Generate Certificate for ${directoryStudentName(row)}`,
               onClick: () => onDocumentAction('certificate', [row]),
             },
           ]
@@ -186,7 +190,12 @@ export default function StudentDirectoryTable({
   };
   const columns = [
     ...(selection.visible ? [selectionColumn] : []),
-    ...buildDirectoryColumns({ profileHref, rowActions: documentActions, compact }),
+    ...buildDirectoryColumns({
+      profileHref,
+      rowActions: documentActions,
+      compact,
+      canFilterPendingDetails,
+    }),
   ];
 
   return (
@@ -218,17 +227,19 @@ export default function StudentDirectoryTable({
       }
       errorContent={
         !academicYearReady && !academicOptionsLoading ? (
-          <StudentFeedback notificationKey="STU-0851" presentation="inline" severity="info">
-            {academicContextMessage}
-          </StudentFeedback>
-        ) : query.isError ? (
+          (academicOptionsError ?? (
+            <StudentFeedback notificationKey="STU-0851" presentation="inline" severity="info">
+              {academicContextMessage}
+            </StudentFeedback>
+          ))
+        ) : academicYearReady && query.isError ? (
           <StudentFeedback
             notificationKey="STU-0852"
-            presentation="persistent"
+            presentation={accessDenied ? 'inline' : 'toast'}
             severity={accessDenied ? 'warning' : 'error'}
-            action={
+            toastAction={
               !accessDenied ? (
-                <Button color="inherit" onClick={() => query.refetch()}>
+                <Button size="small" color="inherit" onClick={() => query.refetch()}>
                   Retry
                 </Button>
               ) : undefined
@@ -236,7 +247,7 @@ export default function StudentDirectoryTable({
           >
             {accessDenied
               ? 'You do not have access to these student records.'
-              : 'Student records could not be loaded. Your filters have been kept.'}
+              : 'Could not load student records.'}
           </StudentFeedback>
         ) : undefined
       }

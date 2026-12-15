@@ -146,6 +146,52 @@ test('centers the empty fee heads and stretches the workspace divider', async ({
   { width: 390, height: 844 },
 ].forEach((viewport) => {
   (['light', 'dark'] as const).forEach((mode) => {
+    test(`${viewport.width}px ${mode}: proration chooser preview, search and focus`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize(viewport);
+      await page.goto('/');
+      await page.getByText('Fixture controls', { exact: true }).click();
+      await page
+        .getByRole('button', { name: mode === 'light' ? 'Light theme' : 'Dark theme', exact: true })
+        .click();
+      await page.getByRole('button', { name: 'Open full-screen workspace' }).click();
+      const workspace = page.getByRole('dialog', { name: /^Manage Fee Structure/ });
+      await workspace.getByRole('button', { name: 'Step 2: Policies' }).click();
+      const chooserButton = workspace.getByRole('button', {
+        name: /^(Change|Select) Proration Policy$/,
+      });
+      await chooserButton.click();
+      const chooser = page.getByRole('dialog', { name: 'Choose Proration Policy' });
+      const table = chooser.getByRole('table', { name: 'Fee head configuration' });
+      await expect(table.getByRole('columnheader', { name: 'Early withdrawal' })).toBeVisible();
+      const tableBounds = await table.evaluate((element) => ({
+        width: element.parentElement!.clientWidth,
+        scrollWidth: element.parentElement!.scrollWidth,
+      }));
+      expect(tableBounds.scrollWidth).toBeLessThanOrEqual(tableBounds.width + 1);
+
+      await table.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: testInfo.outputPath('proration-chooser.png') });
+
+      const alternate = chooser.getByRole('button', {
+        name: 'Preview Proration Alternate Policy version 2',
+      });
+      await alternate.press('Space');
+      await expect(alternate).toHaveAttribute('aria-pressed', 'true');
+      await expect(
+        chooser.getByRole('heading', { name: 'Proration Alternate Policy' })
+      ).toBeVisible();
+      const search = chooser.getByRole('textbox', { name: 'Search proration policy choices' });
+      await search.fill('unknown policy');
+      await chooser.getByRole('button', { name: 'Clear search' }).click();
+      await expect(search).toBeFocused();
+      await expect(search).toHaveValue('');
+      await chooser.getByRole('button', { name: 'Close', exact: true }).click();
+      await expect(chooser).toHaveCount(0);
+      await expect(chooserButton).toBeFocused();
+    });
+
     test(`${viewport.width}px ${mode}: structure layout, navigation and help`, async ({
       page,
     }, testInfo) => {

@@ -61,9 +61,13 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
                 status: 0,
                 leaveDate: '2026-11-06',
                 endDate: '2026-11-07',
+                totalDays: 1,
                 isHalfDay: mocks.halfDay,
                 studentLeaveTypeId: 'leave-type',
                 description: 'Interface fixture',
+                className: 'Class 6',
+                divisionName: 'A',
+                organizationName: 'English',
               },
             ],
             totalCount: 1,
@@ -212,6 +216,11 @@ it('opens leave details with a pointer or keyboard and keeps decision actions se
   render(<LeaveRequests scope={{ academicYearId: 'year' }} />);
   fireEvent.click(screen.getByText('Riya'));
   expect(screen.getByRole('dialog')).toHaveTextContent('Leave Request Details');
+  const leaveDetails = screen.getByRole('region', { name: 'Leave Details' });
+  expect(within(leaveDetails).getByText('Riya')).toBeVisible();
+  expect(within(leaveDetails).getByText('Class 6 · Division A · English')).toBeVisible();
+  expect(within(leaveDetails).getByText('Pending')).toBeVisible();
+  expect(within(leaveDetails).getByText('1 day')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Close form' }));
   const row = screen.getByLabelText('View leave request for Riya');
   fireEvent.keyDown(row, { key: 'Enter' });
@@ -291,9 +300,7 @@ it('enables form entry when the dashboard medium is selected and on ordinary rou
     'true'
   );
   const upload = screen.getByRole('button', { name: 'Choose supporting document' });
-  expect(screen.getByRole('group', { name: 'Supporting document' })).toContainElement(
-    upload
-  );
+  expect(screen.getByRole('group', { name: 'Supporting document' })).toContainElement(upload);
   expect(upload).toHaveAttribute('aria-disabled', 'false');
   expect(upload.querySelector('input[type="file"]')).toBeEnabled();
   mocks.saving = true;

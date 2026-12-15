@@ -237,7 +237,7 @@ describe('workflow creation first step', () => {
     });
     await user.click(screen.getByRole('radio', { name: /Blank workflow/ }));
     expect(screen.queryByRole('combobox', { name: 'Registration form *' })).toBeNull();
-    expect(screen.getByText(blankGuidance)).toBeVisible();
+    expect(screen.queryByText(blankGuidance)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Continue' }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalledOnce());

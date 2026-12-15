@@ -22,8 +22,10 @@ import { getOnboardingErrorMessage } from './student-onboarding-messages';
 import { useStudentRollAutoPreview } from './use-student-roll-auto-preview';
 import {
   readQuickGrMode,
+  getQuickGrSeries,
   saveQuickAcademic,
   quickAcademicSeries,
+  getQuickGrFormatError,
   quickAcademicInitialValues,
 } from './student-quick-setup-academic-model';
 
@@ -95,9 +97,6 @@ export function useStudentQuickSetupAcademic({
   const placements = useGetStudentOnboardingPlacementOptionsQuery(caseId, {
     skip: !caseId || !item || !canManage || closed || readError,
   });
-  const seriesQuery = useGetAvailableStudentIdentifierSeriesQuery(caseId, {
-    skip: !caseId || !item || !canManage || closed || readError || Boolean(item.grNumberLocked),
-  });
   const settingsQuery = useGetStudentOnboardingSettingsQuery(
     { academicYearId: item?.academicYearId },
     { skip: !item?.academicYearId || !canManage || closed || readError }
@@ -137,8 +136,10 @@ export function useStudentQuickSetupAcademic({
       grReason: Yup.string()
         .max(1000, 'Reason must be 1000 characters or fewer.')
         .when('grValue', {
-          is: (value: string) =>
-            Boolean(editingGr && item?.grNumber && value.trim() !== item.grNumber),
+          is: (value?: string) => {
+            const replacement = value?.trim();
+            return Boolean(editingGr && item?.grNumber && replacement && replacement !== item.grNumber);
+          },
           then: (field) => field.trim().required('Explain why this number needs to change.'),
         }),
       rollMode: Yup.string().oneOf(['', 'manual', 'automatic']),
@@ -177,6 +178,28 @@ export function useStudentQuickSetupAcademic({
   });
   const { resetForm } = form;
   const targetDivision = form.values.divisionId;
+  const draftDivisionId =
+    baselineRef.current?.id === caseId && targetDivision && targetDivision !== item?.divisionId
+      ? targetDivision
+      : undefined;
+  const skipSeries =
+    !caseId ||
+    !item ||
+    !canManage ||
+    closed ||
+    readError ||
+    Boolean(item.grNumberLocked && item.grNumber);
+  const seriesQuery = useGetAvailableStudentIdentifierSeriesQuery(
+    draftDivisionId ? { id: caseId, divisionId: draftDivisionId } : caseId,
+    { skip: skipSeries }
+  );
+  const series = item ? quickAcademicSeries(seriesQuery.currentData ?? [], item) : [];
+  const grSeries = getQuickGrSeries(series, form.values.numberSeriesId);
+  const grDraft = form.values.grValue.trim();
+  const grFormatError = grSeries && !seriesQuery.isError && form.values.grMode === 'manual' &&
+    grDraft && grDraft !== item?.grNumber
+    ? getQuickGrFormatError(grSeries, grDraft)
+    : undefined;
   const rollPlacementChanged = Boolean(
     item?.divisionId && targetDivision !== item.divisionId && !item.rollNumberLocked
   );
@@ -236,6 +259,7 @@ export function useStudentQuickSetupAcademic({
     if (!canManage) throw new Error('You do not have permission to update student setup.');
     if (readError) throw new Error('Student setup could not be loaded. Retry before saving.');
     if (!baselineRef.current) throw new Error('Wait for student setup to load.');
+    if (grFormatError) throw new Yup.ValidationError(grFormatError, grDraft, 'grValue');
     const errors = await form.validateForm();
     if (Object.keys(errors).length) {
       await form.setTouched(Object.fromEntries(Object.keys(errors).map((name) => [name, true])));
@@ -311,7 +335,7 @@ export function useStudentQuickSetupAcademic({
       caseQuery.refetch();
       if (item && canManage && !closed && !readError) {
         placements.refetch();
-        if (!item.grNumberLocked) seriesQuery.refetch();
+        if (!skipSeries) seriesQuery.refetch();
         if (item?.academicYearId) settingsQuery.refetch();
       }
     },
@@ -322,7 +346,9 @@ export function useStudentQuickSetupAcademic({
     placements,
     seriesQuery,
     settingsQuery,
-    series: item ? quickAcademicSeries(seriesQuery.currentData ?? [], item) : [],
+    series,
+    grSeries,
+    grFormatError,
     editingGr,
     editingRoll,
     rollPreview,
@@ -332,6 +358,8 @@ export function useStudentQuickSetupAcademic({
     },
     changeDivision: (divisionId: string) => {
       form.setFieldValue('divisionId', divisionId);
+      if (form.values.numberSeriesId && divisionId !== targetDivision)
+        form.setFieldValue('numberSeriesId', '');
       if (item?.rollNumber && !item.rollNumberLocked && !editingRoll) {
         const policy = item.rollAssignmentMode;
         form.setFieldValue(
@@ -349,6 +377,14 @@ export function useStudentQuickSetupAcademic({
     changeGr: () => {
       setEditingGr(true);
       form.setFieldValue('grMode', 'manual');
+    },
+    cancelGrEdit: () => {
+      if (!item) return;
+      const { grMode, grValue } = quickAcademicInitialValues(item, grPolicy);
+      setEditingGr(false);
+      form.setValues((values) => ({ ...values, grMode, grValue, grReason: '' }), false);
+      form.setFieldTouched('grValue', false, false);
+      form.setFieldTouched('grReason', false, false);
     },
     changeRoll: () => {
       setEditingRoll(true);

@@ -37,6 +37,7 @@ function Documents() {
       submittedDocuments={documents}
       onSave={setDocuments}
       requirements={requirements}
+      canView
     />
   );
 }
@@ -59,7 +60,7 @@ describe('concession supporting documents', () => {
       'true'
     );
     expect(screen.getByRole('button', { name: 'Upload Income proof' })).toBeDisabled();
-    expect(screen.getByText('Uploading…')).toBeVisible();
+    expect(screen.getByRole('progressbar', { name: 'Upload Income proof' })).toBeVisible();
     await act(async () => {
       finishUpload({ url: '/files/income-proof.pdf' });
     });
@@ -76,19 +77,29 @@ describe('concession supporting documents', () => {
     const info = screen.getByRole('button', { name: 'Income proof requirements' });
     act(() => info.focus());
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Mandatory · PDF · Max 1 MB');
-    expect(screen.getByRole('button', { name: 'Upload Income proof' })).toHaveAccessibleDescription(
-      'Income proof is required. Upload this document to continue.'
-    );
+    expect(
+      screen.getByRole('button', { name: 'Upload Income proof' })
+    ).not.toHaveAccessibleDescription();
   });
 
-  it('identifies missing required documents and updates the adjacent status and filename after upload and remove', async () => {
+  it('marks required documents with an asterisk and updates the status after upload and remove', async () => {
     state.upload.mockReturnValue({
       unwrap: () => Promise.resolve({ url: '/files/income-proof.pdf' }),
     });
     render(<Documents />);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Upload Income proof' })).toHaveAccessibleDescription(
-      'Income proof is required. Upload this document to continue.'
+    expect(
+      screen.getByRole('button', { name: 'Upload Income proof' })
+    ).not.toHaveAccessibleDescription();
+    expect(screen.getByText('*', { exact: true })).toBeVisible();
+    expect(screen.queryByText(/Income proof is required/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Choose Income proof file')).toHaveAttribute(
+      'aria-required',
+      'true'
+    );
+    expect(screen.getByLabelText('Choose Income proof file')).not.toHaveAttribute(
+      'aria-invalid',
+      'true'
     );
     expect(screen.getByText('Not uploaded')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Upload Income proof' })).toBeEnabled();
@@ -99,12 +110,16 @@ describe('concession supporting documents', () => {
     expect(screen.queryByText(/Uploaded ·/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Income proof is required/)).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Replace Income proof' })).toBeEnabled();
+    const replace = screen.getByRole('button', { name: 'Replace Income proof' });
+    expect(replace).toBeEnabled();
+    expect(replace.nextElementSibling).toBe(
+      screen.getByRole('button', { name: 'Preview Income proof' })
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Remove Income proof' }));
     expect(screen.getByText('Not uploaded')).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Upload Income proof' })).toHaveAccessibleDescription(
-      'Income proof is required. Upload this document to continue.'
-    );
+    expect(
+      screen.getByRole('button', { name: 'Upload Income proof' })
+    ).not.toHaveAccessibleDescription();
   });
 });

@@ -17,12 +17,12 @@ import {
   useLazyGetAdmissionWorkflowQuery,
   useCloneAdmissionWorkflowMutation,
   useCreateAdmissionWorkflowMutation,
-  useDeleteAdmissionWorkflowMutation,
   useReopenAdmissionWorkflowMutation,
   useArchiveAdmissionWorkflowMutation,
   useCreateAdmissionWorkflowVersionMutation,
 } from 'src/redux/student/admissions/admission-workflows-api';
 
+import { readExistingDraftId } from '../read-existing-draft-id';
 import { getAdmissionWorkflowTemplate } from '../workflow-template';
 import { useWorkflowListPublish } from './use-workflow-list-publish';
 import { DUPLICATE_WORKFLOW_NAME_CODE } from '../workflow-name-error';
@@ -33,27 +33,8 @@ import type { WorkflowDetails } from '../admission-workflow-dialog';
 
 export type PendingWorkflowConfirmation = {
   workflow: AdmissionWorkflow;
-  action: 'archive' | 'delete' | 'reopen' | 'createVersion' | 'publish';
+  action: 'archive' | 'reopen' | 'createVersion' | 'publish';
 } | null;
-
-type ExistingDraftNotice = { workflowName: string; draftId: string } | null;
-
-function getExistingWorkflowDraftId(error: unknown) {
-  if (!error || typeof error !== 'object') return null;
-  const payload = (error as { data?: unknown }).data;
-  if (!payload || typeof payload !== 'object') return null;
-  const body = payload as Record<string, unknown>;
-  const errorInfo =
-    body.error && typeof body.error === 'object' ? (body.error as Record<string, unknown>) : null;
-  const businessData =
-    errorInfo?.data && typeof errorInfo.data === 'object'
-      ? (errorInfo.data as Record<string, unknown>)
-      : body.data && typeof body.data === 'object'
-        ? (body.data as Record<string, unknown>)
-        : null;
-  const draftId = businessData?.DraftId ?? businessData?.draftId;
-  return typeof draftId === 'string' && draftId.trim() ? draftId : null;
-}
 
 export function useWorkflowListActions(returnTo?: string) {
   const router = useRouter();
@@ -68,7 +49,6 @@ export function useWorkflowListActions(returnTo?: string) {
   const [pendingConfirmation, setPendingConfirmation] = useState<PendingWorkflowConfirmation>(null);
   const [confirmationNotice, setConfirmationNotice] = useState<string | null>(null);
   const [confirmationBusy, setConfirmationBusy] = useState(false);
-  const [existingDraftNotice, setExistingDraftNotice] = useState<ExistingDraftNotice>(null);
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const workflowAccess = getAdmissionWorkflowAccess(permissions);
   const publication = useWorkflowListPublish(workflowAccess.canManage);
@@ -88,7 +68,6 @@ export function useWorkflowListActions(returnTo?: string) {
   const [archiveWorkflow] = useArchiveAdmissionWorkflowMutation();
   const [reopenWorkflow] = useReopenAdmissionWorkflowMutation();
   const confirmingRef = useRef(false);
-  const [deleteWorkflow] = useDeleteAdmissionWorkflowMutation();
   const [getLatestWorkflow] = useLazyGetAdmissionWorkflowQuery();
   const navigate = (workflow: AdmissionWorkflow) =>
     navigation.navigate(
@@ -208,7 +187,6 @@ export function useWorkflowListActions(returnTo?: string) {
       }
       if (action === 'createVersion') {
         if (!allowed.canCreateVersion || ![1, 2, 7].includes(workflow.status)) return;
-        setExistingDraftNotice(null);
         setCreatingVersionId(workflow.id);
         const result = await createWorkflowVersion(workflow.id).unwrap();
         shikshaMitraToast.success({ message: 'New workflow version created' });
@@ -222,12 +200,7 @@ export function useWorkflowListActions(returnTo?: string) {
         return;
       }
 
-      if (action === 'delete') {
-        await deleteWorkflow({
-          id: latest.id,
-          concurrencyStamp: latest.concurrencyStamp,
-        }).unwrap();
-      } else if (action === 'reopen') {
+      if (action === 'reopen') {
         await reopenWorkflow({ id: latest.id, concurrencyStamp: latest.concurrencyStamp }).unwrap();
       } else {
         await archiveWorkflow({
@@ -236,21 +209,16 @@ export function useWorkflowListActions(returnTo?: string) {
         }).unwrap();
       }
       shikshaMitraToast.success({
-        message:
-          action === 'delete'
-            ? 'Workflow draft deleted'
-            : action === 'reopen'
-              ? 'Workflow reopened'
-              : 'Workflow archived',
+        message: action === 'reopen' ? 'Workflow reopened' : 'Workflow archived',
       });
       clearConfirmation();
     } catch (error) {
       const problem = parseApiProblemDetail(error);
       if (action === 'createVersion') {
-        const draftId = getExistingWorkflowDraftId(error);
+        const draftId = readExistingDraftId(error);
         if (problem.errorCode === 'Admissions.WorkflowDraftRequired' && draftId) {
-          setExistingDraftNotice({ workflowName: workflow.name, draftId });
           clearConfirmation();
+          navigation.navigate(draftId, withReturn(`${studentPaths.enrollment.settings.workflows}/${draftId}`));
         } else {
           shikshaMitraToast.error({
             message: problem.detail || 'Unable to create the workflow draft.',
@@ -262,6 +230,7 @@ export function useWorkflowListActions(returnTo?: string) {
         clearConfirmation();
         shikshaMitraToast.error({
           message: workflowArchiveErrorMessage(error),
+          compact: true,
           ...(hasGrantedPermission(permissions, studentPermissions.enrollment.settings.offerings) && {
             alertProps: (toastId: string | number) => ({
               action: createElement(Button, {
@@ -307,16 +276,6 @@ export function useWorkflowListActions(returnTo?: string) {
     setCloneSource,
     pendingConfirmation,
     confirmationNotice,
-    existingDraftNotice,
-    dismissExistingDraftNotice: () => setExistingDraftNotice(null),
-    openExistingDraft: () => {
-      if (!existingDraftNotice) return;
-      navigation.navigate(
-        existingDraftNotice.draftId,
-        withReturn(`${studentPaths.enrollment.settings.workflows}/${existingDraftNotice.draftId}`)
-      );
-      setExistingDraftNotice(null);
-    },
     confirmationBusy,
     requestConfirmation,
     closeConfirmation: () => {

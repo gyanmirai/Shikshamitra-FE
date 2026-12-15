@@ -1,4 +1,3 @@
-import { sanitizeFinanceName } from 'src/utils/finance-name';
 import type { FormikProps } from 'formik';
 import type { IColumn } from 'src/components/customizabaleTable/types';
 import type { FinancePrerequisite } from 'src/screens/finance/components/FinancePrerequisiteState';
@@ -14,7 +13,7 @@ import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useResponsive } from 'src/hooks/use-responsive';
 import { useId, useRef, useState, useEffect } from 'react';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import ShakingTextField from 'src/components/shaking-text-field';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { FormSectionCard } from 'src/components/form-section-card';
@@ -163,7 +162,7 @@ export default function FeeStructureHeadsStep({
                 onChange={(event) =>
                   onChange({
                     ...candidate,
-                    name: capitalizeFirstLetter(sanitizeFinanceName(event.target.value)),
+                    name: capitalizeFirstLetter(event.target.value),
                   })
                 }
                 onBlur={() => onTouch('name')}
@@ -533,7 +532,7 @@ export default function FeeStructureHeadsStep({
           }}
         />
       )}
-      <ConfirmDialog
+      <FinanceImpactDialog
         disableCancel={busy}
         open={!!removingLine}
         onClose={() => setRemovingLine(undefined)}

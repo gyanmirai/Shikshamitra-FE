@@ -1,9 +1,14 @@
 'use client';
 
-import { alpha } from '@mui/material/styles';
+import type { ChangeEvent } from 'react';
+
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import React, { useState, useEffect } from 'react';
+import { useId, useState, useEffect } from 'react';
+import CancelButton from 'src/components/cancel-button';
+import { EmptyContent } from 'src/components/empty-content';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import {
   usePreviewAcademicReportMutation,
 } from 'src/redux/academicAPI/AcademicReportApi';
@@ -11,6 +16,7 @@ import { useAcademicReportDownload } from 'src/screens/academic/components/repor
 import {
   Box,
   Chip,
+  Alert,
   Table,
   Button,
   Drawer,
@@ -23,10 +29,8 @@ import {
   TableHead,
   IconButton,
   Typography,
-  LinearProgress,
   TableContainer,
   TablePagination,
-  CircularProgress,
 } from '@mui/material';
 
 interface AcademicReportRequestDto {
@@ -82,25 +86,29 @@ const ExaminationReportPreviewDrawerContent = ({
   reportTitle,
   existingExportJobId,
 }: ExaminationReportPreviewDrawerProps) => {
+  const titleId = useId();
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
 
   const { downloadPhase, jobStatusLabel, handleDownload: downloadJob, handleCreateDownload } = useAcademicReportDownload();
 
-  const [previewReport, { data: previewData, isLoading: isPreviewLoading }] = useQueryAndMutation<
+  const [previewReport, { data: previewData, isLoading: isPreviewLoading, isError: isPreviewError }] = useQueryAndMutation<
     typeof usePreviewAcademicReportMutation
   >({
     type: 'mutation',
     currentQueryAndMutation: usePreviewAcademicReportMutation,
-    popupConfig: { error: true, errorMessage: 'Failed to load report preview' },
+    popupConfig: { error: false },
   });
 
   useEffect(() => {
     if (open && reportRequest) {
       previewReport({ ...reportRequest, page: page + 1, pageSize: rowsPerPage });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, reportRequest, page, rowsPerPage]);
+  }, [open, reportRequest, page, rowsPerPage, previewReport]);
+
+  const retryPreview = () => {
+    if (reportRequest) previewReport({ ...reportRequest, page: page + 1, pageSize: rowsPerPage });
+  };
 
   const handleDownload = async () => {
     if (!reportRequest || downloadPhase !== 'idle') return;
@@ -109,7 +117,7 @@ const ExaminationReportPreviewDrawerContent = ({
   };
 
   const handleChangePage = (_: unknown, newPage: number) => setPage(newPage);
-  const handleChangeRowsPerPage = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleChangeRowsPerPage = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setRowsPerPage(parseInt(e.target.value, 10));
     setPage(0);
   };
@@ -136,64 +144,47 @@ const ExaminationReportPreviewDrawerContent = ({
       open={open}
       onClose={onClose}
       PaperProps={{
+        role: 'dialog',
+        'aria-labelledby': titleId,
         sx: {
-          width: { xs: '100vw', sm: '80vw', md: '70vw', lg: '60vw' },
+          width: { xs: '100%', sm: '90vw', md: '75vw' },
+          maxWidth: 1120,
           display: 'flex',
           flexDirection: 'column',
         },
       }}
     >
-      {/* Header */}
-      <Box
-        sx={(theme) => ({
-          px: 3,
-          py: 2,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 1,
-          background: `linear-gradient(135deg, ${theme.palette.primary.dark} 0%, ${theme.palette.primary.main} 100%)`,
-          color: theme.palette.primary.contrastText,
-          flexShrink: 0,
-        })}
-      >
-        <Iconify icon="mdi:file-chart-outline" width={22} />
-        <Typography variant="h6" fontWeight={700} sx={{ flex: 1, lineHeight: 1.2 }}>
-          {reportTitle}
-        </Typography>
-        {!isPreviewLoading && totalCount > 0 && (
-          <Chip
-            label={`${totalCount} records`}
-            size="small"
-            sx={{
-              bgcolor: (t) => alpha(t.palette.common.white, 0.2),
-              color: 'inherit',
-              fontWeight: 600,
-              fontSize: '0.7rem',
-            }}
-          />
-        )}
-        <Tooltip title="Close">
-          <IconButton aria-label="Close report preview" onClick={onClose} size="small" sx={{ color: 'inherit', ml: 1 }}>
-            <Iconify icon="mdi:close" width={20} />
+      <Box sx={{ px: { xs: 2, md: 3 }, py: 2, display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0, borderBottom: 1, borderColor: 'divider' }}>
+        <Box sx={{ display: 'flex', flex: 1, minWidth: 0, alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+          <Typography id={titleId} variant="h6" sx={{ overflowWrap: 'anywhere' }}>
+            {reportTitle || 'Report Preview'}
+          </Typography>
+          {!isPreviewLoading && !isPreviewError && totalCount > 0 && (
+            <Chip label={`${totalCount} records`} size="small" variant="soft" />
+          )}
+          <InfoTooltipIcon title="Review the records for the saved report filters and download the PDF." label="Report preview information" />
+        </Box>
+        <Tooltip title="Close report preview">
+          <IconButton aria-label="Close report preview" onClick={onClose} size="small">
+            <Iconify icon={GlobalIcons.cancel} width={20} />
           </IconButton>
         </Tooltip>
       </Box>
 
-      {isPreviewLoading && <LinearProgress sx={{ height: 3, flexShrink: 0 }} />}
-
-      {/* Table */}
-      <TableContainer sx={{ flex: 1, overflow: 'auto' }}>
-        <Table stickyHeader size="small">
+      <TableContainer sx={{ flex: 1, minHeight: 0, overflow: 'auto' }} aria-busy={isPreviewLoading || undefined}>
+        {isPreviewError ? (
+          <Alert sx={{ m: 2 }} severity="error" action={<Button color="inherit" size="small" onClick={retryPreview}>Retry</Button>}>
+            Could not load the report preview.
+          </Alert>
+        ) : (
+          <Table stickyHeader size="small" aria-label="Report records">
           <TableHead>
             <TableRow>
               {isPreviewLoading
                 ? Array.from({ length: 5 }).map((_, i) => (
                     <TableCell
                       key={i}
-                      sx={(theme) => ({
-                        bgcolor: alpha(theme.palette.primary.light, 0.12),
-                        fontWeight: 700,
-                      })}
+                      sx={{ bgcolor: 'background.neutral' }}
                     >
                       <Skeleton width={80} height={20} />
                     </TableCell>
@@ -201,14 +192,7 @@ const ExaminationReportPreviewDrawerContent = ({
                 : columns.map((col) => (
                     <TableCell
                       key={col.id}
-                      sx={(theme) => ({
-                        bgcolor: alpha(theme.palette.primary.light, 0.12),
-                        fontWeight: 700,
-                        whiteSpace: 'nowrap',
-                        color: theme.palette.primary.dark,
-                        borderBottom: `2px solid ${alpha(theme.palette.primary.main, 0.2)}`,
-                        fontSize: '0.78rem',
-                      })}
+                      sx={{ bgcolor: 'background.neutral', fontWeight: 700, whiteSpace: 'nowrap' }}
                     >
                       {col.label}
                     </TableCell>
@@ -229,19 +213,7 @@ const ExaminationReportPreviewDrawerContent = ({
             ) : rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={columns.length || 1} align="center" sx={{ py: 8 }}>
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: 1,
-                    }}
-                  >
-                    <Iconify icon="mdi:table-off" width={48} sx={{ color: 'text.disabled' }} />
-                    <Typography variant="body2" color="text.secondary">
-                      No data found for the selected filters
-                    </Typography>
-                  </Box>
+                  <EmptyContent title="No records match the saved report filters" />
                 </TableCell>
               </TableRow>
             ) : (
@@ -273,11 +245,12 @@ const ExaminationReportPreviewDrawerContent = ({
               ))
             )}
           </TableBody>
-        </Table>
+          </Table>
+        )}
       </TableContainer>
 
       {/* Pagination */}
-      {!isPreviewLoading && totalCount > 0 && (
+      {!isPreviewLoading && !isPreviewError && totalCount > 0 && (
         <Box
           sx={(theme) => ({
             borderTop: `1px solid ${theme.palette.divider}`,
@@ -311,19 +284,14 @@ const ExaminationReportPreviewDrawerContent = ({
           flexShrink: 0,
         }}
       >
+        <CancelButton buttonText="Close" onClick={onClose} />
         <Button
           variant="contained"
           size="small"
-          disabled={isDownloadInProgress || isPreviewLoading}
-          startIcon={
-            isDownloadInProgress ? (
-              <CircularProgress size={16} color="inherit" />
-            ) : (
-              <Iconify icon="mdi:download-outline" width={18} />
-            )
-          }
+          loading={isDownloadInProgress}
+          disabled={isPreviewLoading}
+          startIcon={<Iconify icon={GlobalIcons.download} width={18} />}
           onClick={handleDownload}
-          sx={{ minWidth: 160 }}
         >
           {downloadStatusText}
         </Button>

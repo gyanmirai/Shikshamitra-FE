@@ -1,7 +1,7 @@
 /* eslint-disable import/no-extraneous-dependencies */
 import { test, expect } from '@playwright/test';
 
-import { employeeColumns, testIds } from './selectors';
+import { testIds, employeeColumns } from './selectors';
 import {
   table,
   firstDataRow,
@@ -52,7 +52,9 @@ test.describe('HR Staff list', () => {
     await searchEmployee(page, `NO_MATCH_${Date.now()}`);
 
     await expect(table(page).getByText(/No results found for/)).toBeVisible();
-    await table(page).getByRole('button', { name: 'Clear search', exact: true }).click();
+    const clear = table(page).getByRole('button', { name: 'Clear search', exact: true });
+    await expect(clear).toHaveCount(1);
+    await clear.click();
     await firstDataRow(page);
   });
 });

@@ -5,6 +5,7 @@ import { GradeEntryWorkflowStatus } from 'src/enums/grade-entry-status';
 
 type Props = {
   canManageMarks: boolean;
+  canSaveDraft: boolean;
   workflowStatus: GradeEntryWorkflowStatus;
   allMarksAssigned: boolean;
   isSaveDraftLoading: boolean;
@@ -24,6 +25,7 @@ type Props = {
 
 export function GradeEntryToolbarActions({
   canManageMarks,
+  canSaveDraft,
   workflowStatus,
   allMarksAssigned,
   isSaveDraftLoading,
@@ -50,10 +52,11 @@ export function GradeEntryToolbarActions({
           size="small"
           color="inherit"
           loading={isSaveDraftLoading || isBulkSaveLoading}
+          disabled={!canSaveDraft}
           startIcon={<Iconify icon="solar:diskette-bold" />}
           onClick={onSaveDraft}
         >
-          Save Draft
+          Save draft
         </LoadingButton>
       )}
       {(workflowStatus === GradeEntryWorkflowStatus.Draft ||
@@ -72,7 +75,7 @@ export function GradeEntryToolbarActions({
             '&:hover': { bgcolor: 'text.secondary' },
           }}
         >
-          Review & Submit
+          Review &amp; submit
         </LoadingButton>
       )}
       {workflowStatus === GradeEntryWorkflowStatus.Submitted && (
@@ -85,7 +88,7 @@ export function GradeEntryToolbarActions({
             startIcon={<Iconify icon="solar:close-circle-bold" />}
             onClick={onRequestChanges}
           >
-            Request Corrections
+            Request corrections
           </LoadingButton>
           <LoadingButton
             variant="outlined"
@@ -95,7 +98,7 @@ export function GradeEntryToolbarActions({
             startIcon={<Iconify icon="solar:check-circle-bold" />}
             onClick={onVerify}
           >
-            Verify Marks
+            Verify marks
           </LoadingButton>
         </>
       )}
@@ -114,7 +117,7 @@ export function GradeEntryToolbarActions({
             '&:hover': { bgcolor: 'text.secondary' },
           }}
         >
-          Publish Marks
+          Publish marks
         </LoadingButton>
       )}
       {workflowStatus === GradeEntryWorkflowStatus.Published && (
@@ -126,7 +129,7 @@ export function GradeEntryToolbarActions({
           startIcon={<Iconify icon="solar:lock-open-bold" />}
           onClick={onUnlock}
         >
-          Unlock Marks
+          Unlock marks
         </LoadingButton>
       )}
     </>

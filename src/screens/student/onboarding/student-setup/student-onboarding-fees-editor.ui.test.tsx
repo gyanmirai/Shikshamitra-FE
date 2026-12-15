@@ -6,7 +6,9 @@ import StudentOnboardingFees from './student-onboarding-fees';
 
 import type { StudentOnboardingFeesHandle } from './student-onboarding-fees';
 
-vi.mock('src/components/iconify', () => ({ Iconify: () => <span aria-hidden="true" /> }));
+vi.mock('src/components/iconify', () => ({
+  Iconify: ({ icon }: { icon: string }) => <span aria-hidden="true" data-icon={icon} />,
+}));
 
 const mocks = vi.hoisted(() => ({
   confirm: vi.fn(),
@@ -141,7 +143,13 @@ beforeEach(() => {
   mocks.confirm.mockReturnValue({ unwrap: () => Promise.resolve({}) });
 });
 
-function setup(props: { disabled?: boolean; canManage?: boolean } = {}) {
+function setup(
+  props: {
+    disabled?: boolean;
+    canManage?: boolean;
+    onConfirmationErrorChange?: (caseId: string, hasError: boolean) => void;
+  } = {}
+) {
   const editorRef = createRef<StudentOnboardingFeesHandle>();
   render(
     <StudentOnboardingFees
@@ -160,6 +168,8 @@ it('saves the selected fee using a fresh case stamp from the parent footer', asy
   const ref = setup({ disabled: true });
   fireEvent.change(screen.getByLabelText('Fee structure'), { target: { value: 'structure-1' } });
   await waitFor(() => expect(screen.getByText('Class 1 · Revision 2')).toBeVisible());
+  const changeStructure = screen.getByRole('button', { name: 'Change fee structure' });
+  expect(changeStructure.querySelector('[data-icon="solar:pen-bold"]')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Confirm fee structure' })).not.toBeInTheDocument();
   await act(() => ref.current!.save());
   expect(mocks.refreshCase).toHaveBeenCalledOnce();
@@ -171,6 +181,31 @@ it('saves the selected fee using a fresh case stamp from the parent footer', asy
   });
   expect(mocks.state).toHaveBeenLastCalledWith(
     expect.objectContaining({ dirty: false, busy: false })
+  );
+});
+
+it('submits a chosen fee structure from the standalone editor footer', async () => {
+  render(
+    <>
+      <StudentOnboardingFees caseId="case-1" canManage compact formId="fees-editor" />
+      <button type="submit" form="fees-editor">
+        Confirm fee structure
+      </button>
+    </>
+  );
+
+  const structurePicker = screen.getByLabelText('Fee structure');
+  expect(structurePicker).toHaveValue('');
+  fireEvent.change(structurePicker, { target: { value: 'structure-1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm fee structure' }));
+
+  await waitFor(() =>
+    expect(mocks.confirm).toHaveBeenCalledExactlyOnceWith({
+      id: 'case-1',
+      concurrencyStamp: 'fresh-stamp',
+      structureId: 'structure-1',
+      optionalHeadIds: [],
+    })
   );
 });
 
@@ -227,13 +262,14 @@ it('allows untouched confirmed fees through activation after an independent fee 
 });
 
 it('retains the draft and exposes server failure to the parent', async () => {
+  const onConfirmationErrorChange = vi.fn();
   mocks.confirm.mockReturnValue({
     unwrap: () =>
       Promise.reject(
         Object.assign(new Error('Structure changed.'), { data: { detail: 'Structure changed.' } })
       ),
   });
-  const ref = setup();
+  const ref = setup({ onConfirmationErrorChange });
   fireEvent.change(screen.getByLabelText('Fee structure'), { target: { value: 'structure-1' } });
   await waitFor(() => expect(screen.getByText('Class 1 · Revision 2')).toBeVisible());
   await act(async () => {
@@ -246,6 +282,12 @@ it('retains the draft and exposes server failure to the parent', async () => {
   expect(mocks.state).toHaveBeenLastCalledWith(
     expect.objectContaining({ dirty: true, busy: false })
   );
+  expect(onConfirmationErrorChange).toHaveBeenLastCalledWith('case-1', true);
+  mocks.confirm.mockReturnValue({ unwrap: () => Promise.resolve({}) });
+  await act(async () => {
+    await ref.current!.save();
+  });
+  expect(onConfirmationErrorChange).toHaveBeenLastCalledWith('case-1', false);
 });
 
 it('reports collection dialog busy and prevents a simultaneous confirmation', async () => {

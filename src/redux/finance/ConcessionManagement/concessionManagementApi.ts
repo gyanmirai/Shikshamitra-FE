@@ -7,6 +7,8 @@ import type {
   ConcessionListResponse,
   ConcessionDraftCommand,
   ConcessionRequestDetail,
+  ConcessionRefundPayment,
+  ConcessionRefundReference,
   RejectConcessionCommand,
   ConcessionRequestContext,
   ConcessionRequestPreview,
@@ -17,6 +19,7 @@ import type {
   ConcessionApprovalResponse,
   ConcessionReversalPreview,
   ConcessionApplicationsResponse,
+  ConcessionTypeUsageRequest,
   PreviewConcessionApprovalCommand,
 } from './types';
 
@@ -44,6 +47,26 @@ const concessionReads = (id?: string) => [
   financeModuleType.studentConcessions,
   ...(id ? [{ type: financeModuleType.concessionRequest, id }] : []),
 ];
+
+const concessionApprovalReads = (id?: string) => [
+  ...concessionReads(id),
+  financeModuleType.feeDetails,
+  financeModuleType.feeCollection,
+  financeModuleType.feeRefund,
+];
+
+const completedConcessionCashReads = (refunds?: readonly ConcessionRefundReference[]) =>
+  refunds?.some(
+    ({ status, method }) => (status === 'Processed' || status === 'Completed') && method === 'Cash'
+  )
+    ? [
+        financeModuleType.cashManagement,
+        financeModuleType.expenseDetails,
+        financeModuleType.incomeTracking,
+        financeModuleType.accountPosting,
+        financeModuleType.draftPosting,
+      ]
+    : [];
 
 export const concessionManagementApi = financeModuleApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -95,13 +118,12 @@ export const concessionManagementApi = financeModuleApi.injectEndpoints({
         body,
       }),
       // Administrator creation can approve immediately and create linked refunds.
-      invalidatesTags: (_result, error) =>
+      invalidatesTags: (result, error) =>
         error
           ? []
           : [
-              financeModuleType.studentFeeAssignment,
-              ...concessionReads(),
-              financeModuleType.feeRefund,
+              ...concessionApprovalReads(),
+              ...completedConcessionCashReads(result?.data?.refundRequests),
             ],
     }),
 
@@ -125,6 +147,7 @@ export const concessionManagementApi = financeModuleApi.injectEndpoints({
         concurrencyStamp: string;
         previewFingerprint?: string;
         idempotencyKey?: string;
+        refundPayment?: ConcessionRefundPayment;
       }
     >({
       query: ({ concessionRequestId, ...body }) => ({
@@ -133,13 +156,12 @@ export const concessionManagementApi = financeModuleApi.injectEndpoints({
         body,
       }),
       // Administrator submission follows the same automatic approval path.
-      invalidatesTags: (_result, error, arg) =>
+      invalidatesTags: (result, error, arg) =>
         error
           ? []
           : [
-              financeModuleType.studentFeeAssignment,
-              ...concessionReads(arg.concessionRequestId),
-              financeModuleType.feeRefund,
+              ...concessionApprovalReads(arg.concessionRequestId),
+              ...completedConcessionCashReads(result?.data?.refundRequests),
             ],
     }),
 
@@ -243,13 +265,15 @@ export const concessionManagementApi = financeModuleApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: (_result, _error, arg) => [
-        financeModuleType.studentFeeAssignment,
-        ...concessionReads(arg.studentConcessionTypeRequestId),
-        financeModuleType.feeRefund,
-        financeModuleType.accountPosting,
-        financeModuleType.draftPosting,
-      ],
+      invalidatesTags: (result, error, arg) =>
+        error
+          ? []
+          : [
+              ...concessionApprovalReads(arg.studentConcessionTypeRequestId),
+              financeModuleType.accountPosting,
+              financeModuleType.draftPosting,
+              ...completedConcessionCashReads(result?.refundRequests),
+            ],
     }),
 
     previewConcessionApproval: builder.mutation<
@@ -274,6 +298,18 @@ export const concessionManagementApi = financeModuleApi.injectEndpoints({
       }),
       invalidatesTags: (_result, _error, arg) =>
         concessionReads(arg.studentConcessionTypeRequestId),
+    }),
+
+    getConcessionTypeRequests: builder.query<
+      { totalCount: number; items: ConcessionTypeUsageRequest[] },
+      { concessionTypeId: string; academicYearId: string; page: number; pageSize: number }
+    >({
+      query: ({ concessionTypeId, ...params }) => ({
+        url: `/concession-request/types/${concessionTypeId}/requests`,
+        method: 'GET',
+        params,
+      }),
+      providesTags: [financeModuleType.concessionApplications],
     }),
 
     getConcessionApplications: builder.query<
@@ -369,6 +405,7 @@ export const {
   usePreviewConcessionApprovalMutation,
   useRejectConcessionRequestMutation,
   useGetConcessionApplicationsQuery,
+  useGetConcessionTypeRequestsQuery,
   useDeleteConcessionApplicationMutation,
   useGetConcessionRequestByIdQuery,
   useCancelConcessionRequestMutation,

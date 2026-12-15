@@ -17,6 +17,7 @@ import { Editor } from 'src/components/editor';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
 import { formatStr } from 'src/utils/format-time';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { fileToBase64 } from 'src/utils/file-to-base64';
 import FileUploader from 'src/components/custom-upload';
@@ -296,14 +297,14 @@ const LeaveAndAbsentScreen = ({
         label: 'Start date',
         filterType: 'date',
         minWidth: '120px',
-        align: 'right',
+        align: 'left',
       },
       {
         id: 'formattedEndDate',
         label: 'End date',
         filterType: 'date',
         minWidth: '120px',
-        align: 'right',
+        align: 'left',
         render(value, row) {
           return row.isHalfDay ? dayjs(row.leaveDate).format(formatStr.split.date) : value;
         },
@@ -313,7 +314,7 @@ const LeaveAndAbsentScreen = ({
         label: 'Total days',
         minWidth: '120px',
         filterType: 'number',
-        align: 'right',
+        align: 'left',
         render(value, row) {
           if (value === null || value === undefined || Number.isNaN(value)) return '-';
           const days = parseFloat(value);
@@ -347,7 +348,7 @@ const LeaveAndAbsentScreen = ({
         minWidth: 120,
         isSort: false,
         isFilter: false,
-        align: 'right',
+        align: 'left',
         render(value, row) {
           if (!canWrite || row.status !== EmployeeLeaveStatusType.Pending) return null;
           const student = row.studentName || 'student';
@@ -478,7 +479,7 @@ const LeaveAndAbsentScreen = ({
                 ? `No ${selectedStatus} leave requests match the selected column filters.`
                 : hasDomainFilters
                   ? `No ${selectedStatus} leave requests match these filters.`
-                  : `No ${selectedStatus} leave requests yet.`}{' '}
+                  : `No ${selectedStatus} leave requests yet.`}
             {(context.params.get('leaveSearch') || tableFilters.length || hasDomainFilters) && (
               <Button
                 size="small"
@@ -506,20 +507,22 @@ const LeaveAndAbsentScreen = ({
                     : 'Clear filters'}
               </Button>
             )}
-            {canWrite && !context.params.get('leaveSearch') && !tableFilters.length && (
-              <Button
-                size="small"
-                disabled={requiresMediumSelection}
-                onClick={() => {
-                  setEditingLeave(null);
-                  dialog.onTrue();
-                }}
-              >
-                Add leave request
-              </Button>
-            )}
           </>
         }
+        emptyAction={canWrite && !context.params.get('leaveSearch') && !tableFilters.length && !hasDomainFilters ? (
+          <Button
+            size="small"
+            variant="contained"
+            disabled={requiresMediumSelection}
+            startIcon={<Iconify icon="mdi:plus" />}
+            onClick={() => {
+              setEditingLeave(null);
+              dialog.onTrue();
+            }}
+          >
+            Add leave request
+          </Button>
+        ) : undefined}
         columns={columns}
         data={tableData || []}
         getRowAction={(row) => ({
@@ -942,9 +945,7 @@ const LeaveRequestForm = ({
                   <CustomTooltip
                     placement="top"
                     title={
-                      student
-                        ? `${student?.firstName || ''} ${student?.lastName || ''}`.trim()
-                        : undefined
+                      student ? formatStudentName(student.firstName, student.lastName) : undefined
                     }
                   >
                     <PaginatedSearchSelect
@@ -962,7 +963,7 @@ const LeaveRequestForm = ({
                           if (query) {
                             const lowerQuery = query.toLowerCase();
                             filteredItems = filteredItems.filter((item: any) =>
-                              `${item.firstName || ''} ${item.lastName || ''} ${item.middleName || ''}`
+                              formatStudentName(item.firstName, item.lastName, item.middleName)
                                 .toLowerCase()
                                 .includes(lowerQuery)
                             );
@@ -970,7 +971,7 @@ const LeaveRequestForm = ({
 
                           return {
                             data: filteredItems?.map((item: any) => ({
-                              label: `${item?.firstName || ''} ${item?.lastName || ''}`,
+                              label: formatStudentName(item.firstName, item.lastName),
                               id: item.studentId,
                               originalData: item,
                             })),
@@ -983,7 +984,7 @@ const LeaveRequestForm = ({
                       value={
                         student
                           ? {
-                              label: `${student.firstName || ''} ${student.lastName || ''}`,
+                              label: formatStudentName(student.firstName, student.lastName),
                               id: student.studentId as string,
                             }
                           : null
@@ -1044,6 +1045,7 @@ const LeaveRequestForm = ({
                     color={values.isHalfDay ? 'primary' : 'inherit'}
                     size="small"
                     fullWidth
+                    sx={{ height: 40, minHeight: 40 }}
                     aria-pressed={values.isHalfDay}
                     onClick={() => {
                       setFieldValue('isHalfDay', !values.isHalfDay);
@@ -1399,69 +1401,72 @@ const StudentLeaveViewDetail = ({ data }: { data: any }) => {
 
   return (
     <Stack spacing={2} sx={{ p: 2 }}>
-      <Box sx={{ px: { xs: 2, sm: 3 }, py: 2.5 }}>
-        <Stack
-          direction="row"
-          justifyContent="space-between"
-          alignItems="flex-start"
-          flexWrap="wrap"
-          gap={1.5}
-        >
-          <Box minWidth={0}>
-            <Typography variant="subtitle1" fontWeight={700}>
-              {data.studentName || '-'}
-            </Typography>
-            {studentContext && (
-              <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-                {studentContext}
-              </Typography>
-            )}
-          </Box>
-          <Label color={getLeaveStatusColor(data.status)} sx={{ flexShrink: 0, mt: 0.25 }}>
-            {getLeaveStatusLabel(data.status)}
-          </Label>
-        </Stack>
-      </Box>
-
-      <Divider />
-
       <FormSectionCard
+        aria-label="Leave Details"
         title="Leave Details"
         icon={GlobalIcons.notebook}
         descriptionTooltip="Saved leave type, duration, and dates."
         titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
-      >
-        <Stack direction="row" alignItems="center" justifyContent="flex-end" mb={2} gap={1}>
-          {totalDays != null && (
+        action={
+          totalDays != null ? (
             <Chip
               label={`${totalDays} ${totalDays === 1 || totalDays === 0.5 ? 'day' : 'days'}`}
               size="small"
               variant="outlined"
             />
-          )}
-        </Stack>
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
-            columnGap: 3,
-            rowGap: 2,
-          }}
-        >
-          <LeaveDetailField label="Leave type" value={data.leaveTypeName || '-'} />
-          <LeaveDetailField label="Session" value={isHalfDay ? 'Half day' : 'Full day'} />
-          <LeaveDetailField
-            label={isHalfDay ? 'Date' : 'Start date'}
-            value={startDate ? dayjs(startDate).format(formatStr.split.date) : '-'}
-            fullWidth={isHalfDay || !endDate}
-          />
-          {!isHalfDay && endDate && (
+          ) : undefined
+        }
+      >
+        <Stack spacing={2}>
+          <Stack
+            direction="row"
+            justifyContent="space-between"
+            alignItems="flex-start"
+            flexWrap="wrap"
+            gap={1}
+          >
+            <Box minWidth={0}>
+              <Typography variant="subtitle1" fontWeight={700}>
+                {data.studentName || '-'}
+              </Typography>
+              {studentContext && (
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{ overflowWrap: 'anywhere' }}
+                >
+                  {studentContext}
+                </Typography>
+              )}
+            </Box>
+            <Label color={getLeaveStatusColor(data.status)} sx={{ flexShrink: 0, mt: 0.25 }}>
+              {getLeaveStatusLabel(data.status)}
+            </Label>
+          </Stack>
+          <Divider />
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
+              columnGap: 3,
+              rowGap: 2,
+            }}
+          >
+            <LeaveDetailField label="Leave type" value={data.leaveTypeName || '-'} />
+            <LeaveDetailField label="Session" value={isHalfDay ? 'Half day' : 'Full day'} />
             <LeaveDetailField
-              label="End date"
-              value={dayjs(endDate).format(formatStr.split.date)}
+              label={isHalfDay ? 'Date' : 'Start date'}
+              value={startDate ? dayjs(startDate).format(formatStr.split.date) : '-'}
+              fullWidth={isHalfDay || !endDate}
             />
-          )}
-        </Box>
+            {!isHalfDay && endDate && (
+              <LeaveDetailField
+                label="End date"
+                value={dayjs(endDate).format(formatStr.split.date)}
+              />
+            )}
+          </Box>
+        </Stack>
       </FormSectionCard>
 
       {plainDescription && (

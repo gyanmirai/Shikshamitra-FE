@@ -110,9 +110,11 @@ describe('student navigation', () => {
     expect(settings?.children?.map(({ title, path }) => [title, path])).toEqual([
       ['I-Card Templates', '/student/records/settings/i-card-templates'],
       ['Create House', '/student/records/settings/create-house'],
+      ['Certificate Settings', '/student/records/settings/certificate-settings'],
     ]);
 
-    const { studentICard, houseManagement, setting, settingsWorkspace } = studentPermissions.records;
+    const { studentICard, houseManagement, setting, settingsWorkspace, certificateTemplates } =
+      studentPermissions.records;
     const allowedChildren = (name: string) => {
       const permissions = [{ name, isGranted: true }];
       if (!hasNavigationPermission(permissions, settings?.permissionName)) return [];
@@ -122,8 +124,12 @@ describe('student navigation', () => {
     };
     expect(allowedChildren(studentICard)).toEqual(['I-Card Templates']);
     expect(allowedChildren(houseManagement)).toEqual(['Create House']);
+    expect(allowedChildren(certificateTemplates)).toEqual(['Certificate Settings']);
+    expect(allowedChildren(studentPermissions.records.certificates)).toEqual([]);
     expect(allowedChildren(setting)).toEqual([]);
-    expect(settingsWorkspace).toEqual(expect.arrayContaining([studentICard, houseManagement, setting]));
+    expect(settingsWorkspace).toEqual(
+      expect.arrayContaining([studentICard, houseManagement, setting, certificateTemplates])
+    );
   });
   it('keeps Dashboard access separate from Dashboard visibility', () => {
     const sections = Object.values(studentModule());
@@ -206,6 +212,7 @@ describe('student navigation', () => {
       'Pipeline',
       'Assessments',
       'Applications',
+      'Reports',
       'Settings',
     ]);
 
@@ -220,6 +227,11 @@ describe('student navigation', () => {
     expect(applications?.path).toBe('/student/admissions/applications');
     expect(applications?.permissionName).toBe(studentPermissions.enrollment.applications);
     expect(applications?.permissionChildren).toBeUndefined();
+
+    const reports = admissions?.children?.find((item) => item.title === 'Reports');
+    expect(reports?.path).toBe('/student/admissions/reports');
+    expect(reports?.permissionName).toBe('Students.Admissions.Reports.View');
+    expect(studentPermissions.enrollment.root).toContain('Students.Admissions.Reports.View');
 
     const settings = admissions?.children?.find((item) => item.title === 'Settings');
     expect(settings?.children?.map((item) => item.title)).toEqual([

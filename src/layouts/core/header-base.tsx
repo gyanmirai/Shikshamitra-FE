@@ -6,6 +6,7 @@ import type { NavSectionProps } from 'src/components/nav-section';
 import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
 import { useSelector } from 'react-redux';
+import Divider from '@mui/material/Divider';
 import { useSession } from 'next-auth/react';
 import { dashboardPath } from 'src/routes/paths';
 import { RouterLink } from 'src/routes/components';
@@ -22,6 +23,7 @@ import { AccountDrawer } from '../components/account-drawer';
 import { SettingsButton } from '../components/settings-button';
 import { SchoolBrandingLogo } from '../components/school-branding-logo';
 import { NotificationsDrawer } from '../components/notifications-drawer';
+import { GlobalPeopleSearch } from '../components/global-people-search';
 import { type WorkspacesPopoverProps } from '../components/workspaces-popover';
 import GlobalAcademicSearch from '../components/global-academic-search/route-aware-search';
 
@@ -170,7 +172,7 @@ export function HeaderBase({
                 fontWeight={600}
                 noWrap
                 title={schoolName}
-                sx={{ minWidth: 0, display: { xs: 'none', sm: 'block' } }}
+                sx={{ ml: 1.5, minWidth: 0, display: { xs: 'none', sm: 'block' } }}
               >
                 {schoolName}
               </Typography>
@@ -209,9 +211,10 @@ export function HeaderBase({
               )}
 
               {workspaces && !isHost && (
-                // <Box sx={{ display: { xs: 'none', md: 'block' }, minWidth: 0 }}>
-                <GlobalAcademicSearch />
-                // </Box>
+                <>
+                  <GlobalPeopleSearch />
+                  <GlobalAcademicSearch />
+                </>
               )}
               {/* Search Module is temporarily hidden.
               {searchbar && (
@@ -232,6 +235,15 @@ export function HeaderBase({
 
               {/* -- Contacts popover -- */}
               {/* {contacts && <ContactsPopover data-slot="contacts" data={data?.contacts} />} */}
+
+              {notifications && settings && (
+                <Divider
+                  component="span"
+                  orientation="vertical"
+                  aria-hidden="true"
+                  sx={{ height: 20, flexShrink: 0, mx: { sm: -0.75 } }}
+                />
+              )}
 
               {/* -- Settings button -- */}
               {settings && <SettingsButton data-slot="settings" />}

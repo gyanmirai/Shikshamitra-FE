@@ -1,6 +1,6 @@
 // AssessmentManagementTable.tsx
-import { Box, Switch } from '@mui/material';
 import { Label } from 'src/components/label';
+import { Box, Button, Switch } from '@mui/material';
 import CustomizableTable from 'src/components/customizabaleTable';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 
@@ -23,32 +23,17 @@ const AssessmentManagementTable = ({
       placeholder: 'Search by Class, Division, Subject...',
       label: 'Search by Class, Division, Subject...',
     }}
-    noDataText={
-      <>
-        No Assessment Data Found{' '}
-        <Box
-          onClick={() => {
-            setOpenDialog(true);
-          }}
-          color="primary.main"
-          fontWeight={600}
-          sx={{
-            '&:hover': {
-              cursor: 'pointer',
-              color: 'primary.main',
-              textDecoration: 'underline',
-            },
-          }}
-        >
-          Create Assessment
-        </Box>
-      </>
+    noDataText="No assessments found"
+    emptyAction={
+      <Button size="small" variant="contained" onClick={() => setOpenDialog(true)}>
+        Add assessment
+      </Button>
     }
     columns={[
       { id: 'className', label: 'Class' },
       { id: 'division', label: 'Division' },
       { id: 'subject', label: 'Subject Name', minWidth: '150px', align: 'left' },
-      { id: 'assesmentTitle', label: 'Assessment Title', minWidth: '200px', align: 'left' },
+      { id: 'assessmentTitle', label: 'Assessment Title', minWidth: '200px', align: 'left' },
       { id: 'examName', label: 'Exam Name', minWidth: '150px', align: 'left' },
       { id: 'assessmentType', label: 'Assessment Type', minWidth: '200px', align: 'left' },
       { id: 'assignmentName', label: 'Assignment Name', minWidth: '200px', align: 'left' },
@@ -57,7 +42,14 @@ const AssessmentManagementTable = ({
         label: 'Publish',
         render: (value, row) => (
           <Box sx={{ display: 'flex', alignItems: 'center' }}>
-            <Switch size="small" checked={value} onChange={() => onTogglePublish(row.id, !value)} />
+            <Switch
+              size="small"
+              checked={value}
+              inputProps={{
+                'aria-label': `${value ? 'Unpublish' : 'Publish'} ${row.assessmentTitle}`,
+              }}
+              onChange={() => onTogglePublish(row.id, !value)}
+            />
           </Box>
         ),
       },
@@ -96,18 +88,21 @@ const AssessmentManagementTable = ({
                 {
                   id: 'edit',
                   label: 'Edit assessment',
+                  ariaLabel: `Edit ${assessment.assessmentTitle}`,
                   icon: 'solar:pen-bold',
                   onClick: () => onEdit(assessment),
                 },
                 {
                   id: 'delete',
                   label: 'Delete assessment',
+                  ariaLabel: `Delete ${assessment.assessmentTitle}`,
                   icon: 'solar:trash-bin-trash-bold',
                   color: 'error.main',
                   onClick: () => onDelete(assessment),
                 },
                 ...actions(assessment),
               ]}
+              moreLabel={`Actions for ${assessment.assessmentTitle}`}
               placement="right-top"
             />
           );

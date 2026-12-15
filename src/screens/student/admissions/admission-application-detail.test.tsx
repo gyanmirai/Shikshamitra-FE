@@ -286,6 +286,7 @@ vi.mock('./application-detail/application-managed-stages', () => ({
     onReadinessChange,
     workflow,
     documentHeaderActions,
+    paymentStageActions,
   }: {
     onFeeSelectionStateChange?: (state: { dirty: boolean; busy: boolean }) => void;
     onReadinessChange?: (state: {
@@ -297,54 +298,68 @@ vi.mock('./application-detail/application-managed-stages', () => ({
     }) => void;
     workflow?: { stages: { paymentStageEnabled?: boolean }[] };
     documentHeaderActions?: HTMLElement | null;
-  }) =>
-    documentHeaderActions ? (
-      createPortal(
-        <button
-          type="button"
-          onClick={() =>
-            onReadinessChange?.({
-              stageId: 'documents',
-              canComplete: true,
-              busy: false,
-              documentsDeferred: true,
-            })
-          }
-        >
-          Refresh documents
-        </button>,
-        documentHeaderActions
-      )
-    ) : workflow?.stages.some((stage) => stage.paymentStageEnabled) ? (
-      <div>
-        Fee selection editor
-        <button
-          type="button"
-          onClick={() =>
-            onReadinessChange?.({
-              stageId: 'payment',
-              canComplete: false,
-              busy: false,
-              dirty: true,
-            })
-          }
-        >
-          Enter inline result
-        </button>
-        <button
-          type="button"
-          onClick={() => onFeeSelectionStateChange?.({ dirty: true, busy: false })}
-        >
-          Change fee selection
-        </button>
-        <button
-          type="button"
-          onClick={() => onFeeSelectionStateChange?.({ dirty: true, busy: true })}
-        >
-          Start saving fee selection
-        </button>
-      </div>
-    ) : null,
+    paymentStageActions?: HTMLElement | null;
+  }) => (
+    <>
+      {documentHeaderActions &&
+        createPortal(
+          <button
+            type="button"
+            onClick={() =>
+              onReadinessChange?.({
+                stageId: 'documents',
+                canComplete: true,
+                busy: false,
+                documentsDeferred: true,
+              })
+            }
+          >
+            Refresh documents
+          </button>,
+          documentHeaderActions
+        )}
+      {paymentStageActions &&
+        createPortal(
+          <div role="group" aria-label="Payment stage actions">
+            <button type="button" aria-label="Fee Structure Information">
+              Payment information
+            </button>
+            <button type="button">Refresh</button>
+          </div>,
+          paymentStageActions
+        )}
+      {workflow?.stages.some((stage) => stage.paymentStageEnabled) && (
+        <div>
+          Fee selection editor
+          <button
+            type="button"
+            onClick={() =>
+              onReadinessChange?.({
+                stageId: 'payment',
+                canComplete: false,
+                busy: false,
+                dirty: true,
+              })
+            }
+          >
+            Enter inline result
+          </button>
+          <button
+            type="button"
+            onClick={() => onFeeSelectionStateChange?.({ dirty: true, busy: false })}
+          >
+            Change fee selection
+          </button>
+          <button
+            type="button"
+            onClick={() => onFeeSelectionStateChange?.({ dirty: true, busy: true })}
+          >
+            Start saving fee selection
+          </button>
+        </div>
+      )}
+    </>
+  ),
 }));
 
 vi.mock('./application-detail/application-decision-card', () => ({
@@ -1010,7 +1025,7 @@ describe('AdmissionApplicationDetailScreen', () => {
     expect(refresh).toBeVisible();
     fireEvent.click(refresh);
     const continueButton = screen.getByRole('button', { name: 'Continue' });
-    const reminder = 'Complete pending documents in Student Onboarding before activation.';
+    const reminder = 'Verify required document evidence in Student Onboarding before activation.';
     expect(continueButton).toBeEnabled();
     expect(continueButton).toHaveAccessibleDescription(reminder);
     expect(within(continueButton.closest('footer')!).getByText(reminder)).toBeVisible();
@@ -1115,6 +1130,25 @@ describe('AdmissionApplicationDetailScreen', () => {
     expect(fieldset).not.toBeDisabled();
     expect(screen.getByText('Fee selection editor')).toBe(editor);
   });
+  it('renders active Payment actions beside the Payment heading and current-step badge', () => {
+    loadPaymentDetail();
+    detailState.workflowQuery.data.stages[0].name = 'Payment';
+    render(<AdmissionApplicationDetailScreen presentation="drawer" />);
+
+    const paymentRegion = screen.getByRole('region', { name: 'Payment' });
+    const paymentHeading = within(paymentRegion).getByRole('heading', { name: 'Payment' });
+    const paymentHeader = within(paymentHeading.closest('header')!);
+    const actions = paymentHeader.getByRole('group', { name: 'Payment stage actions' });
+
+    expect(paymentHeader.getByText('Current Step')).toBeVisible();
+    expect(
+      within(actions).getByRole('button', { name: 'Fee Structure Information' })
+    ).toBeVisible();
+    expect(within(actions).getByRole('button', { name: 'Refresh' })).toBeVisible();
+    expect(
+      within(screen.getByLabelText('Applicant Actions')).queryByRole('button', { name: 'Refresh' })
+    ).not.toBeInTheDocument();
+  });
   it.each(['applicationQuery', 'workflowQuery'] as const)(
     'refreshes status with a skeleton while retaining the dirty payment editor (%s)',
     (queryName) => {
@@ -1188,6 +1222,7 @@ describe('AdmissionApplicationDetailScreen', () => {
   });
   it('hands a decision-phase case back to Applications instead of keeping it in the Pipeline drawer', async () => {
     loadPaymentDetail();
+    pathname = '/student/admissions/pipeline';
     detailState.applicationQuery.data.hasReachedDecision = true;
     render(
       <AdmissionApplicationDetailScreen
@@ -1205,13 +1240,24 @@ describe('AdmissionApplicationDetailScreen', () => {
   });
 
   it.each([
-    { phase: 'decision', hasReachedDecision: true, status: 4 },
-    { phase: 'withdrawn', hasReachedDecision: false, status: 2 },
+    {
+      origin: '/student/admissions/assessments',
+      phase: 'decision',
+      hasReachedDecision: true,
+      status: 4,
+    },
+    {
+      origin: '/student/admissions/assessments',
+      phase: 'withdrawn',
+      hasReachedDecision: false,
+      status: 2,
+    },
+    { origin: '/student/profile', phase: 'finalized', hasReachedDecision: true, status: 6 },
   ])(
-    'keeps a $phase application open over Assessments after it loads',
-    async ({ hasReachedDecision, status }) => {
+    'keeps a $phase application drawer open over $origin after it loads',
+    async ({ origin, hasReachedDecision, status }) => {
       loadPaymentDetail();
-      pathname = '/student/admissions/assessments';
+      pathname = origin;
       returnParams = new URLSearchParams('assessmentStatus=complete&assessmentPage=1');
       const onClose = vi.fn();
       const drawerProps = {
@@ -1353,6 +1399,59 @@ describe('AdmissionApplicationDetailScreen', () => {
     expect(retry).toHaveBeenCalledOnce();
     expect(formRefetch).not.toHaveBeenCalled();
   });
+
+  it.each(['applicationQuery', 'workflowQuery'] as const)(
+    'keeps one finalized profile drawer when %s finishes first',
+    (firstQuery) => {
+      loadPaymentDetail();
+      pathname = '/student/profile';
+      permissions.push({ name: 'Students.Admissions.Offerings.View', isGranted: true });
+      const { applicationQuery, workflowQuery } = detailState;
+      const loadedQueries = { applicationQuery, workflowQuery };
+      Object.assign(applicationQuery.data, {
+        admissionOfferingId: 'offering-1',
+        standardName: 'Class 1',
+        hasReachedDecision: true,
+        status: 11,
+      });
+      workflowQuery.data.status = 1;
+      detailState.applicationQuery = query({ isLoading: true });
+      detailState.workflowQuery = query({ isLoading: true });
+      const drawer = () => (
+        <AdmissionApplicationDetailScreen applicationId="application-1" presentation="drawer" />
+      );
+      const { rerender } = render(drawer());
+      const dialog = screen.getByRole('dialog', { name: 'Application Details' });
+      const loading = within(dialog).getByRole('status', { name: 'Loading Application Details' });
+      expect(within(dialog).getByRole('button', { name: 'Close Application' })).toBeEnabled();
+
+      detailState[firstQuery] = loadedQueries[firstQuery];
+      offeringContext.mockReturnValue({ isFetching: true });
+      rerender(drawer());
+      expect(screen.getByRole('dialog', { name: 'Application Details' })).toBe(dialog);
+      expect(within(dialog).getByRole('status', { name: 'Loading Application Details' })).toBe(
+        loading
+      );
+
+      Object.assign(detailState, loadedQueries);
+      rerender(drawer());
+      expect(screen.getByRole('dialog', { name: 'Test applicant' })).toBe(dialog);
+      expect(loading).not.toBeInTheDocument();
+      expect(within(dialog).queryByText('Class 1')).not.toBeInTheDocument();
+      expect(decisionCardProps.current.application.status).toBe(11);
+
+      offeringContext.mockReturnValue({
+        currentData: { boardName: 'CBSE', mediumName: 'English' },
+      });
+      rerender(drawer());
+      expect(screen.getByRole('dialog', { name: 'Test applicant' })).toBe(dialog);
+      expect(within(dialog).getByLabelText('Application Academic Context')).toHaveTextContent(
+        'CBSEEnglishClass 1'
+      );
+      expect(push).not.toHaveBeenCalled();
+      expect(replace).not.toHaveBeenCalled();
+    }
+  );
 
   it('uses the application Offering for academic context without borrowing list-filter identity', () => {
     loadPaymentDetail();
@@ -1990,7 +2089,7 @@ describe('Applicant 360 phase navigation', () => {
     const { rerender } = render(<AdmissionApplicationDetailScreen />);
     expect(screen.getByRole('heading', { name: 'Pipeline' })).toBeInTheDocument();
     expect(replace.mock.calls[0][0]).toContain(
-      '/student/admissions/pipeline/applications/application-1?'
+      '/student/admissions/pipeline?application=application-1'
     );
     replace.mockReset();
     detailState.applicationQuery.isError = true;

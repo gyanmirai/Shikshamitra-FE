@@ -143,7 +143,7 @@ describe('Admission Offering primary filters', () => {
     );
     await user.click(field);
     const listbox = screen.getByRole('listbox', { name: 'Class' });
-    expect(listbox.closest('[data-simplebar]')).not.toBeNull();
+    expect(listbox).toHaveAttribute('aria-multiselectable', 'true');
     expect(listbox).not.toHaveStyle({ display: 'grid' });
     await user.click(screen.getByRole('option', { name: 'Select All' }));
     expect(onChange).toHaveBeenCalledWith({ standardId: 'class-5,class-10' });

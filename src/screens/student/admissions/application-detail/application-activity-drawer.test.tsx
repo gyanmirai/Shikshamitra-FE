@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { http, HttpResponse } from 'msw';
 import { mswServer } from 'src/test/mswServer';
 import { vi, it, expect, beforeEach } from 'vitest';
+import { shikshaMitraToast } from 'src/components/toast';
 import { expectStudentErrorToast } from 'src/test/student-toast-test-fixture';
 import { act, screen, within, waitFor, fireEvent } from '@testing-library/react';
 import { admissionApplicationFollowUpsApi } from 'src/redux/student/admissions/admission-application-follow-ups-api';
@@ -256,10 +257,17 @@ it('keeps the header simple and opens activity editors only when requested', asy
 
 it('preserves the note endpoint and edit flow', async () => {
   const writes = vi.fn();
+  const newNote = { ...note, id: 'new-note', text: 'Parent asked for a morning visit' };
+  const savedNotes = [note];
   mswServer.use(
+    http.get(notesPath, () => {
+      notesReads += 1;
+      return HttpResponse.json({ notes: savedNotes });
+    }),
     http.post(`${notesPath}/notes`, async ({ request }) => {
       writes(await request.json());
-      return HttpResponse.json({ ...note, id: 'new-note' });
+      savedNotes.push(newNote);
+      return HttpResponse.json(newNote);
     })
   );
   renderDrawer();
@@ -267,15 +275,69 @@ it('preserves the note endpoint and edit flow', async () => {
   expect(notesReads).toBe(1);
   await waitFor(() => expect(followReads).toBe(1));
   fireEvent.click(screen.getByRole('button', { name: 'Add Note' }));
-  const field = screen.getByRole('textbox', { name: 'Add Note' });
+  const composer = screen.getByRole('heading', { name: 'New Note' }).closest('section')!;
+  const recentNotes = screen.getByRole('heading', { name: 'Recent Notes' }).closest('section')!;
+  const field = screen.getByRole('textbox', { name: 'Note' });
+  expect(composer).toContainElement(field);
+  expect(recentNotes).toContainElement(screen.getByText(note.text));
+  expect(within(composer).getAllByRole('button').slice(-2)).toEqual([
+    within(composer).getByRole('button', { name: 'Cancel' }),
+    within(composer).getByRole('button', { name: 'Add Note' }),
+  ]);
   fireEvent.change(field, { target: { value: '  Parent asked for a morning visit  ' } });
   fireEvent.click(screen.getByRole('button', { name: 'Add Note' }));
   await waitFor(() =>
     expect(writes).toHaveBeenCalledWith({ text: 'Parent asked for a morning visit' })
   );
   await waitFor(() => expect(field).not.toBeInTheDocument());
-  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-  expect(screen.getByRole('textbox', { name: 'Edit Note' })).toHaveValue(note.text);
+  expect(await screen.findByText(newNote.text)).toBeVisible();
+  const originalRow = screen.getByText(note.text).parentElement!.parentElement!;
+  const edit = within(originalRow).getByRole('button', { name: 'Edit note' });
+  await waitFor(() => expect(edit).toBeEnabled());
+  expect(edit).toHaveTextContent(/^$/);
+  fireEvent.click(edit);
+  expect(screen.getByRole('textbox', { name: 'Note' })).toHaveValue(note.text);
+});
+
+it('shows the server-confirmed note and locks another add while the list refreshes', async () => {
+  const saved = { ...note, text: 'Server-confirmed team note' };
+  let finishRefresh = () => {};
+  const refreshPending = new Promise<void>((resolve) => {
+    finishRefresh = resolve;
+  });
+  const success = vi.spyOn(shikshaMitraToast, 'success').mockImplementation(() => 'test-success');
+  mswServer.use(
+    http.get(notesPath, async () => {
+      notesReads += 1;
+      if (notesReads === 1) return HttpResponse.json({ notes: [] });
+      await refreshPending;
+      return HttpResponse.json({ notes: [saved] });
+    }),
+    http.post(`${notesPath}/notes`, () => HttpResponse.json({ data: saved }))
+  );
+
+  try {
+    renderDrawer();
+    expect(await screen.findByText('No Notes Yet')).toBeVisible();
+    const add = screen.getByRole('button', { name: 'Add Note' });
+    await waitFor(() => expect(add).toBeEnabled());
+    fireEvent.click(add);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Note' }), {
+      target: { value: 'Entered team note' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add Note' }));
+
+    await waitFor(() => expect(success).toHaveBeenCalledWith({ message: 'Note added' }));
+    expect(await screen.findByText(saved.text)).toBeVisible();
+    expect(screen.queryByText('No Notes Yet')).not.toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Refreshing Notes' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Add Note' })).toBeDisabled();
+  } finally {
+    await act(async () => finishRefresh());
+  }
+
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Add Note' })).toBeEnabled());
+  expect(screen.getAllByText(saved.text)).toHaveLength(1);
 });
 
 it('schedules a follow-up through the existing application route with an ISO date and current stamp', async () => {
@@ -290,7 +352,9 @@ it('schedules a follow-up through the existing application route with an ISO dat
   fireEvent.click(screen.getByRole('tab', { name: 'Follow-Ups' }));
   await screen.findByText(followUp.purpose);
   fireEvent.click(screen.getByRole('button', { name: 'Schedule Follow-Up' }));
-  expect(screen.queryByRole('textbox', { name: 'Add Note' })).not.toBeInTheDocument();
+  const scheduler = screen.getByRole('heading', { name: 'Schedule Follow-Up' }).closest('section')!;
+  expect(scheduler).toContainElement(screen.getByRole('textbox', { name: /Purpose/ }));
+  expect(screen.queryByRole('textbox', { name: 'Note' })).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Next follow-up'), {
     target: { value: '2026-10-12T16:00' },
   });
@@ -374,7 +438,7 @@ it('protects both note and follow-up drafts when changing type or closing', asyn
   renderDrawer(grants, { onClose });
   await screen.findByText(note.text);
   fireEvent.click(screen.getByRole('button', { name: 'Add Note' }));
-  fireEvent.change(screen.getByRole('textbox', { name: 'Add Note' }), {
+  fireEvent.change(screen.getByRole('textbox', { name: 'Note' }), {
     target: { value: 'Unsaved note' },
   });
   fireEvent.click(screen.getByRole('tab', { name: 'Follow-Ups' }));
@@ -383,7 +447,7 @@ it('protects both note and follow-up drafts when changing type or closing', asyn
     target: { value: 'Unsaved follow-up' },
   });
   fireEvent.click(screen.getByRole('tab', { name: 'Notes' }));
-  expect(screen.getByRole('textbox', { name: 'Add Note' })).toHaveValue('Unsaved note');
+  expect(screen.getByRole('textbox', { name: 'Note' })).toHaveValue('Unsaved note');
   fireEvent.click(screen.getByRole('button', { name: 'Close Notes & Follow-Ups' }));
   expect(onClose).not.toHaveBeenCalled();
   expect(screen.getByRole('dialog', { name: 'Discard Unsaved Activity?' })).toBeVisible();
@@ -432,7 +496,7 @@ it('keeps failed-save drafts when a failed follow-up query recovers independentl
     timeout: 10000,
   });
   fireEvent.click(screen.getByRole('button', { name: 'Add Note' }));
-  fireEvent.change(screen.getByRole('textbox', { name: 'Add Note' }), {
+  fireEvent.change(screen.getByRole('textbox', { name: 'Note' }), {
     target: { value: 'Keep this note' },
   });
   await waitFor(() => expect(screen.getByRole('button', { name: 'Add Note' })).toBeEnabled(), {
@@ -443,7 +507,7 @@ it('keeps failed-save drafts when a failed follow-up query recovers independentl
   await waitFor(() => expect(screen.getByRole('button', { name: 'Add Note' })).toBeEnabled(), {
     timeout: 10000,
   });
-  expect(screen.getByRole('textbox', { name: 'Add Note' })).toHaveValue('Keep this note');
+  expect(screen.getByRole('textbox', { name: 'Note' })).toHaveValue('Keep this note');
   const previousNotesReads = notesReads;
   failFollow = false;
   await act(async () => {
@@ -458,7 +522,7 @@ it('keeps failed-save drafts when a failed follow-up query recovers independentl
   expect(await screen.findByText(followUp.purpose)).toBeVisible();
   fireEvent.click(screen.getByRole('tab', { name: 'Notes' }));
   expect(notesReads).toBe(previousNotesReads);
-  expect(screen.getByRole('textbox', { name: 'Add Note' })).toHaveValue('Keep this note');
+  expect(screen.getByRole('textbox', { name: 'Note' })).toHaveValue('Keep this note');
 });
 
 it('shows separate empty states and withholds all editing for a read-only viewer', async () => {
@@ -480,6 +544,19 @@ it('shows separate empty states and withholds all editing for a read-only viewer
   ).not.toBeInTheDocument();
 });
 
+it('shows the composer on its own when there are no saved notes', async () => {
+  mswServer.use(http.get(notesPath, () => HttpResponse.json({ notes: [] })));
+  renderDrawer();
+  expect(await screen.findByText('No Notes Yet')).toBeVisible();
+  const addNote = screen.getByRole('button', { name: 'Add Note' });
+  await waitFor(() => expect(addNote).toBeEnabled());
+  fireEvent.click(addNote);
+  expect(screen.getByRole('heading', { name: 'New Note' })).toBeVisible();
+  expect(screen.queryByText('No Notes Yet')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.getByText('No Notes Yet')).toBeVisible();
+});
+
 it('locks closing and duplicate note submissions until the save finishes', async () => {
   let finish: () => void = () => undefined;
   const pending = new Promise<void>((resolve) => {
@@ -497,7 +574,7 @@ it('locks closing and duplicate note submissions until the save finishes', async
   renderDrawer(grants, { onClose });
   await screen.findByText(note.text);
   fireEvent.click(screen.getByRole('button', { name: 'Add Note' }));
-  fireEvent.change(screen.getByRole('textbox', { name: 'Add Note' }), {
+  fireEvent.change(screen.getByRole('textbox', { name: 'Note' }), {
     target: { value: 'QA pending note' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Add Note' }));

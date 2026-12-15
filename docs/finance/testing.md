@@ -3,7 +3,7 @@ module: finance
 domain: testing
 content_type: Troubleshooting
 status: canonical
-updated_on: 2026-11-26
+updated_on: 2026-12-01
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -30,6 +30,11 @@ The fixture blocks provider transport and displays the rendered-icon/request cou
 Finish with project TypeScript, focused ESLint and the Finance docs check.
 
 ## Fee settings performance regressions
+
+Run `node node_modules/@playwright/test/cli.js test -c e2e/finance/payment-term-version.config.ts`
+for the Payment Term edit flow. It mounts the app editor with synthetic usage and checks the
+impact dialog, Cancel without a save request, both save choices, and the mobile layout. The backend
+Payment Term application tests verify the persisted draft and published version references.
 
 For Fee Structure UI consistency, run the model, fields, ClassAccordionPanel,
 FeeStructurePoliciesStep, FeeStructureReviewStep, StructurePolicyPreview, Copy dialog,
@@ -150,6 +155,8 @@ the Codex in-app browser for the production bank screen/drawer and existing
 entry flows with synthetic APIs. Check 390x844, 768x1024, 1440x900 and short
 desktop layouts, both themes, keyboard/focus, both tabs, date/filter
 controls, source details, source/entry return and contained table scrolling.
+After cancelling Deposit cash, close the restored bank drawer and verify that the bank list
+remains visible with its previous search and page.
 `readonly` removes write capabilities and `fixtureError` simulates an activity
 request failure. This fixture verifies UI behavior; backend persistence and
 PostgreSQL query correctness require the backend suites.
@@ -693,6 +700,11 @@ Backend suites independently cover current/archived copy names, default-source c
 repeated clone-code uniqueness, normalized names, and Status ordering before pagination.
 Existing historical duplicate records are preserved; no reconciliation migration is included.
 
+Run the Payment Term version dialog with `e2e/finance/payment-term-version.config.ts`.
+The fixture checks cancellation and the future-use save on desktop and mobile.
+The real Collection Policy browser scenario in `e2e/collection-policy-real` checks that an edit
+creates a version for future use and keeps the existing published fee structure.
+
 ## Finance list and request regressions
 
 Finance list creation actions belong below domain filters, beside the status tabs where present.
@@ -913,3 +925,10 @@ Coverage includes server status identities, creator/View-only restrictions, scop
 The actual workspace can be inspected through `e2e/fixtures/adjustment-workspace/vite.config.mts`. Build and preview it using that fixture's README. Synthetic requests and account switches remain in memory and do not prove backend authorization or ledger mutation. Check the create form, drawer, allocation and review tables, filters/search, failed-save retention, Retry, dirty-close/Back, creator versus reviewer, View-only access, table scroll ownership, both themes and 390×844 / 768×1024 / 1440×900 layouts.
 
 Backend header-status matching is covered by `DirectFinanceTableFilterApi_Tests.Adjustment_status_criteria_and_search_match_the_displayed_state`.
+
+
+## Finance list loading regression
+
+Run the RefundWorklist.edit, ChargesTable, AdjustmentTable.query, StudentConcessionTable and FinanceClassDivisionFilter component suites after changing list request states. They cover first-load unknown counts, loaded zeroes, retained counts while switching status, academic-scope resets, table skeleton flags and dependent-select loaders. Keep useFinanceAcademicFilters tests in the same focused run for scope gating.
+
+The [manually delayed fixture](../../e2e/fixtures/finance-list-loading/README.md) renders all four production lists with synthetic data. In the in-app browser check initial '-' badges and skeletons, resolved counts including zero, pending status switches, same-scope refresh, medium changes, dropdown loader release, both themes and narrow/tablet/desktop widths. No finance mutation is required.

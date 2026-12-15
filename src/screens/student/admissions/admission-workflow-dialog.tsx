@@ -553,7 +553,7 @@ function CreateWorkflowDialog({
                             helperText={formik.touched.description && formik.errors.description}
                           />
                         </ShakingTextField>
-                        {showRegistrationForm ? (
+                        {showRegistrationForm && (
                           <ShakingTextField
                             error={Boolean(
                               formik.touched.registrationFormDefinitionId &&
@@ -579,12 +579,6 @@ function CreateWorkflowDialog({
                               }
                             />
                           </ShakingTextField>
-                        ) : (
-                          <Typography variant="body2" color="text.secondary">
-                            In Step 2: Build Journey, add a stage with Stage Type set to Form, then
-                            select a published registration form. This adds the registration form to
-                            your admission journey.
-                          </Typography>
                         )}
                       </Stack>
                     </FormSectionCard>

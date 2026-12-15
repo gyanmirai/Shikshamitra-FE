@@ -41,7 +41,7 @@ export default function AssignedPolicyEditor({
   canOverridePolicies = true,
   canChangeVariableFees = false,
   onOptionalServiceSaved,
-  onEditFees,
+  onEditAssignment,
 }: {
   data: AssignmentDetails;
   onCancel: () => void;
@@ -54,7 +54,7 @@ export default function AssignedPolicyEditor({
   canOverridePolicies?: boolean;
   canChangeVariableFees?: boolean;
   onOptionalServiceSaved?: () => void;
-  onEditFees?: () => void;
+  onEditAssignment?: () => void;
 }) {
   const [save, state] = useAssignmentUpdatePoliciesMutation();
   const policyOptions = useAssignmentPolicyOptionsQuery(
@@ -67,7 +67,7 @@ export default function AssignedPolicyEditor({
   const [previewOpen, setPreviewOpen] = useState(false);
   const [variableEditorOpen, setVariableEditorOpen] = useState(false);
   const [variableDraftDirty, setVariableDraftDirty] = useState(false);
-  const editFeesButton = useRef<HTMLButtonElement>(null);
+  const editAssignmentButton = useRef<HTMLButtonElement>(null);
   const restoreEditFocus = useRef(false);
   const [serviceBusy, setServiceBusy] = useState(false);
   const busy = state.isLoading || serviceBusy;
@@ -148,7 +148,7 @@ export default function AssignedPolicyEditor({
     ? 'Wait for the current fee assignment operation to finish.'
     : formik.dirty
       ? 'Save or discard the pending policy changes before editing fees.'
-      : !canEditVariable && !onEditFees
+      : !canEditVariable && !onEditAssignment
         ? !canChangeVariableFees
           ? 'Editing variable fees requires an active enrollment and permission to edit service dates.'
           : `No variable fee has an eligible monthly schedule.${data.structureEditBlocker ? ` ${data.structureEditBlocker}` : ''}`
@@ -178,7 +178,7 @@ export default function AssignedPolicyEditor({
     if (variableEditorOpen) {
       restoreEditFocus.current = true;
     } else if (restoreEditFocus.current) {
-      editFeesButton.current?.focus();
+      editAssignmentButton.current?.focus();
       restoreEditFocus.current = false;
     }
   }, [variableEditorOpen]);
@@ -199,18 +199,8 @@ export default function AssignedPolicyEditor({
       >
         <Stack role="region" aria-label="Assigned policy fields" spacing={2}>
           {error && !previewOpen && <Alert severity="error">{error}</Alert>}
-          {!variableEditorOpen && (onEditFees || variableHeads.length > 0) && (
-            <Stack direction="row" spacing={1} alignItems="center" justifyContent="flex-end">
-              {canEditVariable && onEditFees && (
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={Boolean(editRestriction)}
-                  onClick={onEditFees}
-                >
-                  Edit assignment
-                </Button>
-              )}
+          {!variableEditorOpen && (onEditAssignment || variableHeads.length > 0) && (
+            <Stack direction="row" alignItems="center" justifyContent="flex-end">
               <CustomTooltip title={editRestriction ?? ''} describeChild arrow>
                 <span
                   // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Keep the disabled action's explanation reachable by keyboard.
@@ -218,14 +208,16 @@ export default function AssignedPolicyEditor({
                   style={{ display: 'inline-flex' }}
                 >
                   <Button
-                    ref={editFeesButton}
+                    ref={editAssignmentButton}
+                    type="button"
                     size="small"
-                    variant="outlined"
-                    startIcon={<Iconify icon={GlobalIcons.edit} />}
+                    variant="contained"
+                    color="inherit"
+                    startIcon={<Iconify icon={GlobalIcons.edit} width={18} />}
                     disabled={Boolean(editRestriction)}
-                    onClick={canEditVariable ? () => setVariableEditorOpen(true) : onEditFees}
+                    onClick={onEditAssignment ?? (() => setVariableEditorOpen(true))}
                   >
-                    Edit fees
+                    Edit assignment
                   </Button>
                 </span>
               </CustomTooltip>
@@ -275,7 +267,7 @@ export default function AssignedPolicyEditor({
             title="Required Fee Heads"
             icon="mdi:format-list-checks"
             descriptionTooltip={
-              onEditFees
+              onEditAssignment
                 ? 'Review the saved amounts and service dates for required fees. See Preview for calculations.'
                 : data.structureEditBlocker ||
                   'Required fees are read-only. See Preview for calculations.'

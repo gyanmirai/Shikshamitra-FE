@@ -3,20 +3,11 @@ import type { AdmissionOfferingListItem } from 'src/redux/student/admissions/adm
 import { Typography } from '@mui/material';
 
 type Props = {
-  action: 'activate' | 'deactivate' | 'delete';
+  action: 'activate' | 'deactivate';
   offering: AdmissionOfferingListItem;
 };
 
 export function AdmissionOfferingActionImpact({ action, offering }: Props) {
-  if (action === 'delete') {
-    return (
-      <Typography variant="body2">
-        This Will Permanently Delete “{offering.name || offering.code}”. This action cannot be
-        undone.
-      </Typography>
-    );
-  }
-
   if (action === 'activate') {
     return (
       <Typography variant="body2">

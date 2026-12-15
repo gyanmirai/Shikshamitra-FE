@@ -1,260 +1,197 @@
-import React, { memo } from 'react';
 import { useFormikContext } from 'formik';
-import { Editor } from 'src/components/editor';
-import { useTheme } from '@mui/material/styles';
-import FileUploader from 'src/components/custom-upload';
+import { GlobalIcons } from 'src/utils/icons';
+import React, { memo, useEffect, useCallback } from 'react';
 import ShakingTextField from 'src/components/shaking-text-field';
-import { CheckBox, CheckBoxOutlineBlank } from '@mui/icons-material';
+import { FormSectionCard } from 'src/components/form-section-card';
+import { priorityBadgeColors } from 'src/utils/communication-priority-colors';
+import { importanceValue } from 'src/redux/communication/communicationMappers';
+import { Box, Grid, TextField, Typography, Autocomplete } from '@mui/material';
 import { SubjectColorIndicator } from 'src/components/subject-color/SubejctColor';
-import { SectionCard } from 'src/screens/hr/employee/employee-form-fields/InformationFields';
-import { Box, Grid, Chip, Checkbox, TextField, Typography, Autocomplete } from '@mui/material';
+import CommunicationPrioritySelect from 'src/screens/communication/components/CommunicationPrioritySelect';
+import { useGetAnnouncementTypeOptionsQuery } from 'src/redux/communication/setting/announcementTypeSetting';
+import {
+  type CommunicationPriorityOption,
+  useGetCommunicationPriorityOptionsQuery,
+} from 'src/redux/communication/setting/catalogSettingsApi';
 
 import type { ISchoolWiseAnnouncementFormValues } from '../../type';
+import type { IAnnouncementType } from '../../../settings/AnnouncementType/Components/type';
 
-const options = [
-  { value: 'cricketGroup', label: 'Cricket Group' },
-  { value: 'mathLegendGroup', label: 'Math Legend Group' },
-  { value: 'scienceInnovators', label: 'Science Innovators' },
-  { value: 'literatureClub', label: 'Literature Club' },
-  { value: 'musicTeam', label: 'Music Team' },
-  { value: 'artCrew', label: 'Art Crew' },
-];
+function priorityFields(priority: CommunicationPriorityOption | null) {
+  return {
+    priorityId: priority?.id ?? null,
+    priorityBadgeColor: priority?.badgeColor ?? null,
+    importance_level: priority
+      ? {
+          levelName: priority.name,
+          description: priority.name,
+          color: priorityBadgeColors[priority.badgeColor ?? 'neutral'],
+        }
+      : null,
+  };
+}
 
-const BasicInformationSection = () => {
-  const { values, errors, touched, setFieldValue } =
+const BasicInformationSection = ({ academicYear }: { academicYear: string }) => {
+  const { values, errors, touched, setValues, setFieldValue, setFieldTouched, resetForm, dirty } =
     useFormikContext<ISchoolWiseAnnouncementFormValues>();
-  const theme = useTheme();
+  const priorities = useGetCommunicationPriorityOptionsQuery();
+  const activePriorities = priorities.currentData;
+  const previousImportance = values.importance_level?.levelName;
+  const { id, priorityId } = values;
+  const priorityWasEdited = touched.priorityId;
+
+  const applyPriority = useCallback(
+    (priority: CommunicationPriorityOption | null) => {
+      if (!priority) setFieldTouched('priorityId', true, false);
+      setValues((current) => ({ ...current, ...priorityFields(priority) }));
+    },
+    [setFieldTouched, setValues]
+  );
+
+  const { currentData: announcementTypeData, isFetching: loadingTypes } =
+    useGetAnnouncementTypeOptionsQuery({ maxResultCount: 1000 });
+  const announcementTypes: (IAnnouncementType & { isActive?: boolean; isDefault?: boolean })[] =
+    announcementTypeData?.items ?? [];
+  const activeAnnouncementTypes = announcementTypes.filter((item) => item.isActive !== false);
+  const defaultType = activeAnnouncementTypes.find((item) => item.isDefault);
+  const selectedType = values.type[0];
+
+  const typeWasEdited = touched.type;
+  useEffect(() => {
+    const type = !id && !selectedType && !typeWasEdited ? defaultType : undefined;
+    const priority =
+      !priorityId && !priorityWasEdited
+        ? activePriorities?.find((item) =>
+            id
+              ? Boolean(previousImportance) &&
+                item.legacyLevel === importanceValue(previousImportance)
+              : item.isDefault
+          )
+        : undefined;
+
+    if (!type && !priority) return;
+
+    const withDefaults = (current: ISchoolWiseAnnouncementFormValues) => ({
+      ...current,
+      ...(type ? { type: [type] } : {}),
+      ...(priority ? priorityFields(priority) : {}),
+    });
+
+    if (dirty) setValues(withDefaults, false);
+    else resetForm({ values: withDefaults(values), touched });
+  }, [
+    activePriorities,
+    defaultType,
+    dirty,
+    id,
+    previousImportance,
+    priorityId,
+    priorityWasEdited,
+    resetForm,
+    selectedType,
+    setValues,
+    touched,
+    typeWasEdited,
+    values,
+  ]);
 
   return (
-    <SectionCard title="Basic Information">
-      {/* Title */}
-      <Grid size={{ xs: 12, md: 6, sm: 3 }}>
-        <ShakingTextField error={!!(touched.title && errors.title)}>
+    <FormSectionCard
+      title="Announcement Details"
+      icon={GlobalIcons.notebook}
+      descriptionTooltip="Set the title, announcement type, and priority for this academic year."
+    >
+      <Grid container spacing={2}>
+        <Grid size={{ xs: 12, sm: 6 }}>
           <TextField
+            label="Academic year"
+            value={academicYear}
             fullWidth
-            label="Title *"
-            name="title"
-            value={values.title}
-            onChange={(e) => {
-              const value = e.target.value
-                .replace(/[^a-zA-Z\s]/g, '')
-                .split(' ')
-                .map((word) =>
-                  word ? word.charAt(0).toUpperCase() + word.slice(1).toLowerCase() : ''
-                )
-                .join(' ');
-              setFieldValue('title', value);
-            }}
-            error={touched.title && Boolean(errors.title)}
-            helperText={touched.title && errors.title}
             size="small"
+            slotProps={{ input: { readOnly: true } }}
           />
-        </ShakingTextField>
-      </Grid>
+        </Grid>
+        {/* Title */}
+        <Grid size={{ xs: 12, sm: 6 }}>
+          <ShakingTextField error={!!(touched.title && errors.title)}>
+            <TextField
+              fullWidth
+              label="Title *"
+              name="title"
+              value={values.title}
+              onChange={(event) => setFieldValue('title', event.target.value)}
+              onBlur={() => setFieldTouched('title', true)}
+              slotProps={{ htmlInput: { maxLength: 256 } }}
+              error={touched.title && Boolean(errors.title)}
+              helperText={touched.title && errors.title}
+              size="small"
+            />
+          </ShakingTextField>
+        </Grid>
 
-      {/* Announcement Type */}
-      <Grid size={{ xs: 12, md: 6, sm: 3 }}>
-        <ShakingTextField error={!!(touched.type && errors.type)}>
-          <Autocomplete
-            fullWidth
-            multiple
-            filterSelectedOptions
-            options={[
-              { announcementType: 'Academic', description: 'Academic', color: '#d219b3ff' },
-              {
-                announcementType: 'Administrative',
-                description: 'Administrative',
-                color: '#FF9800',
-              },
-              {
-                announcementType: 'Extracurricular',
-                description: 'Extracurricular',
-                color: '#4CAF50',
-              },
-            ]}
-            isOptionEqualToValue={(option, value) =>
-              option.announcementType === value.announcementType
-            }
-            value={values.type}
-            onChange={(_, newValue) => setFieldValue('type', newValue)}
-            getOptionLabel={(option) => option.announcementType}
-            renderTags={(value, getTagProps) =>
-              value.map((option, index) => (
-                <Chip
-                  {...getTagProps({ index })}
-                  key={option.announcementType}
-                  label={option.description}
-                  size="small"
-                  color="default"
-                  variant="soft"
-                />
-              ))
-            }
-            renderOption={(props, option) => (
-              <Box component="li" {...props}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                  <SubjectColorIndicator color={option.color} />
-                  <Typography variant="caption" fontSize="13px">
-                    {option.announcementType}
-                  </Typography>
+        {/* Announcement Type */}
+        <Grid size={{ xs: 12, sm: 6 }}>
+          <ShakingTextField error={!!(touched.type && errors.type)}>
+            <Autocomplete
+              fullWidth
+              loading={loadingTypes}
+              options={activeAnnouncementTypes}
+              isOptionEqualToValue={(option, value) => option.id === value.id}
+              value={selectedType ?? null}
+              onChange={(_, newValue) => {
+                setFieldTouched('type', true, false);
+                setFieldValue('type', newValue ? [newValue] : []);
+              }}
+              getOptionLabel={(option) => option.announcementType}
+              renderOption={({ key, ...props }, option) => (
+                <Box key={key} component="li" {...props}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                    <SubjectColorIndicator color={option.color} />
+                    <Typography variant="caption" fontSize="13px">
+                      {option.announcementType}
+                    </Typography>
+                  </Box>
                 </Box>
-              </Box>
-            )}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label="Announcement Type *"
-                size="small"
-                error={touched.type && Boolean(errors.type)}
-                helperText={
-                  Array.isArray(errors.type)
-                    ? errors.type.join(', ')
-                    : (touched.type && errors.type) || undefined
-                }
-              />
-            )}
-          />
-        </ShakingTextField>
-      </Grid>
-
-      {/* Audience */}
-      <Grid size={{ xs: 12, md: 6, sm: 3 }}>
-        <ShakingTextField error={!!(touched.audience && errors.audience)}>
-          <Autocomplete
-            multiple
-            disableCloseOnSelect
-            options={options}
-            getOptionLabel={(option) => option?.label || ''}
-            value={values.audience}
-            onChange={(_, newValue) => setFieldValue('audience', newValue)}
-            isOptionEqualToValue={(option, value) => option.value === value.value}
-            renderTags={(value, getTagProps) =>
-              value.map((option, index) => (
-                <Chip
-                  {...getTagProps({ index })}
-                  key={option?.value}
-                  label={option?.label}
+              )}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Announcement type *"
                   size="small"
-                  color="default"
-                  variant="soft"
-                  sx={{ height: 22 }}
+                  error={touched.type && Boolean(errors.type)}
+                  helperText={
+                    Array.isArray(errors.type)
+                      ? errors.type.join(', ')
+                      : (touched.type && errors.type) || undefined
+                  }
                 />
-              ))
-            }
-            renderOption={(props, option, { selected }) => (
-              <li {...props} key={option?.value}>
-                <Checkbox
-                  icon={<CheckBoxOutlineBlank fontSize="small" />}
-                  checkedIcon={<CheckBox fontSize="small" />}
-                  checked={selected}
-                />
-                {option?.label}
-              </li>
-            )}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label="Audience *"
-                fullWidth
-                size="small"
-                error={touched.audience && Boolean(errors.audience)}
-                helperText={
-                  Array.isArray(errors.audience)
-                    ? errors.audience.join(', ')
-                    : (touched.audience && errors.audience) || undefined
-                }
-              />
-            )}
-            sx={{ minWidth: 300 }}
-          />
-        </ShakingTextField>
-      </Grid>
+              )}
+            />
+          </ShakingTextField>
+        </Grid>
 
-      {/* Importance Level */}
-      <Grid size={{ xs: 12, md: 6, sm: 3 }}>
-        <ShakingTextField error={!!(touched.importance_level && errors.importance_level)}>
-          <Autocomplete
-            fullWidth
-            options={[
-              { levelName: 'normal', description: 'Normal', color: '#1976d2' },
-              { levelName: 'urgent', description: 'Urgent', color: '#FF5252' },
-              { levelName: 'critical', description: 'Critical', color: '#D32F2F' },
-            ]}
+        {/* Priority */}
+        <Grid size={{ xs: 12, sm: 6 }}>
+          <CommunicationPrioritySelect
+            options={activePriorities ?? []}
             value={
-              [
-                { levelName: 'normal', description: 'Normal', color: '#1976d2' },
-                { levelName: 'urgent', description: 'Urgent', color: '#FF5252' },
-                { levelName: 'critical', description: 'Critical', color: '#D32F2F' },
-              ].find((opt) => opt.levelName === values?.importance_level?.levelName) || null
+              priorityId
+                ? {
+                    id: priorityId,
+                    name: previousImportance || 'Saved priority',
+                    badgeColor: values.priorityBadgeColor,
+                  }
+                : null
             }
-            onChange={(_, newValue) =>
-              setFieldValue(
-                'importance_level',
-                newValue || { levelName: '', description: '', color: '' }
-              )
-            }
-            getOptionLabel={(option) => option.description}
-            renderOption={(props, option) => (
-              <Box component="li" {...props}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                  <SubjectColorIndicator color={option.color} />
-                  <Typography variant="caption" fontSize="13px">
-                    {option.description}
-                  </Typography>
-                </Box>
-              </Box>
-            )}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label="Importance Level"
-                size="small"
-                error={touched.importance_level && Boolean(errors.importance_level)}
-                helperText={
-                  touched.importance_level && errors.importance_level
-                    ? (errors.importance_level as string)
-                    : undefined
-                }
-              />
-            )}
+            onChange={applyPriority}
+            onBlur={() => setFieldTouched('priorityId', true, false)}
+            loading={priorities.isFetching}
+            error={priorities.isError}
+            helperText={priorities.isError ? 'Could not load priorities.' : undefined}
           />
-        </ShakingTextField>
+        </Grid>
       </Grid>
-
-      {/* Description */}
-      <Grid size={{ xs: 12 }}>
-        <Editor
-          value={values.description}
-          onChange={(value) => setFieldValue('description', value)}
-          placeholder="Description"
-          sx={{
-            border: `1px solid ${theme.vars.palette.grey[500]}`,
-            borderRadius: 1,
-            '&:hover': { borderColor: theme.vars.palette.text.primary },
-            ...(!!touched.description &&
-              !!errors.description && {
-                borderColor: theme.palette.error.main,
-              }),
-            '&:focus-within': {
-              borderColor: theme.vars.palette.text.primary,
-              borderWidth: 2,
-            },
-          }}
-        />
-      </Grid>
-
-      {/* File Uploader */}
-      <Grid size={{ xs: 12 }}>
-        <FileUploader
-          value={values.attachment}
-          multiple={false}
-          showVisibleDocumentCount={1}
-          onChange={(value) => setFieldValue('attachment', value)}
-          primaryText="Please Upload Your File"
-          secondaryText="Maximum file size is 5MB"
-        />
-      </Grid>
-    </SectionCard>
+    </FormSectionCard>
   );
 };
 

@@ -15,6 +15,7 @@ import type { AssessmentSubjectValues } from './assessment-subject-results';
 export function AssessmentSubjectScoreFields({
   profile,
   showSummary = true,
+  showProfileName = true,
   values,
   errors = {},
   disabled,
@@ -22,6 +23,7 @@ export function AssessmentSubjectScoreFields({
 }: {
   profile: AssessmentEffectiveProfile;
   showSummary?: boolean;
+  showProfileName?: boolean;
   values: AssessmentSubjectValues;
   errors?: Record<string, string>;
   disabled: boolean;
@@ -31,7 +33,7 @@ export function AssessmentSubjectScoreFields({
     <Stack spacing={1.5} sx={{ minWidth: 0 }}>
       {showSummary && (
         <Stack spacing={0.25}>
-          <Typography variant="subtitle2">{profile.name}</Typography>
+          {showProfileName && <Typography variant="subtitle2">{profile.name}</Typography>}
           <Typography variant="caption" color="text.secondary">
             {assessmentPassRuleLabels[profile.passRule]}
             {profile.passRule !== 'everySubject' ? ` · Passing: ${profile.passingMarks}` : ''}

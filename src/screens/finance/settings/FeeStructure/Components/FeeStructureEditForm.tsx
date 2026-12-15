@@ -49,6 +49,7 @@ export default function FeeStructureEditForm({
     [dispatch]
   );
   useEffect(() => {
+    if (!classes.length) return;
     setSelectedClassId((previous) =>
       classes.some((item) => item.id === previous) ? previous : (classes[0]?.id ?? '')
     );
@@ -81,7 +82,7 @@ export default function FeeStructureEditForm({
       >
         <Scrollbar autoHide={false}>
           <CustomTabs
-            value={selectedClassId || false}
+            value={classes.some((item) => item.id === selectedClassId) ? selectedClassId : false}
             onChange={(_, value) => handleClassClick(String(value))}
             guardUnsavedChanges={false}
             variant="standard"

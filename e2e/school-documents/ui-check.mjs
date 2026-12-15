@@ -158,7 +158,7 @@ try {
   await check('read-only and denied access preserve the permitted list actions', async () => {
     await page.goto(`${base}?access=view`);
     await expect(row()).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Add Document', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add document', exact: true })).toHaveCount(0);
     await expect(row().getByRole('button', { name: `Edit ${name}`, exact: true })).toHaveCount(0);
     await expect(row().getByRole('button')).toHaveCount(1);
     await row()

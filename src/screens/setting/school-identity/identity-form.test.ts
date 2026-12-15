@@ -18,8 +18,15 @@ describe('School Identity form boundaries', () => {
     });
   });
 
-  it('requires an uploaded asset for custom selections', async () => {
-    await expect(identitySchema.validate({ ...inheritedChoices(false), logo: { mode: 1 } })).rejects.toThrow('Upload an image');
+  it.each([
+    ['logo', 'Upload the school logo.'],
+    ['banner', 'Upload the school banner or letterhead.'],
+    ['signature', 'Upload the principal’s signature.'],
+  ])('names the missing %s in its validation message', async (kind, message) => {
+    await expect(identitySchema.validate({
+      ...inheritedChoices(true),
+      [kind]: { mode: 1, ...(kind === 'signature' && { principalName: 'School Principal', designation: 'Principal' }) },
+    })).rejects.toThrow(message);
   });
 
   it('requires the principal name and designation together with a custom signature', async () => {

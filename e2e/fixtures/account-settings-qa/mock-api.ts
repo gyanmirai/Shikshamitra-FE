@@ -246,6 +246,26 @@ export const useDeleteExpenseCategoryMutation = () => useMutation('Expense', 'de
 export const usePatchExpenseCategoryStatusMutation = () => useMutation('Expense', 'status');
 export const usePostBankAccountMutation = () => useMutation('Bank', 'create');
 export const usePutBankAccountMutation = () => useMutation('Bank', 'update');
+export function useGetBankAccountVersionImpactQuery(
+  { id, bankName }: { id: string; bankName: string },
+  options?: { skip?: boolean }
+) {
+  const bank = useRows('Bank').find((row) => row.id === id);
+  const count = bank?.id === 'bank-qa' && bankName !== bank.bankName ? 1 : 0;
+  return {
+    currentData: options?.skip
+      ? undefined
+      : {
+          updatableUseCount: count,
+          updatableIncomeCount: count,
+          updatableExpenseCount: 0,
+          existingUsesToken: count ? `fixture-${bank?.concurrencyStamp}` : null,
+        },
+    isFetching: false,
+    isError: false,
+    refetch: () => {},
+  };
+}
 export const useDeleteBankAccountMutation = () => useMutation('Bank', 'delete');
 export const usePatchBankAccountStatusMutation = () => useMutation('Bank', 'status');
 export const useSetDefaultBankAccountMutation = () => [

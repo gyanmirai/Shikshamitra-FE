@@ -7,6 +7,7 @@ export type StudentOnboardingListInput = {
   dashboardQueue?: import('src/utils/student-dashboard-drilldown').OnboardingDashboardQueue;
   search?: string;
   status?: StudentOnboardingStatus;
+  statuses?: StudentOnboardingStatus[];
   studentNameFilter?: string;
   studentNameOperator?: 'contains' | 'equals' | 'startsWith' | 'endsWith';
   ownerNameFilter?: string;
@@ -17,6 +18,7 @@ export type StudentOnboardingListInput = {
   rollNumberOperator?: 'equals' | 'greaterThan' | 'lessThan' | 'between';
   pendingTask?: 'gr-number' | 'roll-number' | 'division' | 'fees' | 'credentials';
   enteredToday?: boolean;
+  physicalOriginalsPending?: boolean;
   placementDivisionId?: string;
   academicYearId?: string;
   boardId?: string;
@@ -25,6 +27,9 @@ export type StudentOnboardingListInput = {
   standardId?: string;
   standardIds?: string[];
   divisionIds?: string[];
+  includeUnassignedDivisions?: boolean;
+  unassignedDivisionOnly?: boolean;
+  useCurrentPlacement?: boolean;
   assignedToUserId?: string;
   overdueOnly?: boolean;
   unassignedOnly?: boolean;
@@ -45,7 +50,10 @@ export type StudentOnboardingFilterOptions = {
   boards: StudentOnboardingFilterOption[];
   mediums: StudentOnboardingFilterOption[];
   standards: StudentOnboardingFilterOption[];
-  divisions: StudentOnboardingFilterOption[];
+  divisions: (StudentOnboardingFilterOption & {
+    grNumberLocked?: boolean;
+    rollNumberLocked?: boolean;
+  })[];
 };
 
 export type StudentOnboardingAnalytics = {
@@ -83,7 +91,18 @@ export type StudentOnboardingEvent = {
   occurredAt: string;
 };
 
+export type StudentOnboardingCurrentEnrollment = {
+  academicYearId: string;
+  standardId: string;
+  standardName: string;
+  divisionId: string;
+  divisionName: string;
+  rollNumber?: number | null;
+  rollNumberLocked: boolean;
+};
+
 export type StudentOnboardingCase = {
+  currentEnrollment?: StudentOnboardingCurrentEnrollment | null;
   portalAccountOwners?: StudentPortalAccountOwner[] | null;
   admissionRoute?: string;
   capturedStudentFields?: Array<{ key: string; label: string; value: string }>;
@@ -95,6 +114,7 @@ export type StudentOnboardingCase = {
   grManualEntryAllowed?: boolean;
   requirementsNeedReview?: boolean;
   hasDocumentRequirementsSnapshot?: boolean;
+  physicalOriginalsPendingCount?: number;
   admissionConfirmed?: boolean;
   credentialsPending?: boolean;
   rollNumberLocked?: boolean;
@@ -144,6 +164,7 @@ export type StudentOnboardingCase = {
   cancelledAt?: string | null;
   cancellationReason?: string | null;
   lastError?: string | null;
+  activationBlockerCode?: string | null;
   primaryBlocker?: string | null;
   progressPercent: number;
   requiredServiceHandoffs?: StudentOnboardingServiceHandoff[];
@@ -254,6 +275,8 @@ export type StudentOnboardingSettingsRecord = {
   configurationJson: string;
   deletableGrNumberRuleIds?: string[] | null;
   grNumberRuleDeleteBlockReasons?: Record<string, 'InUse' | 'DependentVersion'> | null;
+  deletableRollNumberRuleIds?: string[] | null;
+  rollNumberRuleDeleteBlockReasons?: Record<string, 'InUse' | 'DependentVersion'> | null;
 };
 
 export type SaveStudentOnboardingSettings = Pick<

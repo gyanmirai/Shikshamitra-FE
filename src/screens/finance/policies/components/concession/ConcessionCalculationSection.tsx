@@ -1,14 +1,25 @@
 'use client';
 
+import type { FormikProps } from 'formik';
+
 import { Grid } from '@mui/material';
+
 import CustomSelect from 'src/components/custom-select';
-import NumericFormatCustom from 'src/components/custom-numeric-format';
 import ShakingTextField from 'src/components/shaking-text-field';
+import NumericFormatCustom from 'src/components/custom-numeric-format';
 
 import { ConcessionSectionCard } from './ConcessionCommon';
 import { CONCESSION_METHODS, CONCESSION_VALUE_SOURCES } from './concessionPresentation';
 
-export default function ConcessionCalculationSection({ formik }: { formik: any }) {
+import type { IConcessionPolicyFormValues } from '../../types/finance-policy.types';
+
+export default function ConcessionCalculationSection({
+  formik,
+  disabled,
+}: {
+  formik: FormikProps<IConcessionPolicyFormValues>;
+  disabled: boolean;
+}) {
   const method = formik.values.calculationMethod;
   const isRequestEntered = formik.values.valueSource === 'RequestEnteredWithinLimits';
   const isPercentage = method === 'Percentage';
@@ -20,8 +31,9 @@ export default function ConcessionCalculationSection({ formik }: { formik: any }
     : isRequestEntered
       ? 'maximumFixedAmount'
       : 'fixedAmount';
-  const error = (field: string) => Boolean(formik.touched[field] && formik.errors[field]);
-  const helper = (field: string, text: string) =>
+  const error = (field: keyof IConcessionPolicyFormValues) =>
+    Boolean(formik.touched[field] && formik.errors[field]);
+  const helper = (field: keyof IConcessionPolicyFormValues, text: string) =>
     (formik.touched[field] && formik.errors[field]) || text;
 
   return (
@@ -45,7 +57,7 @@ export default function ConcessionCalculationSection({ formik }: { formik: any }
               label="Value source *"
               name="valueSource"
               options={CONCESSION_VALUE_SOURCES}
-
+              disabled={disabled}
               value={formik.values.valueSource}
               onChange={(value) => {
                 formik.setFieldValue('valueSource', value);
@@ -68,7 +80,7 @@ export default function ConcessionCalculationSection({ formik }: { formik: any }
               label="Calculation method *"
               name="calculationMethod"
               options={CONCESSION_METHODS}
-
+              disabled={disabled}
               value={method}
               onChange={(value) => formik.setFieldValue('calculationMethod', value)}
               onBlur={() => formik.setFieldTouched('calculationMethod', true)}
@@ -88,6 +100,7 @@ export default function ConcessionCalculationSection({ formik }: { formik: any }
                   size="small"
                   label={isRequestEntered ? 'Maximum percentage *' : 'Concession percentage *'}
                   name={valueField}
+                  disabled={disabled}
                   value={formik.values[valueField] ?? ''}
                   onValueChange={({ value }, source) => {
                     if (source.source === 'event') formik.setFieldValue(valueField, value);
@@ -107,10 +120,11 @@ export default function ConcessionCalculationSection({ formik }: { formik: any }
                   size="small"
                   label={isRequestEntered ? 'Maximum amount *' : 'Concession amount *'}
                   name={valueField}
+                  disabled={disabled}
                   value={formik.values[valueField] ?? ''}
-                  onValueChange={({ floatValue }) =>
-                    formik.setFieldValue(valueField, floatValue ?? null)
-                  }
+                  onValueChange={({ floatValue }, source) => {
+                    if (source.source === 'event') formik.setFieldValue(valueField, floatValue ?? null);
+                  }}
                   onBlur={formik.handleBlur}
                   error={error(valueField)}
                   helperText={helper(valueField, '')}

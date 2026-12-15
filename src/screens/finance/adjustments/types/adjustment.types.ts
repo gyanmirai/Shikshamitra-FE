@@ -121,6 +121,7 @@ export interface IAdjustmentViewProps {
 
 export interface IAdjustmentApproveRejectProps {
   mode: 'Approve' | 'Reject' | string;
+  adjustment: AdjustmentRequest;
   onClose: (e: unknown, isSubmit?: boolean, notes?: string) => void | Promise<void>;
   loading?: boolean;
 }

@@ -26,6 +26,7 @@ export const documentRequirementSchema = Yup.object({
     .max(1024, 'Use at most 1,024 characters for the instructions'),
   requirement: Yup.string().oneOf(['required', 'optional', 'conditional']).required(),
   collectionMode: Yup.string().oneOf(['upload', 'original', 'either', 'both']).required(),
+  requirePhysicalOriginal: Yup.boolean().optional(),
   maxFileSizeMb: Yup.number()
     .integer('File size must be a whole number')
     .min(1, 'File size must be at least 1 MB')

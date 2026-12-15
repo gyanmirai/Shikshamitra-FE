@@ -5,23 +5,15 @@ import { Iconify } from 'src/components/iconify';
 import { Stack, Typography } from '@mui/material';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { LoadingButton } from 'src/components/loading-button';
-import { useGetAdmissionFormUsageQuery } from 'src/redux/student/admissions/admission-forms-api';
 
 type Props = {
-  form: AdmissionForm | null;
+  form: Pick<AdmissionForm, 'name' | 'version'> | null;
   publishing: boolean;
   onClose: () => void;
   onPublish: () => void;
 };
 
-export function AdmissionFormPublishDialog({
-  form,
-  publishing,
-  onClose,
-  onPublish,
-}: Props) {
-  const usage = useGetAdmissionFormUsageQuery(form?.id ?? '', { skip: !form });
-
+export function AdmissionFormPublishDialog({ form, publishing, onClose, onPublish }: Props) {
   return (
     <ConfirmDialog
       open={Boolean(form)}
@@ -34,15 +26,13 @@ export function AdmissionFormPublishDialog({
       sx={{ '& .MuiDialogActions-root': { p: 2, borderTop: 1, borderColor: 'divider' } }}
       content={
         <Stack spacing={1.5}>
-          <Typography variant="body2">
-            Version {form?.version} will become available for new admission offerings. Published
-            versions cannot be edited; create a new version for future changes.
+          <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
+            {form?.name}
           </Typography>
-          {usage.isError && (
-            <Typography variant="caption" color="warning.main">
-              Usage details are unavailable. Publishing still affects only future assignments.
-            </Typography>
-          )}
+          <Typography variant="body2">
+            Version {form?.version} will become available for new admission offerings. The published
+            version is read-only. Later edits will open in a draft for review.
+          </Typography>
         </Stack>
       }
       action={
@@ -51,7 +41,6 @@ export function AdmissionFormPublishDialog({
           variant="contained"
           color="inherit"
           loading={publishing}
-          loadingPosition="start"
           startIcon={<Iconify icon={GlobalIcons.publish} />}
           onClick={onPublish}
         >

@@ -52,6 +52,7 @@ it('refreshes active availability, issued documents and salary summary after loc
     }),
     http.post(`${origin}/run`, async ({ request }) => {
       expect(await request.json()).toEqual({
+        operationId: 'synthetic-lock',
         month: '2026-10',
         academicYearId: 'synthetic-year',
         employeeIds: [args.employeeId],
@@ -83,6 +84,7 @@ it('refreshes active availability, issued documents and salary summary after loc
           academicYearId: 'synthetic-year',
           employeeIds: [args.employeeId],
           previewRunId: 'current-preview',
+          operationId: 'synthetic-lock',
         })
       )
       .unwrap();

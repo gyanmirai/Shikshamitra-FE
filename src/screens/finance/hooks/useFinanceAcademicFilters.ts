@@ -1,19 +1,23 @@
 import type { RootState } from 'src/redux/store';
 import type { Board, Medium } from 'src/types/school';
-
-import { useSelector } from 'react-redux';
-import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
-import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { useGetClassByMediumQuery } from 'src/redux/class/classApi';
-import { useGetFinanceWorkContextQuery } from 'src/redux/finance/financeWorkContextApi';
 import type {
   FinanceScopeOption,
   FinanceWorkContext,
 } from 'src/redux/finance/financeWorkContextApi';
 
+import { useSelector } from 'react-redux';
+import { yearApi } from 'src/redux/year/yearApi';
+import { boardApi } from 'src/redux/board/boardApi';
+import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { useGetClassByMediumQuery } from 'src/redux/class/classApi';
+import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
+import { useGetFinanceWorkContextQuery } from 'src/redux/finance/financeWorkContextApi';
+
 export const ALL_CLASS_OPTION = { id: 'All Classes', name: 'All Classes' };
 export const ALL_DIVISION_OPTION = { id: 'All Divisions', name: 'All Divisions' };
 const EMPTY_SCOPE_OPTIONS: FinanceScopeOption[] = [];
+const selectAcademicYears = yearApi.endpoints.getYear.select(undefined);
+const selectAcademicBoards = boardApi.endpoints.getBoards.select(undefined);
 
 export interface FinanceAcademicFilterPayload {
   academicYearId: string;
@@ -28,6 +32,7 @@ export interface UseFinanceAcademicFiltersResult {
   scopeOptions: FinanceScopeOption[];
   requestCapabilities: FinanceWorkContext['requestCapabilities'] | null;
   scopeLabel: string;
+  academicOptionsLoading: boolean;
   contextLoading: boolean;
   contextError: boolean;
   boards: Board[];
@@ -52,11 +57,21 @@ export interface UseFinanceAcademicFiltersResult {
 
 export function useFinanceAcademicFilters({
   includeWorkContext = true,
-}: { includeWorkContext?: boolean } = {}): UseFinanceAcademicFiltersResult {
+  initialScope,
+}: {
+  includeWorkContext?: boolean;
+  initialScope?: { boardId: string; mediumId: string; classId?: string; divisionId?: string };
+} = {}): UseFinanceAcademicFiltersResult {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
+  const hierarchyLoading = useSelector(
+    (state: RootState) =>
+      !state.globalState.currentYear?.boards?.length &&
+      (selectAcademicYears(state).isLoading || selectAcademicBoards(state).isLoading)
+  );
   const {
     currentData: workContext,
     isLoading: contextLoading,
+    isFetching: contextFetching,
     isError: contextError,
   } = useGetFinanceWorkContextQuery(
     { academicYearId: currentYear?.id ?? '' },
@@ -88,9 +103,10 @@ export function useFinanceAcademicFilters({
   }, [currentYear?.boards, restrictToScope, scopeOptions]);
 
   const mediumScope = useMemo(
-    () => scopeOptions.filter(
-      (scope) => scope.boardId === selectedBoard && scope.mediumId === selectedMedium
-    ),
+    () =>
+      scopeOptions.filter(
+        (scope) => scope.boardId === selectedBoard && scope.mediumId === selectedMedium
+      ),
     [scopeOptions, selectedBoard, selectedMedium]
   );
   const selectedStandardId =
@@ -98,7 +114,8 @@ export function useFinanceAcademicFilters({
       ? requestedStandardId
       : ALL_CLASS_OPTION.id;
   const selectedDivisionId =
-    !restrictToScope || mediumScope.some(
+    !restrictToScope ||
+    mediumScope.some(
       (scope) => scope.standardId === selectedStandardId && scope.divisionId === requestedDivisionId
     )
       ? requestedDivisionId
@@ -119,10 +136,13 @@ export function useFinanceAcademicFilters({
         board.educationMediums?.some((medium) => medium.id === selectedMedium)
     )
   );
+  const academicOptionsLoading = Boolean(hierarchyLoading || contextLoading || contextFetching);
+  const initializingScope =
+    initializedYearId.current !== currentYear?.id && Boolean(boards[0]?.educationMediums?.length);
 
   // Subscribe by medium so class/division changes and table remounts reuse the
   // same reference data. currentData excludes options belonging to a previous medium.
-  const { currentData: mediumClasses, isFetching: classesLoading } = useQueryAndMutation({
+  const { currentData: mediumClasses, isFetching: classesFetching } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetClassByMediumQuery,
     params: selectedMedium,
@@ -199,15 +219,24 @@ export function useFinanceAcademicFilters({
     const board = boards.find((item) => item.id === selectedBoard);
 
     if (yearChanged || !board) {
-      const firstBoard = boards[0];
+      const requestedBoard = boards.find((item) => item.id === initialScope?.boardId);
+      const requestedMedium = requestedBoard?.educationMediums?.find(
+        (medium) => medium.id === initialScope?.mediumId
+      );
+      const firstBoard = requestedMedium && requestedBoard ? requestedBoard : boards[0];
       setSelectedBoardState(firstBoard.id);
-      setSelectedMediumState(firstBoard.educationMediums?.[0]?.id ?? '');
-      resetClassAndDivision();
+      setSelectedMediumState(requestedMedium?.id ?? firstBoard.educationMediums?.[0]?.id ?? '');
+      setSelectedStandardIdState(
+        requestedMedium ? (initialScope?.classId ?? ALL_CLASS_OPTION.id) : ALL_CLASS_OPTION.id
+      );
+      setSelectedDivisionIdState(
+        requestedMedium && initialScope?.classId ? (initialScope.divisionId ?? ALL_DIVISION_OPTION.id) : ALL_DIVISION_OPTION.id
+      );
     } else if (!board.educationMediums?.some((medium) => medium.id === selectedMedium)) {
       setSelectedMediumState(board.educationMediums?.[0]?.id ?? '');
       resetClassAndDivision();
     }
-  }, [currentYear?.id, boards, selectedBoard, selectedMedium, resetClassAndDivision]);
+  }, [currentYear?.id, boards, selectedBoard, selectedMedium, initialScope, resetClassAndDivision]);
 
   const filterPayload = useMemo<FinanceAcademicFilterPayload | null>(() => {
     if (!isReady) return null;
@@ -236,7 +265,8 @@ export function useFinanceAcademicFilters({
     scopeOptions,
     requestCapabilities: currentWorkContext?.requestCapabilities ?? null,
     scopeLabel: currentWorkContext?.scopeLabel ?? '',
-    contextLoading,
+    academicOptionsLoading,
+    contextLoading: Boolean(contextLoading || contextFetching),
     contextError,
     boards,
     mediums,
@@ -255,6 +285,6 @@ export function useFinanceAcademicFilters({
     setSelectedMedium,
     setSelectedStandardId,
     setSelectedDivisionId,
-    classesLoading,
+    classesLoading: Boolean(academicOptionsLoading || initializingScope || classesFetching),
   };
 }

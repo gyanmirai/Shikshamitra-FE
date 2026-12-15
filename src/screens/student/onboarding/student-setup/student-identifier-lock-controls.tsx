@@ -3,13 +3,14 @@
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
 import { Iconify } from 'src/components/iconify';
-import { useRef, useState, useEffect } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
+import { useId, useRef, useState, useEffect } from 'react';
+import { ConfirmDialog } from 'src/components/confirm-dialog';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { StudentFeedback } from 'src/components/student-feedback';
+import { Stack, Button, TextField, Typography } from '@mui/material';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
-import { Stack, Button, TextField, DialogActions } from '@mui/material';
-import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 import { useSetStudentOnboardingIdentifierLockMutation } from 'src/redux/student/onboarding/student-onboarding-api';
 
@@ -19,6 +20,7 @@ export default function StudentIdentifierLockControls({
   academicYearId,
   divisionId,
   identifierType,
+  isLocked,
   canLock,
   canUnlock,
   disabled = false,
@@ -27,6 +29,7 @@ export default function StudentIdentifierLockControls({
   academicYearId?: string;
   divisionId?: string;
   identifierType: 'gr' | 'roll';
+  isLocked?: boolean;
   canLock: boolean;
   canUnlock: boolean;
   disabled?: boolean;
@@ -35,6 +38,8 @@ export default function StudentIdentifierLockControls({
   const [action, setAction] = useState<'lock' | 'unlock' | null>(null);
   const [save, saving] = useSetStudentOnboardingIdentifierLockMutation();
   const savingRef = useRef(false);
+  const titleId = useId();
+  const scopeId = `${titleId}-scope`;
   useEffect(() => {
     onInteractionChange?.(Boolean(action));
     return () => onInteractionChange?.(false);
@@ -47,7 +52,7 @@ export default function StudentIdentifierLockControls({
         action === 'unlock'
           ? Yup.string()
               .trim()
-              .required('Explain why these numbers need to be unlocked.')
+              .required('Unlock reason is required.')
               .max(1000, 'Keep the reason within 1000 characters.')
           : Yup.string().max(1000, 'Keep the reason within 1000 characters.'),
     }),
@@ -99,53 +104,68 @@ export default function StudentIdentifierLockControls({
         form.resetForm();
       });
   };
+  const nextAction = isLocked ? 'unlock' : 'lock';
+  const nextIcon = isLocked ? 'mdi:lock-open-outline' : 'mdi:lock-outline';
+  const unlocking = action === 'unlock';
+  const actionLabel = unlocking ? 'Unlock' : 'Lock';
+  const title = `${actionLabel} ${identifierType === 'gr' ? 'GR Numbers' : 'Roll Numbers'}`;
   return (
     <>
-      <Stack direction="row" spacing={1} alignItems="center">
-        <Button
-          size="small"
-          variant="outlined"
-          startIcon={<Iconify icon="mdi:lock-outline" width={18} />}
-          disabled={disabled || saving.isLoading || !canLock || !academicYearId || !divisionId}
-          onClick={() => setAction('lock')}
-        >
-          Lock
-        </Button>
-        {canUnlock && (
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<Iconify icon="mdi:lock-open-outline" width={18} />}
-            disabled={disabled || saving.isLoading || !academicYearId || !divisionId}
-            onClick={() => setAction('unlock')}
-          >
-            Unlock
-          </Button>
-        )}
-      </Stack>
-      <CustomDialog
-        open={Boolean(action)}
-        handleClose={close}
-        guardUnsavedChanges={false}
-        title={`${action === 'unlock' ? 'Unlock' : 'Lock'} ${identifierType === 'gr' ? 'GR Numbers' : 'Roll Numbers'}`}
-        maxWidth="xs"
-        hasUnsavedChanges={form.dirty}
-        disableClose={saving.isLoading}
+      <Button
+        size="small"
+        variant="outlined"
+        color="error"
+        startIcon={<Iconify icon={nextIcon} width={18} />}
+        disabled={
+          disabled ||
+          saving.isLoading ||
+          isLocked === undefined ||
+          (isLocked ? !canUnlock : !canLock) ||
+          !academicYearId ||
+          !divisionId
+        }
+        onClick={() => setAction(nextAction)}
       >
-        <DialogScrollContent>
+        {isLocked ? 'Unlock' : 'Lock'}
+      </Button>
+      <ConfirmDialog
+        open={Boolean(action)}
+        onClose={close}
+        icon="warning"
+        showCloseButton
+        aria-labelledby={titleId}
+        aria-describedby={scopeId}
+        title={
+          <Stack component="span" direction="row" alignItems="center">
+            <span id={titleId}>{title}</span>
+            <InfoTooltipIcon
+              compact
+              nearIcon
+              disabled={saving.isLoading}
+              label={`${title} information`}
+              title={
+                unlocking
+                  ? 'Unlocking restores the school’s numbering rules.'
+                  : 'New students receive the next available number while the division is locked.'
+              }
+            />
+          </Stack>
+        }
+        content={
           <Stack spacing={1.5}>
-            <StudentFeedback notificationKey="STU-0968" presentation="inline" severity="info">
-              This applies to {identifierType === 'gr' ? 'GR numbers' : 'roll numbers'} in this
-              division. New students get the next available number while locked. Unlocking restores
-              the school numbering rules.
-            </StudentFeedback>
-            {action === 'unlock' && (
+            <Typography id={scopeId} variant="body2">
+              Applies to the entire division.
+            </Typography>
+            {unlocking && (
               <ShakingTextField error={Boolean(form.touched.reason && form.errors.reason)}>
                 <TextField
                   fullWidth
                   required
+                  multiline
+                  minRows={3}
                   size="small"
                   label="Unlock reason"
+                  slotProps={{ inputLabel: { shrink: true } }}
                   name="reason"
                   value={form.values.reason}
                   onChange={form.handleChange}
@@ -162,30 +182,19 @@ export default function StudentIdentifierLockControls({
               </StudentFeedback>
             )}
           </Stack>
-        </DialogScrollContent>
-        <DialogActions sx={{ p: 2 }}>
+        }
+        action={
           <Button
-            size="small"
-            variant="outlined"
-            onClick={close}
-            disabled={saving.isLoading}
-            startIcon={<Iconify icon="mdi:close" />}
-          >
-            Cancel
-          </Button>
-          <Button
-            size="small"
+            type="button"
             variant="contained"
             loading={saving.isLoading}
             onClick={() => form.submitForm()}
-            startIcon={
-              <Iconify icon={action === 'unlock' ? 'mdi:lock-open-outline' : 'mdi:lock-outline'} />
-            }
+            startIcon={<Iconify icon={unlocking ? 'mdi:lock-open-outline' : 'mdi:lock-outline'} />}
           >
-            Submit
+            {actionLabel}
           </Button>
-        </DialogActions>
-      </CustomDialog>
+        }
+      />
       {confirmation}
     </>
   );

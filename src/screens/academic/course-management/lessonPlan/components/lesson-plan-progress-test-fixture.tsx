@@ -44,7 +44,7 @@ export async function prepareProgressNetwork() {
   iconifyApi.setFetch((...args) => fetch(...args));
   mswServer.use(
     http.get('*/api/auth/session', () => HttpResponse.json(null)),
-    http.get('*/api/academic/curriculum/chapters', () =>
+    http.get('*/api/academic/curriculum/chapters/lookup', () =>
       HttpResponse.json([
         { id: 'chapter-one', chapterName: 'Core Maths ONE' },
         { id: 'chapter-two', chapterName: 'Core Maths TWO' },

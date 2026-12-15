@@ -1,23 +1,24 @@
 'use client';
 
 import Tab from '@mui/material/Tab';
-import { useRef, useEffect } from 'react';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { CustomTabs } from 'src/components/custom-tabs';
 
 import { ReviewQueueTabLabel } from './ReviewQueueTabLabel';
 
-const LESSON_PLAN_TABS = [
+export const LESSON_PLAN_TABS = [
   { value: 'dailyTimeline', label: 'Daily Timeline', icon: 'mdi:clock-outline' },
   { value: 'lessonList', label: 'Lesson Plans', icon: 'mdi:book-open-outline' },
-  { value: 'teacherDiary', label: 'Teacher Diary', icon: 'mdi:notebook-edit-outline' },
-  { value: 'reviewQueue', label: 'Review Queue', icon: 'mdi:clipboard-check-outline' },
+  { value: 'teacherDiary', label: 'Teacher Diary', icon: GlobalIcons.notebook },
+  { value: 'reviewQueue', label: 'Review Queue', icon: GlobalIcons.prerequisites },
 ] as const;
 
-export type LessonPlanTabValue = (typeof LESSON_PLAN_TABS)[number]['value'] | 'weeklyPlanner';
+export type LessonPlanTabValue = (typeof LESSON_PLAN_TABS)[number]['value'];
 
 interface LessonPlanNavigationTabsProps {
   value: LessonPlanTabValue;
+  idPrefix: string;
   canReviewSubmissions: boolean;
   pendingReviewCount: number;
   onChange: (value: LessonPlanTabValue) => void;
@@ -25,22 +26,14 @@ interface LessonPlanNavigationTabsProps {
 
 export function LessonPlanNavigationTabs({
   value,
+  idPrefix,
   canReviewSubmissions,
   pendingReviewCount,
   onChange,
 }: LessonPlanNavigationTabsProps) {
-  const selectedTabRef = useRef<HTMLDivElement>(null);
   const visibleTabs = LESSON_PLAN_TABS.filter(
     (tab) => tab.value !== 'reviewQueue' || canReviewSubmissions
   );
-
-  useEffect(() => {
-    selectedTabRef.current?.scrollIntoView({
-      behavior: 'instant',
-      block: 'nearest',
-      inline: 'nearest',
-    });
-  }, [value]);
 
   return (
     <CustomTabs
@@ -57,7 +50,7 @@ export function LessonPlanNavigationTabs({
           gap: 0.75,
           px: 1.5,
           minWidth: 'auto',
-          minHeight: 40,
+          minHeight: 44,
           borderRadius: 1,
           color: 'text.secondary',
           '&.Mui-selected': {
@@ -66,12 +59,14 @@ export function LessonPlanNavigationTabs({
           },
         },
       }}
-      role="tablist"
+      aria-label="Lesson plan workspace"
+      guardUnsavedChanges={false}
     >
       {visibleTabs.map((tab) => (
         <Tab
           key={tab.value}
-          ref={tab.value === value ? selectedTabRef : undefined}
+          id={`${idPrefix}-${tab.value}-tab`}
+          aria-controls={`${idPrefix}-${tab.value}-panel`}
           value={tab.value}
           iconPosition="start"
           label={

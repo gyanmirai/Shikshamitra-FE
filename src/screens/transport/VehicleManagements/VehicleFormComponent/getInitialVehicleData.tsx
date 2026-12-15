@@ -19,8 +19,7 @@ export const getInitialVehicleData = (editData?: IVehiclePayload): IVehiclePaylo
   isAc: editData?.isAc || false,
   description: editData?.description || '',
 
-  // Documents as array
-  documents: editData?.documents || [],
+  documents: [],
 
   // Insurance object
   insurance: editData?.insurance || {

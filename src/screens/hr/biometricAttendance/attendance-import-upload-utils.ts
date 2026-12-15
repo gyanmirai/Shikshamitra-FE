@@ -1,6 +1,5 @@
-import type { AttendanceImportItem } from 'src/redux/hr/attendanceImportApi';
-
-const SUPPORTED_ATTENDANCE_IMPORT_EXTENSIONS = new Set(['csv', 'xls', 'xlsx']);
+export const attendanceImportAccept = '.csv,.xlsx';
+const SUPPORTED_ATTENDANCE_IMPORT_EXTENSIONS = new Set(['csv', 'xlsx']);
 const SUPPORTED_ATTENDANCE_IMPORT_MIME_TYPES = new Set([
   'text/csv',
   'application/csv',
@@ -8,11 +7,8 @@ const SUPPORTED_ATTENDANCE_IMPORT_MIME_TYPES = new Set([
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ]);
 
-export const normalizeAttendanceImportFileName = (fileName?: string | null) =>
-  (fileName || '').trim().toLowerCase();
-
 export const getAttendanceImportFileExtension = (fileName?: string | null) => {
-  const normalized = normalizeAttendanceImportFileName(fileName);
+  const normalized = (fileName || '').trim().toLowerCase();
   const extension = normalized.split('.').pop();
   return extension && extension !== normalized ? extension : '';
 };
@@ -24,16 +20,5 @@ export const isSupportedAttendanceImportFile = (file: Pick<File, 'name' | 'type'
   return (
     SUPPORTED_ATTENDANCE_IMPORT_EXTENSIONS.has(extension) &&
     (mimeType === '' || SUPPORTED_ATTENDANCE_IMPORT_MIME_TYPES.has(mimeType))
-  );
-};
-
-export const hasDuplicateAttendanceImportFileName = (
-  fileName: string,
-  imports: Pick<AttendanceImportItem, 'fileName'>[]
-) => {
-  const normalizedFileName = normalizeAttendanceImportFileName(fileName);
-
-  return imports.some(
-    (item) => normalizeAttendanceImportFileName(item.fileName) === normalizedFileName
   );
 };

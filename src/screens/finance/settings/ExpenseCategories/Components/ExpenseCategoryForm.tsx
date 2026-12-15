@@ -1,6 +1,7 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
+import type { UpdateExistingTransactionCategoryUses } from 'src/redux/finance/transactionCategoryVersions';
 
 import { useFormik } from 'formik';
 import { LoadingButton } from '@mui/lab';
@@ -14,9 +15,11 @@ import ShakingTextField from 'src/components/shaking-text-field';
 import { DialogScrollContent } from 'src/components/customDialog';
 import { FormSectionCard } from 'src/components/form-section-card';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { Grid, Alert, Button, TextField, DialogActions } from '@mui/material';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 import { getAccountSettingSaveError } from 'src/screens/finance/settings/components/account-setting-save-error';
+import { TransactionCategoryVersionDialog } from 'src/screens/finance/settings/components/TransactionCategoryVersionDialog';
 import {
   useGetExpenseCategoryQuery,
   usePutExpenseCategoryMutation,
@@ -31,6 +34,7 @@ import type { IExpenseCategoryFormProps } from './type';
 const ExpenseCategoryForm: React.FC<IExpenseCategoryFormProps> = ({ open, onClose, editData }) => {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const [saveError, setSaveError] = useState('');
+  const [pendingValues, setPendingValues] = useState<ReturnType<typeof getExpenseCategoryInitialValues> | null>(null);
 
   const { data: expenseCategoryData } = useQueryAndMutation({
     type: 'query',
@@ -56,11 +60,22 @@ const ExpenseCategoryForm: React.FC<IExpenseCategoryFormProps> = ({ open, onClos
     initialValues: getExpenseCategoryInitialValues(editData),
     enableReinitialize: true,
     validationSchema: expenseCategoryValidationSchema(existingNames, editData),
-    onSubmit: async (values) => performSubmission(values),
+    onSubmit: async (values) => {
+      if (editData?.id) {
+        setSaveError('');
+        setPendingValues(values);
+      } else {
+        await performSubmission(values);
+      }
+    },
   });
 
   // Perform the actual form submission
-  const performSubmission = async (values: any) => {
+  const performSubmission = async (
+    values: ReturnType<typeof getExpenseCategoryInitialValues>,
+    uses?: UpdateExistingTransactionCategoryUses,
+    refresh?: () => void
+  ) => {
     setSaveError('');
     try {
       // Transform form data to API format
@@ -74,11 +89,11 @@ const ExpenseCategoryForm: React.FC<IExpenseCategoryFormProps> = ({ open, onClos
         // Update existing expense category
         await updateExpenseCategory({
           expenseCategoryId: editData.id,
-          body: { ...payload, concurrencyStamp: values.concurrencyStamp },
+          body: { ...payload, concurrencyStamp: values.concurrencyStamp, ...uses },
         }).unwrap();
 
         shikshaMitraToast.success({
-          message: `${values.name} Expense Category updated successfully`,
+          message: `New version of ${values.name} created`,
         });
       } else {
         // Create new expense category
@@ -93,6 +108,12 @@ const ExpenseCategoryForm: React.FC<IExpenseCategoryFormProps> = ({ open, onClos
       }
       onClose(null, true);
     } catch (error) {
+      if (parseApiProblemDetail(error).errorCode === 'Finance:Accounts:Settings:CategoryVersionImpactChanged') {
+        refresh?.();
+        shikshaMitraToast.error({ message: 'The eligible transactions changed. Review the updated usage and confirm again.' });
+        return;
+      }
+      setPendingValues(null);
       const problem = getAccountSettingSaveError(error, 'category');
       if (problem.field) {
         formik.setFieldTouched(problem.field, true, false);
@@ -186,6 +207,16 @@ const ExpenseCategoryForm: React.FC<IExpenseCategoryFormProps> = ({ open, onClos
           {editData ? 'Update' : 'Submit'}
         </LoadingButton>
       </DialogActions>
+      {editData?.id && pendingValues && (
+        <TransactionCategoryVersionDialog
+          id={editData.id}
+          kind="expense"
+          name={editData.name}
+          saving={isUpdateLoading}
+          onCancel={() => setPendingValues(null)}
+          onSave={(uses, refresh) => performSubmission(pendingValues, uses, refresh)}
+        />
+      )}
     </BackPopUpChecked>
   );
 };

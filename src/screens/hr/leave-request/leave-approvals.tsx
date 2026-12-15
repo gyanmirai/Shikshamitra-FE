@@ -60,6 +60,7 @@ type LeaveApprovalsProps = {
 
 const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
+  const skipLeaveRequests = !currentYear?.id;
   const { employee } = useSelector((state: RootState) => state.auth);
   const { byId: organizationById } = useAcademicOrganizationOptions(currentYear?.id);
   const [date, setDate] = useState<Dayjs | null>(() => {
@@ -121,11 +122,12 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
       page: page.number - 1,
       size: page.size,
       resetPage: () => setPage((current) => ({ ...current, number: 1 })),
-      skip: !currentYear?.id,
+      skip: skipLeaveRequests,
     },
     useQueryAndMutation({
       type: 'query',
       currentQueryAndMutation: useGetLeaveRequestsQuery,
+      options: { skip: skipLeaveRequests },
       params: {
         academicYearId: currentYear?.id,
         'month-year': date?.format('MMMM-YYYY')?.toUpperCase(),

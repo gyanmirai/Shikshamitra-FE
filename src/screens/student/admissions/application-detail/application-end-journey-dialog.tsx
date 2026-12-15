@@ -3,7 +3,7 @@ import { useFormik } from 'formik';
 import { Iconify } from 'src/components/iconify';
 import { LoadingButton } from 'src/components/loading-button';
 import { StudentFeedback } from 'src/components/student-feedback';
-import { Button, TextField, Typography, DialogActions } from '@mui/material';
+import { Button, TextField, DialogActions } from '@mui/material';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 
 type Props = {
@@ -43,17 +43,13 @@ export function ApplicationEndJourneyDialog({
     <CustomDialog
       open={open}
       title="End Admission Journey"
-      titleInfo="Record Why the Applicant Is Leaving the Admission Process. Saved Information and History Remain Available."
+      titleInfo={`Ending the admission journey for ${applicantName} marks the application as Withdrawn. Saved information and history are kept.`}
       handleClose={onClose}
       disableClose={busy}
       guardUnsavedChanges={false}
       maxWidth="sm"
     >
       <DialogScrollContent>
-        <Typography variant="body2" sx={{ mb: 2 }}>
-          End the Admission Journey For {applicantName}? The application will be marked Withdrawn
-          and its history will be kept.
-        </Typography>
         <TextField
           name="reason"
           label="Reason"

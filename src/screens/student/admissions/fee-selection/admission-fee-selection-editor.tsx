@@ -49,6 +49,7 @@ export type AdmissionFeeSelectionEditorState = { dirty: boolean; busy: boolean }
 type Props = {
   state: AdmissionFeeSelection;
   disabled?: boolean;
+  continuing?: boolean;
   onClose: () => void;
   onEditorStateChange?: (state: AdmissionFeeSelectionEditorState) => void;
   compact?: boolean;
@@ -62,6 +63,7 @@ type Props = {
 export function AdmissionFeeSelectionEditor({
   state,
   disabled = false,
+  continuing = false,
   onClose,
   onEditorStateChange,
   compact = false,
@@ -140,17 +142,36 @@ export function AdmissionFeeSelectionEditor({
   });
   const { resetForm, dirty } = formik;
   const currentStructureId = formik.values.structureId;
+  const availableCandidates = candidates.currentData;
+  const preferredStructureId = (
+    availableCandidates?.find((item) => item.isClassDefault) ??
+    (availableCandidates?.length === 1 ? availableCandidates[0] : undefined)
+  )?.structureId;
   useEffect(() => {
-    if (!currentStructureId && !dirty && candidates.currentData?.length === 1) {
-      resetForm({
-        values: { ...formik.initialValues, structureId: candidates.currentData[0].structureId },
-      });
+    if (
+      !currentStructureId &&
+      !dirty &&
+      !candidates.isFetching &&
+      !candidates.isError &&
+      preferredStructureId
+    ) {
+      resetForm({ values: { ...formik.initialValues, structureId: preferredStructureId } });
     }
-  }, [candidates.currentData, currentStructureId, dirty, resetForm, formik.initialValues]);
+  }, [
+    candidates.isError,
+    candidates.isFetching,
+    currentStructureId,
+    dirty,
+    formik.initialValues,
+    preferredStructureId,
+    resetForm,
+  ]);
   const chosen = candidates.currentData?.find(
     (item) => item.structureId === formik.values.structureId
   );
-  const draftStructureId = compact && canViewFinance ? chosen?.structureId : undefined;
+  // Stop both draft subscriptions while the workflow closes the Payment stage.
+  const draftStructureId =
+    compact && canViewFinance && !continuing ? chosen?.structureId : undefined;
   const draftQuery = useGetAdmissionJoiningDateQuery(
     { applicationId: state.applicationId, draftStructureId: draftStructureId ?? '' },
     { skip: !draftStructureId }
@@ -176,7 +197,7 @@ export function AdmissionFeeSelectionEditor({
     defaultToToday: true,
     draftStructureId,
     assignmentConfiguration: assignment?.configuration,
-    assignmentInputsReady: Boolean(assignment?.ready),
+    assignmentInputsReady: Boolean(assignment?.canQuote),
     variableFeeHeads: assignment?.variableFeeHeads,
   });
   const draftDirty =
@@ -345,7 +366,7 @@ export function AdmissionFeeSelectionEditor({
               >
                 {!compact && <Typography variant="subtitle2">Select Fee Structure</Typography>}
                 {compact ? (
-                  <AssignmentStructureSection>
+                  <AssignmentStructureSection collapsible expandOnError={Boolean(structureError)}>
                     {structureSelect}
                     {assignment && (
                       <AssignmentStructureFacts
@@ -377,7 +398,7 @@ export function AdmissionFeeSelectionEditor({
                 )}
                 {assignment && (
                   <>
-                    <AssignmentProrationSection>
+                    <AssignmentProrationSection collapsible>
                       <AdmissionProrationFields
                         controller={joiningDate}
                         compact
@@ -391,10 +412,15 @@ export function AdmissionFeeSelectionEditor({
                       controller={assignment}
                       disabled={fieldsDisabled || draftQuery.isFetching || draftQuery.isError}
                       canCollect={canEditFinance && draftState?.canPreview === true}
-                      total={joiningDate.preview?.totalAmount}
+                      joiningDate={joiningDate.date}
+                      preview={joiningDate.preview}
+                      previewPending={joiningDate.previewPending}
+                      showFullYear={!pinSelectedTotal}
                       showSelectedFees={!pinSelectedTotal}
                       lockOptionalSelection={false}
                       optionalError={optionalError}
+                      collapsibleSections
+                      compareFeeRates
                       onChange={(request) => {
                         assignment.setRequest(request);
                         if (request.selectedOptionalFeeHeadIds !== formik.values.optionalHeadIds)
@@ -407,9 +433,10 @@ export function AdmissionFeeSelectionEditor({
                   </>
                 )}
                 {compact && chosen && !assignment && !loadingAssignment && (
-                  <AssignmentFeesAndDatesSection>
+                  <AssignmentFeesAndDatesSection collapsible expandOnError={Boolean(optionalError)}>
                     <FeeStructureEditor
                       heads={chosen.heads}
+                      collapsibleGroups
                       optionalError={optionalError}
                       emptyRequired={
                         <Typography variant="body2" color="text.secondary">
@@ -509,8 +536,17 @@ export function AdmissionFeeSelectionEditor({
           {renderActions(
             <Box sx={{ width: 1, ...(!actionsElement && { mt: 'auto', pt: 1.5 }) }}>
               <AdmissionPaymentActionRow
+                totalLabel="Total fees"
+                calculating={joiningDate.previewPending}
+                totalPendingMessage={
+                  joiningDate.preview?.isPartial ? 'Enter remaining fee amounts' : undefined
+                }
                 selectedTotal={
-                  pinSelectedTotal ? (joiningDate.preview?.totalAmount ?? null) : undefined
+                  pinSelectedTotal
+                    ? joiningDate.preview?.isPartial
+                      ? null
+                      : (joiningDate.preview?.totalAmount ?? null)
+                    : undefined
                 }
               >
                 <Button

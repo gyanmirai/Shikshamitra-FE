@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   options: [] as GlobalAcademicSearchOption[],
   selectedOption: null as GlobalAcademicSearchOption | null,
   currentYear: { id: 'year-a', name: '2026-2027' } as { id?: string; name?: string },
+  isLoading: false,
   years: {
     items: [
       { id: 'year-a', name: '2026-2027' },
@@ -56,7 +57,7 @@ vi.mock('src/redux/userScope/userScopeApi', () => ({
 vi.mock('src/redux/customQueryAndMutation', () => ({
   default: ({ currentQueryAndMutation }: { currentQueryAndMutation: string }) => ({
     data: currentQueryAndMutation === 'years' ? mocks.years : mocks.boards,
-    isLoading: false,
+    isLoading: mocks.isLoading,
   }),
 }));
 vi.mock('src/utils/driverBtnConfig', () => ({ setDriverNextEnabled: vi.fn() }));
@@ -76,16 +77,34 @@ describe('Global academic context confirmation', () => {
     mocks.options = [];
     mocks.selectedOption = null;
     mocks.currentYear = mocks.years.items[0];
+    mocks.isLoading = false;
   });
 
-  it('initializes an empty academic context while the Finance Dashboard selector is hidden', async () => {
+  it('resolves a yearless Student context only after the academic lookups finish', () => {
+    mocks.pathname = '/student/profile';
+    mocks.currentYear = {};
+    mocks.scope.isAdmin = false;
+    mocks.scope.accessibleHierarchy = [];
+    mocks.isLoading = true;
+    const view = render(<GlobalAcademicSearch />);
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+
+    mocks.isLoading = false;
+    view.rerender(<GlobalAcademicSearch />);
+    expect(mocks.dispatch).toHaveBeenCalledExactlyOnceWith({
+      type: 'globalState/academicYearResolved',
+      payload: undefined,
+    });
+  });
+
+  it('initializes an empty academic context on the Finance Dashboard', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-17T12:00:00Z'));
     try {
       mocks.pathname = '/finance/dashboard';
       mocks.currentYear = {};
-      const view = render(<GlobalAcademicSearch hidden />);
-      expect(view.container).toBeEmptyDOMElement();
+      render(<GlobalAcademicSearch />);
+      expect(screen.getByRole('combobox', { name: 'Academic Year' })).toBeVisible();
       await waitFor(() =>
         expect(mocks.dispatch).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -97,6 +116,25 @@ describe('Global academic context confirmation', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('updates the shared academic year after confirmation on the Finance Dashboard', async () => {
+    mocks.pathname = '/finance/dashboard';
+    mocks.confirm.mockResolvedValueOnce(true);
+    render(<GlobalAcademicSearch />);
+    const selector = screen.getByRole('combobox', { name: 'Academic Year' });
+    expect(selector).toHaveValue('2026-2027');
+    fireEvent.mouseDown(selector);
+    fireEvent.click(await screen.findByRole('option', { name: '2027-2028' }));
+
+    await waitFor(() =>
+      expect(mocks.dispatch).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'globalState/setCurrentYear',
+          payload: expect.objectContaining(mocks.years.items[1]),
+        })
+      )
+    );
   });
 
   it.each(['/academic/curriculumSubjects', '/student/setup', '/student/setup/'])(
@@ -193,28 +231,32 @@ describe('Global academic context confirmation', () => {
     );
   });
 
-  it.each(['/student', '/student/onboarding/setup', '/student/admissions/forms'])(
-    'uses year-only copy on %s and preserves selection when cancelled',
-    async (pathname) => {
-      mocks.pathname = pathname;
-      render(<GlobalAcademicSearch />);
-      const selector = screen.getByRole('combobox', { name: 'Academic Year' });
-      fireEvent.mouseDown(selector);
-      fireEvent.click(await screen.findByRole('option', { name: '2027-2028' }));
-      await waitFor(() =>
-        expect(mocks.confirm).toHaveBeenCalledWith(
-          expect.objectContaining({
-            title: 'Change academic year',
-            confirmText: 'Change year',
-          })
-        )
-      );
-      expect(mocks.dispatch).not.toHaveBeenCalled();
-      expect(
-        screen.queryByRole('combobox', { name: 'Academic Year, Board and Medium' })
-      ).not.toBeInTheDocument();
-    }
-  );
+  it.each([
+    '/student',
+    '/student/onboarding/setup',
+    '/student/admissions/forms',
+    '/communication',
+    '/communication/settings/announcementType',
+    '/communication/announcement',
+  ])('uses year-only copy on %s and preserves selection when cancelled', async (pathname) => {
+    mocks.pathname = pathname;
+    render(<GlobalAcademicSearch />);
+    const selector = screen.getByRole('combobox', { name: 'Academic Year' });
+    fireEvent.mouseDown(selector);
+    fireEvent.click(await screen.findByRole('option', { name: '2027-2028' }));
+    await waitFor(() =>
+      expect(mocks.confirm).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Change academic year',
+          confirmText: 'Change year',
+        })
+      )
+    );
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole('combobox', { name: 'Academic Year, Board and Medium' })
+    ).not.toBeInTheDocument();
+  });
 
   it.each(['/finance/fee-collection', '/hr/dashboard'])(
     'leaves existing confirmation behavior unchanged on %s',

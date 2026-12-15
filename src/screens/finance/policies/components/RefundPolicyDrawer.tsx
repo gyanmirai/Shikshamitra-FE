@@ -13,20 +13,14 @@ import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { financePermissions } from 'src/constants/finance-menu';
 import FinanceRoutingFields from 'src/screens/finance/components/FinanceRoutingFields';
-import {
-  Box,
-  Stack,
-  Alert,
-  Drawer,
-  Button,
-  Skeleton,
-} from '@mui/material';
+import { Box, Stack, Alert, Drawer, Button, Skeleton } from '@mui/material';
 
 import { SectionCard } from './refund/RefundCommon';
 import PolicyFormSkeleton from './PolicyFormSkeleton';
 import RefundFooterActions from './refund/RefundFooterActions';
 import RefundGeneralSection from './refund/RefundGeneralSection';
 import FinancePolicyDrawerHeader from './FinancePolicyDrawerHeader';
+import { PolicyVersionReview } from './PolicyVersionReview';
 import RefundEligibilitySection from './refund/RefundEligibilitySection';
 import FinancePrerequisiteState from '../../components/FinancePrerequisiteState';
 import { PAYOUT_METHODS, useRefundPolicyForm } from '../hooks/useRefundPolicyForm';
@@ -56,12 +50,13 @@ function RefundPolicyDrawerSession({
   nested = false,
 }: RefundPolicyDrawerProps) {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
+  const isEditing = Boolean(editData?.id);
 
   const permissions = useSelector((state: RootState) => state.auth.permissions);
 
   const canSubmit = hasGrantedPermission(
     permissions,
-    editData
+    isEditing
       ? financePermissions.policies.refundPolicyActions.edit
       : financePermissions.policies.refundPolicyActions.create
   );
@@ -83,6 +78,8 @@ function RefundPolicyDrawerSession({
     unsavedChangesDialog,
     handleCloseAttempt,
     handleCustomSubmit,
+    versionReview,
+    cancelVersionReview,
   } = useRefundPolicyForm({ open, onClose, editData, academicYearId });
   const isPrerequisiteBlocked = prerequisites.length > 0;
   const busy = isSaving || formik.isSubmitting;
@@ -139,7 +136,7 @@ function RefundPolicyDrawerSession({
         >
           <FinancePolicyDrawerHeader
             description={`Choose refundable paid fees and payment methods · ${editData?.academicYearName || currentYear?.name || 'Current academic year'}. Refunds remain limited to the eligible paid balance.`}
-            title={editData ? 'Edit Refund Policy' : 'Create Refund Policy'}
+            title={isEditing ? 'Edit Refund Policy' : 'Create Refund Policy'}
             titleId="refund-policy-title"
 
             descriptionDisplay="tooltip"
@@ -213,6 +210,7 @@ function RefundPolicyDrawerSession({
                         size="small"
                         name="feeHeadScope"
                         label="Refundable fee heads"
+                        disabled={busy}
                         value={formik.values.feeHeadScope}
                         options={[
                           { value: 'AllFeeHeads', label: 'All fee heads' },
@@ -226,6 +224,7 @@ function RefundPolicyDrawerSession({
                         multiple
                         name="allowedPayoutMethods"
                         label="Payment methods"
+                        disabled={busy}
                         options={PAYOUT_METHODS}
                         value={formik.values.allowedPayoutMethods}
                         onChange={(value) => formik.setFieldValue('allowedPayoutMethods', value)}
@@ -254,6 +253,7 @@ function RefundPolicyDrawerSession({
                       />
                       <RefundEligibilitySection
                         formik={formik}
+                        disabled={busy}
                         feeHeads={feeHeads}
                         selectedFeeHeadNames={detail?.feeHeadNames}
                         selectedFeeHeadStatuses={detail?.feeHeadStatuses}
@@ -326,6 +326,9 @@ function RefundPolicyDrawerSession({
           />
         </Box>
       </Drawer>
+      {versionReview && (
+        <PolicyVersionReview request={versionReview} onCancel={cancelVersionReview} />
+      )}
       <ConfirmDialog
         open={unsavedChangesDialog.value}
         icon={null}

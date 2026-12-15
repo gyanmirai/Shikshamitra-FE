@@ -7,21 +7,26 @@ import type {
 } from 'src/redux/student/dashboard/student-module-dashboard-types';
 
 import Link from 'next/link';
+import { useState } from 'react';
 import { Iconify } from 'src/components/iconify';
+import { Scrollbar } from 'src/components/scrollbar';
 import { studentPaths } from 'src/constants/student-menu';
+import { hasGrantedPermission } from 'src/utils/permissions';
+import { Box, Grid, Paper, Stack, Button } from '@mui/material';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { Box, Grid, Paper, Stack, Button, Skeleton } from '@mui/material';
 
 import { AdminDashboardClasses } from './admin-dashboard-classes';
 import { AdminDashboardOverview } from './admin-dashboard-overview';
-import { AdminDashboardAttention } from './admin-dashboard-attention';
 import { AdminDashboardAttendance } from './admin-dashboard-attendance';
+import { AdminDashboardAdmissions } from './admin-dashboard-admissions';
 import { useAdminDashboardScope } from '../hooks/use-admin-dashboard-scope';
+import { StudentDashboardSkeleton } from '../components/student-dashboard-skeleton';
 import { useStudentDashboardSections } from '../hooks/use-student-dashboard-sections';
 import StudentDirectoryFilterFields from '../../records/student-directory-filter-fields';
 import { emptyDashboardFilters, dashboardDisplayFilters } from '../admin-dashboard-scope';
-import { AdminDashboardOnboarding, AdminDashboardWorkGroups } from './admin-dashboard-work';
+import { AdminDashboardAttention, hasAdminDashboardAttention } from './admin-dashboard-attention';
+import { AdminDashboardBirthdays, useAdminDashboardBirthdays } from './admin-dashboard-birthdays';
 
 export default function AdminDashboardWorkspace({
   context,
@@ -40,6 +45,8 @@ export default function AdminDashboardWorkspace({
   refresh: () => void;
   confirmingAccess: boolean;
 }) {
+  const principal = context.mode === 'principal';
+  const [attendanceDate, setAttendanceDate] = useState<string>();
   const {
     filters,
     scope,
@@ -48,115 +55,162 @@ export default function AdminDashboardWorkspace({
     query: filterQuery,
     update,
   } = useAdminDashboardScope(identityKey, year.id ?? '', context.sections.length > 0);
-  const queries = useStudentDashboardSections(context.sections, identityKey, year.id, scope, valid);
+  const queries = useStudentDashboardSections(
+    context.sections,
+    identityKey,
+    year.id,
+    scope,
+    valid,
+    attendanceDate
+  );
   const hasLink = (id: string) => links.some((link) => link.id === id);
+  const hasSection = (section: keyof typeof queries) => context.sections.includes(section);
   const hasFilters = Object.values(filters).some(Boolean);
   const scopeKey = JSON.stringify(scope);
-  const directory = links.find((link) => link.id === 'directory');
-  const directoryParams = new URLSearchParams({
-    population: 'Active',
-    dashboard: 'directory',
-    year: year.id ?? '',
-  });
+  const scopeParams = new URLSearchParams({ year: year.id ?? '' });
   Object.entries(filters).forEach(([key, value]) => {
-    if (value) directoryParams.set(key, value);
+    if (value) scopeParams.set(key, value);
   });
-  const directoryHref = directory
-    ? `${studentPaths.records.directory}?${directoryParams}`
-    : undefined;
+  const directoryHref =
+    year.id && options && valid && hasLink('directory')
+      ? `${studentPaths.records.directory}?population=Active&dashboard=directory&${scopeParams}`
+      : undefined;
+  const birthdaysHref =
+    !principal && year.id && valid && hasSection('records') && hasLink('birthdays')
+      ? `${studentPaths.records.birthdays}?dashboard=birthdays&${scopeParams}`
+      : undefined;
+  const birthdays = useAdminDashboardBirthdays({
+    identityKey,
+    academicYearId: year.id,
+    scope,
+    enabled: Boolean(birthdaysHref),
+  });
   const activeQueries = context.sections.map((key) => queries[key]);
   const refreshing =
-    confirmingAccess || filterQuery.isFetching || activeQueries.some((query) => query.isFetching);
-  const workSections = context.sections.filter((section) =>
-    section === 'records'
-      ? hasLink('changes')
-      : section === 'admissions'
-        ? hasLink('applications') || hasLink('inquiries')
-        : hasLink('leave')
+    confirmingAccess ||
+    filterQuery.isFetching ||
+    birthdays.isFetching ||
+    activeQueries.some((query) => query.isFetching);
+  const showAttendance = hasSection('attendance') && hasLink('attendance');
+  const showAttention = hasAdminDashboardAttention(queries, links, permissions, principal);
+  const showAdmissions = !principal && hasSection('admissions') && hasLink('applications');
+  const showRecords =
+    !principal && hasSection('records') && (Boolean(directoryHref) || Boolean(birthdaysHref));
+  const classStrengthHref = directoryHref?.replace(
+    'dashboard=directory',
+    'dashboard=class-strength'
   );
+  const activeClassStudents = !queries.records.isError
+    ? queries.records.currentData?.metrics.find(
+        (metric) =>
+          metric.id === 'classStrengthActive' &&
+          hasGrantedPermission(permissions, metric.permission)
+      )?.value
+    : undefined;
+  const showScopeFilters = context.sections.length > 0 && (Boolean(options) || filterQuery.isError);
+  const refreshDashboard = () => {
+    refresh();
+    if (!birthdays.isUninitialized) birthdays.refetch();
+  };
 
   return (
     <Box
       role="region"
       aria-label="Student dashboard"
       aria-busy={confirmingAccess}
-      sx={{ display: 'flex', flexDirection: 'column', gap: 1, pb: 2, minWidth: 0 }}
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 1.5,
+        height: 1,
+        minHeight: 0,
+        minWidth: 0,
+        overflow: 'hidden',
+      }}
     >
-      <CustomBreadcrumbs
-        heading="Student Dashboard"
-        description="Understand student progress, resolve blockers and keep work moving."
-        links={[{ name: 'Student', href: studentPaths.dashboard }, { name: 'Dashboard' }]}
-        action={
-          <Stack direction="row" spacing={1} alignItems="center">
+      <Stack component="header" spacing={1.5} sx={{ flexShrink: 0 }}>
+        <CustomBreadcrumbs
+          heading="Student Dashboard"
+          description="Understand student progress, resolve blockers and keep work moving."
+          links={[{ name: 'Student', href: studentPaths.dashboard }, { name: 'Dashboard' }]}
+          sx={{ backdropFilter: 'none' }}
+          action={
+            <Stack direction="row" gap={1} alignItems="center">
+              <Button
+                size="small"
+                variant="outlined"
+                color="inherit"
+                onClick={refreshDashboard}
+                disabled={refreshing}
+                startIcon={<Iconify icon="mdi:refresh" />}
+              >
+                Refresh
+              </Button>
+              {directoryHref && (
+                <Button
+                  component={Link}
+                  href={directoryHref}
+                  prefetch={false}
+                  size="small"
+                  variant="outlined"
+                  color="inherit"
+                  endIcon={<Iconify icon="mdi:chevron-right" />}
+                >
+                  Find student
+                </Button>
+              )}
+            </Stack>
+          }
+        />
+        {year.id && showScopeFilters && (
+          <Stack
+            component={Paper}
+            variant="outlined"
+            direction={{ xs: 'column', lg: 'row' }}
+            spacing={1}
+            alignItems={{ xs: 'stretch', lg: 'center' }}
+            sx={{ p: 1, borderRadius: 2 }}
+          >
+            <StudentDirectoryFilterFields
+              values={options ? dashboardDisplayFilters(filters, options) : emptyDashboardFilters}
+              options={
+                options
+                  ? { ...options, academicYears: [{ id: year.id, name: year.name ?? year.id }] }
+                  : undefined
+              }
+              isLoading={false}
+              disabled={!options || filterQuery.isError}
+              requireClassForDivision
+              divisionHelpInTooltip
+              onChange={update}
+            />
             <Button
               size="small"
               variant="outlined"
               color="inherit"
-              onClick={refresh}
-              disabled={refreshing}
-              startIcon={<Iconify icon="mdi:refresh" />}
+              onClick={() => update(emptyDashboardFilters)}
+              disabled={!hasFilters}
+              sx={{ flexShrink: 0, alignSelf: { xs: 'flex-end', lg: 'center' } }}
             >
-              Refresh dashboard
+              Reset filters
             </Button>
-            {directoryHref && (
-              <Button
-                component={Link}
-                href={directoryHref}
-                prefetch={false}
-                size="small"
-                variant="contained"
-                color="inherit"
-                startIcon={<Iconify icon="mdi:magnify" />}
-              >
-                Find student
-              </Button>
-            )}
           </Stack>
-        }
-      />
-      {!context.sections.length ? (
-        <StudentFeedback notificationKey="STU-0717" presentation="inline" severity="info">
-          {context.scopeLabel}. No summaries are available with your current academic scope and
-          permissions.
-        </StudentFeedback>
-      ) : !year.id ? (
-        <StudentFeedback notificationKey="STU-0718" presentation="inline" severity="info">
-          Select an academic year in the Student header to see your dashboard.
-        </StudentFeedback>
-      ) : (
-        <>
-          <Paper variant="outlined" sx={{ p: 1, borderRadius: 2 }}>
-            <Stack
-              direction={{ xs: 'column', lg: 'row' }}
-              spacing={1}
-              alignItems={{ xs: 'stretch', lg: 'flex-start' }}
-            >
-              <StudentDirectoryFilterFields
-                values={options ? dashboardDisplayFilters(filters, options) : emptyDashboardFilters}
-                options={
-                  options
-                    ? { ...options, academicYears: [{ id: year.id, name: year.name ?? year.id }] }
-                    : undefined
-                }
-                isLoading={filterQuery.isFetching && !options && !filterQuery.isError}
-                disabled={!options || filterQuery.isError}
-                requireClassForDivision
-                divisionHelpInTooltip
-                onChange={update}
-              />
-              <Button
-                size="small"
-                color="inherit"
-                onClick={() => update(emptyDashboardFilters)}
-                disabled={!hasFilters}
-                startIcon={<Iconify icon="mdi:filter-remove-outline" />}
-                sx={{ flexShrink: 0, alignSelf: { xs: 'flex-end', lg: 'flex-start' } }}
-              >
-                Reset filters
-              </Button>
-            </Stack>
-          </Paper>
-          {filterQuery.isError ? (
+        )}
+      </Stack>
+      <Scrollbar ariaLabel="Student dashboard content" sx={{ flex: '1 1 0', minHeight: 0 }}>
+        <Stack spacing={1.5} sx={{ pb: 2 }}>
+          {!context.sections.length ? (
+            <StudentFeedback notificationKey="STU-0717" presentation="inline" severity="info">
+              {context.scopeLabel}. No summaries are available with your current academic scope and
+              permissions.
+            </StudentFeedback>
+          ) : !year.id ? (
+            <StudentFeedback notificationKey="STU-0718" presentation="inline" severity="info">
+              Select an academic year in the Student header to see your dashboard.
+            </StudentFeedback>
+          ) : !options && !filterQuery.isError ? (
+            <StudentDashboardSkeleton showHeading={false} />
+          ) : filterQuery.isError ? (
             <StudentFeedback
               notificationKey="STU-0719"
               presentation="toast"
@@ -182,54 +236,75 @@ export default function AdminDashboardWorkspace({
             >
               These academic filters are no longer available in this year or your permitted scope.
             </StudentFeedback>
-          ) : !options ? (
-            <Skeleton variant="rounded" height={300} aria-label="Loading dashboard filters" />
           ) : (
             <>
-              <AdminDashboardOverview queries={queries} links={links} permissions={permissions} />
-              <Grid container spacing={1} alignItems="stretch">
-                {hasLink('onboarding') && context.sections.includes('admissions') && (
-                  <Grid size={{ xs: 12, lg: workSections.length ? 8 : 12 }}>
-                    <AdminDashboardAttention query={queries.admissions} />
-                  </Grid>
-                )}
-                {workSections.length > 0 && (
-                  <Grid size={{ xs: 12, lg: hasLink('onboarding') ? 4 : 12 }}>
-                    <AdminDashboardWorkGroups
-                      queries={queries}
-                      sections={workSections}
-                      permissions={permissions}
-                    />
-                  </Grid>
-                )}
-                {hasLink('onboarding') && context.sections.includes('admissions') && (
-                  <Grid size={{ xs: 12, md: 6, lg: 4 }}>
-                    <AdminDashboardOnboarding
-                      query={queries.admissions}
-                      permissions={permissions}
-                    />
-                  </Grid>
-                )}
-                {directory && context.sections.includes('records') && (
-                  <Grid size={{ xs: 12, md: 6, lg: 4 }}>
-                    <AdminDashboardClasses
-                      key={`${identityKey}:${year.id}:${scopeKey}`}
-                      query={queries.records}
-                      directoryHref={directoryHref}
-                      options={options}
-                    />
-                  </Grid>
-                )}
-                {hasLink('attendance') && context.sections.includes('attendance') && (
-                  <Grid size={{ xs: 12, md: 6, lg: 4 }}>
-                    <AdminDashboardAttendance query={queries.attendance} />
-                  </Grid>
-                )}
-              </Grid>
+              <AdminDashboardOverview
+                queries={queries}
+                links={links}
+                permissions={permissions}
+                principal={principal}
+              />
+              {(showAttention || showAttendance) && (
+                <Grid container spacing={1.5} alignItems="stretch">
+                  {showAttention && (
+                    <Grid
+                      size={{ xs: 12, lg: showAttendance ? (principal ? 6 : 7) : 12 }}
+                      sx={{ order: principal ? 1 : undefined }}
+                    >
+                      <AdminDashboardAttention
+                        queries={queries}
+                        links={links}
+                        permissions={permissions}
+                        principal={principal}
+                      />
+                    </Grid>
+                  )}
+                  {showAttendance && (
+                    <Grid size={{ xs: 12, lg: showAttention ? (principal ? 6 : 5) : 12 }}>
+                      <AdminDashboardAttendance
+                        key={`${identityKey}:${year.id}:${scopeKey}`}
+                        query={queries.attendance}
+                        date={attendanceDate}
+                        onDateChange={setAttendanceDate}
+                        principal={principal}
+                      />
+                    </Grid>
+                  )}
+                </Grid>
+              )}
+              {(showAdmissions || showRecords) && (
+                <Grid container spacing={1.5} alignItems="stretch">
+                  {showAdmissions && (
+                    <Grid size={{ xs: 12, md: showRecords ? 6 : 12 }}>
+                      <AdminDashboardAdmissions
+                        key={`${identityKey}:${year.id}:${scopeKey}`}
+                        query={queries.admissions}
+                        permissions={permissions}
+                      />
+                    </Grid>
+                  )}
+                  {showRecords && (
+                    <Grid size={{ xs: 12, md: showAdmissions ? 6 : 12 }}>
+                      <AdminDashboardBirthdays query={birthdays} birthdaysHref={birthdaysHref} />
+                    </Grid>
+                  )}
+                </Grid>
+              )}
+              {classStrengthHref && hasSection('records') && (
+                <AdminDashboardClasses
+                  key={`${identityKey}:${year.id}:${scopeKey}`}
+                  identityKey={identityKey}
+                  academicYearId={year.id}
+                  scope={scope}
+                  directoryHref={classStrengthHref}
+                  principal={principal}
+                  activeStudents={activeClassStudents}
+                />
+              )}
             </>
           )}
-        </>
-      )}
+        </Stack>
+      </Scrollbar>
     </Box>
   );
 }

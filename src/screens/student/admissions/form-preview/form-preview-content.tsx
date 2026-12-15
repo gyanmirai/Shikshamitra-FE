@@ -18,6 +18,7 @@ import { getAdmissionFormStepGroups } from '../form-dialog/form-step-groups';
 import { AdmissionSectionFields } from '../components/admission-section-fields';
 import { dependentAdmissionFieldValues } from '../admission-field-dependencies';
 import { getDynamicAdmissionValidationErrors } from '../admission-form-validation';
+import { getAdmissionValidationMessage } from '../admission-validation-message';
 import { AdmissionFormStepNavigation } from '../components/admission-form-step-navigation';
 import { useAdmissionAddressSync, isAdmissionCopiedAddressField } from '../admission-address-sync';
 import { localizeAdmissionSection, getAdmissionLanguageLabel } from '../form-dialog/form-languages';
@@ -154,7 +155,8 @@ export function FormPreviewContent({
               }
               error={
                 formik.touched[field.code] && typeof formik.errors[field.code] === 'string'
-                  ? field.translations?.[language]?.validationMessage || formik.errors[field.code]
+                  ? getAdmissionValidationMessage(field, language, form.defaultLanguage) ||
+                    formik.errors[field.code]
                   : undefined
               }
               onBlur={() => formik.setFieldTouched(field.code, true).catch(() => undefined)}

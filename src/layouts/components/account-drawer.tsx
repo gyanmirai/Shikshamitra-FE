@@ -7,8 +7,13 @@ import { useSelector } from 'react-redux';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'src/routes/hooks';
 import { useId, useRef, useState } from 'react';
+import { hrPilotPermissions } from 'src/constants/hr-menus';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { libraryPersonalPaths } from 'src/constants/library-personal';
+import { staffSelfServicePaths } from 'src/constants/staff-self-service';
+import { useGetSchoolCpdAccessQuery } from 'src/redux/hr/school-cpd-api';
+import { useGetStaffSelfServiceAccessQuery } from 'src/redux/hr/staff-self-service-api';
+import { useStaffSessionOwner } from 'src/screens/hr/staff-self-service/use-staff-session-owner';
 
 import { AccountButton } from './account-button';
 import { AccountDialogs } from './account-dialogs';
@@ -41,6 +46,16 @@ export function AccountDrawer({ data: _data, institutionName, sx, ...other }: Ac
     !hasAccountRole(profile?.role, 'student');
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const [activeDialog, setActiveDialog] = useState<AccountDialog>(null);
+  const owner = useStaffSessionOwner();
+  const { currentData: staffAccess } = useGetStaffSelfServiceAccessQuery(owner ?? '', {
+    skip: !owner || !anchorEl || sessionContext?.accountMode !== 'tenant',
+    refetchOnMountOrArgChange: true,
+  });
+  const { currentData: trainingAccess } = useGetSchoolCpdAccessQuery(owner ?? '', {
+    skip: !owner || !anchorEl || sessionContext?.accountMode !== 'tenant' || !permissionsInitialized ||
+      !hasGrantedPermission(permissions, hrPilotPermissions.cpdSelf),
+    refetchOnMountOrArgChange: true,
+  });
 
   const closeMenu = () => setAnchorEl(null);
   const openDialog = (dialog: AccountDialog) => {
@@ -75,6 +90,18 @@ export function AccountDrawer({ data: _data, institutionName, sx, ...other }: Ac
           institutionName={institutionName}
           canUseSelfLeaveCenter={canUseSelfLeaveCenter}
           canUseLibraryInbox={sessionContext?.accountMode === 'tenant'}
+          onMyAttendance={staffAccess?.attendance ? () => {
+            closeMenu();
+            router.push(staffSelfServicePaths.attendance);
+          } : undefined}
+          onMyPayslips={staffAccess?.payslips ? () => {
+            closeMenu();
+            router.push(staffSelfServicePaths.payslips);
+          } : undefined}
+          onMyTraining={trainingAccess?.own ? () => {
+            closeMenu();
+            router.push(staffSelfServicePaths.training);
+          } : undefined}
           onMyLibrary={
             sessionContext?.accountMode === 'tenant' &&
             permissionsInitialized &&

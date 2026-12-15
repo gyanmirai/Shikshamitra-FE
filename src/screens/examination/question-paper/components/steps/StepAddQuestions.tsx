@@ -9,7 +9,7 @@ import { useResponsive } from 'src/hooks/use-responsive';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import React, { useRef, useMemo, useState, useEffect } from 'react';
-import { TabContext, TabList, TabPanel as MuiTabPanel } from '@mui/lab';
+import { TabList, TabContext, TabPanel as MuiTabPanel } from '@mui/lab';
 import {
   Box,
   Tab,
@@ -594,20 +594,20 @@ function QuestionCard({
         {!readOnly && (
           <Stack direction="row" spacing={0.5} alignItems="center" justifyContent="flex-end">
             <CustomTooltip title="Replace with a similar question">
-              <IconButton size="small" color="primary" onClick={onReplace}>
+              <IconButton size="small" color="primary" aria-label="Replace this question" onClick={onReplace}>
                 <Iconify icon="mdi:repeat" width={15} />
               </IconButton>
             </CustomTooltip>
             <CustomTooltip title="Move up">
               <span>
-                <IconButton size="small" onClick={() => onMove(question.id, 'up')}>
+                <IconButton size="small" aria-label="Move this question up" onClick={() => onMove(question.id, 'up')}>
                   <Iconify icon="mdi:chevron-up" width={15} />
                 </IconButton>
               </span>
             </CustomTooltip>
             <CustomTooltip title="Move down">
               <span>
-                <IconButton size="small" onClick={() => onMove(question.id, 'down')}>
+                <IconButton size="small" aria-label="Move this question down" onClick={() => onMove(question.id, 'down')}>
                   <Iconify icon="mdi:chevron-down" width={15} />
                 </IconButton>
               </span>
@@ -615,7 +615,7 @@ function QuestionCard({
             {otherSections.length > 0 && (
               <>
                 <CustomTooltip title="Move to another section">
-                  <IconButton size="small" onClick={(e) => setMoveMenuAnchor(e.currentTarget)}>
+                  <IconButton size="small" aria-label="Move this question to another section" aria-haspopup="menu" onClick={(e) => setMoveMenuAnchor(e.currentTarget)}>
                     <Iconify icon="mdi:transfer" width={15} />
                   </IconButton>
                 </CustomTooltip>
@@ -631,12 +631,12 @@ function QuestionCard({
               </>
             )}
             <CustomTooltip title="Duplicate">
-              <IconButton size="small" onClick={onDuplicate}>
+              <IconButton size="small" aria-label="Duplicate this question" onClick={onDuplicate}>
                 <Iconify icon="mdi:content-copy" width={15} />
               </IconButton>
             </CustomTooltip>
             <CustomTooltip title="Remove from paper">
-              <IconButton size="small" color="error" onClick={onRemoveRequest}>
+              <IconButton size="small" color="error" aria-label="Remove this question from the paper" onClick={onRemoveRequest}>
                 <Iconify icon="mdi:delete-outline" width={15} />
               </IconButton>
             </CustomTooltip>
@@ -693,7 +693,7 @@ export function DrawerShell({
           <Typography variant="subtitle1" fontWeight={700}>
             {title}
           </Typography>
-          <IconButton size="small" onClick={onClose}>
+          <IconButton size="small" aria-label="Close question library" onClick={onClose}>
             <Iconify icon="mdi:close" width={18} />
           </IconButton>
         </Stack>

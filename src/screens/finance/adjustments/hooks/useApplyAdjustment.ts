@@ -1,8 +1,11 @@
 import { useMemo, useRef, useState, useEffect, useCallback } from 'react';
+import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import {
   useApplyFeeAdjustmentMutation,
   useLazyGetAdjustmentApplyContextQuery,
 } from 'src/redux/finance/adjustments/adjustmentApi';
+
+import { AdjustmentKind } from '../enums/adjustment.enum';
 
 import type { AdjustmentRequest } from '../types/adjustment.types';
 import type {
@@ -17,11 +20,33 @@ interface UseApplyAdjustmentArgs {
   approvedBy: string;
 }
 
+function allocateInDueOrder(
+  items: AdjustmentApplyItem[],
+  balance: number
+): AdjustmentApplyItem[] {
+  let remaining = balance;
+
+  // The apply context is already sorted by year and month. Month number alone wraps in January.
+  return items.map((item) => {
+    const rowLimit = Math.min(item.pendingAmount, item.adjustableAmount);
+    const appliedAmount = Math.round(Math.min(rowLimit, remaining) * 100) / 100;
+    remaining = Math.max(Math.round((remaining - appliedAmount) * 100) / 100, 0);
+    return {
+      ...item,
+      appliedAmount,
+      isSelected: appliedAmount > 0,
+      amountDraft: appliedAmount > 0 ? String(appliedAmount) : '',
+      finalPendingAmount: Math.max(item.pendingAmount - appliedAmount, 0),
+    };
+  });
+}
+
 export const useApplyAdjustment = ({ open, adjustment }: UseApplyAdjustmentArgs) => {
   const requestedBalance =
     adjustment?.remainingAdjustmentBalance ?? adjustment?.adjustmentAmount ?? 0;
   const [serverBalance, setServerBalance] = useState<number | null>(null);
-  const [isUnpaidTransfer, setIsUnpaidTransfer] = useState(false);
+  const [kind, setKind] = useState(AdjustmentKind.PaidCredit);
+  const isInstallmentReduction = kind === AdjustmentKind.InstallmentReduction;
   const approvedAmount = serverBalance ?? requestedBalance;
   const [items, setItems] = useState<AdjustmentApplyItem[]>([]);
   const [notes, setNotes] = useState('');
@@ -43,7 +68,7 @@ export const useApplyAdjustment = ({ open, adjustment }: UseApplyAdjustmentArgs)
           setItems([]);
           setNotes('');
           setErrorText('');
-          setIsUnpaidTransfer(false);
+          setKind(AdjustmentKind.PaidCredit);
         }
         return;
       }
@@ -54,57 +79,42 @@ export const useApplyAdjustment = ({ open, adjustment }: UseApplyAdjustmentArgs)
         setErrorText('');
         setItems([]);
         setServerBalance(null);
-        const result = await getApplyContext(adjustment.id, true).unwrap();
+        const result = await getApplyContext(adjustment.id).unwrap();
         if (!active) return;
+        if (result.kind !== AdjustmentKind.PaidCredit &&
+            result.kind !== AdjustmentKind.InstallmentReduction) {
+          setContextError(true);
+          setErrorText('The server returned an outdated adjustment preview. Update the backend and retry.');
+          return;
+        }
         setServerBalance(result.remainingAmount);
-        const unpaidTransfer = result.kind === 1;
-        setIsUnpaidTransfer(unpaidTransfer);
+        setKind(result.kind);
 
         const pendingItems = (result.pendingFees || []).map((fee) => ({
-            installmentId: fee.installmentId,
-            dueFeeId: fee.dueFeeId,
-            installmentLabel: fee.installmentLabel,
-            monthOrder: fee.monthOrder,
-            feeHeadId: fee.feeHeadId,
-            feeHeadName: fee.feeHeadName,
-            totalFees: fee.totalFees,
-            paidAmount: fee.paidAmount,
-            pendingAmount: fee.pendingAmount,
-            adjustableAmount: fee.maxApplicableAmount,
-            appliedAmount: 0,
-            amountDraft: '',
-            finalPendingAmount: fee.pendingAmount,
-            isSelected: false,
-          }));
-        let remaining = result.remainingAmount;
-        const allocations = new Map<string, number>();
-        [...pendingItems]
-          .sort((a, b) => a.monthOrder - b.monthOrder)
-          .forEach((fee) => {
-            const amount = Math.round(Math.min(
-              unpaidTransfer ? fee.adjustableAmount : fee.pendingAmount,
-              fee.adjustableAmount, remaining
-            ) * 100) / 100;
-            allocations.set(fee.installmentId, amount);
-            remaining = Math.max(Math.round((remaining - amount) * 100) / 100, 0);
-          });
-        setItems(pendingItems.map((fee) => {
-          const appliedAmount = allocations.get(fee.installmentId) ?? 0;
-          return {
-            ...fee,
-            isSelected: appliedAmount > 0,
-            appliedAmount,
-            amountDraft: appliedAmount > 0 ? String(appliedAmount) : '',
-            finalPendingAmount: unpaidTransfer
-              ? fee.pendingAmount + appliedAmount
-              : Math.max(fee.pendingAmount - appliedAmount, 0),
-          };
+          installmentId: fee.installmentId,
+          dueFeeId: fee.dueFeeId,
+          installmentLabel: fee.installmentLabel,
+          monthOrder: fee.monthOrder,
+          feeHeadId: fee.feeHeadId,
+          feeHeadName: fee.feeHeadName,
+          totalFees: fee.totalFees,
+          paidAmount: fee.paidAmount,
+          pendingAmount: fee.pendingAmount,
+          adjustableAmount: fee.maxApplicableAmount,
+          appliedAmount: 0,
+          amountDraft: '',
+          finalPendingAmount: fee.pendingAmount,
+          isSelected: false,
         }));
-      } catch {
+        setItems(allocateInDueOrder(pendingItems, result.remainingAmount));
+      } catch (error) {
         if (active) {
           setItems([]);
           setContextError(true);
-          setErrorText('Could not load pending fees. Please retry before applying the adjustment.');
+          const problem = parseApiProblemDetail(error);
+          setErrorText(problem.errorCode === 'Finance:FeeAdjustment:SelectedInstallmentsChanged'
+            ? problem.detail
+            : 'Could not load pending fees. Please retry before applying the adjustment.');
         }
       } finally {
         if (active) setLoadingContext(false);
@@ -156,6 +166,7 @@ export const useApplyAdjustment = ({ open, adjustment }: UseApplyAdjustmentArgs)
   );
 
   const setSelection = useCallback((installmentId: string, checked: boolean) => {
+    if (isInstallmentReduction) return;
     setItems((prev) =>
       prev.map((item) => {
         if (item.installmentId !== installmentId) return item;
@@ -173,10 +184,11 @@ export const useApplyAdjustment = ({ open, adjustment }: UseApplyAdjustmentArgs)
         return { ...item, isSelected: true };
       })
     );
-  }, []);
+  }, [isInstallmentReduction]);
 
   const setAppliedAmount = useCallback(
     (installmentId: string, value: number | string) => {
+      if (isInstallmentReduction) return;
       setItems((prev) => {
         const currentItem = prev.find((item) => item.installmentId === installmentId);
         if (!currentItem || !currentItem.isSelected) return prev;
@@ -191,9 +203,7 @@ export const useApplyAdjustment = ({ open, adjustment }: UseApplyAdjustmentArgs)
           Math.round((approvedAmount - sumOthers) * 100) / 100,
           0
         );
-        const rowLimit = isUnpaidTransfer
-          ? currentItem.adjustableAmount
-          : Math.min(currentItem.pendingAmount, currentItem.adjustableAmount);
+        const rowLimit = Math.min(currentItem.pendingAmount, currentItem.adjustableAmount);
         const cappedValue =
           Math.round(Math.min(safeValue, rowLimit, maxAllowedByApproved) * 100) / 100;
 
@@ -211,66 +221,22 @@ export const useApplyAdjustment = ({ open, adjustment }: UseApplyAdjustmentArgs)
                 ...item,
                 appliedAmount: cappedValue,
                 amountDraft: String(value),
-                finalPendingAmount: isUnpaidTransfer
-                  ? item.pendingAmount + cappedValue
-                  : Math.max(item.pendingAmount - cappedValue, 0),
+                finalPendingAmount: Math.max(item.pendingAmount - cappedValue, 0),
               }
             : item
         );
       });
     },
-    [approvedAmount, isUnpaidTransfer]
+    [approvedAmount, isInstallmentReduction]
   );
 
   const autoApply = useCallback(() => {
-    const remaining = approvedAmount;
-
-    // Compute allocations in chronological order (monthOrder priority),
-    // but store the result in a map so the original display order is preserved.
-    const allocationMap = new Map<
-      string,
-      {
-        isSelected: boolean;
-        appliedAmount: number;
-        amountDraft: string;
-        finalPendingAmount: number;
-      }
-    >();
-
-    setItems((prev) => {
-      // 1. Sort a shallow copy to determine allocation order — don't mutate prev
-      const sorted = [...prev].sort((a, b) => a.monthOrder - b.monthOrder);
-      let rem = remaining;
-
-      sorted.forEach((item) => {
-        const applied =
-          Math.round(Math.min(
-            isUnpaidTransfer ? item.adjustableAmount : item.pendingAmount,
-            item.adjustableAmount, rem
-          ) * 100) / 100;
-        rem = Math.max(Math.round((rem - applied) * 100) / 100, 0);
-        allocationMap.set(item.installmentId, {
-          isSelected: applied > 0,
-          appliedAmount: applied,
-          amountDraft: applied > 0 ? String(applied) : '',
-          finalPendingAmount: isUnpaidTransfer
-            ? item.pendingAmount + applied
-            : Math.max(item.pendingAmount - applied, 0),
-        });
-      });
-
-      // 2. Apply the allocation back in the ORIGINAL order (no reordering)
-      return prev.map((item) => {
-        const allocation = allocationMap.get(item.installmentId);
-        if (!allocation) return item;
-        return { ...item, ...allocation };
-      });
-    });
-
+    setItems((prev) => allocateInDueOrder(prev, approvedAmount));
     setErrorText('');
-  }, [approvedAmount, isUnpaidTransfer]);
+  }, [approvedAmount]);
 
   const clearAutoSelection = useCallback(() => {
+    if (isInstallmentReduction) return;
     setItems((prev) =>
       prev.map((item) => ({
         ...item,
@@ -281,7 +247,7 @@ export const useApplyAdjustment = ({ open, adjustment }: UseApplyAdjustmentArgs)
       }))
     );
     setErrorText('');
-  }, []);
+  }, [isInstallmentReduction]);
 
   const selectedLines = useMemo(
     () =>
@@ -300,7 +266,10 @@ export const useApplyAdjustment = ({ open, adjustment }: UseApplyAdjustmentArgs)
     [items]
   );
 
-  const hasInvalidAmounts = items.some((item) => {
+  const invalidFixedAllocation = isInstallmentReduction &&
+    (remainingAdjustmentBalance > 0 ||
+      items.some((item) => item.appliedAmount !== item.adjustableAmount));
+  const hasInvalidAmounts = invalidFixedAllocation || items.some((item) => {
     if (!item.isSelected) return false;
     const draft = item.amountDraft ?? String(item.appliedAmount);
     return (
@@ -314,6 +283,8 @@ export const useApplyAdjustment = ({ open, adjustment }: UseApplyAdjustmentArgs)
     if (!adjustment) throw new Error('No adjustment selected.');
     if (loadingContext || isContextError)
       throw new Error('Load current pending fees before applying the adjustment.');
+    if (invalidFixedAllocation)
+      throw new Error('The saved adjustments could not be applied in full. Reload the request and check the installment balances.');
     if (hasInvalidAmounts) throw new Error('Review the adjustment amounts before continuing.');
 
     if (!selectedLines.length) {
@@ -322,7 +293,7 @@ export const useApplyAdjustment = ({ open, adjustment }: UseApplyAdjustmentArgs)
 
     const body = {
       approvalNotes: notes || undefined,
-      allowPartialApply: true,
+      allowPartialApply: !isInstallmentReduction,
       lines: selectedLines.map((line) => ({
         dueFeeId: line.dueFeeId!,
         feeHeadId: line.feeHeadId,
@@ -364,7 +335,9 @@ export const useApplyAdjustment = ({ open, adjustment }: UseApplyAdjustmentArgs)
     selectedLines,
     loadingContext,
     isContextError,
+    invalidFixedAllocation,
     hasInvalidAmounts,
+    isInstallmentReduction,
   ]);
 
   return {
@@ -376,6 +349,7 @@ export const useApplyAdjustment = ({ open, adjustment }: UseApplyAdjustmentArgs)
     isLoadingPendingFees:
       loadingContext || applyContextResp.isLoading || applyContextResp.isFetching,
     isContextError,
+    isInstallmentReduction,
     hasInvalidAmounts,
     retryLoad: () => setLoadAttempt((attempt) => attempt + 1),
     isSubmitting: applyResp.isLoading,

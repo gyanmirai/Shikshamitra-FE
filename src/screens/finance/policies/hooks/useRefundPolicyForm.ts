@@ -1,7 +1,9 @@
 'use client';
 
-import { financeNameSchema } from 'src/utils/finance-name';
+import { financeSettingNameSchema } from 'src/utils/finance-name';
 import type { RootState } from 'src/redux/store';
+import type { PolicyVersionChoice } from 'src/redux/finance/policyVersionImpact';
+import type { PolicyVersionReviewRequest } from '../components/PolicyVersionReview';
 
 import * as Yup from 'yup';
 import isEqual from 'lodash/isEqual';
@@ -100,7 +102,7 @@ const validationSchema = Yup.object().shape({
         status === 'Active' && methods?.some((x) => x !== 'Cash'),
       then: (s) => s.required('Default Paying Bank Account is required'),
     }),
-  policyName: financeNameSchema('Refund Policy Name')
+  policyName: financeSettingNameSchema('Refund Policy Name')
     .trim()
     .min(3, 'Must be at least 3 characters')
     .max(128, 'Cannot exceed 128 characters')
@@ -199,7 +201,10 @@ export function useRefundPolicyForm({
   const policyId = editData?.id;
   const { currentYear, academicYears } = useSelector((state: RootState) => state.globalState);
   const canViewPolicies = useSelector((state: RootState) =>
-    hasGrantedPermission(state.auth.permissions, financePermissions.policies.refundPolicyActions.view)
+    hasGrantedPermission(
+      state.auth.permissions,
+      financePermissions.policies.refundPolicyActions.view
+    )
   );
   const activeAcademicYearId = editData?.academicYearId || academicYearId || currentYear?.id || '';
 
@@ -275,6 +280,7 @@ export function useRefundPolicyForm({
   useRefreshFinancePrerequisites(refreshPrerequisites, open && Boolean(activeAcademicYearId));
 
   // Mutations
+  const [versionReview, setVersionReview] = useState<PolicyVersionReviewRequest | null>(null);
   const [createPolicy, { isLoading: isCreating }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useCreateRefundPolicyMutation,
@@ -360,30 +366,43 @@ export function useRefundPolicyForm({
         concurrencyStamp: policyId ? detail?.concurrencyStamp || values.concurrencyStamp : null,
       };
 
-      try {
-        if (policyId) {
-          await updatePolicy({ id: policyId, body }).unwrap();
-          shikshaMitraToast.success({
-            message: `Refund policy “${values.policyName}” updated successfully.`,
-          });
-        } else {
-          await createPolicy(body).unwrap();
-          shikshaMitraToast.success({
-            message: `Refund policy “${values.policyName}” created successfully.`,
+      const save = async (choice?: PolicyVersionChoice) => {
+        try {
+          if (policyId) {
+            await updatePolicy({ id: policyId, body: { ...body, ...choice } }).unwrap();
+            shikshaMitraToast.success({
+              message: `Refund policy “${values.policyName}” updated successfully.`,
+            });
+          } else {
+            await createPolicy(body).unwrap();
+            shikshaMitraToast.success({
+              message: `Refund policy “${values.policyName}” created.`,
+            });
+          }
+          resetForm();
+          onClose();
+        } catch (error) {
+          const parsed = parseApiProblemDetail(error);
+          if (isDuplicatePolicyNameError(parsed.errorCode)) {
+            await formik.setFieldTouched('policyName', true, false);
+            formik.setFieldError('policyName', DUPLICATE_POLICY_NAME_MESSAGE);
+            return;
+          }
+          shikshaMitraToast.error({
+            message: POLICY_ERROR_MESSAGES[parsed.errorCode ?? ''] || parsed.detail,
           });
         }
-        resetForm();
-        onClose();
-      } catch (error) {
-        const parsed = parseApiProblemDetail(error);
-        if (isDuplicatePolicyNameError(parsed.errorCode)) {
-          await formik.setFieldTouched('policyName', true, false);
-          formik.setFieldError('policyName', DUPLICATE_POLICY_NAME_MESSAGE);
-          return;
-        }
-        shikshaMitraToast.error({
-          message: POLICY_ERROR_MESSAGES[parsed.errorCode ?? ''] || parsed.detail,
+      };
+      if (policyId) {
+        setVersionReview({
+          family: 'refund',
+          id: policyId,
+          name: body.policyName,
+          version: detail?.version ?? editData?.version,
+          save,
         });
+      } else {
+        await save();
       }
     },
   });
@@ -562,7 +581,7 @@ export function useRefundPolicyForm({
     const generalValid =
       !!values.policyName &&
       values.policyName.trim().length >= 3 &&
-      financeNameSchema('Refund Policy Name').isValidSync(values.policyName) &&
+      financeSettingNameSchema('Refund Policy Name').isValidSync(values.policyName) &&
       !errors.policyName &&
       !errors.status;
 
@@ -638,6 +657,8 @@ export function useRefundPolicyForm({
     checks,
     handleCloseAttempt,
     handleCustomSubmit,
+    versionReview,
+    cancelVersionReview: () => setVersionReview(null),
     handleRunSimulation,
   };
 }

@@ -1,6 +1,7 @@
 import { alpha } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';
 import React, { useMemo, useState, useEffect } from 'react';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { useStudentAcademicScope } from 'src/hooks/use-student-academic-scope';
 import { useGetFeeCollectionListQuery } from 'src/redux/feeCollection/feeCollection';
 import {
@@ -144,7 +145,7 @@ const StudentSearchPanel: React.FC<StudentSearchPanelProps> = ({
         id: item.id || item.studentId || '',
         name:
           item.studentName ||
-          `${item.firstName || ''} ${item.middleName || ''} ${item.lastName || ''}`.trim(),
+          formatStudentName(item.firstName, item.middleName, item.lastName),
         firstName: item.firstName || '',
         lastName: item.lastName || '',
         middleName: item.middleName || '',

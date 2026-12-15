@@ -54,10 +54,6 @@ export default function AdmissionInquiryPipelineScreen() {
   } | null>(applicationId ? { id: applicationId, view: initialView } : null);
   const drawerApplicationId = applicationId ?? retainedApplication?.id;
   const drawerInitialView = applicationId ? initialView : (retainedApplication?.view ?? 'journey');
-  const [bookingApplicationId, setBookingApplicationId] = useState<string | null>(null);
-  const openAssessmentBooking = Boolean(
-    applicationId && applicationId === bookingApplicationId && initialView === 'journey'
-  );
   const [printApplicationId, setPrintApplicationId] = useState<string | null>(null);
   const worklistRef = useRef<HTMLDivElement>(null);
   const previousApplication = useRef(applicationId);
@@ -68,11 +64,6 @@ export default function AdmissionInquiryPipelineScreen() {
   const tenantId = useSelector((value: RootState) => value.auth.sessionContext?.tenantId);
   const userId = useSelector((value: RootState) => value.auth.user?.sub);
   const canView = hasGrantedPermission(permissions, ADMISSION_APPLICATION_PERMISSIONS.view);
-  useEffect(() => {
-    if (bookingApplicationId && (!canView || (!isPending && !openAssessmentBooking))) {
-      setBookingApplicationId(null);
-    }
-  }, [bookingApplicationId, canView, isPending, openAssessmentBooking]);
   useEffect(() => {
     if (!canView || applicationId) {
       setRetainedApplication(
@@ -97,16 +88,16 @@ export default function AdmissionInquiryPipelineScreen() {
     academicYearId: academic.academicYearId ?? '',
     boardId: academic.boardId || undefined,
     mediumId: academic.mediumId || undefined,
+    divisionId: academic.dashboardScope ? params.get('division') || undefined : undefined,
     ...academicClassFilterInput(academic.standardId),
   };
-  const yearChanging = previousYear.current !== academic.academicYearId;
+  const yearChanging = !academic.dashboardScope && previousYear.current !== academic.academicYearId;
   const skip =
     scopeLoading ||
     yearChanging ||
     !canView ||
     !academic.academicYearId ||
-    !academic.boardId ||
-    !academic.mediumId;
+    (!academic.dashboardScope && (!academic.boardId || !academic.mediumId));
   const optionsQuery = useGetAdmissionPipelineOptionsQuery(academicInput, {
     skip,
     refetchOnMountOrArgChange: true,
@@ -203,7 +194,7 @@ export default function AdmissionInquiryPipelineScreen() {
     [params]
   );
   const openWorkspace = useCallback(
-    (id: string, entry?: 'book' | 'history') => {
+    (id: string, entry?: 'history') => {
       if (canView && !interactionLocked.current) {
         const active = document.activeElement;
         applicationTrigger.current =
@@ -215,10 +206,7 @@ export default function AdmissionInquiryPipelineScreen() {
         // The list is only a code-loading hint; the server workflow still owns routing/access.
         if (entry !== 'history' && displayData?.items.find((row) => row.id === id)?.stageType === 1)
           loadApplicationRuntimeForm().catch(() => undefined);
-        const destination = applicationUrl(id, entry === 'history' ? entry : undefined);
-        if (navigate(id, destination, { scroll: false })) {
-          setBookingApplicationId(entry === 'book' ? id : null);
-        }
+        navigate(id, applicationUrl(id, entry), { scroll: false });
       }
     },
     [canView, applicationUrl, displayData, dispatch, navigate]
@@ -242,14 +230,16 @@ export default function AdmissionInquiryPipelineScreen() {
     if (applicationId) return;
     if (previousYear.current !== academic.academicYearId) {
       previousYear.current = academic.academicYearId;
-      update({
-        board: undefined,
-        medium: undefined,
-        class: undefined,
-        counsellor: undefined,
-        stage: undefined,
-      });
-      return;
+      if (!academic.dashboardScope) {
+        update({
+          board: undefined,
+          medium: undefined,
+          class: undefined,
+          counsellor: undefined,
+          stage: undefined,
+        });
+        return;
+      }
     }
     if (
       data &&
@@ -261,6 +251,7 @@ export default function AdmissionInquiryPipelineScreen() {
   }, [
     applicationId,
     academic.academicYearId,
+    academic.dashboardScope,
     data,
     listQuery.isFetching,
     state.page,
@@ -462,7 +453,7 @@ export default function AdmissionInquiryPipelineScreen() {
               noDataText={
                 !academic.academicYearId
                   ? 'Select an Academic Year to View Pipeline'
-                  : !academic.boardId || !academic.mediumId
+                  : !academic.dashboardScope && (!academic.boardId || !academic.mediumId)
                     ? 'Select an Available Board and Medium to View Pipeline'
                     : 'No Active Admissions in the Selected Scope'
               }
@@ -488,10 +479,7 @@ export default function AdmissionInquiryPipelineScreen() {
           onDrawerExited={() => {
             if (!applicationId) setRetainedApplication(null);
           }}
-          openAssessmentBooking={openAssessmentBooking}
-          onAssessmentBookingOpened={() => setBookingApplicationId(null)}
           onClose={() => {
-            setBookingApplicationId(null);
             setRetainedApplication(null);
             update({ application: undefined, assessment: undefined, panel: undefined }, false);
           }}

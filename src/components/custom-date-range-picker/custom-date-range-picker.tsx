@@ -24,11 +24,13 @@ export function CustomDateRangePicker(props: DateRangePickerProps) {
   const {
     open: openProp,
     onClose,
+    onClear,
     title = 'Select Date Range',
     variant = 'input',
     mode: modeProp,
     calendars: calendarsProp,
     singleInput = true, // Default to single input as requested
+    calendarIconPosition,
     shortcuts,
     showShortcuts,
     // Validation
@@ -67,8 +69,7 @@ export function CustomDateRangePicker(props: DateRangePickerProps) {
     startDate,
     endDate,
     inputs,
-    onChangeStartDate,
-    onChangeEndDate,
+    onSelectRange,
     onInputChange,
     onCalendarSelect,
     onHoverDate,
@@ -122,10 +123,7 @@ export function CustomDateRangePicker(props: DateRangePickerProps) {
         <ShortcutPanel
           shortcuts={shortcuts}
           selectedRange={[startDate, endDate]}
-          onSelectRange={(range) => {
-            onChangeStartDate(range[0]);
-            onChangeEndDate(range[1]);
-          }}
+          onSelectRange={onSelectRange}
         />
       )}
 
@@ -161,10 +159,17 @@ export function CustomDateRangePicker(props: DateRangePickerProps) {
               size="small"
               variant="outlined"
               color="inherit"
-              startIcon={<Iconify icon={GlobalIcons.resetIcon} />}
-              onClick={onReset}
+              startIcon={onClear ? undefined : <Iconify icon={GlobalIcons.resetIcon} />}
+              onClick={
+                onClear
+                  ? () => {
+                      handleCloseWrapped();
+                      onClear();
+                    }
+                  : onReset
+              }
             >
-              Reset
+              {onClear ? 'All dates' : 'Reset'}
             </Button>
 
             <Box sx={{ flexGrow: 1 }} />
@@ -217,6 +222,7 @@ export function CustomDateRangePicker(props: DateRangePickerProps) {
         endDate={inputs[1]}
         onOpen={handleOpen}
         singleInput={singleInput}
+        calendarIconPosition={calendarIconPosition}
         label={label}
         name={name}
         startLabel={startLabel}

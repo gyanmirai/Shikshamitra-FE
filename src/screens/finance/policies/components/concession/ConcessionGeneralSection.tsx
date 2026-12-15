@@ -1,6 +1,5 @@
 'use client';
 
-import { sanitizeFinanceName } from 'src/utils/finance-name';
 /**
  * ConcessionGeneralSection — Card 1
  * Policy Name, Description, Status (Draft / Active), Active Impact Warning, Change Reason
@@ -70,7 +69,7 @@ export default function ConcessionGeneralSection({
               onChange={
                 onNameChange ||
                 ((event) =>
-                  formik.setFieldValue('policyName', sanitizeFinanceName(event.target.value)))
+                  formik.setFieldValue('policyName', event.target.value))
               }
               onBlur={formik.handleBlur}
               error={formik.touched.policyName && Boolean(formik.errors.policyName)}

@@ -27,14 +27,20 @@ export function WorkflowSetupProgress({
       elevation={0}
       aria-label="Workflow Setup Progress"
       sx={{
-        px: { xs: 1, sm: 2 },
-        py: 0,
+        display: 'flex',
+        alignItems: 'center',
+        minHeight: 44,
+        px: 1,
         flexShrink: 0,
         '& .MuiStepIcon-root.Mui-completed': { color: 'success.main' },
+        ...(activeStep === 1 && {
+          '& .MuiStepConnector-line': { borderColor: 'primary.main' },
+        }),
       }}
     >
       <CustomStepper
         steps={steps}
+        density="compact"
         activeStep={activeStep}
         stepStates={activeStep === 1 ? ['completed', 'active'] : ['active', 'pending']}
         ariaLabel="Workflow setup steps"

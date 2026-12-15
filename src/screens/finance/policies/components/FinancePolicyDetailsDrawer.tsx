@@ -142,6 +142,7 @@ export function FinancePolicyDetails({
 
   const type = policy.policyType;
   const feeStructure = presentation === 'feeStructure';
+  const prorationPreview = feeStructure && type === 'proration';
   const useFormLayout = type === 'collection' || type === 'proration';
   const displayVersion = !feeStructure && !isRefundPolicyDrawer && (showVersionBadge ?? type === 'payment');
   const version =
@@ -152,7 +153,7 @@ export function FinancePolicyDetails({
     !feeStructure && !displayVersion && (type === 'concession' || useFormLayout) && policyDetails && version != null;
   const descriptionField = (
     <DetailField
-      fullWidth={!feeStructure && type !== 'refund'}
+      fullWidth={prorationPreview || (!feeStructure && type !== 'refund')}
       label="Description"
       value={policyDetails?.description || 'No description provided.'}
     />
@@ -183,6 +184,7 @@ export function FinancePolicyDetails({
             ))
           }
           titleId={drawerTitleId ?? titleId}
+          inlineBadges={prorationPreview}
 
           onClose={onClose}
           badges={
@@ -235,9 +237,9 @@ export function FinancePolicyDetails({
 
                   icon={GlobalIcons.notebook}
                 >
-                  <DetailGrid desktopMinWidth={feeStructure ? 440 : undefined}>
+                  <DetailGrid desktopMinWidth={feeStructure && !prorationPreview ? 440 : undefined}>
                     <DetailField label="Policy name" value={
-                      feeStructure && type !== 'collection' ? (
+                      feeStructure && type === 'refund' ? (
                         <Stack direction="row" spacing={0.5} alignItems="center">
                           <span>{policy.policyName}</span>
                           {policy.isDefault && <DefaultIndicator label="Default policy" />}
@@ -632,12 +634,23 @@ export function FinancePolicyDetails({
                               <Table
                                 size="small"
                                 aria-label="Fee head configuration"
-                                sx={{ minWidth: 440 }}
+                                sx={
+                                  prorationPreview
+                                    ? {
+                                        tableLayout: 'fixed',
+                                        '& .MuiTableCell-root': {
+                                          px: { xs: 0.75, sm: 1.5 },
+                                          overflowWrap: 'anywhere',
+                                          verticalAlign: 'top',
+                                        },
+                                      }
+                                    : { minWidth: 440 }
+                                }
                               >
                                 <TableHead>
                                   <TableRow>
-                                    {['Fee Head', 'Admission', 'Early Withdrawal'].map((label) => (
-                                      <TableCell key={label} sx={{ fontWeight: 700 }}>
+                                    {['Fee head', 'Admission', 'Early withdrawal'].map((label) => (
+                                      <TableCell key={label} scope="col">
                                         {label}
                                       </TableCell>
                                     ))}

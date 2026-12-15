@@ -6,6 +6,7 @@ import { Alert, Stack, Button, DialogActions } from '@mui/material';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 
+import { documentSchema } from '../document-form';
 import { useDocumentEditor } from '../hooks/use-document-editor';
 import { DocumentDetailsFields } from './document-details-fields';
 import { documentDiscardConfirmation } from './discard-confirmation';
@@ -23,6 +24,8 @@ export function DocumentEditor({
   onClose: () => void;
 }) {
   const { formik, error } = useDocumentEditor(document, onClose);
+  const canSubmit =
+    !formik.isSubmitting && formik.dirty && documentSchema.isValidSync(formik.values);
   const router = useRouter();
   const guard = useUnsavedNavigation(formik.dirty, {
     push: router.push,
@@ -40,9 +43,13 @@ export function DocumentEditor({
         disableClose={formik.isSubmitting}
         guardUnsavedChanges={false}
         handleClose={cancel}
-        onSubmit={(event) => {
-          event.preventDefault();
-          formik.submitForm();
+        formProps={{
+          noValidate: true,
+          onSubmit: (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            formik.handleSubmit();
+          },
         }}
       >
         <DialogScrollContent>
@@ -75,7 +82,7 @@ export function DocumentEditor({
             size="small"
             variant="contained"
             color="inherit"
-            disabled={formik.isSubmitting || !formik.dirty}
+            disabled={!canSubmit}
             loading={formik.isSubmitting}
             startIcon={<Iconify icon={GlobalIcons.submit} />}
           >

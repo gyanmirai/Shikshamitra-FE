@@ -14,6 +14,7 @@ import { defaultSettings } from 'src/components/settings/config-settings';
 import { render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import StudentNotificationScreen from './index';
+import { StudentTemplateVersions } from './notification-template-preview';
 
 vi.hoisted(() => {
   process.env.NEXT_PUBLIC_API_URL = 'http://localhost:5000';
@@ -30,6 +31,7 @@ vi.mock('src/components/iconify/iconify', () => ({ Iconify: () => null }));
 const theme = createTheme(defaultSettings);
 const attendance = 'Students.Notification.AttendanceManagement';
 const eventKey = 'Student.Attendance.AbsenceRecorded';
+const correctionKey = 'Student.Attendance.AbsenceUpdated';
 const registerEventKey = 'Student.Attendance.RegisterUnsubmitted';
 const digestEventKey = 'Student.Attendance.LowAttendanceDigest';
 const digestSource = 'Student.AttendanceDigest';
@@ -60,7 +62,7 @@ const lifecycleEvents = [
   },
 ];
 const eventKeys = [
-  eventKey, 'Student.Attendance.AbsenceUpdated', 'Student.Attendance.LeaveApproved',
+  eventKey, correctionKey, 'Student.Attendance.LeaveApproved',
   'Student.Attendance.LeaveRejected', registerEventKey, digestEventKey,
   ...lifecycleEvents.map(({ key }) => key),
 ];
@@ -144,6 +146,48 @@ beforeEach(() => {
 afterEach(clearCachedAuthSession);
 
 describe('Student Attendance notification workspace', () => {
+  it('opens a saved version preview with one action', async () => {
+    mswServer.use(
+      http.get('*/api/student/notifications/templates/template-1/history', () => HttpResponse.json([
+        { revisionId: 'revision-1', revision: 1, isCurrent: true, isPublished: true },
+      ])),
+      http.get('*/api/student/notifications/templates/template-1/preview/revision-1', () => HttpResponse.json({
+        isSynthetic: true, rendered: { isSuccess: true, subject: 'Sample subject', body: 'Sample version wording.' },
+      }))
+    );
+    setup([`${attendance}.View`], undefined,
+      <StudentTemplateVersions identity={{ userCacheKey: 'staff-user', tenantCacheKey: 'school-tenant' }} templateId="template-1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Show preview for version 1' }));
+    expect(await screen.findByText('Sample version wording.')).toBeVisible();
+  });
+
+  it('restores a rule event filter from the URL and applies it to the rules query', async () => {
+    const leaveEvent = 'Student.Attendance.LeaveApproved';
+    location.search = `ruleEvent=${leaveEvent}`;
+    const filters: (string | null)[] = [];
+    mswServer.use(http.get('*/api/student/notifications/rules', ({ request }) => {
+      filters.push(new URL(request.url).searchParams.get('eventKey'));
+      return HttpResponse.json({
+        items: [{ eventKey: leaveEvent, requestedScope: {}, effectiveRule: null, isInherited: false }], totalCount: 1,
+      });
+    }));
+
+    setup([`${attendance}.View`]);
+
+    expect(await screen.findByRole('rowheader', { name: 'Leave approved' })).toBeVisible();
+    expect(screen.queryByRole('rowheader', { name: 'Absence recorded' })).not.toBeInTheDocument();
+    expect(filters).toContain(leaveEvent);
+  });
+
+  it('uses a clearable empty state for filtered delivery history', async () => {
+    location.search = `view=history&historyEvent=${eventKey}`;
+    setup([`${attendance}.View`]);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Clear filters' }));
+    expect(location.push).toHaveBeenCalledWith('/student/attendance/notification?view=history', { scroll: false });
+  });
+
   it('loads the real Attendance rules for View access without exposing configuration', async () => {
     location.search = 'tab=enrollment';
     setup([`${attendance}.View`]);
@@ -242,6 +286,142 @@ describe('Student Attendance notification workspace', () => {
       eventKey, scope: {}, channels: [3], enabled: false, fallbackLanguage: 'en',
       templateIds: ['template-a'], quietHours: { enabled: false }, concurrencyStamp: 'stamp-a',
     }]]), { timeout: 5000 });
+  });
+
+  it('opens the correction rule at the selected scope and blocks enabling absences until the correction is saved', async () => {
+    location.search = `ruleScope=medium:english&ruleEvent=${eventKey}`;
+    const scope = { academicYearId: 'year', boardId: 'gseb', mediumId: 'english' };
+    const rules = new Map([eventKey, correctionKey].map((key) => [key, {
+      id: key, eventKey: key, scope, enabled: false, revision: 1, concurrencyStamp: 'stamp',
+      configuration: { channels: [3], templateIds: [`${key}-template`], fallbackLanguage: 'en' },
+    }]));
+    const dependencyReads: URLSearchParams[] = [];
+    const writes: string[] = [];
+    mswServer.use(
+      http.get('*/api/app/user-scope/user-scope-hierarchy', () => HttpResponse.json({
+        userId: 'staff-user', isAdmin: true, accessibleHierarchy: [],
+      })),
+      http.get('*/api/app/education-board/hierarchy', () => HttpResponse.json({
+        items: [{ id: 'gseb', name: 'GSEB', educationMediums: [{ id: 'english', name: 'English' }] }],
+      })),
+      http.get('*/api/student/notifications/rules', ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        const key = params.get('eventKey') ?? '';
+        if (key === correctionKey) dependencyReads.push(params);
+        return HttpResponse.json({
+          totalCount: 1, items: [{ eventKey: key, requestedScope: scope, isInherited: false, effectiveRule: rules.get(key) }],
+        });
+      }),
+      http.get('*/api/student/notifications/templates/options', ({ request }) => {
+        const key = new URL(request.url).searchParams.get('eventKey');
+        return HttpResponse.json({ totalCount: 1, items: [{
+          templateId: `${key}-template`, revisionId: 'revision', templateName: 'Published attendance template',
+          recipientKind: 'Guardian', channel: 3, languageCode: 'en', academicMediumId: 'english',
+        }] });
+      }),
+      http.put('*/api/student/notifications/rules/:eventKey', async ({ request, params }) => {
+        const key = String(params.eventKey);
+        const existing = rules.get(key)!;
+        const command = await request.json() as { enabled: boolean };
+        writes.push(key);
+        if (key === eventKey && !rules.get(correctionKey)?.enabled) return new HttpResponse(null, { status: 400 });
+        const saved = { ...existing, enabled: command.enabled };
+        rules.set(key, saved);
+        return HttpResponse.json(saved);
+      })
+    );
+    setup([`${attendance}.View`, `${attendance}.Add`], 'year');
+    const openRecorded = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Configure Absence recorded' }));
+      return within(await screen.findByRole('dialog', { name: 'Configure Rule' }));
+    };
+
+    let dialog = await openRecorded();
+    expect(await dialog.findByText('Absence updated is off for this scope. Enable it so guardians receive corrections.')).toBeVisible();
+    expect(dependencyReads.map((params) => Object.fromEntries(params))).toEqual([expect.objectContaining(scope)]);
+    fireEvent.click(dialog.getByRole('switch', { name: 'Enabled' }));
+    expect(dialog.getByRole('button', { name: 'Submit' })).toBeDisabled();
+    expect(writes).toEqual([]);
+    fireEvent.click(dialog.getByRole('button', { name: 'Configure Absence updated' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Discard/ }));
+
+    dialog = within(await screen.findByRole('dialog', { name: 'Configure Rule' }));
+    expect(dialog.getByText('Absence updated · GSEB / English')).toBeVisible();
+    await dialog.findByText('Published attendance template · en · Current medium');
+    fireEvent.click(dialog.getByRole('switch', { name: 'Enabled' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Configure Rule' })).not.toBeInTheDocument());
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Configure Absence recorded' })).toBeEnabled());
+    dialog = await openRecorded();
+    expect(await dialog.findByText('Absence updated is enabled for this scope.')).toBeVisible();
+    await dialog.findByText('Published attendance template · en · Current medium');
+    fireEvent.click(dialog.getByRole('switch', { name: 'Enabled' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Configure Rule' })).not.toBeInTheDocument());
+    expect(writes).toEqual([correctionKey, eventKey]);
+    expect(await within(screen.getByRole('row', { name: /Absence recorded/ })).findByText('Enabled')).toBeVisible();
+  });
+
+  it.each([
+    {
+      key: eventKey, label: 'Absence recorded', enabled: false,
+      requiredEvent: correctionKey,
+      message: 'Enable Absence updated with a published template for each affected scope, then save Absence recorded again.',
+    },
+    {
+      key: correctionKey, label: 'Absence updated', enabled: true,
+      requiredEvent: correctionKey,
+      message: 'Disable Absence recorded for each affected scope before turning off Absence updated.',
+    },
+    {
+      key: eventKey, label: 'Absence recorded', enabled: false,
+      requiredEvent: undefined,
+      message: 'One or more business rules were violated.',
+    },
+  ])('shows the save failure for $label when RequiredEventKey is $requiredEvent', async ({
+    key, label, enabled, requiredEvent, message,
+  }) => {
+    const scope = { academicYearId: 'year', boardId: 'gseb', mediumId: 'english' };
+    const effectiveRule = {
+      id: 'rule', eventKey: key, scope, enabled, revision: 1, concurrencyStamp: 'stamp',
+      configuration: { channels: [3], templateIds: ['template-a'], fallbackLanguage: 'en' },
+    };
+    mswServer.use(
+      http.get('*/api/student/notifications/rules', ({ request }) => {
+        const isDependencyLookup = new URL(request.url).searchParams.get('eventKey') === correctionKey;
+        const item = isDependencyLookup ? {
+          eventKey: correctionKey, requestedScope: scope, isInherited: true,
+          effectiveRule: { ...effectiveRule, eventKey: correctionKey, scope: {}, enabled: true },
+        } : { eventKey: key, requestedScope: scope, effectiveRule, isInherited: false };
+        return HttpResponse.json({ totalCount: 1, items: [item] });
+      }),
+      http.get('*/api/student/notifications/templates/options', () => HttpResponse.json({
+        totalCount: 1,
+        items: [{
+          templateId: 'template-a', revisionId: 'revision-a', templateName: 'Attendance notice',
+          recipientKind: 'Guardian', channel: 3, languageCode: 'en', academicMediumId: 'english',
+        }],
+      })),
+      http.put(`*/api/student/notifications/rules/${key}`, () => HttpResponse.json({
+        title: 'Business rule violated',
+        detail: 'One or more business rules were violated.',
+        errorCode: 'Communication:Notification:RuleConfigurationInvalid',
+        data: { RequiredEventKey: requiredEvent },
+      }, { status: 400 }))
+    );
+    setup([`${attendance}.View`, `${attendance}.Add`]);
+    fireEvent.click(await screen.findByRole('button', { name: `Configure ${label}` }));
+    const dialog = screen.getByRole('dialog', { name: 'Configure Rule' });
+    await within(dialog).findByText('Attendance notice · en · Current medium');
+    if (key === eventKey) await within(dialog).findByText('Absence updated is enabled for this scope through inheritance.');
+    const enabledSwitch = within(dialog).getByRole('switch', { name: 'Enabled' });
+    fireEvent.click(enabledSwitch);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Submit' }));
+
+    expect(await within(dialog).findByText(message)).toBeVisible();
+    expect(enabledSwitch).toHaveProperty('checked', !enabled);
+    expect(within(dialog).getByText('Attendance notice · en · Current medium')).toBeVisible();
   });
 
   it('enables the unsubmitted register reminder for assigned teachers with an in-app template', async () => {
@@ -438,6 +618,55 @@ describe('Student Attendance notification workspace', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(within(dialog).getByText('Draft · Version 1')).toBeVisible());
     expect(writes).toEqual([message, { ...message, templateName: name }]);
+  });
+
+  it('creates a new template using the event and scope selected in the dialog', async () => {
+    const writes: unknown[] = [];
+    const division = { id: 'division', name: 'A' };
+    const standard = { id: 'class', name: 'Class 1', divisions: [division] };
+    const stage = { id: 'stage', name: 'Primary', standards: [standard] };
+    const medium = { id: 'medium', name: 'English', educationMediumStages: [stage] };
+    const board = { id: 'board', name: 'Board A', educationMediums: [medium] };
+    location.search = `view=templates&templateEvent=${eventKey}&templateScope=school`;
+    mswServer.use(
+      http.get('*/api/app/education-board/hierarchy', () => HttpResponse.json({ items: [board] })),
+      http.get('*/api/app/user-scope/user-scope-hierarchy', () => HttpResponse.json({
+        userId: 'staff-user', isAdmin: true, accessibleHierarchy: [{
+          academicYearId: 'year', hasFullBoardAccess: true, boards: [],
+        }],
+      })),
+      http.get('*/api/student/notifications/templates', () => HttpResponse.json({ totalCount: 0, items: [] })),
+      http.post('*/api/student/notifications/templates', async ({ request }) => {
+        const command = await request.json();
+        writes.push(command);
+        return HttpResponse.json({
+          templateId: 'new-context-template', revisionId: 'new-context-revision', revision: 1,
+          eventKey: digestEventKey, recipientKind: 'AssignedTeacher', channel: 3, languageCode: 'en',
+          academicMediumId: 'medium', templateName: 'Scoped digest', subject: 'Weekly summary',
+          body: 'Students: {{student_count}}', isCurrent: true, isPublished: false, isRetired: false,
+        });
+      })
+    );
+    setup([`${attendance}.View`, `${attendance}.Add`], 'year');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'New template' }));
+    const dialog = screen.getByRole('dialog', { name: 'New Notification Template' });
+    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Notification event' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Low attendance digest' }));
+    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Template scope' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Board A / English' }));
+    expect(within(dialog).getByText('Class teacher')).toBeVisible();
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Template name' }), { target: { value: 'Scoped digest' } });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Subject' }), { target: { value: 'Weekly summary' } });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Message' }), { target: { value: 'Students: {{student_count}}' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save draft' }));
+
+    await waitFor(() => expect(writes).toEqual([{
+      templateName: 'Scoped digest', languageCode: 'en', subject: 'Weekly summary',
+      body: 'Students: {{student_count}}', eventKey: digestEventKey, academicMediumId: 'medium',
+      channel: 3, recipientKind: 'AssignedTeacher',
+    }]));
+    expect(within(dialog).getByText('Low attendance digest · Board A / English')).toBeVisible();
   });
 
   it.each([

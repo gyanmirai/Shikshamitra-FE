@@ -29,6 +29,7 @@ const catalogue = [
   ...actions('Birthdays.OfficeScope', ['View']),
   ...actions('StudentICard'),
   ...actions('Certificates'),
+  ...actions('CertificateTemplates', ['View', 'Add']),
   ...actions('Reports'),
   ...actions('Settings'),
   ...actions('Overrides', ['View', 'Add']),

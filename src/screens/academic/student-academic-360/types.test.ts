@@ -2,9 +2,9 @@ import { it, expect, describe } from 'vitest';
 
 import { getStudentId } from './types';
 import {
+  getParsedExamDetails,
   getExamStatusCategory,
   isExamGradingCompleted,
-  getParsedExamDetails,
 } from './components/ExamsResultsDashboardCard';
 
 describe('getStudentId', () => {

@@ -218,12 +218,17 @@ export const TableHeader = React.memo(
                         {column.label} {column?.renderColumn?.(column)}
                       </Box>
                     )}
+                    {column.headerAction}
                     {column.isFilter && (
                       <Box position="relative" display="flex" alignItems="center" flexShrink={0}>
                         <IconButton
                           size="small"
                           aria-label={`Filter ${typeof column.label === 'string' ? column.label : column.id}`}
-                          onClick={(event) => onColumnFilterClick(event, column)}
+                          onClick={(event) =>
+                            column.onFilterClick
+                              ? column.onFilterClick(event)
+                              : onColumnFilterClick(event, column)
+                          }
                           sx={{ p: 0.5 }}
                         >
                           <Iconify

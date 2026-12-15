@@ -5,21 +5,21 @@ import type { RootState } from 'src/redux/store';
 import type { AcademicInsightMetric } from 'src/screens/academic/components/academic-insights';
 
 import { LoadingButton } from '@mui/lab';
+import { useSelector } from 'react-redux';
 import { Box, Button } from '@mui/material';
 import { Label } from 'src/components/label';
 import React, { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
-import { useSelector, useDispatch } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { AcademicArchiveDialog } from 'src/screens/academic/components/AcademicArchiveDialog';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { academicPermissions } from 'src/constants/academic-menu';
 import { useConfirmWithUndo } from 'src/hooks/useConfirmWithUndo';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { AcademicInsights } from 'src/screens/academic/components/academic-insights';
 import examTypeTableData from 'src/json/academic/examination/examTypeTableData.json';
@@ -33,6 +33,7 @@ import {
 } from 'src/redux/academicAPI/ExaminationApi/examSetting/exam-type-api';
 
 import ExamTypeForm from './examTypeForm';
+import { useExaminationDiscardGuard } from '../../../use-examination-discard-guard';
 
 import type { IExamType } from '../type';
 
@@ -71,9 +72,11 @@ const ExamTypeSettings = () => {
   );
 
   const {
-    data: examTypeData,
+    currentData: examTypeData,
     isLoading,
     isFetching,
+    isError,
+    error: listError,
     refetch: refetchExamTypes,
   } = useQueryAndMutation({
     type: 'query',
@@ -82,6 +85,7 @@ const ExamTypeSettings = () => {
     options: {
       skip: !(currentMedium as Medium)?.id,
     },
+    popupConfig: { error: false },
   });
   const [deleteExamType, { isLoading: isDeleteLoading }] = useQueryAndMutation({
     type: 'mutation',
@@ -101,11 +105,16 @@ const ExamTypeSettings = () => {
   const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
   const { confirmWithUndo } = useConfirmWithUndo();
   // Redux dispatch function for dispatching actions.
-  const dispatch = useDispatch();
   // State for tracking whether the form is in edit mode.
   const [isEdit, setIsEdit] = useState(false);
   // State for storing the currently selected exam type for editing or other actions.
   const [selectedExamType, setSelectedExamType] = useState<IExamType | null>(null);
+  const [formState, setFormState] = useState({ dirty: false, busy: false });
+  const discardGuard = useExaminationDiscardGuard(
+    addExamTypeDialog.value && formState.dirty,
+    'Your unsaved changes to this exam type will be lost.',
+    addExamTypeDialog.value && formState.busy
+  );
 
   // Statistics calculations
   const examTypeList = useMemo(() => examTypeData?.items || [], [examTypeData?.items]);
@@ -164,24 +173,21 @@ const ExamTypeSettings = () => {
     setSelectedExamType(null);
   };
 
-  // Function to handle closing of the dialog
-  const handleClose = (e?: any, isSubmit?: boolean) => {
-    const resetState = () => {
-      setTimeout(() => {
-        dispatch(setIsChanges(false));
-        setIsEdit(false);
-        setSelectedExamType(null);
-      }, 200); // Adjust this delay based on your dialog's closing animation
+  const handleClose = (_event?: unknown, submitted = false) => {
+    const close = () => {
+      addExamTypeDialog.onFalse();
+      setFormState({ dirty: false, busy: false });
+      setIsEdit(false);
+      setSelectedExamType(null);
     };
-
-    addExamTypeDialog.onFalse();
-    resetState();
+    if (submitted) close();
+    else discardGuard.requestNavigation(close);
   };
 
   return (
-    <Box height="100%" minHeight={0} display="flex" flexDirection="column">
+    <Box height="100%" minWidth={0} minHeight={0} display="flex" flexDirection="column">
       <CustomBreadcrumbs
-        heading="Exam Types "
+        heading="Exam Types"
         description="Manage the different types of exams conducted in your institution. Add, edit, or delete exam types as needed."
         links={[
           { name: 'Academics', href: '/academic/dashboard' },
@@ -205,13 +211,14 @@ const ExamTypeSettings = () => {
             </Button>
             {canAdd && (
               <Button
-                sx={{ width: '160px' }}
+                aria-label="Add exam type"
+                disabled={!currentMedium?.id}
                 startIcon={<Iconify icon="mdi:plus" />}
                 onClick={addExamTypeDialog.onTrue}
                 variant="contained"
                 size="small"
               >
-                Exam Types
+                Exam type
               </Button>
             )}
           </Box>
@@ -221,27 +228,19 @@ const ExamTypeSettings = () => {
       <CustomizableTable
         tableTitle="Exam Types"
         tableId="examTypeTable"
-        isLoading={isLoading || isFetching}
+        isLoading={!isError && (isLoading || isFetching) && !examTypeData}
+        isRefreshing={Boolean(examTypeData) && isFetching && !isError}
+        error={listError}
+        onRetry={refetchExamTypes}
         noDataText={
-          <>
-            No Exam Type Data Found{' '}
-            <Box
-              onClick={() => {
-                addExamTypeDialog.onTrue();
-              }}
-              color="primary.main"
-              fontWeight={600}
-              sx={{
-                '&:hover': {
-                  cursor: 'pointer',
-                  color: 'primary.main',
-                  textDecoration: 'underline',
-                },
-              }}
-            >
-              Create Exam Type
-            </Box>
-          </>
+          currentMedium?.id ? 'No exam types found' : 'Select an academic context to view exam types'
+        }
+        emptyAction={
+          canAdd && currentMedium?.id ? (
+            <Button size="small" variant="contained" onClick={addExamTypeDialog.onTrue}>
+              Add exam type
+            </Button>
+          ) : undefined
         }
         columns={[
           {
@@ -427,12 +426,10 @@ const ExamTypeSettings = () => {
         title={selectedExamType ? 'Update Exam Type' : 'Add Exam Type'}
         titleInfo="Set the exam type, category, marks, and grading defaults."
         open={addExamTypeDialog.value}
-        handleClose={() => {
-          addExamTypeDialog.onFalse();
-          setTimeout(() => {
-            setSelectedExamType(null);
-          }, 200); // Adjust the delay if needed to match the dialog's close animation
-        }}
+        handleClose={() => handleClose()}
+        guardUnsavedChanges={false}
+        disableClose={formState.busy}
+        hasForm={false}
       >
         <ExamTypeForm
           isEdit={isEdit}
@@ -440,8 +437,10 @@ const ExamTypeSettings = () => {
           onClose={handleClose}
           onSubmit={handleSubmit}
           existingNames={existingNames}
+          onStateChange={setFormState}
         />
       </CustomDialog>
+      {discardGuard.confirmation}
 
       <ConfirmDialog
         open={confirmDeleteDialog.value}
@@ -452,7 +451,7 @@ const ExamTypeSettings = () => {
             setSelectedExamType(null);
           }, 200);
         }}
-        title="Delete"
+        title="Delete Exam Type?"
         content={
           <>
             Are you sure you want to delete exam type{' '}
@@ -504,45 +503,35 @@ const ExamTypeSettings = () => {
         }
       />
 
-      <ConfirmDialog
+      <AcademicArchiveDialog
         open={archiveDialog.value}
-        disableBackdropClick
         onClose={() => {
           archiveDialog.onFalse();
           setSelectedExamType(null);
         }}
         title="Archive Exam Type"
+        titleInfo="Archived exam types are unavailable for future exams. Existing records remain unchanged."
         content={
           <>
-            Archive <strong>&quot;{selectedExamType?.examType}&quot;</strong>? It will not be
-            available for future exams, but old records will remain unchanged.
+            Archive <strong>{selectedExamType?.examType}</strong>?
           </>
         }
-        action={
-          <LoadingButton
-            loading={isArchiveLoading}
-            variant="contained"
-            color="warning"
-            size="small"
-            onClick={async () => {
-              try {
-                await archiveExamType({
-                  academicMediumId: (currentMedium as any).id,
-                  id: (selectedExamType as any).id,
-                }).unwrap();
-                shikshaMitraToast.success({ message: 'Exam type archived successfully.' });
-              } catch (error: any) {
-                shikshaMitraToast.error({
-                  message: error?.data?.message || 'Failed to archive exam type.',
-                });
-              }
-              archiveDialog.onFalse();
-              setSelectedExamType(null);
-            }}
-          >
-            Archive
-          </LoadingButton>
-        }
+        loading={isArchiveLoading}
+        onConfirm={async () => {
+          try {
+            await archiveExamType({
+              academicMediumId: (currentMedium as any).id,
+              id: (selectedExamType as any).id,
+            }).unwrap();
+            shikshaMitraToast.success({ message: 'Exam type archived successfully.' });
+          } catch (error: any) {
+            shikshaMitraToast.error({
+              message: error?.data?.message || 'Failed to archive exam type.',
+            });
+          }
+          archiveDialog.onFalse();
+          setSelectedExamType(null);
+        }}
       />
     </Box>
   );

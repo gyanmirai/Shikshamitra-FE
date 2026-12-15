@@ -1,15 +1,37 @@
+import { useState, useEffect } from 'react';
 import { emptyStatutoryProfile } from 'src/redux/hr/statutory-profile-api';
 
 export { hasStatutoryNumber, emptyStatutoryProfile } from 'src/redux/hr/statutory-profile-api';
 export {
   useRouter,
   useGetPFQuery,
+  useGetPFRuleQuery,
   effectiveEsiPolicyVersion,
   useGetEsiPolicyOptionsQuery,
   useGetActiveSalaryTemplatesQuery,
   useCalculateSalaryTemplateMutation,
   useGetEmployeeActivationReadinessQuery,
 } from '../onboarding-salary-harness/mock-hooks';
+
+const schoolPfManagement = { isHandledExternally: false };
+export function useGetSchoolPfManagementQuery() {
+  const [isError, setError] = useState(false);
+
+  useEffect(() => {
+    const fail = () => setError(true);
+    window.addEventListener('fixture:school-pf-error', fail);
+    return () => window.removeEventListener('fixture:school-pf-error', fail);
+  }, []);
+
+  return {
+    currentData: isError ? undefined : schoolPfManagement,
+    isError,
+    refetch: () => {
+      setError(false);
+      return { unwrap: async () => schoolPfManagement };
+    },
+  };
+}
 
 const profile = {
   employeeId: 'synthetic-staff',
@@ -106,6 +128,7 @@ const salaryTemplate = {
     defaultSalaryBasis: 'EMPLOYER_COST',
     defaultProtectionPolicy: 'PROTECT_EMPLOYER_COST',
     defaultPfApplicable: false,
+    defaultPfRuleId: 'pf',
     defaultEsiManagementMode: 'EXTERNAL',
     defaultEsiExternalReason: 'Synthetic external ESIC',
     rules: [
@@ -115,7 +138,7 @@ const salaryTemplate = {
         lineKind: 'EARNING',
         semanticType: 'BASIC',
         formulaType: 'PERCENTAGE_OF_GROSS',
-        value: 40,
+        value: 80,
         displayOrder: 0,
       },
       {
@@ -127,6 +150,24 @@ const salaryTemplate = {
         value: null,
         displayOrder: 1,
       },
+      {
+        code: 'EMPLOYEE_PF',
+        componentId: 'staff-pf',
+        lineKind: 'DEDUCTION',
+        semanticType: 'EMPLOYEE_PROVIDENT_FUND',
+        formulaType: 'EMPLOYEE_PROVIDENT_FUND',
+        value: null,
+        displayOrder: 2,
+      },
+      {
+        code: 'PROFESSIONAL_TAX',
+        componentId: 'professional-tax',
+        lineKind: 'DEDUCTION',
+        semanticType: 'PROFESSIONAL_TAX',
+        formulaType: 'PROFESSIONAL_TAX',
+        value: null,
+        displayOrder: 3,
+      },
     ],
   },
 };
@@ -134,6 +175,8 @@ const catalog = {
   items: [
     { componentId: 'basic', name: 'Basic', lineKind: 'EARNING' },
     { componentId: 'allowance', name: 'Other allowances', lineKind: 'EARNING' },
+    { componentId: 'staff-pf', name: 'Staff Provident Fund', lineKind: 'DEDUCTION' },
+    { componentId: 'professional-tax', name: 'Professional Tax', lineKind: 'DEDUCTION' },
   ],
 };
 export const useGetSalaryTemplateQuery = () => ({
@@ -150,27 +193,105 @@ export const useCreateSalaryTemplateMutation = () => [
   {},
 ];
 export const useUpdateSalaryTemplateMutation = useCreateSalaryTemplateMutation;
+function templatePreview(input: {
+  monthlyAmount: number;
+  salaryBasis: 'GROSS' | 'EMPLOYER_COST';
+  pfApplicable: boolean;
+  pfRuleId?: string | null;
+}) {
+  const applyPf = input.pfApplicable && ['pf', 'pf-page-two'].includes(input.pfRuleId ?? '');
+  const estimatedGross = input.monthlyAmount / 1.096;
+  const grossSalary =
+    input.salaryBasis === 'EMPLOYER_COST' && applyPf
+      ? input.monthlyAmount - Math.round(Math.min(estimatedGross * 0.8, 15000) * 0.12)
+      : input.monthlyAmount;
+  const basic = grossSalary * 0.8;
+  const pfBasis = Math.min(basic, 15000);
+  const pf = applyPf ? Math.round(pfBasis * 0.12) : 0;
+  const tax = grossSalary > 12000 ? 200 : 0;
+  const pfDetail = {
+    basisAmount: pfBasis,
+    basisName: 'basic salary',
+    ratePercent: 12,
+    wageCeilingApplied: basic > pfBasis ? pfBasis : null,
+    treatment: 'NEAREST_RUPEE',
+  };
+
+  return {
+    quotedMonthlyAmount: input.monthlyAmount,
+    grossSalary,
+    totalDeductions: pf + tax,
+    netSalary: grossSalary - pf - tax,
+    employerCost: grossSalary + pf,
+    employerContributionTotal: pf,
+    pfRuleId: pf ? input.pfRuleId : null,
+    pfRuleVersion: pf ? 1 : null,
+    earnings: [
+      {
+        code: 'BASIC',
+        name: 'Basic Salary',
+        formulaType: 'PERCENTAGE_OF_GROSS',
+        amount: basic,
+        calculationDetail: { basisAmount: grossSalary, basisName: 'gross salary', ratePercent: 80 },
+      },
+      {
+        code: 'ALLOWANCE',
+        name: 'Other Allowances',
+        formulaType: 'REMAINDER_OF_GROSS',
+        amount: grossSalary - basic,
+        calculationDetail: { basisAmount: grossSalary, treatment: 'GROSS_REMAINDER' },
+      },
+    ],
+    deductions: [
+      ...(pf
+        ? [
+            {
+              code: 'EMPLOYEE_PF',
+              name: 'Staff Provident Fund',
+              formulaType: 'EMPLOYEE_PROVIDENT_FUND',
+              amount: pf,
+              calculationDetail: pfDetail,
+            },
+          ]
+        : []),
+      {
+        code: 'PROFESSIONAL_TAX',
+        name: 'Professional Tax',
+        formulaType: 'PROFESSIONAL_TAX',
+        amount: tax,
+        calculationDetail: {
+          basisAmount: grossSalary,
+          slabFrom: tax ? 12000.01 : 0,
+          slabTo: tax ? null : 12000,
+        },
+      },
+    ],
+    employerContributions: pf
+      ? [
+          {
+            code: 'EMPLOYER_PF',
+            name: 'Employer Provident Fund',
+            formulaType: 'EMPLOYEE_PROVIDENT_FUND',
+            amount: pf,
+            calculationDetail: pfDetail,
+          },
+        ]
+      : [],
+    statutorySummary: [],
+    warnings: [],
+    targetResult: { isExact: true, difference: 0 },
+    employeeStateInsurance: { managementMode: 'EXTERNAL', canCalculate: true, issueCodes: [] },
+  };
+}
+
 export const usePreviewSalaryTemplateMutation = () => [
-  (input: { monthlyAmount: number }) => ({
+  (input: Parameters<typeof templatePreview>[0]) => ({
     requestId: 'synthetic-preview',
     unwrap: async () => ({
       isSample: true,
       previewToken: 'synthetic-proof',
       expiresAt: new Date(Date.now() + 1800000).toISOString(),
-      calculation: {
-        grossSalary: input.monthlyAmount,
-        totalDeductions: 0,
-        netSalary: input.monthlyAmount,
-        employerCost: input.monthlyAmount,
-        employerContributionTotal: 0,
-        earnings: [],
-        deductions: [],
-        employerContributions: [],
-        statutorySummary: [],
-        warnings: [],
-        targetResult: { isExact: true, difference: 0 },
-        employeeStateInsurance: { managementMode: 'EXTERNAL', canCalculate: true, issueCodes: [] },
-      },
+      calculation: templatePreview(input),
     }),
   }),
   {},

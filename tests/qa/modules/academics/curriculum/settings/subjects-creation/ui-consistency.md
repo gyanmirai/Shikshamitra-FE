@@ -390,7 +390,7 @@ The table image is 1172 x 648 pixels; this is an image dimension, not an asserte
 
 **Evidence:** Record viewport, theme, keyboard/touch mode, actual observation, and a sanitized screenshot or measurement. Use Consistent, Inconsistent, or Unverified after execution.
 
-## QA-ACM-SUB-UI-020: Usage sections, restrictions, and dependency links
+## QA-ACM-SUB-UI-020: Usage sections and dependency links
 
 **Priority:** P1 | **Status:** Not run | **Consistency verdict:** Pending execution | **Basis:** S5; U3
 
@@ -398,13 +398,16 @@ The table image is 1172 x 648 pixels; this is an image dimension, not an asserte
 
 **Procedure**
 
-1. Inspect metric groups, allocated classes, mapped groups, safety message, and links.
-2. Compare heading hierarchy and help across sections; try keyboard link navigation.
+1. Inspect Dependencies & Usage and the Related Records card.
+2. Expand Allocated Classes and Elective Groups with the keyboard. Verify that each row toggles independently and the dependency shortcuts stay visible.
+3. Follow one available shortcut and check its destination.
 
 **Required result**
 
 - Section titles follow Title Case/shared typography with semantic icons and accessible info.
-- Counts and restrictions describe actual records, and details do not omit meaningful saved identity context.
+- Counts reflect actual records. Subject identity and status appear in the header.
+- Related Records shows short previews and opens the full lists on demand. The card appears only when linked records or shortcuts are available.
+- The separate restrictions card is absent for both used and unused subjects.
 - Links clearly name their destination and respect normal route access; an unavailable dependency is not a dead enabled action.
 
 **Evidence:** Record viewport, theme, keyboard/touch mode, actual observation, and a sanitized screenshot or measurement. Use Consistent, Inconsistent, or Unverified after execution.
@@ -457,12 +460,13 @@ The table image is 1172 x 648 pixels; this is an image dimension, not an asserte
 **Procedure**
 
 1. Inspect title, leading meaning icon, named record, consequence, reason, and buttons.
-2. Cancel, then confirm one disposable operation.
+2. Open the Archive Subject info icon to read the consequence.
+3. Cancel, then confirm one disposable operation.
 
 **Required result**
 
 - Delete decision names the subject and outcome Delete rather than a generic Yes; safe Cancel comes first.
-- Archive names the consequence of future allocations versus retained history; reason requirement matches the real contract.
+- The Archive Subject info icon explains how archiving affects future allocations and existing records. The reason field follows the existing archive rules.
 - Actions use shared compact icons/spacing/semantic treatment and cannot submit an underlying form accidentally.
 
 **Evidence:** Record viewport, theme, keyboard/touch mode, actual observation, and a sanitized screenshot or measurement. Use Consistent, Inconsistent, or Unverified after execution.

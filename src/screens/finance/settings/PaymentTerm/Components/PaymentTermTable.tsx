@@ -23,10 +23,10 @@ export type PaymentTermDisplayStatus = PaymentTermListItem['status'];
 export const getPaymentTermDisplayStatus = (term: PaymentTermListItem): PaymentTermDisplayStatus =>
   term.status;
 
-const getDeleteDisabledReason = (term: PaymentTermListItem) => {
+export const getDeleteDisabledReason = (term: PaymentTermListItem) => {
   if (term.isDefault) return BOARD_DEFAULT_REPLACEMENT_MESSAGE;
   if (term.status !== 'Draft') return 'Only draft payment terms can be deleted.';
-  if (term.referencedStructureCount > 0) return 'This payment term is used by a fee structure.';
+  if (term.referencedStructureCount > 0) return 'Replace or remove this payment term in Fee Structure before deleting it. Retain saved student schedules.';
   return undefined;
 };
 
@@ -206,7 +206,7 @@ const PaymentTermTable: React.FC<IPaymentTermTableProps> = ({
                       id: 'archive',
                       label: 'Archive',
                       icon: 'mdi:archive-outline',
-                      disabled: term.isDefault || actionLoading,
+                      disabled: actionLoading,
                       tooltip: term.isDefault ? BOARD_DEFAULT_REPLACEMENT_MESSAGE : undefined,
                       onClick: () => onArchive(term),
                     },
@@ -230,7 +230,7 @@ const PaymentTermTable: React.FC<IPaymentTermTableProps> = ({
                       label: 'Delete',
                       icon: 'solar:trash-bin-trash-bold',
                       color: 'error.main',
-                      disabled: Boolean(deleteTooltip) || actionLoading,
+                      disabled: actionLoading,
                       tooltip: deleteTooltip,
                       onClick: () => onDelete(term),
                     },

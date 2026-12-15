@@ -3,12 +3,12 @@
 import type { RootState } from 'src/redux/store';
 
 import { useSelector } from 'react-redux';
-import { useRouter } from 'next/navigation';
 import { varAlpha } from 'src/theme/styles';
 import { alpha } from '@mui/material/styles';
 import CustomSelect from 'src/components/custom-select';
 import SubmitButton from 'src/components/submit-button';
 import { shikshaMitraToast } from 'src/components/toast';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { academicPermissions } from 'src/constants/academic-menu';
@@ -100,7 +100,7 @@ export default function SeatingAllocationPage({
   onDirtyStateChange,
 }: Props) {
   const router = useRouter();
-  const { currentMedium } = useSelector((state: RootState) => state.globalState);
+  const searchParams = useSearchParams();
   const { permissions } = useSelector((state: RootState) => state.auth);
   const canAutoAllocate = hasGrantedPermission(
     permissions,
@@ -111,14 +111,13 @@ export default function SeatingAllocationPage({
     `${academicPermissions.examination.seatAllocation}.Print`
   );
 
-  const [standardId, setStandardId] = useState(initialStandardId ?? '');
-  const [division, setDivision] = useState('');
+  const [division, setDivision] = useState(searchParams.get('divisionId') ?? '');
   const [activeRoomId, setActiveRoomId] = useState('');
   const roomNameByIdRef = useRef(new Map<string, string>());
 
   const [multiSelectedIds, setMultiSelectedIds] = useState<Set<string>>(new Set());
   const [rulesOpen, setRulesOpen] = useState(false);
-  const [selectedPlanId, setSelectedPlanId] = useState('');
+  const [selectedPlanId, setSelectedPlanId] = useState(searchParams.get('seatingPlanId') ?? '');
   const [scopeDialogOpen, setScopeDialogOpen] = useState(false);
   const [scopeName, setScopeName] = useState('');
   const [scopeSubjectIds, setScopeSubjectIds] = useState<string[]>([]);
@@ -133,16 +132,6 @@ export default function SeatingAllocationPage({
     () => typeof window !== 'undefined' && window.localStorage.getItem(scopeModeStorageKey) !== null
   );
 
-  useEffect(() => {
-    if (initialStandardId) {
-      setStandardId(initialStandardId);
-      return;
-    }
-    const allClasses =
-      currentMedium?.educationMediumStages?.flatMap((stage: any) => stage.standards || []) || [];
-    if (!standardId) setStandardId(allClasses[0]?.id || '');
-  }, [currentMedium, initialStandardId, standardId]);
-
   // ── Queries via useQueryAndMutation (skill § 4.1) ───────────────────────
   const {
     data: divisionsData,
@@ -151,8 +140,8 @@ export default function SeatingAllocationPage({
   } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetExamDivisionsQuery,
-    params: { examId, standardId },
-    options: { skip: !examId || !standardId },
+    params: { examId, standardId: initialStandardId },
+    options: { skip: !examId },
   });
 
   const {

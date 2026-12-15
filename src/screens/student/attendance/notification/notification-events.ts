@@ -1,19 +1,22 @@
 import { studentPaths } from 'src/constants/student-menu';
 import { studentLifecycleNotifications } from 'src/constants/student-lifecycle-notifications';
 
+export const absenceRecordedEvent = 'Student.Attendance.AbsenceRecorded';
+export const absenceUpdatedEvent = 'Student.Attendance.AbsenceUpdated';
+
 const fixedStaffRuleTiming = {
   timing: { delayMinutes: 0, reminderSchoolDaysBefore: 0 },
   quietHours: { enabled: false },
 };
 
 const events = {
-  'Student.Attendance.AbsenceRecorded': {
+  [absenceRecordedEvent]: {
     label: 'Absence recorded', sourceType: 'Student.Attendance', recipient: 'Primary guardian',
     category: 'Attendance',
     templateRecipientKind: 'Guardian',
     recipientDetails: 'The primary guardian receives the absence notice.',
   },
-  'Student.Attendance.AbsenceUpdated': {
+  [absenceUpdatedEvent]: {
     label: 'Absence updated', sourceType: 'Student.Attendance', recipient: 'Guardian notified of the absence',
     category: 'Attendance',
     templateRecipientKind: 'Guardian',

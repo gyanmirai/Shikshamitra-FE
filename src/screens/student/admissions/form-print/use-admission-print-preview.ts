@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect } from 'react';
+import { printPdf } from 'src/components/preview-document/print-pdf';
 
 import { renderAdmissionPrintPdf } from './admission-print-render';
 
@@ -64,7 +65,12 @@ export function useAdmissionPrintPreview(
   }, [request, enabled, revision, debounceMs, previewContext]);
   const retain = previewContext !== undefined && result?.context === previewContext;
   useEffect(() => {
-    if (!result || retain || (enabled && result.request === request && result.context === previewContext)) return;
+    if (
+      !result ||
+      retain ||
+      (enabled && result.request === request && result.context === previewContext)
+    )
+      return;
     if (result.url === activeUrl.current) {
       URL.revokeObjectURL(result.url);
       activeUrl.current = null;
@@ -105,20 +111,5 @@ export function downloadAdmissionForm(url: string, name: string) {
 }
 
 export function printAdmissionForm(url: string) {
-  const frame = document.createElement('iframe');
-  frame.title = 'Registration form print document';
-  frame.style.cssText = 'position:fixed;width:1px;height:1px;left:-10000px;border:0';
-  frame.onload = () => {
-    frame.contentWindow?.focus();
-    frame.contentWindow?.print();
-  };
-  frame.src = url;
-  document.body.appendChild(frame);
-  const cleanup = () => {
-    frame.remove();
-    window.removeEventListener('afterprint', cleanup);
-  };
-  window.addEventListener('afterprint', cleanup, { once: true });
-  // Browser PDF viewers do not consistently propagate afterprint to the parent.
-  window.setTimeout(cleanup, 300_000);
+  printPdf(url, 'Registration form print document');
 }

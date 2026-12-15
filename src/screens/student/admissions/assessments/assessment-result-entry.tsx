@@ -17,12 +17,14 @@ export function AssessmentResultEntry({
   disabled,
   formId,
   inlineSave = false,
+  showProfileName,
 }: {
   assessment: ManagedApplicationAssessment;
   quick: ReturnType<typeof useAssessmentQuickActions>;
   disabled: boolean;
   formId: string;
   inlineSave?: boolean;
+  showProfileName?: boolean;
 }) {
   const { formik } = quick;
   if (assessment.policy.scoringMode === 'subjects' && !quick.profile)
@@ -46,6 +48,7 @@ export function AssessmentResultEntry({
         <Stack spacing={1.5}>
           <AssessmentSubjectScoreFields
             profile={quick.profile}
+            showProfileName={showProfileName}
             values={formik.values.subjectScores ?? {}}
             errors={
               formik.errors.subjectScores || formik.submitCount > 0
@@ -59,18 +62,8 @@ export function AssessmentResultEntry({
             disabled={disabled || quick.busy || !quick.canRecordResult}
             onChange={quick.changeSubject}
           />
-          <Stack direction="row" spacing={1} justifyContent="flex-end" flexWrap="wrap" useFlexGap>
-            <LoadingButton
-              type="button"
-              size="small"
-              variant="outlined"
-              loading={quick.busy && !formik.isSubmitting}
-              disabled={disabled || quick.busy || !quick.canSaveDraft}
-              onClick={quick.saveDraft}
-            >
-              Save Draft
-            </LoadingButton>
-            {inlineSave && (
+          <Stack direction="row" justifyContent="flex-end">
+            {inlineSave ? (
               <LoadingButton
                 type="submit"
                 size="small"
@@ -79,6 +72,17 @@ export function AssessmentResultEntry({
                 disabled={disabled || quick.busy || !quick.canRecordResult}
               >
                 Submit Result
+              </LoadingButton>
+            ) : (
+              <LoadingButton
+                type="button"
+                size="small"
+                variant="outlined"
+                loading={quick.busy && !formik.isSubmitting}
+                disabled={disabled || quick.busy || !quick.canSaveDraft}
+                onClick={quick.saveDraft}
+              >
+                Save Draft
               </LoadingButton>
             )}
           </Stack>

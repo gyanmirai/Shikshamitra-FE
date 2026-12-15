@@ -1,49 +1,49 @@
+import type { LabelColor } from 'src/components/label';
 import type { StudentOnboardingStatus } from 'src/redux/student/onboarding/student-onboarding-types';
 
-import { onboardingStageMeta } from './student-onboarding-model';
-import { getStudentSetupStatusDisplayLabel } from './student-setup-summary';
+import { onboardingCaseStage, type OnboardingItemStatus } from './student-onboarding-model';
 
 export const studentSetupStatusOptions: Array<{
-  status: StudentOnboardingStatus;
+  value: string;
+  statuses: StudentOnboardingStatus[];
   label: string;
-  setupLabel: string;
+  color: LabelColor;
 }> = [
   {
-    status: 0,
-    label: onboardingStageMeta['to-prepare'].label,
-    setupLabel: getStudentSetupStatusDisplayLabel('to-prepare'),
+    value: '1',
+    statuses: [0, 1, 6],
+    label: 'Setup in progress',
+    color: 'info',
   },
   {
-    status: 1,
-    label: onboardingStageMeta['awaiting-approval'].label,
-    setupLabel: getStudentSetupStatusDisplayLabel('awaiting-approval'),
+    value: '3',
+    statuses: [3],
+    label: 'Needs attention',
+    color: 'error',
   },
   {
-    status: 2,
-    label: onboardingStageMeta['ready-to-activate'].label,
-    setupLabel: getStudentSetupStatusDisplayLabel('ready-to-activate'),
+    value: '2',
+    statuses: [2],
+    label: 'Ready to activate',
+    color: 'success',
   },
   {
-    status: 3,
-    label: onboardingStageMeta['action-required'].label,
-    setupLabel: getStudentSetupStatusDisplayLabel('action-required'),
-  },
-  {
-    status: 4,
-    label: onboardingStageMeta.completed.label,
-    setupLabel: getStudentSetupStatusDisplayLabel('completed'),
-  },
-  {
-    status: 5,
-    label: onboardingStageMeta.cancelled.label,
-    setupLabel: getStudentSetupStatusDisplayLabel('cancelled'),
-  },
-  {
-    status: 6,
-    label: onboardingStageMeta.provisioning.label,
-    setupLabel: getStudentSetupStatusDisplayLabel('provisioning'),
+    value: '4',
+    statuses: [4],
+    label: 'Setup complete',
+    color: 'success',
   },
 ];
+
+export const activeStudentSetupStatuses = studentSetupStatusOptions.flatMap(
+  ({ statuses }) => statuses
+);
+export const cancelledStudentSetupStatus = 5;
+
+export const getStudentSetupWorklistStatus = (status: OnboardingItemStatus) =>
+  studentSetupStatusOptions.find(({ statuses }) =>
+    statuses.some((value) => onboardingCaseStage[value] === status)
+  ) ?? { label: 'Cancelled', color: 'default' as const };
 
 export const studentSetupSortFields: Record<string, string> = {
   studentName: 'StudentName',
@@ -51,5 +51,5 @@ export const studentSetupSortFields: Record<string, string> = {
   divisionTask: 'Placement',
   rollNumberTask: 'RollNumber',
   ownerName: 'OwnerName',
-  statusLabel: 'Status',
+  statusLabel: 'SetupStatus',
 };

@@ -55,6 +55,12 @@ export type AdmissionFeeCollectionSummary = {
   structureName: string;
   structureRevision: number;
   totalAmount: number | null;
+  fullYearTotal?: number | null;
+  scheduledFeeAmount?: number | null;
+  concessionAmount?: number;
+  adjustmentCreditAmount?: number;
+  confirmedReceivedAmount?: number;
+  refundedAmount?: number;
   confirmedPaidAmount: number;
   pendingVerificationAmount: number;
   outstandingAmount: number | null;
@@ -67,10 +73,12 @@ export type AdmissionFeeCollectionSummary = {
     feeHeadName: string;
     totalAmount: number;
     paidAmount: number;
+    refundedAmount?: number;
     outstandingAmount: number;
     status: 'paid' | 'partial' | 'pending' | 'pendingVerification';
   }[];
   receipts: AdmissionCollectionReceipt[];
+  hasMoreReceipts?: boolean;
   variableFeeHeads?: AssignmentHead[];
   assignmentEditor?: {
     structure: AssignmentCandidate;

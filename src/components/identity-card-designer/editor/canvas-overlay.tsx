@@ -2,7 +2,7 @@ import { CanvasSelection } from './canvas-selection';
 
 import type { useCanvasGesture } from './use-canvas-gesture';
 import type { StudioController } from '../studio/use-card-studio';
-import type { IdentityCardLayout, IdentityCardElement } from '../types';
+import type { IdentityCardLayout, IdentityCardElement, IdentityCardTextFitIssue } from '../types';
 
 export function CanvasOverlay({
   gesture,
@@ -13,6 +13,7 @@ export function CanvasOverlay({
   guides,
   safeInsetMm,
   elements,
+  textFitIssues,
   controller,
 }: {
   gesture: ReturnType<typeof useCanvasGesture>;
@@ -23,8 +24,10 @@ export function CanvasOverlay({
   guides: boolean;
   safeInsetMm: number;
   elements: IdentityCardElement[];
+  textFitIssues?: IdentityCardTextFitIssue[];
   controller: StudioController;
 }) {
+  const issuesByElement = new Map(textFitIssues?.map((issue) => [issue.elementId, issue.message]));
   return (
     <svg
       ref={gesture.svgRef}
@@ -81,6 +84,7 @@ export function CanvasOverlay({
           element={element}
           scale={zoom}
           selected={controller.selectedIds.includes(element.id)}
+          error={issuesByElement.get(element.id)}
           onBegin={gesture.begin}
           onSelect={() => controller.setSelectedIds([element.id])}
         />

@@ -1,37 +1,77 @@
-import { Box, Stack, Skeleton } from '@mui/material';
-import { skeletonReducedMotionSx } from 'src/theme/styles/skeleton';
+'use client';
 
-export default function Loading() {
+import { usePathname } from 'next/navigation';
+import { studentPaths } from 'src/constants/student-menu';
+import { skeletonReducedMotionSx } from 'src/theme/styles/skeleton';
+import { Box, Paper, Stack, Table, Skeleton, TableRow, TableBody, TableCell, TableHead } from '@mui/material';
+import OnboardingConfigurationSkeleton from 'src/screens/student/onboarding/onboarding-configuration-skeleton';
+import { StudentDashboardSkeleton } from 'src/screens/student/dashboard/components/student-dashboard-skeleton';
+import { ApplicationWorkspaceSkeleton } from 'src/screens/student/admissions/application-detail/application-workspace-skeleton';
+
+function PageHeading({ width = 280 }: { width?: number }) {
+  return <Stack spacing={0.5} sx={{ mb: 1 }}><Skeleton variant="text" width={width} height={32} /><Skeleton variant="text" width="min(100%, 440px)" height={24} /></Stack>;
+}
+
+function TablePageSkeleton({ columns = 6, rows = 8, filters = true }: { columns?: number; rows?: number; filters?: boolean }) {
   return (
-    <Stack
-      spacing={1}
-      role="status"
-      aria-label="Loading Student workspace"
-      aria-busy
-      sx={skeletonReducedMotionSx}
-    >
-      <Skeleton width="min(100%, 280px)" height={40} />
-      <Skeleton variant="rounded" width="min(100%, 440px)" height={40} />
-      <Stack spacing={2} sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 2 }}>
-        {Array.from({ length: 6 }, (_, index) => (
-          <Box
-            key={index}
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: {
-                xs: 'repeat(2, minmax(0, 1fr))',
-                md: 'repeat(4, minmax(0, 1fr))',
-              },
-              gap: 2,
-            }}
-          >
-            <Skeleton width="90%" />
-            <Skeleton width="70%" />
-            <Skeleton width="80%" sx={{ display: { xs: 'none', md: 'block' } }} />
-            <Skeleton width="60%" sx={{ display: { xs: 'none', md: 'block' } }} />
-          </Box>
-        ))}
-      </Stack>
+    <Stack spacing={1} role="status" aria-label="Loading Student screen" aria-busy sx={{ minWidth: 0, ...skeletonReducedMotionSx }}>
+      <PageHeading />
+      {filters && <Paper variant="outlined" sx={{ p: 1 }}><Stack direction="row" spacing={1}><Skeleton variant="rounded" width={300} height={36} /><Skeleton variant="rounded" width={110} height={36} /><Skeleton variant="rounded" width={90} height={36} /></Stack></Paper>}
+      <Paper variant="outlined" sx={{ overflow: 'hidden', flex: 1 }}>
+        <Table size="small" aria-label="Student screen loading table">
+          <TableHead><TableRow>{Array.from({ length: columns }, (_, index) => <TableCell key={index}><Skeleton width={`${55 + (index % 3) * 12}%`} /></TableCell>)}</TableRow></TableHead>
+          <TableBody>{Array.from({ length: rows }, (_row, row) => <TableRow key={row}>{Array.from({ length: columns }, (_, column) => <TableCell key={column}><Skeleton width={`${60 + ((row + column) % 3) * 12}%`} /></TableCell>)}</TableRow>)}</TableBody>
+        </Table>
+      </Paper>
     </Stack>
   );
+}
+
+function FormPageSkeleton() {
+  return (
+    <Stack spacing={2} role="status" aria-label="Loading Student form" aria-busy sx={{ minWidth: 0, ...skeletonReducedMotionSx }}>
+      <PageHeading />
+      <Paper variant="outlined" sx={{ p: 2 }}>
+        <Skeleton variant="text" width={180} height={28} sx={{ mb: 1 }} />
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' }, gap: 2 }}>
+          {Array.from({ length: 8 }, (_, index) => <Skeleton key={index} variant="rounded" height={48} />)}
+        </Box>
+      </Paper>
+      <Paper variant="outlined" sx={{ p: 2 }}><Skeleton variant="text" width={150} height={28} /><Skeleton variant="rounded" height={120} /></Paper>
+    </Stack>
+  );
+}
+
+export default function Loading() {
+  const pathname = usePathname() ?? '/student';
+  const path = pathname.replace(/\/$/, '');
+
+  const { studentList, studentICard, certificates, reports } = studentPaths.records;
+
+  if (
+    path === '/student/records' ||
+    path.startsWith('/student/records/') ||
+    [studentList, studentICard, certificates, reports].includes(path)
+  ) {
+    return null;
+  }
+  if (path === '/student/dashboard' || path === '/student/overview') return <StudentDashboardSkeleton />;
+  if (path === '/student/onboarding' || path === '/student/onboarding/setup') {
+    return <OnboardingConfigurationSkeleton settings={false} embedded={false} />;
+  }
+  if (path === '/student/onboarding/settings' || path.startsWith('/student/onboarding/settings/')) {
+    return <OnboardingConfigurationSkeleton settings embedded={false} />;
+  }
+  if (path.startsWith('/student/admissions/applications/') || path.startsWith('/student/admissions/pipeline/applications/')) {
+    return <ApplicationWorkspaceSkeleton layout="cards" label="Loading Admission Workspace" />;
+  }
+  if (path.startsWith('/student/admissions/inquiries/') || path.startsWith('/student/admissions/applicants/')) return <ApplicationWorkspaceSkeleton layout="form" label="Loading Admission Details" />;
+  if (path.includes('/settings/') || path.endsWith('/setting') || path.endsWith('/settings')) return <FormPageSkeleton />;
+  if (path.startsWith('/student/admissions')) return <TablePageSkeleton columns={5} rows={7} filters />;
+  if (path.startsWith('/student/attendance/take-attendance')) return <TablePageSkeleton columns={7} rows={8} filters />;
+  if (path.startsWith('/student/attendance/')) return <TablePageSkeleton columns={5} rows={7} filters />;
+  if (path === '/student/student-sibling') return <TablePageSkeleton columns={5} rows={8} filters />;
+  if (path.startsWith('/student/upload-')) return <FormPageSkeleton />;
+
+  return <TablePageSkeleton columns={4} rows={6} filters={false} />;
 }

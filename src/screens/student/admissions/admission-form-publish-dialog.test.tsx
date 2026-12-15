@@ -37,7 +37,7 @@ describe('Admission form publish confirmation', () => {
     expect(
       screen.getByText(/Version 1 will become available for new admission offerings/)
     ).toBeVisible();
-    expect(screen.getByText(/Published versions cannot be edited/)).toBeVisible();
+    expect(screen.getByText(/Later edits will open in a draft for review/)).toBeVisible();
     fireEvent.click(publishButton);
     expect(callbacks.onPublish).toHaveBeenCalledOnce();
   });

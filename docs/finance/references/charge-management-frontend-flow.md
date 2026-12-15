@@ -3,7 +3,7 @@ module: finance
 domain: charge-management
 content_type: Reference
 status: active
-updated_on: 2026-11-30
+updated_on: 2026-12-01
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -23,6 +23,14 @@ Student eligibility and backend authorization remain enforced independently of t
 `ChargesManage.creation-scope.test.tsx` covers admin access with partial or empty student scope,
 restricted and unconfirmed access, and reapplying restrictions to an open form. The shared
 `useFinanceAcademicFilters.test.tsx` covers rejecting a tenant-wide flag from a previous year.
+
+Academic scope uses the shared searchable multi-select dropdowns for Class and Division.
+Division stays visible but disabled unless exactly one class is selected and accessible divisions
+are available. Changing the class selection clears divisions unless the same single class remains
+selected; an empty division selection includes all divisions. Removing classes or divisions while
+students are selected retains the existing confirmation, closing the option menu before it opens.
+`UpdateChargeForm.academic-selects.test.tsx` covers the dependent dropdown states, division resets,
+and preserving the current scope when a removal confirmation is cancelled.
 
 The inbox shows Pending, In Process, Completed and Rejected with server counts and status badges. Charge Category Add/Edit exposes Approval Required, defaulting to true for a new category. Categories requiring approval keep the existing pending/checker workflow and administrator exception. Categories not requiring approval use the server's existing approval side effects on creation; the form previews this automatic approval and requires confirmation. The request retains the approval requirement at creation so later category edits do not relabel its historical behavior. Detail distinguishes approval decisions from collection status and shows collected, waived and outstanding amounts per student. Payment, waiver and reconciliation mutations refresh subscribed charge queries. Completion uses the server's batch `workflowStatus`; the original student `status` remains the approval decision. See [Finance testing](../testing.md) for focused regression commands.
 

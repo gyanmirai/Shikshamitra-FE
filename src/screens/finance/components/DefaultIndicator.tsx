@@ -5,18 +5,20 @@ import CustomTooltip from 'src/components/custom-tooltip';
 export function DefaultIndicator({
   label,
   color = 'warning.main',
+  decorative = false,
 }: {
   label: string;
   color?: 'warning.main' | 'text.secondary';
+  decorative?: boolean;
 }) {
   return (
     <CustomTooltip arrow title={label}>
       <Box
         component="span"
-        role="img"
-        aria-label={label}
-        tabIndex={0}
-        onClick={(event) => event.stopPropagation()}
+        role={decorative ? undefined : 'img'}
+        aria-label={decorative ? undefined : label}
+        tabIndex={decorative ? undefined : 0}
+        onClick={decorative ? undefined : (event) => event.stopPropagation()}
         sx={{
           display: 'inline-flex',
           flexShrink: 0,

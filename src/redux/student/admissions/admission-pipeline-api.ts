@@ -40,6 +40,7 @@ export type AdmissionPipelineAcademicInput = {
   mediumId?: string;
   standardId?: string;
   standardIds?: string[];
+  divisionId?: string;
 };
 export type AdmissionPipelineListInput = AdmissionPipelineAcademicInput & {
   myCases?: boolean;

@@ -6,6 +6,9 @@ import type { IdentityPage, IdentityListQuery } from '../identity-list';
 export type IdentityRoleOption = {
   id: string;
   name: string;
+  isDefault?: boolean;
+  isPublic?: boolean;
+  concurrencyStamp?: string;
   roleAudience?: string | null;
   employeeGroupAudience?: string | null;
   employeeOnboardingAssignable?: boolean | null;

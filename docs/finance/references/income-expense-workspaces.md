@@ -21,13 +21,13 @@ Backend ownership and acceptance rules are in [the backend workspace contract](.
 | Income                 | Reuse `/finance/income-tracking`; show confirmed collections and manual income                                                                                                                                            |
 | Expenses               | Reuse `/finance/expenseTracking`; show paid manual expenses, completed refunds and linked returned-payment corrections                                                                                        |
 | Combined legacy routes | Redirect `/finance/income-and-expense` and `/finance/accounts/activity` to an authorized separate workspace                                                                                                               |
-| Header                 | Common breadcrumb with + Income / + Expense on the right. Month, Category, and the Expenses Payment method selector sit above the full-height table |
+| Header                 | Common breadcrumb with + Income / + Expense on the right. Month, Category, and Payment method sit above both registers. All payment methods clears the method filter |
 | Month                  | All months plus calendar months intersecting the selected academic year's actual dates; include the calendar year in each label                                                                                           |
 | Initial month          | Current month if inside the selected year; otherwise the first academic-year month                                                                                                                                        |
 | Context change         | Year, category, month, payment method, and search changes reset pagination. Year changes reset the domain filters |
 | Table                  | Shared CustomizableTable; server paging/search/column filters/sort; reference, Student (GR No.), Class/Division, separate Payer/Payee, category, masked bank, amount, Transaction Date, sticky Status and Actions |
 | Row actions            | View only; no edit/delete or generic links to source lists                                                                                                                                                                |
-| Export                 | Expenses offers Export for all matching pages using the displayed data columns. Income offers Export current page |
+| Export                 | Both registers label the button Export. Expenses exports all matching pages using the displayed data columns. Incomes exports the loaded page. |
 
 Student identity uses the same **Student (GR No.)** and **Class/Division** headings as Fee Collections. Manual counterparties belong in **Payer** (Income) or **Payee** (Expenses), with a neutral dash in student-only cells. Reference and category headings name the owning Income/Expense direction, and **Bank Account** replaces the ambiguous school-bank heading.
 

@@ -14,6 +14,7 @@ import CustomTooltip from 'src/components/custom-tooltip';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { usePopover, CustomPopover } from 'src/components/custom-popover';
+import { HrNotice, HrLoadingNotice } from 'src/screens/hr/components/hr-notice';
 import { useAcademicOrganizationOptions } from 'src/screens/hr/hooks/useAcademicOrganizationOptions';
 import {
   getLeaveStatusColor,
@@ -23,11 +24,10 @@ import {
   Box,
   Chip,
   Stack,
+  Button,
   Divider,
-  TableRow,
   MenuList,
   MenuItem,
-  TableCell,
   Typography,
 } from '@mui/material';
 import {
@@ -42,6 +42,7 @@ import {
 import {
   getLeaveAttachmentLabel,
   buildLeaveAttachmentDownloadUrl,
+  parseApiDateWithoutTimezoneShift,
   formatLeaveCalendarDateForDisplay,
 } from 'src/screens/hr/leave-request/leave-request.utils';
 import {
@@ -68,6 +69,8 @@ const LeaveCalender = () => {
   const [calendarTotalCount, setCalendarTotalCount] = useState(0);
   const [isCalendarLoading, setIsCalendarLoading] = useState(false);
   const [calendarCapReached, setCalendarCapReached] = useState(false);
+  const [calendarLoadFailed, setCalendarLoadFailed] = useState(false);
+  const [calendarAttempt, setCalendarAttempt] = useState(0);
   const [triggerCalendarQuery] = useLazyGetLeaveCalendarQuery();
 
   const onDatesSet = useCallback((arg: DatesSetArg) => {
@@ -84,6 +87,7 @@ const LeaveCalender = () => {
     let isActive = true;
 
     const loadCalendarData = async () => {
+      setCalendarLoadFailed(false);
       if (!currentYear?.id || !calendarVisibleRange) {
         setCalendarItems([]);
         setCalendarTotalCount(0);
@@ -153,6 +157,7 @@ const LeaveCalender = () => {
         setCalendarItems([]);
         setCalendarTotalCount(0);
         setCalendarCapReached(false);
+        setCalendarLoadFailed(true);
       } finally {
         if (isActive) {
           setIsCalendarLoading(false);
@@ -165,7 +170,7 @@ const LeaveCalender = () => {
     return () => {
       isActive = false;
     };
-  }, [calendarVisibleRange, currentYear?.id, triggerCalendarQuery]);
+  }, [calendarVisibleRange, currentYear?.id, triggerCalendarQuery, calendarAttempt]);
 
   useEffect(() => {
     if (
@@ -192,10 +197,11 @@ const LeaveCalender = () => {
           const plainDesc = desc.replace(/<[^>]+>/g, '');
           return {
             ...i,
-            start: i.startDate,
-            end: i.endDate,
+            start: parseApiDateWithoutTimezoneShift(i.startDate).format('YYYY-MM-DD'),
+            // FullCalendar expects an exclusive end for all-day events; leave dates are inclusive.
+            end: parseApiDateWithoutTimezoneShift(i.endDate).add(1, 'day').format('YYYY-MM-DD'),
             color,
-            allDay: false,
+            allDay: true,
             employeeCode: i.employeeCode,
             textColor: color,
             title: `${paidType} [${i.employeeName ?? i.name ?? ''}] ${i.status ?? ''}`,
@@ -218,7 +224,23 @@ const LeaveCalender = () => {
   }, [calendarData, currentDateClick]);
 
   return (
-    <Box sx={{ height: '100%' }}>
+    <Stack spacing={1} sx={{ flex: 1, minHeight: 0, minWidth: 0 }}>
+      {calendarLoadFailed && (
+        <HrNotice
+          severity="error"
+          action={
+            <Button
+              color="inherit"
+              size="small"
+              onClick={() => setCalendarAttempt((attempt) => attempt + 1)}
+            >
+              Retry
+            </Button>
+          }
+        >
+          Leave calendar could not be loaded.
+        </HrNotice>
+      )}
       <CommonCalender
         data={calendarData}
         isLoading={isCalendarLoading}
@@ -228,10 +250,13 @@ const LeaveCalender = () => {
         }}
         initialView="dayGridMonth"
         formate="MMM YYYY"
+        height="100%"
         containerProps={{
           sx: {
-            height: '100%',
-            minHeight: '0',
+            display: 'flex',
+            flexDirection: 'column',
+            flex: 1,
+            minHeight: 0,
           },
         }}
         views={{
@@ -245,7 +270,11 @@ const LeaveCalender = () => {
             titleFormat: { day: '2-digit', month: 'long', year: 'numeric' }, // 18 June 2025
           },
         }}
-        allDaySlot={false}
+        editable={false}
+        droppable={false}
+        selectable={false}
+        eventResizableFromStart={false}
+        eventInteractive
         viewOptions={[
           { value: 'dayGridMonth', label: 'Month', icon: 'mingcute:calendar-month-line' },
           { value: 'timeGridWeek', label: 'Week', icon: 'mingcute:calendar-week-line' },
@@ -254,7 +283,7 @@ const LeaveCalender = () => {
         validRange={{ start: currentYear?.startDate, end: currentYear?.endDate }}
       />
       {calendarCapReached && (
-        <Typography variant="caption" color="warning.main" sx={{ display: 'block', mt: 1 }}>
+        <Typography variant="caption" color="warning.main">
           {selectedMediumStageId
             ? `Showing ${calendarData.length} filtered events from ${calendarItems.length} loaded of ${calendarTotalCount} total leave events for this view. Refine filters or date range to load remaining events.`
             : `Showing ${calendarData.length} of ${calendarTotalCount} leave events for this view. Refine filters or date range to load remaining events.`}
@@ -269,7 +298,7 @@ const LeaveCalender = () => {
             <CustomTooltip
               arrow
               placement="right"
-              title="Displays detailed information about the staffâ€™s leave request, including type, dates, reason, and approval status."
+              title="View staff leave dates, reason, and approval status."
             >
               <Iconify icon="lucide:info" sx={{ cursor: 'pointer' }} color="info.main" />
             </CustomTooltip>
@@ -310,7 +339,7 @@ const LeaveCalender = () => {
           ))}
         </MenuList>
       </CustomPopover>
-    </Box>
+    </Stack>
   );
 };
 
@@ -335,22 +364,23 @@ export const LeaveRequestForm = ({
   const theme = useTheme();
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const { byId: organizationById } = useAcademicOrganizationOptions(currentYear?.id);
-  const { data: leaveDetailForHr, isLoading: isHrLeaveDetailLoading } = useQueryAndMutation({
+  const hrDetail = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: hrDetailHook,
     params: { id: editData?.id },
     options: { skip: !editData?.id || isSelfMode },
+    popupConfig: { error: false },
   });
-  const { data: leaveDetailForSelf, isLoading: isSelfLeaveDetailLoading } = useQueryAndMutation({
+  const selfDetail = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: selfDetailHook,
     params: { id: editData?.id },
     options: { skip: !editData?.id || !isSelfMode },
+    popupConfig: { error: false },
   });
-  const leaveDetail = isSelfMode ? leaveDetailForSelf : leaveDetailForHr;
-  const isLeavePolicyLoading = isSelfMode ? isSelfLeaveDetailLoading : isHrLeaveDetailLoading;
-
-  const detail = leaveDetail || editData;
+  const { currentData: detail, error: detailError, isFetching, isLoading, refetch } = isSelfMode
+    ? selfDetail
+    : hrDetail;
   const submittedByLabel = detail?.submittedByEmployeeCode
     ? `${detail?.submittedByName || '-'} (${detail.submittedByEmployeeCode})`
     : (detail?.submittedByName ?? '-');
@@ -426,13 +456,44 @@ export const LeaveRequestForm = ({
     </Stack>
   );
 
-  return isLeavePolicyLoading ? (
-    <TableRow>
-      <TableCell sx={{ height: '50px' }}>
-        <Box className="loader" height={24} />
-      </TableCell>
-    </TableRow>
-  ) : (
+  if (!editData?.id) {
+    return <HrNotice sx={{ m: 2 }}>Select a leave request to view its details.</HrNotice>;
+  }
+
+  if (isLoading || (isFetching && !detail)) {
+    return (
+      <Box sx={{ p: 2 }}>
+        <HrLoadingNotice>Loading leave request details</HrLoadingNotice>
+      </Box>
+    );
+  }
+
+  if (detailError || !detail) {
+    const accessDenied = detailError?.status === 401 || detailError?.status === 403;
+    const missingRequest = detailError?.status === 404;
+    return (
+      <HrNotice
+        severity={accessDenied || missingRequest ? 'warning' : 'error'}
+        sx={{ m: 2 }}
+        action={
+          !accessDenied &&
+          !missingRequest && (
+            <Button color="inherit" size="small" loading={isFetching} onClick={() => refetch()}>
+              Retry
+            </Button>
+          )
+        }
+      >
+        {accessDenied
+          ? 'You do not have access to this leave request.'
+          : missingRequest
+            ? 'This leave request is no longer available.'
+            : 'Unable to load leave request details.'}
+      </HrNotice>
+    );
+  }
+
+  return (
     <Scrollbar sx={{ maxHeight: 520 }}>
       {/*  Header  */}
       <Box sx={{ px: 3, pt: 2.5, pb: 2 }}>
@@ -539,7 +600,7 @@ export const LeaveRequestForm = ({
       </Box>
 
       {/*  Section: Reason  */}
-      {(detail?.description || editData?.reason || editData?.description) && (
+      {detail.description && (
         <>
           <Divider />
           <Box sx={{ px: 3, py: 2.5 }}>
@@ -554,12 +615,7 @@ export const LeaveRequestForm = ({
               }}
             >
               <Typography variant="body2" lineHeight={1.85}>
-                {detail?.description ||
-                  editData?.reason ||
-                  (editData?.description && (
-                    // eslint-disable-next-line react/no-danger
-                    <span dangerouslySetInnerHTML={{ __html: editData.description }} />
-                  ))}
+                {detail.description}
               </Typography>
             </Box>
           </Box>

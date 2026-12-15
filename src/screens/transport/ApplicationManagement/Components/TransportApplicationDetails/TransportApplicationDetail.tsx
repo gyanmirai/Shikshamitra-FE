@@ -91,15 +91,17 @@ const TransportApplicationDetail = ({
         }).unwrap();
 
         // Step 2: Approve application
-        await statusRouteStopData({
+        const approved = await statusRouteStopData({
           applicationId: selectedApplication.id,
           academicMediumId: currentMedium.id,
           body: { status: 1, remarks: 'Approved from Application Management' },
         }).unwrap();
 
-        shikshaMitraToast.success({
-          message: 'Application approved successfully',
-        });
+        if (approved?.estimatedFeeAmount == null) {
+          shikshaMitraToast.info({ message: 'Application approved. Transport fare is pending.' });
+        } else {
+          shikshaMitraToast.success({ message: 'Application approved successfully' });
+        }
 
         if (onApprove) onApprove();
         if (onClose) onClose(values, true);

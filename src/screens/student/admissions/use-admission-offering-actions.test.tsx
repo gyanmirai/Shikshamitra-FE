@@ -42,7 +42,6 @@ vi.mock('src/redux/student/admissions/admission-offerings-api', () => ({
   useCloneAdmissionOfferingMutation: () => [mocks.other, { isLoading: false }],
   useActivateAdmissionOfferingMutation: () => [mocks.other, { isLoading: false }],
   useDeactivateAdmissionOfferingMutation: () => [mocks.other, { isLoading: false }],
-  useDeleteAdmissionOfferingMutation: () => [mocks.other, { isLoading: false }],
 }));
 const cycle = { id: 'cycle-1' } as AdmissionCycle;
 const row = { id: 'offering-1' } as AdmissionOfferingListItem;
@@ -337,35 +336,6 @@ describe('Offering edit detail loading', () => {
     });
     expect(result.current.selected?.id).toBe(newer.id);
   });
-});
-
-it('keeps delete confirmation open on failure and reads a fresh stamp on retry', async () => {
-  vi.clearAllMocks();
-  mocks.granted = [{ name: 'Students.Admissions.Offerings.Delete', isGranted: true }];
-  mocks.load
-    .mockReturnValueOnce({ unwrap: async () => detail })
-    .mockReturnValueOnce({
-      unwrap: async () => ({ ...detail, concurrencyStamp: 'retry-stamp' }),
-    });
-  mocks.other
-    .mockReturnValueOnce({
-      unwrap: async () => {
-        throw new Error('Offering changed');
-      },
-    })
-    .mockReturnValueOnce({ unwrap: async () => undefined });
-  const { result } = renderHook(() => useAdmissionOfferingActions(cycle));
-
-  act(() => result.current.requestDelete(row));
-  await act(async () => result.current.confirmAction());
-  expect(result.current.pendingAction?.type).toBe('delete');
-  expect(result.current.commanding).toBe(false);
-  expect(mocks.error).toHaveBeenCalledOnce();
-
-  await act(async () => result.current.confirmAction());
-  expect(mocks.other).toHaveBeenNthCalledWith(1, { id: row.id, concurrencyStamp: 'latest-stamp' });
-  expect(mocks.other).toHaveBeenNthCalledWith(2, { id: row.id, concurrencyStamp: 'retry-stamp' });
-  expect(result.current.pendingAction).toBeNull();
 });
 
 describe('Offering activation confirmation', () => {

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { FinanceImpactUsage } from './FinanceLifecycleImpact';
 
 import { LoadingButton } from '@mui/lab';
 import { Alert, Box, Stack } from '@mui/material';
@@ -6,8 +7,9 @@ import { useRef, useState } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { shikshaMitraToast } from 'src/components/toast';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import { getFinanceSettingErrorMessage } from './finance-setting-error';
+import { FinanceLifecycleImpact } from './FinanceLifecycleImpact';
 
 interface FinanceSettingDeleteDialogProps {
   open: boolean;
@@ -16,6 +18,9 @@ interface FinanceSettingDeleteDialogProps {
   onClose: () => void;
   onDelete: (() => Promise<unknown>) | undefined;
   successMessage: string;
+  usages?: readonly FinanceImpactUsage[];
+  blocker?: string | null;
+  impactDetails?: ReactNode;
 }
 
 export function FinanceSettingDeleteDialog({
@@ -25,6 +30,9 @@ export function FinanceSettingDeleteDialog({
   onClose,
   onDelete,
   successMessage,
+  usages,
+  blocker,
+  impactDetails,
 }: FinanceSettingDeleteDialogProps) {
   const [error, setError] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
@@ -37,7 +45,7 @@ export function FinanceSettingDeleteDialog({
   };
 
   const confirm = async () => {
-    if (!onDelete || inFlight.current) return;
+    if (!onDelete || blocker || inFlight.current) return;
     inFlight.current = true;
     setIsDeleting(true);
     setError('');
@@ -47,7 +55,7 @@ export function FinanceSettingDeleteDialog({
       setError(
         getFinanceSettingErrorMessage(
           requestError,
-          `Could not ${title.toLowerCase()}. Refresh the list to check this record before retrying.`
+          `Could not ${title.replace(/\?$/, '').toLowerCase()}. Refresh the list to check this record before retrying.`
         )
       );
       return;
@@ -60,29 +68,41 @@ export function FinanceSettingDeleteDialog({
   };
 
   return (
-    <ConfirmDialog
+    <FinanceImpactDialog
       open={open}
       onClose={close}
-      title={title}
+      title={title.endsWith('?') ? title : `${title}?`}
+      icon={
+        <Iconify
+          icon={blocker ? GlobalIcons.warning : GlobalIcons.delete}
+          width={24}
+          color={blocker ? 'warning.main' : 'error.main'}
+        />
+      }
+      cancelText={blocker ? 'Close' : 'Cancel'}
       content={
         <Stack spacing={2}>
-          <Box>{children}</Box>
+          <Box sx={{ overflowWrap: 'anywhere' }}>{children}</Box>
+          <FinanceLifecycleImpact usages={usages} blocker={blocker} />
+          {impactDetails}
           {error && <Alert severity="error">{error}</Alert>}
         </Stack>
       }
       action={
-        <LoadingButton
-          type="button"
-          startIcon={<Iconify icon={GlobalIcons.delete} />}
-          variant="contained"
-          color="error"
-          size="small"
-          loading={isDeleting}
-          disabled={!onDelete}
-          onClick={confirm}
-        >
-          Delete
-        </LoadingButton>
+        blocker ? null : (
+          <LoadingButton
+            type="button"
+            startIcon={<Iconify icon={GlobalIcons.delete} />}
+            variant="contained"
+            color="error"
+            size="small"
+            loading={isDeleting}
+            disabled={!onDelete}
+            onClick={confirm}
+          >
+            Delete
+          </LoadingButton>
+        )
       }
     />
   );

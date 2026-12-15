@@ -12,12 +12,13 @@ export function createInitialSetupFixture(profile, options = {}) {
   const years = [];
   const academics = createSetupAcademics();
   const confirmed = {};
+  let dropStaffResponse = options.dropStaffResponseOnce === true;
   const projection = (step) => JSON.stringify(step === 1 ? state.draft.profile : step === 2 ? [state.draft.yearName, state.draft.startDate, state.draft.endDate, state.draft.existingYearId] : [state.draft.boardType, state.draft.medium, state.draft.stage, state.draft.className, state.draft.ageLowerLimit, state.draft.divisionName, state.draft.strength, state.draft.roomNumber]);
   const current = () => {
     state.pendingSteps = [1, 2, 3].filter((step) => step < state.furthestStep && confirmed[step] !== projection(step));
     return state;
   };
-  async function handle(url, method, body, send) {
+  async function handle(url, method, body, send, disconnect) {
     if (academics.handle(url, method, body, send)) return true;
     if (url.pathname === '/fixture/setup-snapshot') { send(200, current()); return true; }
     if (url.pathname === '/fixture/setup-conflict') { state.concurrencyStamp = randomUUID(); state.draft.profile.city = 'Changed by another administrator'; send(200, {}); return true; }
@@ -51,7 +52,14 @@ export function createInitialSetupFixture(profile, options = {}) {
       if (current().pendingSteps.length || !state.divisionId || state.furthestStep < 6) { send(400, { errorCode: 'ShikshaMitra:InitialSetup:UnconfirmedChanges' }); return true; }
       state.isCompleted = true; state.currentStep = state.furthestStep = 7; state.completedAt = new Date().toISOString();
     }
-    state.concurrencyStamp = randomUUID(); send(200, current()); return true;
+    state.concurrencyStamp = randomUUID();
+    if (action === 'users' && dropStaffResponse && disconnect) {
+      dropStaffResponse = false;
+      disconnect();
+      return true;
+    }
+    send(200, current());
+    return true;
   }
   return { state, handle };
 }

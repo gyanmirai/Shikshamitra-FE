@@ -45,6 +45,7 @@ import {
   useAdmissionAcademicFilters,
 } from './admission-academic-filters';
 import {
+  normalizeInquiryStatus,
   INQUIRY_STATUS_OPTIONS,
   buildAdmissionInquiryRowOptions,
 } from './inquiry-management/admission-inquiry-list-options';
@@ -67,7 +68,7 @@ export default function AdmissionInquiriesScreen() {
   const academic = useAdmissionAcademicFilters();
   const previousYear = useRef(academic.academicYearId);
   const yearChanged = previousYear.current !== academic.academicYearId;
-  const yearChanging = Boolean(previousYear.current) && yearChanged;
+  const yearChanging = !academic.dashboardScope && Boolean(previousYear.current) && yearChanged;
   useEffect(() => {
     if (!yearChanged) return;
     previousYear.current = academic.academicYearId;
@@ -104,6 +105,9 @@ export default function AdmissionInquiriesScreen() {
     mode: 'view' | 'edit';
   } | null>(null);
   const [followUpInquiry, setFollowUpInquiry] = useState<AdmissionInquiry | null>(null);
+  const [statusRefreshes, setStatusRefreshes] = useState(
+    () => new Map<string, PromiseLike<unknown>>()
+  );
   const [siblingInquiry, setSiblingInquiry] = useState<AdmissionInquiry | null>(null);
   const [historyInquiry, setHistoryInquiry] = useState<AdmissionInquiry | null>(null);
   const [pendingInquiryOrigin, setPendingInquiryOrigin] = useState<string | null>(null);
@@ -148,7 +152,9 @@ export default function AdmissionInquiriesScreen() {
     (state: RootState) => state.auth.user?.sub as string | undefined
   );
   const { canView, canManage } = getAdmissionInquiryAccess(permissions);
-  const dashboardFollowUps = searchParams.get('dashboard') === 'inquiry-followups';
+  const dashboardPreset = searchParams.get('dashboard');
+  const dashboardFollowUps = dashboardPreset === 'inquiry-followups';
+  const dashboardOpen = dashboardPreset === 'open-inquiries';
   const listFilters = buildAdmissionInquiryListFilters(tableFilters, search, currentUserId, {
     excludePostApplication: !dashboardFollowUps,
   });
@@ -168,7 +174,8 @@ export default function AdmissionInquiriesScreen() {
       ...listFilters,
       creationTimeFrom: dates?.creationTimeFrom,
       creationTimeBefore: dates?.creationTimeBefore,
-      dashboardFollowUpsDue: searchParams.get('dashboard') === 'inquiry-followups' || undefined,
+      dashboardFollowUpsDue: dashboardFollowUps || undefined,
+      dashboardOpenOnly: dashboardOpen || undefined,
       divisionId: academic.dashboardScope ? searchParams.get('division') || undefined : undefined,
       isTransferred: dashboardFollowUps ? undefined : false,
       academicYearId: academic.academicYearId,
@@ -184,6 +191,25 @@ export default function AdmissionInquiriesScreen() {
       refetchOnMountOrArgChange: true,
     }
   );
+  const refreshInquiryStatus = (inquiryId: string, savedStatus: AdmissionInquiry['status']) => {
+    if (skipList) return;
+    const refresh = refetch().then(async (result) => {
+      const row = result.data?.items.find(({ id }) => id === inquiryId);
+      // A joined request can predate the save. Wait for a fresh response if it still has the old status.
+      if (result.isSuccess && row && normalizeInquiryStatus(row.status) !== savedStatus) {
+        await refetch();
+      }
+    });
+    setStatusRefreshes((current) => new Map(current).set(inquiryId, refresh));
+    const finish = () =>
+      setStatusRefreshes((current) => {
+        if (current.get(inquiryId) !== refresh) return current;
+        const pending = new Map(current);
+        pending.delete(inquiryId);
+        return pending;
+      });
+    void refresh.then(finish, finish);
+  };
   const {
     currentData: linkedInquiry,
     isError: linkedInquiryError,
@@ -220,6 +246,7 @@ export default function AdmissionInquiriesScreen() {
       canMove: handoff.canMove,
       isMoving: handoff.moving,
       movingInquiryId: handoff.movingInquiryId,
+      isStatusRefreshing: (inquiryId) => statusRefreshes.has(inquiryId),
       ...rowOptions,
       onManage: (inquiry) => openInquiry(inquiry, 'edit'),
       onFollowUp: setFollowUpInquiry,
@@ -239,6 +266,7 @@ export default function AdmissionInquiriesScreen() {
     handoff.movingInquiryId,
     handoff.move,
     openInquiry,
+    statusRefreshes,
   ]);
   const pendingInquiry = pendingInquiryOrigin === linkedInquiryId ? selectedInquiry : null;
   const mode =
@@ -522,7 +550,9 @@ export default function AdmissionInquiriesScreen() {
                 ? 'No Inquiries Match the Selected Search or Filters'
                 : dashboardFollowUps
                   ? 'No Inquiry Follow-Ups Are Due in This Scope'
-                  : 'No Inquiries Awaiting Admission Handoff'
+                  : dashboardOpen
+                    ? 'No Open Inquiries in the Selected Scope'
+                    : 'No Inquiries Awaiting Admission Handoff'
           }
         />
       </Box>
@@ -536,7 +566,11 @@ export default function AdmissionInquiriesScreen() {
           onClose={closeInquiry}
         />
       )}
-      <InquiryFollowUpDialog inquiry={followUpInquiry} onClose={() => setFollowUpInquiry(null)} />
+      <InquiryFollowUpDialog
+        inquiry={followUpInquiry}
+        onClose={() => setFollowUpInquiry(null)}
+        onStatusChanged={refreshInquiryStatus}
+      />
       {siblingInquiry && canView && (
         <InquiryListSiblingReview
           key={siblingInquiry.id}

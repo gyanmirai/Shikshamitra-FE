@@ -88,6 +88,7 @@ export interface FeeRefundRequestDto {
   // Student snapshot populated by the backend
   studentName: string;
   studentGrNo: number | null;
+  studentGrNumber?: string | null;
   studentRollNo: number | null;
   className: string | null;
   boardName: string | null;
@@ -128,6 +129,8 @@ export interface PagedRefundResult {
 }
 
 export interface RefundEligibilityMonthDto {
+  /** Collection status of the source installment; unrelated to refund workflow status. */
+  status?: number | string | null;
   chargeName?: string | null;
   dueFeeId: string | null;
   chargeId?: string | null;
@@ -229,6 +232,7 @@ export interface ResolveRefundPayoutInput {
 }
 
 export interface GetFeeRefundsInput {
+  awaitingMyReview?: boolean;
   academicYearId?: string;
   studentId?: string;
   financeExternalSourceLinkId?: string;
@@ -497,14 +501,12 @@ export const feeRefundApi = financeModuleApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: [
-        financeModuleType.studentFeeAssignment,
-        financeModuleType.charges,
-        financeModuleType.feeRefund,
-        financeModuleType.feeDetails,
-        financeModuleType.feeCollection,
-        financeModuleType.accountPosting,
-      ],
+      invalidatesTags: (result, error) =>
+        error
+          ? []
+          : result?.refundMethod === 'Cash'
+            ? [...refundPayoutChangedTags, financeModuleType.cashManagement]
+            : refundPayoutChangedTags,
     }),
     failRefundPayout: builder.mutation<
       FeeRefundRequestDto,

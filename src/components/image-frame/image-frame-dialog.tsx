@@ -25,6 +25,7 @@ export function ImageFrameDialog({
   circularPreview,
   applyLabel = 'Use framed image',
   titleInfo = 'Fit the entire image or fill the frame, then adjust zoom and position. The framed image will be used in documents.',
+  advisory,
   pending,
   onClose,
   onApply,
@@ -36,6 +37,7 @@ export function ImageFrameDialog({
   circularPreview?: boolean;
   applyLabel?: string;
   titleInfo?: string;
+  advisory?: string;
   pending: PendingFrameImage;
   onClose: () => void;
   onApply: (file: File) => void;
@@ -91,6 +93,11 @@ export function ImageFrameDialog({
               <Typography variant="body2">
                 {label} · {pending.image.naturalWidth} × {pending.image.naturalHeight} px
               </Typography>
+              {advisory && (
+                <Alert severity="warning" role="status">
+                  {advisory}
+                </Alert>
+              )}
               <Stack
                 direction={circularPreview ? { xs: 'column', sm: 'row' } : 'column'}
                 spacing={2}

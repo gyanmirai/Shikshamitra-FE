@@ -9,25 +9,29 @@ import { ConfirmDialog } from 'src/components/confirm-dialog';
 type Props = {
   unit: 'field' | 'address fields' | 'section';
   description: string;
+  warning?: string;
   destinations: { value: string; label: string; group: string; reason: string }[];
   onClose: () => void;
   onMove: (destinationId: string) => string | undefined;
 };
 
-export function FormBuilderMoveDialog({ unit, description, destinations, onClose, onMove }: Props) {
+export function FormBuilderMoveDialog({ unit, description, warning, destinations, onClose, onMove }: Props) {
   const [destination, setDestination] = useState('');
   const [error, setError] = useState('');
   const enabled = destinations.some((option) => !option.reason);
-  const destinationType = unit === 'section' ? 'step' : 'section';
+  const movesSection = unit === 'section';
+  const destinationType = movesSection ? 'step' : 'section';
+  const bodyDescription = movesSection ? warning : description;
   return (
     <ConfirmDialog
       open
       icon={null}
       title={`Move ${unit}`}
+      titleInfo={movesSection ? description : undefined}
       onClose={onClose}
       content={
         <Stack spacing={1.5}>
-          <Typography variant="body2">{description}</Typography>
+          {bodyDescription && <Typography variant="body2">{bodyDescription}</Typography>}
           <CustomSelect
             fullWidth
             size="small"

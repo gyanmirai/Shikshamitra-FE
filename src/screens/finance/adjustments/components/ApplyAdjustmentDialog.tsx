@@ -20,6 +20,7 @@ import AdjustmentPreview from './AdjustmentPreview';
 import AdjustmentSummaryCards from './AdjustmentSummaryCards';
 import { useApplyAdjustment } from '../hooks/useApplyAdjustment';
 import AdjustmentPendingFeesTable from './AdjustmentPendingFeesTable';
+import { AdjustmentDialogStudentDetails } from './AdjustmentStudentCard';
 
 import type { AdjustmentRequest } from '../types/adjustment.types';
 import type { ApplyAdjustmentDialogSubmitResult } from '../types/adjustmentApply.types';
@@ -115,6 +116,7 @@ const ApplyAdjustmentDialog = ({
           </Card>
         ) : (
           <Stack spacing={1}>
+            <AdjustmentDialogStudentDetails adjustment={adjustment} />
             <AdjustmentSummaryCards summary={summary} />
 
             {errorText && <Alert severity="error">{errorText}</Alert>}

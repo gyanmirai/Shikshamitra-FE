@@ -1,7 +1,6 @@
 'use client';
 
 import { alpha } from '@mui/material/styles';
-import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 import { Box, Alert, Paper, Stack, Drawer, Button, Typography } from '@mui/material';
@@ -73,7 +72,7 @@ export default function FinancePolicyAuditDrawer({
         }}
       >
         <FinancePolicyDrawerHeader
-          description="This read-only history shows who changed the policy and when. Expand an event to compare its recorded values."
+          description="This read-only history shows who changed the policy and when. Expand an event to compare its recorded values. A dash means no value was recorded."
           title="Policy Audit Trail"
           titleId="policy-audit-title"
           descriptionDisplay="tooltip"
@@ -81,39 +80,35 @@ export default function FinancePolicyAuditDrawer({
         />
 
         <Scrollbar sx={{ flex: 1, minHeight: 0 }} aria-busy={isLoading}>
-          <Stack spacing={2} sx={{ p: 2 }}>
-            <Paper variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
-              <Stack
-                direction="row"
-                alignItems="center"
-                justifyContent="space-between"
-                flexWrap="wrap"
-                useFlexGap
-                gap={1}
+          <Stack spacing={1.5} sx={{ p: { xs: 1.5, sm: 2 } }}>
+            <Stack
+              direction="row"
+              alignItems="baseline"
+              justifyContent="space-between"
+              flexWrap="wrap"
+              useFlexGap
+              columnGap={2}
+              rowGap={0.5}
+            >
+              <Typography
+                component="h3"
+                variant="subtitle1"
+                sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
               >
-                <Typography
-                  component="h3"
-                  variant="subtitle1"
-                  sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
-                >
-                  {policy.policyName}
-                </Typography>
-                <Label color="default">
-                  {policy.academicYearName
-                    ? `Academic year: ${policy.academicYearName}`
-                    : 'Current academic year'}
-                </Label>
-              </Stack>
-            </Paper>
-
-            <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1}>
-              <Stack direction="row" alignItems="center" gap={1}>
-                <Typography variant="subtitle2" component="h3">
-                  Recorded Activity
-                </Typography>
-                {!isLoading && !isError && <Label color="default">{totalCount}</Label>}
-              </Stack>
-              <Label color="default">Newest first</Label>
+                {policy.policyName}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                {policy.academicYearName ? (
+                  <>
+                    Academic year{' '}
+                    <Box component="strong" sx={{ color: 'text.primary' }}>
+                      {policy.academicYearName}
+                    </Box>
+                  </>
+                ) : (
+                  'Current academic year'
+                )}
+              </Typography>
             </Stack>
 
             {isLoading ? (
@@ -160,11 +155,19 @@ export default function FinancePolicyAuditDrawer({
                 </Typography>
               </Paper>
             ) : (
-              <PolicyAuditTimeline
-                key={`${policy.id}:${page}`}
-                versions={versions}
-                valueContext={valueContext}
-              />
+              <>
+                {totalCount > 1 && (
+                  <Typography variant="caption" color="text.secondary" align="right">
+                    Newest first
+                  </Typography>
+                )}
+                <PolicyAuditTimeline
+                  key={`${policy.id}:${page}`}
+                  versions={versions}
+                  totalCount={totalCount}
+                  valueContext={valueContext}
+                />
+              </>
             )}
           </Stack>
         </Scrollbar>

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { api } from 'src/redux/service';
+import { financeModuleType } from 'src/redux/tagTypes';
 import { configureStore } from '@reduxjs/toolkit';
 import { it, vi, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { ThemeProvider } from '@mui/material/styles';
@@ -10,12 +11,13 @@ import { act, render, screen, waitFor, fireEvent, configure } from '@testing-lib
 
 import BankAccountManagement from './index';
 
-const transport = vi.hoisted(() => ({ calls: [] as any[], fail: false, detailFail: false, detailYear: 'year', totalCount: 1 }));
-const navigation = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
+const transport = vi.hoisted(() => ({ calls: [] as any[], fail: false, detailFail: false, detailYear: 'year', totalCount: 1, detailGate: null as Promise<void> | null, listGate: null as Promise<void> | null }));
+const activityModule = vi.hoisted(() => Promise.withResolvers<void>());
+const navigation = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), search: null as string | null }));
 vi.mock('next/navigation', () => ({
   useRouter: () => navigation,
   usePathname: () => '/finance/settings/bank-account-management',
-  useSearchParams: () => new URLSearchParams(window.location.search),
+  useSearchParams: () => new URLSearchParams(navigation.search ?? window.location.search),
 }));
 vi.mock('src/redux/service', async () => {
   const { createApi } = await import('@reduxjs/toolkit/query/react');
@@ -27,8 +29,11 @@ vi.mock('src/redux/service', async () => {
       endpoints: () => ({}),
       baseQuery: async (args: any) => {
         transport.calls.push(args);
+        if (args.url === '/bank-accounts' && transport.listGate) await transport.listGate;
         if (transport.fail)
           return { error: { status: 500, data: { detail: 'Bank list unavailable' } } };
+        if (args.url === '/bank-accounts/off-page-bank' && transport.detailGate)
+          await transport.detailGate;
         if (transport.detailFail && args.url === '/bank-accounts/off-page-bank') return { error: { status: 500, data: { detail: 'Selected bank unavailable' } } };
         if (args.url.startsWith('/bank-accounts/') && !args.url.endsWith('/versions')) return { data: { id: args.url.split('/').at(-1), academicYearId: transport.detailYear, bankName: 'Selected bank', maskedAccountNumber: '****9999', isActive: true } };
         return {
@@ -64,19 +69,16 @@ vi.mock('src/screens/finance/setup/embedding/FinanceSetupManagerHeader', () => (
   ),
 }));
 vi.mock('./Components/BankManageForm', () => ({ default: () => null }));
-vi.mock('./Components/BankAccountActivityDrawer', () => ({
-  default: ({ onClose }: { onClose: () => void }) => (
-    <button type="button" onClick={onClose}>
-      Close activity
-    </button>
-  ),
-}));
+vi.mock('./Components/BankAccountActivityContent', async () => {
+  await activityModule.promise;
+  return {
+    default: () => <div>Income transactions</div>,
+  };
+});
 vi.mock('../components/AccountCategoryVersionDrawer', () => ({ default: () => null }));
 
-beforeAll(async () => {
+beforeAll(() => {
   configure({ asyncUtilTimeout: 10000 });
-  // Prime the mocked lazy drawer so route tests exercise behavior without waiting on cold imports.
-  await import('./Components/BankAccountActivityDrawer');
 });
 afterAll(() => configure({ asyncUtilTimeout: 1000 }));
 
@@ -86,6 +88,8 @@ beforeEach(() => {
   transport.detailFail = false;
   transport.detailYear = 'year';
   transport.totalCount = 1;
+  transport.detailGate = null;
+  transport.listGate = null;
   navigation.replace.mockReset();
   window.history.replaceState({}, '', '/finance/settings/bank-account-management');
 });
@@ -122,13 +126,27 @@ it('does not navigate the route when the academic year hydrates', async () => {
   await screen.findByText('School bank');
   expect(navigation.replace).not.toHaveBeenCalled();
 });
-it('opens bank activity and restores the list when closed', async () => {
+it('opens the drawer while its activity module loads and keeps the list mounted', async () => {
   show();
-  fireEvent.click(await screen.findByRole('row', { name: 'View activity' }));
-  expect(navigation.replace).not.toHaveBeenCalled();
-  fireEvent.click(await screen.findByRole('button', { name: 'Close activity' }));
+  const row = await screen.findByRole('row', { name: 'View activity' });
+  row.focus();
+  fireEvent.click(row);
+  try {
+    const drawer = screen.getByRole('dialog', { name: 'School bank' });
+    expect(drawer).toContainElement(screen.getByRole('status', { name: 'Loading bank activity' }));
+    expect(row).toBeInTheDocument();
+    expect(navigation.replace).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => {
+      activityModule.resolve();
+      await import('./Components/BankAccountActivityContent');
+    });
+  }
+  await screen.findByText('Income transactions');
+  fireEvent.click(screen.getByRole('button', { name: 'Close School bank' }));
   expect(new URLSearchParams(window.location.search).has('bankActivity')).toBe(false);
-  expect(screen.queryByRole('button', { name: 'Close activity' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('dialog', { name: 'School bank' })).not.toBeInTheDocument();
+  expect(row).toHaveFocus();
 });
 it('settles the real bank table after the initial request without repeated requests', async () => {
   show();
@@ -136,6 +154,28 @@ it('settles the real bank table after the initial request without repeated reque
   await waitFor(() => expect(screen.getByText('1–1 of 1')).toBeVisible());
   expect(transport.calls.filter((call) => call.url === '/bank-accounts')).toHaveLength(1);
   expect(transport.calls[0].timeout).toBe(30000);
+});
+it('refreshes the account list with skeleton rows and no horizontal progress bar', async () => {
+  const { store, container } = show();
+  await screen.findByText('School bank');
+  const pending = Promise.withResolvers<void>();
+  transport.listGate = pending.promise;
+  act(() => {
+    store.dispatch(api.util.invalidateTags([financeModuleType.bankAccount]));
+  });
+  try {
+    await waitFor(() =>
+      expect(screen.getByRole('table', { name: 'Bank Accounts table' })).toHaveAttribute(
+        'aria-busy',
+        'true'
+      )
+    );
+    expect(container.querySelector('tbody .MuiSkeleton-root')).toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+  } finally {
+    await act(async () => pending.resolve());
+  }
+  expect(await screen.findByText('School bank')).toBeVisible();
 });
 it('shows a failed request with Retry rather than the no-accounts message', async () => {
   transport.fail = true;
@@ -166,11 +206,49 @@ it('waits for academic context without reporting an empty bank list', () => {
 it('restores a bank selected directly outside the current list page and clears it on year change', async () => {
   window.history.replaceState({}, '', '/finance/settings/bank-account-management?bankActivity=off-page-bank');
   const { store } = show();
-  await screen.findByRole('button', { name: 'Close activity' });
+  await screen.findByRole('dialog', { name: 'Selected bank' });
   expect(transport.calls.filter((call) => call.url === '/bank-accounts/off-page-bank')).toHaveLength(1);
   act(() => { store.dispatch({ type: 'changeYear', payload: 'new-year' }); });
-  await waitFor(() => expect(screen.queryByRole('button', { name: 'Close activity' })).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(new URLSearchParams(window.location.search).has('bankActivity')).toBe(false);
+});
+
+it('closes a restored drawer when the return entry has App Router history state', async () => {
+  const replaceState = window.history.replaceState.bind(window.history);
+  replaceState({ __NA: true }, '', '?bankActivity=bank&bankListSearch=school&bankActivityTab=credit');
+  navigation.search = window.location.search;
+  // Next updates its search snapshot only for application writes to the native History API.
+  const replace = vi.spyOn(window.history, 'replaceState').mockImplementation((state, title, href) => {
+    const internalWrite = state?.__NA || state?._N;
+    replaceState(internalWrite ? state : { ...state, __NA: true }, title, href);
+    if (!internalWrite) navigation.search = window.location.search;
+  });
+  try {
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Close School bank' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const params = new URLSearchParams(window.location.search);
+    expect(params.has('bankActivity')).toBe(false);
+    expect(params.get('bankListSearch')).toBe('school');
+    expect(params.get('bankActivityTab')).toBe('credit');
+  } finally {
+    replace.mockRestore();
+    navigation.search = null;
+  }
+});
+
+it('can close a saved selection with Escape while its lookup is pending', async () => {
+  window.history.replaceState({}, '', '?bankActivity=off-page-bank');
+  const pending = Promise.withResolvers<void>();
+  transport.detailGate = pending.promise;
+  show();
+  const drawer = screen.getByRole('dialog', { name: 'Bank Activity' });
+  expect(drawer).toContainElement(screen.getByRole('status', { name: 'Loading bank activity' }));
+  fireEvent.keyDown(drawer, { key: 'Escape' });
+  expect(new URLSearchParams(window.location.search).has('bankActivity')).toBe(false);
+  await act(async () => pending.resolve());
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
 it('retries a failed saved bank request and preserves a later list page with the unchanged search', async () => {
@@ -178,11 +256,11 @@ it('retries a failed saved bank request and preserves a later list page with the
   transport.totalCount = 100;
   transport.detailFail = true;
   show();
-  await screen.findByText('The selected bank account could not be loaded. Please try again.');
-  expect(screen.queryByRole('button', { name: 'Close activity' })).not.toBeInTheDocument();
+  const error = await screen.findByText('Unable to load the selected bank account.');
+  expect(screen.getByRole('dialog', { name: 'Bank Activity' })).toContainElement(error);
   transport.detailFail = false;
-  fireEvent.click(screen.getByRole('button', { name: 'Retry selected bank' }));
-  await screen.findByRole('button', { name: 'Close activity' });
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  await screen.findByRole('dialog', { name: 'Selected bank' });
   expect(new URLSearchParams(window.location.search).get('bankListSearch')).toBe('school');
   expect(new URLSearchParams(window.location.search).get('bankListPage')).toBe('2');
   expect(transport.calls.filter((call) => call.url === '/bank-accounts').every((call) => call.params.page === 2)).toBe(true);
@@ -194,8 +272,8 @@ it('clears a saved bank from a different academic year without opening its activ
   transport.detailYear = 'different-year';
   show();
   await screen.findByText('The selected bank account is unavailable in the current academic year.');
-  expect(screen.queryByRole('button', { name: 'Close activity' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+  expect(screen.queryByText('Income transactions')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Close bank activity' }));
   expect(new URLSearchParams(window.location.search).has('bankActivity')).toBe(false);
   expect(screen.queryByText('The selected bank account is unavailable in the current academic year.')).not.toBeInTheDocument();
 });

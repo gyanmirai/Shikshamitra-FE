@@ -47,11 +47,9 @@ it('shows unassigned fees separately without claiming confirmation', () => {
   expect(screen.queryByText('Confirmed')).not.toBeInTheDocument();
 });
 
-it('shows collection deferral before the fee structure name in the collapsed summary', () => {
-  render(view({ ...base, confirmed: false, collectionDeferred: true }));
-  const expand = screen.getByRole('button', { name: 'Expand fees' });
-  expect(within(expand).getByText('Collection deferred from Admissions')).toBeVisible();
-  expect(screen.queryByText('Class 1 Fees')).not.toBeInTheDocument();
+it('shows the saved fee structure name when confirmation is pending', () => {
+  render(view({ ...base, confirmed: false }));
+  expect(screen.getByText('Class 1 Fees')).toBeVisible();
   expect(screen.getByText('Fees pending')).toBeVisible();
 });
 

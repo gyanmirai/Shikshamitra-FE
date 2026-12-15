@@ -90,6 +90,17 @@ test('salary precedes Finalize; back, cancel, failure and retry preserve the dra
   await page.getByRole('button', { name: 'Preview salary', exact: true }).click();
   await page.getByRole('button', { name: 'Refresh preview', exact: true }).click();
   await expect(finalize).toBeEnabled();
+  const totals = page.locator('[data-salary-preview] dl').first().locator('dd');
+  await expect(totals).toHaveCount(4);
+  expect(
+    await totals.evaluateAll((cells) =>
+      cells.every((cell) => {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        return range.getClientRects().length === 1;
+      })
+    )
+  ).toBe(true);
   await page.screenshot({
     path: '.artifacts/onboarding-salary-browser/salary-before-finalize.png',
   });

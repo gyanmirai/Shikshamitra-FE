@@ -28,10 +28,7 @@ describe('application return navigation', () => {
       '/student/admissions/assessments?assessmentTab=applicants&application=app-1',
       true
     );
-    expect(url).toContain('/student/admissions/applications/app-1?');
-    expect(new URLSearchParams(url.split('?')[1]).get('returnTo')).toBe(
-      '/student/admissions/assessments?assessmentTab=applicants'
-    );
+    expect(url).toBe('/student/admissions/assessments?assessmentTab=applicants&application=app-1');
   });
   it('retains Applications filters for drawer links and saved applicant recovery', () => {
     const url = '/student/admissions/applications?counsellor=mine&page=2';

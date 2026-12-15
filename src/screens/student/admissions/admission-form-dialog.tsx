@@ -8,6 +8,7 @@ import { useFormik } from 'formik';
 import { isEqual } from 'src/utils/helper';
 import { Iconify } from 'src/components/iconify';
 import { useRef, useState, useEffect } from 'react';
+import { shikshaMitraToast } from 'src/components/toast';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { Box, Stack, Button, LinearProgress } from '@mui/material';
 import { CustomStepperWithFormik } from 'src/components/custom-stepper';
@@ -18,6 +19,7 @@ import { AdmissionDialogTitle } from './admission-dialog-title';
 import { useAdmissionDraftGuard } from './use-admission-draft-guard';
 import { getFormWizardLayout } from './form-dialog/form-wizard-layout';
 import { getAdmissionWizardSteps } from './form-dialog/form-wizard-model';
+import { AdmissionFormPublishDialog } from './admission-form-publish-dialog';
 import { useAdmissionFormWizard } from './form-dialog/hooks/use-admission-form-wizard';
 import { FormBuilderWizardContent } from './form-dialog/components/form-builder-wizard-content';
 import { FormBuilderDetailsSkeleton } from './form-dialog/components/form-builder-details-skeleton';
@@ -173,7 +175,7 @@ function AdmissionFormEditor({
   onPublishNow,
   checkUnchangedVersion,
 }: Omit<Props, 'open'>) {
-  const inheritanceReadiness = useRef({
+  const inheritanceReadiness = useRef<{ enabled: boolean; ready: boolean; reason?: string }>({
     enabled: Boolean(editing?.inheritance?.enabled),
     ready: false,
   });
@@ -184,6 +186,7 @@ function AdmissionFormEditor({
     onSave,
     onPublishNow,
     canContinue: () => !inheritanceReadiness.current.enabled || inheritanceReadiness.current.ready,
+    getInheritanceBlockReason: () => inheritanceReadiness.current.reason,
   });
   const editorFormik = useFormik<CreateUpdateAdmissionForm>({
     initialValues: wizard.initialValues,
@@ -285,19 +288,34 @@ function AdmissionFormEditor({
     : savedVersionToCheck
       ? unchangedVersion
       : null;
-  const busy = saving || wizard.submitting;
+  const [publishConfirmation, setPublishConfirmation] = useState<'ready' | 'publishing' | null>(
+    null
+  );
+  const version = editing?.version ?? 1;
+  const busy = saving || wizard.submitting || publishConfirmation === 'publishing';
   const closeGuard = useAdmissionDraftGuard({
     dirty: editorFormik.dirty,
     busy,
     reset: editorFormik.resetForm,
     discardLabel: 'Discard',
   });
-  const formType = editorFormik.values.purpose === 0 ? 'Inquiry' : 'Registration';
   const steps = getAdmissionWizardSteps(editorFormik.values.purpose);
-  const stepSlots =
-    !editing && wizard.activeStep === 0 ? getAdmissionWizardSteps(1).length : undefined;
-  const useCompactProgress =
-    formType === 'Registration' && (wizard.activeStep === 1 || wizard.activeStep === 3);
+  const confirmPublish = async () => {
+    if (publishConfirmation !== 'ready' || busy || publishMessage) return;
+    setPublishConfirmation('publishing');
+    try {
+      const errors = await editorFormik.validateForm();
+      if (Object.keys(errors).length) {
+        shikshaMitraToast.error({
+          message: 'Review the form and resolve its errors before publishing.',
+        });
+        return;
+      }
+      await wizard.next(true, editorFormik.values, editorFormik, () => undefined);
+    } finally {
+      setPublishConfirmation(null);
+    }
+  };
   return (
     <>
       <AdmissionFormEditorShell
@@ -308,12 +326,12 @@ function AdmissionFormEditor({
         immediate={Boolean(editingId)}
         onClose={() => closeGuard.requestNavigation(onClose)}
       >
-        <Box sx={getFormWizardLayout(wizard.activeStep, useCompactProgress, stepSlots)}>
+        <Box sx={getFormWizardLayout(wizard.activeStep)}>
           <CustomStepperWithFormik
             initialValues={wizard.initialValues}
             formikInstance={editorFormik}
             steps={steps}
-            progressDensity={useCompactProgress ? 'compact' : 'standard'}
+            progressDensity="compact"
             activeStep={wizard.activeStep}
             footerPlacement={wizard.activeStep === 1 ? 'content' : 'outside'}
             validationSchema={wizard.validationSchema}
@@ -322,7 +340,7 @@ function AdmissionFormEditor({
             showSaveButton
             saveButtonLabel="Draft"
             nextButtonLabel="Continue"
-            finalButtonLabel="Publish"
+            finalButtonLabel={version > 1 ? 'Review changes' : 'Publish'}
             validateFinalStep
             disableSubmit={busy}
             backButtonProps={{ size: 'small', disabled: busy }}
@@ -359,7 +377,13 @@ function AdmissionFormEditor({
             handleBack={() => {
               if (!busy) wizard.back();
             }}
-            handleNext={wizard.next}
+            handleNext={(isLastStep, values, formik, setLoading) => {
+              if (isLastStep && version === 1) {
+                setPublishConfirmation('ready');
+                return undefined;
+              }
+              return wizard.next(isLastStep, values, formik, setLoading);
+            }}
             onSave={wizard.saveDraft}
             onStepClick={(index) => {
               if (!busy) wizard.goTo(index);
@@ -372,10 +396,11 @@ function AdmissionFormEditor({
                 activeStep={wizard.activeStep}
                 footer={footer}
                 editing={editing}
-                onInheritanceReadinessChange={(ready) => {
+                onInheritanceReadinessChange={(ready, reason) => {
                   inheritanceReadiness.current = {
                     enabled: Boolean(editorFormik.values.inheritance?.enabled),
                     ready,
+                    reason,
                   };
                 }}
                 nameConflictMessage={nameConflictMessage}
@@ -388,6 +413,12 @@ function AdmissionFormEditor({
           />
         </Box>
       </AdmissionFormEditorShell>
+      <AdmissionFormPublishDialog
+        form={publishConfirmation ? { name: trimmedName, version } : null}
+        publishing={busy}
+        onClose={() => setPublishConfirmation(null)}
+        onPublish={confirmPublish}
+      />
       {closeGuard.confirmation}
     </>
   );

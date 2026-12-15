@@ -73,7 +73,12 @@ export const classes = [
   { id: 'class-1', name: 'Class 1', divisions: [{ id: 'division-a', name: 'A' }] },
 ];
 const students = {
-  items: [{ studentId: 'student-aanya', firstName: 'Aanya', lastName: 'Example', grNo: 10260 }],
+  items: [
+    { studentId: 'student-aanya', firstName: 'Aanya', lastName: 'Example', grNo: 10260 },
+    { studentId: 'student-kiran', firstName: 'Kiran', lastName: null, grNumber: 'GR-TEST-04', rollNo: 4 },
+    { studentId: 'student-dev', firstName: ' Dev ', middleName: ' ', lastName: '', grNumber: 'GR-TEST-05', rollNo: 5 },
+    { studentId: 'student-asha', firstName: 'Asha', middleName: 'R', lastName: 'Patel', grNumber: 'GR-TEST-06', rollNo: 6 },
+  ],
 };
 const eligibility = {
   studentId: 'student-aanya',
@@ -368,6 +373,14 @@ const applyRequest = ({ id, body }: { id: string; body: ApplyFeeAdjustmentDto })
   };
 };
 export const useCreateFeeAdjustmentMutation = () => useMutation(create);
+export const useUpdateFeeAdjustmentMutation = () =>
+  useMutation(() => {
+    throw new Error('Editing adjustments is unavailable in this fixture.');
+  });
+export const useDeleteFeeAdjustmentMutation = () =>
+  useMutation(() => {
+    throw new Error('Deleting adjustments is unavailable in this fixture.');
+  });
 export const useRejectFeeAdjustmentMutation = () => useMutation(rejectRequest);
 export const useApplyFeeAdjustmentMutation = () => useMutation(applyRequest);
 const getContext = (id: string) => ({

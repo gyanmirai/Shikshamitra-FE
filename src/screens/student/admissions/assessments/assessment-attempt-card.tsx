@@ -68,12 +68,16 @@ export function AssessmentAttemptCard({
   const canAttend = editable && quick?.canRecordAttendance;
   const pendingResult = editable && attempt.status === 'pending';
   const lastNumber = Math.max(...assessment.attempts.map((item) => item.attemptNumber));
-  const actions: AssessmentAction[] = [];
+  const actions: { action: AssessmentAction; icon: string }[] = [];
   if (editable) {
-    if (assessment.canRecordAttendance && permissions.attendance) actions.push('attendance');
-    if (assessment.canRecordResult && permissions.results) actions.push('result');
-    if (assessment.canRetake && permissions.book) actions.push('retake');
-    if (assessment.canCancel && permissions.book) actions.push('cancel');
+    if (assessment.canRecordAttendance && permissions.attendance)
+      actions.push({ action: 'attendance', icon: GlobalIcons.family });
+    if (assessment.canRecordResult && permissions.results)
+      actions.push({ action: 'result', icon: GlobalIcons.notebook });
+    if (assessment.canRetake && permissions.book)
+      actions.push({ action: 'retake', icon: GlobalIcons.refresh });
+    if (assessment.canCancel && permissions.book)
+      actions.push({ action: 'cancel', icon: GlobalIcons.cancel });
   }
   if (
     !readOnly &&
@@ -81,7 +85,7 @@ export function AssessmentAttemptCard({
     permissions.waive &&
     canWaiveAssessment(assessment)
   )
-    actions.push('waive');
+    actions.push({ action: 'waive', icon: GlobalIcons.skipIcon });
   const status =
     attempt.status === 'cancelled'
       ? 'Cancelled'
@@ -158,7 +162,7 @@ export function AssessmentAttemptCard({
               },
             }}
             actions={({ popover }) =>
-              actions.map((action) => (
+              actions.map(({ action, icon }) => (
                 <MenuItem
                   key={action}
                   disabled={disabled || quick?.formik.dirty}
@@ -167,6 +171,7 @@ export function AssessmentAttemptCard({
                     onAction?.(action);
                   }}
                 >
+                  <Iconify icon={icon} width={16} aria-hidden sx={{ mr: 1, flexShrink: 0 }} />
                   {action === 'attendance'
                     ? 'Record Attendance with Notes'
                     : action === 'result'
@@ -298,9 +303,10 @@ export function AssessmentAttemptCard({
               disabled={disabled}
               formId={resultFormId}
               inlineSave
+              showProfileName={false}
             />
           ) : attempt.effectiveProfile ? (
-            <AssessmentSubjectScoreHistory attempt={attempt} />
+            <AssessmentSubjectScoreHistory attempt={attempt} showProfileName={false} />
           ) : (
             <Typography variant="body2">
               {(assessment.policy?.scoringEnabled ?? attempt.marks != null) && attempt.marks != null

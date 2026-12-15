@@ -111,7 +111,6 @@ export function BulkAdmissionOfferingActivation({
             size="small"
             startIcon={<Iconify icon="mdi:check-circle-outline" />}
             loading={activation.busy}
-            loadingPosition="start"
             disabled={disabled || !count}
             onClick={activation.confirmActivation}
             sx={{ bgcolor: 'text.primary', color: 'background.paper' }}

@@ -24,7 +24,25 @@ export function StandardManagementForm(props: StandardFormProps) {
   const namePreview = useAcademicNamePreview('standard', formik.values.name, Boolean(editData));
   const requestClose = useAcademicFormClose(formik.dirty, isSaving, handleClose);
   const { data, isLoading: isShiftLoading } = useGetShiftsQuery(undefined);
-  const shifts: ShiftOption[] = data?.items ?? [];
+  const catalogueShifts: ShiftOption[] = data?.items ?? [];
+  const savedShift = editData?.shift;
+  const shifts =
+    savedShift?.id &&
+    savedShift.id === editData?.shiftId &&
+    savedShift.shiftName &&
+    savedShift.startTime &&
+    savedShift.endTime &&
+    !catalogueShifts.some((shift) => shift.id === savedShift.id)
+      ? [
+          ...catalogueShifts,
+          {
+            id: savedShift.id,
+            shiftName: savedShift.shiftName,
+            startTime: savedShift.startTime,
+            endTime: savedShift.endTime,
+          },
+        ]
+      : catalogueShifts;
   return (
     <>
       <ConfirmDialog
@@ -95,7 +113,13 @@ export function StandardManagementForm(props: StandardFormProps) {
                 `${option.shiftName} (${dayjs(option.startTime, 'HH:mm:ss').format('hh:mm A')}-${dayjs(option.endTime, 'HH:mm:ss').format('hh:mm A')})`
               }
               renderInput={(params) => (
-                <TextField {...params} label="Shift" size="small" />
+                <TextField
+                  {...params}
+                  label="Shift"
+                  size="small"
+                  error={Boolean(formik.errors.shiftId)}
+                  helperText={formik.errors.shiftId}
+                />
               )}
               onChange={(_, value) => formik.setFieldValue('shiftId', value?.id ?? '')}
             />

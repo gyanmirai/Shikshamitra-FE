@@ -6,15 +6,17 @@ import { LoadingButton } from '@mui/lab';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import ShakingTextField from 'src/components/shaking-text-field';
-import { FormSectionCard } from 'src/components/form-section-card';
-import { DialogScrollContent } from 'src/components/customDialog';
-import { Grid, Button, TextField, DialogActions } from '@mui/material';
+import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+import { Stack, Button, TextField, DialogActions } from '@mui/material';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
+
+import { AdjustmentDialogStudentDetails } from './AdjustmentStudentCard';
 
 import type { IAdjustmentApproveRejectProps } from '../types/adjustment.types';
 
 const AdjustmentApproveRejectForm: React.FC<IAdjustmentApproveRejectProps> = ({
   mode,
+  adjustment,
   onClose,
   loading = false,
 }) => {
@@ -37,71 +39,77 @@ const AdjustmentApproveRejectForm: React.FC<IAdjustmentApproveRejectProps> = ({
   });
 
   return (
-    <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
-      <DialogScrollContent onSubmit={() => formik.handleSubmit()}>
-        <FormSectionCard
-          title={isReject ? 'Rejection Reason' : 'Approval Notes'}
-          icon={GlobalIcons.notebook}
-          descriptionTooltip={
-            isReject
-              ? 'Record why this request is being rejected. The reason is retained with the adjustment.'
-              : 'Record optional notes for this adjustment review.'
-          }
-        >
-          <Grid container spacing={2}>
-            <Grid size={12}>
-              <ShakingTextField error={!!(formik.touched.reason && formik.errors.reason)}>
-                <TextField
-                  fullWidth
-                  required={isReject}
-                  disabled={loading || formik.isSubmitting}
-                  label={isReject ? 'Rejection reason' : 'Approval notes'}
-                  name="reason"
-                  size="small"
-                  multiline
-                  rows={3}
-                  placeholder={
-                    isReject ? 'Enter reason for rejection...' : 'Optional remarks for approval...'
-                  }
-                  value={formik.values.reason}
-                  onChange={(e) => {
-                    formik.setFieldValue('reason', e.target.value);
-                    formik.setFieldTouched('reason', true);
-                  }}
-                  error={formik.touched.reason && Boolean(formik.errors.reason)}
-                  helperText={formik.touched.reason && formik.errors.reason}
-                />
-              </ShakingTextField>
-            </Grid>
-          </Grid>
-        </FormSectionCard>
-      </DialogScrollContent>
+    <CustomDialog
+      open
+      title={isReject ? 'Reject Adjustment Request' : 'Approve Adjustment Request'}
+      titleInfo={
+        isReject
+          ? 'Record a meaningful reason to reject this request. The requester cannot reject their own adjustment.'
+          : 'Record optional notes for this adjustment review.'
+      }
+      guardUnsavedChanges={false}
+      disableClose={loading || formik.isSubmitting}
+      handleClose={() => onClose(null, false)}
+      maxWidth="xs"
+      formProps={{
+        noValidate: true,
+        onSubmit: (event) => {
+          event.preventDefault();
+          formik.handleSubmit();
+        },
+      }}
+    >
+      <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
+        <DialogScrollContent sx={{ pb: 4 }} onSubmit={() => formik.handleSubmit()}>
+          <Stack spacing={2}>
+            <AdjustmentDialogStudentDetails adjustment={adjustment} />
+            <ShakingTextField error={!!(formik.touched.reason && formik.errors.reason)}>
+              <TextField
+                fullWidth
+                required={isReject}
+                disabled={loading || formik.isSubmitting}
+                label={isReject ? 'Reason' : 'Approval notes'}
+                name="reason"
+                size="small"
+                multiline
+                rows={3}
+                value={formik.values.reason}
+                onChange={(e) => {
+                  formik.setFieldValue('reason', e.target.value);
+                  formik.setFieldTouched('reason', true);
+                }}
+                error={formik.touched.reason && Boolean(formik.errors.reason)}
+                helperText={formik.touched.reason && formik.errors.reason}
+              />
+            </ShakingTextField>
+          </Stack>
+        </DialogScrollContent>
 
-      <DialogActions>
-        <Button
-          onClick={() => onClose(null, false)}
-          variant="outlined"
-          color="inherit"
-          disabled={loading || formik.isSubmitting}
-          size="small"
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-        >
-          Cancel
-        </Button>
+        <DialogActions sx={{ p: 2, boxShadow: 'var(--shadows-10)' }}>
+          <Button
+            type="button"
+            onClick={() => onClose(null, false)}
+            variant="outlined"
+            disabled={loading || formik.isSubmitting}
+            size="small"
+            startIcon={<Iconify icon={GlobalIcons.cancel} />}
+          >
+            Cancel
+          </Button>
 
-        <LoadingButton
-          type="button"
-          variant="contained"
-          color={isReject ? 'error' : 'success'}
-          size="small"
-          loading={loading || formik.isSubmitting}
-          startIcon={<Iconify icon={isReject ? GlobalIcons.cancel : GlobalIcons.tick} />}
-          onClick={() => formik.handleSubmit()}
-        >
-          {mode}
-        </LoadingButton>
-      </DialogActions>
-    </BackPopUpChecked>
+          <LoadingButton
+            type="submit"
+            variant="contained"
+            color={isReject ? 'error' : 'success'}
+            size="small"
+            loading={loading || formik.isSubmitting}
+            startIcon={<Iconify icon={isReject ? GlobalIcons.cancel : GlobalIcons.tick} />}
+          >
+            {mode}
+          </LoadingButton>
+        </DialogActions>
+      </BackPopUpChecked>
+    </CustomDialog>
   );
 };
 

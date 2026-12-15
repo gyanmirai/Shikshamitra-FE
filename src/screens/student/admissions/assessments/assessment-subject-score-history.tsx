@@ -5,12 +5,18 @@ import { Stack, Typography } from '@mui/material';
 import { assessmentProfileTotal, assessmentPassRuleLabels } from './assessment-subject-results';
 
 /** History uses only the attempt snapshot, never today's subject catalog or policy. */
-export function AssessmentSubjectScoreHistory({ attempt }: { attempt: AssessmentAttempt }) {
+export function AssessmentSubjectScoreHistory({
+  attempt,
+  showProfileName = true,
+}: {
+  attempt: AssessmentAttempt;
+  showProfileName?: boolean;
+}) {
   const profile = attempt.effectiveProfile;
   if (!profile) return null;
   return (
     <Stack spacing={0.5} sx={{ minWidth: 0 }}>
-      <Typography variant="subtitle2">{profile.name}</Typography>
+      {showProfileName && <Typography variant="subtitle2">{profile.name}</Typography>}
       <Typography variant="caption" color="text.secondary">
         {assessmentPassRuleLabels[profile.passRule]}
         {profile.passRule !== 'everySubject' ? ` · Passing: ${profile.passingMarks}` : ''}

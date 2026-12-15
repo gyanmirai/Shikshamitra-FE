@@ -1,4 +1,6 @@
 import { FinanceFieldSkeleton } from 'src/screens/finance/components/FinanceFormSkeleton';
+import { formatStudentName } from 'src/utils/format-student-name';
+import { renderFinanceStudentOption } from 'src/screens/finance/components/FinanceStudentOption';
 import type { Board, Division, Standards, AcademicYear } from 'src/types/school';
 
 import * as Yup from 'yup';
@@ -167,7 +169,7 @@ const InvoiceForm = ({ open, onClose }: InvoiceFormProps) => {
     () =>
       StudentsData?.items?.map((item: any) => ({
         ...item,
-        name: `${item.firstName} ${item.lastName} ${item.middleName}`,
+        name: formatStudentName(item.firstName, item.lastName, item.middleName),
       })) || [],
     [StudentsData?.items]
   );
@@ -678,11 +680,8 @@ const InvoiceForm = ({ open, onClose }: InvoiceFormProps) => {
                           }
                         />
                       )}
-                      renderOption={(prop: any, option: any) => (
-                        <li {...prop} key={option.id}>
-                          {option.name}
-                        </li>
-                      )}
+                      getOptionKey={(option: any) => option.id}
+                      renderOption={renderFinanceStudentOption}
                       disabled={values.divisions.length === 0}
                     />
                   </FinanceFieldSkeleton>

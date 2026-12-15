@@ -2,9 +2,10 @@
 
 import type { IData, IColumn } from 'src/components/customizabaleTable/types';
 import type { ReactNode } from 'react';
+import type { FeeReceiptPreviewInput } from 'src/redux/feeCollection/feeCollection';
 
 import dayjs from 'dayjs';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
@@ -18,10 +19,10 @@ import { DetailField, DetailSection } from 'src/screens/finance/components/detai
 
 import { collectionPaymentDetails } from '../collectionPaymentDetails';
 import { paymentMethodsConfig } from '../../Components/paymentConfigMethods';
+import FeeCollectionReceiptPreviewDialog from './FeeCollectionReceiptPreviewDialog';
 import {
   allocatePayment,
   selectedChargesInOrder,
-  summarizeFundedAllocations,
 } from './paymentAllocationUtils';
 
 import type { IFeeCharge, IStudentFee, FeeCollectionFormValues } from '../../Components/type';
@@ -32,6 +33,8 @@ export interface FeeCollectionPreviewDialogProps {
   open: boolean;
   onClose: () => void;
   onConfirm: () => void;
+  onPreviewReceipt?: () => void;
+  receiptPreviewInput?: FeeReceiptPreviewInput;
   loading?: boolean;
   formValues: FeeCollectionFormValues;
   student: IStudentFee | null;
@@ -48,6 +51,8 @@ const FeeCollectionPreviewDialog = ({
   open,
   onClose,
   onConfirm,
+  onPreviewReceipt,
+  receiptPreviewInput,
   loading = false,
   formValues,
   student,
@@ -59,6 +64,7 @@ const FeeCollectionPreviewDialog = ({
   bankAccounts,
   completion,
 }: FeeCollectionPreviewDialogProps) => {
+  const [receiptDraftOpen, setReceiptDraftOpen] = useState(false);
   const paidAmount = useMemo(() => {
     const amount = Number(String(formValues.payment.amount || 0).replace(/[₹,\s]/g, ''));
     return Number.isNaN(amount) ? 0 : amount;
@@ -74,27 +80,26 @@ const FeeCollectionPreviewDialog = ({
       ),
     [formValues.selectedItems, formValues.charges, chargesData, feeHeadMap, paidAmount]
   );
-  const rows = summarizeFundedAllocations(allocatedRows, oneTimeFeeHeadIds);
-  const periodOrder = new Map(
-    formValues.selectedItems.map(({ period }) => [dayjs(`${period}-01`).format('MMM YYYY'), period])
-  );
-  const formatPeriodRange = (periods: string[]) => {
-    const sorted = [...new Set(periods)].sort((first, second) =>
-      (periodOrder.get(first) ?? first).localeCompare(periodOrder.get(second) ?? second)
-    );
-    const start = sorted[0];
-    const end = sorted[sorted.length - 1];
-    if (sorted.length < 2) return start;
-    const span = dayjs(`${periodOrder.get(end)}-01`).diff(
-      dayjs(`${periodOrder.get(start)}-01`), 'month'
-    ) + 1;
-    const range = `${start} to ${end}`;
-    return span > sorted.length ? `${range} (${sorted.length} months selected)` : range;
-  };
+  const rows = allocatedRows.filter((row) => row.paidAmount > 0).map((row) => ({
+    id: `${row.type}:${row.key}`,
+    originalAmount: row.originalAmount,
+    paidAmount: row.paidAmount,
+    ...(row.type === 'fee'
+      ? {
+          name: row.feeHeadName,
+          context: row.installmentLabel || row.period,
+          oneTime: oneTimeFeeHeadIds?.has(row.feeHeadId),
+        }
+      : {
+          name: row.chargeName,
+          context: row.sourceType === 'LateFee' ? 'Late fee' : 'Additional charge',
+        }),
+  }));
+  const canConfirm = !loading && rows.length > 0 && unallocatedAmount === 0;
   const columns: IColumn[] = [
     {
       id: 'name',
-      label: 'Fee head',
+      label: 'Fee or charge',
       rowHeader: true,
       minWidth: 180,
       render: (value: string, row: IData) => (
@@ -104,21 +109,20 @@ const FeeCollectionPreviewDialog = ({
             {row.oneTime && <Label>One time</Label>}
           </Stack>
           <Typography variant="caption" color="text.secondary" component="span">
-            {row.context ?? formatPeriodRange(row.periods)}
+            {row.context}
           </Typography>
         </Box>
       ),
     },
     ...(['originalAmount', 'paidAmount'] as const).map((id, index) => ({
       id,
-      label: ['Original', 'To collect'][index],
+      label: ['Outstanding', 'To collect'][index],
       align: 'right' as const,
       minWidth: 100,
       render: (value: number) => formatNumber(value, 'INR'),
       cellSx: { fontVariantNumeric: 'tabular-nums' },
     })),
   ].map((column) => ({ ...column, isSort: false, isFilter: false }));
-  const periodLabel = formatPeriodRange(rows.flatMap((row) => row.periods)) ?? 'Selected Charges';
   const { paymentMethod, details: paymentDetails } = formValues.payment;
   const isCash = paymentMethod === 'Cash';
   const details = Object.entries(
@@ -177,7 +181,7 @@ const FeeCollectionPreviewDialog = ({
             </Typography>
             <Stack direction="row" spacing={2} useFlexGap flexWrap="wrap">
               <Typography variant="body2" color="text.secondary">
-                Admission {student?.grNumber || student?.rollNumber || '—'}
+                GR No. {student?.grNumber || '—'}
               </Typography>
               {student?.className && (
                 <Typography variant="body2" color="text.secondary">
@@ -199,11 +203,11 @@ const FeeCollectionPreviewDialog = ({
             </Stack>
           </Box>
           <FormSectionCard
-            title={periodLabel}
+            title="Payment Allocation"
             icon={GlobalIcons.receiptIcon}
             iconSize={16}
             iconContainerSize={28}
-            descriptionTooltip="Each funded fee head appears once. Original shows the amounts for the installments and charges included in this payment."
+            descriptionTooltip="Each fee installment and charge receiving part of this payment has its own row."
             titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
             sx={{ pt: { xs: 1, sm: 1 }, boxShadow: 'none' }}
             action={
@@ -269,11 +273,6 @@ const FeeCollectionPreviewDialog = ({
               </Box>
             </DetailSection>
           )}
-          {!isCash && (
-            <Typography variant="body2" color="text.secondary">
-              Finance will verify this payment in Reconciliation before issuing the official receipt.
-            </Typography>
-          )}
         </Stack>
       </DialogScrollContent>
       <DialogActions sx={{ p: 2, flexShrink: 0, flexWrap: 'wrap', rowGap: 1 }}>
@@ -286,26 +285,31 @@ const FeeCollectionPreviewDialog = ({
             {formatNumber(unallocatedAmount, 'INR')} unallocated
           </Typography>
         )}
-        <Button
-          type="button"
-          variant="outlined"
-          color="inherit"
-          disabled={loading}
-          onClick={onClose}
-          startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}
-          size="small"
-        >
-          Cancel
-        </Button>
+        {onPreviewReceipt && (
+          <Button
+            type="button"
+            variant="outlined"
+            color="inherit"
+            disabled={!canConfirm}
+            onClick={() => {
+              onPreviewReceipt();
+              setReceiptDraftOpen(true);
+            }}
+            startIcon={<Iconify icon={GlobalIcons.receiptIcon} width={18} />}
+            size="small"
+            sx={{ mr: 'auto' }}
+          >
+            Preview receipt
+          </Button>
+        )}
         <LoadingButton
           type="button"
           variant="contained"
           color="inherit"
           loading={loading}
-          disabled={loading}
-          loadingPosition="start"
+          disabled={!canConfirm}
           onClick={() => {
-            if (!loading) onConfirm();
+            if (canConfirm) onConfirm();
           }}
           startIcon={<Iconify icon={GlobalIcons.receiptIcon} width={18} />}
           size="small"
@@ -315,6 +319,13 @@ const FeeCollectionPreviewDialog = ({
             : 'Record & issue provisional receipt'}
         </LoadingButton>
       </DialogActions>
+      {open && receiptPreviewInput && (
+        <FeeCollectionReceiptPreviewDialog
+          open={receiptDraftOpen}
+          input={receiptPreviewInput}
+          onClose={() => setReceiptDraftOpen(false)}
+        />
+      )}
     </CustomDialog>
   );
 };

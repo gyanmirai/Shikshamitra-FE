@@ -14,7 +14,6 @@ import { shikshaMitraToast } from 'src/components/toast';
 import { useGetYearQuery } from 'src/redux/year/yearApi';
 import { useGetAcademicHierarchyQuery } from 'src/redux/board/boardApi';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { FinanceSettingDeleteDialog } from 'src/screens/finance/settings/components/FinanceSettingDeleteDialog';
 import { FinanceSettingAddButton } from 'src/screens/finance/settings/components/FinanceSettingAddButton';
@@ -47,11 +46,12 @@ import {
   useRestorePaymentTermMutation,
   useLazyGetPaymentTermByIdQuery,
 } from 'src/redux/finance/paymentTerm';
+import { FINANCE_ARCHIVE_AUDIT_NOTE } from 'src/screens/finance/components/finance-archive';
 
 import PaymentTermForm from './Components/PaymentTermForm';
 import { getCloneAcademicYears } from './cloneAcademicYears';
-import { BOARD_DEFAULT_REPLACEMENT_MESSAGE } from './paymentTermLabels';
-import PaymentTermTable, { canDeletePaymentTerm } from './Components/PaymentTermTable';
+import { paymentTermUsage } from './Components/PaymentTermUsage';
+import PaymentTermTable, { getDeleteDisabledReason } from './Components/PaymentTermTable';
 import PaymentTermDetailsDrawer from './Components/PaymentTermDetailsDrawer';
 import { ArchivePaymentTermDialog } from './Components/ArchivePaymentTermDialog';
 
@@ -107,7 +107,7 @@ const PaymentTerm = () => {
     filters: [],
   });
   const [selectedPaymentTerm, setSelectedPaymentTerm] = useState<IPaymentTerm | null>(null);
-  const selectedPaymentTermId = selectedPaymentTerm?.id;
+  const [deleteTarget, setDeleteTarget] = useState<PaymentTermListItem | null>(null);
   const [detailsTarget, setDetailsTarget] = useState<PaymentTermDetailsTarget | null>(null);
   const [publishTarget, setPublishTarget] = useState<PaymentTermListItem | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<PaymentTermListItem | null>(null);
@@ -135,7 +135,7 @@ const PaymentTerm = () => {
         addPaymentTermDrawer.onTrue();
       }}
     >
-      Payment Term
+      Add Payment Term
     </FinanceSettingAddButton>
   );
   const canEdit = hasGrantedPermission(permissions, paymentTermPermissions.edit);
@@ -264,27 +264,15 @@ const PaymentTerm = () => {
   }, [fetchPaymentTermById, publishTarget, publishVersion]);
 
   const handleArchiveConfirm = useCallback(
-    async (reason: string) => {
+    async () => {
       if (!archiveTarget) return;
 
-      try {
-        await archivePaymentTerm({
-          paymentTermId: archiveTarget.id,
-          body: { reason },
-        }).unwrap();
-        shikshaMitraToast.success({
-          message: `Payment term "${archiveTarget.name}" archived successfully.`,
-        });
-        setArchiveTarget(null);
-      } catch (error) {
-        const { errorCode } = parseApiProblemDetail(error);
-        shikshaMitraToast.error({
-          message:
-            errorCode === 'Finance:PaymentTerm:000037'
-              ? BOARD_DEFAULT_REPLACEMENT_MESSAGE
-              : 'Failed to archive the payment term.',
-        });
-      }
+      await archivePaymentTerm({
+        paymentTermId: archiveTarget.id,
+        body: { reason: FINANCE_ARCHIVE_AUDIT_NOTE },
+      }).unwrap();
+      shikshaMitraToast.success({ message: `Payment term "${archiveTarget.name}" archived successfully.` });
+      setArchiveTarget(null);
     },
     [archivePaymentTerm, archiveTarget]
   );
@@ -415,8 +403,8 @@ const PaymentTerm = () => {
             addPaymentTermDrawer.onTrue();
           }}
           onDelete={(term) => {
-            if (!canDelete || !canDeletePaymentTerm(term)) return;
-            setSelectedPaymentTerm(mapListItemToPaymentTerm(term));
+            if (!canDelete) return;
+            setDeleteTarget(term);
             deletePaymentTermDialog.onTrue();
           }}
           onPublish={setPublishTarget}
@@ -448,19 +436,20 @@ const PaymentTerm = () => {
       <FinanceSettingDeleteDialog
         open={deletePaymentTermDialog.value}
         title="Delete Payment Term"
+        usages={deleteTarget ? paymentTermUsage(deleteTarget) : []}
+        blocker={deleteTarget ? getDeleteDisabledReason(deleteTarget) : undefined}
         onClose={() => {
           deletePaymentTermDialog.onFalse();
-          setSelectedPaymentTerm(null);
+          setDeleteTarget(null);
         }}
         onDelete={
-          canDelete && selectedPaymentTermId
-            ? () => deletePaymentTerm(selectedPaymentTermId).unwrap()
+          canDelete && deleteTarget
+            ? () => deletePaymentTerm(deleteTarget.id).unwrap()
             : undefined
         }
         successMessage="Payment term deleted successfully."
       >
-        Delete payment term <strong>{selectedPaymentTerm?.paymentTermName}</strong>? Only an
-        unused first draft can be deleted.
+        <strong>{deleteTarget?.name}</strong> and its saved setup will be permanently removed.
       </FinanceSettingDeleteDialog>
 
       <ConfirmDialog
@@ -490,7 +479,7 @@ const PaymentTerm = () => {
 
       {archiveTarget && (
         <ArchivePaymentTermDialog
-          name={archiveTarget.name}
+          term={archiveTarget}
           onClose={() => setArchiveTarget(null)}
           onArchive={handleArchiveConfirm}
         />

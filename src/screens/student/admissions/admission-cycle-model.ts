@@ -53,8 +53,6 @@ export const canPublishCycle = (cycle: AdmissionCycle): boolean => cycle.status 
 export const canCloseCycle = (cycle: AdmissionCycle): boolean => cycle.status === 1;
 export const canReopenCycle = (cycle: AdmissionCycle): boolean => cycle.status === 2;
 export const canArchiveCycle = (cycle: AdmissionCycle): boolean => cycle.status === 2;
-export const canDeleteCycle = (cycle: AdmissionCycle): boolean =>
-  cycle.status === 0 && cycle.linkedOfferingCount === 0 && cycle.applicationCount === 0;
 
 export const cycleScheduleSummary = (cycle: AdmissionCycle): string | null => {
   if (cycle.scheduledPublishAt) {

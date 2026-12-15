@@ -100,7 +100,7 @@ const MuiButton: Components<Theme>['MuiButton'] = {
   /** **************************************
    * DEFAULT PROPS
    *************************************** */
-  defaultProps: { color: 'inherit', disableElevation: true },
+  defaultProps: { color: 'inherit', disableElevation: true, loadingPosition: 'center' },
 
   /** **************************************
    * VARIANTS

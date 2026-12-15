@@ -34,6 +34,7 @@ export const studentPaths = {
     applications: '/student/admissions/applications',
     decisionWorkspace: (id: string) => `/student/admissions/applications/${encodeURIComponent(id)}`,
     assessments: '/student/admissions/assessments',
+    reports: '/student/admissions/reports',
     settings: {
       root: '/student/admissions/settings/cycles',
       cycles: '/student/admissions/settings/cycles',
@@ -66,7 +67,6 @@ export const studentPaths = {
     directory: '/student/records/directory',
     birthdays: '/student/records/birthdays',
     houseManagement: '/student/records/houses',
-    changes: '/student/records/changes',
     documents: '/student/records/documents',
     transitions: '/student/records/transitions',
     reportWorkspace: '/student/records/reports',
@@ -78,6 +78,7 @@ export const studentPaths = {
       access: '/student/records/settings/access',
       iCardTemplates: '/student/records/settings/i-card-templates',
       createHouse: '/student/records/settings/create-house',
+      certificateSettings: '/student/records/settings/certificate-settings',
     },
     studentList: '/student/profile',
     studentICard: '/student/student-i-card',
@@ -112,11 +113,16 @@ export const studentPermissions = {
       `${defaultStudentPermissionName}Admissions.Workflows.View`,
       `${defaultStudentPermissionName}Admissions.Forms.View`,
       `${defaultStudentPermissionName}Admissions.Applicants.View`,
+      `${defaultStudentPermissionName}Admissions.Reports.View`,
     ],
     inquiries: `${defaultStudentPermissionName}Admissions.Inquiries.View`,
     applications: `${defaultStudentPermissionName}Admissions.Applications.View`,
     assessments: `${defaultStudentPermissionName}Admissions.Assessments.View`,
     applicants: `${defaultStudentPermissionName}Admissions.Applicants.View`,
+    reports: {
+      view: `${defaultStudentPermissionName}Admissions.Reports.View`,
+      generate: `${defaultStudentPermissionName}Admissions.Reports.Add`,
+    },
     settings: {
       root: [
         `${defaultStudentPermissionName}Admissions.View`,
@@ -146,6 +152,7 @@ export const studentPermissions = {
       `${defaultStudentPermissionName}Records.HouseManagement.View`,
       `${defaultStudentPermissionName}Records.StudentICard.View`,
       `${defaultStudentPermissionName}Records.Certificates.View`,
+      `${defaultStudentPermissionName}Records.CertificateTemplates.View`,
       `${defaultStudentPermissionName}Records.Reports.View`,
     ],
     studentList: `${defaultStudentPermissionName}Records.StudentList.View`,
@@ -157,12 +164,15 @@ export const studentPermissions = {
     deleteHouseManagement: `${defaultStudentPermissionName}Records.HouseManagement.Delete`,
     studentICard: `${defaultStudentPermissionName}Records.StudentICard.View`,
     certificates: `${defaultStudentPermissionName}Records.Certificates.View`,
+    certificateTemplates: `${defaultStudentPermissionName}Records.CertificateTemplates.View`,
+    manageCertificateTemplates: `${defaultStudentPermissionName}Records.CertificateTemplates.Add`,
     reports: `${defaultStudentPermissionName}Records.Reports.View`,
     setting: `${defaultStudentPermissionName}Records.Settings.View`,
     settingsWorkspace: [
       `${defaultStudentPermissionName}Records.Settings.View`,
       `${defaultStudentPermissionName}Records.StudentICard.View`,
       `${defaultStudentPermissionName}Records.HouseManagement.View`,
+      `${defaultStudentPermissionName}Records.CertificateTemplates.View`,
     ],
     changes: `${defaultStudentPermissionName}Records.Changes.View`,
     transitions: `${defaultStudentPermissionName}Records.Transitions.View`,
@@ -182,6 +192,7 @@ export const studentPermissions = {
     markAttendance: `${defaultStudentPermissionName}Attendance.MarkAttendance.View`,
     leaveAndAbsent: `${defaultStudentPermissionName}Attendance.LeaveAndAbsent.View`,
     reports: `${defaultStudentPermissionName}Attendance.Reports.View`,
+    generateReports: `${defaultStudentPermissionName}Attendance.Reports.Add`,
     settings: {
       root: `${defaultStudentPermissionName}Attendance.Setting.LeaveType.View`,
       leaveType: `${defaultStudentPermissionName}Attendance.Setting.LeaveType.View`,
@@ -325,6 +336,13 @@ const studentModule = () => ({
               icon: menuIconView('mdi:application-edit-outline'),
             },
             {
+              title: 'Reports',
+              path: studentPaths.enrollment.reports,
+              _action: 'student-admissions-reports',
+              permissionName: studentPermissions.enrollment.reports.view,
+              icon: menuIconView('mdi:chart-box-outline'),
+            },
+            {
               title: 'Settings',
               path: studentPaths.enrollment.settings.root,
               _action: 'student-admissions-settings',
@@ -391,6 +409,10 @@ const studentModule = () => ({
             },
             { title: 'I-Card', permissionName: studentPermissions.records.studentICard },
             { title: 'Certificates', permissionName: studentPermissions.records.certificates },
+            {
+              title: 'Certificate Settings',
+              permissionName: studentPermissions.records.certificateTemplates,
+            },
             {
               title: 'Reports',
               permissionName: studentPermissions.records.reports,
@@ -463,6 +485,7 @@ const studentModule = () => ({
               permissionName: [
                 studentPermissions.records.studentICard,
                 studentPermissions.records.houseManagement,
+                studentPermissions.records.certificateTemplates,
               ],
               icon: menuIconView('mdi:cog-outline'),
               children: [
@@ -479,6 +502,13 @@ const studentModule = () => ({
                   _action: 'student-create-house',
                   permissionName: studentPermissions.records.houseManagement,
                   icon: menuIconView('mdi:home-plus-outline'),
+                },
+                {
+                  title: 'Certificate Settings',
+                  path: studentPaths.records.settingsSections.certificateSettings,
+                  _action: 'student-certificate-settings',
+                  permissionName: studentPermissions.records.certificateTemplates,
+                  icon: menuIconView('mdi:certificate-outline'),
                 },
               ],
             },

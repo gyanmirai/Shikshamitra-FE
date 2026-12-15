@@ -25,11 +25,12 @@ export interface IMonthItem {
   refunded: number;
   refundable: number;
   concession?: number;
-  status: FeeCollectionStatusType;
+  status?: FeeCollectionStatusType;
 }
 
 export interface IFeeHeadPayment {
   feeHeadId: string;
   feeHeadName: string;
+  totalAdjustable?: number;
   items: IMonthItem[];
 }

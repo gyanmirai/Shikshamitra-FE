@@ -47,17 +47,6 @@ export function getApplicationWorkspaceUrl(
       : getApplicationPhaseReturnUrl(returnTo, hasReachedDecision);
   const [pathname, query] = safeReturn.split('?');
   const params = new URLSearchParams(query);
-  if (hasReachedDecision && pathname === studentPaths.enrollment.applications) {
-    params.set('application', id);
-    return `${pathname}?${params}`;
-  }
-  params.delete('application');
-  const returnUrl = params.size ? `${pathname}?${params}` : pathname;
-  const workspace =
-    hasReachedDecision === true
-      ? studentPaths.enrollment.decisionWorkspace(id)
-      : studentPaths.enrollment.applicantWorkspace(id);
-  return `${workspace}?${new URLSearchParams({
-    returnTo: returnUrl,
-  })}`;
+  params.set('application', id);
+  return `${pathname}?${params}`;
 }

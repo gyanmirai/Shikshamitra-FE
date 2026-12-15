@@ -1,7 +1,5 @@
 'use client';
 
-import PolicyFormSkeleton from './PolicyFormSkeleton';
-
 import type { RootState } from 'src/redux/store';
 
 import { useSelector } from 'react-redux';
@@ -15,6 +13,8 @@ import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { financePermissions } from 'src/constants/finance-menu';
 import { Box, Alert, Stack, Drawer, Button } from '@mui/material';
 
+import { PolicyVersionReview } from './PolicyVersionReview';
+import PolicyFormSkeleton from './PolicyFormSkeleton';
 import FinancePolicyDrawerHeader from './FinancePolicyDrawerHeader';
 import ProrationFooterActions from './proration/ProrationFooterActions';
 import { useProrationPolicyForm } from '../hooks/useProrationPolicyForm';
@@ -52,6 +52,7 @@ function ProrationPolicyDrawerSession({
   nested = false,
 }: ProrationPolicyDrawerProps) {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
+  const isEditing = Boolean(editData?.id);
 
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canActivate = hasGrantedPermission(
@@ -72,6 +73,8 @@ function ProrationPolicyDrawerSession({
     unsavedChangesDialog,
     handleCloseAttempt,
     handleCustomSubmit,
+    versionReview,
+    cancelVersionReview,
   } = useProrationPolicyForm({ open, onClose, editData, academicYearId });
 
   const isPrerequisiteBlocked = prerequisites.length > 0;
@@ -124,7 +127,7 @@ function ProrationPolicyDrawerSession({
       <Box
         component="form"
         ref={formRef}
-        aria-label={editData ? 'Edit Proration Policy' : 'Create Proration Policy'}
+        aria-label={isEditing ? 'Edit Proration Policy' : 'Create Proration Policy'}
         aria-busy={busy}
         noValidate
         onSubmit={handleSubmit}
@@ -138,7 +141,7 @@ function ProrationPolicyDrawerSession({
       >
         <FinancePolicyDrawerHeader
           description={`Configure admission and early withdrawal rules per fee head · ${editData?.academicYearName || currentYear?.name || 'Current academic year'}. Existing recorded dues and receipts keep their amounts.`}
-          title={editData ? 'Edit Proration Policy' : 'Create Proration Policy'}
+          title={isEditing ? 'Edit Proration Policy' : 'Create Proration Policy'}
           titleId="proration-policy-title"
 
           descriptionDisplay="tooltip"
@@ -212,7 +215,11 @@ function ProrationPolicyDrawerSession({
 
                     {/* Card 2 — Fee Head Configuration */}
                     {(!isFeeHeadsError || formik.values.feeHeadRules.length > 0) && (
-                      <ProrationFeeHeadsSection formik={formik} feeHeads={feeHeads} />
+                      <ProrationFeeHeadsSection
+                        formik={formik}
+                        feeHeads={feeHeads}
+                        disabled={busy}
+                      />
                     )}
                   </>
                 )}
@@ -226,10 +233,13 @@ function ProrationPolicyDrawerSession({
           isSaving={isSubmitting}
           disabled={isLoading || isFeeHeadsError || isPrerequisiteBlocked}
           onCancel={close}
-          isEditing={Boolean(editData?.id)}
+          isEditing={isEditing}
         />
 
         {/* ── Unsaved Changes Dialog ──────────────────────────────────────── */}
+        {versionReview && (
+          <PolicyVersionReview request={versionReview} onCancel={cancelVersionReview} />
+        )}
         <ConfirmDialog
           open={unsavedChangesDialog.value}
           icon={null}

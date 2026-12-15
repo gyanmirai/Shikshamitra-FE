@@ -16,6 +16,9 @@ The staff worklists for Collections, Charges, Concession, Adjustment, Refund, In
 and Fee Structure Assignment use the selected year's Finance work context to constrain their
 board, medium, class, and division choices. All Classes and All Divisions include every permitted
 placement in the current selection. The Redux query uses the UserScope cache tag.
+Board and Medium show loading placeholders while their academic options load. Class and Division
+keep their placeholders through scope initialization and the medium's standards request, which
+returns both classes and divisions.
 
 The Security editor groups the exact actions provided by the backend catalogue. Finance worklists
 check the caller's current grant and the server's allowed actions before offering a row command.
@@ -206,6 +209,11 @@ Collection Policy Version History and its policy-specific Audit Trail both lazil
 
 The Charge Management client uses typed core contracts, sends academic year and server paging/search, and accepts batch workflow filters 0..3. List and detail consume `workflowStatus` rather than treating the stored approval `status` as the lifecycle. The four tab counts come from the server. Approval/rejection/void invalidates charge and collection details; collection/waiver and reconciliation decisions invalidate charge lists/details. Full timeline, preview/fingerprint, create idempotency and paid-charge correction contracts remain gaps. The route/client consolidation and cache requirements are in [Charge Management frontend flow](./references/charge-management-frontend-flow.md).
 
+The Charges list loads category options for the selected academic year and defaults to **All Categories**.
+The Due Date picker includes both selected days, using the same local calendar as the Due Date column.
+Category and due dates apply to every status tab and its total. **Clear charge filters** removes both
+selections while retaining search, academic scope, and the active tab.
+
 ## Backend contract source
 
 Income Categories, Expense Categories, and Bank Accounts are independent masters. Account Heads editors and lookups have been retired. Workflow selectors use `src/redux/finance/financeRoutingApi.ts` and `FinanceRoutingFields`, with the owning operation's permission and selected academic year. Options expose category labels and masked bank labels. Collection and refund changes invalidate the related Income/Expense register tags.
@@ -291,6 +299,7 @@ Use [the workspace contract](./references/income-expense-workspaces.md) for UI b
 ## Receipt lifecycle client fields
 
 Collection, charge, receipt-history, reconciliation and mobile receipt downloads share the backend's classic PDF composer and configured school identity; the frontend does not reconstruct printable monetary totals.
+Receipt History opens the PDF first, with saved receipt, settlement and payer details alongside on desktop and below on smaller screens. Preview, Print and Download PDF share one authenticated PDF response. Retry fetches the document again after a PDF load error.
 Refunds use `useDownloadRefundReceiptPdfMutation` from `feeRefundManage.ts` for the authenticated `GET /fee-refunds/{id}/receipt/pdf`, returning `{ blob, fileName }` with the server Content-Disposition filename.
 `RefundReceiptDialog` uses the shared canvas `PdfPreview`, revokes object URLs, retries only the PDF read, and reloads when the same payout changes from provisional to final.
 The refund detail view exposes the preview only for Processing/Completed requests and retires an open preview if the payout becomes ineligible.
@@ -319,7 +328,14 @@ Adjustment list and detail responses carry `availableActions` and `unavailableRe
 
 Adjustment creation includes an `idempotencyKey` in the JSON body; an unchanged form payload reuses the key after a failed or uncertain attempt. Editing an adjustment uses the same body contract when that client flow is enabled. Apply still sends its separate `Idempotency-Key` header.
 
-`src/redux/finance/financeWorkContextApi.ts` loads the selected year's server creation scope and request capabilities. Charge, concession and refund create forms restrict board, medium, class and division choices to those IDs. Concession creation uses the complete academic catalogue when that year's response explicitly confirms `canViewAllTenant`; an absent or stale response never grants this exception. Its class subscription uses the same medium catalogue and `currentData` as Collections, so options from another medium are not reused. Adjustment creation requires the server's `adjustment.add` capability and the Add grant; its direct Create command produces a Pending request, without a separate Submit action. List filters retain the broader academic hierarchy so a manager can reach reportees' review records. Each module's backend list predicate controls which rows and counts are returned.
+For a same-installment adjustment, the apply context returns the selected installments, their
+current pending balances, and their saved adjustment amounts. The client sends those installments
+and amounts in one approval batch. Successful approval invalidates Collections and fee details so
+the installment view can show the recorded adjustment and remaining balance.
+Approval requires a current apply context. An obsolete unpaid-transfer response leaves approval
+unavailable and offers Retry after the backend is updated.
+
+`src/redux/finance/financeWorkContextApi.ts` loads the selected year's server creation scope and request capabilities. Charge, concession and refund create forms restrict board, medium, class and division choices to those IDs. Concession creation uses the complete academic catalogue when that year's response explicitly confirms `canViewAllTenant`; an absent or stale response never grants this exception. Its class subscription uses the same medium catalogue and `currentData` as Collections, so options from another medium are not reused. Adjustment creation requires the server's `adjustment.add` capability and the Add grant. Staff creation produces a Pending request. Configured administrators with the required approval grants can apply the adjustment immediately. List filters retain the broader academic hierarchy so a manager can reach reportees' review records. Each module's backend list predicate controls which rows and counts are returned.
 
 Concession's Student field uses `PaginatedSearchSelect` and `useLazyGetStudentsByScopeQuery`.
 It loads ten records for an empty query, sends every search to the scoped server lookup, and
@@ -336,6 +352,8 @@ Cash Management's existing page response adds `activitySummary` (`collected`, `s
 The collection summary response adds `paidCharges`; `FeeCollectionTable` sends its numeric sort/filter criteria to the existing summary endpoint and preserves it in the shared column picker and export flow. The optional client field supports older cached responses without inventing a zero balance. Backend ownership: [charge balance projection](../../../Shikshamitra-BE/docs/modules/finance/api.md#staff-collection-charge-balances).
 
 The collection summary also exposes `refundAmount` separately from gross `paidFees`. `FeeCollectionTable` displays Total Fees, Total Concession Amount, Refund Amount, Paid Fees, Pending Fees, then the existing charge/status/action columns. Refund Amount uses the shared INR formatter, column picker/export and server numeric filter/sort wiring. Refund timing and balances are owned by the [backend collection contract](../../../Shikshamitra-BE/docs/modules/finance/api.md).
+
+Refund Charge Amount appears after Paid Charges and shows the refunded charge total for each student. The footer sums the displayed page, and sorting, filtering, and export use the numeric `refundChargeAmount`. See the [backend collection contract](../../../Shikshamitra-BE/docs/modules/finance/api.md#staff-collection-charge-balances).
 
 ## Finance setup guide client
 
@@ -372,9 +390,9 @@ Bank, income-category and expense-category version clients accept either a legac
 The history hook requests 50 records per page and resets on selection/close; the shared history surfaces expose total-count navigation.
 Backend history/count semantics remain owned by the [Accounts read architecture](../../../Shikshamitra-BE/docs/modules/finance/architecture.md#accounts-read-boundaries).
 
-Bank Accounts opens its activity drawer on demand through a lazy import.
+Bank Accounts opens the drawer shell immediately and loads the activity content on demand.
 A saved bank outside the current list page resolves through the selected-detail endpoint and is checked against the active academic year.
-Changing years closes that selection; lookup failures support retry and clearing the saved selection.
+Changing years closes that selection. Lookup failures offer Retry in the drawer, and closing the drawer clears the saved selection.
 
 ## Fee settings and assignment read boundaries
 

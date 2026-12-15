@@ -69,10 +69,6 @@ function CertificateWorkspace({ academicYearId }: { academicYearId?: string }) {
       certificate: undefined,
       type: undefined,
     });
-  const viewHistory = (studentId: string) => {
-    setGeneration(null);
-    if (studentId !== selectedId) router.push(historyHref(studentId), { scroll: false });
-  };
 
   const canGenerateForStudent = (row: StudentDirectoryItem) =>
     canIssue &&
@@ -100,11 +96,7 @@ function CertificateWorkspace({ academicYearId }: { academicYearId?: string }) {
       <CustomBreadcrumbs
         heading="Certificates"
         description="Filter students by academic placement, generate certificates, and view student history."
-        links={[
-          { name: 'Student', href: studentPaths.dashboard },
-          { name: 'Student Records', href: studentPaths.records.studentList },
-          { name: 'Certificates' },
-        ]}
+        links={[{ name: 'Student', href: studentPaths.dashboard }, { name: 'Certificates' }]}
         action={
           canView &&
           selectedId && (
@@ -153,8 +145,9 @@ function CertificateWorkspace({ academicYearId }: { academicYearId?: string }) {
                   actions={[
                     {
                       id: 'generate-certificate',
-                      label: `Generate certificate for ${directoryStudentName(student)}`,
-                      icon: GlobalIcons.documentIcon,
+                      label: 'Generate certificate',
+                      ariaLabel: `Generate certificate for ${directoryStudentName(student)}`,
+                      icon: 'mdi:certificate-outline',
                       onClick: () => openGeneration(student),
                     },
                   ]}
@@ -195,7 +188,6 @@ function CertificateWorkspace({ academicYearId }: { academicYearId?: string }) {
           students={[generation.student]}
           academicYearId={academicYearId}
           onClose={() => setGeneration(null)}
-          onViewHistory={viewHistory}
         />
       )}
     </Box>

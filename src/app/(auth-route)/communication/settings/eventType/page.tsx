@@ -1,6 +1,5 @@
-import React from 'react';
-import EventTypeCreation from 'src/screens/communication/settings/EventType';
+import CommunicationSettingPage from 'src/screens/communication/settings/CommunicationSetting';
 
-const page = () => <EventTypeCreation />;
-
-export default page;
+export default function Page() {
+  return <CommunicationSettingPage kind="event-types" />;
+}

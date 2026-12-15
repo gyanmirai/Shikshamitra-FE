@@ -22,7 +22,7 @@ export function useAssessmentWorkspaceData(canView: boolean, pauseReads = false)
   const academic = useAdmissionAcademicFilters();
   const scopes = useGetAssessmentScopesQuery(undefined, { skip: !canView || pauseReads });
   const { scopeKey, setScope } = useAssessmentScope();
-  const { state, href, update: updateWorkbench } = useAssessmentWorkbench();
+  const { state, href, update: updateWorkbench, linkedApplicationId } = useAssessmentWorkbench();
   const standardIds = useMemo(
     () => readAcademicFilterIds(academic.standardId),
     [academic.standardId]
@@ -200,6 +200,7 @@ export function useAssessmentWorkspaceData(canView: boolean, pauseReads = false)
     setScope,
     invalidScope,
     state,
+    linkedApplicationId,
     href,
     updateWorkbench,
     updateSearch,

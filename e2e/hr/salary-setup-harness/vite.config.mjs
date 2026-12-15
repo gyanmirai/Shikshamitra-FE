@@ -9,6 +9,7 @@ const mockedImports = [
   'src/routes/hooks',
   './use-salary-editor-prefetch',
   'src/redux/PF/PFApi',
+  'src/redux/hr/pf-coverage-api',
   'src/redux/hr/esi-policy-api',
   'src/redux/hr/salary-template-api',
   'src/redux/hr/compensation-revision-api',
@@ -34,6 +35,7 @@ export default defineConfig({
             '/esi-policy-fields.tsx',
             '/salary-template-editor.tsx',
             '/salary-template-configure.tsx',
+            '/pf-rule-picker.tsx',
             '/salary-template-component-picker.tsx',
           ].some((file) => id.endsWith(file))
         )

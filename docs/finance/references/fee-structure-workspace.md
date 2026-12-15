@@ -42,7 +42,7 @@ Backend rules, exact permissions, migration and API contracts are owned by [the 
 7. Add at least one fee head before saving. To move past **Fee Heads & Terms**, include at least one required fee head. An optional-only draft can be saved and completed later. Each fixed row requires an entered amount, and each row requires a published Payment Term. Policy configuration may remain incomplete in a draft. The backend rejects invalid selected relationships.
 8. Open **Review & Publish** for backend readiness errors, mismatch warnings, per-head policy/accounting coverage and resolved installments. **Structure Summary** includes the Collection Policy and Refund Policy names using the shared `DetailField` label/value treatment. **Publish Readiness** (or **Publication Validation** for published records) follows the summary, then **Policy Coverage** and **Payment Schedules**. Shared accordions contain warnings and per-head schedules.
 9. Publish only after saving and obtaining a ready review. The confirmation button shows progress while the server revalidates and protects the configuration. A success toast confirms the result. The success popup offers **Continue** to stay in the current workspace or **Exit** to return to the Fee Structure list. Exit uses the workspace’s unsaved changes guard.
-10. Use **Create Revision** on any published card. Each action opens a separate draft from the selected publication, including when the same card already has a newer published revision. The draft opens with the source name and highlights any matching saved name in the class. Enter a unique name and change the Fee Heads & Terms configuration before saving or proceeding. A rejected save keeps the edits and returns to Fee Heads & Terms.
+10. Use **Create Revision** on any published card. Each action opens a separate draft from the selected publication, including when the same card already has a newer published revision. The draft opens with the source name and highlights any matching saved name in the class. Enter a unique name. Update Fee Heads & Terms or use **Continue** to open **Policies** before saving. To use a newer version of an attached Collection or Refund policy, select it in the picker and choose **Review & Continue** to save the name and policy selection together. A revision can keep the source's empty Refund selection. A rejected revision save keeps the edits and returns to Fee Heads & Terms.
 
 Every successful **Create Revision** action opens a separate draft returned by the
 API, even if another draft from the same published source has been renamed and saved.
@@ -60,11 +60,11 @@ The Refund and Proration policy pickers omit the Fee head coverage column and it
 caption. Refund keeps the Fee Heads list; both retain policy names, versions, selection actions
 and their existing eligibility checks. Collection continues to show its coverage summary.
 
-Proration policy details opened from the Fee Structure policy picker reuse the shared Policy
-details drawer. This context shows saved configuration, fee-head rules, version and audit details
-only; it omits the editable Proration Preview calculator. The calculator remains available in the
-Proration Policy workspace. Viewing details preserves the picker search and does not attach or
-change the policy.
+The Fee Structure policy chooser uses a Close footer and keeps the previewed row highlighted
+independently of the attached policy's Selected label. A search miss offers Clear search.
+The Proration preview uses the shared Policy detail sections for the saved configuration and
+fee-head rules. The editable calculator remains available in the Proration Policy workspace.
+Previewing a row preserves the picker search. Select attaches the chosen version to the draft.
 
 The editor footer uses **Draft** and **Publish** for its save and publication
 buttons. An explicit **Draft** click confirms when the saved draft is already up to date,

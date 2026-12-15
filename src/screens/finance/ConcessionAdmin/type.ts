@@ -104,7 +104,7 @@ export interface IStudentConcessionDetailsResponse {
 
 export interface IViewConcessionRequestProps {
   student: IStudentInfo | null;
-  renderHeader?: (isApprovalOpen: boolean) => ReactNode;
+  renderHeader?: () => ReactNode;
   onEdit?: (item: IConcessionRequestItem) => void;
   onApprove?: () => void;
   onReject?: () => void;

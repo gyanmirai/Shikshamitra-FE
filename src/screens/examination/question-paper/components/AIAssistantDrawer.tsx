@@ -1,20 +1,21 @@
 'use client';
 
 import React from 'react';
-import {
-  Box,
-  Drawer,
-  Stack,
-  Button,
-  Typography,
-  IconButton,
-  Card,
-  Chip,
-  Divider,
-} from '@mui/material';
-import { alpha, useTheme } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
+import { alpha, useTheme } from '@mui/material/styles';
+import {
+  Box,
+  Card,
+  Chip,
+  Stack,
+  Drawer,
+  Button,
+  Divider,
+  Typography,
+  IconButton,
+} from '@mui/material';
+
 import type { AISuggestion } from '../types';
 
 interface AIAssistantDrawerProps {
@@ -85,7 +86,7 @@ export default function AIAssistantDrawer({
           </Box>
         </Stack>
 
-        <IconButton size="small" onClick={onClose}>
+        <IconButton size="small" aria-label="Close AI suggestions" onClick={onClose}>
           <Iconify icon="mdi:close" width={20} />
         </IconButton>
       </Box>
@@ -123,7 +124,8 @@ export default function AIAssistantDrawer({
               Blueprint Balanced
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              No AI recommendations required. All marks, bloom taxonomy, and chapter coverage rules are satisfied!
+              No AI recommendations required. All marks, bloom taxonomy, and chapter coverage rules
+              are satisfied!
             </Typography>
           </Box>
         ) : (
@@ -144,12 +146,23 @@ export default function AIAssistantDrawer({
                   <Stack direction="row" alignItems="center" justifyContent="space-between">
                     <Chip
                       size="small"
-                      label={item.type === 'gap' ? 'Blueprint Gap' : item.type === 'imbalance' ? 'Imbalance' : 'Recommendation'}
+                      label={
+                        item.type === 'gap'
+                          ? 'Blueprint Gap'
+                          : item.type === 'imbalance'
+                            ? 'Imbalance'
+                            : 'Recommendation'
+                      }
                       color={item.type === 'gap' ? 'warning' : 'info'}
                       variant="soft"
                       sx={{ height: 20, fontSize: '0.7rem', fontWeight: 700 }}
                     />
-                    <IconButton size="small" color="default" onClick={() => onIgnoreSuggestion(item.id)}>
+                    <IconButton
+                      size="small"
+                      aria-label="Dismiss this suggestion"
+                      color="default"
+                      onClick={() => onIgnoreSuggestion(item.id)}
+                    >
                       <Iconify icon="mdi:close" width={14} />
                     </IconButton>
                   </Stack>
@@ -158,14 +171,23 @@ export default function AIAssistantDrawer({
                     {item.title}
                   </Typography>
 
-                  <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.82rem', lineHeight: 1.5 }}>
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ fontSize: '0.82rem', lineHeight: 1.5 }}
+                  >
                     {item.description}
                   </Typography>
 
                   <Divider sx={{ my: 0.5 }} />
 
                   <Stack direction="row" spacing={1} justifyContent="flex-end">
-                    <Button size="small" variant="outlined" color="inherit" onClick={() => onIgnoreSuggestion(item.id)}>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      color="inherit"
+                      onClick={() => onIgnoreSuggestion(item.id)}
+                    >
                       Ignore
                     </Button>
                     <Button

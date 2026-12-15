@@ -1,4 +1,5 @@
 import type { Dayjs } from 'dayjs';
+import type { Shortcut, DateRange } from 'src/components/custom-date-range-picker';
 import type { BirthdayPeriod } from 'src/redux/student/records/student-birthdays-api';
 
 import dayjs from 'dayjs';
@@ -11,15 +12,43 @@ const SCHOOL_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
 const MAX_RANGE_DAYS = 366;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-export const BIRTHDAY_PERIODS = [
-  { value: 'today', label: 'Today' },
-  { value: 'next7Days', label: 'Next 7 days' },
-  { value: 'thisMonth', label: 'This month' },
-  { value: 'custom', label: 'Custom range' },
-] as const satisfies readonly { value: BirthdayPeriod; label: string }[];
+const PRESETS = {
+  today: 'Today',
+  tomorrow: 'Tomorrow',
+  next7Days: 'Next 7 days',
+  thisMonth: 'This month',
+  nextMonth: 'Next month',
+} as const;
+
+type BirthdayPreset = keyof typeof PRESETS;
 
 export function readBirthdayPeriod(value: string | null): BirthdayPeriod {
-  return BIRTHDAY_PERIODS.find((period) => period.value === value)?.value ?? 'today';
+  return value === 'next7Days' || value === 'thisMonth' || value === 'custom' ? value : 'today';
+}
+
+export function birthdayPresetDates(preset: BirthdayPreset, day: Dayjs): DateRange {
+  const tomorrow = day.add(1, 'day');
+  switch (preset) {
+    case 'tomorrow':
+      return [tomorrow, tomorrow];
+    case 'next7Days':
+      return [tomorrow, day.add(7, 'day')];
+    case 'thisMonth':
+      return [day.startOf('month'), day.endOf('month').startOf('day')];
+    case 'nextMonth': {
+      const nextMonth = day.add(1, 'month');
+      return [nextMonth.startOf('month'), nextMonth.endOf('month').startOf('day')];
+    }
+    default:
+      return [day, day];
+  }
+}
+
+export function birthdayDateShortcuts(day: Dayjs): Shortcut[] {
+  return (Object.keys(PRESETS) as BirthdayPreset[]).map((preset) => ({
+    label: PRESETS[preset],
+    getValue: () => birthdayPresetDates(preset, day),
+  }));
 }
 
 export function parseBirthdayDate(value: string) {

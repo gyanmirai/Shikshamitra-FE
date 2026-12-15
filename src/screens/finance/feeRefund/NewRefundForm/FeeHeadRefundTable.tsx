@@ -7,20 +7,23 @@ import { Iconify } from 'src/components/iconify';
 import { alpha, useTheme } from '@mui/material/styles';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
-import { Box, Alert, Button, Typography, FormHelperText } from '@mui/material';
-import { FeeMonth, FeeCollectionStatusType } from 'src/enums/fee-collection-type';
+import { Box, Alert, Stack, Button, Typography, FormHelperText } from '@mui/material';
+import { FeeMonth } from 'src/enums/fee-collection-type';
 import { useGetAdjustmentEligibilityQuery } from 'src/redux/finance/adjustments/adjustmentApi';
 import { useGetRefundEligibilityQuery } from 'src/redux/finance/RefundManagement/feeRefundManage';
 import AdjustmentBulkActions from '../../adjustments/components/AdjustmentBulkActions';
 
 import FeeHeadGroup from './feeHeadRefundTable/FeeHeadGroup';
 import { getRefundPrerequisite } from './refundPrerequisites';
+import { distributeRefundTotal } from './distributeRefundTotal';
 import { refundAllocationLabel } from './initialValuesAndValidation';
+import RefundTotalField from './feeHeadRefundTable/RefundTotalField';
 import OverallSummaryCard from './feeHeadRefundTable/OverallSummaryCard';
 import RefundTableSkeleton from './feeHeadRefundTable/RefundTableSkeleton';
 import FinancePrerequisiteState from '../../components/FinancePrerequisiteState';
 import { isFinancePrerequisiteMissing } from '../../components/financePrerequisites';
 import { useRefreshFinancePrerequisites } from '../../hooks/useRefreshFinancePrerequisites';
+import { parseFeeCollectionStatus } from '../../FeeCollection/FeeCollectionComponent/feeLedgerStatus';
 
 import type { IMonthItem, RefundFormik, IFeeHeadPayment } from './types';
 
@@ -37,6 +40,7 @@ interface FeeHeadRefundTableProps {
   compact?: boolean;
   lockedReceiptId?: string;
   replacingAdjustmentId?: string;
+  renderRefundHeader?: (totalField: React.ReactNode) => React.ReactNode;
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────
@@ -50,6 +54,7 @@ const FeeHeadRefundTable: React.FC<FeeHeadRefundTableProps> = ({
   compact = false,
   lockedReceiptId,
   replacingAdjustmentId,
+  renderRefundHeader,
 }): React.ReactElement | null => {
   const theme = useTheme();
   const isAdj = mode === 'adjustment';
@@ -133,6 +138,7 @@ const FeeHeadRefundTable: React.FC<FeeHeadRefundTableProps> = ({
           ? 'paid-late-fees'
           : 'paid-charges'),
       feeHeadName: fh.feeHeadName,
+      totalAdjustable: 'totalAdjustable' in fh ? fh.totalAdjustable : undefined,
       items: fh.months.map((m): IMonthItem => {
         const monthIndex = typeof m.month === 'number' ? m.month : 0;
         const monthName = FeeMonth[monthIndex] ?? `Month ${m.month}`;
@@ -173,13 +179,7 @@ const FeeHeadRefundTable: React.FC<FeeHeadRefundTableProps> = ({
           refunded,
           refundable,
           concession,
-          status: isAdj && 'status' in m && typeof m.status === 'number'
-            ? m.status as FeeCollectionStatusType
-            : m.paid >= m.total
-              ? FeeCollectionStatusType.Paid
-              : m.paid > 0
-                ? FeeCollectionStatusType.Pending
-                : FeeCollectionStatusType.Pending,
+          status: parseFeeCollectionStatus(m.status),
         };
       }),
     }));
@@ -492,13 +492,21 @@ const FeeHeadRefundTable: React.FC<FeeHeadRefundTableProps> = ({
     );
   }, [studentId, isLoading, isFetching, eligibilityError, feeHeadsWithPayments, onHasRecords]);
 
+  const withRefundHeader = (content: React.ReactElement | null, totalField: React.ReactNode = null) =>
+    renderRefundHeader ? (
+      <>
+        {renderRefundHeader(totalField)}
+        {content}
+      </>
+    ) : content;
+
   if (!studentId)
     return (
       <Typography variant="body2" color="text.secondary">
         {isAdj ? 'Select a student to load adjustment sources.' : 'Select a student to load refundable fees.'}
       </Typography>
     );
-  if (isLoading || isFetching) return <RefundTableSkeleton compact={compact} />;
+  if (isLoading || isFetching) return withRefundHeader(<RefundTableSkeleton compact={compact} />);
   const prerequisite = isAdj
     ? isFinancePrerequisiteMissing({
       options: adjustmentEligibility.currentData?.feeHeads.flatMap((head) =>
@@ -510,13 +518,13 @@ const FeeHeadRefundTable: React.FC<FeeHeadRefundTableProps> = ({
       : undefined
     : getRefundPrerequisite(refundEligibility);
   if (prerequisite)
-    return (
+    return withRefundHeader(
       <FinancePrerequisiteState
         requirements={[{ key: prerequisite }]}
         onRefresh={() => refetchEligibility()}
       />
     );
-  if (!eligibility && !eligibilityError) return null;
+  if (!eligibility && !eligibilityError) return withRefundHeader(null);
   if (eligibilityError) {
     const { detail, errorCode } = parseApiProblemDetail(eligibilityError);
     const message =
@@ -526,7 +534,7 @@ const FeeHeadRefundTable: React.FC<FeeHeadRefundTableProps> = ({
     const isBusinessRule =
       typeof errorCode === 'string' &&
       (errorCode.startsWith('Finance:FeeRefund:') || errorCode === 'Finance:RefundPolicy:010016');
-    return (
+    return withRefundHeader(
       <Alert
         severity="error"
         sx={{ borderRadius: 3 }}
@@ -543,7 +551,41 @@ const FeeHeadRefundTable: React.FC<FeeHeadRefundTableProps> = ({
     );
   }
 
-  return (
+  const showRefundTotals = !isAdj && formik.values.refundType === 'partial';
+  const hasRefundableRows =
+    showRefundTotals &&
+    feeHeadsWithPayments.some((head) =>
+      head.items.some(
+        (item) => item.refundable > 0 && (!selectedReceiptId || item.sourceReceiptId === selectedReceiptId)
+      )
+    );
+  const refundTotalKey = `${studentId}:${currentYear?.id ?? ''}:${selectedReceiptId ?? ''}`;
+  const applyRefundTotal = (rawAmount: string, feeHeadId?: string) => {
+    if (!showRefundTotals || !refundEligibility.currentData) return undefined;
+
+    const result = distributeRefundTotal(
+      feeHeadsWithPayments,
+      formik.values.feeHeadRefunds,
+      rawAmount,
+      {
+        maximumRefundable: refundEligibility.currentData.totalRefundable,
+        feeHeadId,
+        receiptId: selectedReceiptId,
+        payerKey: selectedPayerKey,
+      }
+    );
+    if ('error' in result) return result.error;
+
+    formik.setFieldValue('feeHeadRefunds', result.refunds);
+    formik.setFieldTouched('feeHeadRefunds', true, false);
+    return undefined;
+  };
+
+  const refundTotalField = hasRefundableRows ? (
+    <RefundTotalField key={refundTotalKey} onDistribute={applyRefundTotal} />
+  ) : null;
+
+  return withRefundHeader(
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
       {/* ── Overall Summary KPI Cards ── */}
       {!compact && (
@@ -552,7 +594,7 @@ const FeeHeadRefundTable: React.FC<FeeHeadRefundTableProps> = ({
 
       {/* ── Validation error ── */}
       {showError && errorMessage && (
-        <FormHelperText error role="alert" sx={{ mb: 1 }}>
+        <FormHelperText error role="alert" sx={{ mb: isAdj && compact ? 0 : 1 }}>
           {errorMessage}
         </FormHelperText>
       )}
@@ -627,26 +669,40 @@ const FeeHeadRefundTable: React.FC<FeeHeadRefundTableProps> = ({
           onApply={applyAdjustmentAmounts} onClearAll={clearAdjustmentAmounts} />
       )}
 
-      {feeHeadsWithPayments.map((feeHead) => (
-        <FeeHeadGroup
-          key={feeHead.feeHeadId}
-          feeHead={feeHead}
-          selectedMonths={selectedMonths[feeHead.feeHeadId] ?? []}
-          formik={formik}
-          showValidation={showValidation}
-          mode={mode}
-          selectedReceiptId={isAdj ? undefined : selectedReceiptId}
-          selectedPayerKey={selectedPayerKey}
-          onToggleMonth={(month, dueFeeId) => toggleMonth(feeHead.feeHeadId, month, dueFeeId)}
-          onToggleAll={() => toggleAll(feeHead)}
-          applyInAllState={applyInAllState[feeHead.feeHeadId] ?? { amount: '' }}
-          onApplyInAllAmountChange={(amount: number | string) =>
-            handleApplyInAllAmountChange(feeHead.feeHeadId, amount)
-          }
-          onApplyInAll={() => handleApplyInAll(feeHead.feeHeadId)}
-        />
-      ))}
-    </Box>
+      {!renderRefundHeader && refundTotalField}
+
+      {feeHeadsWithPayments.length > 0 && (
+        <Stack spacing={isAdj ? 2 : 0.75}>
+          {feeHeadsWithPayments.map((feeHead) => (
+            <FeeHeadGroup
+              key={feeHead.feeHeadId}
+              feeHead={feeHead}
+              selectedMonths={selectedMonths[feeHead.feeHeadId] ?? []}
+              formik={formik}
+              showValidation={showValidation}
+              mode={mode}
+              selectedReceiptId={isAdj ? undefined : selectedReceiptId}
+              selectedPayerKey={selectedPayerKey}
+              onToggleMonth={(month, dueFeeId) => toggleMonth(feeHead.feeHeadId, month, dueFeeId)}
+              onToggleAll={() => toggleAll(feeHead)}
+              applyInAllState={applyInAllState[feeHead.feeHeadId] ?? { amount: '' }}
+              onApplyInAllAmountChange={(amount: number | string) =>
+                handleApplyInAllAmountChange(feeHead.feeHeadId, amount)
+              }
+              onApplyInAll={() => handleApplyInAll(feeHead.feeHeadId)}
+              refundTotalAction={showRefundTotals && (
+                <RefundTotalField
+                  key={refundTotalKey}
+                  feeHeadName={feeHead.feeHeadName}
+                  onDistribute={(amount) => applyRefundTotal(amount, feeHead.feeHeadId)}
+                />
+              )}
+            />
+          ))}
+        </Stack>
+      )}
+    </Box>,
+    refundTotalField
   );
 };
 

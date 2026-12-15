@@ -81,15 +81,13 @@ export function WorkflowDocumentSettings({ formik, available, readOnly }: Props)
                 onRetryDocumentTypes={() => refetch()}
                 onChange={(requirements) => update({ requirements })}
               />
-              {invalid && (
+              {invalid && policy.requirements.length > 0 && (
                 <StudentFeedback
                   notificationKey="STU-0546"
                   presentation="inline"
-                  severity={policy.requirements.length === 0 ? 'info' : 'error'}
+                  severity="error"
                 >
-                  {policy.requirements.length === 0
-                    ? 'Add at Least One Document Before Applying This Stage.'
-                    : invalid}
+                  {invalid}
                 </StudentFeedback>
               )}
             </>

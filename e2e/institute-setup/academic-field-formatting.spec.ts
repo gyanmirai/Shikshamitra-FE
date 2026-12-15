@@ -1,14 +1,14 @@
 import { test, expect } from '@playwright/test';
 
 ['light', 'dark'].forEach((theme) => {
-  test(`${theme}: configure new-name formatting without rewriting saved school values`, async ({
+  test(`${theme}: saving Field Formatting refreshes existing names`, async ({
     page,
     request,
   }) => {
     await request.post('/fixture/reset');
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    await page.goto(`/?theme=${theme}`);
+    await page.goto(`/?theme=${theme}`, { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Open Board CBSE', exact: true }).click();
     await page.getByRole('button', { name: 'Open Medium English', exact: true }).click();
     await expect(
@@ -24,6 +24,9 @@ import { test, expect } from '@playwright/test';
     await expect(popover.getByText('secondaryStage', { exact: true }).last()).toBeVisible();
     await popover.getByRole('button', { name: 'Submit', exact: true }).click();
     await expect(popover).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Open Stage primaryStage', exact: true })
+    ).toBeVisible();
     await trigger.click();
     await expect(popover.getByRole('radio', { name: /^camelCase/ })).toBeChecked();
     await popover.getByRole('radio', { name: /^PascalCase/ }).check();
@@ -41,7 +44,7 @@ import { test, expect } from '@playwright/test';
     state = await (await request.get('/fixture/state')).json();
     expect(state.rules.stage).toBe(3);
     expect(state.boards[0].name).toBe('CBSE');
-    expect(state.boards[0].educationMediums[0].educationMediumStages[0].name).toBe('primary stage');
+    expect(state.boards[0].educationMediums[0].educationMediumStages[0].name).toBe('Primarystage');
     const bounds = await popover.boundingBox();
     expect(bounds).not.toBeNull();
     expect(bounds!.x).toBeGreaterThanOrEqual(0);
@@ -89,7 +92,7 @@ test('view-only school user does not receive the settings action', async ({ page
   expect(state.writes).toEqual([]);
 });
 
-test('Uppercase saves, previews Unicode, and keeps existing names unchanged', async ({
+test('Uppercase updates existing stage names and previews Unicode', async ({
   page,
   request,
 }) => {
@@ -118,7 +121,7 @@ test('Uppercase saves, previews Unicode, and keeps existing names unchanged', as
   expect(state.rules.stage).toBe(4);
   expect(state.rules.medium).toBe(0);
   expect(state.boards[0].name).toBe('CBSE');
-  expect(state.boards[0].educationMediums[0].educationMediumStages[0].name).toBe('primary stage');
+  expect(state.boards[0].educationMediums[0].educationMediumStages[0].name).toBe('PRIMARY STAGE');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true
   );

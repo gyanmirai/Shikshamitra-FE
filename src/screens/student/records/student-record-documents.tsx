@@ -21,7 +21,6 @@ import { RouterLink } from 'src/routes/components';
 import { CustomTabs } from 'src/components/custom-tabs';
 import { fDate, formatStr } from 'src/utils/format-time';
 import { shikshaMitraToast } from 'src/components/toast';
-import { studentPaths } from 'src/constants/student-menu';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { FormBusyRegion } from 'src/components/form-busy-region';
 import { StudentFeedback } from 'src/components/student-feedback';
@@ -29,6 +28,7 @@ import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
+import { studentPaths, studentPermissions } from 'src/constants/student-menu';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 import { useGetStudentRecordTransitionsQuery } from 'src/redux/student/records/student-record-transitions-api';
@@ -555,7 +555,9 @@ function RecordDocuments({ fixedKind }: { fixedKind?: 'ids' | 'certificates' }) 
                 Create I-Card
               </Button>
             )}
-            {canIssue && kind === 'certificates' && (
+            {kind === 'certificates' &&
+              hasGrantedPermission(permissions, studentPermissions.records.certificateTemplates) &&
+              hasGrantedPermission(permissions, studentPermissions.records.manageCertificateTemplates) && (
               <Button onClick={() => setTemplatesOpen(true)}>Configure template</Button>
             )}
           </Stack>

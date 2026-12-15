@@ -12,10 +12,12 @@ const mocks = vi.hoisted(() => ({
   academicLoading: false,
   academicBusy: false,
   academicDirty: true,
+  grFormatError: undefined as string | undefined,
   feeLoading: false,
   readError: false,
   permissionDenied: false,
   documentsBlocked: false,
+  originalsPending: false,
   documentStageBlockers: [] as string[],
   saveAcademic: vi.fn(),
   saveFees: vi.fn(),
@@ -23,6 +25,8 @@ const mocks = vi.hoisted(() => ({
   previewActivation: vi.fn(),
   activate: vi.fn(),
   refresh: vi.fn(),
+  refreshLogin: vi.fn(),
+  deliverySent: false,
   sendCredentials: vi.fn(),
   credentialSelection: { selectedCount: 0, canSend: false, parentSelected: false } as {
     selectedCount: number;
@@ -31,6 +35,8 @@ const mocks = vi.hoisted(() => ({
   },
   success: vi.fn(),
   error: vi.fn(),
+  warning: vi.fn(),
+  refreshPlacements: vi.fn(),
   events: [] as string[],
   parentContext: undefined as
     | {
@@ -85,7 +91,7 @@ vi.mock('src/components/form-section-card', () => ({
 vi.mock('src/components/toast', () => ({
   shikshaMitraToast: {
     error: mocks.error,
-    warning: vi.fn(),
+    warning: mocks.warning,
     info: vi.fn(),
     dismiss: vi.fn(),
     success: mocks.success,
@@ -98,7 +104,13 @@ vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
   useRefreshStudentOnboardingReadinessMutation: () => [mocks.refresh],
   useGetStudentOnboardingCredentialsQuery: () => ({
     currentData: {
-      recipients: [{ email: 'student@example.test' }, { email: 'parent@example.test' }],
+      recipients: [
+        { email: 'student@example.test' },
+        {
+          email: 'parent@example.test',
+          delivery: { status: mocks.deliverySent ? 'Sent' : 'NotRequested' },
+        },
+      ],
     },
   }),
   useGetStudentOnboardingWorkflowDocumentsQuery: () => ({
@@ -109,6 +121,8 @@ vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
           {
             status: mocks.documentsBlocked ? 'rejected' : 'accepted',
             isRequired: true,
+            collectionMode: 'upload',
+            physicalOriginalRequired: mocks.originalsPending,
             blockers: [],
           },
         ],
@@ -123,9 +137,11 @@ vi.mock('./use-student-quick-setup-academic', () => ({
     busy: mocks.academicBusy,
     loading: mocks.academicLoading,
     dirty: mocks.academicDirty,
+    grFormatError: mocks.grFormatError,
     readError: mocks.readError,
     permissionDenied: mocks.permissionDenied,
     retry: vi.fn(),
+    placements: { refetch: mocks.refreshPlacements },
     save: mocks.saveAcademic,
   }),
 }));
@@ -180,6 +196,7 @@ vi.mock('./student-onboarding-portal-accounts', async () => {
         ref
       ) => {
         useImperativeHandle(ref, () => ({
+          refresh: mocks.refreshLogin,
           sendSelected: async (afterActivation = false) => {
             mocks.events.push(afterActivation ? 'send-after-activation' : 'send-selected');
             return mocks.sendCredentials();
@@ -262,8 +279,14 @@ const renderPage = (overrides = {}) => {
 describe('single-student setup page', () => {
   it('shows a disabled send action in open App Login when no eligible recipient is selected', () => {
     mocks.current = makeCase({ studentEnrollmentId: 'enrollment-1', status: 4 });
+    mocks.deliverySent = true;
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Expand App Login' }));
+    const toggle = screen.getByRole('button', { name: 'Expand App Login' });
+    expect(toggle).toHaveTextContent('1 login sent');
+    expect(screen.queryByRole('button', { name: 'Refresh App Login' })).not.toBeInTheDocument();
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh App Login' }));
+    expect(mocks.refreshLogin).toHaveBeenCalledOnce();
     const send = screen.getByRole('button', { name: 'Send Login Details' });
     expect(send).toBeDisabled();
     fireEvent.click(send);
@@ -301,6 +324,19 @@ describe('single-student setup page', () => {
       'true'
     );
     expect(mocks.activate).not.toHaveBeenCalled();
+  });
+
+  it('explains and retains separate physical-original follow-ups across activation', async () => {
+    mocks.originalsPending = true;
+    renderPage();
+
+    expect(screen.getByText('1 original pending')).toBeVisible();
+    expect(screen.getByText('Separate original checks can be completed here after activation.'))
+      .toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Save & Activate' }));
+
+    expect(await screen.findByText('Student active')).toBeVisible();
+    expect(screen.getByText('1 original pending')).toBeVisible();
   });
   it.each([
     'This document verification stage is read-only.',
@@ -365,6 +401,7 @@ describe('single-student setup page', () => {
   });
   beforeEach(() => {
     mocks.documentsBlocked = false;
+    mocks.originalsPending = false;
     mocks.documentStageBlockers = [];
     mocks.feeLoading = false;
     mocks.readError = false;
@@ -374,6 +411,8 @@ describe('single-student setup page', () => {
     mocks.academicLoading = false;
     mocks.academicBusy = false;
     mocks.academicDirty = true;
+    mocks.grFormatError = undefined;
+    mocks.deliverySent = false;
     mocks.events = [];
     mocks.credentialSelection = { selectedCount: 0, canSend: false };
     mocks.parentContext = undefined;
@@ -403,6 +442,15 @@ describe('single-student setup page', () => {
         return mocks.current;
       },
     }));
+  });
+
+  it('blocks both save actions while the manual GR format is invalid', () => {
+    mocks.grFormatError = 'Enter a GR number in the published format.';
+    renderPage();
+
+    expect(screen.getByRole('button', { name: 'Save for Later' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save & Activate' })).toBeDisabled();
+    expect(mocks.saveAcademic).not.toHaveBeenCalled();
   });
 
   it('shows active enrollment and onboarding attention as separate statuses', () => {
@@ -750,6 +798,70 @@ describe('single-student setup page', () => {
     expect(mocks.activate).not.toHaveBeenCalled();
   });
 
+  it('warns once when the saved division is full and leaves another division for staff to choose', async () => {
+    mocks.credentialSelection = { selectedCount: 1, canSend: true };
+    mocks.previewActivation.mockReturnValueOnce({
+      unwrap: async () =>
+        makeCase({
+          status: 1,
+          divisionName: '8-A',
+          activationBlockerCode: 'Students.Onboarding.DivisionFull',
+        }),
+    });
+    const { props } = renderPage();
+
+    const activateButton = screen.getByRole('button', { name: 'Save, Activate & Send Login Details' });
+    fireEvent.click(activateButton);
+
+    await waitFor(() => expect(activateButton).toBeEnabled());
+    expect(mocks.warning).toHaveBeenCalledExactlyOnceWith({
+      message: 'Division 8-A is full. Select another division and try again.',
+    });
+    expect(mocks.refreshPlacements).toHaveBeenCalledOnce();
+    expect(screen.getByText('Setup pending')).toBeInTheDocument();
+    expect(mocks.error).not.toHaveBeenCalled();
+    expect(mocks.success).not.toHaveBeenCalled();
+    expect(mocks.activate).not.toHaveBeenCalled();
+    expect(mocks.sendCredentials).not.toHaveBeenCalled();
+    expect(props.onClose).not.toHaveBeenCalled();
+  });
+
+  it.each(['placement', 'activation'] as const)(
+    'warns if the division fills before the %s request',
+    async (request) => {
+      mocks.credentialSelection = { selectedCount: 1, canSend: true };
+      const problem = {
+        status: 400,
+        data: {
+          errorCode: 'Students.Onboarding.DivisionFull',
+          data: { DivisionName: '8-A' },
+        },
+      };
+      if (request === 'placement') {
+        mocks.saveAcademic.mockRejectedValueOnce(problem);
+      } else {
+        mocks.activate.mockReturnValueOnce({ unwrap: async () => Promise.reject(problem) });
+      }
+      renderPage();
+
+      const activateButton = screen.getByRole('button', {
+        name: 'Save, Activate & Send Login Details',
+      });
+      fireEvent.click(activateButton);
+
+      await waitFor(() => expect(activateButton).toBeEnabled());
+      expect(mocks.warning).toHaveBeenCalledExactlyOnceWith({
+        message: 'Division 8-A is full. Select another division and try again.',
+      });
+      expect(mocks.refreshPlacements).toHaveBeenCalledOnce();
+      expect(screen.getByText('Setup pending')).toBeInTheDocument();
+      expect(mocks.error).not.toHaveBeenCalled();
+      expect(mocks.success).not.toHaveBeenCalled();
+      expect(mocks.activate).toHaveBeenCalledTimes(request === 'placement' ? 0 : 1);
+      expect(mocks.sendCredentials).not.toHaveBeenCalled();
+    }
+  );
+
   it('does not expose activation actions without management permission', () => {
     renderPage({ canManage: false, initialSection: 'credentials' });
     expect(screen.queryByRole('button', { name: 'Save & Activate' })).not.toBeInTheDocument();
@@ -785,6 +897,8 @@ describe('single-student setup page', () => {
     expect(screen.getByRole('button', { name: 'Back to Students' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Save for Later' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Save & Activate' })).toBeDisabled();
+    expect(within(screen.getByRole('button', { name: 'Save & Activate' })).getByRole('progressbar'))
+      .toBeInTheDocument();
     expect(
       screen.getByRole('status', { name: 'Saving and activating student' })
     ).toBeInTheDocument();

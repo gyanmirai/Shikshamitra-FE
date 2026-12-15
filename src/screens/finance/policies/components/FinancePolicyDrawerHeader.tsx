@@ -12,6 +12,7 @@ export default function FinancePolicyDrawerHeader({
   descriptionDisplay = 'inline',
   helpText,
   badges,
+  inlineBadges = false,
   onClose,
   disabled = false,
   titleId,
@@ -22,6 +23,7 @@ export default function FinancePolicyDrawerHeader({
   descriptionDisplay?: 'inline' | 'tooltip';
   helpText?: ReactNode;
   badges?: ReactNode;
+  inlineBadges?: boolean;
   onClose?: () => void;
   disabled?: boolean;
   titleId: string;
@@ -46,6 +48,7 @@ export default function FinancePolicyDrawerHeader({
             {title}
           </Typography>
           {titleAdornment}
+          {inlineBadges && badges}
           {(descriptionDisplay === 'tooltip' || helpText) && (
             <InfoTooltipIcon
               compact
@@ -56,7 +59,7 @@ export default function FinancePolicyDrawerHeader({
           )}
         </Stack>
       </Box>
-      {badges && (
+      {badges && !inlineBadges && (
         <Stack
           direction="row"
           spacing={0.75}

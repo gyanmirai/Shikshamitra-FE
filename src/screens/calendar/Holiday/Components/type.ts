@@ -1,16 +1,21 @@
 import type { Dayjs } from 'dayjs';
 
+export interface HolidayTypeOption {
+  id: string;
+  name: string;
+  isDefault?: boolean;
+}
+
 export interface IHoliday {
   id: string;
   holidayName: string; // Holiday Name (e.g., Independence Day 2025)
-  holidayTypeId: string; // Type (e.g., National Holiday, Festival, School Holiday)
+  holidayTypeId: string;
+  holidayType?: HolidayTypeOption;
   startDate: Dayjs | string | null; // Start Date
   endDate: Dayjs | string | null; // End Date
   description: string; // Description / Message Body
   attachment?:
-    | File
-    | { name: string; url?: string; base64?: string; size?: number; type?: string }
-    | null; // File Uploads (circular, poster, pdf, etc.)
+    File | { name: string; url?: string; base64?: string; size?: number; type?: string } | null; // File Uploads (circular, poster, pdf, etc.)
   attachments?: string | null;
   audience: string[];
   audienceIds?: string[];

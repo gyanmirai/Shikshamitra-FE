@@ -102,7 +102,50 @@ describe('Room Type dialog ownership', () => {
     expect(window.confirm).not.toHaveBeenCalled();
   });
 
-  it('locks close paths while awaiting the unchanged update payload and preserves a failed draft', async () => {
+  it.each([
+    { edit: false, label: 'Room type', otherLabel: 'Short name', otherValue: 'SP' },
+    { edit: true, label: 'Short name', otherLabel: 'Room type', otherValue: 'Sports Room' },
+  ])(
+    'rejects a whitespace-only $label before submitting',
+    async ({ edit, label, otherLabel, otherValue }) => {
+      setup(edit);
+      const field = screen.getByRole('textbox', { name: label });
+      fireEvent.change(field, { target: { value: '   ' } });
+      fireEvent.change(screen.getByRole('textbox', { name: otherLabel }), {
+        target: { value: otherValue },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      expect(await screen.findByText(`${label} is required`)).toBeVisible();
+      expect(field).toHaveAttribute('aria-invalid', 'true');
+      await waitFor(() => expect(field).toHaveFocus());
+      expect(mocks.add).not.toHaveBeenCalled();
+      expect(mocks.update).not.toHaveBeenCalled();
+    }
+  );
+
+  it('shows returned field validation with the labels used by the form', async () => {
+    mocks.update.mockReturnValue({
+      unwrap: vi.fn().mockRejectedValue({
+        status: 400,
+        data: {
+          error: {
+            message: 'One or more validation errors occurred.',
+            validationErrors: [
+              { members: ['RoomTypeName'], message: 'The RoomTypeName field is required.' },
+              { members: ['ShortName'], message: 'The ShortName field is required.' },
+            ],
+          },
+        },
+      }),
+    });
+    setup(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(await screen.findByText('Room type is required')).toBeVisible();
+    expect(screen.getByText('Short name is required')).toBeVisible();
+    expect(screen.queryByText(/RoomTypeName|ShortName/)).not.toBeInTheDocument();
+  });
+
+  it('locks close paths while awaiting the trimmed update payload and preserves a failed draft', async () => {
     let rejectSave: (reason: unknown) => void = () => {};
     mocks.update.mockReturnValue({
       unwrap: () =>
@@ -112,7 +155,7 @@ describe('Room Type dialog ownership', () => {
     });
     setup(true);
     fireEvent.change(screen.getByRole('textbox', { name: /Short name/i }), {
-      target: { value: 'LAB2' },
+      target: { value: ' LAB2 ' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() =>
@@ -125,7 +168,7 @@ describe('Room Type dialog ownership', () => {
     expect(screen.getByRole('button', { name: 'close' })).toBeDisabled();
     rejectSave({ data: { error: { message: 'Unable to save room type.' } } });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled());
-    expect(screen.getByRole('textbox', { name: /Short name/i })).toHaveValue('LAB2');
+    expect(screen.getByRole('textbox', { name: /Short name/i })).toHaveValue(' LAB2 ');
     expect(screen.getByRole('alert')).toBeInTheDocument();
     mocks.update.mockReturnValue({ unwrap: async () => ({}) });
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
@@ -134,12 +177,12 @@ describe('Room Type dialog ownership', () => {
     expect(window.confirm).not.toHaveBeenCalled();
   });
 
-  it('submits the unchanged create payload exactly once through the native form path', async () => {
+  it('submits the trimmed create payload exactly once through the native form path', async () => {
     setup();
     const name = screen.getByRole('textbox', { name: /Room type/i });
-    fireEvent.change(name, { target: { value: 'Hall' } });
+    fireEvent.change(name, { target: { value: ' Hall ' } });
     fireEvent.change(screen.getByRole('textbox', { name: /Short name/i }), {
-      target: { value: 'HL' },
+      target: { value: ' HL ' },
     });
     fireEvent.submit(name.closest('form')!);
     await waitFor(() =>

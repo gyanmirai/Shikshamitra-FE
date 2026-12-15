@@ -59,7 +59,7 @@ vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
   useGetStudentOnboardingSettingsQuery: () => mocks.query,
   useSaveStudentOnboardingSettingsMutation: () => [mocks.save],
   useDeleteStudentOnboardingSettingsMutation: () => [mocks.remove],
-  useDeleteStudentGrNumberRuleMutation: () => [mocks.removeGr],
+  useDeleteStudentNumberingRuleMutation: () => [mocks.removeGr],
 }));
 
 const record = (year: string | null, documents: boolean) => ({
@@ -132,6 +132,7 @@ describe('Persisted onboarding settings year isolation', () => {
     expect(result.current.deletableGrNumberRuleIds).toEqual(['default-gr-series']);
     await act(async () => { await result.current.deleteGrNumberRule?.('default-gr-series'); });
     expect(mocks.removeGr).toHaveBeenCalledExactlyOnceWith({
+      kind: 'gr',
       ruleId: 'default-gr-series', academicYearId: 'year-a', concurrencyStamp: 'stamp',
     });
     expect(result.current.settings.grNumber.configurations).toEqual([]);

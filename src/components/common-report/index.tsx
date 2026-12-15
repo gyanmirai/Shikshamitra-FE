@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { useTheme } from '@mui/material/styles';
+import { useState, useEffect, useCallback } from 'react';
 import { EmptyContent } from 'src/components/empty-content';
 import { Box, Card, Stack, Typography, CircularProgress } from '@mui/material';
 
@@ -13,33 +13,61 @@ import type { ReportCategory, ReportSubCategory } from './types';
 interface CommonReportProps {
   categories: ReportCategory[];
   subCategories: ReportSubCategory[];
+  initialReportId?: string;
   isLoading?: boolean;
   emptyText?: string;
+  animateSelection?: boolean;
+  fitConfiguration?: boolean;
+  synchronizeSelection?: boolean;
+  onReportChange?: (report: ReportSubCategory | null) => void;
 }
 
 export default function CommonReport({
   categories,
   subCategories,
+  initialReportId,
   isLoading = false,
   emptyText = 'No reports available.',
+  animateSelection = false,
+  fitConfiguration = false,
+  synchronizeSelection = false,
+  onReportChange,
 }: CommonReportProps) {
   const theme = useTheme();
 
-  const [categoryId, setCategoryId] = useState(categories[0]?.id ?? '');
-  const [reportId, setReportId] = useState<string | null>(null);
-  const selectedCategory = categories.find((category) => category.id === categoryId)?.id ??
-    categories[0]?.id ?? '';
-  const selectedReport = subCategories.find((report) =>
-    report.id === reportId && report.categoryId === selectedCategory) ?? null;
+  const initialCategoryId = subCategories.find(
+    (report) => report.id === initialReportId
+  )?.categoryId;
+  const [categoryId, setCategoryId] = useState(initialCategoryId ?? categories[0]?.id ?? '');
+  const [reportId, setReportId] = useState<string | null>(initialReportId ?? null);
+  useEffect(() => {
+    if (!synchronizeSelection || !initialReportId || !initialCategoryId) return;
+    setCategoryId(initialCategoryId);
+    setReportId(initialReportId);
+  }, [initialCategoryId, initialReportId, synchronizeSelection]);
+  const selectedCategory =
+    categories.find((category) => category.id === categoryId)?.id ?? categories[0]?.id ?? '';
+  const selectedReport =
+    subCategories.find(
+      (report) => report.id === reportId && report.categoryId === selectedCategory
+    ) ?? null;
 
-  function selectCategory(id: string) {
-    setCategoryId(id);
-    setReportId(null);
-  }
+  const selectCategory = useCallback(
+    (id: string) => {
+      setCategoryId(id);
+      setReportId(null);
+      onReportChange?.(null);
+    },
+    [onReportChange]
+  );
 
-  function selectReport(report: ReportSubCategory | null) {
-    setReportId(report?.id ?? null);
-  }
+  const selectReport = useCallback(
+    (report: ReportSubCategory | null) => {
+      setReportId(report?.id ?? null);
+      onReportChange?.(report);
+    },
+    [onReportChange]
+  );
 
   if (isLoading) {
     return (
@@ -78,6 +106,7 @@ export default function CommonReport({
             height: '100%',
             minWidth: 0,
             minHeight: 0,
+            overflowY: { xs: fitConfiguration ? 'hidden' : 'auto', lg: 'hidden' },
           }}
         >
           <Box sx={{ display: { xs: 'block', lg: 'none' }, flexShrink: 0 }}>
@@ -121,10 +150,20 @@ export default function CommonReport({
               selectedReport={selectedReport}
               onSelectReport={selectReport}
               subCategories={subCategories}
+              animateSelection={animateSelection}
             />
           </Box>
-          <Box sx={{ flex: 1, height: { xs: 'auto', lg: '100%' }, minWidth: 0, minHeight: 0 }}>
-            <RightPanel selectedReport={selectedReport} />
+          <Box
+            key={animateSelection ? (selectedReport?.id ?? selectedCategory) : undefined}
+            sx={{
+              flex: 1,
+              height: { xs: 'auto', lg: '100%' },
+              minWidth: 0,
+              minHeight: 0,
+              ...(fitConfiguration && { display: 'flex', flexDirection: 'column' }),
+            }}
+          >
+            <RightPanel selectedReport={selectedReport} fitContent={fitConfiguration} />
           </Box>
         </Box>
       </Card>

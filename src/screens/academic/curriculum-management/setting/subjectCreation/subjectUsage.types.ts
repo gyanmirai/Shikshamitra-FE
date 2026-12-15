@@ -24,15 +24,6 @@ export interface SubjectUsageDrawerProps {
   selectedSubject: ISubject | null;
   usageData?: SubjectUsageData | null;
   isLoading?: boolean;
-  onArchive?: (subject: ISubject) => void;
-  onRestore?: (subject: ISubject) => Promise<boolean>;
-  canArchive?: boolean;
-  isRestoring?: boolean;
-}
-
-export interface SubjectDependencyMetric {
-  label: string;
-  value: number;
 }
 
 export interface SubjectDependencyCounts {

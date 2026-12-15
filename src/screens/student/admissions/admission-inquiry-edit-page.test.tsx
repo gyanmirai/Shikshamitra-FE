@@ -987,6 +987,15 @@ describe('Edit inquiry page', () => {
 
     const dialog = within(screen.getByRole('dialog', { name: 'View Inquiry' }));
     expect(await dialog.findByText('Existing note')).toBeVisible();
+    const familyToggle = dialog.getByRole('button', { name: 'Collapse Family details' });
+    expect(familyToggle).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(familyToggle);
+    expect(familyToggle).toHaveAccessibleName('Expand Family details');
+    await waitFor(() => expect(dialog.getByText('Existing note')).not.toBeVisible());
+    expect(dialog.getByRole('button', { name: 'Collapse Admission Interest' })).toBeVisible();
+    fireEvent.click(familyToggle);
+    expect(familyToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(dialog.getByText('Existing note')).toBeVisible();
     expect(dialog.queryByRole('textbox')).not.toBeInTheDocument();
     expect(dialog.queryByRole('button', { name: 'Save Changes' })).not.toBeInTheDocument();
     expect(useGetAdmissionInquiryManagementQuery).not.toHaveBeenCalled();
@@ -998,6 +1007,22 @@ describe('Edit inquiry page', () => {
     expect(closeButtons[0]).toHaveAttribute('aria-label', 'close');
     fireEvent.click(closeButtons[0]);
     expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('offers the same collapse control for inquiries without a saved form definition', () => {
+    render(
+      <InquiryViewDialog
+        inquiry={{ ...inquiry, formDefinition: undefined }}
+        onClose={vi.fn()}
+        onRetry={vi.fn()}
+      />
+    );
+
+    const toggle = screen.getByRole('button', { name: 'Collapse Inquiry Details' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAccessibleName('Expand Inquiry Details');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('puts a saved profile photo before the other fields in its inquiry section', () => {

@@ -27,13 +27,28 @@ export const years = [
   { id: 'year-1', name: '2025-2026' },
   { id: 'year-2', name: '2026-2027' },
 ];
+export const firstRevision = '1'.padStart(64, '0');
+export const secondRevision = '2'.padStart(64, '0');
 export const requestedYears: string[] = [];
 export const savedPayloads: unknown[] = [];
 const stores: ReturnType<typeof makeStore>[] = [];
 
-function makeStore(yearId: string) {
+function makeStore(yearId: string, canEdit: boolean) {
+  const auth = {
+    permissions: [
+      { name: 'ShikshaMitra.UserScope.Manage', isGranted: true },
+      { name: 'ShikshaMitra.UserScope.View', isGranted: true },
+      { name: 'ShikshaMitra.UserScope.BulkAssign', isGranted: canEdit },
+    ],
+  };
   return configureStore({
-    reducer: { globalState, confirmPopup, [api.reducerPath]: api.reducer },
+    reducer: {
+      auth: (state: typeof auth | undefined, action) =>
+        action.type === 'test/revokeScope' ? { permissions: [] } : (state ?? auth),
+      globalState,
+      confirmPopup,
+      [api.reducerPath]: api.reducer,
+    },
     preloadedState: {
       globalState: {
         currentYear: years.find((year) => year.id === yearId) ?? {},
@@ -69,7 +84,7 @@ beforeEach(() => {
       });
     }),
     http.get('*/api/app/academic-year', () => HttpResponse.json({ items: years })),
-    http.get('*/api/app/education-board', () =>
+    http.get('*/api/app/education-board/hierarchy', () =>
       HttpResponse.json({
         items: years.map((year, index) => ({
           id: `board-${index + 1}`,
@@ -81,11 +96,11 @@ beforeEach(() => {
         })),
       })
     ),
-    http.get('*/api/app/user-scope/user-scope-hierarchy', ({ request }) => {
+    http.get('*/api/app/user-scope/manual-academic-scope', ({ request }) => {
       requestedYears.push(new URL(request.url).searchParams.get('academicYearId') ?? '');
-      return HttpResponse.json({ userId: 'user-1', accessibleHierarchy: [] });
+      return HttpResponse.json({ scopes: [], revision: firstRevision });
     }),
-    http.post('*/api/app/user-scope/bulk-assign', async ({ request }) => {
+    http.put('*/api/app/user-scope/manual-academic-scope', async ({ request }) => {
       savedPayloads.push(await request.json());
       return HttpResponse.json({});
     })
@@ -100,8 +115,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-export function renderAcademicPermission(yearId = 'year-1') {
-  const store = makeStore(yearId);
+export function renderAcademicPermission(yearId = 'year-1', canEdit = true) {
+  const store = makeStore(yearId, canEdit);
   stores.push(store);
   const onClose = vi.fn();
   render(

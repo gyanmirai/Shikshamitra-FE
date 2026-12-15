@@ -20,6 +20,39 @@ describe('table export', () => {
       expect(click).not.toHaveBeenCalled();
     } finally { click.mockRestore(); }
   });
+
+  it('terminates a pending Excel worker on cancellation without saving', async () => {
+    const postMessage = vi.fn();
+    const terminate = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    vi.stubGlobal(
+      'Worker',
+      class {
+        postMessage = postMessage;
+
+        terminate = terminate;
+      }
+    );
+    const controller = new AbortController();
+    try {
+      const pending = exportTable({
+        format: 'excel',
+        tableTitle: 'History',
+        columns: [{ id: 'name', label: 'Name' }],
+        columnVisibility: { name: true },
+        rows: [{ name: 'School A' }],
+        excelWorkerSignal: controller.signal,
+      });
+      await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce());
+      controller.abort();
+      await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+      expect(terminate).toHaveBeenCalledOnce();
+      expect(click).not.toHaveBeenCalled();
+    } finally {
+      click.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
   it('labels generated timestamps in IST with a consistent date and minute precision', () => {
     expect(formatExportTimestamp(new Date('2026-10-21T09:16:37Z'))).toBe(
       '21 Oct 2026, 2:46 PM IST'
@@ -73,6 +106,7 @@ describe('table export', () => {
   });
   it('writes complete typed Excel rows with frozen identifiers and filters, excluding hidden controls', async () => {
     const XLSX = await import('xlsx');
+    const renderDate = vi.fn(() => 'Display-only date');
     let output: Blob | undefined;
     const create = vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
       output = blob as Blob;
@@ -87,7 +121,7 @@ describe('table export', () => {
         columns: [
           { id: 'name', label: 'Staff' },
           { id: 'amount', label: 'Amount', valueType: 'money' },
-          { id: 'date', label: 'Date', valueType: 'date' },
+          { id: 'date', label: 'Date', valueType: 'date', render: renderDate },
           { id: 'actions', label: 'Actions' },
           { id: 'bank', label: 'Bank' },
         ],
@@ -103,6 +137,7 @@ describe('table export', () => {
       expect(book.Sheets.Data.B2.v).toBe(1234.56);
       expect(book.Sheets.Data.B3.v).toBe(0);
       expect(book.Sheets.Data.C2.t).toBe('d');
+      expect(renderDate).not.toHaveBeenCalled();
       expect(book.Sheets.Data.D1).toBeUndefined();
       expect(book.Sheets.Data['!autofilter']?.ref).toBe('A1:C3');
       const archive = XLSX.CFB.read(new Uint8Array(bytes), { type: 'array' });

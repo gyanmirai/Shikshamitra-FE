@@ -1,8 +1,12 @@
-import { screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import type { ICustomizableTableProps } from 'src/components/customizabaleTable/types';
+
 import { renderWithProviders } from 'src/test/test-utils';
+import { screen, fireEvent } from '@testing-library/react';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 
+import StopManagement from '../index';
 import StopManagementTable from './StopManagementTable';
 
 vi.mock('src/redux/customQueryAndMutation', () => ({
@@ -10,13 +14,30 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
 }));
 
 vi.mock('src/components/customizabaleTable', () => ({
-  default: ({ data, isLoading }: { data: any[]; isLoading: boolean }) => (
+  default: ({ data, isLoading, onServerFilter, filters }: ICustomizableTableProps) => (
     <div data-testid="stop-table" data-loading={String(isLoading)}>
       {(data ?? []).map((row) => (
         <div key={row.id} data-testid="stop-row">
           {row.stopName}
         </div>
       ))}
+      <button
+        type="button"
+        onClick={() =>
+          onServerFilter?.([
+            { column: 'status', type: 'equals', valueType: 'enum', value: '0' },
+            { column: 'zone', type: 'equals', valueType: 'string', value: ' Old City ' },
+          ])
+        }
+      >
+        Apply filters
+      </button>
+      <button
+        type="button"
+        onClick={() => onServerFilter?.(filters?.filter(({ column }) => column !== 'zone') ?? [])}
+      >
+        Remove zone filter
+      </button>
     </div>
   ),
 }));
@@ -24,6 +45,10 @@ vi.mock('src/components/customizabaleTable', () => ({
 vi.mock('src/components/customDialog', () => ({
   default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
+vi.mock('src/components/custom-breadcrumbs', () => ({
+  CustomBreadcrumbs: ({ action }: { action?: ReactNode }) => <div>{action}</div>,
+}));
+vi.mock('../AddStopComponents/stop-editor-drawer', () => ({ StopEditorDrawer: () => null }));
 
 vi.mock('src/components/three-dots-actions', () => ({
   default: () => <button type="button">actions</button>,
@@ -43,7 +68,7 @@ describe('StopManagementTable', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockedUseQueryAndMutation.mockReturnValue({
-      data: {
+      currentData: {
         data: [
           {
             id: 'stop-1',
@@ -57,9 +82,7 @@ describe('StopManagementTable', () => {
   });
 
   it('renders fetched stop rows instead of an empty table', () => {
-    renderWithProviders(
-      <StopManagementTable addStop={vi.fn()} setEditData={vi.fn()} onEdit={vi.fn()} />
-    );
+    renderWithProviders(<StopManagementTable onEdit={vi.fn()} />);
 
     expect(screen.getByTestId('stop-table')).toHaveAttribute('data-loading', 'false');
     expect(screen.getByText('Central Stop')).toBeInTheDocument();
@@ -67,9 +90,7 @@ describe('StopManagementTable', () => {
   });
 
   it('queries stops with the current academic medium and default table page size', () => {
-    renderWithProviders(
-      <StopManagementTable addStop={vi.fn()} setEditData={vi.fn()} onEdit={vi.fn()} />
-    );
+    renderWithProviders(<StopManagementTable onEdit={vi.fn()} />);
 
     expect(mockedUseQueryAndMutation).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -77,10 +98,46 @@ describe('StopManagementTable', () => {
         params: {
           academicMediumId: 'medium-1',
           pageNumber: 1,
-          pageSize: 100,
+          pageSize: 10,
         },
         options: { skip: false },
       })
     );
+  });
+
+  it('sends supported column filters to the server and clears one at a time', () => {
+    renderWithProviders(<StopManagementTable onEdit={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    expect(mockedUseQueryAndMutation).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        params: {
+          academicMediumId: 'medium-1',
+          pageNumber: 1,
+          pageSize: 10,
+          status: 0,
+          zoneId: 'Old City',
+        },
+      })
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove zone filter' }));
+    expect(mockedUseQueryAndMutation).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        params: { academicMediumId: 'medium-1', pageNumber: 1, pageSize: 10, status: 0 },
+      })
+    );
+  });
+
+  it('prompts for an academic medium before offering Add stop or querying records', () => {
+    renderWithProviders(<StopManagement />, {
+      preloadedState: { globalState: { currentMedium: null } },
+    });
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Select an academic medium to manage stops.'
+    );
+    expect(screen.queryByRole('button', { name: 'Add stop' })).not.toBeInTheDocument();
+    expect(mockedUseQueryAndMutation).not.toHaveBeenCalled();
   });
 });

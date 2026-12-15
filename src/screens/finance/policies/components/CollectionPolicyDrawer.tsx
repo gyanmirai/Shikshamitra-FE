@@ -13,6 +13,7 @@ import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { Box, Stack, Drawer, Button, Switch, FormControlLabel } from '@mui/material';
 
 import FinancePolicyDrawerHeader from './FinancePolicyDrawerHeader';
+import { PolicyVersionReview } from './PolicyVersionReview';
 import { useCollectionPolicyForm } from '../hooks/useCollectionPolicyForm';
 import CollectionFooterActions from './collection/CollectionFooterActions';
 import CollectionGeneralSection from './collection/CollectionGeneralSection';
@@ -46,6 +47,7 @@ function CollectionPolicyDrawerSession({
   nested = false,
 }: CollectionPolicyDrawerProps) {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
+  const isEditing = Boolean(editData?.id);
 
   const {
     formik,
@@ -56,6 +58,8 @@ function CollectionPolicyDrawerSession({
     unsavedChangesDialog,
     automaticallyDefault,
     handleCustomSubmit,
+    versionReview,
+    cancelVersionReview,
     handleCloseAttempt,
     addSlab,
     removeSlab,
@@ -82,7 +86,7 @@ function CollectionPolicyDrawerSession({
     [removeSlab]
   );
 
-  const isAlreadyActive = editData?.status === 'Active';
+  const isAlreadyActive = isEditing && editData?.status === 'Active';
   const selectedStatus = formik.values.status === 'Active' ? 'Active' : 'Draft';
   const handleSubmit = useCallback(
     (event?: React.FormEvent<HTMLFormElement>) => {
@@ -128,7 +132,7 @@ function CollectionPolicyDrawerSession({
       >
         <FinancePolicyDrawerHeader
           description={`Configure payment priority, receipts, and late fees · ${editData?.academicYearName || currentYear?.name || 'Current academic year'}`}
-          title={editData ? 'Edit Collection Policy' : 'Create Collection Policy'}
+          title={isEditing ? 'Edit Collection Policy' : 'Create Collection Policy'}
           titleId="collection-policy-title"
 
           descriptionDisplay="tooltip"
@@ -194,6 +198,7 @@ function CollectionPolicyDrawerSession({
                       control={
                         <Switch
                           size="small"
+                          disabled={busy}
                           checked={formik.values.enableLateFee}
                           onChange={(_, checked) => formik.setFieldValue('enableLateFee', checked)}
                         />
@@ -212,10 +217,11 @@ function CollectionPolicyDrawerSession({
                       automaticallyDefault={automaticallyDefault}
                       activeEdit={isAlreadyActive}
                     />
-                    <CollectionAllocationSection formik={formik} />
-                    <CollectionReceiptSection formik={formik} />
+                    <CollectionAllocationSection formik={formik} disabled={busy} />
+                    <CollectionReceiptSection formik={formik} disabled={busy} />
                     <CollectionLateFeeSection
                       formik={formik}
+                      disabled={busy}
                       addSlab={handleAddSlab}
                       removeSlab={handleRemoveSlab}
                     />
@@ -234,6 +240,9 @@ function CollectionPolicyDrawerSession({
         />
 
         {/* Unsaved changes confirmation dialog */}
+        {versionReview && (
+          <PolicyVersionReview request={versionReview} onCancel={cancelVersionReview} />
+        )}
         <ConfirmDialog
           open={unsavedChangesDialog.value}
           icon={null}

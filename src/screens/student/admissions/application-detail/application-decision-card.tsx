@@ -58,14 +58,15 @@ type Props = {
   onPrepareFinalization?: () => Promise<boolean>;
   onFinalized?: (result: AdmissionFinalizationResult) => boolean | void;
   footerElement?: HTMLElement | null;
-  onCancel?: () => void;
 };
 const ACTIONS: AdmissionDecisionAction[] = ['approve', 'waitlist', 'reject'];
 
 export function ApplicationDecisionCard(props: Props) {
-  const { compact, simplified = true, application, disabled, navigationDisabled } = props;
+  const { compact, simplified = true, application, disabled, navigationDisabled, workflow } = props;
   const familyEmailAction =
-    application.concurrencyStamp && [3, 5, 6, 11].includes(application.status) ? (
+    !workflow?.principalFinalizationRequired &&
+    application.concurrencyStamp &&
+    [3, 5, 6].includes(application.status) ? (
       <AdmissionFamilyNotificationAction
         key={application.id}
         applicationId={application.id}
@@ -210,7 +211,6 @@ function LegacyApplicationDecisionCard({
         onRetryHistory={() => decisions.historyQuery.refetch()}
         navigationDisabled={navigationDisabled || decisions.isBusy}
         hideActions={hideFinalizedActions}
-        familyEmailAction={familyEmailAction}
       />
     );
 

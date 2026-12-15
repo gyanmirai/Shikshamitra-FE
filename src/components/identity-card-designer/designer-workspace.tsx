@@ -123,6 +123,7 @@ export function DesignerWorkspace({
           </Scrollbar>
         ) : <StudioCanvas
           {...previewProps}
+          textFitIssues={props.textFitIssues}
           controller={studio}
           zoom={zoom}
           onFitZoom={measureFit}

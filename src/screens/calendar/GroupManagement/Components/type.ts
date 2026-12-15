@@ -83,17 +83,14 @@ export interface IEmployee {
 }
 
 export interface IRuleBased {
-  academicSelection: IAcademicSelection;
-  roleIds: string[];
+  academicSelection: IAcademicSelection | null;
+  roleIds?: string[];
+  roles?: { id: string; name: string }[];
   studentFilters: IFilter[];
   employeeFilters: IFilter[];
 }
 
-export interface INameBased {
-  academicSelection: IAcademicSelection;
-  roleIds: string[];
-  studentFilters: IFilter[];
-  employeeFilters: IFilter[];
+export interface INameBased extends IRuleBased {
   selectedMembers: ISelectedMember[];
   students: IStudent[];
   employees: IEmployee[];
@@ -111,8 +108,8 @@ export interface IGroup {
   academicYearId?: string;
   name: string;
   description: string;
-  ruleBased: IRuleBased;
-  nameBased: INameBased;
+  ruleBased: IRuleBased | null;
+  nameBased: INameBased | null;
   memberCount?: number;
   studentCount?: number;
   employeeCount?: number;

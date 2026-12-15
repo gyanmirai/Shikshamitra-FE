@@ -40,12 +40,14 @@ const headAndCategoryLabel = (head: FeeHeadOption) =>
 
 export default function RefundEligibilitySection({
   formik,
+  disabled = false,
   feeHeads = [],
   selectedFeeHeadNames,
   selectedFeeHeadStatuses,
   isFeeHeadsLoading = false,
 }: {
   formik: FormikProps<IRefundPolicyFormValues>;
+  disabled?: boolean;
   feeHeads?: FeeHeadOption[];
   selectedFeeHeadNames?: Record<string, string>;
   selectedFeeHeadStatuses?: Record<string, 'Active' | 'Inactive' | 'Deleted'>;
@@ -76,6 +78,7 @@ export default function RefundEligibilitySection({
       <Stack spacing={2}>
         <CustomSelect
           fullWidth
+          disabled={disabled}
           size="small"
           name="feeHeadScope"
           label="Refundable fee heads"
@@ -100,6 +103,8 @@ export default function RefundEligibilitySection({
           ) : (
             <Autocomplete
               multiple
+              disabled={disabled}
+              readOnly={disabled}
               disableCloseOnSelect
               fullWidth
               size="small"
@@ -189,6 +194,7 @@ export default function RefundEligibilitySection({
                     control={
                       <Switch
                         size="small"
+                        disabled={disabled}
                         name={name}
                         checked={Boolean(values[name as keyof IRefundPolicyFormValues])}
                         onChange={(_, checked) => {

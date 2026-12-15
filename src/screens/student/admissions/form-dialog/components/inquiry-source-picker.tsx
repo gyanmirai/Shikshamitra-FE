@@ -101,6 +101,8 @@ export function InquirySourcePicker() {
       size="small"
       minChars={0}
       debounceMs={300}
+      clearSearchOnOpen
+      searchOnValueReset={false}
       value={value}
       disabled={inheritance.formik.isSubmitting}
       isLoading={inheritance.sourceLoading}

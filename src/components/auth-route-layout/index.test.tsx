@@ -77,12 +77,23 @@ describe('AuthRouteLayout workspace boundary', () => {
     expect(screen.getByTestId('splash-screen')).toBeInTheDocument();
     expect(screen.queryByText('Protected content')).not.toBeInTheDocument();
   });
+  it('uses one dashboard-shaped skeleton while verifying a Student Dashboard session', () => {
+    pathname = '/student/dashboard/';
+    renderProtected(null, false);
+    expect(screen.getByRole('status', { name: 'Loading student dashboard' })).toBeInTheDocument();
+    expect(screen.queryByTestId('splash-screen')).not.toBeInTheDocument();
+    expect(screen.queryByText('Protected content')).not.toBeInTheDocument();
+  });
   it('renders school content with a verified school context', () => {
     renderProtected(school);
     expect(screen.getByText('Protected content')).toBeInTheDocument();
   });
   it('carries the notification launch flag to sign-in while dropping unrelated parameters', () => {
-    window.history.replaceState(null, '', '/dashboard?openNotifications=1&returnTo=https://example.test');
+    window.history.replaceState(
+      null,
+      '',
+      '/dashboard?openNotifications=1&returnTo=https://example.test'
+    );
     useSession.mockReturnValue({ status: 'unauthenticated', data: null });
     renderProtected(null, false);
     expect(push).toHaveBeenCalledWith('/login?openNotifications=1');

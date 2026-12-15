@@ -3,8 +3,6 @@
 import type { PolicyVersion } from 'src/screens/finance/policies/hooks/useFinancePolicyVersion';
 
 import { alpha } from '@mui/material/styles';
-import { GlobalIcons } from 'src/utils/icons';
-import { Iconify } from 'src/components/iconify';
 import { useMemo, useState, useEffect } from 'react';
 import { Scrollbar } from 'src/components/scrollbar';
 import { useGetConcessionTypeVersionHistoryQuery } from 'src/redux/finance/concessionType';
@@ -19,7 +17,6 @@ interface ConcessionTypeVersionHistoryDrawerProps {
   concessionTypeId: string | null;
   concessionTypeName?: string;
   onClose: () => void;
-  onBackToDetails?: () => void;
 }
 
 const formatAction = (action: string) =>
@@ -78,7 +75,6 @@ export default function ConcessionTypeVersionHistoryDrawer({
   concessionTypeId,
   concessionTypeName,
   onClose,
-  onBackToDetails,
 }: ConcessionTypeVersionHistoryDrawerProps) {
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
   const {
@@ -224,27 +220,6 @@ export default function ConcessionTypeVersionHistoryDrawer({
             <Typography variant="body2" color="text.secondary">
               No version history is available for this concession type.
             </Typography>
-          </Box>
-        )}
-        {onBackToDetails && (
-          <Box
-            sx={{
-              px: 2,
-              py: 1.5,
-              bgcolor: 'background.paper',
-              borderTop: 1,
-              borderColor: 'divider',
-              flexShrink: 0,
-            }}
-          >
-            <Button
-              size="small"
-              variant="outlined"
-              startIcon={<Iconify icon={GlobalIcons.retrunIcon} />}
-              onClick={onBackToDetails}
-            >
-              Back to details
-            </Button>
           </Box>
         )}
       </Box>
